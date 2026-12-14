@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/filerouting"
 	requestidentity "github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/storage"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	commonv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1/commonv1connect"
 )
@@ -97,6 +99,38 @@ func humanContext(subject string) context.Context {
 	return requestidentity.WithPrincipal(context.Background(), requestidentity.Principal{
 		Kind: requestidentity.ActorHuman, Subject: subject, Verified: true,
 	})
+}
+
+func TestConnectionStateWritesUsePinnedTestFileRoot(t *testing.T) {
+	primaryDir, testDir := t.TempDir(), t.TempDir()
+	roots := filerouting.New(storage.Paths{DataDir: primaryDir})
+	if err := roots.InstallTestRoots(storage.Paths{DataDir: testDir}, "integration-hub-test", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	ctx, err := roots.PinTestRoots(context.Background(), "integration-hub-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewStore(filepath.Join(primaryDir, "connections.json"), roots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.mu.Lock()
+	store.data.Requests["probe"] = "connection"
+	err = store.saveLocked(ctx)
+	store.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(testDir, "connections.json")); err != nil {
+		t.Fatalf("test state was not written to the leased root: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(primaryDir, "connections.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("primary state was touched during test mode: %v", err)
+	}
+	if stats := roots.LeaseStats(); stats.TestRootWrites != 1 || stats.PrimaryWritesDuringTestMode != 0 {
+		t.Fatalf("unexpected file routing evidence: %+v", stats)
+	}
 }
 
 func TestConnectionLifecycleIsMetadataOnlyAndIdempotent(t *testing.T) {
@@ -251,5 +285,15 @@ func TestStorageFreshnessBoundary(t *testing.T) {
 		if got := freshness(tc.stamp, now); got != tc.want {
 			t.Errorf("timestamp %q: %s, want %s", tc.stamp, got, tc.want)
 		}
+	}
+}
+
+func TestConnectionFreshnessDistinguishesOAuthFromStoredKeys(t *testing.T) {
+	now := time.Date(2026, 12, 13, 6, 0, 0, 0, time.UTC)
+	if got := connectionFreshness("gmail", "", now); got != "not_applicable" {
+		t.Fatalf("Gmail storage freshness = %q, want not_applicable", got)
+	}
+	if got := connectionFreshness("firecrawl", "", now); got != "never" {
+		t.Fatalf("Firecrawl storage freshness = %q, want never", got)
 	}
 }

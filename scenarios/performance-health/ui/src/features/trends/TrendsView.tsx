@@ -11,6 +11,7 @@ import { useScenario } from "../perf/scenarioContextValue";
 import { ScenarioPicker } from "../perf/ScenarioPicker";
 import { formatBytes, formatMs, formatMsFloat, formatTimestamp } from "../perf/format";
 import { Sparkline } from "./Sparkline";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 /**
  * "Scenario perf over time" workflow. Plots the perf trend series from GetTrend
@@ -182,7 +183,7 @@ function SamplesTable({ samples }: { samples: TrendSample[] }) {
         {t(strings.trends.samplesTitle)}
       </h3>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
+        <Table mode="semantic" className="w-full border-collapse text-sm">
           <thead>
             <tr className="text-xs uppercase tracking-wide text-app-muted-foreground">
               <th scope="col" className="px-2 py-1 text-start font-medium">
@@ -213,7 +214,7 @@ function SamplesTable({ samples }: { samples: TrendSample[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
     </section>
   );

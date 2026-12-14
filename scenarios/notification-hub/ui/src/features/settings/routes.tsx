@@ -8,6 +8,7 @@ import { EscalationPage } from "./EscalationPage";
 import { QuietHoursPage } from "./QuietHoursPage";
 import { SessionPage } from "./SessionPage";
 import { SourcesPage } from "./SourcesPage";
+import { PermissionsPage } from "./PermissionsPage";
 
 /**
  * Every settings screen is its own route, so the back button, a reload and a
@@ -24,6 +25,7 @@ export const settingsRoute: RouteObject = {
     { path: "quiet-hours", element: <QuietHoursPage /> },
     { path: "escalation", element: <EscalationPage /> },
     { path: "sources", element: <SourcesPage /> },
+    { path: "permissions", element: <PermissionsPage /> },
     { path: "reach", element: <ReachPage /> },
     { path: "reach/devices/:deviceId", element: <DevicePage /> },
     { path: "reach/devices/:deviceId/channels/:channel", element: <ChannelPage /> },

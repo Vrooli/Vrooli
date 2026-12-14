@@ -5,7 +5,7 @@ import type {
 } from '@vrooli/proto-types/browser-automation-studio/v1/entitlement/entitlement_pb';
 
 import { entitlementClient } from '../api/entitlement';
-import { EntitlementStore } from '@vrooli/react-component-library/EntitlementStore/1.0.0';
+import { EntitlementStore } from '@vrooli/react-component-library/EntitlementStore/1';
 import {
   toOperationLogPage,
   toUsagePeriod,

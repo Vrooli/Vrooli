@@ -1,3 +1,5 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -138,11 +140,11 @@ function ReportReadback() {
   }, [id, access, t, refreshGeneration]);
   if (!access?.account) return <Notice title={t(strings.learningReport.accountRequired)} message={t(strings.learningReport.accountRequiredDescription)} />;
   if (loading) return <Notice title={t(strings.learningReport.loading)} />;
-  if (error) return <Notice title={t(strings.learningReport.loadFailed)} message={error} action={<button type="button" onClick={() => setRefreshGeneration(value => value + 1)} className="min-h-11 rounded-control border border-app-border px-4 text-sm">{t(strings.learningReport.refreshReport)}</button>} />;
+  if (error) return <Notice title={t(strings.learningReport.loadFailed)} message={error} action={<RclButton type="button" onClick={() => setRefreshGeneration(value => value + 1)} className="min-h-11 rounded-control border border-app-border px-4 text-sm">{t(strings.learningReport.refreshReport)}</RclButton>} />;
   return envelope ? <div className="space-y-4">
     {polling && <p role="status" className="mx-auto max-w-5xl px-4 text-sm text-app-muted-foreground">{t(strings.learningReport.reconciling)}</p>}
     <ReportView envelope={envelope} />
-    {["admitting", "running", "unknown", "processing"].includes(envelope.status.toLowerCase()) && <div className="mx-auto flex max-w-5xl justify-end px-4"><button type="button" onClick={() => setRefreshGeneration(value => value + 1)} className="min-h-11 rounded-control border border-app-border px-4 text-sm">{t(strings.learningReport.refreshReport)}</button></div>}
+    {["admitting", "running", "unknown", "processing"].includes(envelope.status.toLowerCase()) && <div className="mx-auto flex max-w-5xl justify-end px-4"><RclButton type="button" onClick={() => setRefreshGeneration(value => value + 1)} className="min-h-11 rounded-control border border-app-border px-4 text-sm">{t(strings.learningReport.refreshReport)}</RclButton></div>}
   </div> : null;
 }
 
@@ -177,10 +179,10 @@ function NewLearningRun() {
   return <div className="mx-auto w-full max-w-3xl space-y-6 p-4 sm:p-6">
     <div><p className="text-xs font-medium uppercase tracking-widest text-app-muted-foreground">{t(strings.learningReport.eyebrow)}</p><h1 className="mt-2 text-2xl font-semibold">{t(strings.learningReport.newRun)}</h1><p className="mt-2 text-sm text-app-muted-foreground">{t(strings.learningReport.formDescription)}</p></div>
     <form onSubmit={event => void submit(event)} className="space-y-4 rounded-xl border border-app-border bg-app-card p-4 sm:p-6">
-      <label className="block space-y-1 text-sm"><span>{t(strings.learningReport.requestId)}</span><input readOnly value={requestId} className="min-h-11 w-full rounded-control border border-app-border bg-app-background px-3 font-mono text-xs" /></label>
-      {fields.map(([key, label]) => <label key={key} className="block space-y-1 text-sm"><span>{label}</span><input required maxLength={256} value={form[key]} onChange={event => update(key, event.target.value)} className="min-h-11 w-full rounded-control border border-app-border bg-app-background px-3" /></label>)}
+      <label className="block space-y-1 text-sm"><span>{t(strings.learningReport.requestId)}</span><RclInput readOnly value={requestId} className="min-h-11 w-full rounded-control border border-app-border bg-app-background px-3 font-mono text-xs" /></label>
+      {fields.map(([key, label]) => <label key={key} className="block space-y-1 text-sm"><span>{label}</span><RclInput required maxLength={256} value={form[key]} onChange={event => update(key, event.target.value)} className="min-h-11 w-full rounded-control border border-app-border bg-app-background px-3" /></label>)}
       {error && <div role="alert" className="space-y-1 rounded-lg border border-app-border p-3 text-sm"><p>{error}</p>{uncertain && <p className="text-app-muted-foreground">{t(strings.learningReport.uncertainRun, { requestId })}</p>}</div>}
-      <div className="flex flex-wrap items-center gap-3"><button type="submit" disabled={busy} className="min-h-11 rounded-control bg-app-accent px-4 text-white disabled:opacity-60">{busy ? t(strings.learningReport.starting) : t(strings.learningReport.startRun)}</button><Link to="/apps" className="inline-flex min-h-11 items-center rounded-control border border-app-border px-4">{t(strings.learningReport.cancel)}</Link></div>
+      <div className="flex flex-wrap items-center gap-3"><RclButton type="submit" disabled={busy} className="min-h-11 rounded-control bg-app-accent px-4 text-white disabled:opacity-60">{busy ? t(strings.learningReport.starting) : t(strings.learningReport.startRun)}</RclButton><Link to="/apps" className="inline-flex min-h-11 items-center rounded-control border border-app-border px-4">{t(strings.learningReport.cancel)}</Link></div>
     </form>
   </div>;
 }

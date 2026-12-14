@@ -16,6 +16,7 @@ import { useManualOffDescription } from "../features/lights/useManualOffDescript
 import { useLightDesk } from "../features/lights/useLightDesk";
 import { EffectDeliveryNotice, ZoneColorEvidence } from "../features/lights/ColorEvidence";
 import { ControllerColorReport } from "../features/lights/ControllerColorReport";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export function ControllerPage() {
   const { controllerId = "" } = useParams();
@@ -60,7 +61,7 @@ export function ControllerPage() {
   if (!controller) return <section data-testid={selectors.pages.controller} className="lightdesk-page">
     <PageHeader headingId="controller-heading" title={t(strings.lightDesk.controllerUi.unavailableTitle)} description={t(strings.lightDesk.controllerUi.unavailableDescription)}/>
     <div role="alert" className="lightdesk-alert"><AlertTriangle aria-hidden="true"/>{desk.error?.message || t(strings.lightDesk.controllerUi.unavailableHelp)}</div>
-    <button className="lightdesk-button" onClick={() => void refresh()} disabled={desk.isFetching}>{t(strings.lightDesk.retry)}</button>
+    <RclButton type="submit" className="lightdesk-button" onClick={() => void refresh()} disabled={desk.isFetching}>{t(strings.lightDesk.retry)}</RclButton>
     <Link className="lightdesk-back-link" to="/">{t(strings.lightDesk.controllerUi.back)}</Link>
   </section>;
 
@@ -68,7 +69,7 @@ export function ControllerPage() {
   const stableIdentity = hasStableControllerIdentity(controller);
   const policyLabel = manualOffCoversController(desk.data?.manualOverride, controllerId) ? t(strings.lightDesk.presets.off) : desk.data?.effective?.preset === undefined ? t(strings.lightDesk.controllerUi.backendUnknown) : t(presetLabelKey(desk.data.effective.preset));
   const observations = zoneStatuses.filter((zone) => zone.desired?.controllerId === controllerId && zone.observation).length;
-  const offAction = <button className="lightdesk-button lightdesk-button--danger" disabled={busy || !stableIdentity || !controller.enrolled || manualOffCoversAll(desk.data?.manualOverride)} onClick={() => void turnOff()}><Power size={16} aria-hidden="true"/>{t(strings.lightDesk.controllerUi.keepOff)}</button>;
+  const offAction = <RclButton type="submit" className="lightdesk-button lightdesk-button--danger" disabled={busy || !stableIdentity || !controller.enrolled || manualOffCoversAll(desk.data?.manualOverride)} onClick={() => void turnOff()}><Power size={16} aria-hidden="true"/>{t(strings.lightDesk.controllerUi.keepOff)}</RclButton>;
   return <section data-testid={selectors.pages.controller} aria-labelledby="controller-heading" className="lightdesk-page">
     <Link className="lightdesk-back-link" to="/"><ArrowLeft size={16} aria-hidden="true"/>{t(strings.lightDesk.controllerUi.back)}</Link>
     <PageHeader headingId="controller-heading" title={controller.name || controller.vendor || t(strings.lightDesk.controllerUi.unknownVendor)} description={t(strings.lightDesk.controllerUi.controllerSummary, { vendor: controller.vendor || t(strings.lightDesk.controllerUi.unknownVendor), count: controller.zones.length, status: enrollmentLabel })}/>
@@ -89,7 +90,7 @@ export function ControllerPage() {
           <ZoneResult status={zoneStatuses.find((item) => item.desired && item.desired.controllerId === controllerId && item.desired.zoneId === zone.zoneId)} />
         </div>)}
         {!stableIdentity ? <p className="lightdesk-warning">{t(strings.lightDesk.controllerUi.identityUnavailable)}</p> : null}
-        {!controller.enrolled ? <button className="lightdesk-button lightdesk-button--primary" disabled={busy || !stableIdentity || !backendReady} onClick={() => void enroll()}>{t(strings.lightDesk.controllerUi.enrollController)}</button> : null}
+        {!controller.enrolled ? <RclButton type="submit" className="lightdesk-button lightdesk-button--primary" disabled={busy || !stableIdentity || !backendReady} onClick={() => void enroll()}>{t(strings.lightDesk.controllerUi.enrollController)}</RclButton> : null}
       </section>
       <div className="lightdesk-panel lightdesk-controller-status">
         <h2>{t(strings.lightDesk.controllerUi.status)}</h2>

@@ -1,4 +1,4 @@
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 
 /**
  * Wide enough to show the list of settings beside the open one: the sidebar,

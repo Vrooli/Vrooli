@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { useSessionProfiles } from '@/domains/recording';
 import type { BrowserProfile, RecordingSessionProfile } from '@/domains/recording';
 import { SessionManager } from './sessions';
+import { useConfirmDialog } from '@hooks/useConfirmDialog';
+import { ConfirmDialog } from '@shared/ui/ConfirmDialog';
 
 const formatLastUsed = (value: string | undefined) => {
   if (!value) return 'Unknown';
@@ -18,6 +20,7 @@ export function SessionProfilesTab() {
   const [nameDraft, setNameDraft] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [managingProfile, setManagingProfile] = useState<RecordingSessionProfile | null>(null);
+  const { dialogState, requestConfirmation, close } = useConfirmDialog();
 
   const handleSaveBrowserProfile = useCallback(
     async (browserProfile: BrowserProfile) => {
@@ -47,34 +50,35 @@ export function SessionProfilesTab() {
 
   const handleDelete = useCallback(
     async (id: string) => {
-      const confirmed = window.confirm('Delete this session? This will remove saved login state.');
+      const confirmed = await requestConfirmation({ title: 'Delete saved session?', message: 'This will remove saved login state.', confirmLabel: 'Delete', danger: true });
       if (!confirmed) return;
       setDeletingId(id);
       await remove(id);
       setDeletingId(null);
     },
-    [remove]
+    [requestConfirmation, remove]
   );
 
   return (
     <div className="space-y-4">
+      <ConfirmDialog state={dialogState} onClose={close} />
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Playwright sessions</h3>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
+          <h3 className="text-lg font-semibold text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)]">Playwright sessions</h3>
+          <p className="text-sm text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]">
             Reuse saved sessions to stay signed in while recording and replaying workflows.
           </p>
         </div>
         <div className="flex gap-2">
           <button
-            className="px-3 py-1.5 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-60"
+            className="px-3 py-1.5 text-sm font-medium text-[color:var(--color-contrast-light)] bg-app-primary rounded-md hover:bg-[color:var(--color-primary-blue-700)] disabled:opacity-60"
             onClick={() => void create()}
             disabled={loading}
           >
             New session
           </button>
           <button
-            className="px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700"
+            className="px-3 py-1.5 text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-200)] bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] rounded-md hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-700)]"
             onClick={() => void refresh()}
             disabled={loading}
           >
@@ -84,31 +88,31 @@ export function SessionProfilesTab() {
       </div>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/40 dark:text-red-200">
+        <div className="rounded-md border border-[color:var(--color-danger-red-200)] bg-[color:var(--color-danger-red-50)] px-3 py-2 text-sm text-[color:var(--color-danger-red-700)] dark:border-[color:var(--color-danger-red-800)] dark:bg-[color:var(--color-danger-red-900)]/40 dark:text-[color:var(--color-danger-red-200)]">
           {error}
         </div>
       )}
 
-      <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-        <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200 dark:border-gray-700">
-          <span className="text-sm text-gray-700 dark:text-gray-200">
+      <div className="rounded-lg border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)]">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
+          <span className="text-sm text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-200)]">
             {loading ? 'Loading sessions…' : `${profiles.length} saved session${profiles.length === 1 ? '' : 's'}`}
           </span>
         </div>
 
         {sortedProfiles.length === 0 && !loading ? (
-          <div className="px-4 py-6 text-sm text-gray-600 dark:text-gray-300">
+          <div className="px-4 py-6 text-sm text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-300)]">
             No saved sessions yet. Start recording to create one automatically.
           </div>
         ) : (
-          <ul className="divide-y divide-gray-200 dark:divide-gray-800">
+          <ul className="divide-y divide-[color:var(--color-neutral-gray-200)] dark:divide-[color:var(--color-neutral-gray-800)]">
             {sortedProfiles.map((profile) => (
               <li key={profile.id} className="px-4 py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   {renamingId === profile.id ? (
                     <div className="flex items-center gap-2">
                       <input
-                        className="w-48 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 py-1 text-sm text-gray-900 dark:text-gray-100"
+                        className="w-48 rounded-md border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-700)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] px-2 py-1 text-sm text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)]"
                         value={nameDraft}
                         onChange={(e) => setNameDraft(e.target.value)}
                         onKeyDown={(e) => {
@@ -119,14 +123,14 @@ export function SessionProfilesTab() {
                         }}
                       />
                       <button
-                        className="px-2 py-1 text-xs font-medium text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-60"
+                        className="px-2 py-1 text-xs font-medium text-[color:var(--color-contrast-light)] bg-[color:var(--color-success-green-600)] rounded-md hover:bg-[color:var(--color-success-green-700)] disabled:opacity-60"
                         onClick={() => void handleRenameSave()}
                         disabled={!nameDraft.trim()}
                       >
                         Save
                       </button>
                       <button
-                        className="px-2 py-1 text-xs font-medium text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700"
+                        className="px-2 py-1 text-xs font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-200)] bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] rounded-md hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-700)]"
                         onClick={() => {
                           setRenamingId(null);
                           setNameDraft('');
@@ -138,14 +142,14 @@ export function SessionProfilesTab() {
                   ) : (
                     <>
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{profile.name}</p>
+                        <p className="text-sm font-semibold text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] truncate">{profile.name}</p>
                         {profile.has_storage_state && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-200">
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[color:var(--color-success-green-100)] text-[color:var(--color-success-green-700)] dark:bg-[color:var(--color-success-green-900)]/40 dark:text-[color:var(--color-success-green-200)]">
                             Auth saved
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                      <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
                         Last used {formatLastUsed(profile.last_used_at)}
                       </p>
                     </>
@@ -156,13 +160,13 @@ export function SessionProfilesTab() {
                   {renamingId !== profile.id && (
                     <>
                       <button
-                        className="px-2 py-1 text-xs font-medium text-blue-700 dark:text-blue-200 bg-blue-50 dark:bg-blue-900/40 rounded-md hover:bg-blue-100 dark:hover:bg-blue-900/60"
+                        className="px-2 py-1 text-xs font-medium text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-200)] bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/40 rounded-md hover:bg-[color:var(--color-primary-blue-100)] dark:hover:bg-[color:var(--color-primary-blue-900)]/60"
                         onClick={() => setManagingProfile(profile)}
                       >
                         Manage
                       </button>
                       <button
-                        className="px-2 py-1 text-xs font-medium text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700"
+                        className="px-2 py-1 text-xs font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-200)] bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] rounded-md hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-700)]"
                         onClick={() => handleStartRename(profile)}
                       >
                         Rename
@@ -170,7 +174,7 @@ export function SessionProfilesTab() {
                     </>
                   )}
                   <button
-                    className="px-2 py-1 text-xs font-medium text-red-700 dark:text-red-200 bg-red-50 dark:bg-red-900/40 rounded-md hover:bg-red-100 dark:hover:bg-red-900/60 disabled:opacity-60"
+                    className="px-2 py-1 text-xs font-medium text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-200)] bg-[color:var(--color-danger-red-50)] dark:bg-[color:var(--color-danger-red-900)]/40 rounded-md hover:bg-[color:var(--color-danger-red-100)] dark:hover:bg-[color:var(--color-danger-red-900)]/60 disabled:opacity-60"
                     onClick={() => void handleDelete(profile.id)}
                     disabled={deletingId === profile.id}
                   >

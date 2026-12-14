@@ -6,7 +6,7 @@ import { matchPath, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
-import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useDeskLayout } from "../hooks/useDeskLayout";
 import { useNeedsYou } from "../features/asks/useNeedsYou";
 import { NAV_ITEMS, iconForItem, isCurrent } from "./navItems";

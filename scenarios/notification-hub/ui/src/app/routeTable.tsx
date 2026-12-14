@@ -3,6 +3,7 @@ import type { RouteObject } from "react-router-dom";
 import { AppShell } from "../layout/AppShell";
 import { RouteError } from "./RouteError";
 import { DashboardPage } from "../pages/DashboardPage";
+import { EmbeddedPacket } from "../features/packet/EmbeddedPacket";
 import { PacketPage } from "../features/packet/PacketPage";
 import { AsksPage } from "../features/asks/AsksPage";
 import { FocusPage } from "../features/asks/FocusPage";
@@ -38,4 +39,5 @@ export const routes: RouteObject[] = [
       { path: "*", element: <NotFoundPage /> },
     ],
   },
+  { path: "/embedded/asks/:askId", element: <EmbeddedPacket />, errorElement: <RouteError /> },
 ];

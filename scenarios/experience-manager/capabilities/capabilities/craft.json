@@ -86,19 +86,6 @@
       "rationale": "Declared because the current model assumes uniform components in uniform grids and cannot express anything else — which is a real ceiling on the editorial and content-first kits. Aspirational because there is no credible deterministic formulation of it yet, and pretending otherwise would produce a checker that punishes good work."
     },
     {
-      "id": "signature-moment",
-      "title": "The declared signature moment is realized",
-      "facets": ["promises"],
-      "description": "The one interaction an asset declares as its signature — the moment a user would recognize without a logo — is actually present and behaves as described.",
-      "proves": {
-        "evidence": ["screenshot", "timing"],
-        "claimTypes": ["signature-moment"]
-      },
-      "tierCeiling": "manual",
-      "appliesTo": ["pattern", "page-template", "navigation"],
-      "rationale": "Pairs with the per-asset `signatureMoment` field on the catalog descriptor. Its value is mostly in forcing the question at authoring time — an asset that cannot name its signature moment usually does not have one."
-    },
-    {
       "id": "celebration-budget",
       "title": "Delight is allocated, not sprayed",
       "facets": ["promises"],

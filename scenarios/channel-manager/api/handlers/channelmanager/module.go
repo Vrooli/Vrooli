@@ -22,7 +22,10 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/connectx"
+	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/schedule"
 	channelmanagerv1 "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager"
 	channelmanagerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager/channelmanager_v1connect"
 )
@@ -30,6 +33,7 @@ import (
 type api struct {
 	service   *core.Service
 	store     core.Store
+	clock     schedule.Clock
 	deliverer contentdesk.Deliverer
 	browser   core.BrowserDispatch
 	assets    assetstudio.Resolver
@@ -37,7 +41,11 @@ type api struct {
 }
 
 func Module(service *core.Service, store core.Store) module.Module {
-	return moduleWithAssetResolver(service, store, contentdesk.NewClient(), bas.NewClient(), assetstudio.NewClient())
+	return ModuleWithClock(service, store, schedule.System())
+}
+
+func ModuleWithClock(service *core.Service, store core.Store, clock schedule.Clock) module.Module {
+	return moduleWithClock(service, store, contentdesk.NewClient(), bas.NewClient(), assetstudio.NewClient(), clock)
 }
 
 func moduleWithDeliverer(service *core.Service, store core.Store, deliverer contentdesk.Deliverer) module.Module {
@@ -49,11 +57,19 @@ func moduleWithDependencies(service *core.Service, store core.Store, deliverer c
 }
 
 func moduleWithAssetResolver(service *core.Service, store core.Store, deliverer contentdesk.Deliverer, browser core.BrowserDispatch, assets assetstudio.Resolver) module.Module {
-	h := &api{service: service, store: store, deliverer: deliverer, browser: browser, assets: assets}
+	return moduleWithClock(service, store, deliverer, browser, assets, schedule.System())
+}
+
+func moduleWithClock(service *core.Service, store core.Store, deliverer contentdesk.Deliverer, browser core.BrowserDispatch, assets assetstudio.Resolver, clock schedule.Clock) module.Module {
+	if clock == nil {
+		clock = schedule.System()
+	}
+	h := &api{service: service, store: store, deliverer: deliverer, browser: browser, assets: assets, clock: clock}
 	return module.Module{Name: "channel-manager", Endpoints: Endpoints, Mount: func(r *mux.Router) {
 		connectPath, connectHandler := channelmanagerconnect.NewChannelManagerServiceHandler(h)
 		connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
 		r.HandleFunc("/api/v1/channel-manager/overview", h.overview).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/channel-manager/provider-releases", h.providerReleaseSnapshot).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/channel-manager/identities", h.createIdentity).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/channel-manager/identities/{id}", h.updateIdentity).Methods(http.MethodPut)
 		r.HandleFunc("/api/v1/channel-manager/identities/{id}/retire", h.retireIdentity).Methods(http.MethodPost)
@@ -247,6 +263,9 @@ func (h *api) GetEligibility(_ context.Context, request *connect.Request[channel
 }
 
 func (h *api) SubmitRelease(ctx context.Context, request *connect.Request[channelmanagerv1.SubmitReleaseRequest]) (*connect.Response[channelmanagerv1.SubmitReleaseResponse], error) {
+	if request.Msg.DraftRevisionId == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("approved draft revision id is required"))
+	}
 	if len(request.Msg.AssetIds) > 0 {
 		if h.assets == nil {
 			return nil, connect.NewError(connect.CodeUnavailable, errors.New("asset studio verification is not configured"))
@@ -262,7 +281,7 @@ func (h *api) SubmitRelease(ctx context.Context, request *connect.Request[channe
 		}
 	}
 	h.mu.Lock()
-	receipt, err := h.service.ReleaseWithOptions(request.Msg.IdentityId, request.Msg.Lane, request.Msg.DraftId, request.Msg.IdempotencyKey, core.ReleaseOptions{AssetIDs: request.Msg.AssetIds, DisclosureVisible: request.Msg.DisclosureVisible}, time.Now().UTC())
+	receipt, err := h.service.ReleaseWithOptions(request.Msg.IdentityId, request.Msg.Lane, request.Msg.DraftId, request.Msg.IdempotencyKey, core.ReleaseOptions{AssetIDs: request.Msg.AssetIds, DisclosureVisible: request.Msg.DisclosureVisible, DraftRevisionID: request.Msg.DraftRevisionId}, h.clock.Now().UTC())
 	if err == nil {
 		err = h.store.Save(ctx, h.service)
 	}
@@ -371,12 +390,13 @@ func errorText(err error) string {
 }
 
 func receiptMessage(receipt *core.ReleaseReceipt) *channelmanagerv1.ReleaseReceipt {
-	return &channelmanagerv1.ReleaseReceipt{Id: receipt.ID, DraftId: receipt.DraftID, ActionId: receipt.ActionID, Status: receipt.Status, PlatformPostId: receipt.PlatformPostID, PublishedUrl: receipt.PublishedURL, FirstCommentStatus: receipt.FirstCommentStatus}
+	return &channelmanagerv1.ReleaseReceipt{Id: receipt.ID, DraftId: receipt.DraftID, ActionId: receipt.ActionID, Status: receipt.Status, PlatformPostId: receipt.PlatformPostID, PublishedUrl: receipt.PublishedURL, FirstCommentStatus: receipt.FirstCommentStatus, DraftRevisionId: receipt.DraftRevisionID}
 }
 
 func Schema() string { return core.Schema() }
 
 var Endpoints = []module.EndpointDescriptor{
+	{ID: "channel_manager_provider_release_snapshot", Path: "/api/v1/channel-manager/provider-releases", Method: http.MethodGet, Summary: "Read approved release lifecycle metadata", Description: "Requires a verified principal with channel-manager:read. Projects the approved internal_project_metadata allowlist; provider references remain in owner state and are omitted. Evidence references are opaque local locators.", Category: "channel-manager", Response: &module.Schema{Type: "object"}},
 	{
 		ID: "channel_manager_overview", Path: channelmanagerconnect.ChannelManagerServiceGetOverviewProcedure, Method: http.MethodPost,
 		Summary: "Get channel manager overview", Description: "Returns identity and queued-action references without credential values.", Category: "channel-manager",
@@ -390,6 +410,27 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "channel_manager_assign_automation", Path: channelmanagerconnect.ChannelManagerServiceAssignAutomationProcedure, Method: http.MethodPost, Summary: "Assign an operator-approved BAS profile reference", Category: "channel-manager"},
 	{ID: "channel_manager_dispatch_browser", Path: channelmanagerconnect.ChannelManagerServiceDispatchBrowserActionProcedure, Method: http.MethodPost, Summary: "Dispatch a durable queued action to BAS", Category: "channel-manager"},
 	{ID: "channel_manager_browser_execution_review", Path: channelmanagerconnect.ChannelManagerServiceGetBrowserExecutionReviewProcedure, Method: http.MethodPost, Summary: "Review bounded BAS execution status and artifact references", Category: "channel-manager"},
+}
+
+// providerReleaseSnapshot reads only the approved cross-owner field allowlist. The verified
+// principal and capability checks live at this source boundary so direct
+// callers cannot bypass the guard by avoiding a portfolio/consumer proxy.
+func (h *api) providerReleaseSnapshot(w http.ResponseWriter, r *http.Request) {
+	p, ok := identity.PrincipalFromContext(r.Context())
+	if !ok || !p.IsVerified() || (!p.ExpiresAt.IsZero() && !h.clock.Now().Before(p.ExpiresAt)) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "verified principal required"})
+		return
+	}
+	if _, err := authn.RequireCapability(r.Context(), "channel-manager:read"); err != nil {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "channel-manager:read capability required"})
+		return
+	}
+	h.mu.Lock()
+	snapshot := core.BuildProviderReleaseSnapshot(h.service.Releases, h.clock.Now().UTC())
+	h.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_ = json.NewEncoder(w).Encode(snapshot)
 }
 
 func (h *api) overview(w http.ResponseWriter, _ *http.Request) {
@@ -516,7 +557,7 @@ func (h *api) enqueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Window.IsZero() {
-		req.Window = time.Now().UTC()
+		req.Window = h.clock.Now().UTC()
 	}
 	h.mu.Lock()
 	a, err := h.service.Enqueue(req.IdentityID, req.Kind, req.Window, req.Seed, req.IdempotencyKey)
@@ -539,7 +580,7 @@ func (h *api) complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.mu.Lock()
-	err := h.service.Complete(mux.Vars(r)["id"], req.Evidence, time.Now().UTC())
+	err := h.service.Complete(mux.Vars(r)["id"], req.Evidence, h.clock.Now().UTC())
 	if err == nil {
 		err = h.store.Save(r.Context(), h.service)
 	}
@@ -562,7 +603,7 @@ func (h *api) completeRelease(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.mu.Lock()
-	receipt, err := h.service.CompleteRelease(mux.Vars(r)["id"], req.PlatformPostID, req.PublishedURL, req.FirstCommentStatus, req.FirstCommentEvidence, time.Now().UTC())
+	receipt, err := h.service.CompleteRelease(mux.Vars(r)["id"], req.PlatformPostID, req.PublishedURL, req.FirstCommentStatus, req.FirstCommentEvidence, h.clock.Now().UTC())
 	if err == nil {
 		err = h.store.Save(r.Context(), h.service)
 	}
@@ -583,7 +624,7 @@ func (h *api) observe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.mu.Lock()
-	flag, err := h.service.RecordObservation(mux.Vars(r)["id"], req.Metric, req.Value, time.Now().UTC(), 3, .5)
+	flag, err := h.service.RecordObservation(mux.Vars(r)["id"], req.Metric, req.Value, h.clock.Now().UTC(), 3, .5)
 	if err == nil {
 		err = h.store.Save(r.Context(), h.service)
 	}
@@ -622,7 +663,7 @@ func (h *api) release(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.mu.Lock()
-	receipt, err := h.service.Release(req.IdentityID, req.Lane, req.DraftID, req.IdempotencyKey, time.Now().UTC())
+	receipt, err := h.service.Release(req.IdentityID, req.Lane, req.DraftID, req.IdempotencyKey, h.clock.Now().UTC())
 	if err == nil {
 		err = h.store.Save(r.Context(), h.service)
 	}
@@ -650,7 +691,7 @@ func (h *api) recordMetric(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	observedAt := time.Now().UTC()
+	observedAt := h.clock.Now().UTC()
 	if req.ObservedAt != "" {
 		parsed, err := time.Parse(time.RFC3339, req.ObservedAt)
 		if err != nil {

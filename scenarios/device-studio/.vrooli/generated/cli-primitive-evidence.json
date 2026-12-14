@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "device-studio",
   "generator": "v1.0.0",
-  "manifest_hash": "81b113a4186a06dd34f883b3cd7fba8babbaf391dc0cf27b8ef5c2cf5ef64db7",
+  "manifest_hash": "0090239ec09e719e20a85b6fb258490e4ac3fc35b5c2e8a3192fb709147fcc6d",
   "commands": [
     {
       "path": "creation cancel",
@@ -455,12 +455,28 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "shots export-bundle",
+      "group": "shots",
+      "command": "export-bundle",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
       "path": "shots get",
       "group": "shots",
       "command": "get",
       "binding": "ShotsService.GetShot",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "shots import-bundle",
+      "group": "shots",
+      "command": "import-bundle",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
     },
     {
       "path": "shots list",
@@ -501,6 +517,14 @@
       "binding": "ShotsService.ValidateShot",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "shots verify-bundle",
+      "group": "shots",
+      "command": "verify-bundle",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
     }
   ]
 }

@@ -1,5 +1,5 @@
 import type { Reading } from "../lib/api";
-import { qualify, resolveReading } from "@vrooli/react-component-library/ProvenanceInk/0.1.3";
+import { qualify, resolveReading } from "@vrooli/react-component-library/ProvenanceInk/0";
 import { ReadingTrustLine } from "./ReadingTrustLine";
 
 interface TileQualifierProps {

@@ -1566,3 +1566,33 @@ verified.
 
 **Refs:** `api/internal/drills/service.go` `NewService`,
 `api/internal/drills/service.go` `execute`.
+
+### 2026-12-14 — Elements repository connect can stall during cache/index access
+
+**Symptom:** `destinations usage` and plan preflight can remain pending for minutes while `resource-kopia repo connect` or `repository status` inspects the mounted Elements repository. Data Backup Manager health remains degraded and reports the destinations unavailable; newly approved targets stay unprotected.
+
+**Current evidence:** `/media/matthalloran8/Elements` is mounted read/write as ext4 with no reported ext4 errors and 688 GiB free. `destinations readiness` passes mount, clean filesystem-state, and capacity checks. The current `resource-kopia` wrapper version is healthy and reports the pinned Kopia 0.23.0. Kopia logs show the `elements-local` connection beginning its cache scan with the contents cache at 99% of a 5 GiB limit, but no subsequent `Connected` line after several minutes; process inspection showed it blocked in disk I/O. A separate repository connected and returned status, though its statistics call was also slow. No successful Hub backup copy exists.
+
+**Root cause:** repository/cache access for Elements is slow or stalled after initialization; current evidence does not distinguish large-index work, contention, or a device/cache fault. The supported root CLI install gate also refuses the changed runtime-home contract and requires the operator-gated rebaseline operation. The installed root CLI was older than current `receipt-v1` refresh support; the built current CLI was used to refresh `resource-kopia`, but the installed root CLI itself remains old.
+
+**Workaround:** do not trigger a broad backup fan-out or clear/rebuild the cache. Use read-only destination readiness and inspect Kopia's owner logs. Keep the Hub target registered and planned, but report it unprotected until a successful snapshot and restore verification exist.
+
+**Real fix:** bound and classify repository connect, status, and stats work; make cache/index progress and timeout state visible; diagnose or repair the Elements repository/cache with its owner while preserving repository data; and complete the root runtime-home rebaseline through its authorized control-plane operation.
+
+**Owner:** resource-kopia, Data Backup Manager, and root control plane for their respective seams.
+
+**Refs:** `api/internal/engine/kopia.go`, `resources/kopia/cli/internal/repo/repo.go`, `packages/cli-core/cliutil/stalechecker.go`, `Makefile` `install`/`rebaseline`.
+
+### 2026-12-14 — background repository probes could outlive their caller (fixed in code)
+
+**Symptom:** DBM health refresh and run preflight launched `resource-kopia repo connect` processes that remained alive beyond ten minutes while waiting on repository/cache I/O. Canceling a health HTTP request did not stop its cached background refresh. Restart waited behind the provider lifecycle fence while the old API continued launching fresh read-only connects.
+
+**Root cause:** health repository checks and preflight repository status/stats/snapshot enumeration inherited contexts with no per-destination deadline. The Kopia exec seam honors cancellation, but no deadline meant blocked storage could keep those child processes and work gates alive indefinitely.
+
+**Fix:** health checks now cap each destination status probe at 30 seconds. Backup preflight caps the complete read-only repository sequence at two minutes and skips expensive damage scanning after cancellation/deadline. Timeouts fail closed as repository unavailable, so no source capture starts against an unmeasurable repository. Regression coverage verifies prompt health return and bounded preflight without a post-timeout damage scan.
+
+**Evidence:** `GOWORK=off go test . ./internal/preflight` passes, and the supported lifecycle restart completed with the scenario reporting healthy. Subsequent process inspection still found Kopia child processes waiting in uninterruptible disk I/O, including Elements and baseline-safety repository work. The health response can therefore be healthy while cached posture is stale; bounded contexts do not release a process already blocked in kernel I/O. No snapshot or repository mutation was performed, and Hub protection remains unverified.
+
+**Owner:** Data Backup Manager health posture, preflight and Vrooli provider lifecycle.
+
+**Refs:** `api/adapters.go`, `api/internal/preflight/preflight.go`.

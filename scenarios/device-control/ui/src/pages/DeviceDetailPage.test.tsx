@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Link, Route, Routes } from "react-router-dom";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 
 import { selectors } from "../consts/selectors";
 import { renderWithProviders } from "../test-utils";
@@ -23,8 +23,10 @@ vi.mock("../api/deviceControl", () => api);
 import { DeviceDetailPage } from "./DeviceDetailPage";
 
 function renderPage(deviceId = "fixture-device") {
-  return renderWithProviders(<Routes><Route path="/devices/:deviceId" element={<DeviceDetailPage />} /></Routes>, { routerEntries: [`/devices/${deviceId}`] });
+  return renderWithProviders(<MemoryRouter initialEntries={[`/devices/${deviceId}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Routes><Route path="/devices/:deviceId" element={<DeviceDetailPage />} /></Routes></MemoryRouter>);
 }
+
+afterEach(cleanup);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -163,7 +165,7 @@ describe("DeviceDetailPage capability composition", () => {
     api.readDeviceState.mockResolvedValue({});
     api.actuateDevice.mockResolvedValue({});
     api.acquireSession.mockResolvedValueOnce({ session: { id: "lease-a", lease_token: "token-a", expires_at: "2099-01-01T00:00:00Z" } }).mockResolvedValueOnce({ session: { id: "lease-b", lease_token: "token-b", expires_at: "2099-01-01T00:00:00Z" } });
-    renderWithProviders(<><Link to="/devices/tv-b">Other TV</Link><Routes><Route path="/devices/:deviceId" element={<DeviceDetailPage />} /></Routes></>, { routerEntries: ["/devices/tv-a"] });
+    renderWithProviders(<MemoryRouter initialEntries={["/devices/tv-a"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Link to="/devices/tv-b">Other TV</Link><Routes><Route path="/devices/:deviceId" element={<DeviceDetailPage />} /></Routes></MemoryRouter>);
     fireEvent.click((await screen.findByTestId(selectors.pages.deviceRemotePanel)).querySelector("button") as HTMLButtonElement);
     await waitFor(() => expect(api.actuateDevice).toHaveBeenCalledWith("tv-a", expect.anything()));
     fireEvent.click(screen.getByRole("link", { name: "Other TV" }));

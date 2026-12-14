@@ -1,3 +1,4 @@
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { Bot, BookOpen, Mic, Search, Sparkles } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import {
@@ -21,6 +22,7 @@ import { strings } from "../../consts/strings";
 import { getCurrentLocale, useTranslation } from "../../i18n";
 import { useIntegrationStatus } from "./useIntegrationStatus";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 const S = strings.integrations.settings;
 
@@ -106,19 +108,15 @@ export function IntegrationsPanel() {
           label={t(S.searchModeLabel)}
           hint={t(S.searchModeHint, { mode: t(MODE_KEY[status?.activeMode ?? BehaviorMode.UNSPECIFIED]) })}
         >
-          <select
+          <RclSelect
             data-testid={selectors.integrations.overrideSelect}
+            aria-label={t(S.searchModeLabel)}
             value={status?.override ?? BehaviorOverride.AUTO}
             disabled={loading}
-            onChange={(event) => void setOverride(Number(event.target.value))}
+            onValueChange={(value) => void setOverride(Number(value))}
             className="rounded-control border border-app-border bg-app-surface px-3 py-2 text-sm text-app-foreground"
-          >
-            {OVERRIDE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {t(option.label)}
-              </option>
-            ))}
-          </select>
+            options={OVERRIDE_OPTIONS.map((option) => ({ value: String(option.value), label: t(option.label) }))}
+          />
         </SettingsList.Row>
       </SettingsList.Group>
     </SettingsList>
@@ -190,28 +188,24 @@ export function IntegrationsPanel() {
         <SettingsList data-testid={selectors.integrations.deploymentProfilePanel}>
           <SettingsList.Group label={t(S.profileGroup)}>
             <SettingsList.Row label={t(S.profileLabel)} hint={t(S.profileDescription)}>
-              <select
+              <RclSelect
                 data-testid={selectors.integrations.deploymentProfileSelect}
+                aria-label={t(S.profileLabel)}
                 value={profile.profile}
-                onChange={(event) => {
-                  setProfile((current) => ({ ...current, profile: event.target.value as DeploymentProfile }));
+                onValueChange={(value) => {
+                  setProfile((current) => ({ ...current, profile: value as DeploymentProfile }));
                   setProfileSaved(false);
                 }}
                 className="rounded-control border border-app-border bg-app-surface px-3 py-2 text-sm text-app-foreground"
-              >
-                <option data-testid={selectors.integrations.deploymentProfileOption({ id: "client" })} value="client">
-                  {t(S.profileClient)}
-                </option>
-                <option data-testid={selectors.integrations.deploymentProfileOption({ id: "local-control" })} value="local-control">
-                  {t(S.profileLocalControl)}
-                </option>
-                <option data-testid={selectors.integrations.deploymentProfileOption({ id: "automation" })} value="automation">
-                  {t(S.profileAutomation)}
-                </option>
-              </select>
+                options={[
+                  { value: "client", label: t(S.profileClient) },
+                  { value: "local-control", label: t(S.profileLocalControl) },
+                  { value: "automation", label: t(S.profileAutomation) },
+                ]}
+              />
             </SettingsList.Row>
             <SettingsList.Row label={t(S.endpointLabel)} control="wide">
-              <input
+              <RclInput
                 data-testid={selectors.integrations.deploymentEndpointInput}
                 value={endpoint}
                 onChange={(event) => {

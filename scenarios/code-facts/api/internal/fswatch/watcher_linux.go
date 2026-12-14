@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 	"unsafe"
@@ -28,7 +29,13 @@ type Watcher struct {
 
 	mu   sync.Mutex
 	dirs map[int32]watchedDir
+
+	changesMu sync.Mutex
+	changes   map[string]struct{}
+	fullScan  bool
 }
+
+const maxPendingChanges = 4096
 
 // watchedDir remembers the directory behind a watch descriptor and the
 // governed root it was discovered under, so events can be judged by their
@@ -51,7 +58,7 @@ func newWithInterval(roots []string, _ time.Duration) (*Watcher, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &Watcher{fd: fd, events: make(chan struct{}, 1), done: make(chan struct{}), dirs: map[int32]watchedDir{}}
+	w := &Watcher{fd: fd, events: make(chan struct{}, 1), done: make(chan struct{}), dirs: map[int32]watchedDir{}, changes: map[string]struct{}{}}
 	for _, root := range roots {
 		root = filepath.Clean(root)
 		if err := w.addTree(root, filepath.Dir(root)); err != nil && !os.IsNotExist(err) {
@@ -120,6 +127,53 @@ func (w *Watcher) forget(wd int32) {
 
 func (w *Watcher) Events() <-chan struct{} { return w.events }
 
+// DrainChanges returns the file paths covered by pending inotify events.
+// Directory changes and queue overflow request a full Git reconciliation,
+// because they may add or remove an arbitrary subtree.
+func (w *Watcher) DrainChanges() ([]string, bool) {
+	w.changesMu.Lock()
+	defer w.changesMu.Unlock()
+	paths := make([]string, 0, len(w.changes))
+	for path := range w.changes {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	full := w.fullScan
+	w.changes = map[string]struct{}{}
+	w.fullScan = false
+	return paths, full
+}
+
+// RequestFullScan schedules a bounded Git reconciliation after a caller has
+// consumed only part of a large dirty-path batch.
+func (w *Watcher) RequestFullScan() {
+	w.rememberChange("", true)
+	w.signal()
+}
+
+// RequestRefresh wakes the index loop to continue already discovered work
+// without turning that continuation into another whole-repository scan.
+func (w *Watcher) RequestRefresh() { w.signal() }
+
+func (w *Watcher) rememberChange(path string, full bool) {
+	w.changesMu.Lock()
+	defer w.changesMu.Unlock()
+	if full {
+		w.fullScan = true
+		w.changes = map[string]struct{}{}
+		return
+	}
+	if w.fullScan {
+		return
+	}
+	if len(w.changes) >= maxPendingChanges {
+		w.fullScan = true
+		w.changes = map[string]struct{}{}
+		return
+	}
+	w.changes[path] = struct{}{}
+}
+
 func (w *Watcher) signal() {
 	select {
 	case w.events <- struct{}{}:
@@ -163,6 +217,7 @@ func (w *Watcher) consume(payload []byte) bool {
 		name := string(bytes.TrimRight(nameBytes, "\x00"))
 		if event.Mask&unix.IN_Q_OVERFLOW != 0 {
 			relevant = true
+			w.rememberChange("", true)
 			continue
 		}
 		dir, ok := w.dirFor(event.Wd)
@@ -175,6 +230,7 @@ func (w *Watcher) consume(payload []byte) bool {
 		}
 		if event.Mask&(unix.IN_DELETE_SELF|unix.IN_MOVE_SELF) != 0 {
 			relevant = true
+			w.rememberChange("", true)
 			continue
 		}
 		path := dir.path
@@ -185,8 +241,15 @@ func (w *Watcher) consume(payload []byte) bool {
 			continue
 		}
 		relevant = true
-		if event.Mask&unix.IN_ISDIR != 0 && event.Mask&(unix.IN_CREATE|unix.IN_MOVED_TO) != 0 {
-			_ = w.addTree(path, dir.base)
+		if event.Mask&unix.IN_ISDIR != 0 {
+			w.rememberChange("", true)
+			if event.Mask&(unix.IN_CREATE|unix.IN_MOVED_TO) != 0 {
+				_ = w.addTree(path, dir.base)
+			}
+		} else if name == "" {
+			w.rememberChange("", true)
+		} else {
+			w.rememberChange(filepath.ToSlash(relativeTo(dir.base, path)), false)
 		}
 	}
 	return relevant

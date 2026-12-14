@@ -152,6 +152,10 @@ func (s *Service) acquireSessionLocked(ctx context.Context, deviceID, actor stri
 		if old.State == "held" && now.After(old.ExpiresAt) {
 			old.State = "expired"
 			s.sessions[id] = old
+			if cancel := s.activeCancels[id]; cancel != nil {
+				cancel()
+			}
+			s.closeLeaseEffectAdapterLocked(id)
 		}
 	}
 	if !observationOnly {
@@ -379,6 +383,7 @@ func (s *Service) finishSessionLocked(ctx context.Context, v Session, state, rea
 	if cancel := s.activeCancels[v.ID]; cancel != nil {
 		cancel()
 	}
+	s.closeLeaseEffectAdapterLocked(v.ID)
 	return v, nil
 }
 

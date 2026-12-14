@@ -14,6 +14,8 @@ import {
   type UserSettings,
 } from "../lib/preferences";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 const KEY = ["settings"];
 
 export function SettingsPage() {
@@ -121,7 +123,7 @@ export function SettingsPage() {
 
       <Section title={t("settings.behavior", { defaultValue: "Behavior" })}>
         <Field label={t("settings.defaultRoot", { defaultValue: "Default root path" })}>
-          <input
+          <Input
             data-testid="settings-default-root"
             value={settings.defaultRoot}
             onChange={(e) => update({ defaultRoot: e.target.value })}
@@ -177,7 +179,7 @@ function Segmented({
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <button
+          <Button
             key={o.value}
             type="button"
             role="radio"
@@ -192,7 +194,7 @@ function Segmented({
             ].join(" ")}
           >
             {o.label}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -213,7 +215,7 @@ function Toggle({
   return (
     <label className="flex items-center justify-between gap-3 text-sm text-app-foreground">
       <span className="text-app-muted-foreground">{label}</span>
-      <button
+      <Button
         type="button"
         data-testid={testid}
         role="switch"
@@ -231,7 +233,7 @@ function Toggle({
             value ? "translate-x-6" : "translate-x-1",
           ].join(" ")}
         />
-      </button>
+      </Button>
     </label>
   );
 }

@@ -4,6 +4,11 @@ import { fromJson } from "@bufbuild/protobuf";
 import { ListTakesResponseSchema } from "@vrooli/proto-types/music-tools/v1/composition/composition_pb";
 import { musicRestUrl } from "../api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 type Take = {
     id: string;
     job_id?: string;
@@ -202,20 +207,20 @@ export function AuditionPage() {
     return <section className="flex flex-col gap-4" aria-labelledby="audition-heading">
     <h2 id="audition-heading" className="text-2xl font-semibold">Audition</h2>
     <p className="text-app-muted-foreground">Compare peer takes. Keep/reject records a choice for this cut and retains every source.</p>
-    <label>Cut or project<input aria-label="Cut or project" value={cut} onChange={event => setCut(event.target.value)}/></label>
-    <label>Job filter<input aria-label="Job filter" value={jobFilter} onChange={event => setJobFilter(event.target.value)}/></label>
-    <button type="button" onClick={() => setQuery(jobFilter.trim() ? `&job_id=${encodeURIComponent(jobFilter.trim())}` : "")}>Load candidate batch</button>
+    <label>Cut or project<RclInput aria-label="Cut or project" value={cut} onChange={event => setCut(event.target.value)}/></label>
+    <label>Job filter<RclInput aria-label="Job filter" value={jobFilter} onChange={event => setJobFilter(event.target.value)}/></label>
+    <RclButton type="button" onClick={() => setQuery(jobFilter.trim() ? `&job_id=${encodeURIComponent(jobFilter.trim())}` : "")}>Load candidate batch</RclButton>
     <p>Showing at most 20 candidates. Filter by job to compare another batch. Unload audio to free playback memory; findings retain their source hash.</p>
-    <div className="flex gap-3"><button type="button" onClick={saveDraft}>Save review draft</button><button type="button" onClick={restoreDraft}>Restore review draft</button><button type="button" onClick={() => { for (const id of retainedAudio.current.keys())
-        unloadAudio(id); }}>Unload all audio</button><button type="button" onClick={() => { for (const request of audioRequests.current)
+    <div className="flex gap-3"><RclButton type="button" onClick={saveDraft}>Save review draft</RclButton><RclButton type="button" onClick={restoreDraft}>Restore review draft</RclButton><RclButton type="button" onClick={() => { for (const id of retainedAudio.current.keys())
+        unloadAudio(id); }}>Unload all audio</RclButton><RclButton type="button" onClick={() => { for (const request of audioRequests.current)
         request.abort(); audioRequests.current.clear(); setLoadingAudio(null); for (const id of retainedAudio.current.keys())
-        unloadAudio(id); setFindings({}); setReviewSources({}); }}>Start empty review session</button></div>
+        unloadAudio(id); setFindings({}); setReviewSources({}); }}>Start empty review session</RclButton></div>
     {error && <p role="alert">{error}</p>}
     <div className="grid gap-3">{takes.map(take => {
             const finding = findings[take.id] ?? emptyFinding();
             return <Card key={take.id} data-testid="take-row"><CardHeader><CardTitle className="font-mono text-base">{take.id}</CardTitle></CardHeader><CardContent className="flex flex-col gap-3">
-        <button type="button" className="touch-target" disabled={Boolean(loadingAudio) || Boolean(audio[take.id])} onClick={() => void loadAudio(take)}>Load audio {take.id}</button>
-        {audio[take.id] && <button type="button" onClick={() => unloadAudio(take.id)}>Unload audio {take.id}</button>}
+        <RclButton type="button" className="touch-target" disabled={Boolean(loadingAudio) || Boolean(audio[take.id])} onClick={() => void loadAudio(take)}>Load audio {take.id}</RclButton>
+        {audio[take.id] && <RclButton type="button" onClick={() => unloadAudio(take.id)}>Unload audio {take.id}</RclButton>}
         <audio ref={element => { if (element)
                 players.current.set(take.id, element);
             else
@@ -225,13 +230,13 @@ export function AuditionPage() {
                 return; update(take.id, { listened: false }); setError(`Playback failed for ${take.id}. Check the audio source before reviewing.`); }}/>
         <div data-testid="take-provenance" className="text-sm text-app-muted-foreground">Seed {take.provenance?.seed ?? "—"} · {take.provenance?.caption_as_sent ?? "Prompt not recorded"}</div>
         <span data-testid="take-rung-badge" role="status">rung {take.provenance?.applied_rung ?? "—"}</span>
-        <div className="flex gap-3"><button className="touch-target" data-testid="take-keep" type="button" aria-pressed={finding.choice === "keep"} onClick={() => update(take.id, { choice: "keep" })}>Keep for this cut</button><button className="touch-target" data-testid="take-discard" type="button" aria-pressed={finding.choice === "reject"} onClick={() => update(take.id, { choice: "reject" })}>Reject for this cut</button></div>
-        <label>Listening notes for {take.id}<textarea aria-label={`Listening notes ${take.id}`} className="w-full rounded border p-2" value={finding.notes} onChange={event => update(take.id, { notes: event.target.value })} placeholder="Groove, energy, seams, ending and fit"/></label>
-        <label><input type="checkbox" disabled={!audio[take.id]} checked={finding.listened} onChange={event => update(take.id, { listened: event.target.checked, reviewed_at: event.target.checked ? new Date().toISOString() : undefined })}/> I listened to {take.id} and recorded my finding.</label>
+        <div className="flex gap-3"><RclButton className="touch-target" data-testid="take-keep" type="button" aria-pressed={finding.choice === "keep"} onClick={() => update(take.id, { choice: "keep" })}>Keep for this cut</RclButton><RclButton className="touch-target" data-testid="take-discard" type="button" aria-pressed={finding.choice === "reject"} onClick={() => update(take.id, { choice: "reject" })}>Reject for this cut</RclButton></div>
+        <label>Listening notes for {take.id}<RclTextarea aria-label={`Listening notes ${take.id}`} className="w-full rounded border p-2" value={finding.notes} onChange={event => update(take.id, { notes: event.target.value })} placeholder="Groove, energy, seams, ending and fit"/></label>
+        <RclCheckbox label={<>I listened to {take.id}and recorded my finding.</>} disabled={!audio[take.id]} checked={finding.listened} onChange={event => update(take.id, { listened: event.target.checked, reviewed_at: event.target.checked ? new Date().toISOString() : undefined })} />
       </CardContent></Card>;
         })}</div>
-    <label>Reviewer<input aria-label="Reviewer" className="rounded border p-2" value={reviewer} onChange={event => setReviewer(event.target.value)}/></label>
-    <button type="button" className="touch-target" disabled={exporting} onClick={() => void exportReview()}>Export listening review</button>
+    <label>Reviewer<RclInput aria-label="Reviewer" className="rounded border p-2" value={reviewer} onChange={event => setReviewer(event.target.value)}/></label>
+    <RclButton type="button" className="touch-target" disabled={exporting} onClick={() => void exportReview()}>Export listening review</RclButton>
     <p data-testid="batch-partial-notice" role="status">Completed takes remain usable if a batch ends early.</p>
   </section>;
 }

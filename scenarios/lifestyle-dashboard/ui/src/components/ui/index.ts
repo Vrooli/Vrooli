@@ -6,4 +6,5 @@
  */
 
 export { Button, type ButtonProps } from "@vrooli/react-component-library/Button/2";
-export { Card, CardHeader, CardTitle, StatBox, type CardProps } from "./card";
+export { Card, CardHeader, CardTitle, type CardProps } from "@vrooli/react-component-library/Card/1";
+export { StatBox } from "../dashboard/StatBox";

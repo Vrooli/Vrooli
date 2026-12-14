@@ -19,16 +19,16 @@ export function SourceEvidence({ source }: { source: ReleaseSource }) {
   const heading = <span className="break-all font-mono text-xs text-slate-200">{name}</span>;
   return (
     <div className="flex min-w-0 flex-1 items-start gap-1.5">
-      <Icon aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+      <Icon aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-app-muted-foreground" />
       <div className="min-w-0 flex-1">
         {reference || source.excerpt ? (
           <details>
             <summary className="cursor-pointer rounded text-xs text-sky-300 hover:text-sky-200">{heading}</summary>
-            {reference && <p className="mt-1 break-all font-mono text-[11px] text-slate-400">{reference}</p>}
+            {reference && <p className="mt-1 break-all font-mono text-[11px] text-app-muted-foreground">{reference}</p>}
             {source.excerpt && <blockquote className="my-2 whitespace-pre-wrap border-l-2 border-slate-600 pl-2 text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">{source.excerpt}</blockquote>}
           </details>
         ) : heading}
-        {source.detail && <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400 [overflow-wrap:anywhere]">{source.detail}</p>}
+        {source.detail && <p className="mt-0.5 text-[11px] leading-relaxed text-app-muted-foreground [overflow-wrap:anywhere]">{source.detail}</p>}
       </div>
     </div>
   );

@@ -11,6 +11,7 @@ import { LegendPlate } from "../../components/instrument/LegendPlate";
 import { ExperienceSurface, type ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1";
 import { fetchCondition, fetchTrust } from "../../api/reliability";
 import { bandName, trustName } from "./model";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 /**
  * The Condition page.
@@ -209,7 +210,7 @@ export function ConditionPage() {
             />
           ) : (
             <div className="scroller">
-              <table className="annunciator">
+              <Table mode="semantic" className="annunciator">
                 <caption>
                   {t(strings.pages.condition.readingsCaption, {
                     shown: formatNumber(readings.length),
@@ -230,7 +231,7 @@ export function ConditionPage() {
                     <ReadingRow key={reading.id} reading={reading} />
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           )}
         </ExperienceSurface>

@@ -139,11 +139,11 @@
       "path": "/api/v1/asks/{ask_id}/attachments/{name}",
       "method": "GET",
       "summary": "Open one attached file of an ask",
-      "description": "Streams the Hub's stored copy of an attachment (or ?path= inside a folder attachment) to the ask's recipient, with byte ranges for video and audio. Requires a verified owner identity like Answer (401 without one). Unknown asks, other owners' asks, attachments and paths are all 404.",
+      "description": "Streams the Hub's stored copy of an attachment (or ?path= inside a folder attachment) to the ask's recipient, with byte ranges for video and audio. Requires a verified owner identity or the registered portfolio-steward sender with an exact stored continuity attestation (401 without a supported identity). Unknown asks, foreign asks, attachments and paths are all 404.",
       "category": "conversations",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Raw file bytes with Range support for the Hub's viewer; a Connect procedure cannot stream or seek. Metadata for the same attachments is the proto AskAttachment on GetAsk. Errors are plain-text HTTP statuses (401, 404).",
+        "note": "Raw file bytes with Range support for the Hub's viewer; a Connect procedure cannot stream or seek. Metadata for the same attachments is the proto AskAttachment on GetAsk. The portfolio-steward exception is scoped to an exact per-ask source attestation; other service identities remain denied. Errors are plain-text HTTP statuses (401, 404).",
         "proto_payloads": {
           "request": {
             "transport": "none",
@@ -169,7 +169,19 @@
       "category": "conversations",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Streams one image attached to the owner's stored answer. Requires verified owner identity; unknown or foreign answers return 404."
+        "note": "Streams one image attached to a stored answer for a verified reader of the ask; unknown or foreign answers return 404."
+      }
+    },
+    {
+      "id": "conversations_answer_file_content",
+      "path": "/api/v1/asks/{ask_id}/answer-files/{name}",
+      "method": "GET",
+      "summary": "Download one file sent with an answer",
+      "description": "",
+      "category": "conversations",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Downloads one file attached to a stored answer for a verified reader of the ask; unknown or foreign answers return 404."
       }
     },
     {
@@ -252,7 +264,7 @@
       "id": "conversations_answer",
       "path": "/vrooli.notification_hub.v1.conversations.ConversationsService/Answer",
       "method": "POST",
-      "summary": "Record an allowed answer",
+      "summary": "Record an allowed answer or replace the recipient's current answer",
       "description": "",
       "category": "conversations"
     },
@@ -317,6 +329,22 @@
       "path": "/vrooli.notification_hub.v1.conversations.ConversationsService/ListAsks",
       "method": "POST",
       "summary": "List the owner's asks, optionally only open ones",
+      "description": "",
+      "category": "conversations"
+    },
+    {
+      "id": "conversations_list_pending_decision_references",
+      "path": "/vrooli.notification_hub.v1.conversations.ConversationsService/ListPendingDecisionReferences",
+      "method": "POST",
+      "summary": "List safe references to pending owner decisions",
+      "description": "",
+      "category": "conversations"
+    },
+    {
+      "id": "conversations_read_pending_decision_reference",
+      "path": "/vrooli.notification_hub.v1.conversations.ConversationsService/ReadPendingDecisionReference",
+      "method": "POST",
+      "summary": "Read one safe pending owner decision reference",
       "description": "",
       "category": "conversations"
     },
@@ -433,6 +461,38 @@
           }
         }
       }
+    },
+    {
+      "id": "permissions_get_policy",
+      "path": "/vrooli.notification_hub.v1.permissions.PermissionPolicyService/GetPolicy",
+      "method": "POST",
+      "summary": "Read the Notification Hub permission catalog, active grants and change history",
+      "description": "",
+      "category": "permissions"
+    },
+    {
+      "id": "permissions_update_policy",
+      "path": "/vrooli.notification_hub.v1.permissions.PermissionPolicyService/UpdatePolicy",
+      "method": "POST",
+      "summary": "Update Notification Hub permissions using an expected policy revision",
+      "description": "",
+      "category": "permissions"
+    },
+    {
+      "id": "permissions_request_change",
+      "path": "/vrooli.notification_hub.v1.permissions.PermissionPolicyService/RequestChange",
+      "method": "POST",
+      "summary": "Submit a Portfolio Steward permission proposal for owner approval",
+      "description": "",
+      "category": "permissions"
+    },
+    {
+      "id": "permissions_apply_approved_change",
+      "path": "/vrooli.notification_hub.v1.permissions.PermissionPolicyService/ApplyApprovedChange",
+      "method": "POST",
+      "summary": "Apply a permission proposal after its exact owner approval ask is approved",
+      "description": "",
+      "category": "permissions"
     },
     {
       "id": "recipients_get",

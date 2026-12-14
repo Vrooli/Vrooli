@@ -89,14 +89,22 @@ func TestStageFiles_PathTraversalBlocked(t *testing.T) {
 		Git:     fakeGit,
 		RepoDir: "/fake/repo",
 	}, StageRequest{
-		Paths: []string{"../../../etc/passwd"},
+		Paths: []string{"reviewed.go", "nested/../different.go"},
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	// Path traversal paths should be filtered out
-	if result.Success && len(result.Staged) > 0 {
-		t.Fatalf("expected path traversal to be blocked, got staged: %v", result.Staged)
+	if result.Success || fakeGit.AssertCalled("Stage") {
+		t.Fatalf("noncanonical selection must fail as a unit, got staged: %v", result.Staged)
+	}
+}
+
+func TestStageFiles_PreservesExactRepositoryPaths(t *testing.T) {
+	path := "notes[1] .txt "
+	fakeGit := NewFakeGitRunner().AddUntrackedFile(path)
+	result, err := StageFiles(authorizedHumanContext(), StagingDeps{Git: fakeGit, RepoDir: "/fake/repo"}, StageRequest{Paths: []string{path}})
+	if err != nil || !result.Success || len(result.Staged) != 1 || result.Staged[0] != path || !fakeGit.AssertCalledWith("Stage", path) {
+		t.Fatalf("literal staging did not preserve %q: %+v, %v", path, result, err)
 	}
 }
 
@@ -189,11 +197,7 @@ func TestUnstageFiles_GitError(t *testing.T) {
 	}
 }
 
-// --- Integration Tests using real git (marked with suffix _Integration) ---
-// These tests require git to be installed and create real repos in temp directories.
-// Keep these as a safety net to verify ExecGitRunner works with the actual git binary.
-
-func TestStageFiles_WithRealRepo(t *testing.T) {
+func TestStageFiles_WithFakeRunner(t *testing.T) {
 	fakeGit := NewFakeGitRunner().AddUntrackedFile("test.txt")
 	result, err := StageFiles(authorizedHumanContext(), StagingDeps{
 		Git:     fakeGit,
@@ -220,7 +224,7 @@ func TestStageFiles_WithRealRepo(t *testing.T) {
 	}
 }
 
-func TestUnstageFiles_WithRealRepo(t *testing.T) {
+func TestUnstageFiles_WithFakeRunner(t *testing.T) {
 	fakeGit := NewFakeGitRunner().AddStagedFile("test.txt")
 	result, err := UnstageFiles(authorizedHumanContext(), StagingDeps{
 		Git:     fakeGit,

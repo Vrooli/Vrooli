@@ -63,70 +63,136 @@ func (m AttemptManager) StartWithPermissions(ctx context.Context, owner, profile
 }
 
 func (m AttemptManager) start(ctx context.Context, owner, profileID string, intent consentIntent) (StartResult, error) {
-	if owner == "" || profileID == "" || m.Attempts == nil || m.Vault == nil || m.Profiles == nil || m.Now == nil {
+	if !m.readyToStart(owner, profileID) {
 		return StartResult{}, ErrAttemptUnavailable
 	}
+	profile, err := m.startProfile(ctx, owner, profileID)
+	if err != nil {
+		return StartResult{}, err
+	}
+	material, err := buildAttemptMaterial(profile, intent)
+	if err != nil {
+		return StartResult{}, err
+	}
+	ref, err := m.storeVerifier(ctx, material)
+	if err != nil {
+		return StartResult{}, err
+	}
+	attempt := m.newAttempt(owner, profileID, profile, material, ref, intent)
+	if err := m.persistAttempt(ctx, attempt, ref); err != nil {
+		return StartResult{}, err
+	}
+	return StartResult{AttemptID: attempt.ID, AuthorizationURL: material.authorizationURL, ExpiresAt: attempt.ExpiresAt}, nil
+}
+
+type attemptMaterial struct {
+	id, state, nonce, verifier, authorizationURL string
+}
+
+func (m AttemptManager) readyToStart(owner, profileID string) bool {
+	return owner != "" && profileID != "" && m.Attempts != nil && m.Vault != nil && m.Profiles != nil && m.Now != nil
+}
+
+func (m AttemptManager) startProfile(ctx context.Context, owner, profileID string) (Profile, error) {
 	profile, err := m.Profiles.ResolveProfile(ctx, owner, profileID)
 	if err != nil {
-		return StartResult{}, ErrAttemptUnavailable
+		return Profile{}, ErrAttemptUnavailable
 	}
 	if err := profile.Validate(); err != nil {
-		return StartResult{}, err
+		return Profile{}, err
 	}
+	return profile, nil
+}
+
+func buildAttemptMaterial(profile Profile, intent consentIntent) (attemptMaterial, error) {
 	id, err := randomToken()
 	if err != nil {
-		return StartResult{}, err
+		return attemptMaterial{}, err
 	}
 	state, err := randomToken()
 	if err != nil {
-		return StartResult{}, err
+		return attemptMaterial{}, err
 	}
 	nonce, err := randomToken()
 	if err != nil {
-		return StartResult{}, err
+		return attemptMaterial{}, err
 	}
 	verifier := oauth2.GenerateVerifier()
-	authorizationURL, err := authorizationURL(profile, state, nonce, verifier, intent)
+	url, err := authorizationURL(profile, state, nonce, verifier, intent)
 	if err != nil {
-		return StartResult{}, err
+		return attemptMaterial{}, err
 	}
-	ref, err := m.Vault.Store(ctx, id, verifier)
-	if err != nil || ref == "" {
-		if ref != "" {
-			if cleanupErr := m.Vault.Delete(ctx, ref); cleanupErr != nil {
-				return StartResult{}, fmt.Errorf("%w: verifier cleanup failed", ErrAttemptUnavailable)
-			}
+	return attemptMaterial{id: id, state: state, nonce: nonce, verifier: verifier, authorizationURL: url}, nil
+}
+
+func (m AttemptManager) storeVerifier(ctx context.Context, material attemptMaterial) (string, error) {
+	ref, err := m.Vault.Store(ctx, material.id, material.verifier)
+	if err == nil && ref != "" {
+		return ref, nil
+	}
+	if ref != "" {
+		if cleanupErr := m.Vault.Delete(ctx, ref); cleanupErr != nil {
+			return "", fmt.Errorf("%w: verifier cleanup failed", ErrAttemptUnavailable)
 		}
-		return StartResult{}, ErrAttemptUnavailable
 	}
-	attempt := Attempt{ID: id, Owner: owner, ProfileID: profileID, SecretRef: ref, StateDigest: sha256.Sum256([]byte(state)), NonceDigest: sha256.Sum256([]byte(nonce)), ProfileDigest: profileDigestForAttempt(profile, intent.send, intent.modify), ExpiresAt: m.Now().UTC().Add(10 * time.Minute)}
+	return "", ErrAttemptUnavailable
+}
+
+func (m AttemptManager) newAttempt(owner, profileID string, profile Profile, material attemptMaterial, ref string, intent consentIntent) Attempt {
+	return Attempt{
+		ID: material.id, Owner: owner, ProfileID: profileID, SecretRef: ref,
+		StateDigest: sha256.Sum256([]byte(material.state)), NonceDigest: sha256.Sum256([]byte(material.nonce)),
+		ProfileDigest: profileDigestForAttempt(profile, intent.send, intent.modify),
+		ExpiresAt:     m.Now().UTC().Add(10 * time.Minute),
+	}
+}
+
+func (m AttemptManager) persistAttempt(ctx context.Context, attempt Attempt, ref string) error {
 	if err := m.Attempts.Create(ctx, attempt); err != nil {
 		if cleanupErr := m.Vault.Delete(ctx, ref); cleanupErr != nil {
-			return StartResult{}, fmt.Errorf("%w: attempt creation and verifier cleanup failed", ErrAttemptUnavailable)
+			return fmt.Errorf("%w: attempt creation and verifier cleanup failed", ErrAttemptUnavailable)
 		}
-		return StartResult{}, ErrAttemptUnavailable
+		return ErrAttemptUnavailable
 	}
-	return StartResult{AttemptID: id, AuthorizationURL: authorizationURL, ExpiresAt: attempt.ExpiresAt}, nil
+	return nil
 }
 
 // ClaimCallback rejects malformed state before asking the durable store to
 // claim it. Claiming is not proof of Google identity or delivery of a token.
 func (m AttemptManager) ClaimCallback(ctx context.Context, owner, state string) (Attempt, error) {
-	if m.Attempts == nil || m.Profiles == nil || m.Vault == nil || m.Now == nil || owner == "" || !validToken(state, 43, 43) {
+	if !m.readyToClaim(owner, state) {
 		return Attempt{}, ErrAttemptUnavailable
 	}
 	a, err := m.Attempts.Claim(ctx, sha256.Sum256([]byte(state)), owner, m.Now().UTC())
 	if err != nil {
 		return Attempt{}, ErrAttemptUnavailable
 	}
-	profile, err := m.Profiles.ResolveProfile(ctx, a.Owner, a.ProfileID)
-	if err != nil || profile.Validate() != nil || !setAttemptIntent(&a, profile) {
-		if cleanupErr := m.Vault.Delete(ctx, a.SecretRef); cleanupErr != nil {
-			return Attempt{}, fmt.Errorf("%w: verifier cleanup failed", ErrAttemptUnavailable)
+	if err := m.validateClaimedProfile(ctx, &a); err != nil {
+		if cleanupErr := m.deleteClaimedVerifier(ctx, a.SecretRef); cleanupErr != nil {
+			return Attempt{}, cleanupErr
 		}
 		return Attempt{}, ErrAttemptUnavailable
 	}
 	return a, nil
+}
+
+func (m AttemptManager) readyToClaim(owner, state string) bool {
+	return m.Attempts != nil && m.Profiles != nil && m.Vault != nil && m.Now != nil && owner != "" && validToken(state, 43, 43)
+}
+
+func (m AttemptManager) validateClaimedProfile(ctx context.Context, attempt *Attempt) error {
+	profile, err := m.Profiles.ResolveProfile(ctx, attempt.Owner, attempt.ProfileID)
+	if err != nil || profile.Validate() != nil || !setAttemptIntent(attempt, profile) {
+		return ErrAttemptUnavailable
+	}
+	return nil
+}
+
+func (m AttemptManager) deleteClaimedVerifier(ctx context.Context, ref string) error {
+	if err := m.Vault.Delete(ctx, ref); err != nil {
+		return fmt.Errorf("%w: verifier cleanup failed", ErrAttemptUnavailable)
+	}
+	return nil
 }
 
 func profileDigest(profile Profile) [32]byte {

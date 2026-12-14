@@ -150,9 +150,9 @@ export function AutoTab({
   return (
     <div className={`h-full flex flex-col ${className}`}>
       {/* Header: Settings button and clear */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          <span className="text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">
             AI Navigator
           </span>
         </div>
@@ -160,7 +160,7 @@ export function AutoTab({
           {onClear && messages.length > 0 && (
             <button
               onClick={onClear}
-              className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors"
+              className="p-1.5 text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-700)] dark:hover:text-[color:var(--color-neutral-gray-200)] hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-800)] rounded-md transition-colors"
               title="Clear conversation"
               aria-label="Clear conversation"
             >
@@ -176,7 +176,7 @@ export function AutoTab({
           )}
           <button
             onClick={() => setIsSettingsOpen(true)}
-            className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors"
+            className="p-1.5 text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-700)] dark:hover:text-[color:var(--color-neutral-gray-200)] hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-800)] rounded-md transition-colors"
             title="AI Settings"
             aria-label="AI Settings"
           >
@@ -201,9 +201,9 @@ export function AutoTab({
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-3">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center text-gray-500 dark:text-gray-400 px-4">
+          <div className="h-full flex flex-col items-center justify-center text-center text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] px-4">
             <svg
-              className="w-12 h-12 mb-3 text-gray-300 dark:text-gray-600"
+              className="w-12 h-12 mb-3 text-[color:var(--color-neutral-gray-300)] dark:text-[color:var(--color-neutral-gray-600)]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -221,12 +221,12 @@ export function AutoTab({
             </p>
             {/* Example prompts */}
             <div className="w-full max-w-xs space-y-2">
-              <p className="text-xs font-medium text-gray-400 dark:text-gray-500 mb-2">Try something like:</p>
+              <p className="text-xs font-medium text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)] mb-2">Try something like:</p>
               {EXAMPLE_PROMPTS.map((example, index) => (
                 <button
                   key={index}
                   onClick={() => handleExampleClick(example)}
-                  className="w-full text-left px-3 py-2 text-xs text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                  className="w-full text-left px-3 py-2 text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-300)] bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] rounded-lg hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-700)] transition-colors"
                 >
                   "{example}"
                 </button>
@@ -247,7 +247,7 @@ export function AutoTab({
       </div>
 
       {/* Input Area */}
-      <div className="px-3 py-2 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+      <div className="px-3 py-2 border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/50">
         <form onSubmit={handleSubmit} className="flex gap-2 items-end">
           <textarea
             ref={inputRef}
@@ -256,14 +256,14 @@ export function AutoTab({
             onKeyDown={handleKeyDown}
             placeholder={isNavigating ? 'Navigation in progress...' : 'Where do you want to go?'}
             disabled={isNavigating}
-            className="flex-1 min-h-[40px] max-h-[136px] px-3 py-2 text-sm leading-5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 min-h-[40px] max-h-[136px] px-3 py-2 text-sm leading-5 bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[color:var(--color-accent-purple-500)] focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
             rows={1}
             aria-label="Navigation prompt"
           />
           <button
             type="submit"
             disabled={!inputValue.trim() || isNavigating}
-            className="px-4 py-2 text-sm font-medium text-white bg-purple-500 rounded-lg hover:bg-purple-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="px-4 py-2 text-sm font-medium text-[color:var(--color-contrast-light)] bg-[color:var(--color-accent-purple-500)] rounded-lg hover:bg-[color:var(--color-accent-purple-600)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             aria-label="Send message"
           >
             {isNavigating ? (

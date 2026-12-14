@@ -41,7 +41,7 @@ describe('AIMessageBubble', () => {
       const message = createUserMessage('Test message');
       const { container } = render(<AIMessageBubble message={message} />);
 
-      const bubble = container.querySelector('.bg-purple-600');
+      const bubble = container.querySelector('.bg-[color:var(--color-accent-purple-600)]');
       expect(bubble).toBeInTheDocument();
     });
 
@@ -67,7 +67,7 @@ describe('AIMessageBubble', () => {
       const message = createSystemMessage('Test system message');
       const { container } = render(<AIMessageBubble message={message} />);
 
-      const bubble = container.querySelector('.bg-gray-100');
+      const bubble = container.querySelector('.bg-[color:var(--color-neutral-gray-100)]');
       expect(bubble).toBeInTheDocument();
     });
   });

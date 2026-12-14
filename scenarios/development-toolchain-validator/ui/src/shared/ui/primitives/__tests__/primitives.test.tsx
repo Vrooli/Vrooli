@@ -10,16 +10,12 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-import { Badge } from "../Badge";
 import { Button } from "../Button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../Card";
-import { Dialog, DialogTitle } from "../Dialog";
 import { Input } from "../Input";
 import { Popover } from "../Popover";
 import { ScrollArea } from "../ScrollArea";
-import { Select } from "../Select";
 import { Sheet, SheetTitle } from "../Sheet";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "../Tabs";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { Textarea } from "../Textarea";
 import { Tooltip } from "../Tooltip";
 
@@ -50,43 +46,6 @@ describe("Button primitive", () => {
   });
 });
 
-describe("Badge primitive", () => {
-  it("emits the verdict variant on data-variant", () => {
-    wrap(<Badge variant="verdict-pass" data-testid="bg">pass</Badge>);
-    expect(screen.getByTestId("bg")).toHaveAttribute("data-variant", "verdict-pass");
-  });
-
-  it("defaults to the neutral variant", () => {
-    wrap(<Badge data-testid="bg-default">neutral</Badge>);
-    expect(screen.getByTestId("bg-default")).toHaveAttribute("data-variant", "neutral");
-  });
-});
-
-describe("Card primitive", () => {
-  it("emits the surface variant on data-variant", () => {
-    wrap(<Card surface="raised" data-testid="c">x</Card>);
-    expect(screen.getByTestId("c")).toHaveAttribute("data-variant", "raised");
-  });
-
-  it("renders every card subcomponent", () => {
-    wrap(
-      <Card data-testid="c">
-        <CardHeader data-testid="card-header">
-          <CardTitle data-testid="card-title">title</CardTitle>
-          <CardDescription data-testid="card-description">description</CardDescription>
-        </CardHeader>
-        <CardContent data-testid="card-content">content</CardContent>
-        <CardFooter data-testid="card-footer">footer</CardFooter>
-      </Card>,
-    );
-    expect(screen.getByTestId("card-header")).toBeInTheDocument();
-    expect(screen.getByTestId("card-title")).toBeInTheDocument();
-    expect(screen.getByTestId("card-description")).toBeInTheDocument();
-    expect(screen.getByTestId("card-content")).toBeInTheDocument();
-    expect(screen.getByTestId("card-footer")).toBeInTheDocument();
-  });
-});
-
 describe("Input primitive", () => {
   it("renders an input with the focus-ring class token", () => {
     wrap(<Input data-testid="i" />);
@@ -98,19 +57,6 @@ describe("Textarea primitive", () => {
   it("renders a textarea with the input surface token", () => {
     wrap(<Textarea data-testid="t" />);
     expect(screen.getByTestId("t").className).toMatch(/bg-app-surface-input/);
-  });
-});
-
-describe("Select primitive", () => {
-  it("renders a native <select> with token classes", () => {
-    wrap(
-      <Select data-testid="s">
-        <option value="a">a</option>
-      </Select>,
-    );
-    const el = screen.getByTestId("s");
-    expect(el.tagName.toLowerCase()).toBe("select");
-    expect(el.className).toMatch(/bg-app-surface-input/);
   });
 });
 
@@ -136,30 +82,15 @@ describe("ScrollArea primitive", () => {
 
 describe("Tabs primitive", () => {
   it("renders the active panel only", () => {
-    wrap(
-      <Tabs value="a" onValueChange={() => undefined}>
-        <TabsList>
-          <TabsTrigger value="a">A</TabsTrigger>
-          <TabsTrigger value="b">B</TabsTrigger>
-        </TabsList>
-        <TabsContent value="a"><span data-testid="panel-a">A body</span></TabsContent>
-        <TabsContent value="b"><span data-testid="panel-b">B body</span></TabsContent>
-      </Tabs>,
-    );
+    wrap(<Tabs
+      items={["a", "b"]}
+      active="a"
+      onChange={() => undefined}
+      panels={{ a: <span data-testid="panel-a">A body</span>, b: <span data-testid="panel-b">B body</span> }}
+      ariaLabel="Example"
+    />);
     expect(screen.getByTestId("panel-a")).toBeInTheDocument();
     expect(screen.queryByTestId("panel-b")).not.toBeInTheDocument();
-  });
-});
-
-describe("Dialog primitive", () => {
-  it("does not render when closed", () => {
-    wrap(<Dialog open={false} onOpenChange={() => undefined}><DialogTitle>hi</DialogTitle></Dialog>);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("renders when open", () => {
-    wrap(<Dialog open onOpenChange={() => undefined} ariaLabel="x"><DialogTitle>hi</DialogTitle></Dialog>);
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
 

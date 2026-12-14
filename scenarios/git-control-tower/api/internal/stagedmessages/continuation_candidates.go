@@ -42,7 +42,7 @@ func (g GitContinuations) Continuations(ctx context.Context, dir string, snapsho
 	}
 	reader := g.Reader
 	if reader == nil {
-		reader = execGitCommandReader{}
+		return nil, fmt.Errorf("Git command reader is required")
 	}
 	out, err := reader.Read(ctx, dir, nil, "-c", "core.quotePath=false", "log", "-n", strconv.Itoa(continuationHistoryDepth), "--no-merges", "--first-parent", "--name-only", "--format=%x1e%H%x1f%ct%x1f%B%x1f", "HEAD", "--")
 	if err != nil {

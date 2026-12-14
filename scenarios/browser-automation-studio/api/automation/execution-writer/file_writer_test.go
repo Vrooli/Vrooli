@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -280,6 +281,9 @@ func TestNetworkEvidenceRedactsSecretsBeforePublishingInlineAndStoredArtifacts(t
 	dir := t.TempDir()
 	store := &captureArtifactStorage{MemoryStorage: storage.NewMemoryStorage(), objects: map[string][]byte{}}
 	writer := NewFileWriter(noopRepo{}, store, nil, NewStaticRoot(dir))
+	cfg := config.DefaultArtifactSettings()
+	cfg.CollectConsoleLogs = false
+	writer.SetArtifactConfig(&cfg)
 	executionID := uuid.New()
 	plan := contracts.ExecutionPlan{ExecutionID: executionID, WorkflowID: uuid.New()}
 	outcome := contracts.StepOutcome{
@@ -389,6 +393,84 @@ func TestInlineTelemetryRemainsAttributableWhenSnapshotStorageFails(t *testing.T
 		require.Len(t, ref.GetSha256(), 64)
 		require.NotEmpty(t, ref.GetId())
 	}
+}
+
+func TestRequestedEmptyConsoleCaptureHasAnExplicitReceipt(t *testing.T) {
+	root := t.TempDir()
+	store := storage.NewMemoryStorage()
+	writer := NewFileWriter(nil, store, nil, NewStaticRoot(root))
+	cfg := config.DefaultArtifactSettings()
+	cfg.CollectConsoleLogs = true
+	writer.SetArtifactConfig(&cfg)
+	plan := contracts.ExecutionPlan{ExecutionID: uuid.New(), WorkflowID: uuid.New()}
+	outcome := contracts.StepOutcome{
+		ExecutionID: plan.ExecutionID,
+		StepIndex:   0,
+		NodeID:      "quiet-page",
+		StepType:    "navigate",
+		Success:     true,
+		ConsoleLogs: nil,
+	}
+
+	_, err := writer.RecordStepOutcome(context.Background(), plan, outcome)
+	require.NoError(t, err)
+
+	timelineData, err := os.ReadFile(filepath.Join(root, plan.ExecutionID.String(), protoTimelineFileName))
+	require.NoError(t, err)
+	var timeline bastimeline.ExecutionTimeline
+	require.NoError(t, protojson.Unmarshal(timelineData, &timeline))
+	require.Len(t, timeline.GetEntries(), 1)
+	receipt := timeline.GetEntries()[0].GetTelemetry().GetConsoleLogArtifact()
+	require.NotNil(t, receipt, "requested capture must be distinguishable from an omitted capture")
+	require.Equal(t, "application/json", receipt.GetContentType())
+	require.EqualValues(t, 2, receipt.GetSizeBytes())
+
+	baseName := buildScreenshotBaseName(plan, outcome)
+	reader, _, err := store.GetArtifact(context.Background(), fmt.Sprintf("%s/artifacts/console/%s.json", plan.ExecutionID, baseName))
+	require.NoError(t, err)
+	defer reader.Close()
+	payload, err := io.ReadAll(reader)
+	require.NoError(t, err)
+	require.Equal(t, "[]", string(payload), "empty capture should be explicitly represented as zero console entries")
+}
+
+func TestRequestedEmptyNetworkCaptureHasAnExplicitReceipt(t *testing.T) {
+	root := t.TempDir()
+	store := storage.NewMemoryStorage()
+	writer := NewFileWriter(nil, store, nil, NewStaticRoot(root))
+	cfg := config.DefaultArtifactSettings()
+	cfg.CollectNetworkEvents = true
+	writer.SetArtifactConfig(&cfg)
+	plan := contracts.ExecutionPlan{ExecutionID: uuid.New(), WorkflowID: uuid.New()}
+	outcome := contracts.StepOutcome{
+		ExecutionID: plan.ExecutionID,
+		StepIndex:   0,
+		NodeID:      "quiet-network-window",
+		StepType:    "click",
+		Success:     true,
+		Network:     nil,
+	}
+
+	_, err := writer.RecordStepOutcome(context.Background(), plan, outcome)
+	require.NoError(t, err)
+
+	timelineData, err := os.ReadFile(filepath.Join(root, plan.ExecutionID.String(), protoTimelineFileName))
+	require.NoError(t, err)
+	var timeline bastimeline.ExecutionTimeline
+	require.NoError(t, protojson.Unmarshal(timelineData, &timeline))
+	require.Len(t, timeline.GetEntries(), 1)
+	receipt := timeline.GetEntries()[0].GetTelemetry().GetNetworkEventArtifact()
+	require.NotNil(t, receipt, "requested capture must be distinguishable from an omitted capture")
+	require.Equal(t, "application/json", receipt.GetContentType())
+	require.EqualValues(t, 2, receipt.GetSizeBytes())
+
+	baseName := buildScreenshotBaseName(plan, outcome)
+	reader, _, err := store.GetArtifact(context.Background(), fmt.Sprintf("%s/artifacts/network/%s.json", plan.ExecutionID, baseName))
+	require.NoError(t, err)
+	defer reader.Close()
+	payload, err := io.ReadAll(reader)
+	require.NoError(t, err)
+	require.Equal(t, "[]", string(payload), "empty capture should be explicitly represented as zero network events")
 }
 
 func TestScreenshotMetadataUsesEncodedPixelDimensions(t *testing.T) {

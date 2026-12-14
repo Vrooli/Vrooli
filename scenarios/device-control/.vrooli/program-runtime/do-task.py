@@ -1,7 +1,6 @@
 """Compose identity resolution and one owner-verified device operation."""
 import json
 
-inputs = {}
 is_agent = False
 identity = {}
 envelope = {"program": "device-control.do-task", "version": "2", "status": "failed",

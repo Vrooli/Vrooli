@@ -59,12 +59,7 @@
 /*
  * The top chrome band.
  *
- * `apple-mobile-web-app-status-bar-style: black-translucent` means the OS status
- * bar OVERLAYS the top of the page rather than reserving space above it, so the
- * page must paint that band itself — and it must paint it in the chrome colour,
- * not the page ground, or the status bar sits on a different colour from the
- * header beneath it.
- *
+ * Keep the header colour continuous across any safe-area inset.
  * The gutter is therefore `max(safe-area-inset, 24px)`: the real inset on a
  * device that has one, and a floor everywhere else so no header content falls
  * inside the band. Without the floor the band contains glyphs, which is both a

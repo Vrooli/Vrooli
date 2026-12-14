@@ -1,4 +1,4 @@
-import type { ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1.0.3";
+import type { ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1";
 import type { Reading, SourceMetadata } from "./api";
 
 export interface RoomSurfaceStatus {

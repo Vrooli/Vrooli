@@ -22,6 +22,7 @@ const isAskChanged = (error: unknown): boolean => hasHubReason(error, REASON_ASK
 export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: Ask; subject: string; attemptSubject: string; draft: PacketDraft }) {
   const queryClient = useQueryClient();
   const [attempt, setAttempt] = useState(() => readAskAttempt(attemptSubject, ask.id));
+  const [revising, setRevising] = useState(false);
   const [dismissAttempt, setDismissAttempt] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(() => (attempt ? "uncertain" : null));
   const [recordedLabel, setRecordedLabel] = useState("");
@@ -40,6 +41,7 @@ export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: As
       queryClient.setQueryData(["ask", ask.id, subject], current);
       if (current.state === "answered" && attempt && current.answer === attempt.answer && current.note === attempt.note) {
         setOutcome("recorded");
+        setRevising(false);
         setRecordedLabel(current.answerLabel || current.answer);
         clearAskDraft(subject, ask.id);
       } else if (current.state === "pending" || current.state === "escalated" || (current.state === "expired" && current.answerable)) {
@@ -71,7 +73,12 @@ export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: As
         ...answer,
         images: payload.images.map((image) => ({ ...image, sizeBytes: BigInt(image.sizeBytes) })),
         ...(attachments?.length ? { attachments: attachments.map((file) => ({ ...file, sizeBytes: BigInt(file.sizeBytes) })) } : {}),
-      }, answerRevision(ask.revisionCount));
+      }, {
+        headers: {
+          ...answerRevision(ask.revisionCount).headers,
+          ...(revising && ask.answeredAt ? { "Hub-Answer-Replacement": ask.answeredAt } : {}),
+        },
+      });
     },
     // A successful mutation response is not the displayed terminal state.
     // Confirm the saved answer from the recipient-scoped read path first.
@@ -116,12 +123,24 @@ export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: As
     settling: Boolean(attempt) || dismissAttempt,
     sending: answer.isPending,
     sent: answer.isSuccess,
+    revising,
     dismissing: dismissMutation.isPending,
     checking: readback.isPending,
     busy,
     submit: () => submitWith(draft),
     /** Send a draft another screen has already formed (focus review's "accept"). */
     submitDraft: (next: PacketDraft) => submitWith(next),
+    beginRevision: () => {
+      if (busy) return;
+      setAttempt(null);
+      clearAskAttempt(subject, ask.id);
+      setRevising(true);
+      setOutcome(null);
+    },
+    cancelRevision: () => {
+      setRevising(false);
+      setOutcome(null);
+    },
     dismiss: () => {
       if (busy) return;
       setDismissAttempt(true);

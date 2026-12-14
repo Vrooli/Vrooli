@@ -174,6 +174,8 @@ func register(s *service, manifest []byte) (cliapp.SubcommandGroup, error) {
 		"report-followthrough":          s.reportFollowthrough,
 		"revise-presentation":           s.revisePresentation,
 		"stored-attachment":             s.downloadStoredAttachment,
+		"answer-attachment":             s.downloadAnswerAttachment,
+		"answer-image":                  s.downloadAnswerImage,
 		"ConversationsService.ListAsks": s.list,
 	})
 	if err != nil {

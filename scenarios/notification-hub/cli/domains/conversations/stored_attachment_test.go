@@ -42,3 +42,29 @@ func TestGetStoredAttachmentDoesNotExposeRefusalBodyOrAcceptPathTraversal(t *tes
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "one path segment")
 }
+
+func TestGetAnswerAttachmentUsesAnswerFileRoute(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/api/v1/asks/ask/answer-files/report.txt", r.URL.Path)
+		_, _ = fmt.Fprint(w, "answer evidence")
+	}))
+	defer server.Close()
+	content, digest, err := getStoredAttachmentAt(server.Client(), server.URL, "ask", "report.txt", "answer-files")
+	require.NoError(t, err)
+	require.Equal(t, "answer evidence", string(content))
+	want := sha256.Sum256(content)
+	require.Equal(t, hex.EncodeToString(want[:]), digest)
+}
+
+func TestGetAnswerImageUsesAnswerImageRoute(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/api/v1/asks/ask/answer-images/plot.png", r.URL.Path)
+		_, _ = fmt.Fprint(w, "image bytes")
+	}))
+	defer server.Close()
+	content, digest, err := getStoredAttachmentAt(server.Client(), server.URL, "ask", "plot.png", "answer-images")
+	require.NoError(t, err)
+	require.Equal(t, "image bytes", string(content))
+	want := sha256.Sum256(content)
+	require.Equal(t, hex.EncodeToString(want[:]), digest)
+}

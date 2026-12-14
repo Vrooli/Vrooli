@@ -11,6 +11,7 @@ Start by verifying the scenario through lifecycle commands:
 ```bash
 make setup
 make start
+vrooli scenario wait portal
 vrooli scenario status portal
 ```
 

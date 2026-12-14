@@ -104,11 +104,11 @@ describe("TopHeader", () => {
       expect(screen.getByTestId(selectors.nav.topHeaderHealth)).toHaveTextContent("healthy");
     });
     expect(screen.getByTestId(selectors.nav.topHeaderConvergence)).toHaveAttribute(
-      "data-variant",
-      "verdict-pass",
+      "data-tone",
+      "success",
     );
     expect(screen.getByTestId(selectors.nav.topHeaderStale)).toHaveAttribute(
-      "data-variant",
+      "data-tone",
       "neutral",
     );
   });
@@ -139,8 +139,8 @@ describe("TopHeader", () => {
       expect(screen.getByTestId(selectors.nav.topHeaderHealth)).toHaveTextContent("offline");
     });
     expect(screen.getByTestId(selectors.nav.topHeaderStale)).toHaveAttribute(
-      "data-variant",
-      "verdict-stale",
+      "data-tone",
+      "warning",
     );
   });
 });

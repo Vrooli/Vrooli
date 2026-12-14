@@ -10,6 +10,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 
 import { casesClient } from "../api/cases";
 import { selectors } from "../consts/selectors";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 type PrivatePacketCase = {
   id: string;
@@ -75,10 +76,7 @@ export function AttentionPage() {
         <CardHeader><CardTitle as="h2">Deliver a current private case packet</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium" htmlFor="attention-case">Private case
-            <select id="attention-case" value={selectedCaseID} onChange={(event) => setSelectedCaseID(event.target.value)} className="min-h-11 rounded-md border border-app-border bg-app-surface px-3 py-2">
-              <option value="">Choose a private case</option>
-              {privateCases.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.id}</option>)}
-            </select>
+            <RclSelect options={[{ value: "", label: "Choose a private case" }, ...privateCases.map((item) => ({ value: String(item.id), label: String(item.title) + "·" + String(item.id) }))]} id="attention-case" value={selectedCaseID} onValueChange={(selectedValue) => setSelectedCaseID(selectedValue)} className="min-h-11 rounded-md border border-app-border bg-app-surface px-3 py-2"></RclSelect>
           </label>
           <Button disabled={!selected || deliver.isPending} onClick={() => deliver.mutate()} data-testid={selectors.pages.attentionDeliverButton}>
             <ArrowDownToLine aria-hidden="true" /> {deliveryByCase.has(selectedCaseID) ? "Refresh local packet" : "Deliver to local attention"}

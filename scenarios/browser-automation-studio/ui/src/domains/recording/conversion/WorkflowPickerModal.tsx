@@ -105,28 +105,28 @@ export function WorkflowPickerModal({
       onDismiss={onClose}
       ariaLabelledBy={titleId}
       size="xl"
-      overlayClassName="bg-black/70 backdrop-blur-sm"
-      className="bg-gray-900 border border-gray-700/50 shadow-2xl rounded-2xl overflow-hidden"
+      overlayClassName="bg-[color:var(--color-contrast-dark)]/70 backdrop-blur-sm"
+      className="bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)]/50 shadow-2xl rounded-2xl overflow-hidden"
     >
       <div className="flex flex-col max-h-[85vh]">
         {/* Header */}
         <div className="relative px-6 pt-6 pb-4 flex-shrink-0">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+            className="absolute top-4 right-4 p-2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
             aria-label="Close dialog"
           >
             <X size={18} />
           </button>
 
           <div className="flex flex-col items-center text-center mb-4">
-            <div className="w-14 h-14 bg-gradient-to-br from-flow-accent/30 to-green-500/20 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-flow-accent/10">
+            <div className="w-14 h-14 bg-gradient-to-br from-flow-accent/30 to-[color:var(--color-success-green-500)]/20 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-flow-accent/10">
               <Play size={28} className="text-flow-accent" />
             </div>
-            <h2 id={titleId} className="text-xl font-bold text-white tracking-tight">
+            <h2 id={titleId} className="text-xl font-bold text-[color:var(--color-contrast-light)] tracking-tight">
               Select Workflow
             </h2>
-            <p className="text-sm text-gray-400 mt-1">Choose a workflow to execute</p>
+            <p className="text-sm text-[color:var(--color-neutral-gray-400)] mt-1">Choose a workflow to execute</p>
           </div>
 
           {/* Project selector */}
@@ -144,18 +144,18 @@ export function WorkflowPickerModal({
           {/* Search input */}
           {workflows.length > 0 && (
             <div className="relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)]" />
               <input
                 type="text"
                 placeholder="Search workflows..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-700 bg-gray-800/50 text-white placeholder-gray-500 text-sm focus:outline-none focus:border-flow-accent focus:ring-1 focus:ring-flow-accent/50 transition-colors"
+                className="w-full pl-9 pr-4 py-2 rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/50 text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] text-sm focus:outline-none focus:border-flow-accent focus:ring-1 focus:ring-flow-accent/50 transition-colors"
               />
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] transition-colors"
                   aria-label="Clear search"
                 >
                   <X size={14} />
@@ -169,27 +169,27 @@ export function WorkflowPickerModal({
         <div className="px-6 pb-6 flex-1 overflow-y-auto min-h-0">
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
-              <div className="w-8 h-8 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+              <div className="w-8 h-8 border-2 border-[color:var(--color-neutral-gray-400)] border-t-transparent rounded-full animate-spin" />
             </div>
           ) : workflows.length === 0 ? (
             <div className="text-center py-12">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-800 flex items-center justify-center">
-                <Play size={28} className="text-gray-500" />
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[color:var(--color-neutral-gray-800)] flex items-center justify-center">
+                <Play size={28} className="text-[color:var(--color-neutral-gray-500)]" />
               </div>
-              <p className="text-gray-400 text-sm">No workflows in this project</p>
-              <p className="text-gray-500 text-xs mt-1">
+              <p className="text-[color:var(--color-neutral-gray-400)] text-sm">No workflows in this project</p>
+              <p className="text-[color:var(--color-neutral-gray-500)] text-xs mt-1">
                 Create a workflow first by recording actions
               </p>
             </div>
           ) : filteredWorkflows.length === 0 ? (
             <div className="text-center py-12">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-800 flex items-center justify-center">
-                <Search size={28} className="text-gray-500" />
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[color:var(--color-neutral-gray-800)] flex items-center justify-center">
+                <Search size={28} className="text-[color:var(--color-neutral-gray-500)]" />
               </div>
-              <p className="text-gray-400 text-sm">No workflows match your search</p>
+              <p className="text-[color:var(--color-neutral-gray-400)] text-sm">No workflows match your search</p>
               <button
                 onClick={() => setSearchTerm('')}
-                className="text-flow-accent hover:text-blue-400 text-sm mt-2 transition-colors"
+                className="text-flow-accent hover:text-[color:var(--color-primary-blue-400)] text-sm mt-2 transition-colors"
               >
                 Clear search
               </button>

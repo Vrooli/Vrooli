@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { create, toJson } from "@bufbuild/protobuf";
@@ -17,9 +17,10 @@ import { emptyDraft, withAttachmentNote } from "./model/draft";
 import { clearAskDrafts, readAskAttempt, readAskDraft, writeAskDraft } from "./model/draftStore";
 
 vi.mock("../../api/notifications", () => ({
+  sessionFetch: vi.fn(),
   ROUTED_TEST_LEASE_EXPIRED_EVENT: "notification-hub:routed-test-lease-expired",
   identityClient: { getSession: vi.fn(), login: vi.fn() },
-  conversationsClient: { getAsk: vi.fn(), answerRootWithPassword: vi.fn(), answer: vi.fn(), dismiss: vi.fn(), listAsks: vi.fn(), requestContext: vi.fn() },
+  conversationsClient: { getAsk: vi.fn(), answerRootWithPassword: vi.fn(), answer: vi.fn(), dismiss: vi.fn(), listAsks: vi.fn(), listNativeConsents: vi.fn(), requestContext: vi.fn() },
 }));
 vi.mock("../../api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/client")>()),
@@ -82,6 +83,7 @@ beforeEach(async () => {
   await setLocale("en");
   vi.mocked(identityClient.getSession).mockResolvedValue(SIGNED_IN as never);
   vi.mocked(conversationsClient.listAsks).mockResolvedValue({ asks: [], totalAwaiting: 0 } as never);
+  vi.mocked(conversationsClient.listNativeConsents).mockResolvedValue({ consents: [] } as never);
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -89,6 +91,43 @@ afterEach(() => {
   clearAskDrafts();
 });
 
+
+describe("inline decision", () => {
+  it.each([3, 4])("checks the host before reading the ask and checks revision %i before showing it", async revision => {
+    const origin = "https://console.example.test";
+    const parent = { postMessage: vi.fn() };
+    vi.stubGlobal("parent", parent);
+    vi.stubGlobal("top", parent);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(origin)));
+    try {
+      const ask = makeAsk({ id: "ask-1", revisionCount: revision, attachments: [makeAttachment({ name: "brief.html", mediaType: "text/html", explainer: true })] });
+      vi.mocked(conversationsClient.getAsk).mockResolvedValue({ ask } as never);
+      renderWithProviders(<TestAppRouter initialEntries={["/embedded/asks/ask-1?revision=3"]} />, { withoutRouter: true });
+      vi.mocked(fetchAttachment).mockResolvedValue(new Response("<h1>Review rollout</h1>"));
+      const context = { askId: "ask-1", revision: 3 };
+      await waitFor(() => expect(parent.postMessage).toHaveBeenCalledWith({ ...context, type: "hub.packet.connect" }, origin));
+      const mount = (from: string) => window.dispatchEvent(new MessageEvent("message", {
+        origin: from, source: parent as unknown as Window, data: { ...context, type: "console.packet.mount" },
+      }));
+      act(() => { mount("https://other.example.test"); });
+      expect(conversationsClient.getAsk).not.toHaveBeenCalled();
+      act(() => { mount(origin); });
+      await waitFor(() => expect(parent.postMessage).toHaveBeenCalledWith({
+        ...context, type: revision === 3 ? "hub.packet.ready" : "hub.packet.unavailable",
+      }, origin));
+      if (revision === 3) {
+        await waitFor(() => expect(document.querySelector("iframe")?.srcdoc).toContain("Review rollout"));
+        expect(document.querySelector("iframe")).toHaveAttribute("sandbox", "allow-scripts");
+      } else {
+        expect(fetchAttachment).not.toHaveBeenCalled();
+      }
+      expect(conversationsClient.listAsks).not.toHaveBeenCalled();
+      expect(conversationsClient.answer).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe("root reauthentication entry", () => {
   it("opens a password-read root decision and offers a fresh answer verification", async () => {
@@ -351,7 +390,7 @@ describe("a plain decision", () => {
     expect(await screen.findAllByRole("radio")).toHaveLength(3);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(makeAsk().question);
     expect(send()).toBeDisabled();
-    await expectNoA11yViolations(view.container);
+    await act(async () => { await expectNoA11yViolations(view.container); });
   });
 
   it("shows the decision's purpose at once and keeps technical context optional", async () => {
@@ -391,7 +430,7 @@ describe("what protects the operator's answer", () => {
     await openNote(user);
     await user.type(screen.getByTestId(selectors.asks.note), "keep this draft");
 
-    window.dispatchEvent(new Event("notification-hub:session-expired"));
+    act(() => window.dispatchEvent(new Event("notification-hub:session-expired")));
 
     expect(await screen.findByTestId(selectors.session.form)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.asks.question)).toBeInTheDocument();
@@ -418,7 +457,7 @@ describe("what protects the operator's answer", () => {
     const view = renderAsk();
     await user.click(await optionByKey("close"));
 
-    view.queryClient.setQueryData(["owner-session"], { signedIn: true, subject: "owner-2", email: "other@example.test" });
+    act(() => { view.queryClient.setQueryData(["owner-session"], { signedIn: true, subject: "owner-2", email: "other@example.test" }); });
     await waitFor(() => expect(conversationsClient.getAsk).toHaveBeenCalledTimes(2));
     await waitFor(async () => expect(await optionByKey("close")).not.toBeChecked());
     expect(readAskDraft("owner-1", "ask-1").answer).toBe("close");
@@ -442,7 +481,7 @@ describe("what protects the operator's answer", () => {
     await waitFor(() => expect(conversationsClient.getAsk).toHaveBeenCalledTimes(2));
     expect(screen.queryByText(text.outcome.recorded.replace("{{option}}", "Close the goal"))).not.toBeInTheDocument();
     expect(screen.getAllByText(text.outcome.checking)).toHaveLength(2);
-    finishReadback({ ask: makeAsk({ state: "answered", answer: "close", answerLabel: "Close the goal" }) });
+    await act(async () => { finishReadback({ ask: makeAsk({ state: "answered", answer: "close", answerLabel: "Close the goal" }) }); });
     expect(await screen.findByText(text.outcome.recorded.replace("{{option}}", "Close the goal"))).toBeInTheDocument();
     expect(conversationsClient.answer).toHaveBeenCalledTimes(1);
   });
@@ -541,7 +580,7 @@ describe("what protects the operator's answer", () => {
     await user.click(send());
     expect(await screen.findByText(text.outcome.uncertain)).toBeInTheDocument();
 
-    window.dispatchEvent(new Event("notification-hub:session-expired"));
+    act(() => window.dispatchEvent(new Event("notification-hub:session-expired")));
     expect(await screen.findByTestId(selectors.session.form)).toBeInTheDocument();
     expect(screen.queryByTestId(selectors.asks.option)).not.toBeInTheDocument();
     expect(screen.queryByText(TEXT_PRIVATE_DRAFT_NOTE)).not.toBeInTheDocument();
@@ -574,7 +613,7 @@ describe("what protects the operator's answer", () => {
     await user.click(send());
     expect(await screen.findByText(text.outcome.uncertain)).toBeInTheDocument();
 
-    view.queryClient.setQueryData(["owner-session"], { signedIn: true, subject: "owner-2", email: "other@example.test" });
+    act(() => { view.queryClient.setQueryData(["owner-session"], { signedIn: true, subject: "owner-2", email: "other@example.test" }); });
     await waitFor(() => expect(conversationsClient.getAsk).toHaveBeenCalledTimes(2));
     expect(await screen.findAllByTestId(selectors.asks.option)).toHaveLength(3);
     expect(screen.queryByText(text.outcome.uncertain)).not.toBeInTheDocument();
@@ -1063,6 +1102,22 @@ describe("links in the decision text", () => {
     expect(await optionByKey("re-aim")).toBeChecked();
   });
 
+  it("keeps the latest selected file open when an earlier lookup finishes late", async () => {
+    const user = userEvent.setup();
+    let finishFirst!: (value: Awaited<ReturnType<typeof resolveLinkedArtifact>>) => void;
+    vi.mocked(resolveLinkedArtifact).mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }));
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({
+      ask: makeAsk({ question: "Read /work/first.md and /work/second.md." }),
+    } as never);
+    renderAsk();
+
+    await user.click(await screen.findByRole("button", { name: "/work/first.md" }));
+    await user.click(screen.getByRole("button", { name: "/work/second.md" }));
+    expect(await screen.findByTestId("viewer-stub")).toHaveTextContent("linked-artifact|second.md");
+    await act(async () => { finishFirst({ name: "first.md", kind: "markdown", mimeType: "text/markdown", sizeBytes: 12, contentUrl: "/artifact" }); });
+    expect(screen.getByTestId("viewer-stub")).toHaveTextContent("linked-artifact|second.md");
+  });
+
   it("keeps the decision answerable when its linked file source is unavailable", async () => {
     const user = userEvent.setup();
     vi.mocked(conversationsClient.getAsk).mockResolvedValue({ ask: makeAsk({ technicalDetails: "Read /work/plan.md before answering." }) } as never);
@@ -1295,7 +1350,7 @@ describe("a decision packet", () => {
   it("is accessible", async () => {
     const view = renderAsk();
     await screen.findAllByTestId(selectors.packet.question);
-    await expectNoA11yViolations(view.container);
+    await act(async () => { await expectNoA11yViolations(view.container); });
   });
 
   describe("on a phone with several questions", () => {

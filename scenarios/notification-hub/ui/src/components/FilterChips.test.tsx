@@ -28,9 +28,9 @@ afterEach(() => vi.restoreAllMocks());
 describe("FilterChips", () => {
   it("is a strip a capture can recognize, with every chip reachable and the current one marked", () => {
     renderChips();
-    const strip = screen.getByTestId(STRIP);
+    const strip = screen.getByRole("group", { name: "States" });
     expect(strip).toHaveClass("overflow-x-auto");
-    expect(screen.getByTestId("chip-all")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("chip-all")).toHaveAttribute("aria-current", "true");
     expect(screen.getByTestId("chip-expired")).toHaveAttribute("href", "/history?state=expired");
   });
 

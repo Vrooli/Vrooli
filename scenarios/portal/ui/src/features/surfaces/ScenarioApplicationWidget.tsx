@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Maximize2, Pin, RefreshCw } from "lucide-react";
 import { validateApplicationTarget, type ApplicationTarget } from "../../api/applications";
@@ -50,10 +51,10 @@ export function ScenarioApplicationWidget({ target, onExpand, onOpen, onPin, pin
     <header className="flex min-h-12 items-center gap-2 border-b border-app-border px-3">
       <strong className="min-w-0 flex-1 truncate">{label}</strong>
       <span className="text-xs text-app-muted-foreground">{t(target.variant === "shadow" ? strings.appLibrary.shadow : strings.appLibrary.live)}</span>
-      <button type="button" data-testid={selectors.chat.applicationExpand} className="min-h-11 rounded-control border px-3" onClick={onExpand} disabled={!onExpand}><Maximize2 size={16} aria-hidden /> <span>{t(strings.appLibrary.widgetExpand)}</span></button>
-      <button type="button" data-testid={selectors.chat.applicationOpen} className="min-h-11 rounded-control border px-3" onClick={onOpen} disabled={!source}><ExternalLink size={16} aria-hidden /> <span>{t(strings.appLibrary.widgetOpen)}</span></button>
-      {source && <button type="button" data-testid={selectors.chat.applicationRetry} className="min-h-11 rounded-control border px-3" onClick={() => { setState("loading"); setFrameAttempt(value => value + 1); }}><RefreshCw size={16} aria-hidden /> <span>{t(strings.appLibrary.previewRetry)}</span></button>}
-      {onPin && <button type="button" data-testid={selectors.chat.applicationPin} className="min-h-11 min-w-11 rounded-control border" aria-label={t(pinned ? strings.appLibrary.unpinTarget : strings.appLibrary.pinTarget, { app: label })} aria-pressed={pinned} disabled={pinDisabled} onClick={() => onPin(target)}><Pin size={16} aria-hidden /></button>}
+      <RclButton type="button" data-testid={selectors.chat.applicationExpand} className="min-h-11 rounded-control border px-3" onClick={onExpand} disabled={!onExpand}><Maximize2 size={16} aria-hidden /> <span>{t(strings.appLibrary.widgetExpand)}</span></RclButton>
+      <RclButton type="button" data-testid={selectors.chat.applicationOpen} className="min-h-11 rounded-control border px-3" onClick={onOpen} disabled={!source}><ExternalLink size={16} aria-hidden /> <span>{t(strings.appLibrary.widgetOpen)}</span></RclButton>
+      {source && <RclButton type="button" data-testid={selectors.chat.applicationRetry} className="min-h-11 rounded-control border px-3" onClick={() => { setState("loading"); setFrameAttempt(value => value + 1); }}><RefreshCw size={16} aria-hidden /> <span>{t(strings.appLibrary.previewRetry)}</span></RclButton>}
+      {onPin && <RclButton type="button" data-testid={selectors.chat.applicationPin} className="min-h-11 min-w-11 rounded-control border" aria-label={t(pinned ? strings.appLibrary.unpinTarget : strings.appLibrary.pinTarget, { app: label })} aria-pressed={pinned} disabled={pinDisabled} onClick={() => onPin(target)}><Pin size={16} aria-hidden /></RclButton>}
     </header>
     <div className="relative h-56 overflow-hidden bg-app-background">
       {source ? <iframe key={frameAttempt} title={t(strings.appLibrary.previewFrameTitle, { app: label })} src={source.url} loading="lazy" tabIndex={-1} aria-hidden="true" onLoad={() => setState("ready")} onError={() => setState("unavailable")} sandbox={source.sandbox} referrerPolicy="no-referrer" className="pointer-events-none h-[640px] w-[160%] origin-top-left scale-[.625]" /> : null}

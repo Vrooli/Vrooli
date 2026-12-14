@@ -141,52 +141,52 @@ export function ViewportPicker({
         return `${base} ${
           isActive
             ? 'border-flow-accent bg-flow-accent/10 ring-1 ring-flow-accent/40'
-            : 'border-gray-700 hover:border-gray-500 bg-gray-800/40 hover:bg-gray-800/60'
+            : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-500)] bg-[color:var(--color-neutral-gray-800)]/40 hover:bg-[color:var(--color-neutral-gray-800)]/60'
         }`;
       }
       return `${base} ${
         isActive
-          ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-500/40'
-          : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 bg-gray-50 dark:bg-gray-800/40'
+          ? 'border-[color:var(--color-primary-blue-500)] bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/20 ring-1 ring-[color:var(--color-primary-blue-500)]/40'
+          : 'border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-300)] dark:hover:border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/40'
       }`;
     },
     previewContainer: (isActive: boolean) => {
       const base = 'flex items-center justify-center rounded transition-colors';
       if (isDark) {
-        return `${base} ${isActive ? 'bg-flow-accent/20' : 'bg-gray-700/50 group-hover:bg-gray-700/70'}`;
+        return `${base} ${isActive ? 'bg-flow-accent/20' : 'bg-[color:var(--color-neutral-gray-700)]/50 group-hover:bg-[color:var(--color-neutral-gray-700)]/70'}`;
       }
-      return `${base} ${isActive ? 'bg-blue-100 dark:bg-blue-900/30' : 'bg-gray-200 dark:bg-gray-700/50'}`;
+      return `${base} ${isActive ? 'bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/30' : 'bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)]/50'}`;
     },
     previewBox: (isActive: boolean) => {
       if (isDark) {
-        return `rounded-sm border ${isActive ? 'border-flow-accent/60 bg-flow-accent/10' : 'border-gray-500/60 bg-gray-900/40'}`;
+        return `rounded-sm border ${isActive ? 'border-flow-accent/60 bg-flow-accent/10' : 'border-[color:var(--color-neutral-gray-500)]/60 bg-[color:var(--color-neutral-gray-900)]/40'}`;
       }
-      return `rounded-sm border ${isActive ? 'border-blue-400/60 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-400/60 dark:border-gray-500/60 bg-white dark:bg-gray-900/40'}`;
+      return `rounded-sm border ${isActive ? 'border-[color:var(--color-primary-blue-400)]/60 bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/20' : 'border-[color:var(--color-neutral-gray-400)]/60 dark:border-[color:var(--color-neutral-gray-500)]/60 bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)]/40'}`;
     },
-    label: isDark ? 'text-sm font-medium text-surface' : 'text-sm font-medium text-gray-900 dark:text-white',
-    dimensions: isDark ? 'text-xs text-gray-400' : 'text-xs text-gray-500 dark:text-gray-400',
-    description: isDark ? 'text-[11px] text-gray-500' : 'text-[11px] text-gray-400 dark:text-gray-500',
+    label: isDark ? 'text-sm font-medium text-surface' : 'text-sm font-medium text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)]',
+    dimensions: isDark ? 'text-xs text-[color:var(--color-neutral-gray-400)]' : 'text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]',
+    description: isDark ? 'text-[11px] text-[color:var(--color-neutral-gray-500)]' : 'text-[11px] text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)]',
     badge: (isActive: boolean) => {
       const base = 'absolute top-2 right-2 text-[10px] font-medium px-1.5 py-0.5 rounded';
       if (isDark) {
-        return `${base} ${isActive ? 'bg-flow-accent/20 text-flow-accent' : 'bg-gray-700 text-gray-400'}`;
+        return `${base} ${isActive ? 'bg-flow-accent/20 text-flow-accent' : 'bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-400)]'}`;
       }
-      return `${base} ${isActive ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}`;
+      return `${base} ${isActive ? 'bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/30 text-app-primary dark:text-[color:var(--color-primary-blue-400)]' : 'bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]'}`;
     },
-    toggleContainer: 'flex items-center justify-between py-3 mt-2 border-t ' + (isDark ? 'border-gray-700' : 'border-gray-200 dark:border-gray-700'),
-    toggleLabel: isDark ? 'text-sm text-gray-300' : 'text-sm text-gray-700 dark:text-gray-300',
-    toggleDescription: isDark ? 'text-xs text-gray-500' : 'text-xs text-gray-500 dark:text-gray-400',
+    toggleContainer: 'flex items-center justify-between py-3 mt-2 border-t ' + (isDark ? 'border-[color:var(--color-neutral-gray-700)]' : 'border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]'),
+    toggleLabel: isDark ? 'text-sm text-[color:var(--color-neutral-gray-300)]' : 'text-sm text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]',
+    toggleDescription: isDark ? 'text-xs text-[color:var(--color-neutral-gray-500)]' : 'text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]',
     toggleButton: (checked: boolean) => {
       const base = 'relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus:ring-2';
       if (isDark) {
-        return `${base} focus:ring-flow-accent/50 ${checked ? 'bg-flow-accent' : 'bg-gray-600'}`;
+        return `${base} focus:ring-flow-accent/50 ${checked ? 'bg-flow-accent' : 'bg-[color:var(--color-neutral-gray-600)]'}`;
       }
-      return `${base} focus:ring-blue-500/50 ${checked ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`;
+      return `${base} focus:ring-[color:var(--color-primary-blue-500)]/50 ${checked ? 'bg-[color:var(--color-primary-blue-500)]' : 'bg-[color:var(--color-neutral-gray-300)] dark:bg-[color:var(--color-neutral-gray-600)]'}`;
     },
-    inputLabel: isDark ? 'text-xs text-gray-400 flex flex-col gap-1.5' : 'text-xs text-gray-600 dark:text-gray-400 flex flex-col gap-1.5',
+    inputLabel: isDark ? 'text-xs text-[color:var(--color-neutral-gray-400)] flex flex-col gap-1.5' : 'text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] flex flex-col gap-1.5',
     input: isDark
-      ? 'w-full px-3 py-2 text-sm bg-gray-800 border border-gray-700 rounded-lg text-surface focus:outline-none focus:ring-2 focus:ring-flow-accent/50 focus:border-flow-accent'
-      : 'w-full px-3 py-2 text-sm bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500',
+      ? 'w-full px-3 py-2 text-sm bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg text-surface focus:outline-none focus:ring-2 focus:ring-flow-accent/50 focus:border-flow-accent'
+      : 'w-full px-3 py-2 text-sm bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] rounded-lg text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)]/50 focus:border-[color:var(--color-primary-blue-500)]',
   };
 
   const gridCols = columns === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2';
@@ -210,12 +210,13 @@ export function ViewportPicker({
 
               {/* Preview box with actual aspect ratio */}
               <div
-                className={styles.previewContainer(isActive)}
-                style={{ width: 48, height: 48 }}
+                className={`${styles.previewContainer(isActive)} w-12 h-12`}
               >
-                <div
+                <svg
                   className={styles.previewBox(isActive)}
-                  style={{ width: preview.width, height: preview.height }}
+                  width={preview.width}
+                  height={preview.height}
+                  aria-hidden="true"
                 />
               </div>
 
@@ -233,7 +234,7 @@ export function ViewportPicker({
       {showCustomToggle && onUseCustomChange && (
         <div className={styles.toggleContainer}>
           <div className="flex items-center gap-2">
-            <Settings2 size={14} className={isDark ? 'text-gray-500' : 'text-gray-400 dark:text-gray-500'} />
+            <Settings2 size={14} className={isDark ? 'text-[color:var(--color-neutral-gray-500)]' : 'text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)]'} />
             <div>
               <label className={styles.toggleLabel}>Custom dimensions</label>
             </div>
@@ -246,7 +247,7 @@ export function ViewportPicker({
             className={styles.toggleButton(useCustom)}
           >
             <span
-              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
+              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-app-surface shadow-sm transition-transform ${
                 useCustom ? 'translate-x-[18px]' : 'translate-x-[3px]'
               }`}
             />

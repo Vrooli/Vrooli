@@ -38,7 +38,7 @@ function HelpTooltip({
     <Tooltip content={content} position={position}>
       <button
         type="button"
-        className={`inline-flex items-center justify-center text-gray-400 hover:text-gray-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-flow-accent/60 rounded-full ${className}`}
+        className={`inline-flex items-center justify-center text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-200)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-flow-accent/60 rounded-full ${className}`}
         aria-label={ariaLabel}
         tabIndex={0}
       >

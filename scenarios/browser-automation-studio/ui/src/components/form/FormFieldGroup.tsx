@@ -31,9 +31,9 @@ export const FormFieldGroup: FC<FormFieldGroupProps> = ({
   className,
 }) => (
   <div className={className}>
-    <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">{title}</h4>
+    <h4 className="text-sm font-medium text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] mb-1">{title}</h4>
     {description && (
-      <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">{description}</p>
+      <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mb-3">{description}</p>
     )}
     {!description && <div className="mb-3" />}
     {children}

@@ -63,7 +63,8 @@ describe("GeometryCreationPanel", () => {
     await user.type(screen.getByLabelText("Height (mm)"), "148");
     await user.type(screen.getByLabelText("Depth (mm)"), "12");
     await user.click(screen.getByLabelText("device.png · image/png · 1024 bytes"));
-    await user.selectOptions(screen.getByLabelText("AI funding route"), "byok");
+    await user.click(screen.getByRole("button", { name: "AI funding route" }));
+    await user.click(screen.getByRole("option", { name: /OpenRouter BYOK/ }));
     expect(screen.getByText(/will be sent to OpenRouter BYOK/)).toBeInTheDocument();
     const button = screen.getByRole("button", { name: "Create geometry draft" });
     expect(button).toBeDisabled();

@@ -1,6 +1,6 @@
-import { forwardRef, type CSSProperties } from "react";
+import { forwardRef } from "react";
 import type { Reading } from "../lib/api";
-import { InkMark, resolveReading } from "@vrooli/react-component-library/ProvenanceInk/0.1.3";
+import { InkMark, resolveReading } from "@vrooli/react-component-library/ProvenanceInk/0";
 import { lastOpening, ladderOf, openedBy, statusLabel, type LadderReading, type UnlockKind } from "../lib/ladder";
 import { AutoScroll } from "./AutoScroll";
 import { ReadingTrustLine } from "./ReadingTrustLine";
@@ -32,7 +32,9 @@ export const ReachMapReadout = forwardRef<HTMLDivElement, { reading: Reading }>(
     <div ref={ref} className="cc-ladder cc-reach" data-testid="ladder-reach" data-kind="ladder" data-view="reach" data-reading data-metric-id={reading.id} data-ink={resolution.ink} data-provenance={resolved?.sampled ? "sample" : resolution.figure === "measured" ? "measured" : "absent"} data-trust={reading.trust}>
       {!ladder ? <p className="cc-next-rung__none">No schedule to show.</p> : (
         <div className="cc-reach__scroll">
-          <div className="cc-reach__grid" style={{ "--rungs": ladder.rungs.length } as CSSProperties}>
+          <div className="cc-reach__grid" style={{
+            "--rungs": ladder.rungs.length,
+          }}>
             <div className="cc-reach__cols">
               <div className="cc-reach__axis-head">
                 <span className="cc-hero-label">What each release opens</span>
@@ -66,7 +68,10 @@ export const ReachMapReadout = forwardRef<HTMLDivElement, { reading: Reading }>(
                           <li key={unlock.name} className="cc-reach__lane" data-kind={unlock.kind} data-unopened={opens ? undefined : true}>
                             <span className="cc-reach__label">{unlock.name} <small>{opens ? `opens at ${unlock.opensAt} · ${nameAt.get(unlock.opensAt) ?? ""}` : "not scheduled"}</small></span>
                             <span className="cc-reach__track" aria-hidden="true" />
-                            {opens ? <span className="cc-reach__bar" aria-hidden="true" style={{ gridColumn: `${index + 2} / -1`, "--span": ladder.rungs.length - index } as CSSProperties} /> : null}
+                            {opens ? <span className="cc-reach__bar" aria-hidden="true" style={{
+                              gridColumn: `${index + 2} / -1`,
+                              "--span": ladder.rungs.length - index,
+                            }} /> : null}
                           </li>
                         );
                       })}

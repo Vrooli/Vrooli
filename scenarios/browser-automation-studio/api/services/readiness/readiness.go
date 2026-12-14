@@ -25,6 +25,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/readinessprofile"
+	"github.com/vrooli/api-core/uimanifest"
+	repocontract "github.com/vrooli/repo-contract-go"
 	actionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
 	contractv1 "github.com/vrooli/vrooli/packages/proto/gen/go/experience-manager/v1/contract"
 	contractconnect "github.com/vrooli/vrooli/packages/proto/gen/go/experience-manager/v1/contract/contract_v1connect"
@@ -105,6 +107,7 @@ type experienceResolver struct {
 	resolver *discovery.Resolver
 	client   *http.Client
 	resolve  func(context.Context) (string, error)
+	routes   func(string) ([]string, error)
 }
 
 // NewProfileResolver constructs the production resolver for the Experience
@@ -122,6 +125,13 @@ func newProfileReader() *experienceResolver {
 	return &experienceResolver{
 		resolver: discovery.NewResolver(discovery.ResolverConfig{}),
 		client:   &http.Client{Timeout: 5 * time.Second},
+		routes: func(scenario string) ([]string, error) {
+			root, err := repocontract.FindRepoRootFromEnvOrCWD()
+			if err != nil {
+				return nil, err
+			}
+			return manifestRoutes(root, scenario)
+		},
 	}
 }
 
@@ -139,6 +149,7 @@ func (r *experienceResolver) ResolveReadinessWaits(ctx context.Context, scenario
 }
 
 func (r *experienceResolver) GetReadinessProfile(ctx context.Context, scenario, path string) (Profile, error) {
+	var profile Profile
 	var base string
 	var err error
 	if r.resolve != nil {
@@ -149,10 +160,10 @@ func (r *experienceResolver) GetReadinessProfile(ctx context.Context, scenario, 
 		err = fmt.Errorf("experience-manager readiness endpoint resolver is unavailable")
 	}
 	if err != nil {
-		return Profile{}, err
+		return r.profileFromManifest(scenario, err)
 	}
 	if strings.TrimSpace(base) == "" {
-		return Profile{}, fmt.Errorf("experience-manager readiness endpoint resolved an empty URL")
+		return r.profileFromManifest(scenario, fmt.Errorf("experience-manager readiness endpoint resolved an empty URL"))
 	}
 	client := r.client
 	if client == nil {
@@ -161,9 +172,60 @@ func (r *experienceResolver) GetReadinessProfile(ctx context.Context, scenario, 
 	resp, err := contractconnect.NewContractServiceClient(client, base).
 		GetReadinessProfile(ctx, connect.NewRequest(&contractv1.GetReadinessProfileRequest{Scenario: scenario, Path: path}))
 	if err != nil {
-		return Profile{}, err
+		profile, err = r.profileFromManifest(scenario, err)
+		if err != nil {
+			return Profile{}, err
+		}
+	} else {
+		profile = Profile{Scenario: resp.Msg.GetScenario(), ProfileJSON: resp.Msg.GetProfileJson(), ProfileVersion: resp.Msg.GetProfileVersion()}
+		if r.routes != nil {
+			if routes, routesErr := r.routes(scenario); routesErr == nil {
+				profile.ProfileJSON, err = appendManifestRoutes(profile.ProfileJSON, routes)
+				if err != nil {
+					return Profile{}, err
+				}
+			}
+		}
 	}
-	return Profile{Scenario: resp.Msg.GetScenario(), ProfileJSON: resp.Msg.GetProfileJson(), ProfileVersion: resp.Msg.GetProfileVersion()}, nil
+	return profile, nil
+}
+
+func (r *experienceResolver) profileFromManifest(scenario string, cause error) (Profile, error) {
+	if r.routes == nil {
+		return Profile{}, cause
+	}
+	routes, err := r.routes(scenario)
+	if err != nil || len(routes) == 0 {
+		return Profile{}, cause
+	}
+	encoded, err := appendManifestRoutes(`{"version":"scenario-ui-routes/v1","pages":[]}`, routes)
+	if err != nil {
+		return Profile{}, fmt.Errorf("build manifest readiness profile: %w", err)
+	}
+	return Profile{Scenario: scenario, ProfileJSON: encoded, ProfileVersion: "scenario-ui-routes/v1"}, nil
+}
+
+func manifestRoutes(repoRoot, scenario string) ([]string, error) {
+	manifest, err := uimanifest.NewFSLoader(repoRoot).Load(scenario)
+	if err != nil {
+		return nil, err
+	}
+	return manifest.Routes, nil
+}
+
+func appendManifestRoutes(profileJSON string, routes []string) (string, error) {
+	var profile readinessprofile.Profile
+	if err := json.Unmarshal([]byte(profileJSON), &profile); err != nil {
+		return "", fmt.Errorf("decode readiness profile: %w", err)
+	}
+	for _, route := range routes {
+		profile.Pages = append(profile.Pages, readinessprofile.Page{ID: "manifest:" + route, Routes: []string{route}})
+	}
+	encoded, err := json.Marshal(profile)
+	if err != nil {
+		return "", fmt.Errorf("encode readiness profile: %w", err)
+	}
+	return string(encoded), nil
 }
 
 // resolveProfile combines every page that matches a route. A scenario can

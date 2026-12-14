@@ -2,7 +2,7 @@ import { Suspense, lazy, type ReactNode } from "react";
 import { Route, Routes } from "react-router-dom";
 
 import { AppShell } from "./components/AppShell";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ErrorBoundary } from "./components/AppErrorBoundary";
 import { useTranslation } from "./i18n";
 import { ROUTE_PATTERNS } from "./routes.generated";
 

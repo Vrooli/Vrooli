@@ -29,7 +29,7 @@ export function BaselineRow({
   const sha8 = git?.sha ? git.sha.slice(0, 8) : "";
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-3 space-y-2">
+    <div className="rounded-lg border border-slate-800 bg-app-surface/40 p-3 space-y-2">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-1.5">
@@ -38,7 +38,7 @@ export function BaselineRow({
               onClick={onSetDefault}
               title={isDefault ? "Default baseline" : "Set as default"}
               aria-label={isDefault ? "Default baseline" : "Set as default"}
-              className={isDefault ? "text-amber-400" : "text-slate-600 hover:text-slate-400"}
+              className={isDefault ? "text-amber-400" : "text-slate-600 hover:text-app-muted-foreground"}
             >
               <Star className={`h-3.5 w-3.5 ${isDefault ? "fill-amber-400" : ""}`} />
             </button>
@@ -63,7 +63,7 @@ export function BaselineRow({
       </div>
 
       {git?.dirty && (
-        <p className="text-[11px] text-amber-500">
+        <p className="text-[11px] text-app-warning">
           Captured against dirty tree{git.dirtySummary ? ` (${git.dirtySummary})` : ""}
         </p>
       )}
@@ -98,8 +98,8 @@ function RowAction({
       aria-label={label}
       className={`h-7 w-7 inline-flex items-center justify-center rounded transition-colors disabled:opacity-50 ${
         danger
-          ? "text-slate-400 hover:text-red-300 hover:bg-red-950/40"
-          : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+          ? "text-app-muted-foreground hover:text-red-300 hover:bg-red-950/40"
+          : "text-app-muted-foreground hover:text-slate-200 hover:bg-app-surface-muted/60"
       }`}
     >
       {icon}

@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { WatermarkSettings, WatermarkPosition } from '@stores/settingsStore';
 import { useAssetStore } from '@stores/assetStore';
 import { useOverlayRegistry } from '@/domains/replay-positioning';
@@ -103,7 +104,7 @@ export function WatermarkOverlay({ settings }: WatermarkOverlayProps) {
       <img
         src={imageUrl}
         alt="Watermark"
-        style={{ display: 'none' }}
+        className="hidden"
         onLoad={(event) => {
           const target = event.currentTarget;
           if (target.naturalWidth && target.naturalHeight) {
@@ -115,27 +116,25 @@ export function WatermarkOverlay({ settings }: WatermarkOverlayProps) {
     );
   }
 
+  const positionStyle: CSSProperties = {
+    left: `${anchorRect.x}px`,
+    top: `${anchorRect.y}px`,
+    width: `${resolvedSize.width}px`,
+    height: `${resolvedSize.height}px`,
+  };
+  const imageStyle: CSSProperties = { opacity: settings.opacity / 100 };
+
   return (
-    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 20 }}>
+    <div className="absolute inset-0 pointer-events-none z-20">
       <div
-        style={{
-          position: 'absolute',
-          left: `${anchorRect.x}px`,
-          top: `${anchorRect.y}px`,
-          width: `${resolvedSize.width}px`,
-          height: `${resolvedSize.height}px`,
-        }}
+        className="absolute"
+        style={positionStyle}
       >
         <img
           src={imageUrl}
           alt="Watermark"
-          style={{
-            display: 'block',
-            width: '100%',
-            height: '100%',
-            opacity: settings.opacity / 100,
-            maxWidth: 'none',
-          }}
+          className="block w-full h-full max-w-none"
+          style={imageStyle}
           onLoad={(event) => {
             const target = event.currentTarget;
             if (target.naturalWidth && target.naturalHeight) {

@@ -12,6 +12,7 @@ import { setLocale } from "../../i18n";
 import { TestAppRouter } from "../../app/routes";
 
 vi.mock("../../api/notifications", () => ({
+  sessionFetch: vi.fn(),
   ROUTED_TEST_LEASE_EXPIRED_EVENT: "notification-hub:routed-test-lease-expired",
   identityClient: { getSession: vi.fn(() => Promise.resolve({ signedIn: true, subject: "owner-1" })) },
   conversationsClient: { getAsk: vi.fn(), answer: vi.fn(), listAsks: vi.fn(), listNativeConsents: vi.fn() },
@@ -55,7 +56,7 @@ describe("History request browser", () => {
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     await screen.findByText(ask("recent").question);
     expect(screen.getByRole("searchbox")).toHaveFocus();
-    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "true");
   });
 
   it("keeps loaded rows when continuation fails and retries the same cursor", async () => {
@@ -155,7 +156,7 @@ describe("History request browser", () => {
     await waitFor(() => expect(restored).toHaveFocus());
     expect(scrollTo).toHaveBeenCalledWith({ top: 417 });
     expect(screen.getByRole("searchbox")).toHaveValue("retained");
-    expect(screen.getByRole("link", { name: "Answered" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Answered" })).toHaveAttribute("aria-current", "true");
     expect(screen.getByText(ask("first").question)).toBeInTheDocument();
   });
 

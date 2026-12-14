@@ -2,6 +2,7 @@ import type { HandlerInstruction, ActionDefinition } from '../../src/types';
 import {
   ActionType,
   NavigateWaitEvent,
+  WaitState,
   FrameSwitchAction,
   TabSwitchAction,
 } from '@vrooli/proto-types/browser-automation-studio/v1/actions/action_pb';
@@ -176,6 +177,7 @@ function buildAction(actionType: string, params: Record<string, unknown>): Actio
           waitFor: params.selector
             ? { case: 'selector', value: String(params.selector) }
             : { case: 'durationMs', value: Number(params.timeoutMs ?? params.ms ?? 1000) },
+          state: params.state != null ? Number(params.state) as WaitState : undefined,
           timeoutMs: params.timeoutMs != null ? Number(params.timeoutMs) : undefined,
         }),
       };

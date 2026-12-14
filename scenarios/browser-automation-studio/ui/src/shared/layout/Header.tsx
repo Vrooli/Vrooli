@@ -25,6 +25,8 @@ import { selectors } from "@constants/selectors";
 import { SubscriptionBadge } from "@shared/components";
 import { useEntitlementStore, useIsEntitlementsEnabled } from "@stores/entitlementStore";
 import Breadcrumbs from "./Breadcrumbs";
+import { useConfirmDialog } from "@hooks/useConfirmDialog";
+import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 
 type HeaderWorkflow = Pick<
   Workflow,
@@ -116,6 +118,7 @@ function Header({
   const [showWorkflowInfo, setShowWorkflowInfo] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [showSaveErrorDetails, setShowSaveErrorDetails] = useState(false);
+  const { dialogState, requestConfirmation, close } = useConfirmDialog();
 
   const { floatingStyles: workflowInfoStyles } = usePopoverPosition(
     infoButtonRef,
@@ -222,9 +225,7 @@ function Header({
       toast.error("No workflow loaded");
       return;
     }
-    const confirmed = window.confirm(
-      `Restore workflow to version ${versionNumber}? This will create a new revision.`,
-    );
+    const confirmed = await requestConfirmation({ title: 'Restore this version?', message: `Restore workflow to version ${versionNumber}? This will create a new revision.`, confirmLabel: 'Restore', danger: true });
     if (!confirmed) {
       return;
     }
@@ -317,16 +318,16 @@ function Header({
   if (!currentWorkflow) {
     saveStatusNode = (
       <div
-        className={`${baseIndicatorClass} border-gray-800 bg-gray-900/70 text-gray-400`}
+        className={`${baseIndicatorClass} border-[color:var(--color-neutral-gray-800)] bg-[color:var(--color-neutral-gray-900)]/70 text-[color:var(--color-neutral-gray-400)]`}
       >
-        <Info size={14} className="text-gray-400" />
+        <Info size={14} className="text-[color:var(--color-neutral-gray-400)]" />
         <span>No workflow loaded</span>
       </div>
     );
   } else if (restoringVersion !== null) {
     saveStatusNode = (
       <div
-        className={`${baseIndicatorClass} border-blue-500/40 bg-blue-500/10 text-blue-100`}
+        className={`${baseIndicatorClass} border-[color:var(--color-primary-blue-500)]/40 bg-[color:var(--color-primary-blue-500)]/10 text-[color:var(--color-primary-blue-100)]`}
       >
         <Loader2 size={14} className="animate-spin" />
         <span>Restoring version {restoringVersion}…</span>
@@ -335,9 +336,9 @@ function Header({
   } else if (hasVersionConflict) {
     saveStatusNode = (
       <div
-        className={`${baseIndicatorClass} border-amber-500/50 bg-amber-500/10 text-amber-100`}
+        className={`${baseIndicatorClass} border-[color:var(--color-warning-amber-500)]/50 bg-[color:var(--color-warning-amber-500)]/10 text-[color:var(--color-warning-amber-100)]`}
       >
-        <AlertTriangle size={14} className="text-amber-200" />
+        <AlertTriangle size={14} className="text-[color:var(--color-warning-amber-200)]" />
         <span className="font-medium">
           Version conflict with {remoteVersionLabel}
           {remoteSavedLabel ? ` · saved ${remoteSavedLabel}` : ""}
@@ -354,7 +355,7 @@ function Header({
               void openVersionHistory();
             }}
             disabled={historyButtonDisabled}
-            className="rounded border border-amber-400/40 bg-amber-500/10 px-2 py-1 text-amber-100 transition-colors hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded border border-[color:var(--color-warning-amber-400)]/40 bg-[color:var(--color-warning-amber-500)]/10 px-2 py-1 text-[color:var(--color-warning-amber-100)] transition-colors hover:bg-[color:var(--color-warning-amber-500)]/20 disabled:cursor-not-allowed disabled:opacity-60"
             data-testid={selectors.header.buttons.versionConflictDetails}
           >
             Details
@@ -365,9 +366,9 @@ function Header({
   } else if (lastSaveError) {
     saveStatusNode = (
       <div
-        className={`${baseIndicatorClass} border-rose-500/60 bg-rose-500/10 text-rose-100`}
+        className={`${baseIndicatorClass} border-[color:var(--color-danger-rose-500)]/60 bg-[color:var(--color-danger-rose-500)]/10 text-[color:var(--color-danger-rose-100)]`}
       >
-        <AlertTriangle size={14} className="text-rose-200" />
+        <AlertTriangle size={14} className="text-[color:var(--color-danger-rose-200)]" />
         <span className="font-medium">Failed to save</span>
         <div className="flex items-center gap-1 sm:gap-2">
           <button
@@ -376,7 +377,7 @@ function Header({
               event.stopPropagation();
               setShowSaveErrorDetails(true);
             }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-rose-400/40 bg-rose-500/20 text-rose-50 transition-colors hover:bg-rose-500/30 focus:outline-none focus:ring-2 focus:ring-rose-300/60 focus:ring-offset-2 focus:ring-offset-gray-900"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[color:var(--color-danger-rose-400)]/40 bg-[color:var(--color-danger-rose-500)]/20 text-[color:var(--color-danger-rose-50)] transition-colors hover:bg-[color:var(--color-danger-rose-500)]/30 focus:outline-none focus:ring-2 focus:ring-[color:var(--color-danger-rose-300)]/60 focus:ring-offset-2 focus:ring-offset-gray-900"
             title="View autosave error details"
             aria-label="View autosave error details"
             data-testid={selectors.header.buttons.saveErrorDetails}
@@ -390,7 +391,7 @@ function Header({
               handleRetrySave();
             }}
             disabled={isSaving}
-            className="rounded border border-rose-400/40 bg-rose-500/20 px-2 py-1 text-xs font-medium text-rose-50 transition-colors hover:bg-rose-500/30 focus:outline-none focus:ring-2 focus:ring-rose-300/60 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded border border-[color:var(--color-danger-rose-400)]/40 bg-[color:var(--color-danger-rose-500)]/20 px-2 py-1 text-xs font-medium text-[color:var(--color-danger-rose-50)] transition-colors hover:bg-[color:var(--color-danger-rose-500)]/30 focus:outline-none focus:ring-2 focus:ring-[color:var(--color-danger-rose-300)]/60 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
             data-testid={selectors.header.buttons.saveRetry}
           >
             Retry
@@ -401,7 +402,7 @@ function Header({
               event.stopPropagation();
               acknowledgeSaveError();
             }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-rose-400/40 bg-rose-500/20 text-rose-50 transition-colors hover:bg-rose-500/30 focus:outline-none focus:ring-2 focus:ring-rose-300/60 focus:ring-offset-2 focus:ring-offset-gray-900"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[color:var(--color-danger-rose-400)]/40 bg-[color:var(--color-danger-rose-500)]/20 text-[color:var(--color-danger-rose-50)] transition-colors hover:bg-[color:var(--color-danger-rose-500)]/30 focus:outline-none focus:ring-2 focus:ring-[color:var(--color-danger-rose-300)]/60 focus:ring-offset-2 focus:ring-offset-gray-900"
             title="Dismiss autosave error"
             aria-label="Dismiss autosave error"
             data-testid={selectors.header.buttons.saveErrorDismiss}
@@ -414,7 +415,7 @@ function Header({
   } else if (isSaving) {
     saveStatusNode = (
       <div
-        className={`${baseIndicatorClass} border-blue-500/40 bg-blue-500/10 text-blue-100`}
+        className={`${baseIndicatorClass} border-[color:var(--color-primary-blue-500)]/40 bg-[color:var(--color-primary-blue-500)]/10 text-[color:var(--color-primary-blue-100)]`}
       >
         <Loader2 size={14} className="animate-spin" />
         <span>Saving…</span>
@@ -423,7 +424,7 @@ function Header({
   } else if (isDirty) {
     saveStatusNode = (
       <div
-        className={`${baseIndicatorClass} border-yellow-500/50 bg-yellow-500/10 text-yellow-100`}
+        className={`${baseIndicatorClass} border-[color:var(--color-warning-yellow-500)]/50 bg-[color:var(--color-warning-yellow-500)]/10 text-[color:var(--color-warning-yellow-100)]`}
       >
         <span className="font-medium">Unsaved changes</span>
         <button
@@ -433,7 +434,7 @@ function Header({
             void handleHistoryButtonClick();
           }}
           disabled={historyButtonDisabled}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-yellow-400/60 bg-yellow-500/20 text-yellow-50 transition-colors hover:bg-yellow-500/30 focus:outline-none focus:ring-2 focus:ring-yellow-300/60 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[color:var(--color-warning-yellow-400)]/60 bg-[color:var(--color-warning-yellow-500)]/20 text-[color:var(--color-warning-yellow-50)] transition-colors hover:bg-[color:var(--color-warning-yellow-500)]/30 focus:outline-none focus:ring-2 focus:ring-[color:var(--color-warning-yellow-300)]/60 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
           title="Save now and open history"
           aria-label="Save now and open history"
         >
@@ -444,9 +445,9 @@ function Header({
   } else if (lastSavedLabel) {
     saveStatusNode = (
       <div
-        className={`${baseIndicatorClass} border-emerald-500/40 bg-emerald-500/10 text-emerald-100`}
+        className={`${baseIndicatorClass} border-[color:var(--color-success-emerald-500)]/40 bg-[color:var(--color-success-emerald-500)]/10 text-[color:var(--color-success-emerald-100)]`}
       >
-        <CheckCircle2 size={14} className="text-emerald-200" />
+        <CheckCircle2 size={14} className="text-[color:var(--color-success-emerald-200)]" />
         <span>Saved {lastSavedLabel}</span>
         <button
           type="button"
@@ -456,7 +457,7 @@ function Header({
             void handleHistoryButtonClick();
           }}
           disabled={historyButtonDisabled}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-emerald-400/60 bg-emerald-500/20 text-emerald-50 transition-colors hover:bg-emerald-500/30 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[color:var(--color-success-emerald-400)]/60 bg-[color:var(--color-success-emerald-500)]/20 text-[color:var(--color-success-emerald-50)] transition-colors hover:bg-[color:var(--color-success-emerald-500)]/30 focus:outline-none focus:ring-2 focus:ring-[color:var(--color-success-emerald-300)]/60 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
           title="Open version history"
           aria-label="Open version history"
         >
@@ -467,9 +468,9 @@ function Header({
   } else {
     saveStatusNode = (
       <div
-        className={`${baseIndicatorClass} border-gray-700 bg-gray-900/80 text-gray-300`}
+        className={`${baseIndicatorClass} border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-900)]/80 text-[color:var(--color-neutral-gray-300)]`}
       >
-        <Clock size={14} className="text-gray-400" />
+        <Clock size={14} className="text-[color:var(--color-neutral-gray-400)]" />
         <span>Not saved yet</span>
         <button
           type="button"
@@ -479,7 +480,7 @@ function Header({
             void handleHistoryButtonClick();
           }}
           disabled={historyButtonDisabled}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-gray-600 bg-gray-800/80 text-gray-200 transition-colors hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-400/60 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-800)]/80 text-[color:var(--color-neutral-gray-200)] transition-colors hover:bg-[color:var(--color-neutral-gray-700)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-primary-blue-400)]/60 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
           title="Open version history"
           aria-label="Open version history"
         >
@@ -598,8 +599,9 @@ function Header({
 
   return (
     <>
+      <ConfirmDialog state={dialogState} onClose={close} />
       <header
-        className="bg-flow-node border-b border-gray-800 px-4 py-3"
+        className="bg-flow-node border-b border-[color:var(--color-neutral-gray-800)] px-4 py-3"
         data-testid={selectors.header.root}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -644,13 +646,13 @@ function Header({
                         onChange={(e) => setEditTitle(e.target.value)}
                         onKeyDown={handleTitleKeyDown}
                         onBlur={handleSaveTitle}
-                        className="bg-gray-800 text-surface px-2 py-1 rounded border border-gray-600 focus:border-flow-accent focus:outline-none text-sm"
+                        className="bg-[color:var(--color-neutral-gray-800)] text-surface px-2 py-1 rounded border border-[color:var(--color-neutral-gray-600)] focus:border-flow-accent focus:outline-none text-sm"
                         placeholder="Workflow name..."
                         data-testid={selectors.header.title.input}
                       />
                       <button
                         onClick={handleSaveTitle}
-                        className="text-green-400 hover:text-green-300 p-1"
+                        className="text-[color:var(--color-success-green-400)] hover:text-[color:var(--color-success-green-300)] p-1"
                         title="Save title"
                         data-testid={selectors.header.title.saveButton}
                       >
@@ -658,7 +660,7 @@ function Header({
                       </button>
                       <button
                         onClick={handleCancelEditTitle}
-                        className="text-red-400 hover:text-red-300 p-1"
+                        className="text-[color:var(--color-danger-red-400)] hover:text-[color:var(--color-danger-red-300)] p-1"
                         title="Cancel editing"
                         data-testid={selectors.header.title.cancelButton}
                       >
@@ -668,7 +670,7 @@ function Header({
                   ) : (
                     <button
                       onClick={handleStartEditTitle}
-                      className="text-subtle hover:text-surface transition-colors p-1 rounded hover:bg-gray-700"
+                      className="text-subtle hover:text-surface transition-colors p-1 rounded hover:bg-[color:var(--color-neutral-gray-700)]"
                       title="Edit workflow name"
                       data-testid={selectors.header.title.editButton}
                     >
@@ -690,7 +692,7 @@ function Header({
                     ref={infoButtonRef}
                     type="button"
                     onClick={() => setShowWorkflowInfo((prev) => !prev)}
-                    className="p-1.5 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors"
+                    className="p-1.5 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors"
                     title="Workflow details"
                     aria-label="Workflow details"
                     aria-expanded={showWorkflowInfo}
@@ -702,7 +704,7 @@ function Header({
                     <div
                       ref={infoPopoverRef}
                       style={workflowInfoStyles}
-                      className="z-30 w-80 max-h-96 overflow-y-auto rounded-lg border border-gray-700 bg-flow-node p-4 shadow-lg"
+                      className="z-30 w-80 max-h-96 overflow-y-auto rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-flow-node p-4 shadow-lg"
                       data-testid={selectors.header.info.popover}
                     >
                       <div className="flex items-center justify-between mb-3">
@@ -712,7 +714,7 @@ function Header({
                         <button
                           type="button"
                           onClick={() => setShowWorkflowInfo(false)}
-                          className="p-1 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors"
+                          className="p-1 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors"
                           aria-label="Close workflow details"
                           data-testid={selectors.header.buttons.infoClose}
                         >
@@ -721,46 +723,46 @@ function Header({
                       </div>
 
                       {displayWorkflow && (
-                        <div className="mb-4 pb-4 border-b border-gray-700">
-                          <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
+                        <div className="mb-4 pb-4 border-b border-[color:var(--color-neutral-gray-700)]">
+                          <h4 className="text-xs font-semibold uppercase tracking-wide text-[color:var(--color-neutral-gray-500)] mb-2">
                             Workflow
                           </h4>
-                          <dl className="space-y-2 text-sm text-gray-300">
+                          <dl className="space-y-2 text-sm text-[color:var(--color-neutral-gray-300)]">
                             <div>
-                              <dt className="text-xs text-gray-500">Name</dt>
+                              <dt className="text-xs text-[color:var(--color-neutral-gray-500)]">Name</dt>
                               <dd className="text-sm font-medium text-surface">
                                 {displayWorkflow.name}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-xs text-gray-500">
+                              <dt className="text-xs text-[color:var(--color-neutral-gray-500)]">
                                 Description
                               </dt>
-                              <dd className="text-sm text-gray-300">
+                              <dd className="text-sm text-[color:var(--color-neutral-gray-300)]">
                                 {workflowDescription ||
                                   "No description provided"}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-xs text-gray-500">Folder</dt>
-                              <dd className="text-sm text-gray-300 font-mono break-all">
+                              <dt className="text-xs text-[color:var(--color-neutral-gray-500)]">Folder</dt>
+                              <dd className="text-sm text-[color:var(--color-neutral-gray-300)] font-mono break-all">
                                 {displayWorkflow.folderPath || "/"}
                               </dd>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               <div>
-                                <dt className="text-xs text-gray-500">
+                                <dt className="text-xs text-[color:var(--color-neutral-gray-500)]">
                                   Created
                                 </dt>
-                                <dd className="text-xs text-gray-300">
+                                <dd className="text-xs text-[color:var(--color-neutral-gray-300)]">
                                   {formatDetailDate(displayWorkflow.createdAt)}
                                 </dd>
                               </div>
                               <div>
-                                <dt className="text-xs text-gray-500">
+                                <dt className="text-xs text-[color:var(--color-neutral-gray-500)]">
                                   Last Updated
                                 </dt>
-                                <dd className="text-xs text-gray-300">
+                                <dd className="text-xs text-[color:var(--color-neutral-gray-300)]">
                                   {formatDetailDate(displayWorkflow.updatedAt)}
                                 </dd>
                               </div>
@@ -770,31 +772,31 @@ function Header({
                       )}
 
                       {currentProject && (
-                        <div className="space-y-2 text-sm text-gray-300">
-                          <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        <div className="space-y-2 text-sm text-[color:var(--color-neutral-gray-300)]">
+                          <h4 className="text-xs font-semibold uppercase tracking-wide text-[color:var(--color-neutral-gray-500)]">
                             Project
                           </h4>
                           <dl className="space-y-2">
                             <div>
-                              <dt className="text-xs text-gray-500">Name</dt>
+                              <dt className="text-xs text-[color:var(--color-neutral-gray-500)]">Name</dt>
                               <dd className="text-sm font-medium text-surface">
                                 {currentProject.name}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-xs text-gray-500">
+                              <dt className="text-xs text-[color:var(--color-neutral-gray-500)]">
                                 Description
                               </dt>
-                              <dd className="text-sm text-gray-300">
+                              <dd className="text-sm text-[color:var(--color-neutral-gray-300)]">
                                 {currentProject.description?.trim() ||
                                   "No description provided"}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-xs text-gray-500">
+                              <dt className="text-xs text-[color:var(--color-neutral-gray-500)]">
                                 Save Path
                               </dt>
-                              <dd className="text-sm text-gray-300 font-mono break-all">
+                              <dd className="text-sm text-[color:var(--color-neutral-gray-300)] font-mono break-all">
                                 {currentProject.folder_path}
                               </dd>
                             </div>
@@ -802,15 +804,15 @@ function Header({
                         </div>
                       )}
 
-                      <div className="mt-4 pt-4 border-t border-gray-800 space-y-2 text-sm text-gray-300">
-                        <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      <div className="mt-4 pt-4 border-t border-[color:var(--color-neutral-gray-800)] space-y-2 text-sm text-[color:var(--color-neutral-gray-300)]">
+                        <h4 className="text-xs font-semibold uppercase tracking-wide text-[color:var(--color-neutral-gray-500)]">
                           Connection
                         </h4>
                         <p
                           className={
                             isConnected
-                              ? "text-xs text-green-300"
-                              : "text-xs text-rose-300"
+                              ? "text-xs text-[color:var(--color-success-green-300)]"
+                              : "text-xs text-[color:var(--color-danger-rose-300)]"
                           }
                         >
                           {isConnected
@@ -871,7 +873,7 @@ function Header({
                 }
                 window.dispatchEvent(new CustomEvent('execute-workflow'));
               }}
-              className="bg-flow-accent hover:bg-blue-600 text-white px-3 sm:px-4 py-2 rounded-lg flex items-center gap-0 sm:gap-2 transition-colors"
+              className="bg-flow-accent hover:bg-app-primary text-[color:var(--color-contrast-light)] px-3 sm:px-4 py-2 rounded-lg flex items-center gap-0 sm:gap-2 transition-colors"
               title="Execute Workflow"
               aria-label="Execute Workflow"
               data-testid={selectors.header.buttons.execute}
@@ -898,22 +900,22 @@ function Header({
           <button
             type="button"
             onClick={() => setShowSaveErrorDetails(false)}
-            className="p-1 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors"
+            className="p-1 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors"
             data-testid={selectors.header.saveError.dialogCloseButton}
           >
             <X size={16} />
           </button>
         </div>
-        <div className="space-y-3 text-sm text-gray-200">
+        <div className="space-y-3 text-sm text-[color:var(--color-neutral-gray-200)]">
           <p>
             {lastSaveError?.message ?? "Unknown error occurred while saving."}
           </p>
           {typeof lastSaveError?.status === "number" && (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-[color:var(--color-neutral-gray-400)]">
               HTTP status: {lastSaveError.status}
             </p>
           )}
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-[color:var(--color-neutral-gray-400)]">
             Retry the save or dismiss the error once resolved. Autosave will
             resume automatically once the issue clears.
           </p>
@@ -934,7 +936,7 @@ function Header({
           <button
             type="button"
             onClick={() => setShowVersionHistory(false)}
-            className="p-1 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors"
+            className="p-1 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors"
             data-testid={selectors.header.versionHistory.closeButton}
           >
             <X size={16} />
@@ -942,22 +944,22 @@ function Header({
         </div>
 
         {hasVersionConflict && currentWorkflow && (
-          <div className="mb-5 space-y-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4">
+          <div className="mb-5 space-y-4 rounded-lg border border-[color:var(--color-warning-amber-500)]/40 bg-[color:var(--color-warning-amber-500)]/10 p-4">
             <div>
-              <h3 className="text-sm font-semibold text-amber-100">
+              <h3 className="text-sm font-semibold text-[color:var(--color-warning-amber-100)]">
                 Resolve version conflict
               </h3>
-              <p className="mt-1 text-xs text-amber-200">
+              <p className="mt-1 text-xs text-[color:var(--color-warning-amber-200)]">
                 The server copy ({remoteVersionLabel}) differs from your draft.
                 Review both snapshots and choose how to proceed.
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-gray-800 bg-gray-900/70 p-3">
+              <div className="rounded-lg border border-[color:var(--color-neutral-gray-800)] bg-[color:var(--color-neutral-gray-900)]/70 p-3">
                 <h4 className="text-sm font-semibold text-surface">
                   Local draft
                 </h4>
-                <ul className="mt-2 space-y-1 text-xs text-gray-300">
+                <ul className="mt-2 space-y-1 text-xs text-[color:var(--color-neutral-gray-300)]">
                   <li>Version {currentWorkflow.version}</li>
                   <li>Nodes: {currentWorkflow.nodes?.length ?? 0}</li>
                   <li>Edges: {currentWorkflow.edges?.length ?? 0}</li>
@@ -966,11 +968,11 @@ function Header({
                   )}
                 </ul>
               </div>
-              <div className="rounded-lg border border-amber-500/60 bg-gray-900/70 p-3">
-                <h4 className="text-sm font-semibold text-amber-100">
+              <div className="rounded-lg border border-[color:var(--color-warning-amber-500)]/60 bg-[color:var(--color-neutral-gray-900)]/70 p-3">
+                <h4 className="text-sm font-semibold text-[color:var(--color-warning-amber-100)]">
                   Server snapshot
                 </h4>
-                <ul className="mt-2 space-y-1 text-xs text-amber-200">
+                <ul className="mt-2 space-y-1 text-xs text-[color:var(--color-warning-amber-200)]">
                   <li>{remoteVersionLabel}</li>
                   {remoteSavedLabel && <li>Saved {remoteSavedLabel}</li>}
                   <li>Source: {remoteSourceLabel}</li>
@@ -996,7 +998,7 @@ function Header({
               <button
                 type="button"
                 onClick={() => void handleRefreshConflict()}
-                className="rounded border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100 transition-colors hover:bg-amber-500/20"
+                className="rounded border border-[color:var(--color-warning-amber-400)]/40 bg-[color:var(--color-warning-amber-500)]/10 px-3 py-1.5 text-xs text-[color:var(--color-warning-amber-100)] transition-colors hover:bg-[color:var(--color-warning-amber-500)]/20"
                 data-testid={selectors.header.buttons.versionConflictRefresh}
               >
                 Refresh snapshot
@@ -1004,7 +1006,7 @@ function Header({
               <button
                 type="button"
                 onClick={() => void handleReloadWorkflow()}
-                className="rounded border border-amber-400/60 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100 transition-colors hover:bg-amber-500/25"
+                className="rounded border border-[color:var(--color-warning-amber-400)]/60 bg-[color:var(--color-warning-amber-500)]/10 px-3 py-1.5 text-xs text-[color:var(--color-warning-amber-100)] transition-colors hover:bg-[color:var(--color-warning-amber-500)]/25"
                 data-testid={selectors.header.buttons.versionConflictReload}
               >
                 Reload remote
@@ -1013,7 +1015,7 @@ function Header({
                 type="button"
                 onClick={() => void handleForceSave()}
                 disabled={isSaving}
-                className="rounded bg-amber-500/20 px-3 py-1.5 text-xs text-amber-50 transition-colors hover:bg-amber-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded bg-[color:var(--color-warning-amber-500)]/20 px-3 py-1.5 text-xs text-[color:var(--color-warning-amber-50)] transition-colors hover:bg-[color:var(--color-warning-amber-500)]/30 disabled:cursor-not-allowed disabled:opacity-60"
                 data-testid={selectors.header.buttons.versionConflictForceSave}
               >
                 Force save local
@@ -1023,16 +1025,16 @@ function Header({
         )}
 
         {!currentWorkflow ? (
-          <div className="text-sm text-gray-400">
+          <div className="text-sm text-[color:var(--color-neutral-gray-400)]">
             Load a workflow to view version history.
           </div>
         ) : isVersionHistoryLoading ? (
-          <div className="flex items-center gap-2 text-sm text-gray-300">
+          <div className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-gray-300)]">
             <Loader2 size={16} className="animate-spin" />
             Loading version history…
           </div>
         ) : versionHistory.length === 0 ? (
-          <div className="text-sm text-gray-400">
+          <div className="text-sm text-[color:var(--color-neutral-gray-400)]">
             No saved versions yet. Save a workflow to create history.
           </div>
         ) : (
@@ -1048,10 +1050,10 @@ function Header({
                   data-testid={selectors.header.versionHistory.item({
                     version: version.version.toString(),
                   })}
-                  className={`rounded-lg border p-4 bg-gray-900/70 ${
+                  className={`rounded-lg border p-4 bg-[color:var(--color-neutral-gray-900)]/70 ${
                     isCurrent
-                      ? "border-blue-500/60 shadow-inner shadow-blue-500/20"
-                      : "border-gray-800"
+                      ? "border-[color:var(--color-primary-blue-500)]/60 shadow-inner shadow-[color:var(--color-primary-blue-500)]/20"
+                      : "border-[color:var(--color-neutral-gray-800)]"
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1059,22 +1061,22 @@ function Header({
                       <div className="flex items-center gap-2 text-sm font-semibold text-surface">
                         Version {version.version}
                         {isCurrent && (
-                          <span className="text-xs text-blue-300 uppercase tracking-wide">
+                          <span className="text-xs text-[color:var(--color-primary-blue-300)] uppercase tracking-wide">
                             Current
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-gray-400 mt-1">
+                      <div className="text-xs text-[color:var(--color-neutral-gray-400)] mt-1">
                         Saved {createdLabel} by {version.createdBy || "Unknown"}
                       </div>
                     </div>
-                    <div className="flex items-center gap-3 text-xs text-gray-400">
+                    <div className="flex items-center gap-3 text-xs text-[color:var(--color-neutral-gray-400)]">
                       <span>Nodes: {version.nodeCount}</span>
                       <span>Edges: {version.edgeCount}</span>
-                      <span className="hidden sm:inline text-gray-500">
+                      <span className="hidden sm:inline text-[color:var(--color-neutral-gray-500)]">
                         Hash
                       </span>
-                      <span className="font-mono text-gray-500 sm:text-xs break-all">
+                      <span className="font-mono text-[color:var(--color-neutral-gray-500)] sm:text-xs break-all">
                         {version.definitionHash
                           ? version.definitionHash.slice(0, 12)
                           : "—"}
@@ -1082,7 +1084,7 @@ function Header({
                     </div>
                   </div>
                   {version.changeDescription && (
-                    <div className="mt-3 text-sm text-gray-300">
+                    <div className="mt-3 text-sm text-[color:var(--color-neutral-gray-300)]">
                       {version.changeDescription}
                     </div>
                   )}
@@ -1096,7 +1098,7 @@ function Header({
                       disabled={
                         isCurrent || restoringVersion === version.version
                       }
-                      className="px-3 py-1.5 text-xs bg-gray-800 hover:bg-gray-700 rounded disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                      className="px-3 py-1.5 text-xs bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-700)] rounded disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                     >
                       {restoringVersion === version.version ? (
                         <Loader2 size={14} className="animate-spin" />
@@ -1113,7 +1115,7 @@ function Header({
         )}
 
         {versionHistoryError && (
-          <div className="mt-4 text-xs text-rose-300">
+          <div className="mt-4 text-xs text-[color:var(--color-danger-rose-300)]">
             {versionHistoryError}
           </div>
         )}

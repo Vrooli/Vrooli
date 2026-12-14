@@ -8,8 +8,8 @@
     "resource": "integration-hub",
     "protected_routes": [
       "/common.v1.integrations.ConnectionService/",
-      "/google/",
-      "/internal/"
+      "/api/v1/integrations/",
+      "/api/v1/internal/"
     ],
     "capabilities": [
       {
@@ -69,6 +69,19 @@
         "regenerable": false,
         "sensitive": true,
         "agent_removal": "deny"
+      },
+      "retention-enforcement-receipt": {
+        "class": "state",
+        "kind": "file",
+        "subpath": "retention/enforcement-receipt.json",
+        "format": "json",
+        "rung": "owned",
+        "regenerable": true,
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "A single compact lifecycle receipt is retained; bounded well below the scenario's connection metadata budget."
+        },
+        "rationale": "Lifecycle-owned retention evidence written by api-core for this scenario."
       }
     },
     "rationale": "Integration Hub owns metadata and bindings; the credential authority owns all secret material."

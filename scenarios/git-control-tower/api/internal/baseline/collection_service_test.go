@@ -340,15 +340,9 @@ func TestDeferredCollectionCaptureStopsAfterRequiredFailure(t *testing.T) {
 	if len(started.Pending) != 1 {
 		t.Fatalf("capture = %#v", started)
 	}
-	if _, err := svc.FinalizeCollectionCapture(context.Background(), 1, started.Pending[0]); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.storage.UpdateCollectionMember(1, "agi", "before", "failed", func(member *CollectionMember) error {
-		member.Status = CollectionMemberFailed
-		member.Error = "synthetic terminal failure"
-		return nil
-	}); err != nil {
-		t.Fatal(err)
+	exec.err = errors.New("synthetic terminal failure")
+	if _, err := svc.FinalizeCollectionCapture(context.Background(), 1, started.Pending[0]); err == nil {
+		t.Fatal("failed child finalization succeeded")
 	}
 	collection, err := svc.storage.LoadCollection(1, "agi", "before")
 	if err != nil {

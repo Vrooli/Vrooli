@@ -31,6 +31,8 @@
         "src/domains/projects/ProjectDetail.test.tsx",
         "src/domains/ai/AIPromptModal.test.tsx",
         "src/domains/workflows/WorkflowCreationDialog.test.tsx",
+        "src/domains/docs/markdownRenderer.adoption.test.tsx",
+        "src/views/DashboardView/SchedulesSection.test.tsx",
         "src/shared/layout/ResponsiveDialog.test.tsx",
         "src/domains/workflows/components/VariableSuggestionList.test.tsx",
         "src/domains/executions/viewer/ExecutionViewer.test.tsx",

@@ -25,7 +25,7 @@ export function CodeEditorPanel({
 }: CodeEditorPanelProps) {
   return (
     <div
-      className="absolute inset-0 flex flex-col bg-[#1e1e1e] border border-gray-800 rounded-lg overflow-hidden"
+      className="absolute inset-0 flex flex-col bg-[#1e1e1e] border border-[color:var(--color-neutral-gray-800)] rounded-lg overflow-hidden"
       data-testid={selectors.workflowBuilder.code.view}
     >
       <div
@@ -59,21 +59,21 @@ export function CodeEditorPanel({
         />
       </div>
       <div
-        className="flex items-center justify-between border-t border-gray-800 bg-[#252526] px-4 py-3"
+        className="flex items-center justify-between border-t border-[color:var(--color-neutral-gray-800)] bg-[#252526] px-4 py-3"
         data-testid={selectors.workflowBuilder.code.toolbar}
       >
         <div className="flex items-center gap-3">
           <div
-            className="text-xs text-gray-400"
+            className="text-xs text-[color:var(--color-neutral-gray-400)]"
             data-testid={selectors.workflowBuilder.code.lineCount}
           >
             {codeValue.split('\n').length} lines
           </div>
           {codeError && (
             <>
-              <div className="w-px h-4 bg-gray-700" />
+              <div className="w-px h-4 bg-[color:var(--color-neutral-gray-700)]" />
               <div
-                className="text-xs text-red-400"
+                className="text-xs text-[color:var(--color-danger-red-400)]"
                 data-testid={selectors.workflowBuilder.code.error}
               >
                 {codeError}
@@ -82,9 +82,9 @@ export function CodeEditorPanel({
           )}
           {validationResult && !codeError && (
             <>
-              <div className="w-px h-4 bg-gray-700" />
+              <div className="w-px h-4 bg-[color:var(--color-neutral-gray-700)]" />
               <div
-                className={`text-xs ${validationResult.valid ? 'text-emerald-400' : 'text-red-400'}`}
+                className={`text-xs ${validationResult.valid ? 'text-[color:var(--color-success-emerald-400)]' : 'text-[color:var(--color-danger-red-400)]'}`}
                 data-testid={selectors.workflowBuilder.code.validation}
               >
                 {validationResult.valid
@@ -97,7 +97,7 @@ export function CodeEditorPanel({
         <div className="flex items-center gap-2">
           <button
             onClick={onResetCode}
-            className="px-3 py-1.5 rounded-md text-xs bg-gray-700 text-gray-200 hover:bg-gray-600 transition-all disabled:opacity-50"
+            className="px-3 py-1.5 rounded-md text-xs bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-200)] hover:bg-[color:var(--color-neutral-gray-600)] transition-all disabled:opacity-50"
             disabled={!codeDirty}
             data-testid={selectors.workflowBuilder.code.resetButton}
           >
@@ -105,7 +105,7 @@ export function CodeEditorPanel({
           </button>
           <button
             onClick={onApplyChanges}
-            className="px-3 py-1.5 rounded-md text-xs bg-purple-600 text-white hover:bg-purple-500 transition-all disabled:opacity-50"
+            className="px-3 py-1.5 rounded-md text-xs bg-[color:var(--color-accent-purple-600)] text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-accent-purple-500)] transition-all disabled:opacity-50"
             disabled={!codeDirty || isValidatingCode}
             data-testid={selectors.workflowBuilder.code.applyButton}
           >

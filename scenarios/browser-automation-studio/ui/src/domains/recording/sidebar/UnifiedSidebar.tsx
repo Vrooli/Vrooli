@@ -14,7 +14,7 @@
  * - Resizable width with persistence
  */
 
-import { Profiler, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Profiler, useEffect, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { X } from 'lucide-react';
 import { TimelineTab, type TimelineTabProps } from './TimelineTab';
 import { AutoTab, type AutoTabProps } from './AutoTab';
@@ -129,8 +129,11 @@ export function UnifiedSidebar({
     artifactSubType: internalArtifactSubType,
     setArtifactSubType,
     width,
+    minWidth,
+    maxWidth,
     isResizing,
     handleResizeStart,
+    handleResizeKeyDown,
     timelineActivity,
     autoActivity,
     artifactsActivity,
@@ -282,6 +285,7 @@ export function UnifiedSidebar({
     }
   }, [timelineActivity, autoActivity, artifactsActivity, historyActivity]);
 
+
   const handleClose = useCallback(() => {
     setIsOpen(false);
     onOpenChange?.(false);
@@ -291,14 +295,15 @@ export function UnifiedSidebar({
     return null;
   }
 
+  const sidebarSizeStyle = { '--execution-sidebar-width': `${width}px` } as CSSProperties;
+
   return (
     <Profiler id="UnifiedSidebar" onRender={onProfilerRender}>
     <div
-      className={`relative flex flex-col bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700 ${className}`}
-      style={{ width: `${width}px`, minWidth: `${width}px` }}
+      className={`relative flex flex-col w-[var(--execution-sidebar-width)] min-w-[var(--execution-sidebar-width)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] border-r border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] ${className}`}
+      style={sidebarSizeStyle}
     >
-      {/* Header with close button - matches BrowserChrome height */}
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-200 dark:border-gray-700 min-h-[52px]">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] min-h-[52px]">
         <div className="flex items-center gap-1" role="tablist">
           {visibleTabs.map((tab) => (
             <TabButton
@@ -315,7 +320,7 @@ export function UnifiedSidebar({
         </div>
         <button
           onClick={handleClose}
-          className="flex-shrink-0 p-1.5 text-gray-300 hover:text-white bg-gray-800/70 border border-gray-700 rounded-lg transition-colors"
+          className="flex-shrink-0 p-1.5 text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)] bg-[color:var(--color-neutral-gray-800)]/70 border border-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
           title="Close sidebar"
           aria-label="Close sidebar"
         >
@@ -323,7 +328,6 @@ export function UnifiedSidebar({
         </button>
       </div>
 
-      {/* Tab Content */}
       <div className="flex-1 overflow-hidden">
         {activeTab === 'timeline' && <TimelineTab {...timelineProps} className="h-full" />}
         {activeTab === 'auto' && <AutoTab {...autoProps} className="h-full" />}
@@ -345,14 +349,18 @@ export function UnifiedSidebar({
 
       {/* Resize Handle */}
       <div
-        className={`absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-blue-500/50 active:bg-blue-500 transition-colors ${
-          isResizing ? 'bg-blue-500' : ''
+        className={`absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-[color:var(--color-primary-blue-500)]/50 active:bg-[color:var(--color-primary-blue-500)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-flow-accent focus-visible:outline-offset-2 ${
+          isResizing ? 'bg-[color:var(--color-primary-blue-500)]' : ''
         }`}
         onMouseDown={handleResizeStart}
+        onKeyDown={handleResizeKeyDown}
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize sidebar"
+        aria-valuemin={minWidth}
+        aria-valuemax={maxWidth}
         aria-valuenow={width}
+        tabIndex={0}
       />
     </div>
     </Profiler>
@@ -388,8 +396,8 @@ function TabButton({
       onClick={() => onClick(tabId)}
       className={`relative px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors ${
         isActive
-          ? 'text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30'
-          : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
+          ? 'text-app-primary dark:text-[color:var(--color-primary-blue-400)] bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/30'
+          : 'text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-900)] dark:hover:text-[color:var(--color-neutral-gray-200)] hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-800)]'
       }`}
       role="tab"
       aria-selected={isActive}
@@ -397,10 +405,9 @@ function TabButton({
       title={`${tooltip} (${shortcut})`}
     >
       {label}
-      {/* Activity indicator dot */}
       {hasActivity && !isActive && (
         <span
-          className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-blue-500 rounded-full animate-pulse"
+          className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-[color:var(--color-primary-blue-500)] rounded-full animate-pulse"
           aria-label="New activity"
         />
       )}

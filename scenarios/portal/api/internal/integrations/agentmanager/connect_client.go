@@ -78,7 +78,7 @@ func NewConnectClient(baseURL string, client *http.Client) *ConnectClient {
 		baseURL: baseURL,
 		http:    &transport,
 		rpc: apiconnect.NewAgentManagerServiceClient(&transport, baseURL,
-			connect.WithInterceptors(createCallerInterceptor{}),
+			connect.WithInterceptors(connect.UnaryInterceptorFunc(createCallerInterceptor{}.WrapUnary)),
 		),
 	}
 }

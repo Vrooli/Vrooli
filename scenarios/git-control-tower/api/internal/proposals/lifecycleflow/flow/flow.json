@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.proposal-lifecycle.api",
+  "domain": "git-control-tower",
+  "description": "Persisted proposal state transitions are owned by proposals.transitionState: open may remain open or settle as committed, withdrawn, or superseded; terminal states accept only idempotent same-state requests.",
+  "model": {
+    "module": "ProposalLifecycle",
+    "seed": "2026121003",
+    "maxSteps": 5,
+    "traceCount": 8,
+    "verify": {
+      "invariants": ["TypeOK", "TerminalClosure", "IllegalTransitionsPreserveState"]
+    }
+  },
+  "states": [
+    { "id": "open", "quint": "Open", "initial": true },
+    { "id": "committed", "quint": "Committed", "terminal": true },
+    { "id": "withdrawn", "quint": "Withdrawn", "terminal": true },
+    { "id": "superseded", "quint": "Superseded", "terminal": true }
+  ],
+  "events": [
+    { "id": "request_open", "quint": "RequestOpen" },
+    { "id": "request_committed", "quint": "RequestCommitted" },
+    { "id": "request_withdrawn", "quint": "RequestWithdrawn" },
+    { "id": "request_superseded", "quint": "RequestSuperseded" }
+  ],
+  "transitionDefaults": {
+    "invalid": { "to": "self", "wantError": true },
+    "terminal": { "to": "self", "wantError": true }
+  },
+  "transitions": [
+    { "from": "open", "event": "request_open", "to": "open" },
+    { "from": "open", "event": "request_committed", "to": "committed" },
+    { "from": "open", "event": "request_withdrawn", "to": "withdrawn" },
+    { "from": "open", "event": "request_superseded", "to": "superseded" },
+    { "from": "committed", "event": "request_committed", "to": "committed" },
+    { "from": "withdrawn", "event": "request_withdrawn", "to": "withdrawn" },
+    { "from": "superseded", "event": "request_superseded", "to": "superseded" }
+  ],
+  "invariants": [
+    { "id": "type_ok", "quint": "TypeOK", "description": "The persisted proposal state and requested next state remain in the declared finite state domain." },
+    { "id": "terminal_closure", "quint": "TerminalClosure", "description": "Committed, withdrawn, and superseded proposals cannot transition to a different state." },
+    { "id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "Rejected requests, including unknown states and terminal reversals, leave the state unchanged." }
+  ],
+  "traces": [
+    {
+      "name": "open_proposal_can_settle_once",
+      "initial": "open",
+      "steps": [
+        { "event": "request_committed", "want": "committed", "wantError": false },
+        { "event": "request_open", "want": "committed", "wantError": true }
+      ]
+    },
+    {
+      "name": "edit_can_supersede_then_terminal_is_immutable",
+      "initial": "open",
+      "steps": [
+        { "event": "request_superseded", "want": "superseded", "wantError": false },
+        { "event": "request_withdrawn", "want": "superseded", "wantError": true }
+      ]
+    },
+    {
+      "name": "withdrawal_is_terminal",
+      "initial": "open",
+      "steps": [
+        { "event": "request_withdrawn", "want": "withdrawn", "wantError": false },
+        { "event": "request_committed", "want": "withdrawn", "wantError": true }
+      ]
+    },
+    {
+      "name": "same_state_request_is_idempotent",
+      "initial": "committed",
+      "steps": [
+        { "event": "request_committed", "want": "committed", "wantError": false }
+      ]
+    }
+  ],
+  "runtime": {
+    "go": {
+      "package": "flow",
+      "statusType": "State",
+      "eventType": "Event",
+      "constantPrefix": "ProposalLifecycle"
+    }
+  },
+  "replay": {
+    "transition": {
+      "function": "TransitionProposalLifecycle",
+      "stateType": "State",
+      "statusField": "State"
+    }
+  }
+}

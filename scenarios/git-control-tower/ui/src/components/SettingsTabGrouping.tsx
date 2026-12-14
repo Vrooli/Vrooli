@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { GroupingRule } from "./FileList";
 import type { ChangeGroupAPI } from "../lib/api";
 
@@ -33,7 +33,7 @@ function ContractGroups({ groups, isMobile }: { groups?: ChangeGroupAPI[]; isMob
       </div>
       <div className="space-y-2">
         {contractGroups.map((group) => (
-          <div key={group.key} className="flex items-center justify-between gap-3 rounded-lg border border-slate-800/60 bg-slate-950/50 px-3 py-2">
+          <div key={group.key} className="flex items-center justify-between gap-3 rounded-lg border border-slate-800/60 bg-app-background/50 px-3 py-2">
             <div className="min-w-0">
               <div className="truncate text-xs font-medium text-slate-200">{group.label}</div>
               <div className="truncate font-mono text-[11px] text-slate-500">{group.root ?? ""}</div>
@@ -70,7 +70,7 @@ export function SettingsTabGrouping({
     return (
       <div className="space-y-6">
         {/* Enable toggle */}
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-800/70 bg-slate-900/40 px-4 py-4">
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-800/70 bg-app-surface/40 px-4 py-4">
           <div>
             <div className="text-sm font-semibold text-slate-200">Enable Grouping</div>
             <div className="text-xs text-slate-500 mt-1">
@@ -83,7 +83,7 @@ export function SettingsTabGrouping({
             className={`h-10 px-5 rounded-full border text-sm touch-target ${
               groupingEnabled
                 ? "border-emerald-400/40 text-emerald-200 bg-emerald-900/20"
-                : "border-slate-700 text-slate-300 hover:bg-slate-800/50 active:bg-slate-700/50"
+                : "border-app-border text-slate-300 hover:bg-app-surface-muted/50 active:bg-slate-700/50"
             }`}
           >
             {groupingEnabled ? "On" : "Off"}
@@ -103,8 +103,7 @@ export function SettingsTabGrouping({
               variant="secondary"
               size="sm"
               onClick={() => onChangeRules([...rules, createRule()])}
-              className="h-10 px-4 touch-target"
-              style={{ background: "transparent" }}
+              className="h-10 px-4 touch-target !bg-transparent"
             >
               <Plus className="h-4 w-4 mr-1" />
               Add
@@ -112,7 +111,7 @@ export function SettingsTabGrouping({
           </div>
 
           {rules.length === 0 ? (
-            <div className="rounded-xl border border-slate-800/70 bg-slate-900/40 px-4 py-6 text-sm text-slate-500 text-center">
+            <div className="rounded-xl border border-slate-800/70 bg-app-surface/40 px-4 py-6 text-sm text-slate-500 text-center">
               No grouping rules yet.
             </div>
           ) : (
@@ -122,13 +121,13 @@ export function SettingsTabGrouping({
                 return (
                   <div
                     key={rule.id}
-                    className="rounded-xl border border-slate-800/60 bg-slate-950/50 p-4 space-y-4"
+                    className="rounded-xl border border-slate-800/60 bg-app-background/50 p-4 space-y-4"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-slate-400">Group {index + 1}</span>
+                      <span className="text-xs text-app-muted-foreground">Group {index + 1}</span>
                       <button
                         type="button"
-                        className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-slate-800 text-slate-400 hover:bg-slate-800/60 active:bg-slate-700 touch-target"
+                        className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-slate-800 text-app-muted-foreground hover:bg-app-surface-muted/60 active:bg-slate-700 touch-target"
                         onClick={() => onChangeRules(rules.filter((item) => item.id !== rule.id))}
                         aria-label="Remove group"
                       >
@@ -148,7 +147,7 @@ export function SettingsTabGrouping({
                           onChangeRules(nextRules);
                         }}
                         placeholder="Label"
-                        className="w-full rounded-lg border border-slate-800 bg-slate-950/60 px-4 py-3 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40 touch-target"
+                        className="w-full rounded-lg border border-slate-800 bg-app-background/60 px-4 py-3 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40 touch-target"
                       />
                     </div>
 
@@ -167,7 +166,7 @@ export function SettingsTabGrouping({
                           );
                           onChangeRules(nextRules);
                         }}
-                        className="w-full rounded-lg border border-slate-800 bg-slate-950/60 px-4 py-3 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40 touch-target"
+                        className="w-full rounded-lg border border-slate-800 bg-app-background/60 px-4 py-3 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40 touch-target"
                       >
                         <option value="prefix">Prefix</option>
                         <option value="segment">Prefix + segment</option>
@@ -192,8 +191,7 @@ export function SettingsTabGrouping({
                             );
                             onChangeRules(nextRules);
                           }}
-                          className="h-9 px-3"
-                          style={{ background: "transparent" }}
+                          className="h-9 px-3 !bg-transparent"
                         >
                           <Plus className="h-4 w-4 mr-1" />
                           Add prefix
@@ -217,11 +215,11 @@ export function SettingsTabGrouping({
                                 onChangeRules(nextRules);
                               }}
                               placeholder="Path prefix (e.g., scenarios/)"
-                              className="w-full rounded-lg border border-slate-800 bg-slate-950/60 px-4 py-3 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40 touch-target"
+                              className="w-full rounded-lg border border-slate-800 bg-app-background/60 px-4 py-3 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40 touch-target"
                             />
                             <button
                               type="button"
-                              className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-slate-800 text-slate-400 hover:bg-slate-800/60 active:bg-slate-700 touch-target"
+                              className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-slate-800 text-app-muted-foreground hover:bg-app-surface-muted/60 active:bg-slate-700 touch-target"
                               onClick={() => {
                                 const nextPrefixes = prefixes.filter((_: string, itemIndex: number) => itemIndex !== prefixIndex);
                                 const normalizedPrefixes = nextPrefixes.length > 0 ? nextPrefixes : [""];
@@ -259,7 +257,7 @@ export function SettingsTabGrouping({
   // Desktop
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/70 bg-slate-900/40 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/70 bg-app-surface/40 px-3 py-2">
         <div>
           <div className="text-xs font-semibold text-slate-200">Enable grouping</div>
           <div className="text-[11px] text-slate-500">
@@ -272,7 +270,7 @@ export function SettingsTabGrouping({
           className={`h-7 px-3 rounded-full border text-xs ${
             groupingEnabled
               ? "border-emerald-400/40 text-emerald-200 bg-emerald-900/20"
-              : "border-slate-700 text-slate-300 hover:bg-slate-800/50"
+              : "border-app-border text-slate-300 hover:bg-app-surface-muted/50"
           }`}
         >
           {groupingEnabled ? "On" : "Off"}
@@ -291,8 +289,7 @@ export function SettingsTabGrouping({
             variant="secondary"
             size="sm"
             onClick={() => onChangeRules([...rules, createRule()])}
-            className="h-7 px-2"
-            style={{ background: "transparent" }}
+            className="h-7 px-2 !bg-transparent"
           >
             <Plus className="h-3 w-3 mr-1" />
             Add group
@@ -300,7 +297,7 @@ export function SettingsTabGrouping({
         </div>
 
         {rules.length === 0 ? (
-          <div className="rounded-lg border border-slate-800/70 bg-slate-900/40 px-3 py-4 text-xs text-slate-500">
+          <div className="rounded-lg border border-slate-800/70 bg-app-surface/40 px-3 py-4 text-xs text-slate-500">
             No grouping rules yet. Add one to start grouping changes.
           </div>
         ) : (
@@ -310,13 +307,13 @@ export function SettingsTabGrouping({
               return (
                 <div
                   key={rule.id}
-                  className="rounded-lg border border-slate-800/60 bg-slate-950/50 px-3 py-3 space-y-3"
+                  className="rounded-lg border border-slate-800/60 bg-app-background/50 px-3 py-3 space-y-3"
                 >
                   <div className="flex items-center justify-between">
-                    <div className="text-[11px] text-slate-400">Group {index + 1}</div>
+                    <div className="text-[11px] text-app-muted-foreground">Group {index + 1}</div>
                     <button
                       type="button"
-                      className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-slate-800 text-slate-400 hover:bg-slate-800/60"
+                      className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-slate-800 text-app-muted-foreground hover:bg-app-surface-muted/60"
                       onClick={() => onChangeRules(rules.filter((item) => item.id !== rule.id))}
                       aria-label="Remove group"
                       title="Remove group"
@@ -338,7 +335,7 @@ export function SettingsTabGrouping({
                           onChangeRules(nextRules);
                         }}
                         placeholder="Label"
-                        className="w-full rounded-md border border-slate-800 bg-slate-950/60 px-2 py-1 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                        className="w-full rounded-md border border-slate-800 bg-app-background/60 px-2 py-1 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                       />
                     </div>
                     <div className="col-span-2">
@@ -356,7 +353,7 @@ export function SettingsTabGrouping({
                           );
                           onChangeRules(nextRules);
                         }}
-                        className="w-full rounded-md border border-slate-800 bg-slate-950/60 px-2 py-1 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                        className="w-full rounded-md border border-slate-800 bg-app-background/60 px-2 py-1 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                       >
                         <option value="prefix">Prefix</option>
                         <option value="segment">Prefix + segment</option>
@@ -380,8 +377,7 @@ export function SettingsTabGrouping({
                             );
                             onChangeRules(nextRules);
                           }}
-                          className="h-7 px-2"
-                          style={{ background: "transparent" }}
+                          className="h-7 px-2 !bg-transparent"
                         >
                           <Plus className="h-3 w-3 mr-1" />
                           Add prefix
@@ -405,11 +401,11 @@ export function SettingsTabGrouping({
                                 onChangeRules(nextRules);
                               }}
                               placeholder="Path prefix"
-                              className="w-full rounded-md border border-slate-800 bg-slate-950/60 px-2 py-1 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                              className="w-full rounded-md border border-slate-800 bg-app-background/60 px-2 py-1 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                             />
                             <button
                               type="button"
-                              className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-slate-800 text-slate-400 hover:bg-slate-800/60"
+                              className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-slate-800 text-app-muted-foreground hover:bg-app-surface-muted/60"
                               onClick={() => {
                                 const nextPrefixes = prefixes.filter((_: string, itemIndex: number) => itemIndex !== prefixIndex);
                                 const normalizedPrefixes = nextPrefixes.length > 0 ? nextPrefixes : [""];

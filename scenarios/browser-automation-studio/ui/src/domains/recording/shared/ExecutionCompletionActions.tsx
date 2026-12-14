@@ -44,7 +44,7 @@ export function ExecutionCompletionActions({
         <button
           onClick={onExport}
           disabled={isExporting}
-          className="flex items-center gap-2 px-5 py-2.5 bg-flow-accent text-white rounded-lg hover:bg-flow-accent/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex items-center gap-2 px-5 py-2.5 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-flow-accent/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           title={isExporting ? 'Export in progress...' : 'Export as video, GIF, or JSON'}
         >
           {isExporting ? (
@@ -60,7 +60,7 @@ export function ExecutionCompletionActions({
       {onRerun && canRerun && (
         <button
           onClick={onRerun}
-          className="flex items-center gap-2 px-5 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-200)] rounded-lg hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-600)] transition-colors"
           title="Run the workflow again"
         >
           <RotateCw size={18} />
@@ -72,7 +72,7 @@ export function ExecutionCompletionActions({
       {onEditWorkflow && canEditWorkflow && (
         <button
           onClick={onEditWorkflow}
-          className="flex items-center gap-2 px-5 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-200)] rounded-lg hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-600)] transition-colors"
           title="Open workflow in editor"
         >
           <Pencil size={18} />

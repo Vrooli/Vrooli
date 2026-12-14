@@ -68,11 +68,11 @@ func TestVisualStepFromAccessibilitySnapshotUsesSharedArtifactShape(t *testing.T
 		URL:      "http://demo/",
 		Root: AXNode{
 			Role: "document", DOM: DOMNode{Tag: "body"}, Bounds: &Bounds{Width: 390, Height: 844},
-			ComputedStyle: map[string]string{"scrollWidth": "404"},
+			ComputedStyle: map[string]string{"scroll-width": "404px"},
 			Children: []AXNode{{
 				Role: "button", Name: "Save", DOM: DOMNode{TestID: "save\"button", Tag: "button"},
 				Bounds:        &Bounds{X: 8, Y: 12, Width: 36, Height: 40},
-				ComputedStyle: map[string]string{"overflow-x": "hidden", "font-size": "14px"},
+				ComputedStyle: map[string]string{"overflow-x": "hidden", "font-size": "14px", "scroll-width": "120px", "clientWidth": "36", "scrollHeight": "40", "client-height": "40px"},
 			}},
 		},
 	}
@@ -90,6 +90,11 @@ func TestVisualStepFromAccessibilitySnapshotUsesSharedArtifactShape(t *testing.T
 	elements := layout["elements"].([]any)
 	require.Len(t, elements, 2)
 	button := elements[1].(map[string]any)
+	require.Equal(t, 120.0, button["scrollWidth"])
+	require.Equal(t, 36.0, button["clientWidth"])
+	require.Equal(t, 40.0, button["scrollHeight"])
+	require.Equal(t, 40.0, button["clientHeight"])
+	require.NotContains(t, elements[0], "clientWidth")
 	require.Equal(t, true, button["interactive"])
 	require.Equal(t, true, button["surfaceRoot"] == false)
 	require.Equal(t, "save\"button", button["testId"])
@@ -171,15 +176,24 @@ func TestVisualStepConversionPreservesClippingFloorCases(t *testing.T) {
 }
 
 func TestUIHealthGeometryEvaluatorUsesCanonicalFindingEnvelope(t *testing.T) {
-	client := &fakeVisualHealthAnalyzer{response: &visualpb.AnalyzeArtifactsResponse{Findings: []*visualpb.VisualFinding{
+	client := &fakeVisualHealthAnalyzer{response: &visualpb.AnalyzeArtifactsResponse{GeometryOnly: true, Findings: []*visualpb.VisualFinding{
 		{Code: "visual_touch_target_too_small", Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR, Message: "button is too small", Location: "[data-testid=save]", Evidence: "36x40px", Remediation: "Expand it."},
-		{Code: "visual_vision_opinion", Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR, Message: "advisory finding"},
+		{Code: "visual_control_intercepted", Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR, Message: "control intercepted", Location: "#view", Evidence: "intercepted by #grabber"},
+		{Code: "visual_text_clipped", Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_WARNING, Message: "truncated", Location: "#approve"},
+		{Code: "visual_new_geometry_rule", Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_WARNING, Message: "new geometry check"},
 	}}}
 	evaluator := UIHealthGeometryEvaluator{analyze: client}
 	target := CaptureTarget{PageID: "home", Route: "/", StateID: "default", ViewportID: "mobile", ViewportWidth: 390, ViewportHeight: 844}
 	findings, err := evaluator.EvaluateGeometry(context.Background(), "demo", target, Snapshot{Contract: snapshotContract, Root: AXNode{Role: "document", Bounds: &Bounds{Width: 390, Height: 844}}})
 	require.NoError(t, err)
-	require.Len(t, findings, 1)
+	require.True(t, client.request.GetGeometryOnly())
+	require.Len(t, findings, 4)
+	require.Equal(t, "visual_new_geometry_rule", findings[3].Code)
+	require.Equal(t, "visual_text_clipped", findings[2].Code)
+	require.Equal(t, spec.SeverityWarning, findings[2].Severity)
+	require.Equal(t, "visual_control_intercepted", findings[1].Code)
+	require.Equal(t, []string{"#view"}, findings[1].Locations)
+	require.Contains(t, findings[1].Message, "#grabber")
 	require.Equal(t, "visual_touch_target_too_small", findings[0].Code)
 	require.Equal(t, spec.SeverityError, findings[0].Severity)
 	require.Equal(t, "button is too small: 36x40px", findings[0].Message)
@@ -196,7 +210,7 @@ func TestUIHealthGeometryEvaluatorPreservesServiceFailure(t *testing.T) {
 }
 
 func TestUIHealthGeometryEvaluatorUsesConnectServiceEndpoint(t *testing.T) {
-	service := &fakeVisualHealthService{fakeVisualHealthAnalyzer: fakeVisualHealthAnalyzer{response: &visualpb.AnalyzeArtifactsResponse{Findings: []*visualpb.VisualFinding{{
+	service := &fakeVisualHealthService{fakeVisualHealthAnalyzer: fakeVisualHealthAnalyzer{response: &visualpb.AnalyzeArtifactsResponse{GeometryOnly: true, Findings: []*visualpb.VisualFinding{{
 		Code: "visual_viewport_overflow", Severity: visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR, Message: "page is too wide",
 	}}}}}
 	path, handler := visualconnect.NewVisualHealthServiceHandler(service)
@@ -326,16 +340,6 @@ func TestRetiredBaselineFloorMappingsPreserveCanonicalGeometryParity(t *testing.
 	}
 }
 
-func countFindingCode(findings []spec.Finding, code string) int {
-	count := 0
-	for _, finding := range findings {
-		if finding.Code == code {
-			count++
-		}
-	}
-	return count
-}
-
 func TestReconcileSurfacesUnavailableSharedGeometryAsUnmeasured(t *testing.T) {
 	evaluator := &fixedGeometryEvaluator{err: errors.New("ui-health unavailable")}
 	check := Check{Capturer: fakeCapturer{snapshot: passingSnapshot()}, GeometryEvaluator: evaluator, CaptureProfiles: testProfiles()}
@@ -352,4 +356,51 @@ func TestReconcileSurfacesUnavailableSharedGeometryAsUnmeasured(t *testing.T) {
 		}
 	}
 	require.True(t, unavailable, "shared evaluator outage must be visible as unmeasured geometry")
+}
+
+func TestUIHealthGeometryPreservesDialogFrameConstraint(t *testing.T) {
+	frame := AXNode{Role: "Iframe", DOM: DOMNode{Tag: "iframe"}, Bounds: &Bounds{Width: 796, Height: 312}}
+	scroll := AXNode{Role: "group", Bounds: &Bounds{Width: 796, Height: 249}, ComputedStyle: map[string]string{"overflow-y": "auto", "clientHeight": "249px"}, Children: []AXNode{frame}}
+	dialog := AXNode{Role: "dialog", Bounds: &Bounds{Width: 796, Height: 342}, ComputedStyle: map[string]string{"overflow-y": "hidden", "clientHeight": "342"}, Children: []AXNode{scroll}}
+	target := CaptureTarget{ViewportID: "landscape", ViewportWidth: 844, ViewportHeight: 390}
+	step, err := visualStepFromAccessibilitySnapshot(target, Snapshot{Contract: snapshotContract, Root: dialog})
+	require.NoError(t, err)
+	require.Contains(t, step.LayoutJson, `"dialogFrameHeight":249`)
+	dialog.Children[0].ComputedStyle["overflow-y"] = "visible"
+	step, err = visualStepFromAccessibilitySnapshot(target, Snapshot{Contract: snapshotContract, Root: dialog})
+	require.NoError(t, err)
+	require.Contains(t, step.LayoutJson, `"dialogFrameHeight":342`)
+	dialog.Role = "document"
+	step, err = visualStepFromAccessibilitySnapshot(target, Snapshot{Contract: snapshotContract, Root: dialog})
+	require.NoError(t, err)
+	require.NotContains(t, step.LayoutJson, "dialogFrameHeight")
+}
+
+func TestUIHealthGeometryPassesOnlySoleInspectorFrameHeight(t *testing.T) {
+	frame := AXNode{DOM: DOMNode{Tag: "iframe"}, Bounds: &Bounds{Width: 752, Height: 150}}
+	parent := AXNode{Role: "region", DOM: DOMNode{Attributes: map[string]string{"data-rcl-collection-inspector": ""}}, Bounds: &Bounds{Width: 752, Height: 679}, ComputedStyle: map[string]string{"clientHeight": "679px"}, Children: []AXNode{frame}}
+	check := func(want bool) {
+		t.Helper()
+		step, err := visualStepFromAccessibilitySnapshot(CaptureTarget{ViewportID: "desktop", ViewportWidth: 1200, ViewportHeight: 820}, Snapshot{Contract: snapshotContract, Root: parent})
+		require.NoError(t, err)
+		require.Equal(t, want, strings.Contains(step.LayoutJson, `"inspectorFrameHeight":679`), step.LayoutJson)
+	}
+	check(true)
+	parent.ComputedStyle = map[string]string{"clientHeight": "0"}
+	check(false)
+	parent.ComputedStyle = nil
+	check(true)
+	parent.Children = append(parent.Children, AXNode{Role: "button"})
+	check(false)
+	parent.Children = parent.Children[:1]
+	parent.DOM.Attributes = nil
+	check(false)
+}
+
+func TestUIHealthGeometryRejectsUnconfirmedAnalysis(t *testing.T) {
+	client := &fakeVisualHealthAnalyzer{response: &visualpb.AnalyzeArtifactsResponse{Verdict: "passed"}}
+	evaluator := UIHealthGeometryEvaluator{analyze: client}
+	target := CaptureTarget{ViewportID: "mobile", ViewportWidth: 390, ViewportHeight: 844}
+	_, err := evaluator.EvaluateGeometry(context.Background(), "demo", target, Snapshot{Contract: snapshotContract, Root: AXNode{Role: "document", Bounds: &Bounds{Width: 390, Height: 844}}})
+	require.ErrorContains(t, err, "did not confirm")
 }

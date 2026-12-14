@@ -1,4 +1,5 @@
 import { advisoryClient } from "../../lib/connect";
+import { observeQueueAdmission } from "../../lib/experience";
 import { QueuedWorktreeSelectionState, StagedMessageMode, WorktreeSelectionSource, WorktreeSuggestionQueueDisposition, WorktreeSuggestionQueueState } from "@vrooli/proto-types/git-control-tower/v1/advisory/advisory_pb";
 export type {
   StagedMessageCollection,
@@ -31,7 +32,10 @@ export function startMessage(input: {
   continuationOfJobId?: string;
   mode?: StagedMessageMode;
 }) {
-  return advisoryClient.startStagedMessage({ ...input, mode: input.mode ?? StagedMessageMode.QUICK });
+  // Admission is durable by request key. Bound the acknowledgement wait so a
+  // stalled transport returns control to the UI's existing reconnect path;
+  // the owner can still finish admission after this client deadline.
+  return advisoryClient.startStagedMessage({ ...input, mode: input.mode ?? StagedMessageMode.QUICK }, { timeoutMs: 15_000 });
 }
 
 export function retryMessage(input: { repositoryId: string; jobId: string; snapshotDigest: string; requestKey: string; mode: StagedMessageMode }) {
@@ -67,13 +71,34 @@ export function queueWorktreeSelection(input: {
   selectionId: string;
   source: WorktreeSelectionSource;
   paths: string[];
+  preserveStagedCommitHead?: boolean;
+  authorizeBackgroundStage?: boolean;
+  startSuggestionMode?: StagedMessageMode;
+  operatorActionAt?: number;
 }) {
-  return advisoryClient.queueWorktreeSelection({
+  return observeQueueAdmission(input.selectionId, (options) => advisoryClient.queueWorktreeSelection({
     repositoryId: input.repositoryId,
     selectionId: input.selectionId,
     source: input.source,
     paths: input.paths,
-  });
+    preserveStagedCommitHead: input.preserveStagedCommitHead ?? false,
+    authorizeBackgroundStage: input.authorizeBackgroundStage ?? false,
+    startSuggestionMode: input.startSuggestionMode ?? StagedMessageMode.UNSPECIFIED,
+  }, options), input.operatorActionAt);
+}
+
+export async function confirmWorktreeSelectionAdmission(repositoryId: string, selectionId: string): Promise<boolean> {
+  try {
+    return await observeQueueAdmission(selectionId, async () => {
+      const receipt = await advisoryClient.getWorktreeSelectionTimeline({ repositoryId, selectionId }, { timeoutMs: 2_000 });
+      if (receipt.selectionId !== selectionId || !receipt.entryId || !receipt.queueAcceptedAt || !receipt.suggestionAuthorizedAt) {
+        throw new Error("No matching authorized queue receipt");
+      }
+      return true;
+    }, undefined, "receipt_lookup");
+  } catch {
+    return false;
+  }
 }
 
 export function extendQueuedSelection(input: {
@@ -81,13 +106,16 @@ export function extendQueuedSelection(input: {
   selectionId: string;
   expectedSnapshotDigest: string;
   paths: string[];
+  startSuggestionMode?: StagedMessageMode;
+  operatorActionAt?: number;
 }) {
-  return advisoryClient.extendQueuedSelection({
+  return observeQueueAdmission(input.selectionId, (options) => advisoryClient.extendQueuedSelection({
     repositoryId: input.repositoryId,
     selectionId: input.selectionId,
     expectedSnapshotDigest: input.expectedSnapshotDigest,
     paths: input.paths,
-  });
+    startSuggestionMode: input.startSuggestionMode ?? StagedMessageMode.UNSPECIFIED,
+  }, options), input.operatorActionAt);
 }
 
 export function finalizeQueuedSelection(input: { repositoryId: string; selectionId: string; expectedSnapshotDigest: string }) {  return advisoryClient.finalizeQueuedSelection({

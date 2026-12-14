@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { OverlayActionBar, type OverlayActionList } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { HelpCircle } from "lucide-react";
 
 export interface GuidanceAction {
@@ -44,7 +45,7 @@ export function GuidedCommitButton({
     <div
       role="button"
       tabIndex={0}
-      aria-label={`Explain why Create commit is unavailable: ${reason || "explanation available"}`}
+      aria-label={`Explain why Review commit is unavailable: ${reason || "explanation available"}`}
       title="Click for an explanation and next steps"
       aria-haspopup="dialog"
       className="cursor-help rounded-full outline-offset-4 focus-visible:outline focus-visible:outline-cyan-400"
@@ -77,6 +78,25 @@ export function ProposalGuidance({
   pending?: boolean;
   error?: string;
 }) {
+  const [firstAction, ...remainingActions] = actions;
+  const footerActions = (firstAction
+    ? [
+        {
+          id: "guidance-primary",
+          label: firstAction.label,
+          onSelect: () => firstAction.onClick(),
+          disabled: pending,
+          primary: true,
+        },
+        ...remainingActions.map((action, index) => ({
+          id: `guidance-action-${index + 1}`,
+          label: action.label,
+          onSelect: () => action.onClick(),
+          disabled: pending,
+        })),
+        { id: "back-to-review", label: "Back to review", onSelect: onClose, primary: false },
+      ]
+    : [{ id: "back-to-review", label: "Back to review", onSelect: onClose, primary: true }]) as OverlayActionList;
   return (
     <ResponsiveDialog
       open
@@ -93,28 +113,9 @@ export function ProposalGuidance({
       contentPadding="comfortable"
       avoidKeyboard
       testId="proposal-guidance"
-      panelClassName="!border-slate-700 !bg-slate-900 !text-slate-200"
+      panelClassName="!border-app-border !bg-app-surface !text-slate-200"
       footer={
-        <div className="flex w-full flex-col gap-2 sm:flex-row-reverse sm:flex-wrap">
-          {actions.map((action, index) => (
-            <button
-              type="button"
-              key={action.label}
-              disabled={pending}
-              className={`min-h-11 rounded-lg px-4 py-2 text-sm disabled:opacity-50 ${index === 0 ? "bg-blue-600 text-white hover:bg-blue-500" : "border border-slate-700 text-slate-200 hover:bg-slate-800"}`}
-              onClick={action.onClick}
-            >
-              {action.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="min-h-11 rounded-lg px-4 py-2 text-sm text-slate-400 hover:bg-slate-800"
-            onClick={onClose}
-          >
-            Back to review
-          </button>
-        </div>
+        <OverlayActionBar actions={footerActions} />
       }
     >
       <div className="space-y-4 text-sm leading-relaxed text-slate-300">

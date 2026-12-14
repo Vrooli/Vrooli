@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { projectsClient } from "../../api/projects";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -51,10 +52,7 @@ export function VideoTimingEditor({ projectId, source, timing, disabled, onChang
   }
   const update = (patch: Partial<VideoTiming>) => onChange(create(VideoTimingSchema, { ...timing, ...patch, sampleBinding: undefined, sampleBaseRecipeVersion: 0 }));
   const field = (label: string, value: string, options: Array<{ value: string; label: string }>, onValue: (value: string) => void) => (
-    <label className="shot-field"><span>{label}</span><select value={value} disabled={disabled || clockMismatch || clock.isLoading} onChange={(event) => onValue(event.target.value)}>
-      <option value="">{t(strings.shot.videoChooseFrame)}</option>
-      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-    </select></label>
+    <label className="shot-field"><span>{label}</span><RclSelect value={value} placeholder={t(strings.shot.videoChooseFrame)} disabled={disabled || clockMismatch || clock.isLoading} onValueChange={onValue} options={options} /></label>
   );
   const startOptions = starts.map((point) => ({ value: point.pts.toString(), label: `${t(strings.shot.videoFrame, { frame: point.ordinal + 1 })} · ${formatPts(point.pts, timing.timeBaseNum, timing.timeBaseDen)}` }));
   if (!startOptions.some((option) => option.value === timing.trimStartPts.toString())) startOptions.push({ value: timing.trimStartPts.toString(), label: `${t(strings.shot.videoSavedPoint)} · ${formatPts(timing.trimStartPts, timing.timeBaseNum, timing.timeBaseDen)}` });
@@ -62,6 +60,11 @@ export function VideoTimingEditor({ projectId, source, timing, disabled, onChang
   if (!endOptions.some((option) => option.value === timing.trimEndPts.toString())) endOptions.push({ value: timing.trimEndPts.toString(), label: `${t(strings.shot.videoSavedPoint)} · ${formatPts(timing.trimEndPts, timing.timeBaseNum, timing.timeBaseDen)}` });
   const playbackValue = `${timing.playbackRateNum}/${timing.playbackRateDen}`;
   const customPlayback = playbackValue !== "1/1" && playbackValue !== "2/1";
+  const playbackOptions: Array<{ value: string; label: string }> = [
+    ...(customPlayback ? [{ value: playbackValue, label: t(strings.shot.videoSavedRate, { rate: playbackValue }) }] : []),
+    { value: "1/1", label: t(strings.shot.videoRate1x) },
+    { value: "2/1", label: t(strings.shot.videoRate2x) },
+  ];
   const durationNumerator = (timing.trimEndPts - timing.trimStartPts) * timing.timeBaseNum * BigInt(timing.playbackRateDen) * BigInt(timing.outputRateNum);
   const durationDenominator = timing.timeBaseDen * BigInt(timing.playbackRateNum) * BigInt(timing.outputRateDen || 1);
   const frameCount = durationDenominator > 0n ? (durationNumerator + durationDenominator - 1n) / durationDenominator : 301n;
@@ -82,8 +85,8 @@ export function VideoTimingEditor({ projectId, source, timing, disabled, onChang
     <details><summary>{t(strings.shot.videoClockDetails)}</summary><p>{t(strings.shot.videoClockDetail, { timeBase: `${timing.timeBaseNum}/${timing.timeBaseDen}`, startPts: timing.trimStartPts.toString(), endPts: timing.trimEndPts.toString() })}</p></details>
     {clock.hasNextPage && <Button variant="outline" className="min-h-11" disabled={clock.isFetchingNextPage} onClick={() => void clock.fetchNextPage()}>{clock.isFetchingNextPage ? t(strings.shot.videoClockLoading) : t(strings.shot.videoLoadClock)}</Button>}
     <div className="shot-fields shot-fields--pair">
-      <label className="shot-field"><span>{t(strings.shot.videoPlaybackRate)}</span><select disabled={disabled} value={playbackValue} onChange={(event) => { const [num, den] = event.target.value.split("/").map(Number); update({ playbackRateNum: num ?? 1, playbackRateDen: den ?? 1 }); }}>{customPlayback && <option value={playbackValue}>{t(strings.shot.videoSavedRate, { rate: playbackValue })}</option>}<option value="1/1">{t(strings.shot.videoRate1x)}</option><option value="2/1">{t(strings.shot.videoRate2x)}</option></select></label>
-      <label className="shot-field"><span>{t(strings.shot.videoOutputRate)}</span><select disabled={disabled} value={String(timing.outputRateNum)} onChange={(event) => update({ outputRateNum: Number(event.target.value), outputRateDen: 1 })}><option value="24">{t(strings.shot.videoRate24)}</option><option value="30">{t(strings.shot.videoRate30)}</option></select></label>
+      <label className="shot-field"><span>{t(strings.shot.videoPlaybackRate)}</span><RclSelect disabled={disabled} value={playbackValue} onValueChange={(value) => { const [num, den] = value.split("/").map(Number); update({ playbackRateNum: num ?? 1, playbackRateDen: den ?? 1 }); }} options={playbackOptions} /></label>
+      <label className="shot-field"><span>{t(strings.shot.videoOutputRate)}</span><RclSelect disabled={disabled} value={String(timing.outputRateNum)} onValueChange={(value) => update({ outputRateNum: Number(value), outputRateDen: 1 })} options={[{ value: "24", label: t(strings.shot.videoRate24) }, { value: "30", label: t(strings.shot.videoRate30) }]} /></label>
     </div>
     {timing.trimEndPts <= timing.trimStartPts && <p role="alert">{t(strings.shot.videoInvalidRange)}</p>}
     {timing.trimEndPts > timing.trimStartPts && clipTooLong && <p role="alert">{t(strings.shot.videoClipTooLong)}</p>}

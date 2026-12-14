@@ -7,7 +7,7 @@
 // test-genie's RunsService classifier verbatim (clean / regression /
 // new-failure / preexisting / not-comparable) — see baselines.proto.
 
-import type { BadgeProps } from "../../components/ui/badge";
+import type { BadgeProps } from "@vrooli/react-component-library/Badge/1";
 import { PhaseComparisonReasonCode, type PhaseDiff } from "@vrooli/proto-types/test-genie/v1/runs/runs_pb";
 import type { RepoStatus } from "../../lib/api";
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Badge } from "../primitives/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Tooltip } from "../primitives/Tooltip";
 
 export interface StaleBadgeProps {
@@ -16,7 +16,7 @@ export interface StaleBadgeProps {
  */
 export function StaleBadge({ label, reason, testId }: StaleBadgeProps) {
   const badge = (
-    <Badge data-testid={testId} variant="verdict-stale">
+    <Badge data-testid={testId} tone="warning">
       {label}
     </Badge>
   );

@@ -164,9 +164,63 @@ describe('public URL page capture composition', () => {
     });
     expect(result.lenses.L3).toEqual({
       status: 'partial',
-      reason: '1 stylesheet request failed or was blocked; measured styles may be incomplete.',
+      reason:
+        '1 stylesheet request failed, was blocked, or returned an error response; measured styles may be incomplete.',
     });
     expect(JSON.stringify(result.lenses)).not.toContain('localhost:4300');
+  });
+
+  it('marks pixel and style evidence partial when a required asset returns HTTP 503', async () => {
+    const { context, page } = createContext();
+    const request = {
+      url: () => 'http://localhost:4300/assets/theme.css?private=secret-value',
+      method: () => 'GET',
+      resourceType: () => 'stylesheet',
+    } as unknown as Request;
+    (page.on as jest.Mock).mockImplementation(
+      (event: string, listener: (value: unknown) => void) => {
+        if (event === 'request') listener(request);
+        if (event === 'response')
+          listener({
+            url: () => request.url(),
+            status: () => 503,
+            request: () => request,
+          } as unknown as Response);
+        return page;
+      }
+    );
+
+    const result = await capturePublicPageInContext(
+      context,
+      'http://localhost:4300/',
+      { styleTokens: [] },
+      {
+        redact: async () => safeReport,
+        collectFrozen: async () => frozen,
+        collectOutline: async () => outline,
+        collectStyle: async () => style,
+      }
+    );
+
+    expect(result.lenses.L0).toEqual({
+      status: 'partial',
+      reason:
+        '1 stylesheet request returned HTTP 503 before pixels were captured; rendered content may be incomplete.',
+    });
+    expect(result.lenses.L3).toEqual({
+      status: 'partial',
+      reason:
+        '1 stylesheet request failed, was blocked, or returned an error response; measured styles may be incomplete.',
+    });
+    expect(result.artifacts.network).toEqual([
+      {
+        origin: 'http://localhost:4300',
+        resource_type: 'stylesheet',
+        method: 'GET',
+        status: 503,
+      },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('private=secret-value');
   });
 
   it('adds optional bounded full-page pixels after redaction without changing L0 viewport pixels', async () => {
@@ -269,6 +323,7 @@ describe('public URL page capture composition', () => {
           order.push('redaction');
           return safeReport;
         },
+        waitForPaint: async () => ({ content: true, settled: true, waitedMs: 400 }),
         collectFrozen: async () => frozen,
         collectOutline: async () => outline,
         collectStyle: async () => style,
@@ -718,5 +773,63 @@ describe('L0 never reports blank pixels as present', () => {
     expect(Buffer.from(result.artifacts.screenshot_png_base64!, 'base64').equals(painted)).toBe(
       true
     );
+  });
+});
+
+describe('scenario pixel readiness is fail-closed', () => {
+  it('marks pixels partial when visible content never reaches a quiet window', async () => {
+    const { context } = createContext();
+    const result = await capturePublicPageInContext(
+      context,
+      'http://localhost:4300/',
+      { scenario: 'system-monitor', route: '/' },
+      {
+        redact: async () => safeReport,
+        waitForPaint: async () => ({ content: true, settled: false, waitedMs: 10_000 }),
+        capturePixels: async () => rgbPng(64, 64, (x) => (x < 32 ? [20, 20, 20] : [249, 248, 244])),
+        collectFrozen: async () => frozen,
+        collectOutline: async () => outline,
+        collectStyle: async () => style,
+      },
+      { kind: 'scenario', scenario: 'system-monitor', route: '/' }
+    );
+
+    expect(result.lenses.L0).toEqual({
+      status: 'partial',
+      reason: 'The page did not settle after 10000 ms; pixels may be transient.',
+    });
+  });
+
+  it('marks pixel fidelity partial on console and uncaught page errors without exposing error text', async () => {
+    const { context, page } = createContext();
+    (page.on as jest.Mock).mockImplementation(
+      (event: string, listener: (value: unknown) => void) => {
+        if (event === 'console')
+          listener({ type: () => 'error', text: () => 'private page detail' });
+        if (event === 'pageerror') listener(new Error('private page detail'));
+        return page;
+      }
+    );
+    const result = await capturePublicPageInContext(
+      context,
+      'http://localhost:4300/',
+      { scenario: 'system-monitor', route: '/' },
+      {
+        redact: async () => safeReport,
+        waitForPaint: async () => ({ content: true, settled: true, waitedMs: 400 }),
+        capturePixels: async () => rgbPng(64, 64, (x) => (x < 32 ? [20, 20, 20] : [249, 248, 244])),
+        collectFrozen: async () => frozen,
+        collectOutline: async () => outline,
+        collectStyle: async () => style,
+      },
+      { kind: 'scenario', scenario: 'system-monitor', route: '/' }
+    );
+
+    expect(result.lenses.L0).toEqual({
+      status: 'partial',
+      reason:
+        '1 browser console error occurred before capture. 1 uncaught browser error occurred before capture.',
+    });
+    expect(JSON.stringify(result)).not.toContain('private page detail');
   });
 });

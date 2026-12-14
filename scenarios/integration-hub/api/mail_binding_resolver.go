@@ -38,27 +38,8 @@ type mailBindingResponse struct {
 func mailBindingResolutionHandler(hub *Hub) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		if r.Method != http.MethodPost {
-			w.Header().Set("Allow", "POST")
-			http.Error(w, "method not allowed", 405)
-			return
-		}
-		p, ok := identity.PrincipalFromContext(r.Context())
-		if !ok || !p.IsVerified() || p.Kind != identity.ActorService || p.Subject != mailBindingResolverSubject || p.Source != identity.SourceScenarioAuthenticator || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
-			http.Error(w, "verified Mail service required", 403)
-			return
-		}
-		if _, err := authn.RequireCapability(r.Context(), mailBindingResolverScope); err != nil {
-			http.Error(w, "binding resolution scope required", 403)
-			return
-		}
-		if hub == nil || hub.store == nil || hub.credentials == nil {
-			http.Error(w, "binding resolution unavailable", 503)
-			return
-		}
-		var input mailBindingRequest
-		if !decodeMailRequest(w, r, 8<<10, &input) || !validMailBindingInput(input.OwnerSubject, input.ConnectionID, input.BindingID, false) {
-			http.Error(w, "invalid request", 400)
+		input, ok := decodeMailBindingRequest(w, r)
+		if !ok {
 			return
 		}
 		current, err := hub.loadCurrentMailBinding(r.Context(), input.OwnerSubject, input.ConnectionID, input.BindingID)
@@ -66,8 +47,51 @@ func mailBindingResolutionHandler(hub *Hub) http.Handler {
 			http.Error(w, "binding unavailable", 404)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(mailBindingResponse{OwnerSubject: current.Owner, ConnectionID: current.ID, BindingID: current.MailBindingID, Provider: "gmail", ProviderAccountID: current.AccountIdentity, Address: current.AccountLabel, CredentialVersion: current.CredentialVersion, SendEnabled: hasGmailSendScope(current), ModifyEnabled: hasGmailModifyScope(current)})
+		writeMailBindingResponse(w, current)
+	})
+}
+
+func decodeMailBindingRequest(w http.ResponseWriter, r *http.Request) (mailBindingRequest, bool) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return mailBindingRequest{}, false
+	}
+	if !mailBindingService(w, r) {
+		return mailBindingRequest{}, false
+	}
+	return decodeMailBindingInput(w, r)
+}
+
+func mailBindingService(w http.ResponseWriter, r *http.Request) bool {
+	p, ok := identity.PrincipalFromContext(r.Context())
+	if !ok || !p.IsVerified() || p.Kind != identity.ActorService || p.Subject != mailBindingResolverSubject || p.Source != identity.SourceScenarioAuthenticator || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
+		http.Error(w, "verified Mail service required", http.StatusForbidden)
+		return false
+	}
+	if _, err := authn.RequireCapability(r.Context(), mailBindingResolverScope); err != nil {
+		http.Error(w, "binding resolution scope required", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
+func decodeMailBindingInput(w http.ResponseWriter, r *http.Request) (mailBindingRequest, bool) {
+	var input mailBindingRequest
+	if !decodeMailRequest(w, r, 8<<10, &input) || !validMailBindingInput(input.OwnerSubject, input.ConnectionID, input.BindingID, false) {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return mailBindingRequest{}, false
+	}
+	return input, true
+}
+
+func writeMailBindingResponse(w http.ResponseWriter, current ConnectionRecord) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(mailBindingResponse{
+		OwnerSubject: current.Owner, ConnectionID: current.ID, BindingID: current.MailBindingID,
+		Provider: "gmail", ProviderAccountID: current.AccountIdentity, Address: current.AccountLabel,
+		CredentialVersion: current.CredentialVersion, SendEnabled: hasGmailSendScope(current),
+		ModifyEnabled: hasGmailModifyScope(current),
 	})
 }
 

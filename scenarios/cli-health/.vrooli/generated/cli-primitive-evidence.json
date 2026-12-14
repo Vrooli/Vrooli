@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "cli-health",
   "generator": "v1.0.0",
-  "manifest_hash": "d9b9b83fe92fd79e3236bd71e26d28f95c8d8337a1e1b962c627892ec79528e7",
+  "manifest_hash": "50c7c444350878ca94a701c434ca9d8b956cced7c58029b95ad7c50064e393ca",
   "commands": [
     {
       "path": "command validate",
@@ -37,6 +37,14 @@
       "binding": "SearchControlService.ReindexStatus",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "search composition-search",
+      "group": "search",
+      "command": "composition-search",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
     },
     {
       "path": "search query",

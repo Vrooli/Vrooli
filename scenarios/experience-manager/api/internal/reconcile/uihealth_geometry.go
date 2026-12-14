@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -50,9 +49,12 @@ func NewUIHealthGeometryEvaluator() *UIHealthGeometryEvaluator {
 }
 
 func (e *UIHealthGeometryEvaluator) EvaluateGeometry(ctx context.Context, scenario string, target CaptureTarget, snapshot Snapshot) ([]spec.Finding, error) {
+	if e == nil {
+		return nil, fmt.Errorf("ui-health geometry evaluator is unavailable")
+	}
 	client := e.analyze
 	if client == nil {
-		if e == nil || e.resolveBaseURL == nil {
+		if e.resolveBaseURL == nil {
 			return nil, fmt.Errorf("ui-health geometry endpoint resolver is unavailable")
 		}
 		baseURL, err := e.resolveBaseURL(ctx)
@@ -73,16 +75,20 @@ func (e *UIHealthGeometryEvaluator) EvaluateGeometry(ctx context.Context, scenar
 		return nil, err
 	}
 	resp, err := client.AnalyzeArtifacts(ctx, connect.NewRequest(&visualpb.AnalyzeArtifactsRequest{
-		Scenario: scenario,
-		RunId:    geometryRunID(target),
-		Steps:    []*visualpb.VisualStepArtifact{step},
+		GeometryOnly: true,
+		Scenario:     scenario,
+		RunId:        geometryRunID(target),
+		Steps:        []*visualpb.VisualStepArtifact{step},
 	}))
 	if err != nil {
 		return nil, fmt.Errorf("ui-health geometry analysis: %w", err)
 	}
+	if resp == nil || !resp.Msg.GetGeometryOnly() {
+		return nil, fmt.Errorf("ui-health did not confirm geometry-only analysis")
+	}
 	var findings []spec.Finding
 	for _, finding := range resp.Msg.GetFindings() {
-		if finding == nil || !isCanonicalGeometryRule(finding.GetCode()) {
+		if finding == nil {
 			continue
 		}
 		severity := spec.SeverityInfo
@@ -105,17 +111,6 @@ func (e *UIHealthGeometryEvaluator) EvaluateGeometry(ctx context.Context, scenar
 		})
 	}
 	return findings, nil
-}
-
-func isCanonicalGeometryRule(code string) bool {
-	switch code {
-	case "visual_viewport_overflow", "visual_offscreen_interactive", "visual_unsafe_edge_tap_zone",
-		"visual_touch_target_too_small", "visual_chrome_outside_viewport", "visual_multiline_chrome_label",
-		"visual_surface_does_not_fill_viewport", "visual_geometry_unmeasured", "visual_surface_root_unmeasured":
-		return true
-	default:
-		return false
-	}
 }
 
 func geometryRunID(target CaptureTarget) string {
@@ -158,6 +153,28 @@ func visualStepFromAccessibilitySnapshot(target CaptureTarget, snapshot Snapshot
 			"interactive": isInteractiveNode(node),
 			"surfaceRoot": index == 0,
 		}
+		// UI Health reads the box metrics on the element, not in computed CSS.
+		for _, pair := range [][2]string{{"scrollWidth", "scroll-width"}, {"clientWidth", "client-width"}, {"scrollHeight", "scroll-height"}, {"clientHeight", "client-height"}} {
+			if value, ok := layoutMetric(node, pair[0], pair[1]); ok {
+				element[pair[0]] = value
+			}
+		}
+		if strings.EqualFold(node.DOM.Tag, "iframe") {
+			if parent := parents[node]; hasAttribute(parent, "data-rcl-collection-inspector") && len(parent.Children) == 1 {
+				// Untagged inspectors have DOM snapshot bounds but may lack
+				// the additional client metrics collected for test IDs.
+				height, measured := layoutMetric(parent, "clientHeight", "client-height")
+				if !measured && parent.Bounds != nil {
+					height = parent.Bounds.Height
+				}
+				if height > 0 {
+					element["inspectorFrameHeight"] = height
+				}
+			}
+			if height := dialogFrameHeight(node, parents); height > 0 {
+				element["dialogFrameHeight"] = height
+			}
+		}
 		if isPreviewWorkspaceScrollNode(node) || clippedHorizontallyByAncestor(node, parents, target) {
 			element["inScrollContainer"] = true
 		}
@@ -181,7 +198,7 @@ func visualStepFromAccessibilitySnapshot(target CaptureTarget, snapshot Snapshot
 	}
 	root := nodes[0]
 	if root != nil {
-		if width, ok := axLayoutMetric(root, "scrollWidth", "scroll-width"); ok {
+		if width, ok := layoutMetric(root, "scrollWidth", "scroll-width"); ok && width > 0 {
 			layout["document"] = map[string]float64{"scrollWidth": width}
 		}
 	}
@@ -198,6 +215,25 @@ func visualStepFromAccessibilitySnapshot(target CaptureTarget, snapshot Snapshot
 		},
 		LayoutJson: string(layoutJSON),
 	}, nil
+}
+
+// Preserve measured clipping bounds only. AX node positions alone cannot
+// distinguish a partially scrolled document from an oversized embed.
+func dialogFrameHeight(node *AXNode, parents map[*AXNode]*AXNode) float64 {
+	var limit float64
+	for p := parents[node]; p != nil; p = parents[p] {
+		overflow := firstNonEmpty(computedStyleValue(p, "overflow-y"), computedStyleValue(p, "overflow"))
+		switch strings.ToLower(strings.TrimSpace(overflow)) {
+		case "auto", "scroll", "overlay", "hidden", "clip":
+			if h, ok := layoutMetric(p, "clientHeight", "client-height"); ok && h > 0 && (limit == 0 || h < limit) {
+				limit = h
+			}
+		}
+		if strings.EqualFold(p.Role, "dialog") || strings.EqualFold(p.Role, "alertdialog") {
+			return limit
+		}
+	}
+	return 0
 }
 
 func selectorForAXNode(node *AXNode) string {
@@ -238,21 +274,4 @@ func normalizeAXComputedStyle(style map[string]string) map[string]string {
 		out[normalized] = value
 	}
 	return out
-}
-
-func axLayoutMetric(node *AXNode, keys ...string) (float64, bool) {
-	if node == nil {
-		return 0, false
-	}
-	for _, key := range keys {
-		for styleKey, value := range node.ComputedStyle {
-			if strings.EqualFold(strings.ReplaceAll(styleKey, "-", ""), strings.ReplaceAll(key, "-", "")) {
-				parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-				if err == nil && parsed > 0 {
-					return parsed, true
-				}
-			}
-		}
-	}
-	return 0, false
 }

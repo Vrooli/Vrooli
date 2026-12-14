@@ -64,7 +64,7 @@ describe("RunsIndex", () => {
   it("renders the empty state when there are no active runs", async () => {
     renderWithProviders(<RunsIndex />);
     await waitFor(() => {
-      expect(screen.getByTestId(selectors.runs.empty)).toBeInTheDocument();
+      expect(screen.getByRole("region")).toBeInTheDocument();
     });
   });
 

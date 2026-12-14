@@ -43,6 +43,8 @@ import { ScheduleModal } from "@/views/SettingsView/sections/schedules/ScheduleM
 import { PromptDialog } from "@shared/ui/PromptDialog";
 import { logger } from "@utils/logger";
 import toast from "react-hot-toast";
+import { useConfirmDialog } from "@hooks/useConfirmDialog";
+import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 
 // Lazy load Monaco editor to avoid large initial bundle
 const Editor = lazy(() => import("@monaco-editor/react"));
@@ -79,21 +81,21 @@ function CollapsibleSection({
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <div className="border border-gray-700 rounded-lg overflow-hidden">
+    <div className="border border-[color:var(--color-neutral-gray-700)] rounded-lg overflow-hidden">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center gap-2 px-3 py-2 bg-gray-800/50 hover:bg-gray-800 transition-colors text-left"
+        className="w-full flex items-center gap-2 px-3 py-2 bg-[color:var(--color-neutral-gray-800)]/50 hover:bg-[color:var(--color-neutral-gray-800)] transition-colors text-left"
       >
         {isOpen ? (
-          <ChevronDown size={16} className="text-gray-400 flex-shrink-0" />
+          <ChevronDown size={16} className="text-[color:var(--color-neutral-gray-400)] flex-shrink-0" />
         ) : (
-          <ChevronRight size={16} className="text-gray-400 flex-shrink-0" />
+          <ChevronRight size={16} className="text-[color:var(--color-neutral-gray-400)] flex-shrink-0" />
         )}
-        <span className="text-gray-400">{icon}</span>
-        <span className="text-sm font-medium text-gray-300 flex-1">{title}</span>
+        <span className="text-[color:var(--color-neutral-gray-400)]">{icon}</span>
+        <span className="text-sm font-medium text-[color:var(--color-neutral-gray-300)] flex-1">{title}</span>
         {badge}
       </button>
-      {isOpen && <div className="p-3 border-t border-gray-700">{children}</div>}
+      {isOpen && <div className="p-3 border-t border-[color:var(--color-neutral-gray-700)]">{children}</div>}
     </div>
   );
 }
@@ -128,36 +130,36 @@ function JsonPreviewSection({
   };
 
   return (
-    <div className="border border-gray-700 rounded-lg overflow-hidden">
+    <div className="border border-[color:var(--color-neutral-gray-700)] rounded-lg overflow-hidden">
       <button
         onClick={handleToggle}
-        className="w-full flex items-center gap-2 px-3 py-2 bg-gray-800/50 hover:bg-gray-800 transition-colors text-left"
+        className="w-full flex items-center gap-2 px-3 py-2 bg-[color:var(--color-neutral-gray-800)]/50 hover:bg-[color:var(--color-neutral-gray-800)] transition-colors text-left"
       >
         {isOpen ? (
-          <ChevronDown size={16} className="text-gray-400 flex-shrink-0" />
+          <ChevronDown size={16} className="text-[color:var(--color-neutral-gray-400)] flex-shrink-0" />
         ) : (
-          <ChevronRight size={16} className="text-gray-400 flex-shrink-0" />
+          <ChevronRight size={16} className="text-[color:var(--color-neutral-gray-400)] flex-shrink-0" />
         )}
-        <span className="text-gray-400">
+        <span className="text-[color:var(--color-neutral-gray-400)]">
           <Code size={14} />
         </span>
-        <span className="text-sm font-medium text-gray-300 flex-1">{title}</span>
+        <span className="text-sm font-medium text-[color:var(--color-neutral-gray-300)] flex-1">{title}</span>
       </button>
       {isOpen && (
-        <div className="border-t border-gray-700">
+        <div className="border-t border-[color:var(--color-neutral-gray-700)]">
           {isLoading ? (
             <div className="flex items-center justify-center py-8">
-              <Loader size={20} className="animate-spin text-gray-400" />
-              <span className="ml-2 text-sm text-gray-400">Loading workflow...</span>
+              <Loader size={20} className="animate-spin text-[color:var(--color-neutral-gray-400)]" />
+              <span className="ml-2 text-sm text-[color:var(--color-neutral-gray-400)]">Loading workflow...</span>
             </div>
           ) : error ? (
-            <div className="p-3 text-sm text-red-400">{error}</div>
+            <div className="p-3 text-sm text-[color:var(--color-danger-red-400)]">{error}</div>
           ) : json ? (
             <div className="h-[300px]">
               <Suspense
                 fallback={
                   <div className="flex items-center justify-center h-full">
-                    <Loader size={20} className="animate-spin text-gray-400" />
+                    <Loader size={20} className="animate-spin text-[color:var(--color-neutral-gray-400)]" />
                   </div>
                 }
               >
@@ -185,7 +187,7 @@ function JsonPreviewSection({
               </Suspense>
             </div>
           ) : (
-            <div className="p-3 text-sm text-gray-500">No data available</div>
+            <div className="p-3 text-sm text-[color:var(--color-neutral-gray-500)]">No data available</div>
           )}
         </div>
       )}
@@ -206,13 +208,13 @@ interface StatItemProps {
 
 function StatItem({ icon, label, value, subValue }: StatItemProps) {
   return (
-    <div className="bg-gray-800/50 rounded-lg px-3 py-2">
+    <div className="bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg px-3 py-2">
       <div className="flex items-center gap-1.5 mb-1">
-        <span className="text-gray-500">{icon}</span>
-        <span className="text-xs text-gray-500">{label}</span>
+        <span className="text-[color:var(--color-neutral-gray-500)]">{icon}</span>
+        <span className="text-xs text-[color:var(--color-neutral-gray-500)]">{label}</span>
       </div>
       <div className="text-lg font-semibold text-surface">{value}</div>
-      {subValue && <div className="text-xs text-gray-500">{subValue}</div>}
+      {subValue && <div className="text-xs text-[color:var(--color-neutral-gray-500)]">{subValue}</div>}
     </div>
   );
 }
@@ -231,22 +233,22 @@ interface ScheduleCardProps {
 
 function ScheduleCard({ schedule, onEdit, onToggle, onDelete, isLoading }: ScheduleCardProps) {
   return (
-    <div className="bg-gray-800/50 rounded-lg p-3">
+    <div className="bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span
               className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                schedule.is_active ? "bg-green-500" : "bg-gray-500"
+                schedule.is_active ? "bg-[color:var(--color-success-green-500)]" : "bg-[color:var(--color-neutral-gray-500)]"
               }`}
             />
-            <span className="text-sm font-medium text-gray-200 truncate">
+            <span className="text-sm font-medium text-[color:var(--color-neutral-gray-200)] truncate">
               {schedule.name}
             </span>
           </div>
-          <p className="text-xs text-gray-400 mt-1">{describeCron(schedule.cron_expression)}</p>
+          <p className="text-xs text-[color:var(--color-neutral-gray-400)] mt-1">{describeCron(schedule.cron_expression)}</p>
           {schedule.is_active && schedule.next_run_at && (
-            <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
+            <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-0.5 flex items-center gap-1">
               <Timer size={12} />
               {formatNextRun(schedule.next_run_at, schedule.next_run_human)}
             </p>
@@ -256,7 +258,7 @@ function ScheduleCard({ schedule, onEdit, onToggle, onDelete, isLoading }: Sched
           <button
             onClick={onEdit}
             disabled={isLoading}
-            className="p-1.5 text-gray-500 hover:text-gray-300 hover:bg-gray-700 rounded transition-colors disabled:opacity-50"
+            className="p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] rounded transition-colors disabled:opacity-50"
             title="Edit schedule"
           >
             <Pencil size={14} />
@@ -264,7 +266,7 @@ function ScheduleCard({ schedule, onEdit, onToggle, onDelete, isLoading }: Sched
           <button
             onClick={onToggle}
             disabled={isLoading}
-            className="p-1.5 text-gray-500 hover:text-gray-300 hover:bg-gray-700 rounded transition-colors disabled:opacity-50"
+            className="p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] rounded transition-colors disabled:opacity-50"
             title={schedule.is_active ? "Pause schedule" : "Resume schedule"}
           >
             {schedule.is_active ? <Pause size={14} /> : <Play size={14} />}
@@ -272,7 +274,7 @@ function ScheduleCard({ schedule, onEdit, onToggle, onDelete, isLoading }: Sched
           <button
             onClick={onDelete}
             disabled={isLoading}
-            className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors disabled:opacity-50"
+            className="p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-danger-red-400)] hover:bg-[color:var(--color-danger-red-500)]/10 rounded transition-colors disabled:opacity-50"
             title="Delete schedule"
           >
             <Trash2 size={14} />
@@ -295,13 +297,13 @@ interface ExecutionItemProps {
 function ExecutionItem({ execution, onClick }: ExecutionItemProps) {
   const statusIcon =
     execution.status === "completed" ? (
-      <CheckCircle size={14} className="text-green-400" />
+      <CheckCircle size={14} className="text-[color:var(--color-success-green-400)]" />
     ) : execution.status === "failed" ? (
-      <XCircle size={14} className="text-red-400" />
+      <XCircle size={14} className="text-[color:var(--color-danger-red-400)]" />
     ) : execution.status === "running" ? (
-      <Loader size={14} className="text-blue-400 animate-spin" />
+      <Loader size={14} className="text-[color:var(--color-primary-blue-400)] animate-spin" />
     ) : (
-      <Clock size={14} className="text-gray-400" />
+      <Clock size={14} className="text-[color:var(--color-neutral-gray-400)]" />
     );
 
   const duration = execution.completedAt
@@ -320,14 +322,14 @@ function ExecutionItem({ execution, onClick }: ExecutionItemProps) {
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center gap-3 px-2 py-1.5 hover:bg-gray-800 rounded transition-colors text-left"
+      className="w-full flex items-center gap-3 px-2 py-1.5 hover:bg-[color:var(--color-neutral-gray-800)] rounded transition-colors text-left"
     >
       {statusIcon}
-      <span className="flex-1 text-sm text-gray-300 capitalize">{execution.status}</span>
+      <span className="flex-1 text-sm text-[color:var(--color-neutral-gray-300)] capitalize">{execution.status}</span>
       {duration !== null && (
-        <span className="text-xs text-gray-500">{duration}s</span>
+        <span className="text-xs text-[color:var(--color-neutral-gray-500)]">{duration}s</span>
       )}
-      <span className="text-xs text-gray-500">{formatTime(execution.startedAt)}</span>
+      <span className="text-xs text-[color:var(--color-neutral-gray-500)]">{formatTime(execution.startedAt)}</span>
     </button>
   );
 }
@@ -378,6 +380,7 @@ export function WorkflowPreviewPane({
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<WorkflowSchedule | null>(null);
   const [executionsLoading, setExecutionsLoading] = useState(false);
+  const { dialogState, requestConfirmation, close } = useConfirmDialog();
 
   // Execution hook with start URL prompt for workflows without navigate step
   const { startWorkflow, promptDialogProps } = useStartWorkflow();
@@ -549,13 +552,13 @@ export function WorkflowPreviewPane({
 
   const handleDeleteSchedule = useCallback(
     async (schedule: WorkflowSchedule) => {
-      if (!window.confirm(`Delete schedule "${schedule.name}"?`)) return;
+      if (!await requestConfirmation({ title: 'Delete schedule?', message: `Delete schedule "${schedule.name}"?`, confirmLabel: 'Delete', danger: true })) return;
       const success = await deleteSchedule(schedule.id);
       if (success) {
         toast.success("Schedule deleted");
       }
     },
-    [deleteSchedule]
+    [requestConfirmation, deleteSchedule]
   );
 
   const handleSaveSchedule = useCallback(
@@ -584,24 +587,24 @@ export function WorkflowPreviewPane({
   return (
     <div data-testid="workflow-preview-pane" className="bg-flow-node h-full flex flex-col">
       {/* Header */}
-      <div className="p-4 border-b border-gray-700 flex items-start justify-between gap-4">
+      <div className="p-4 border-b border-[color:var(--color-neutral-gray-700)] flex items-start justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-green-500/20 to-emerald-500/10 border border-green-500/20">
-            <Code size={18} className="text-green-400" />
+          <div className="flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-[color:var(--color-success-green-500)]/20 to-[color:var(--color-success-emerald-500)]/10 border border-[color:var(--color-success-green-500)]/20">
+            <Code size={18} className="text-[color:var(--color-success-green-400)]" />
           </div>
           <div className="min-w-0">
             <h3 className="text-lg font-semibold text-surface truncate">{workflow.name}</h3>
             <div className="flex items-center gap-2 mt-0.5">
-              <span className="text-xs px-1.5 py-0.5 rounded bg-gray-800 text-gray-400">
+              <span className="text-xs px-1.5 py-0.5 rounded bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-400)]">
                 {workflowType}
               </span>
-              <span className="text-xs text-gray-500">v{version}</span>
+              <span className="text-xs text-[color:var(--color-neutral-gray-500)]">v{version}</span>
             </div>
           </div>
         </div>
         <button
           onClick={onClose}
-          className="p-1.5 text-gray-500 hover:text-gray-300 hover:bg-gray-700 rounded-lg transition-colors"
+          className="p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
           title="Close preview"
         >
           <X size={18} />
@@ -609,11 +612,11 @@ export function WorkflowPreviewPane({
       </div>
 
       {/* Primary Actions */}
-      <div className="p-4 border-b border-gray-700 flex gap-3">
+      <div className="p-4 border-b border-[color:var(--color-neutral-gray-700)] flex gap-3">
         <button
           data-testid="workflow-preview-run-button"
           onClick={handleRunWithLiveView}
-          className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium"
+          className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-[color:var(--color-success-green-600)] text-[color:var(--color-contrast-light)] rounded-lg hover:bg-[color:var(--color-success-green-700)] transition-colors font-medium"
         >
           <Play size={18} />
           <span>Run</span>
@@ -621,7 +624,7 @@ export function WorkflowPreviewPane({
         <button
           data-testid="workflow-preview-open-editor-button"
           onClick={() => onOpenEditor(workflow.id)}
-          className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-flow-accent text-white rounded-lg hover:bg-blue-600 transition-colors font-medium"
+          className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-app-primary transition-colors font-medium"
         >
           <ExternalLink size={18} />
           <span>Open Editor</span>
@@ -633,16 +636,16 @@ export function WorkflowPreviewPane({
         {/* Description */}
         {workflow.description && (
           <div>
-            <h4 className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">
+            <h4 className="text-xs font-medium text-[color:var(--color-neutral-gray-500)] uppercase tracking-wider mb-2">
               Description
             </h4>
-            <p className="text-sm text-gray-300">{workflow.description}</p>
+            <p className="text-sm text-[color:var(--color-neutral-gray-300)]">{workflow.description}</p>
           </div>
         )}
 
         {/* Stats Grid */}
         <div>
-          <h4 className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">
+          <h4 className="text-xs font-medium text-[color:var(--color-neutral-gray-500)] uppercase tracking-wider mb-2">
             Statistics
           </h4>
           <div className="grid grid-cols-2 gap-2">
@@ -664,10 +667,10 @@ export function WorkflowPreviewPane({
                   <span
                     className={
                       successRate >= 80
-                        ? "text-green-400"
+                        ? "text-[color:var(--color-success-green-400)]"
                         : successRate >= 50
-                          ? "text-amber-400"
-                          : "text-red-400"
+                          ? "text-[color:var(--color-warning-amber-400)]"
+                          : "text-[color:var(--color-danger-red-400)]"
                     }
                   >
                     {successRate}%
@@ -686,7 +689,7 @@ export function WorkflowPreviewPane({
         </div>
 
         {/* Dates */}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[color:var(--color-neutral-gray-500)]">
           <span className="flex items-center gap-1">
             <Calendar size={12} />
             Created {formatDate(createdAt)}
@@ -700,12 +703,12 @@ export function WorkflowPreviewPane({
         {/* Schedule Section */}
         <div data-testid="workflow-preview-schedule-section">
           <div className="flex items-center justify-between mb-2">
-            <h4 className="text-xs font-medium text-gray-500 uppercase tracking-wider">
+            <h4 className="text-xs font-medium text-[color:var(--color-neutral-gray-500)] uppercase tracking-wider">
               Schedule
             </h4>
             <button
               onClick={handleCreateSchedule}
-              className="text-xs text-flow-accent hover:text-blue-400 flex items-center gap-1 transition-colors"
+              className="text-xs text-flow-accent hover:text-[color:var(--color-primary-blue-400)] flex items-center gap-1 transition-colors"
             >
               <Plus size={12} />
               Add
@@ -713,14 +716,14 @@ export function WorkflowPreviewPane({
           </div>
           {schedulesLoading ? (
             <div className="flex items-center justify-center py-4">
-              <Loader size={16} className="animate-spin text-gray-400" />
+              <Loader size={16} className="animate-spin text-[color:var(--color-neutral-gray-400)]" />
             </div>
           ) : workflowSchedules.length === 0 ? (
-            <div className="bg-gray-800/30 rounded-lg p-3 text-center">
-              <p className="text-sm text-gray-500">No schedules configured</p>
+            <div className="bg-[color:var(--color-neutral-gray-800)]/30 rounded-lg p-3 text-center">
+              <p className="text-sm text-[color:var(--color-neutral-gray-500)]">No schedules configured</p>
               <button
                 onClick={handleCreateSchedule}
-                className="mt-2 text-xs text-flow-accent hover:text-blue-400 transition-colors"
+                className="mt-2 text-xs text-flow-accent hover:text-[color:var(--color-primary-blue-400)] transition-colors"
               >
                 + Add a schedule
               </button>
@@ -748,7 +751,7 @@ export function WorkflowPreviewPane({
           defaultOpen={false}
           badge={
             recentExecutions.length > 0 ? (
-              <span className="text-xs px-1.5 py-0.5 rounded bg-gray-700 text-gray-400">
+              <span className="text-xs px-1.5 py-0.5 rounded bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-400)]">
                 {recentExecutions.length}
               </span>
             ) : null
@@ -756,10 +759,10 @@ export function WorkflowPreviewPane({
         >
           {executionsLoading ? (
             <div className="flex items-center justify-center py-4">
-              <Loader size={16} className="animate-spin text-gray-400" />
+              <Loader size={16} className="animate-spin text-[color:var(--color-neutral-gray-400)]" />
             </div>
           ) : recentExecutions.length === 0 ? (
-            <p className="text-sm text-gray-500 text-center py-2">No executions yet</p>
+            <p className="text-sm text-[color:var(--color-neutral-gray-500)] text-center py-2">No executions yet</p>
           ) : (
             <div className="space-y-1">
               {recentExecutions.map((execution) => (
@@ -800,6 +803,7 @@ export function WorkflowPreviewPane({
 
       {/* Start URL prompt for workflows without navigate step */}
       <PromptDialog {...promptDialogProps} />
+      <ConfirmDialog state={dialogState} onClose={close} />
     </div>
   );
 }

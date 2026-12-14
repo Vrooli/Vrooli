@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Anchor, Plus } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { MutationErrorBanner } from "../../components/ScenarioReviewPanelShared";
 import { useBaselines, useDeleteBaseline, useDefaultBaseline } from "../../lib/hooks-baselines";
 import { BaselineRow } from "./BaselineRow";
@@ -79,8 +79,8 @@ export function BaselinesTab({ scenarioSlug, repoId, agentManagerAvailable, onAt
 
       {baselinesQuery.isLoading ? (
         <div className="space-y-2">
-          <div className="h-20 animate-pulse rounded-lg bg-slate-800/60" />
-          <div className="h-20 animate-pulse rounded-lg bg-slate-800/60" />
+          <div className="h-20 animate-pulse rounded-lg bg-app-surface-muted/60" />
+          <div className="h-20 animate-pulse rounded-lg bg-app-surface-muted/60" />
         </div>
       ) : baselinesQuery.error ? (
         <MutationErrorBanner error={baselinesQuery.error} />

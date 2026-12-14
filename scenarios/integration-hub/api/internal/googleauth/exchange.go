@@ -30,38 +30,51 @@ type CodeExchanger struct{ Transport http.RoundTripper }
 // returned identity or binding any account. The caller must claim the attempt
 // once and resolve the exact current profile and verifier before invoking it.
 func (e CodeExchanger) Exchange(ctx context.Context, profile Profile, secret, verifier, code string) (ExchangeResult, error) {
-	if e.Transport == nil || profile.Validate() != nil || !validToken(verifier, 43, 128) || !validCode(code) || (profile.Kind == WebClient && strings.TrimSpace(secret) == "") || (profile.Kind == DesktopClient && secret != "") {
+	if !validExchangeRequest(e.Transport, profile, secret, verifier, code) {
 		return ExchangeResult{}, ErrCodeExchange
 	}
 	client := &http.Client{Transport: e.Transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, client)
 	cfg := oauth2.Config{ClientID: profile.ClientID, ClientSecret: secret, RedirectURL: profile.RedirectURI, Endpoint: oauth2.Endpoint{TokenURL: googleTokenEndpoint, AuthStyle: oauth2.AuthStyleInParams}}
 	token, err := cfg.Exchange(ctx, code, oauth2.VerifierOption(verifier))
-	if err != nil || token == nil || strings.TrimSpace(token.AccessToken) == "" || !strings.EqualFold(token.TokenType, "Bearer") || token.Expiry.IsZero() || !token.Expiry.After(time.Now()) {
+	if !validExchangedToken(token, err) {
 		return ExchangeResult{}, ErrCodeExchange
 	}
-	idToken, ok := token.Extra("id_token").(string)
-	if !ok || strings.TrimSpace(idToken) == "" {
-		return ExchangeResult{}, ErrCodeExchange
-	}
-	scopeText, ok := token.Extra("scope").(string)
+	idToken, scopeText, ok := exchangedIdentityAndScopes(token)
 	if !ok {
 		return ExchangeResult{}, ErrCodeExchange
 	}
 	scopes := strings.Fields(scopeText)
-	hasOpenID, hasRead := false, false
-	for _, scope := range scopes {
-		if scope == "openid" {
-			hasOpenID = true
-		}
-		if scope == gmailReadScope {
-			hasRead = true
-		}
-	}
-	if !hasOpenID || !hasRead {
+	if !hasRequiredGoogleScopes(scopes) {
 		return ExchangeResult{}, ErrCodeExchange
 	}
 	return ExchangeResult{AccessToken: token.AccessToken, RefreshToken: token.RefreshToken, IDToken: idToken, Expiry: token.Expiry, GrantedScopes: scopes}, nil
+}
+
+func validExchangeRequest(transport http.RoundTripper, profile Profile, secret, verifier, code string) bool {
+	return transport != nil && profile.Validate() == nil && validToken(verifier, 43, 128) && validCode(code) &&
+		(profile.Kind != WebClient || strings.TrimSpace(secret) != "") &&
+		(profile.Kind != DesktopClient || secret == "")
+}
+
+func validExchangedToken(token *oauth2.Token, err error) bool {
+	return err == nil && token != nil && strings.TrimSpace(token.AccessToken) != "" &&
+		strings.EqualFold(token.TokenType, "Bearer") && !token.Expiry.IsZero() && token.Expiry.After(time.Now())
+}
+
+func exchangedIdentityAndScopes(token *oauth2.Token) (string, string, bool) {
+	idToken, idOK := token.Extra("id_token").(string)
+	scopeText, scopeOK := token.Extra("scope").(string)
+	return idToken, scopeText, idOK && scopeOK && strings.TrimSpace(idToken) != ""
+}
+
+func hasRequiredGoogleScopes(scopes []string) bool {
+	openid, read := false, false
+	for _, scope := range scopes {
+		openid = openid || scope == "openid"
+		read = read || scope == gmailReadScope
+	}
+	return openid && read
 }
 
 func validCode(code string) bool {

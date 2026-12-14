@@ -139,6 +139,7 @@ export interface UseUnifiedSidebarReturn {
   // Resize handling
   isResizing: boolean;
   handleResizeStart: (e: React.MouseEvent) => void;
+  handleResizeKeyDown: (e: React.KeyboardEvent) => void;
 
   // Activity indicators (flash when tab has new content)
   timelineActivity: boolean;
@@ -294,6 +295,21 @@ export function useUnifiedSidebar(
     pendingWidthRef.current = widthRef.current;
   }, []);
 
+  const handleResizeKeyDown = useCallback((e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? 64 : 16;
+    const nextWidth = e.key === 'ArrowLeft' ? width - step
+      : e.key === 'ArrowRight' ? width + step
+      : e.key === 'Home' ? SIDEBAR_MIN_WIDTH
+      : e.key === 'End' ? SIDEBAR_MAX_WIDTH
+      : null;
+    if (nextWidth === null) return;
+    e.preventDefault();
+    const boundedWidth = Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, nextWidth));
+    widthRef.current = boundedWidth;
+    pendingWidthRef.current = boundedWidth;
+    setWidth(boundedWidth);
+  }, [width]);
+
   // Mouse move handler for resize
   useEffect(() => {
     if (!isResizing) return;
@@ -373,6 +389,7 @@ export function useUnifiedSidebar(
     // Resize handling
     isResizing,
     handleResizeStart,
+    handleResizeKeyDown,
 
     // Activity indicators
     timelineActivity,

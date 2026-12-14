@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { EmptyState } from "./EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { VerdictCell, type VerdictKind } from "./VerdictCell";
 import { cn } from "../../lib/utils";
 
@@ -18,7 +18,7 @@ export interface VerdictGridRow {
 
 export interface VerdictGridProps {
   /** Optional table heading. */
-  caption?: ReactNode;
+  caption?: string;
   rows: readonly VerdictGridRow[];
   /** Called with the row id when a row is clicked. */
   onRowClick?: (rowId: string) => void;
@@ -46,9 +46,8 @@ export function VerdictGrid({
   if (rows.length === 0) {
     if (emptyState) return <>{emptyState}</>;
     return (
-      <EmptyState
-        testId={testId ? `${testId}-empty` : undefined}
-        title={caption}
+      <EmptyState density="compact"
+        title={caption ?? "No results"}
       />
     );
   }
@@ -75,7 +74,6 @@ export function VerdictGrid({
             <VerdictCell
               kind={row.kind}
               metric={row.metric}
-              testId={testId ? `${testId}-row-${row.id}` : undefined}
               onClick={onRowClick ? () => onRowClick(row.id) : undefined}
             />
           </li>

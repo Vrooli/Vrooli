@@ -130,9 +130,9 @@ say so.
 
 Nearly every rule here is temporal — session gaps, active windows, gate wait
 intervals, baseline windows, cadence day boundaries. All of it goes through the
-`api/internal/clock/` seam. A production path that reads wall-clock time directly is
-a defect, and a test that cannot control time is not testing this scenario's actual
-behaviour.
+shared `api-core/schedule.Clock` seam, supplied once at API composition. A
+production path that reads wall-clock time directly is a defect, and a test
+that cannot control time is not testing this scenario's actual behaviour.
 
 ## System Boundaries
 
@@ -218,7 +218,7 @@ business-vocabulary-free and used by unrelated domains or surfaces.
 | `api/internal/module/` | Shared module and endpoint descriptor types. | Domain modules return this common shape. | Handler packages, server, endpoint codegen. |
 | `api/internal/modules/` | Thin registry for schemas and endpoints. | Boot/codegen need central lists; logic stays domain-owned. | `main.go`, `gen-endpoints`. |
 | `api/internal/database/` | System schema and DB reachability seam. | Cross-cutting DB infrastructure, not one domain's data. | API boot, health. |
-| `api/internal/clock/` | Deterministic time seam. | Time is cross-cutting and test-substitutable. | Middleware, repositories. |
+| `api-core/schedule.Clock` | Deterministic time seam shared by middleware, handlers, and the domain service. | Time is cross-cutting and test-substitutable. | API server, Channel Manager handlers and service. |
 | `api/internal/testutil/` | Cross-domain test harnesses and fakes. | Used by unrelated domains; domain fakes stay domain-local. | API tests. |
 | `ui/src/test-utils/` | Cross-feature render helpers, a11y helpers, and model tests. | Used by unrelated UI features. | UI tests. |
 

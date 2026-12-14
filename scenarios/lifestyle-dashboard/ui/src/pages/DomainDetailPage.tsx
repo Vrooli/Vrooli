@@ -16,6 +16,7 @@ import { Card } from "../components/ui";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { fetchDomain, fetchDomainHealth, fetchEvents, APIError } from "../lib/api";
 import { formatRelativeTime, formatDateTime } from "../lib/format";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export default function DomainDetailPage() {
   const { name } = useParams<{ name: string }>();
@@ -103,18 +104,18 @@ export default function DomainDetailPage() {
           </div>
           <p className="text-slate-400">{domain.name}</p>
         </div>
-        <button
+        <RclButton type="submit"
           onClick={handleRetry}
           className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
           disabled={domainQuery.isFetching}
         >
           <RefreshCw className={`w-5 h-5 ${domainQuery.isFetching ? "animate-spin" : ""}`} />
-        </button>
+        </RclButton>
       </div>
 
       {/* Description and capabilities */}
       {(domain.description || (domain.capabilities && domain.capabilities.length > 0)) && (
-        <Card padding="lg">
+        <Card padding="spacious">
           {domain.description && (
             <p className="text-slate-300">{domain.description}</p>
           )}
@@ -136,7 +137,7 @@ export default function DomainDetailPage() {
       {/* Info grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Health status */}
-        <Card padding="lg">
+        <Card padding="spacious">
           <h3 className="text-sm font-medium text-slate-400 mb-3">Health Status</h3>
           <div className="flex items-center gap-3">
             <Heart className={`w-8 h-8 ${
@@ -164,7 +165,7 @@ export default function DomainDetailPage() {
         </Card>
 
         {/* Registration info */}
-        <Card padding="lg">
+        <Card padding="spacious">
           <h3 className="text-sm font-medium text-slate-400 mb-3">Registered</h3>
           <p className="font-medium">{formatDateTime(domain.registered_at)}</p>
           <p className="text-sm text-slate-500">
@@ -173,7 +174,7 @@ export default function DomainDetailPage() {
         </Card>
 
         {/* Last updated */}
-        <Card padding="lg">
+        <Card padding="spacious">
           <h3 className="text-sm font-medium text-slate-400 mb-3">Last Updated</h3>
           <p className="font-medium">{formatDateTime(domain.updated_at)}</p>
           <p className="text-sm text-slate-500">
@@ -183,7 +184,7 @@ export default function DomainDetailPage() {
       </div>
 
       {/* Events from this domain */}
-      <Card padding="lg">
+      <Card padding="spacious">
         <h2 className="text-lg font-medium mb-4">
           Recent Events
           {eventsQuery.data?.count !== undefined && (

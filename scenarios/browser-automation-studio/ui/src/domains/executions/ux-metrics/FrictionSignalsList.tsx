@@ -18,7 +18,7 @@ export function FrictionSignalsList({ signals, maxItems, className }: FrictionSi
 
   if (signals.length === 0) {
     return (
-      <div className={clsx('text-sm text-slate-500 italic', className)}>
+      <div className={clsx('text-sm text-app-muted-foreground italic', className)}>
         No friction signals detected
       </div>
     );
@@ -30,7 +30,7 @@ export function FrictionSignalsList({ signals, maxItems, className }: FrictionSi
         <FrictionSignalItem key={`${signal.type}-${signal.stepIndex}-${idx}`} signal={signal} />
       ))}
       {hiddenCount > 0 && (
-        <div className="text-xs text-slate-500 pl-8">
+        <div className="text-xs text-app-muted-foreground pl-8">
           +{hiddenCount} more signal{hiddenCount > 1 ? 's' : ''}
         </div>
       )}
@@ -50,7 +50,7 @@ function FrictionSignalItem({ signal }: FrictionSignalItemProps) {
   return (
     <div
       className={clsx(
-        'flex items-start gap-3 p-3 rounded-lg border border-white/5',
+        'flex items-start gap-3 p-3 rounded-lg border border-[color:var(--color-contrast-light)]/5',
         bgColor
       )}
     >
@@ -61,25 +61,25 @@ function FrictionSignalItem({ signal }: FrictionSignalItemProps) {
             {getFrictionTypeLabel(signal.type)}
           </span>
           <SeverityBadge severity={signal.severity} />
-          <span className="text-xs text-slate-500">Step {signal.stepIndex}</span>
+          <span className="text-xs text-app-muted-foreground">Step {signal.stepIndex}</span>
         </div>
-        <p className="text-sm text-slate-400 mt-0.5">{signal.description}</p>
+        <p className="text-sm text-[color:var(--color-neutral-slate-400)] mt-0.5">{signal.description}</p>
         {signal.evidence && Object.keys(signal.evidence).length > 0 && (
-          <div className="text-xs text-slate-500 mt-1">
+          <div className="text-xs text-app-muted-foreground mt-1">
             {formatEvidence(signal.evidence)}
           </div>
         )}
       </div>
-      <div className="text-sm font-medium text-slate-400">{signal.score.toFixed(0)}</div>
+      <div className="text-sm font-medium text-[color:var(--color-neutral-slate-400)]">{signal.score.toFixed(0)}</div>
     </div>
   );
 }
 
 function SeverityBadge({ severity }: { severity: Severity }) {
   const colors: Record<Severity, string> = {
-    high: 'bg-red-500/30 text-red-300 border-red-500/30',
-    medium: 'bg-yellow-500/30 text-yellow-300 border-yellow-500/30',
-    low: 'bg-blue-500/30 text-blue-300 border-blue-500/30',
+    high: 'bg-[color:var(--color-danger-red-500)]/30 text-[color:var(--color-danger-red-300)] border-[color:var(--color-danger-red-500)]/30',
+    medium: 'bg-[color:var(--color-warning-yellow-500)]/30 text-[color:var(--color-warning-yellow-300)] border-[color:var(--color-warning-yellow-500)]/30',
+    low: 'bg-[color:var(--color-primary-blue-500)]/30 text-[color:var(--color-primary-blue-300)] border-[color:var(--color-primary-blue-500)]/30',
   };
 
   return (

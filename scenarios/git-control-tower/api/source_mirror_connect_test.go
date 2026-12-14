@@ -32,6 +32,7 @@ type mirrorManifestFile struct {
 
 type mirrorManifest struct {
 	SchemaVersion int                  `json:"schemaVersion"`
+	LayoutProfile string               `json:"layoutProfile"`
 	Files         []mirrorManifestFile `json:"files"`
 }
 
@@ -52,13 +53,16 @@ func (r *repeatableMirrorReader) Download(_ context.Context, artifactID, digest 
 	}}, nil
 }
 
+// [REQ:GCT-P1-012] Fake-backed end-to-end mirror flow: plan is read-only,
+// unresolved closure blocks confirmation, a verified human intent is required,
+// and apply is read back from the temporary destination.
 func TestSourceMirrorConnectWritesOnlyAfterBoundHumanConfirmation(t *testing.T) {
 	ctx := context.Background()
 	content := []byte("package demo\n")
 	fileSum := sha256.Sum256(content)
 	fileDigest := hex.EncodeToString(fileSum[:])
-	manifest, err := json.Marshal(mirrorManifest{SchemaVersion: 1, Files: []mirrorManifestFile{{
-		Path: "api/main.go", SHA256: fileDigest, Mode: 0o644,
+	manifest, err := json.Marshal(mirrorManifest{SchemaVersion: 1, LayoutProfile: sourceMirrorVrooliWorkspaceSlice, Files: []mirrorManifestFile{{
+		Path: "scenarios/demo/api/main.go", SHA256: fileDigest, Mode: 0o644,
 		SourcePath: "scenarios/demo/api/main.go", SizeBytes: int64(len(content)),
 	}}})
 	if err != nil {
@@ -70,7 +74,7 @@ func TestSourceMirrorConnectWritesOnlyAfterBoundHumanConfirmation(t *testing.T) 
 	for _, entry := range []struct {
 		name string
 		data []byte
-	}{{"api/main.go", content}, {"SOURCE-MANIFEST.json", manifest}} {
+	}{{"scenarios/demo/api/main.go", content}, {"SOURCE-MANIFEST.json", manifest}} {
 		if err := tarWriter.WriteHeader(&tar.Header{Name: entry.name, Mode: 0o644, Size: int64(len(entry.data)), Typeflag: tar.TypeReg}); err != nil {
 			t.Fatal(err)
 		}
@@ -93,8 +97,8 @@ func TestSourceMirrorConnectWritesOnlyAfterBoundHumanConfirmation(t *testing.T) 
 			item: distribution,
 			contentsResponse: &sourcev1.DistributionContentsResponse{
 				DistributionId:        distribution.GetDistributionId(),
-				Contents:              []*sourcev1.DistributionContent{{Path: "api/main.go", Digest: fileDigest, SizeBytes: uint64(len(content))}},
-				UnresolvedObligations: []string{"Review runtime setup"},
+				Contents:              []*sourcev1.DistributionContent{{Path: "scenarios/demo/api/main.go", Digest: fileDigest, SizeBytes: uint64(len(content))}},
+				UnresolvedObligations: []string{"unresolved local dependency: packages/shared"},
 				RuntimeRequirements:   []string{"go"},
 			},
 		},
@@ -124,40 +128,83 @@ func TestSourceMirrorConnectWritesOnlyAfterBoundHumanConfirmation(t *testing.T) 
 	request := connect.NewRequest(&source_mirror.PrepareMirrorRequest{
 		DistributionId: distribution.GetDistributionId(), RepositoryId: strconv.FormatInt(repoRecord.ID, 10), DestinationPrefix: "exports/demo",
 	})
-	prepared, err := handler.PrepareMirror(human, request)
+	blocked, err := handler.PrepareMirror(human, request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := filepath.Join(destination, "exports", "demo", "api", "main.go")
-	if prepared.Msg.GetState() != "prepared" || prepared.Msg.GetClosureDigest() != "sha256:closure" || len(prepared.Msg.GetFiles()) != 1 {
-		t.Fatalf("prepared mirror = %+v", prepared.Msg)
+	target := filepath.Join(destination, "exports", "demo", "scenarios", "demo", "api", "main.go")
+	if blocked.Msg.GetState() != "prepared" || blocked.Msg.GetDestinationPrefix() != "exports/demo" || blocked.Msg.GetClosureDigest() != "sha256:closure" || len(blocked.Msg.GetFiles()) != 1 || blocked.Msg.GetFiles()[0].GetPath() != "exports/demo/scenarios/demo/api/main.go" || len(blocked.Msg.GetUnresolvedObligations()) != 1 {
+		t.Fatalf("blocked mirror preview = %+v", blocked.Msg)
 	}
 	if _, err := os.Lstat(target); !os.IsNotExist(err) {
 		t.Fatalf("preview wrote destination before confirmation: %v", err)
 	}
-	if _, err := handler.ConfirmMirror(human, connect.NewRequest(&source_mirror.ConfirmMirrorRequest{OperationId: prepared.Msg.GetOperationId()})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("confirmation without unresolved-obligation acknowledgement error = %v", err)
+	if _, err := os.Lstat(filepath.Join(destination, "scenarios", "demo", "api", "main.go")); !os.IsNotExist(err) {
+		t.Fatalf("preview wrote canonical paths outside the selected destination folder: %v", err)
 	}
-	if _, err := handler.ConfirmMirror(policygate.WithPrincipal(ctx, policygate.Principal{Subject: "agent", Kind: cliutil.CallerKindVrooliAgent, Verified: true}), connect.NewRequest(&source_mirror.ConfirmMirrorRequest{OperationId: prepared.Msg.GetOperationId(), AcknowledgeUnresolved: true})); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := handler.ConfirmMirror(human, connect.NewRequest(&source_mirror.ConfirmMirrorRequest{OperationId: blocked.Msg.GetOperationId(), AcknowledgeUnresolved: true})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("confirmation bypassed unresolved dependency closure = %v", err)
+	}
+	principal, _ := policygate.PrincipalFromContext(human)
+	legacyIntent, err := server.intentService.Issue(human, principal, policygate.IntentRequest{
+		RepositoryID: blocked.Msg.GetRepositoryId(), Operation: sourceMirrorApplyOperation,
+		ExpectedRevision: blocked.Msg.GetPlanDigest(), SubjectDigest: blocked.Msg.GetApprovalDigest(),
+		PolicyVersion: "gct-source-mirror-v1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := handler.ApplyMirror(human, connect.NewRequest(&source_mirror.ApplyMirrorRequest{OperationId: blocked.Msg.GetOperationId(), IntentId: legacyIntent.ID})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("apply bypassed a pre-existing intent for unresolved dependency closure = %v", err)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Fatalf("unresolved dependency preview wrote destination: %v", err)
+	}
+	reader.contentsResponse.UnresolvedObligations = nil
+	prepared, err := handler.PrepareMirror(human, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := handler.ListMirrorOperations(human, connect.NewRequest(&source_mirror.ListMirrorOperationsRequest{
+		DistributionId: distribution.GetDistributionId(), RepositoryId: blocked.Msg.GetRepositoryId(), PageSize: 1,
+	}))
+	if err != nil || len(listed.Msg.GetOperations()) != 1 || listed.Msg.GetNextPageToken() == "" {
+		t.Fatalf("first filtered mirror history page = %+v, %v", listed, err)
+	}
+	if _, err := handler.ListMirrorOperations(policygate.WithPrincipal(ctx, policygate.Principal{Subject: "agent", Kind: cliutil.CallerKindVrooliAgent, Verified: true}), connect.NewRequest(&source_mirror.ListMirrorOperationsRequest{DistributionId: distribution.GetDistributionId()})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("agent mirror history error = %v", err)
+	}
+	secondPage, err := handler.ListMirrorOperations(human, connect.NewRequest(&source_mirror.ListMirrorOperationsRequest{
+		DistributionId: distribution.GetDistributionId(), RepositoryId: blocked.Msg.GetRepositoryId(), PageSize: 1, PageToken: listed.Msg.GetNextPageToken(),
+	}))
+	if err != nil || len(secondPage.Msg.GetOperations()) != 1 || secondPage.Msg.GetOperations()[0].GetOperationId() == listed.Msg.GetOperations()[0].GetOperationId() {
+		t.Fatalf("second filtered mirror history page = %+v, %v", secondPage, err)
+	}
+	if _, err := handler.ListMirrorOperations(human, connect.NewRequest(&source_mirror.ListMirrorOperationsRequest{
+		DistributionId: distribution.GetDistributionId(), RepositoryId: "different-repo", PageSize: 1, PageToken: listed.Msg.GetNextPageToken(),
+	})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("cross-filter mirror history token error = %v", err)
+	}
+	if _, err := handler.ConfirmMirror(policygate.WithPrincipal(ctx, policygate.Principal{Subject: "agent", Kind: cliutil.CallerKindVrooliAgent, Verified: true}), connect.NewRequest(&source_mirror.ConfirmMirrorRequest{OperationId: prepared.Msg.GetOperationId()})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("agent confirmation error = %v", err)
 	}
 	reader.item.ClosureDigest = "sha256:changed-closure"
-	if _, err := handler.ConfirmMirror(human, connect.NewRequest(&source_mirror.ConfirmMirrorRequest{OperationId: prepared.Msg.GetOperationId(), AcknowledgeUnresolved: true})); connect.CodeOf(err) != connect.CodeAborted {
+	if _, err := handler.ConfirmMirror(human, connect.NewRequest(&source_mirror.ConfirmMirrorRequest{OperationId: prepared.Msg.GetOperationId()})); connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("changed dependency closure confirmation error = %v", err)
 	}
 	reader.item.ClosureDigest = "sha256:closure"
-	confirmed, err := handler.ConfirmMirror(human, connect.NewRequest(&source_mirror.ConfirmMirrorRequest{OperationId: prepared.Msg.GetOperationId(), AcknowledgeUnresolved: true}))
+	confirmed, err := handler.ConfirmMirror(human, connect.NewRequest(&source_mirror.ConfirmMirrorRequest{OperationId: prepared.Msg.GetOperationId()}))
 	if err != nil || !confirmed.Msg.GetSingleUse() || confirmed.Msg.GetIntentId() == "" {
 		t.Fatalf("human confirmation = %+v, %v", confirmed, err)
 	}
 	if _, err := os.Lstat(target); !os.IsNotExist(err) {
 		t.Fatalf("confirmation wrote destination before apply: %v", err)
 	}
-	reader.contentsResponse.UnresolvedObligations = []string{"Different obligation after confirmation"}
+	reader.contentsResponse.UnresolvedObligations = []string{"unresolved local dependency: packages/another"}
 	if _, err := handler.ApplyMirror(human, connect.NewRequest(&source_mirror.ApplyMirrorRequest{OperationId: prepared.Msg.GetOperationId(), IntentId: confirmed.Msg.GetIntentId()})); connect.CodeOf(err) != connect.CodeAborted {
-		t.Fatalf("changed obligations apply error = %v", err)
+		t.Fatalf("new unresolved dependency apply error = %v", err)
 	}
-	reader.contentsResponse.UnresolvedObligations = []string{"Review runtime setup"}
+	reader.contentsResponse.UnresolvedObligations = nil
 	applied, err := handler.ApplyMirror(human, connect.NewRequest(&source_mirror.ApplyMirrorRequest{OperationId: prepared.Msg.GetOperationId(), IntentId: confirmed.Msg.GetIntentId()}))
 	if err != nil {
 		t.Fatal(err)

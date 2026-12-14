@@ -54,6 +54,12 @@ func TestPortfolioStewardReadsOnlyTheAttestedAskAttachment(t *testing.T) {
 	foreign := read("snd-treasury")
 	require.Equal(t, http.StatusNotFound, foreign.StatusCode, "another service cannot use the exact portfolio attestation")
 	_ = foreign.Body.Close()
+
+	_, err = f.primary.ExecContext(ctx, `DELETE FROM ask_source_attestations WHERE ask_id=? AND source='portfolio-steward' AND recipient='alice'`, askID)
+	require.NoError(t, err)
+	revoked := read("snd-steward")
+	require.Equal(t, http.StatusNotFound, revoked.StatusCode, "removing the exact continuity attestation immediately revokes byte access")
+	_ = revoked.Body.Close()
 }
 
 // A scenario that sends as itself holds a "<source>-notification-hub" service

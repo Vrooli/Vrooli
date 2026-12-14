@@ -42,7 +42,7 @@ receipt.
 | Audio Tools | Capability discovery | Declared optional; no hidden startup prerequisite. |
 | Agent Manager | Bounded creation agent | Explicit agent action | Actual hard-cap/isolation capability must be checked |
 | Asset Studio | Generic shared publication | Shared library release | Byte/media admission/provenance adapters owed |
-| Backdrop Studio | Suitable ambient assets | Optional scenes | Does not define room/support geometry |
+| Graphics Studio | Suitable ambient assets | Optional scenes | Does not define room/support geometry |
 | LPBS/credential authority | Linked account, credit accounting and secrets | Optional cloud/BYOK | Scoped lease-to-spend adapter and callback repairs owed |
 | scenario-to-desktop/deployment owners | Private runtime, download/update/signing | Desktop delivery | Actual OS release evidence owed |
 

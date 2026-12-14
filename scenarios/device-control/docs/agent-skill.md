@@ -7,12 +7,24 @@ Android TV devices, and TV boxes. Cast and Android TV Remote are separate
 screenless transports and must not be assumed to provide Android package
 control.
 
+## Device access decisions
+
+The registered agent skill owns Connect/Defer behavior. Read
+[`skills/device-control/SKILL.md`](../skills/device-control/SKILL.md#physical-test-access)
+and the versioned `.vrooli/device-test-access-policy.json` before physical
+testing. The configuration schema is
+[`../.vrooli/schemas/device-test-access-policy.schema.json`](../.vrooli/schemas/device-test-access-policy.schema.json).
+
 ## Safe sequence
 
-1. Run `device-control device connect --kind android --json` and stop if the
-   live rung is unavailable. Follow its named next action for missing `adb`, a
-   charge-only cable, an offline device, missing permissions, or an
-   unauthorized RSA prompt.
+1. Apply the device access decision above. For a device requiring an answer,
+   get Connect before making it available for physical tests; Defer means
+   continue with independent work. Then run `device-control device connect
+   --kind android --json` and stop if the live rung is unavailable. Follow its
+   named next action for missing `adb`, a charge-only cable, an offline device,
+   missing permissions, or an unauthorized RSA prompt. For a device whose
+   policy skips the answer, run the same live connect check without prompting.
+   A pairing or OS authorization prompt remains a separate human-required stop.
    For a previously promoted wireless device, use
    `device-control device reconnect <device-id> --json` when the saved endpoint
    is stale; reconnect verifies the original hardware serial before persisting

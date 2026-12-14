@@ -209,10 +209,15 @@ func healthGenerationHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response := map[string]interface{}{
-		"status":           "healthy",
-		"timestamp":        time.Now(),
-		"service":          "chart-generation",
-		"test_data_points": len(testData),
+		"status":                       "healthy",
+		"readiness":                    true,
+		"build_identity":               os.Getenv("VROOLI_BUILD_IDENTITY"),
+		"runtime_release_id":           os.Getenv("VROOLI_RUNTIME_RELEASE_ID"),
+		"runtime_release_operation_id": os.Getenv("VROOLI_RUNTIME_RELEASE_OPERATION_ID"),
+		"start_operation_id":           os.Getenv("VROOLI_START_OPERATION_ID"),
+		"timestamp":                    time.Now(),
+		"service":                      "chart-generation",
+		"test_data_points":             len(testData),
 		"capabilities": []string{
 			"chart-generation",
 			"data-validation",

@@ -24,7 +24,7 @@ export function DiffLine({ line, lineNumber }: { line: string; lineNumber?: numb
   }
 
   return (
-    <div className={`flex font-mono ${bgColor}`} style={{ fontSize: "var(--code-font-size, 12px)" }} data-testid="diff-line">
+    <div className={`flex font-mono text-[length:var(--code-font-size,12px)] ${bgColor}`} data-testid="diff-line">
       {lineNumber !== undefined && (
         <span
           className={`w-12 flex-shrink-0 px-2 py-0.5 text-right select-none border-r border-slate-800 ${lineNumColor}`}

@@ -14,6 +14,7 @@ import {
   StagedMessageSnapshotSchema,
   StagedMessageJobSchema,
   StagedMessageMode,
+  WorktreeSelectionSource,
   StagedMessageProviderReadinessSchema,
   StagedMessageSuggestionSchema,
   type CheckStagedMessageResponse,
@@ -40,15 +41,15 @@ const suggestion = () => create(StagedMessageSuggestionSchema, { id: "suggestion
 const collection = (withMessage = true) => create(StagedMessageCollectionSchema, { id: "collection-1", snapshot, status: withMessage ? "partial" : "no_suggestions", suggestions: withMessage ? [suggestion()] : [], contexts: [{ id: "context-1", title: "Matching saved work", kind: "proposal", detail: "Retained content matches api/source.go", matchedPaths: ["api/source.go"], status: "available" }] });
 const job = (status = "running") => create(StagedMessageJobSchema, { id: "job-1", executionId: "owner-1", repositoryId: "repo-1", snapshotDigest: snapshot.digest, snapshot, status, applicable: true, createdAt: new Date().toISOString(), phase: "Reading staged changes", ...(status === "succeeded" ? { result: suggestion() } : {}) });
 
-function Harness({ initial = "", version = 1, count = 2, pending = false, repo = "repo-1", continuation, staged, onUnstage, onQueueStagedExtras, queuedGroups, onShowQueue, onStartQueuedSuggestion }: { initial?: string; version?: number; count?: number; pending?: boolean; repo?: string; continuation?: string; staged?: string[]; onUnstage?: (paths: string[]) => Promise<void>; onQueueStagedExtras?: (paths: string[]) => Promise<boolean>; queuedGroups?: QueuedStageSelection[]; onShowQueue?: () => void; onStartQueuedSuggestion?: (selection: QueuedStageSelection, mode: StagedMessageMode) => void }) {
+function Harness({ initial = "", version = 1, count = 2, pending = false, repo = "repo-1", continuation, staged, onUnstage, onQueueStagedExtras, queuedGroups, onShowQueue, onStartQueuedSuggestion, onStartAllQueuedSuggestions }: { initial?: string; version?: number; count?: number; pending?: boolean; repo?: string; continuation?: string; staged?: string[]; onUnstage?: (paths: string[]) => Promise<void>; onQueueStagedExtras?: (paths: string[]) => Promise<boolean>; queuedGroups?: QueuedStageSelection[]; onShowQueue?: () => void; onStartQueuedSuggestion?: (selection: QueuedStageSelection, mode: StagedMessageMode) => void; onStartAllQueuedSuggestions?: (mode: StagedMessageMode) => void }) {
   const [message, setMessage] = useState(initial);
-  return <><CommitMessageComposer key={repo} value={message} onChange={setMessage} repoId={repo} stagedCount={count} statusVersion={version} updatingIndex={pending} disabled={false} amend={false} stagedPaths={staged} onUnstage={onUnstage} onQueueStagedExtras={onQueueStagedExtras} queuedGroups={queuedGroups} onShowQueue={onShowQueue} onStartQueuedSuggestion={onStartQueuedSuggestion} />{continuation && <button onClick={() => setMessage(current => mergeContinuationMessage(current, continuation))}>Continue from history</button>}<output data-testid="serialized-message">{message}</output></>;
+  return <><CommitMessageComposer key={repo} value={message} onChange={setMessage} repoId={repo} stagedCount={count} statusVersion={version} updatingIndex={pending} disabled={false} amend={false} stagedPaths={staged} onUnstage={onUnstage} onQueueStagedExtras={onQueueStagedExtras} queuedGroups={queuedGroups} onShowQueue={onShowQueue} onStartQueuedSuggestion={onStartQueuedSuggestion} onStartAllQueuedSuggestions={onStartAllQueuedSuggestions} />{continuation && <button onClick={() => setMessage(current => mergeContinuationMessage(current, continuation))}>Continue from history</button>}<output data-testid="serialized-message">{message}</output></>;
 }
 function reviewEvidence() {
   const summary = screen.getByText("Review evidence");
   if (!summary.closest("details")?.open) fireEvent.click(summary);
 }
-function suggest() { fireEvent.click(screen.getByRole("button", { name: "Suggest commit title and description" })); }
+function suggest() { fireEvent.click(screen.getByRole("button", { name: "Review saved suggestions and evidence" })); }
 async function gathered() { suggest(); await screen.findByText("Partial reusable suggestion"); }
 
 function CommitHarness({ onCommit }: { onCommit: (message: string) => void }) {
@@ -83,6 +84,23 @@ beforeEach(() => {
 });
 
 describe("staged commit message composer", () => {
+  it("starts a durable Quick draft without waiting for evidence collection", async () => {
+    renderWithProviders(<Harness />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Suggest commit title and description" }));
+
+    await waitFor(() => expect(startMessage).toHaveBeenCalledOnce());
+    expect(collectMessage).not.toHaveBeenCalled();
+    expect(startMessage).toHaveBeenCalledWith(expect.objectContaining({
+      repositoryId: "repo-1",
+      collectionId: "",
+      snapshotDigest: "",
+      selectedContextIds: [],
+      mode: StagedMessageMode.QUICK,
+    }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("drafts while an identity-bound staged check runs, then preserves its receipt across remount", async () => {
     vi.mocked(precommitChecksEnabled).mockResolvedValue(true);
     vi.mocked(startPrecommitCandidateCheck).mockResolvedValue({ jobId: "check-1", state: "running", candidateDigest: "candidate-1", configDigest: "config-1" } as never);
@@ -118,16 +136,20 @@ describe("staged commit message composer", () => {
     expect(startPrecommitCandidateCheck).toHaveBeenNthCalledWith(2, "repo-1", true);
   });
 
-  it("names the failing command and shows its output instead of a bare failure", async () => {
+  it("keeps the draft above the failure and exposes the failing command on demand", async () => {
     vi.mocked(precommitChecksEnabled).mockResolvedValue(true);
     vi.mocked(startPrecommitCandidateCheck).mockResolvedValue({ jobId: "check-fail", state: "failed", candidateDigest: "candidate-1", configDigest: "config-1", result: { status: "failed", command: "pnpm test", exitCode: 1, summary: "2 tests failed", stderr: "FAIL src/a.test.ts\nAssertionError: expected 1" } } as never);
     renderWithProviders(<Harness />);
     const status = await screen.findByTestId("precommit-candidate-status");
     expect(status).toHaveTextContent("2 tests failed");
+    expect(screen.getByRole("textbox", { name: "Title" }).compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const output = screen.getByText("Check output");
+    expect(output.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(output);
+    expect(output.closest("details")).toHaveAttribute("open");
     expect(status).toHaveTextContent("pnpm test");
     expect(status).toHaveTextContent("exit 1");
     expect(status).toHaveTextContent("AssertionError: expected 1");
-    expect(screen.getByText("Check output")).toBeInTheDocument();
   });
 
   it("requests a fresh candidate check after the staged selection changes", async () => {
@@ -329,7 +351,7 @@ describe("staged commit message composer", () => {
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Limited draft");
-    fireEvent.click(screen.getByRole("button", { name: "Investigate unresolved themes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate unresolved" }));
     await screen.findByRole("heading", { name: "Drafting failed" });
     const failure = screen.getByRole("alert");
     expect(within(failure).getByText(expectedReason)).toBeVisible();
@@ -341,7 +363,7 @@ describe("staged commit message composer", () => {
       expect(technical.compareDocumentPosition(previous) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     expect(screen.getByRole("button", { name: "Use previous draft" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Investigate unresolved themes" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Investigate unresolved" })).toBeEnabled();
     expect(screen.getByTestId("commit-message-input")).toHaveValue("Keep my message");
     expect(startMessage).toHaveBeenCalledTimes(2);
   });
@@ -358,14 +380,14 @@ describe("staged commit message composer", () => {
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Agent suggestion");
-    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining" }));
     if (status === "succeeded") {
       await screen.findByText("Limited draft");
       expect(screen.getByRole("heading", { name: "Why this draft is limited" })).toBeVisible();
       expect(screen.getByText(explanation)).toBeVisible();
       expect(screen.getByText("Detailed evidence inspected: 26 of 285 staged files.")).toBeVisible();
       expect(screen.getByRole("button", { name: "Use previous draft" })).toBeVisible();
-    } else await screen.findByText(status === "queued" ? "Drafting agent queued" : "Drafting agent is running");
+    } else await screen.findByText(status === "queued" ? "Suggestion queued" : "Suggestion in progress");
     expect(screen.getByText("Staged selection: 285 files")).toBeVisible();
     expect(screen.queryByText("For all 285 staged files")).not.toBeInTheDocument();
     expect(screen.queryByText("Summarizes the whole staged selection.")).not.toBeInTheDocument();
@@ -380,7 +402,7 @@ describe("staged commit message composer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Draft scope unavailable");
     expect(screen.queryByText("Summarizes the whole staged selection.")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Investigate unresolved themes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Investigate unresolved" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use suggestion" })).toBeVisible();
   });
 
@@ -396,7 +418,7 @@ describe("staged commit message composer", () => {
     expect(screen.getByText("Deployment behavior still needs confirmation")).toBeVisible();
     expect(screen.queryByTestId("commit-message-partial-coverage")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use suggestion" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Investigate remaining changes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Investigate remaining" })).not.toBeInTheDocument();
     expect(startMessage).toHaveBeenCalledTimes(1);
     reviewEvidence();
     expect(screen.getByRole("list", { name: "Files without detailed inspection" })).toHaveTextContent("ui/view.tsx");
@@ -410,12 +432,12 @@ describe("staged commit message composer", () => {
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Agent suggestion");
-    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining" }));
     await screen.findByText("Limited draft");
     expect(screen.getByText(limited.messageScopeExplanation)).toBeVisible();
     expect(screen.getByText("Detailed evidence inspected: 2 of 2 staged files.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Use limited suggestion" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Investigate unresolved themes" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Investigate unresolved" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Previous draft kept" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Use previous draft" })).toBeVisible();
     expect(startMessage).toHaveBeenCalledTimes(2);
@@ -428,7 +450,7 @@ describe("staged commit message composer", () => {
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Agent suggestion");
-    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining" }));
     await screen.findByText("Whole-selection draft");
     expect(screen.queryByRole("heading", { name: "Previous draft kept" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use suggestion" })).toBeVisible();
@@ -442,11 +464,11 @@ describe("staged commit message composer", () => {
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Agent suggestion");
-    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining" }));
     await screen.findByRole("heading", { name: newer.title });
     expect(screen.getByRole("heading", { name: "Previous draft kept" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Use partial suggestion" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Investigate remaining changes" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Investigate remaining" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Use previous draft" }));
     await waitFor(() => expect(screen.getByTestId("commit-message-input")).toHaveValue("fix: retain staged source"));
     expect(startMessage).toHaveBeenCalledTimes(2);
@@ -477,11 +499,11 @@ describe("staged commit message composer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Agent suggestion");
     const use = screen.getByRole("button", { name: "Use partial suggestion" });
-    const investigate = screen.getByRole("button", { name: "Investigate remaining changes" });
+    const investigate = screen.getByRole("button", { name: "Investigate remaining" });
     expect(within(screen.getByTestId("commit-message-actions")).getByRole("button", { name: "Use partial suggestion" })).toBe(use);
-    expect(within(screen.getByTestId("commit-message-actions")).getByRole("button", { name: "Investigate remaining changes" })).toBe(investigate);
-    expect(use.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(investigate.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(within(screen.getByTestId("commit-message-actions")).getByRole("button", { name: "Investigate remaining" })).toBe(investigate);
+    expect(use).toHaveAccessibleName("Use partial suggestion");
+    expect(investigate).toHaveAccessibleName("Investigate remaining");
     expect(startMessage).toHaveBeenCalledTimes(1);
   });
 
@@ -491,7 +513,7 @@ describe("staged commit message composer", () => {
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Agent suggestion");
-    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining" }));
     await screen.findByRole("heading", { name: "Previous draft kept" });
     const previous = screen.getByRole("button", { name: "Use previous draft" });
     expect(previous).toBeEnabled();
@@ -509,7 +531,7 @@ describe("staged commit message composer", () => {
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Agent suggestion");
-    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining" }));
     await screen.findByRole("heading", { name: "Could not confirm launch" });
     expect(screen.getByRole("heading", { name: "Previous draft kept" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Reconnect to job" })).toBeVisible();
@@ -525,8 +547,9 @@ describe("staged commit message composer", () => {
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Agent suggestion");
-    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining" }));
     await screen.findByText("Additional detailed files read: 80");
+    fireEvent.click(screen.getByText("Previous draft kept"));
     expect(screen.getByText("Fully describes 1 of 2 staged files.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Use previous draft" })).not.toBeInTheDocument();
     expect(screen.getByTestId("commit-message-input")).toHaveValue("");
@@ -539,7 +562,7 @@ describe("staged commit message composer", () => {
     fireEvent.change(screen.getByTestId("commit-message-input"), { target: { value: "My own message" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
     await screen.findByText("Agent suggestion");
-    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate remaining" }));
     await screen.findByRole("heading", { name: "Previous draft kept" });
     fireEvent.click(screen.getByRole("button", { name: "Use previous draft" }));
     await screen.findByRole("heading", { name: "Keep your edits in view" });
@@ -599,9 +622,9 @@ describe("staged commit message composer", () => {
     renderWithProviders(<Harness />);
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
-    await screen.findByRole("heading", { name: "Confirming agent launch" });
-    expect(screen.getByRole("alert")).toHaveTextContent(guidance);
-    expect(screen.getByRole("button", { name: "Reconnect to job" })).toBeVisible();
+    await screen.findByRole("heading", { name: "Suggestion in progress" });
+    expect(screen.getByTestId("commit-drafting-progress")).toHaveTextContent(guidance);
+    expect(screen.getByRole("button", { name: "Cancel request" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Start quick draft" })).not.toBeInTheDocument();
   });
 
@@ -647,6 +670,56 @@ describe("staged commit message composer", () => {
     expect(retryMessage).toHaveBeenCalledWith(expect.objectContaining({ jobId: "job-1", snapshotDigest: snapshot.digest, requestKey: expect.any(String), mode: StagedMessageMode.QUICK }));
     expect(startMessage).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("commit-message-input")).toHaveValue("Keep my message");
+  });
+
+  it("offers retry for a pre-start Sandbox failure without an execution ID", async () => {
+    vi.mocked(startMessage).mockResolvedValue({
+      ...job("failed"),
+      executionId: "",
+      errorCode: "sandbox_lifecycle_unavailable",
+      retryable: true,
+      executionStartedKnown: true,
+      executionStarted: false,
+      tokensKnown: true,
+      tokensUsed: 0n,
+      chargeKnown: true,
+      chargeMicroUsd: 0n,
+      error: "Workspace Sandbox could not access its private lifecycle control socket.",
+    });
+    renderWithProviders(<Harness initial="Keep my message" />);
+    await gathered();
+    fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
+    await screen.findByRole("heading", { name: "Drafting failed" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("The agent did not start; no agent work was performed.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Retry starts a new job from this saved selection; the agent did not start.");
+    fireEvent.click(await screen.findByRole("button", { name: "Retry quick draft" }));
+
+    await waitFor(() => expect(retryMessage).toHaveBeenCalledWith(expect.objectContaining({
+      jobId: "job-1",
+      snapshotDigest: snapshot.digest,
+      requestKey: expect.any(String),
+      mode: StagedMessageMode.QUICK,
+    })));
+    expect(screen.getByTestId("commit-message-input")).toHaveValue("Keep my message");
+  });
+
+  it("does not retry a failed launch with no handle and unknown start status", async () => {
+    vi.mocked(startMessage).mockResolvedValue({
+      ...job("failed"),
+      executionId: "",
+      errorCode: "agent_execution_failed",
+      retryable: true,
+      executionStartedKnown: false,
+      error: "Agent start could not be confirmed.",
+    });
+    renderWithProviders(<Harness />);
+    await gathered();
+    fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
+    await screen.findByRole("heading", { name: "Drafting request failed" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("We could not confirm whether the agent started.");
+    expect(screen.queryByRole("button", { name: "Retry quick draft" })).not.toBeInTheDocument();
   });
 
   it("keeps the failed job attached when readiness closes between check and retry", async () => {
@@ -717,19 +790,33 @@ describe("staged commit message composer", () => {
     renderWithProviders(<Harness />);
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
-    await screen.findByText("Drafting agent is running");
+    await screen.findByText("Suggestion in progress");
     fireEvent.click(within(screen.getByRole("dialog", { name: "Commit message suggestions" })).getByRole("button", { name: "Cancel agent" }));
     expect(screen.getByRole("heading", { name: "Requesting cancellation…" })).toBeVisible();
     expect(within(screen.getByRole("dialog", { name: "Commit message suggestions" })).getByRole("button", { name: "Cancel agent" })).toBeDisabled();
+  });
+  it("keeps active suggestion progress compact and tucks queue and execution details away", async () => {
+    const queued: QueuedStageSelection = { id: "next", paths: ["api/next.go"], queuedAt: "now", state: "staged" };
+    renderWithProviders(<Harness queuedGroups={[queued]} onShowQueue={vi.fn()} />);
+    await gathered();
+    fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
+    await screen.findByText("Suggestion in progress");
+
+    expect(screen.queryByTestId("dialog-queued-next")).not.toBeInTheDocument();
+    expect(screen.queryByText("Review evidence")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide and keep staging" })).toBeVisible();
+    const details = screen.getByText("Agent details").closest("details");
+    expect(details).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Agent details"));
+    expect(await screen.findByRole("link", { name: "Open workflow execution" })).toBeVisible();
   });
   it("distinguishes a saved request from an agent launch when the owner handle is unknown", async () => {
     vi.mocked(startMessage).mockResolvedValue({ ...job(), executionId: "", error: "Owner acknowledgement unavailable" });
     renderWithProviders(<Harness initial="Keep my message" />);
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
-    await screen.findByRole("heading", { name: "Confirming agent launch" });
-    expect(screen.queryByText("Drafting agent is running")).not.toBeInTheDocument();
-    expect(screen.getByText("Your request is saved. Confirming whether the agent has started.")).toBeVisible();
+    await screen.findByRole("heading", { name: "Suggestion in progress" });
+    expect(screen.getByText("Confirming launch")).toBeVisible();
     expect(screen.getByText("elapsed")).toBeVisible();
     expect(screen.getByRole("button", { name: "Reconnect to job" })).toBeVisible();
     expect(screen.getByTestId("commit-message-input")).toHaveValue("Keep my message");
@@ -745,7 +832,7 @@ describe("staged commit message composer", () => {
     expect(screen.queryByRole("button", { name: "Start quick draft" })).not.toBeInTheDocument();
     vi.mocked(getMessageJob).mockResolvedValue(job());
     fireEvent.click(screen.getByRole("button", { name: "Reconnect to job" }));
-    await screen.findByText("Drafting agent is running");
+    await screen.findByText("Suggestion in progress");
     expect(startMessage).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("commit-message-input")).toHaveValue("Keep the operator text");
   });
@@ -758,10 +845,23 @@ describe("staged commit message composer", () => {
     expect(screen.getByRole("heading", { name: "Starting drafting agent…" })).toBeVisible();
     expect(screen.getByTestId("commit-drafting-progress")).toHaveTextContent("Confirming your drafting request.");
     expect(screen.getByTestId("commit-drafting-progress")).toHaveTextContent("Your message stays unchanged");
-    expect(screen.getByRole("button", { name: "Starting agent…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Hide while agent starts" })).toBeEnabled();
     expect(screen.getByRole("checkbox", { name: /Matching saved work/ })).toBeDisabled();
     expect(screen.queryByText("fix: retain staged source")).not.toBeInTheDocument();
     expect(screen.getByTestId("commit-message-input")).toHaveValue("Keep my message");
+  });
+
+  it("follows a durable job by request key before the Start acknowledgement arrives", async () => {
+    vi.mocked(startMessage).mockImplementation(() => new Promise(() => undefined));
+    vi.mocked(getMessageJob).mockImplementation(async (_repo, _id, requestKey) => requestKey ? job("running") : job());
+    renderWithProviders(<Harness initial="Keep my message" />);
+    await gathered();
+    fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
+    await screen.findByText("Suggestion in progress");
+    expect(screen.queryByRole("heading", { name: "Starting drafting agent…" })).not.toBeInTheDocument();
+    expect(getMessageJob).toHaveBeenCalledWith("repo-1", "", expect.any(String));
+    expect(screen.getByRole("button", { name: "Hide and keep staging" })).toBeEnabled();
+    expect(startMessage).toHaveBeenCalledTimes(1);
   });
 
   it("keeps failed admission status unconfirmed when no execution handle was returned", async () => {
@@ -901,7 +1001,7 @@ describe("staged commit message composer", () => {
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     fireEvent.click(screen.getByRole("button", { name: "Start quick draft" }));
     await waitFor(() => expect(startMessage).toHaveBeenCalledTimes(1));
-    await screen.findByText("Drafting agent is running");
+    await screen.findByText("Suggestion in progress");
     expect(screen.getByTestId("commit-message-input")).toHaveValue("");
   });
 
@@ -1034,6 +1134,26 @@ describe("staged commit message composer", () => {
     expect(startMessage).not.toHaveBeenCalled();
   });
 
+  it("lets the operator hide a pending launch without cancelling it", async () => {
+    let finishStart: ((value: StagedMessageJob) => void) | undefined;
+    vi.mocked(startMessage).mockImplementationOnce(() => new Promise(resolve => { finishStart = resolve; }));
+    renderWithProviders(<Harness />);
+    await gathered();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
+    const hide = await screen.findByRole("button", { name: "Hide while agent starts" });
+    expect(hide).toBeEnabled();
+    fireEvent.click(hide);
+
+    expect(screen.getByTestId("commit-message-suggestions")).toHaveAttribute("data-state", "closed");
+    expect(startMessage).toHaveBeenCalledTimes(1);
+    expect(cancelMessageJob).not.toHaveBeenCalled();
+
+    await act(async () => finishStart?.(job()));
+    await waitFor(() => expect(localStorage.getItem("gct.messageDraft.repo-1")).toContain("job-1"));
+    expect(cancelMessageJob).not.toHaveBeenCalled();
+  });
+
   it("marks same-path staging drift stale while preserving the draft and editor", async () => {
     const view = renderWithProviders(<Harness initial="Existing text" />);
     await gathered();
@@ -1049,7 +1169,8 @@ describe("staged commit message composer", () => {
     renderWithProviders(<Harness />);
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
-    await screen.findByText("Drafting agent is running");
+    await screen.findByText("Suggestion in progress");
+    expect(screen.getByTestId("commit-message-work-ahead-hint")).toHaveTextContent("keep staging while the suggestion runs");
     await waitFor(() => expect(waitMessageJob).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: "Hide progress" }));
     expect(cancelMessageJob).not.toHaveBeenCalled();
@@ -1090,29 +1211,32 @@ describe("staged commit message composer", () => {
     expect(startMessage).not.toHaveBeenCalled();
   });
 
-  it("stops following a transient owner error and reconnects only on request", async () => {
+  it("keeps following an awaiting-input job after a transient owner error", async () => {
     localStorage.setItem("gct.messageDraft.repo-1", JSON.stringify({ jobID: "job-1" }));
-    vi.mocked(waitMessageJob).mockResolvedValueOnce({ ...job(), error: "Agent Manager unavailable" }).mockResolvedValueOnce(job("succeeded"));
+    vi.mocked(getMessageJob).mockResolvedValue(job("awaiting_input"));
+    vi.mocked(waitMessageJob).mockResolvedValueOnce({ ...job("awaiting_input"), error: "Agent Manager unavailable" }).mockResolvedValueOnce(job("awaiting_input"));
     renderWithProviders(<Harness initial="Keep human text" />);
     await waitFor(() => expect(waitMessageJob).toHaveBeenCalledTimes(1));
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)); });
-    expect(waitMessageJob).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "View" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Status is temporarily unavailable");
-    fireEvent.click(screen.getByRole("button", { name: "Reconnect to job" }));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 450)); });
     await waitFor(() => expect(waitMessageJob).toHaveBeenCalledTimes(2));
-    await screen.findByText("Agent suggestion");
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(await screen.findByRole("heading", { name: "Agent is waiting for input" })).toBeVisible();
+    expect(screen.queryByText(/Status is temporarily unavailable/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reconnect to job" })).not.toBeInTheDocument();
     expect(startMessage).not.toHaveBeenCalled();
     expect(screen.getByTestId("commit-message-input")).toHaveValue("Keep human text");
   });
 
-  it("surfaces a persisted active-job evidence error and reconnects to that same job", async () => {
+  it("surfaces a persisted active-job evidence error and reconnects its status observer", async () => {
     localStorage.setItem("gct.messageDraft.repo-1", JSON.stringify({ jobID: "job-1", requestKey: "request-1", initialMessage: "Keep human text" }));
-    vi.mocked(getMessageJob).mockResolvedValue({ ...job(), errorCode: "evidence_unavailable", error: "Agent Manager finished the execution, but its saved result evidence could not be read. The job remains attached; reconnect to retrieve the same result." });
+    vi.mocked(getMessageJob).mockResolvedValue({ ...job("awaiting_input"), errorCode: "evidence_unavailable", error: "Agent Manager finished the execution, but its saved result evidence could not be read. The job remains attached; reconnect to retrieve the same result." });
     renderWithProviders(<Harness initial="Keep human text" />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/saved result evidence could not be read/);
+    suggest();
+    await waitFor(() => expect(screen.getByTestId("commit-drafting-progress")).toHaveTextContent("Agent is waiting for input"));
+    expect(screen.getByTestId("commit-drafting-progress")).toHaveTextContent("Last confirmed state: agent is waiting for input.");
     fireEvent.click(screen.getByRole("button", { name: "Reconnect to job" }));
-    await waitFor(() => expect(getMessageJob).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(waitMessageJob).toHaveBeenCalledTimes(2));
+    expect(getMessageJob).toHaveBeenCalledTimes(1);
     expect(startMessage).not.toHaveBeenCalled();
     expect(screen.getByTestId("commit-message-input")).toHaveValue("Keep human text");
   });
@@ -1127,7 +1251,7 @@ describe("staged commit message composer", () => {
     expect(await screen.findByTestId("commit-message-stale")).toHaveTextContent("Staged selection changed. Your message");
     expect(screen.getByRole("list", { name: "Files staged after this suggestion" })).toHaveTextContent("docs/extra.md");
     vi.mocked(checkMessage).mockResolvedValue(create(CheckStagedMessageResponseSchema, { applicable: true, currentSnapshotDigest: snapshot.digest }));
-    fireEvent.click(screen.getByRole("button", { name: "Unstage 1 extra file" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unstage extras" }));
     await waitFor(() => expect(onUnstage).toHaveBeenCalledWith(["docs/extra.md"]));
     view.rerender(<Harness version={3} staged={described} onUnstage={onUnstage} />);
     await waitFor(() => expect(screen.queryByTestId("commit-message-stale")).not.toBeInTheDocument());
@@ -1143,9 +1267,24 @@ describe("staged commit message composer", () => {
     vi.mocked(getMessageJob).mockResolvedValue({ ...job(), errorCode, retryable: true, error: errorCode === "authentication_required" ? "Agent Manager authentication is required to reconnect to this saved execution. Restore access, then reconnect to the same job; no replacement was started." : "Agent Manager policy denied access to this saved execution. Resolve the policy, then reconnect to the same job; no replacement was started." });
     renderWithProviders(<Harness initial="Keep human text" />);
     suggest();
-    expect(await screen.findByRole("alert")).toHaveTextContent(recovery);
-    expect(screen.getByRole("alert")).toHaveTextContent("no replacement was started");
+    await waitFor(() => expect(screen.getByTestId("commit-drafting-progress")).toHaveTextContent(recovery));
+    expect(screen.getByTestId("commit-drafting-progress")).toHaveTextContent("no replacement was started");
     expect(startMessage).not.toHaveBeenCalled();
+  });
+
+  it("explains a proven pre-start authentication refusal and offers the saved-selection retry", async () => {
+    localStorage.setItem("gct.messageDraft.repo-1", JSON.stringify({ jobID: "job-1", requestKey: "request-1", initialMessage: "Keep human text" }));
+    vi.mocked(getMessageJob).mockResolvedValue({
+      ...job("failed"), executionId: "", errorCode: "authentication_required", retryable: true,
+      error: "Agent Manager sign-in is required before a drafting job can start.",
+      executionStarted: false, executionStartedKnown: true, tokensUsed: 0n, tokensKnown: true,
+      chargeMicroUsd: 0n, chargeKnown: true,
+    });
+    renderWithProviders(<Harness initial="Keep human text" />);
+    suggest();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sign in, then retry this saved selection.");
+    expect(screen.getByRole("alert")).toHaveTextContent("The agent did not start; no agent work was performed.");
+    expect(screen.getByRole("button", { name: "Retry quick draft" })).toBeEnabled();
   });
 
   it("turns an unstartable queue banner into a way to view the queue", async () => {
@@ -1166,10 +1305,45 @@ describe("staged commit message composer", () => {
     renderWithProviders(<Harness queuedGroups={[group]} onShowQueue={onShowQueue} onStartQueuedSuggestion={startQueued} />);
     await gathered();
     const banner = screen.getByTestId("dialog-queued-next");
-    expect(banner).toHaveTextContent("Start next group");
-    fireEvent.click(banner);
+    expect(banner).toHaveTextContent("Start next Quick");
+    fireEvent.click(screen.getByRole("button", { name: "Start next Quick" }));
     expect(startQueued).toHaveBeenCalledWith(group, StagedMessageMode.QUICK);
     expect(onShowQueue).not.toHaveBeenCalled();
+  });
+
+  it("starts an already-staged immutable queue group from the dialog banner", async () => {
+    const onShowQueue = vi.fn();
+    const startQueued = vi.fn();
+    const group: QueuedStageSelection = { id: "g3", paths: ["api/queued.go"], queuedAt: "now", state: "staged" };
+    renderWithProviders(<Harness queuedGroups={[group]} onShowQueue={onShowQueue} onStartQueuedSuggestion={startQueued} />);
+    await gathered();
+    const banner = screen.getByTestId("dialog-queued-next");
+    expect(banner).toHaveTextContent("Start next Quick");
+    fireEvent.click(screen.getByRole("button", { name: "Start next Quick" }));
+    expect(startQueued).toHaveBeenCalledWith(group, StagedMessageMode.QUICK);
+    expect(onShowQueue).not.toHaveBeenCalled();
+  });
+
+  it("skips the active staged commit head and starts the next queued tail", async () => {
+    const startQueued = vi.fn();
+    const head: QueuedStageSelection = { id: "head", paths: ["api/current.go"], queuedAt: "now", state: "staged", source: WorktreeSelectionSource.HEAD_TO_INDEX };
+    const tail: QueuedStageSelection = { id: "tail", paths: ["api/next.go"], queuedAt: "now", state: "staged" };
+    renderWithProviders(<Harness queuedGroups={[head, tail]} onStartQueuedSuggestion={startQueued} />);
+    await gathered();
+    fireEvent.click(screen.getByRole("button", { name: "Start next Quick" }));
+    expect(startQueued).toHaveBeenCalledWith(tail, StagedMessageMode.QUICK);
+    expect(startQueued).not.toHaveBeenCalledWith(head, expect.anything());
+  });
+
+  it("offers parallel Quick and Deep suggestion starts in the main composer", async () => {
+    const startAll = vi.fn();
+    const group: QueuedStageSelection = { id: "tail", paths: ["api/next.go"], queuedAt: "now", state: "staged" };
+    renderWithProviders(<Harness queuedGroups={[group]} onStartQueuedSuggestion={vi.fn()} onStartAllQueuedSuggestions={startAll} />);
+    await gathered();
+    fireEvent.click(screen.getByTestId("dialog-start-all-quick"));
+    fireEvent.click(screen.getByTestId("dialog-start-all-deep"));
+    expect(startAll).toHaveBeenNthCalledWith(1, StagedMessageMode.QUICK);
+    expect(startAll).toHaveBeenNthCalledWith(2, StagedMessageMode.DEEP);
   });
 
   it("offers to queue already staged extras as a separate suggestion", async () => {
@@ -1179,10 +1353,10 @@ describe("staged commit message composer", () => {
     await gathered();
     vi.mocked(checkMessage).mockResolvedValue(create(CheckStagedMessageResponseSchema, { applicable: false, reason: "Staged selection changed" }));
     view.rerender(<Harness version={2} staged={[...described, "docs/extra.md"]} onQueueStagedExtras={onQueueStagedExtras} />);
-    await screen.findByRole("button", { name: "Queue extras and use suggestion" });
+    await screen.findByRole("button", { name: "Queue extras + use" });
     vi.mocked(checkMessage).mockResolvedValue(create(CheckStagedMessageResponseSchema, { applicable: true, currentSnapshotDigest: snapshot.digest }));
-    fireEvent.click(screen.getByRole("button", { name: "Queue extras and use suggestion" }));
-    await waitFor(() => expect(onQueueStagedExtras).toHaveBeenCalledWith(["docs/extra.md"]));
+    fireEvent.click(screen.getByRole("button", { name: "Queue extras + use" }));
+    await waitFor(() => expect(onQueueStagedExtras).toHaveBeenCalledWith(["docs/extra.md"], ["api/source.go", "ui/view.tsx"]));
     await waitFor(() => {
       expect(screen.getByTestId("commit-message-input")).toHaveValue("fix: retain staged source");
       expect(screen.getByTestId("commit-message-description")).toHaveValue("Read the selected version and related updates.");
@@ -1207,7 +1381,7 @@ describe("staged commit message composer", () => {
     renderWithProviders(<Harness initial="Original" />);
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
-    await screen.findByText("Drafting agent is running");
+    await screen.findByText("Suggestion in progress");
     await waitFor(() => expect(finish).toBeTypeOf("function"));
     fireEvent.click(screen.getByRole("button", { name: "Hide progress" }));
     fireEvent.change(screen.getByTestId("commit-message-input"), { target: { value: "Edited while running" } });
@@ -1293,7 +1467,7 @@ describe("staged commit message composer", () => {
     renderWithProviders(<Harness initial="Keep the operator message" />);
     await gathered();
     fireEvent.click(screen.getByRole("button", { name: "Ask agent to complete" }));
-    await screen.findByText("Drafting agent is running");
+    await screen.findByText("Suggestion in progress");
     await waitFor(() => expect(finish).toBeTypeOf("function"));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Commit message suggestions" })).getByRole("button", { name: "Cancel agent" }));
     await screen.findByText("Cancelled", { selector: "h3" });
@@ -1323,7 +1497,7 @@ describe("staged commit message composer", () => {
     await screen.findByRole("heading", { name: "Drafting failed" });
     expect(screen.getByRole("button", { name: "Retry deep investigation" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Retry deep investigation" }));
-    await screen.findByText("Drafting agent is running");
+    await screen.findByText("Suggestion in progress");
     expect(retryMessage).toHaveBeenCalledWith(expect.objectContaining({ jobId: "job-1", snapshotDigest: snapshot.digest, mode: StagedMessageMode.DEEP, requestKey: expect.any(String) }));
     expect(checkMessage).toHaveBeenCalled();
     expect(screen.getByTestId("commit-message-input")).toHaveValue("Keep my message");
@@ -1340,7 +1514,7 @@ describe("staged commit message composer", () => {
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     await screen.findByRole("heading", { name: "Drafting failed" });
     fireEvent.click(screen.getByRole("button", { name: "Retry deep investigation" }));
-    await screen.findByText("Drafting agent is running");
+    await screen.findByText("Suggestion in progress");
     expect(retryMessage).toHaveBeenCalledWith(expect.objectContaining({ jobId: "job-1", snapshotDigest: snapshot.digest, mode: StagedMessageMode.DEEP }));
   });
 
@@ -1364,6 +1538,45 @@ describe("staged commit message composer", () => {
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     await screen.findByRole("heading", { name: "Drafting failed" });
     expect(screen.getByText("The saved mode and input cannot be repeated. Change the mode or selected evidence before starting a different job.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Retry (quick draft|deep investigation)/ })).not.toBeInTheDocument();
+    expect(retryMessage).not.toHaveBeenCalled();
+  });
+
+  it("rechecks an unknown legacy agent start before offering retry", async () => {
+    const legacy = { ...job("failed"), errorCode: "agent_execution_failed", error: "Agent run failed.", retryable: false, executionStartedKnown: false, tokensKnown: true, tokensUsed: 0n };
+    const confirmedNoStart = { ...legacy, errorCode: "sandbox_lifecycle_unavailable", error: "Workspace Sandbox could not access its private lifecycle control socket. The agent did not start.", retryable: true, executionStartedKnown: true, executionStarted: false };
+    localStorage.setItem("gct.messageDraft.repo-1", JSON.stringify({ jobID: legacy.id, requestKey: "original-key", initialMessage: "Keep me" }));
+    vi.mocked(getMessageJob).mockResolvedValue(legacy);
+    vi.mocked(waitMessageJob).mockResolvedValue(confirmedNoStart);
+    renderWithProviders(<Harness initial="Keep me" />);
+    await waitFor(() => expect(getMessageJob).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    await screen.findByRole("heading", { name: "Drafting failed" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Recheck agent start" }));
+    await screen.findByRole("button", { name: "Retry quick draft" });
+    expect(waitMessageJob).toHaveBeenCalledWith("repo-1", legacy.id, "", expect.any(AbortSignal));
+    expect(retryMessage).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry quick draft" }));
+    await screen.findByText("Suggestion in progress");
+    expect(retryMessage).toHaveBeenCalledWith(expect.objectContaining({ jobId: legacy.id, snapshotDigest: snapshot.digest, mode: StagedMessageMode.QUICK }));
+  });
+
+  it("keeps retry disabled and explains when the legacy start recheck is unavailable", async () => {
+    const legacy = { ...job("failed"), errorCode: "agent_execution_failed", error: "Agent run failed.", retryable: false, executionStartedKnown: false };
+    localStorage.setItem("gct.messageDraft.repo-1", JSON.stringify({ jobID: legacy.id, requestKey: "original-key", initialMessage: "Keep me" }));
+    vi.mocked(getMessageJob).mockResolvedValue(legacy);
+    vi.mocked(waitMessageJob).mockRejectedValue(new Error("private provider detail"));
+    renderWithProviders(<Harness initial="Keep me" />);
+    await waitFor(() => expect(getMessageJob).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    await screen.findByRole("heading", { name: "Drafting failed" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Recheck agent start" }));
+    expect(await screen.findByText("Could not confirm whether the agent started. Check the connection and recheck; no replacement was started.")).toBeVisible();
+    expect(screen.queryByText("private provider detail")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recheck agent start" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: /Retry (quick draft|deep investigation)/ })).not.toBeInTheDocument();
     expect(retryMessage).not.toHaveBeenCalled();
   });

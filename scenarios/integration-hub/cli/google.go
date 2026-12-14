@@ -19,6 +19,27 @@ func googleCommand(ctx context.Context, client *http.Client, base, assertion str
 	if len(args) == 0 {
 		return nil, errors.New("google requires profile-get, profile-put, start, candidate-list, candidate-get, or candidate-select")
 	}
+	input, err := parseGoogleArgs(args)
+	if err != nil {
+		return nil, err
+	}
+	method, path, body, err := googleOperation(args[0], input)
+	if err != nil {
+		return nil, err
+	}
+	endpoint, err := googleEndpoint(base, args[0], path, input)
+	if err != nil {
+		return nil, err
+	}
+	return hubJSON(ctx, client, method, endpoint, assertion, body)
+}
+
+type googleInput struct {
+	id, after, kind, clientID, redirect string
+	withSend, withModify, reauthorize   bool
+}
+
+func parseGoogleArgs(args []string) (googleInput, error) {
 	fs := flag.NewFlagSet("google "+args[0], flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	id := fs.String("id", "", "profile or candidate ID")
@@ -30,63 +51,67 @@ func googleCommand(ctx context.Context, client *http.Client, base, assertion str
 	withModify := fs.Bool("request-modify-access", false, "request the additional Gmail modify scope")
 	reauthorize := fs.Bool("reauthorize", false, "request Google consent again for a replacement credential")
 	if err := fs.Parse(args[1:]); err != nil {
-		return nil, err
+		return googleInput{}, err
 	}
 	if fs.NArg() != 0 || (args[0] != "candidate-list" && strings.TrimSpace(*id) == "") {
-		return nil, errors.New("an ID and no positional arguments are required")
+		return googleInput{}, errors.New("an ID and no positional arguments are required")
 	}
+	return googleInput{*id, *after, *kind, *clientID, *redirect, *withSend, *withModify, *reauthorize}, nil
+}
+
+func googleOperation(operation string, input googleInput) (string, string, any, error) {
 	method, path := "", ""
 	var body any
-	switch args[0] {
+	switch operation {
 	case "profile-get":
-		method, path = http.MethodGet, "/google/client-profile"
+		method, path = http.MethodGet, "/api/v1/integrations/google/client-profile"
 	case "profile-put":
-		if *kind == "" || *clientID == "" || *redirect == "" {
-			return nil, errors.New("profile-put requires --kind, --client-id and --redirect-uri")
+		if input.kind == "" || input.clientID == "" || input.redirect == "" {
+			return "", "", nil, errors.New("profile-put requires --kind, --client-id and --redirect-uri")
 		}
-		method, path, body = http.MethodPut, "/google/client-profile", map[string]any{"id": *id, "kind": *kind, "client_id": *clientID, "redirect_uri": *redirect}
+		method, path, body = http.MethodPut, "/api/v1/integrations/google/client-profile", map[string]any{"id": input.id, "kind": input.kind, "client_id": input.clientID, "redirect_uri": input.redirect}
 	case "start":
-		method, path, body = http.MethodPost, "/google/oauth/start", map[string]any{"profile_id": *id, "request_send_access": *withSend, "request_modify_access": *withModify, "reauthorize": *reauthorize}
+		method, path, body = http.MethodPost, "/api/v1/integrations/google/oauth/start", map[string]any{"profile_id": input.id, "request_send_access": input.withSend, "request_modify_access": input.withModify, "reauthorize": input.reauthorize}
 	case "candidate-get":
-		method, path = http.MethodGet, "/google/oauth/candidate"
+		method, path = http.MethodGet, "/api/v1/integrations/google/oauth/candidate"
 	case "candidate-list":
-		method, path = http.MethodGet, "/google/oauth/candidates"
+		method, path = http.MethodGet, "/api/v1/integrations/google/oauth/candidates"
 	case "candidate-select":
-		method, path, body = http.MethodPost, "/google/oauth/candidate", map[string]any{"candidate_id": *id}
+		method, path, body = http.MethodPost, "/api/v1/integrations/google/oauth/candidate", map[string]any{"candidate_id": input.id}
 	default:
-		return nil, errors.New("unknown google operation")
+		return "", "", nil, errors.New("unknown google operation")
 	}
+	return method, path, body, nil
+}
+
+func googleEndpoint(base, operation, path string, input googleInput) (string, error) {
 	endpoint, err := url.Parse(strings.TrimRight(base, "/") + path)
 	if err != nil || endpoint.Host == "" || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.User != nil {
-		return nil, errors.New("invalid Integration Hub API base")
+		return "", errors.New("invalid Integration Hub API base")
 	}
-	if method == http.MethodGet && args[0] != "candidate-list" {
+	if operation == "candidate-get" || operation == "profile-get" {
 		query := endpoint.Query()
-		query.Set("id", *id)
+		query.Set("id", input.id)
 		endpoint.RawQuery = query.Encode()
 	}
-	if args[0] == "candidate-list" && *after != "" {
+	if operation == "candidate-list" && input.after != "" {
 		query := endpoint.Query()
-		query.Set("after", *after)
+		query.Set("after", input.after)
 		endpoint.RawQuery = query.Encode()
 	}
-	return hubJSON(ctx, client, method, endpoint.String(), assertion, body)
+	return endpoint.String(), nil
 }
 
 func hubJSON(ctx context.Context, client *http.Client, method, endpoint, assertion string, body any) (any, error) {
-	var reader io.Reader
-	if body != nil {
-		raw, e := json.Marshal(body)
-		if e != nil {
-			return nil, e
-		}
-		reader = bytes.NewReader(raw)
+	reader, err := jsonRequestBody(body)
+	if err != nil {
+		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
 	if err != nil {
 		return nil, err
 	}
-	if body != nil {
+	if reader != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if assertion != "" {
@@ -105,7 +130,22 @@ func hubJSON(ctx context.Context, client *http.Client, method, endpoint, asserti
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return nil, fmt.Errorf("Integration Hub returned HTTP %d", response.StatusCode)
 	}
-	raw, err := io.ReadAll(io.LimitReader(response.Body, 1<<20+1))
+	return decodeHubResponse(response.Body)
+}
+
+func jsonRequestBody(body any) (io.Reader, error) {
+	if body == nil {
+		return nil, nil
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	return bytes.NewReader(raw), nil
+}
+
+func decodeHubResponse(body io.Reader) (any, error) {
+	raw, err := io.ReadAll(io.LimitReader(body, 1<<20+1))
 	if err != nil || len(raw) > 1<<20 {
 		return nil, errors.New("Integration Hub response unavailable")
 	}

@@ -457,13 +457,13 @@ export const selectIsProTierRequired = (state: UXMetricsState) =>
 export function getSeverityColor(severity: Severity): string {
   switch (severity) {
     case 'high':
-      return 'text-red-400';
+      return 'text-[color:var(--color-danger-red-400)]';
     case 'medium':
-      return 'text-yellow-400';
+      return 'text-[color:var(--color-warning-yellow-400)]';
     case 'low':
-      return 'text-blue-400';
+      return 'text-[color:var(--color-primary-blue-400)]';
     default:
-      return 'text-slate-400';
+      return 'text-[color:var(--color-neutral-slate-400)]';
   }
 }
 
@@ -473,13 +473,13 @@ export function getSeverityColor(severity: Severity): string {
 export function getSeverityBgColor(severity: Severity): string {
   switch (severity) {
     case 'high':
-      return 'bg-red-500/20';
+      return 'bg-[color:var(--color-danger-red-500)]/20';
     case 'medium':
-      return 'bg-yellow-500/20';
+      return 'bg-[color:var(--color-warning-yellow-500)]/20';
     case 'low':
-      return 'bg-blue-500/20';
+      return 'bg-[color:var(--color-primary-blue-500)]/20';
     default:
-      return 'bg-slate-500/20';
+      return 'bg-[color:var(--color-neutral-slate-500)]/20';
   }
 }
 
@@ -487,9 +487,9 @@ export function getSeverityBgColor(severity: Severity): string {
  * Get friction score color based on value (0-100)
  */
 export function getFrictionScoreColor(score: number): string {
-  if (score >= 70) return 'text-red-400';
-  if (score >= 40) return 'text-yellow-400';
-  return 'text-green-400';
+  if (score >= 70) return 'text-[color:var(--color-danger-red-400)]';
+  if (score >= 40) return 'text-[color:var(--color-warning-yellow-400)]';
+  return 'text-[color:var(--color-success-green-400)]';
 }
 
 /**

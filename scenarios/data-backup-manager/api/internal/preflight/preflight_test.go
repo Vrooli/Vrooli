@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/engine"
@@ -199,6 +200,48 @@ func TestCheckIncludesKopiaOwnerDamageClassificationWhenUsageFails(t *testing.T)
 	}
 	if r.Incidents[0].Message != "Kopia classified unreadable repository entries: 1 repository_blob io_error" || eng.damageCalls != 1 {
 		t.Fatalf("preflight did not surface one owner-classified damage result: incident=%+v scanCalls=%d", r.Incidents[0], eng.damageCalls)
+	}
+}
+
+type blockingUsageEngine struct {
+	engineFake
+	damageCallsAfterCancel bool
+}
+
+func (e *blockingUsageEngine) RepoStats(ctx context.Context, _ string) (engine.RepoStats, error) {
+	if ctx.Err() == nil {
+		<-ctx.Done()
+	}
+	return engine.RepoStats{}, ctx.Err()
+}
+
+func (e *blockingUsageEngine) RepoDamageScan(ctx context.Context, _ string) (engine.RepoDamageScan, error) {
+	if ctx.Err() != nil {
+		e.damageCallsAfterCancel = true
+	}
+	e.damageCalls++
+	return engine.RepoDamageScan{}, nil
+}
+
+func TestCheckBoundsRepositoryUsageAndSkipsDamageScanAfterTimeout(t *testing.T) {
+	eng := &blockingUsageEngine{}
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	started := time.Now()
+	r := Check(ctx, Input{
+		Plan:         Plan{TargetIDs: []string{"t1"}, DestinationIDs: []string{"d1"}},
+		Targets:      targetLookup{targets: map[string]Target{"t1": {ID: "t1", Kind: sources.KindFilesystem}}},
+		Destinations: destLookup{destinations: map[string]Destination{"d1": {ID: "d1", Name: "elements-local"}}},
+		Engine:       eng, Sources: sources.NewRegistry(&captureFake{kind: sources.KindFilesystem}),
+	})
+	if elapsed := time.Since(started); elapsed > time.Second {
+		t.Fatalf("preflight took %s after repository probe timeout", elapsed)
+	}
+	if r.Ready || !r.Blocked || len(r.Incidents) != 1 || r.Incidents[0].Message != "repository usage probe exceeded its time limit" {
+		t.Fatalf("preflight timeout posture = %+v", r)
+	}
+	if eng.damageCalls != 0 || eng.damageCallsAfterCancel {
+		t.Fatalf("damage scan followed timed out usage probe: calls=%d afterCancel=%v", eng.damageCalls, eng.damageCallsAfterCancel)
 	}
 }
 
@@ -463,11 +506,11 @@ func TestCheckKeepsEachUnreadableTargetsOwnCause(t *testing.T) {
 func TestCheckKeepsMissingSourceSeparateFromDestination(t *testing.T) {
 	locator := filepath.Join(t.TempDir(), "missing")
 	r := Check(context.Background(), Input{
-		Plan:         Plan{TargetIDs: []string{"t"}, DestinationIDs: []string{"d"}},
-		Targets:      targetLookup{targets: map[string]Target{"t": {ID: "t", Kind: sources.KindFilesystem, Locator: locator}}},
-		Destinations: destLookup{destinations: map[string]Destination{"d": {ID: "d", Name: "local", BackendKind: "filesystem", Location: "/mnt/local"}}},
-		Engine:       &engineFake{},
-		Sources:      sources.NewRegistry(&captureFake{kind: sources.KindFilesystem}),
+		Plan:             Plan{TargetIDs: []string{"t"}, DestinationIDs: []string{"d"}},
+		Targets:          targetLookup{targets: map[string]Target{"t": {ID: "t", Kind: sources.KindFilesystem, Locator: locator}}},
+		Destinations:     destLookup{destinations: map[string]Destination{"d": {ID: "d", Name: "local", BackendKind: "filesystem", Location: "/mnt/local"}}},
+		Engine:           &engineFake{},
+		Sources:          sources.NewRegistry(&captureFake{kind: sources.KindFilesystem}),
 		CheckSourcePaths: true,
 	})
 	cause, blocked := r.BlockedTargets["t"]

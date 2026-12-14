@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { RepoFilesStatus } from "../lib/api";
@@ -21,9 +21,9 @@ vi.mock("@tanstack/react-virtual", () => ({
 const mobile = vi.hoisted(() => ({ enabled: false }));
 
 vi.mock("../hooks", () => ({
-  useIsMobile: () => mobile.enabled,
   useLongPress: () => ({}),
 }));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => mobile.enabled, useBreakpoint: () => true }));
 
 function renderFileList(overrides: Partial<FileListProps> = {}) {
   const files: RepoFilesStatus = {
@@ -69,6 +69,57 @@ function renderFileList(overrides: Partial<FileListProps> = {}) {
 }
 
 describe("FileList", () => {
+  it("explains the work-ahead flow when the user starts selecting files", async () => {
+    const { user } = renderFileList({ onQueueWorkAhead: vi.fn() });
+    expect(screen.queryByTestId("work-ahead-guidance")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Select files" }));
+
+    expect(screen.getByTestId("work-ahead-guidance")).toHaveTextContent(
+      "Select files and choose Queue + Quick to stage them and start a draft.",
+    );
+  });
+
+  it("shows immediate admission feedback and keeps a disjoint selection available", async () => {
+    const paths = Array.from({ length: 75 }, (_, index) => `file-${index}.go`);
+    let accept: () => void = () => { throw new Error("admission has not started"); };
+    let acceptDisjoint: () => void = () => { throw new Error("disjoint admission has not started"); };
+    const onQueueWorkAhead = vi.fn()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { accept = resolve; }))
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { acceptDisjoint = resolve; }));
+    const { props, rerender } = renderFileList({
+      selectedFiles: paths.map((path) => ({ path, staged: false })),
+      onQueueWorkAhead,
+    });
+    const queueButton = screen.getByTestId("selection-queue-work-ahead");
+    expect(queueButton).toHaveAccessibleName("Queue + Quick 75");
+    queueButton.focus();
+    fireEvent.click(queueButton);
+    expect(queueButton).toHaveAccessibleName("Saving…");
+    expect(within(queueButton).getByText("Queue + Quick 75")).not.toBeVisible();
+    expect(queueButton).toHaveAttribute("aria-disabled", "true");
+    expect(queueButton).toHaveFocus();
+    expect(screen.getByRole("status", { name: "Quick queue progress" })).toHaveTextContent("Saving 75 files for Quick…");
+    fireEvent.click(queueButton);
+    expect(onQueueWorkAhead).toHaveBeenCalledTimes(1);
+    expect(onQueueWorkAhead).toHaveBeenCalledWith(paths);
+
+    rerender(<FileList {...props} selectedFiles={[{ path: "disjoint.go", staged: false }]} />);
+    const disjoint = screen.getByTestId("selection-queue-work-ahead");
+    expect(disjoint).toHaveAttribute("aria-disabled", "false");
+    expect(screen.getByRole("status", { name: "Quick queue progress" })).toHaveTextContent("Saving 75 files for Quick…");
+    fireEvent.click(disjoint);
+    expect(onQueueWorkAhead).toHaveBeenNthCalledWith(2, ["disjoint.go"]);
+    rerender(<FileList {...props} repoId="another-repo" />);
+    expect(screen.getByRole("status", { name: "Quick queue progress" })).toBeEmptyDOMElement();
+    expect(screen.getByTestId("selection-queue-work-ahead")).toHaveAttribute("aria-disabled", "false");
+    rerender(<FileList {...props} />);
+    expect(screen.getByRole("status", { name: "Quick queue progress" })).toHaveTextContent("Saving 76 files for Quick…");
+    await act(async () => { acceptDisjoint(); });
+    expect(screen.getByRole("status", { name: "Quick queue progress" })).toHaveTextContent("Saving 75 files for Quick…");
+    await act(async () => { accept(); });
+    expect(screen.getByRole("status", { name: "Quick queue progress" })).toBeEmptyDOMElement();
+  });
+
   it("offers exact-basename bulk staging only when another changed match exists", async () => {
     const onStageFilesWithSameName = vi.fn();
     const { user } = renderFileList({
@@ -241,7 +292,7 @@ describe("FileList", () => {
       resolvedGroups: [{ key: "contract:scenario:one", kind: "scenario", id: "one", label: "one", root: "scenarios/one/", source: "contract", files: ["src/changed.ts"] }],
     });
 
-    expect(screen.getByTestId("file-group-contract:scenario:one").className).not.toMatch(/rounded-lg|bg-slate-950\/40/);
+    expect(screen.getByTestId("file-group-contract:scenario:one").className).not.toMatch(/rounded-lg|bg-app-background\/40/);
   });
 
   it("spins only the touched row when its path is pending", () => {
@@ -334,7 +385,7 @@ describe("FileList", () => {
     }
   });
 
-  it("keeps the mobile selection toolbar in the owned Changes scroller", () => {
+  it("keeps mobile selection actions outside the scrolling files", () => {
     mobile.enabled = true;
     try {
       const { container } = renderFileList({
@@ -343,7 +394,7 @@ describe("FileList", () => {
       });
       const scrollRegion = screen.getByTestId("changes-scroll-region");
       const toolbar = screen.getByTestId("mobile-selection-toolbar");
-      expect(scrollRegion).toContainElement(toolbar);
+      expect(scrollRegion).not.toContainElement(toolbar);
       expect(container.querySelector("[data-testid=mobile-selection-toolbar].sticky")).toBeNull();
     } finally {
       mobile.enabled = false;
@@ -560,6 +611,59 @@ describe("FileList", () => {
     expect(screen.getByTestId("changes-selection-toolbar")).toBeInTheDocument();
     await user.click(screen.getByTestId("selection-stage"));
     expect(onStagePaths).toHaveBeenCalledWith(["src/changed.ts", "src/new.ts"]);
+  });
+
+  it("offers a direct Queue + Quick action for a single selected worktree file", async () => {
+    const onQueueWorkAhead = vi.fn();
+    const { user } = renderFileList({
+      selectedFiles: [{ path: "src/changed.ts", staged: false }],
+      onQueueWorkAhead,
+    });
+    await user.click(screen.getByTestId("selection-queue-work-ahead"));
+    expect(onQueueWorkAhead).toHaveBeenCalledWith(["src/changed.ts"]);
+  });
+
+  it("lets desktop users build a file group with visible checkboxes before Queue + Quick", async () => {
+    const onQueueWorkAhead = vi.fn();
+    const onClearSelection = vi.fn();
+    const { props, user, rerender } = renderFileList({ onQueueWorkAhead, onClearSelection });
+
+    await user.click(screen.getByRole("button", { name: "Select files" }));
+    expect(screen.getByRole("button", { name: "Done selecting files" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByTestId("file-section-toggle-untracked"));
+
+    const changed = screen.getByRole("checkbox", { name: "Select src/changed.ts" });
+    const added = screen.getByRole("checkbox", { name: "Select src/new.ts" });
+    await user.click(changed);
+    await user.click(added);
+    expect(props.onSelectFile).toHaveBeenNthCalledWith(1, "src/changed.ts", false, expect.objectContaining({ ctrlKey: true }));
+    expect(props.onSelectFile).toHaveBeenNthCalledWith(2, "src/new.ts", false, expect.objectContaining({ ctrlKey: true }));
+
+    rerender(<FileList {...props} selectedFiles={[{ path: "src/changed.ts", staged: false }, { path: "src/new.ts", staged: false }]} />);
+    await user.click(screen.getByTestId("selection-queue-work-ahead"));
+    expect(onQueueWorkAhead).toHaveBeenCalledWith(["src/changed.ts", "src/new.ts"]);
+
+    await user.click(screen.getByRole("button", { name: "Done selecting files" }));
+    expect(onClearSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Queue + Quick from mobile multi-select", async () => {
+    mobile.enabled = true;
+    try {
+      const onQueueWorkAhead = vi.fn();
+      const { user } = renderFileList({
+        mobileSelectionMode: true,
+        selectedFiles: [
+          { path: "src/changed.ts", staged: false },
+          { path: "src/new.ts", staged: false },
+        ],
+        onQueueWorkAhead,
+      });
+      await user.click(screen.getByTestId("mobile-selection-queue-work-ahead"));
+      expect(onQueueWorkAhead).toHaveBeenCalledWith(["src/changed.ts", "src/new.ts"]);
+    } finally {
+      mobile.enabled = false;
+    }
   });
 
   it("recovers from a filter that matches no files", async () => {

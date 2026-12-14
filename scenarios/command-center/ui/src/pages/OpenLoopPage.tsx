@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { ExperienceSurface, type ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1.0.4";
+import { ExperienceSurface, type ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1";
 import { AmbientShell } from "../components/AmbientShell";
 import { FreshnessTimestamp } from "../components/FreshnessTimestamp";
 import { useBoardController } from "../lib/boardContext";
-import { InkMark } from "@vrooli/react-component-library/ProvenanceInk/0.1.3";
-import { RollingNumber } from "@vrooli/react-component-library/RollingNumber/0.1.6";
+import { InkMark } from "@vrooli/react-component-library/ProvenanceInk/0";
+import { RollingNumber } from "@vrooli/react-component-library/RollingNumber/0";
 import { fetchOpenLoop, type Reading } from "../lib/api";
 
 const MAX_AGE_DAYS = 90;
@@ -88,5 +88,7 @@ function Hole({ item, unregistered = false }: { item: Reading; unregistered?: bo
 }
 
 function AgeBar({ days }: { days: number }) {
-  return <span className="cc-agebar" aria-hidden="true"><span style={{ width: `${Math.min(100, (days / MAX_AGE_DAYS) * 100).toFixed(1)}%` }} /></span>;
+  return <span className="cc-agebar" aria-hidden="true"><span style={{
+    width: `${Math.min(100, (days / MAX_AGE_DAYS) * 100).toFixed(1)}%`,
+  }} /></span>;
 }

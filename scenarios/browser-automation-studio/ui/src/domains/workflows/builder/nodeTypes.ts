@@ -21,6 +21,6 @@ export const nodeTypes: NodeTypes = Object.fromEntries(
 
 // Edge marker colors by theme - darker for light mode, lighter for dark mode
 export const EDGE_MARKER_COLORS = {
-  dark: '#6b7280',
-  light: '#4b5563',
+  dark: 'var(--color-neutral-gray-500)',
+  light: 'var(--color-neutral-gray-600)',
 } as const;

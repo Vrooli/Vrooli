@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { MutationPreviewSchema } from "@vrooli/proto-types/git-control-tower/v1/human_control/human_control_pb";
-import { CommitAuthorizationDialog, type PendingCommitAuthorization } from "./CommitAuthorizationDialog";
+import { CommitAuthorizationDialog, InlineCommitReview, type PendingCommitAuthorization } from "./CommitAuthorizationDialog";
 import { renderWithProviders } from "../test-utils/renderWithProviders";
 
 const pending: PendingCommitAuthorization = {
@@ -67,4 +67,30 @@ test("prevents approval when the selected repository changed after preview", () 
 
   expect(screen.getByRole("alert")).toHaveTextContent("selected repository changed");
   expect(screen.getByTestId("confirm-commit-authorization")).toBeDisabled();
+});
+
+test("inline review focuses the snapshot, retains exact details and disables a stale repository", () => {
+  const onConfirm = vi.fn();
+  const props = {
+    pending,
+    isAuthorizing: false,
+    skipPrecommit: false,
+    dontAskAgain: false,
+    showPrecommitOption: true,
+    onSkipPrecommitChange: vi.fn(),
+    onDontAskAgainChange: vi.fn(),
+    onConfirm,
+    onClose: vi.fn(),
+  };
+  const view = renderWithProviders(<InlineCommitReview {...props} activeRepositoryId="repo-1" />);
+  expect(screen.getByRole("heading", { name: "Confirm this commit" })).toHaveFocus();
+  expect(screen.getByText("src/App.tsx")).not.toBeVisible();
+  fireEvent.click(screen.getByText("Review 1 staged file"));
+  expect(screen.getByText("src/App.tsx")).toBeVisible();
+  expect(screen.getByText(/Digest digest-1/)).toBeVisible();
+  view.rerender(<InlineCommitReview {...props} activeRepositoryId="repo-2" />);
+  expect(screen.getByRole("alert")).toHaveTextContent("selected repository changed");
+  expect(screen.getByTestId("confirm-commit-authorization")).toBeDisabled();
+  fireEvent.click(screen.getByTestId("confirm-commit-authorization"));
+  expect(onConfirm).not.toHaveBeenCalled();
 });

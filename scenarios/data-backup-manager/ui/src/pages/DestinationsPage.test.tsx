@@ -124,13 +124,38 @@ describe("DestinationsPage", () => {
     expect(row).toHaveTextContent("/var/backups/repositories/local.kopia");
   });
 
+  it("locks the submitted scope, reports failure, and clears it on cancellation", async () => {
+    const user = userEvent.setup();
+    let fail!: (reason: Error) => void;
+    vi.mocked(api.deleteDestination).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    renderWithProviders(<DestinationsPage />);
+    const open = await screen.findByTestId(selectors.destinations.deleteButton);
+    await user.click(open);
+    const checkbox = screen.getByRole("checkbox", { name: strings.destinations.deleteRepo });
+    await user.click(checkbox);
+    await user.click(screen.getByTestId(`${selectors.destinations.deleteConfirmPrefix}-confirm`));
+    expect(checkbox).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    fail(new Error("Destination still in use"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Destination still in use");
+    expect(checkbox).toBeChecked();
+    expect(checkbox).toBeEnabled();
+    await user.click(screen.getByTestId(`${selectors.destinations.deleteConfirmPrefix}-cancel`));
+    await user.click(open);
+    expect(screen.getByRole("checkbox", { name: strings.destinations.deleteRepo })).not.toBeChecked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId(`${selectors.destinations.deleteConfirmPrefix}-confirm`));
+    expect(api.deleteDestination).toHaveBeenLastCalledWith("d1", false);
+  });
+
   it("passes the delete-repository choice through delete", async () => {
     const user = userEvent.setup();
     renderWithProviders(<DestinationsPage />);
     await screen.findByTestId(selectors.destinations.row({ id: "d1" }));
     await user.click(screen.getByTestId(selectors.destinations.deleteButton));
     await user.click(screen.getByTestId(selectors.destinations.deleteRepoToggle));
-    await user.click(screen.getByTestId(selectors.destinations.deleteConfirm));
+    await user.click(screen.getByTestId(`${selectors.destinations.deleteConfirmPrefix}-confirm`));
     expect(api.deleteDestination).toHaveBeenCalledWith("d1", true);
   });
 });

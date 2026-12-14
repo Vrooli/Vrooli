@@ -3,26 +3,26 @@ import type { ChangeEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, GraphCollection, GraphSummary, PluginCollection, PluginSummary } from '../api/client'
-import LoadingSpinner from '../components/LoadingSpinner'
-import { Badge } from '../components/ui/badge.tsx'
-import { Button } from '@vrooli/react-component-library/Button/2.2.17'
+import { Spinner } from "@vrooli/react-component-library/Spinner/1"
+import { Badge } from '@vrooli/react-component-library/Badge/1'
+import { Button } from '@vrooli/react-component-library/Button/2'
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '../components/ui/card.tsx'
-import { Input } from "@vrooli/react-component-library/Input/1.3.6"
-import { Select } from '../components/ui/select.tsx'
+} from '@vrooli/react-component-library/Card/1'
+import { Input } from "@vrooli/react-component-library/Input/1"
+import { Select } from '@vrooli/react-component-library/Select/1'
 import {
-  Table,
+  Table as RclTable,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-} from '../components/ui/table.tsx'
+} from '@vrooli/react-component-library/Table/1'
 import { Plus, Pencil, Trash2, Filter } from 'lucide-react'
 
 function GraphList() {
@@ -41,7 +41,10 @@ function GraphList() {
   })
 
   if (isLoading) {
-    return <LoadingSpinner message="Loading graphs..." />
+    return <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+      <Spinner label="Loading graphs..." className="[--icon-size-md:40px]" />
+      <p aria-hidden="true" className="max-w-sm text-sm font-medium text-muted-foreground">Loading graphs...</p>
+    </div>
   }
 
   const filteredGraphs = (graphs?.data ?? []).filter((graph: GraphSummary) => {
@@ -94,14 +97,12 @@ function GraphList() {
           <Select
             value={typeFilter}
             onChange={(event: ChangeEvent<HTMLSelectElement>) => setTypeFilter(event.target.value)}
-          >
-            <option value="">All graph types</option>
-            {plugins?.data?.map((plugin: PluginSummary) => (
-              <option key={plugin.id} value={plugin.id}>
-                {plugin.name}
-              </option>
-            ))}
-          </Select>
+            aria-label="Graph type"
+            options={[
+              { value: "", label: "All graph types" },
+              ...(plugins?.data ?? []).map((plugin: PluginSummary) => ({ value: plugin.id, label: plugin.name })),
+            ]}
+          />
         </CardContent>
       </Card>
 
@@ -131,7 +132,7 @@ function GraphList() {
               </Button>
             </div>
           ) : (
-            <Table className="min-w-full">
+          <RclTable mode="semantic" className="min-w-full">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[220px]">Name</TableHead>
@@ -150,7 +151,7 @@ function GraphList() {
                       </Link>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="capitalize">
+                      <Badge tone="neutral" className="capitalize">
                         {graph.type}
                       </Badge>
                     </TableCell>
@@ -158,7 +159,7 @@ function GraphList() {
                       {new Date(graph.updated_at).toLocaleDateString()}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="secondary" className="capitalize">
+                      <Badge tone="neutral" className="capitalize">
                         {graph.status ?? 'Ready'}
                       </Badge>
                     </TableCell>
@@ -168,7 +169,7 @@ function GraphList() {
                           <Pencil className="h-4 w-4" />
                           Edit
                         </Button>
-                        <Button variant="ghost" size="sm" className="gap-2" style={{ color: "hsl(var(--destructive))" }} shape="square">
+                        <Button variant="ghost" size="sm" className="gap-2 text-destructive" shape="square">
                           <Trash2 className="h-4 w-4" />
                           Delete
                         </Button>
@@ -177,7 +178,7 @@ function GraphList() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+          </RclTable>
           )}
         </CardContent>
       </Card>

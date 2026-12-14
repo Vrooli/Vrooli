@@ -3,6 +3,7 @@ import { useBeatHold, useCycleScale } from "../lib/boardContext";
 import { AUTOSCROLL_TIMING, scrollStops, visibleRange, type RowBox } from "../lib/fit";
 import { useLandscapeRoom, useReducedMotion } from "../lib/media";
 import "./AutoScroll.css";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type Phase = "run" | "fading" | "return";
 
@@ -174,12 +175,12 @@ export function AutoScroll({ children, rowSelector, countSelector, className, la
           {read ? (
             <>
               <div className="cc-autoscroll__navigation" role="group" aria-label={`${label ?? "List"} navigation`}>
-                <button type="button" aria-label={`Previous ${label ?? "items"}`} disabled={current === 0} onClick={() => setStop((position) => Math.max(0, position - 1))}>
+                <RclButton type="button" aria-label={`Previous ${label ?? "items"}`} disabled={current === 0} onClick={() => setStop((position) => Math.max(0, position - 1))}>
                   <span aria-hidden="true">‹</span>
-                </button>
-                <button type="button" aria-label={`Next ${label ?? "items"}`} disabled={current >= last} onClick={() => setStop((position) => Math.min(last, position + 1))}>
+                </RclButton>
+                <RclButton type="button" aria-label={`Next ${label ?? "items"}`} disabled={current >= last} onClick={() => setStop((position) => Math.min(last, position + 1))}>
                   <span aria-hidden="true">›</span>
-                </button>
+                </RclButton>
               </div>
               <span className="cc-autoscroll__position cc-autoscroll__footer-position" data-testid="autoscroll-position" role="status" aria-live="polite">
                 {counter ? positionLabel : `View ${current + 1} of ${last + 1}`}

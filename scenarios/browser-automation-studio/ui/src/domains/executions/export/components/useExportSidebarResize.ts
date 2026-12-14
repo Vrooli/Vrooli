@@ -68,6 +68,7 @@ export interface UseExportSidebarResizeReturn {
   isResizing: boolean;
   /** Handler to start resizing (attach to resize handle) */
   handleResizeStart: (e: React.MouseEvent) => void;
+  handleResizeKeyDown: (e: React.KeyboardEvent) => void;
 }
 
 // ============================================================================
@@ -95,6 +96,18 @@ export function useExportSidebarResize(): UseExportSidebarResizeReturn {
     },
     [width],
   );
+
+  const handleResizeKeyDown = useCallback((e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? 64 : 16;
+    const nextWidth = e.key === "ArrowLeft" ? width - step
+      : e.key === "ArrowRight" ? width + step
+      : e.key === "Home" ? SIDEBAR_MIN_WIDTH
+      : e.key === "End" ? SIDEBAR_MAX_WIDTH
+      : null;
+    if (nextWidth === null) return;
+    e.preventDefault();
+    setWidth(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, nextWidth)));
+  }, [width]);
 
   // Mouse move handler for resize
   useEffect(() => {
@@ -136,5 +149,6 @@ export function useExportSidebarResize(): UseExportSidebarResizeReturn {
     maxWidth: SIDEBAR_MAX_WIDTH,
     isResizing,
     handleResizeStart,
+    handleResizeKeyDown,
   };
 }

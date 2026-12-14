@@ -168,23 +168,26 @@ func (h handler) SubmitReleaseDraft(ctx context.Context, request *connect.Reques
 	if h.submitter == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, nil)
 	}
-	draft, err := h.repo.RevalidateForRelease(ctx, request.Msg.Id)
+	snapshot, err := h.repo.RevalidateForRelease(ctx, request.Msg.Id)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	identityID, lane, err := h.resolveReleaseTarget(ctx, request.Msg.Id, request.Msg.IdentityId, request.Msg.Lane)
+	if len(snapshot.Attachments) > 0 && snapshot.Target == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("a draft with media needs approval for the release identity and lane"))
+	}
+	identityID, lane, err := resolveReleaseTarget(snapshot.Target, request.Msg.IdentityId, request.Msg.Lane)
 	if err != nil {
 		return nil, err
 	}
-	attachments, err := h.repo.ListAttachments(ctx, draft.ID)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+	draft := snapshot.Draft
+	if snapshot.DraftRevisionID == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("approved draft has no stored revision to bind to the release"))
 	}
 	var assetIDs []string
-	for _, attachment := range attachments {
+	for _, attachment := range snapshot.Attachments {
 		assetIDs = append(assetIDs, attachment.AssetID)
 	}
-	receipt, err := h.submitter.SubmitRelease(ctx, channelmanager.Submission{IdentityID: identityID, Lane: lane, DraftID: draft.ID, IdempotencyKey: request.Msg.IdempotencyKey, AssetIDs: assetIDs, DisclosureVisible: request.Msg.DisclosureVisible})
+	receipt, err := h.submitter.SubmitRelease(ctx, channelmanager.Submission{IdentityID: identityID, Lane: lane, DraftID: draft.ID, DraftRevisionID: snapshot.DraftRevisionID, IdempotencyKey: request.Msg.IdempotencyKey, AssetIDs: assetIDs, DisclosureVisible: request.Msg.DisclosureVisible})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
@@ -197,11 +200,8 @@ func (h handler) SubmitReleaseDraft(ctx context.Context, request *connect.Reques
 // A submission with no request target and no recorded approval target fails
 // closed, because Channel Manager cannot own a release for an unidentified
 // account. Channel Manager's own eligibility check remains the second gate.
-func (h handler) resolveReleaseTarget(ctx context.Context, draftID, requestIdentity, requestLane string) (string, string, error) {
-	target, recorded, err := h.repo.GetReleaseTarget(ctx, draftID)
-	if err != nil {
-		return "", "", connect.NewError(connect.CodeInternal, err)
-	}
+func resolveReleaseTarget(target *internalartifacts.ReleaseTarget, requestIdentity, requestLane string) (string, string, error) {
+	recorded := target != nil
 	if recorded && target.Eligibility != "eligible" {
 		return "", "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("approved release target %s/%s is %s", target.IdentityID, target.Lane, target.Eligibility))
 	}
@@ -251,23 +251,21 @@ func (h handler) ApproveDraft(ctx context.Context, request *connect.Request[arti
 	if current.RevisionID != request.Msg.ExpectedRevisionId || current.Body != request.Msg.ExpectedBody {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("draft content changed; refresh the exact wording before approving"))
 	}
+	var target *internalartifacts.ReleaseTarget
 	if request.Msg.IdentityId != "" || request.Msg.Lane != "" {
 		if request.Msg.IdentityId == "" || request.Msg.Lane == "" || h.eligibility == nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("targeted approval requires identity and lane eligibility"))
 		}
 		eligibility, err := h.eligibility.CheckEligibility(ctx, request.Msg.IdentityId, request.Msg.Lane)
 		if err != nil {
-			_ = h.repo.RecordEligibility(ctx, request.Msg.Id, internalartifacts.ReleaseTarget{IdentityID: request.Msg.IdentityId, Lane: request.Msg.Lane, Eligibility: "unknown"})
 			return nil, connect.NewError(connect.CodeUnavailable, err)
-		}
-		if err := h.repo.RecordEligibility(ctx, request.Msg.Id, internalartifacts.ReleaseTarget{IdentityID: request.Msg.IdentityId, Lane: request.Msg.Lane, Eligibility: eligibility}); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 		if eligibility != "eligible" {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("identity is %s for lane %s", eligibility, request.Msg.Lane))
 		}
+		target = &internalartifacts.ReleaseTarget{IdentityID: request.Msg.IdentityId, Lane: request.Msg.Lane, Eligibility: eligibility}
 	}
-	draft, err := h.repo.ApproveExact(ctx, request.Msg.Id, request.Msg.ExpectedRevisionId, request.Msg.ExpectedBody)
+	draft, err := h.repo.ApproveExact(ctx, request.Msg.Id, request.Msg.ExpectedRevisionId, request.Msg.ExpectedBody, target)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}

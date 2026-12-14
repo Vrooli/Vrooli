@@ -1397,6 +1397,8 @@ type repositoryPostureEngine interface {
 	RepoStatus(context.Context, string) (engineint.RepoStatus, error)
 }
 
+const repositoryPostureProbeTimeout = 30 * time.Second
+
 func (a backupPosture) OverdueOrFailed(ctx context.Context) (bool, string, error) {
 	const maxNamed = 10
 	var named []string
@@ -1469,18 +1471,20 @@ func (a backupPosture) OverdueOrFailed(ctx context.Context) (bool, string, error
 				checked[id] = true
 				destinationName := id
 				resolved := false
+				probeCtx, cancelProbe := context.WithTimeout(ctx, repositoryPostureProbeTimeout)
 				// Health proves repository *connectivity*, which is a read. Using
 				// the write gate here reported a mounted destination with an
 				// unobservable native filesystem state as "unavailable" even though
 				// its snapshots were readable.
-				err := a.destinations.WithResolvedDestinationForRead(ctx, id, func(destination destint.Destination) error {
+				err := a.destinations.WithResolvedDestinationForRead(probeCtx, id, func(destination destint.Destination) error {
 					if destination.ID != id {
 						return fmt.Errorf("destination identity changed")
 					}
 					destinationName, resolved = destination.Name, true
-					_, statusErr := a.engine.RepoStatus(ctx, destination.Name)
+					_, statusErr := a.engine.RepoStatus(probeCtx, destination.Name)
 					return statusErr
 				})
+				cancelProbe()
 				if err != nil {
 					bad++
 					if len(named) < maxNamed {

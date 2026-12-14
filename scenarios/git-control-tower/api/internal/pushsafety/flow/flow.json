@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "gct.push-recovery.preparation.lifecycle.api",
+  "domain": "gct",
+  "description": "A retained push-recovery preparation starts as preparing and settles once as prepared or failed. damaged, unverified, and stale are read-time projections and are not persisted lifecycle states.",
+  "model": {"module":"PushRecoveryPreparationLifecycle","seed":"2026121001","maxSteps":4,"traceCount":8,"verify":{"invariants":["TypeOK","TerminalClosure","IllegalTransitionsPreserveState"]}},
+  "states": [
+    {"id":"preparing","quint":"Preparing","initial":true},
+    {"id":"prepared","quint":"Prepared","terminal":true},
+    {"id":"failed","quint":"Failed","terminal":true}
+  ],
+  "events": [
+    {"id":"preparation_succeeded","quint":"PreparationSucceeded"},
+    {"id":"preparation_failed","quint":"PreparationFailed"}
+  ],
+  "transitionDefaults": {"invalid":{"to":"self","wantError":true},"terminal":{"to":"self","wantError":true}},
+  "transitions": [
+    {"from":"preparing","event":"preparation_succeeded","to":"prepared"},
+    {"from":"preparing","event":"preparation_failed","to":"failed"}
+  ],
+  "invariants": [
+    {"id":"type_ok","quint":"TypeOK","description":"Only preparing, prepared, and failed belong to the persisted preparation lifecycle."},
+    {"id":"terminal_closure","quint":"TerminalClosure","description":"Prepared and failed records cannot transition again."},
+    {"id":"illegal_transitions_preserve_state","quint":"IllegalTransitionsPreserveState","description":"Rejected transitions leave the persisted state unchanged."}
+  ],
+  "traces": [
+    {"name":"successful_preparation","initial":"preparing","steps":[{"event":"preparation_succeeded","want":"prepared","wantError":false}]},
+    {"name":"failed_preparation","initial":"preparing","steps":[{"event":"preparation_failed","want":"failed","wantError":false}]},
+    {"name":"prepared_is_immutable","initial":"preparing","steps":[{"event":"preparation_succeeded","want":"prepared","wantError":false},{"event":"preparation_failed","want":"prepared","wantError":true}]},
+    {"name":"failed_is_immutable","initial":"preparing","steps":[{"event":"preparation_failed","want":"failed","wantError":false},{"event":"preparation_succeeded","want":"failed","wantError":true}]}
+  ],
+  "runtime":{"go":{"package":"flow","statusType":"State","eventType":"Event","constantPrefix":"PushRecoveryPreparationLifecycle"}},
+  "replay":{"transition":{"function":"TransitionPushRecoveryPreparationLifecycle","stateType":"State","statusField":"State"}}
+}

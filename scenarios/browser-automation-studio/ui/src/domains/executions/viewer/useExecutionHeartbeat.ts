@@ -104,36 +104,36 @@ export const useExecutionHeartbeat = (execution: Execution) => {
           }
           return {
             tone: "awaiting" as const,
-            iconClass: "text-amber-400",
-            textClass: "text-amber-200/90",
+            iconClass: "text-[color:var(--color-warning-amber-400)]",
+            textClass: "text-[color:var(--color-warning-amber-200)]/90",
             label: "No heartbeats recorded for this run",
           };
         case "awaiting":
           return {
             tone: "awaiting" as const,
-            iconClass: "text-amber-400",
-            textClass: "text-amber-200/90",
+            iconClass: "text-[color:var(--color-warning-amber-400)]",
+            textClass: "text-[color:var(--color-warning-amber-200)]/90",
             label: "Awaiting first heartbeat…",
           };
         case "healthy":
           return {
             tone: "healthy" as const,
-            iconClass: "text-blue-400",
-            textClass: "text-blue-200",
+            iconClass: "text-[color:var(--color-primary-blue-400)]",
+            textClass: "text-[color:var(--color-primary-blue-200)]",
             label: `Heartbeat ${heartbeatAgeLabel ?? "just now"}`,
           };
         case "delayed":
           return {
             tone: "delayed" as const,
-            iconClass: "text-amber-400",
-            textClass: "text-amber-200",
+            iconClass: "text-[color:var(--color-warning-amber-400)]",
+            textClass: "text-[color:var(--color-warning-amber-200)]",
             label: `Heartbeat delayed (${formatSeconds(heartbeatAgeSeconds ?? 0)} since last update)`,
           };
         case "stalled":
           return {
             tone: "stalled" as const,
-            iconClass: "text-red-400",
-            textClass: "text-red-200",
+            iconClass: "text-[color:var(--color-danger-red-400)]",
+            textClass: "text-[color:var(--color-danger-red-200)]",
             label: `Heartbeat stalled (${formatSeconds(heartbeatAgeSeconds ?? 0)} without update)`,
           };
         default:

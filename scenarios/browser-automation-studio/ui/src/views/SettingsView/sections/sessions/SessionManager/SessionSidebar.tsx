@@ -33,20 +33,20 @@ export function SessionSidebar({
   };
 
   return (
-    <nav className="w-44 flex-shrink-0 border-r border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 overflow-y-auto">
+    <nav className="w-44 flex-shrink-0 border-r border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/50 overflow-y-auto">
       {SECTION_GROUPS.map((group) => (
         <div key={group.label} className="py-3">
           <div className="px-4 mb-2 flex items-center gap-2">
             {group.label === 'Settings' ? (
-              <Settings size={12} className="text-gray-400" />
+              <Settings size={12} className="text-[color:var(--color-neutral-gray-400)]" />
             ) : (
-              <Database size={12} className="text-gray-400" />
+              <Database size={12} className="text-[color:var(--color-neutral-gray-400)]" />
             )}
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)]">
               {group.label}
             </span>
             {group.label === 'Storage' && hasStorageState && (
-              <span className="ml-auto w-2 h-2 rounded-full bg-green-500" title="Storage data available" />
+              <span className="ml-auto w-2 h-2 rounded-full bg-[color:var(--color-success-green-500)]" title="Storage data available" />
             )}
           </div>
           <ul className="space-y-0.5">
@@ -61,25 +61,25 @@ export function SessionSidebar({
                     onClick={() => onSectionChange(section.id)}
                     className={`w-full px-4 py-2 text-left text-sm flex items-center gap-2 transition-colors ${
                       isActive
-                        ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-medium'
-                        : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                        ? 'bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/40 text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-300)] font-medium'
+                        : 'text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-800)]'
                     }`}
                   >
-                    <span className={isActive ? 'text-blue-600 dark:text-blue-400' : ''}>{section.icon}</span>
+                    <span className={isActive ? 'text-app-primary dark:text-[color:var(--color-primary-blue-400)]' : ''}>{section.icon}</span>
                     <span className="flex-1">{section.label}</span>
                     {count !== undefined && count > 0 && (
                       <span
                         className={`text-[10px] px-1.5 py-0.5 rounded-full ${
                           isActive
-                            ? 'bg-blue-200 dark:bg-blue-800 text-blue-700 dark:text-blue-300'
-                            : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400'
+                            ? 'bg-[color:var(--color-primary-blue-200)] dark:bg-[color:var(--color-primary-blue-800)] text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-300)]'
+                            : 'bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]'
                         }`}
                       >
                         {count}
                       </span>
                     )}
                     {showDot && (
-                      <span className="w-2 h-2 rounded-full bg-green-500" title="Active session" />
+                      <span className="w-2 h-2 rounded-full bg-[color:var(--color-success-green-500)]" title="Active session" />
                     )}
                   </button>
                 </li>

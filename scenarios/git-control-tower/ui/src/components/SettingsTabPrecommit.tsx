@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Loader2, Play, Save, XCircle } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { usePrecommitConfig, useSavePrecommitConfig, useStreamPrecommit } from "../lib/hooks-core";
 import type { PrecommitConfig } from "../lib/api";
 
@@ -51,10 +51,10 @@ export function SettingsTabPrecommit({ repoId, isMobile = false }: SettingsTabPr
   }, [configQuery.data]);
 
   if (configQuery.isLoading || !draft) {
-    return <p className="text-sm text-slate-400">Loading precommit settings...</p>;
+    return <p className="text-sm text-app-muted-foreground">Loading precommit settings...</p>;
   }
 
-  const controlClass = "w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100";
+  const controlClass = "w-full rounded-md border border-app-border bg-app-surface px-3 py-2 text-sm text-slate-100";
   const labelClass = "text-xs font-medium text-slate-300";
   const streamingResult = precommitStream.state.finished?.result;
   const lastResult = streamingResult ?? draft.last_result;
@@ -175,8 +175,7 @@ export function SettingsTabPrecommit({ repoId, isMobile = false }: SettingsTabPr
             void precommitStream.run({}).catch(() => {});
           }}
           disabled={streamRunning || !draft.command.trim()}
-          className="h-8 gap-2"
-          style={{ background: "transparent" }}
+          className="h-8 gap-2 !bg-transparent"
         >
           <Play className="h-3.5 w-3.5" />
           Run
@@ -186,8 +185,7 @@ export function SettingsTabPrecommit({ repoId, isMobile = false }: SettingsTabPr
             size="sm"
             variant="secondary"
             onClick={() => precommitStream.cancel()}
-            className="h-8 gap-2 text-red-300 hover:text-red-200"
-            style={{ background: "transparent" }}
+            className="h-8 gap-2 text-red-300 hover:text-red-200 !bg-transparent"
           >
             <XCircle className="h-3.5 w-3.5" />
             Cancel
@@ -213,7 +211,7 @@ export function SettingsTabPrecommit({ repoId, isMobile = false }: SettingsTabPr
             Running configured pre-commit checks. This may take a while…
           </p>
           {precommitStream.state.tail.length > 0 && (
-            <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-2 text-[11px] text-slate-200">
+            <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-app-background p-2 text-[11px] text-slate-200">
               {precommitStream.state.tail.join("\n")}
             </pre>
           )}
@@ -229,13 +227,13 @@ export function SettingsTabPrecommit({ repoId, isMobile = false }: SettingsTabPr
       <HookStatusBadge hook={draft.hook} enabled={draft.enabled} />
 
       {lastResult && (
-        <div className="rounded-md border border-slate-800 bg-slate-900/70 p-3 text-xs text-slate-300">
+        <div className="rounded-md border border-slate-800 bg-app-surface/70 p-3 text-xs text-slate-300">
           <div className="flex items-center justify-between gap-3">
             <span className="font-medium text-slate-100">{lastResult.summary}</span>
             <span>{lastResult.status}</span>
           </div>
           {(lastResult.stdout || lastResult.stderr) && (
-            <pre className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-2 text-[11px] text-slate-300">
+            <pre className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-app-background p-2 text-[11px] text-slate-300">
               {[lastResult.stdout, lastResult.stderr].filter(Boolean).join("\n")}
             </pre>
           )}
@@ -253,7 +251,7 @@ interface HookStatusBadgeProps {
 function HookStatusBadge({ hook, enabled }: HookStatusBadgeProps) {
   if (!enabled) {
     return (
-      <div className="rounded-md border border-slate-800 bg-slate-900/40 px-3 py-2 text-xs text-slate-400">
+      <div className="rounded-md border border-slate-800 bg-app-surface/40 px-3 py-2 text-xs text-app-muted-foreground">
         Precommit disabled — no hook installed; commits via raw <code>git</code> will skip checks.
       </div>
     );
@@ -276,7 +274,7 @@ function HookStatusBadge({ hook, enabled }: HookStatusBadgeProps) {
           <summary className="cursor-pointer opacity-90">
             Existing hook ({hook.existing_kind ?? "user"})
           </summary>
-          <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-slate-950/70 p-2 text-[11px]">
+          <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-app-background/70 p-2 text-[11px]">
             {hook.existing_hook_preview}
           </pre>
         </details>

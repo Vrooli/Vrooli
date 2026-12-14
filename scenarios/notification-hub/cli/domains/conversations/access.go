@@ -18,7 +18,9 @@ import (
 // its conversation (the run and the runs recovered from it, spawned by it or
 // re-attached to the same harness session), to a run of the same owner that
 // names the ask's exact subject key, or to the service that raised it as an
-// event. A shell that presents none of those is refused, and a run that asks
+// event. A credential-free direct loopback shell uses the configured agent
+// permission policy. A remote shell that presents none of those is refused,
+// and a run that asks
 // about an ask outside its reach is told it was not found (the Hub answers both
 // the same way on purpose). The CLI sends
 // the shell's own credential already: the agent identity token when there is
@@ -35,8 +37,11 @@ func readError(action string, err error) error {
 	}
 	switch connectErr.Code() {
 	case connect.CodeUnauthenticated:
-		return fmt.Errorf("%s: the Hub shows asks only to the owner, to an agent run (for its own conversation), or to the service that raised them, and this shell presented no verified identity. "+
-			"Run the command inside the agent run that sent the ask, or give it the owner's credential (set NOTIFICATION_HUB_API_TOKEN, or run it on this machine in personal_local mode)", action)
+		if strings.TrimSpace(os.Getenv(cliutil.EnvIdentityToken)) != "" {
+			return fmt.Errorf("%s: the Hub rejected the supplied agent identity. Check the run/session binding; a credential-free CLI call to the local API uses the configured agent decision-read permission, but a supplied invalid identity is never downgraded", action)
+		}
+		return fmt.Errorf("%s: the Hub requires an owner, agent-run, or service identity for remote ask reads. A credential-free CLI call to the local API uses the configured agent decision-read permission. "+
+			"Run the command on the Hub machine with the active agent permission enabled, inside the agent run that sent the ask, or with the owner's credential", action)
 	case connect.CodeNotFound:
 		if strings.TrimSpace(os.Getenv(cliutil.EnvIdentityToken)) != "" {
 			return fmt.Errorf("%s: not found. An agent run reads the asks of its own conversation (this run, and the runs it was recovered from, spawned by or re-attached to). "+

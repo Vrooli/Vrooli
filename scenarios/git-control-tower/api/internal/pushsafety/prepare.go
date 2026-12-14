@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	preparationflow "git-control-tower/internal/pushsafety/flow"
 )
 
 type Mapping struct {
@@ -117,13 +119,20 @@ func Prepare(ctx context.Context, c Commands, store ArtifactStore, source string
 		}
 		return *existing, nil
 	}
-	a = Artifact{State: "preparing", Source: source, Remote: r.Remote, Branch: r.Branch, Fingerprint: r.Fingerprint, Head: r.Head, Base: r.Base, Message: "Preparation writes only isolated artifacts. Live working files and the index are not backed up."}
+	a = Artifact{State: string(preparationflow.Preparing), Source: source, Remote: r.Remote, Branch: r.Branch, Fingerprint: r.Fingerprint, Head: r.Head, Base: r.Base, Message: "Preparation writes only isolated artifacts. Live working files and the index are not backed up."}
 	if e = store.Save(dir, a); e != nil {
 		return a, e
 	}
 	defer func() {
 		if err != nil {
-			a.State = "failed"
+			failed, transitionErr := preparationflow.TransitionPushRecoveryPreparationLifecycle(
+				preparationflow.State(a.State), preparationflow.Failure,
+			)
+			if transitionErr != nil {
+				err = fmt.Errorf("%w; invalid failed preparation transition from %q: %v", err, a.State, transitionErr)
+				return
+			}
+			a.State = string(failed)
 			a.Message = "Preparation did not complete. Original repository unchanged. Inspect retained artifacts before retrying."
 			if saveErr := store.Save(dir, a); saveErr != nil {
 				err = fmt.Errorf("%w; could not persist failure: %v", err, saveErr)
@@ -288,11 +297,19 @@ func Prepare(ctx context.Context, c Commands, store ArtifactStore, source string
 			return a, errors.New("bundle changed during restore verification")
 		}
 	}
-	a.State = "prepared"
-	a.Message = "Replacement commits verified; active branch unchanged. Backup covers committed history only. Before applying, pause shared-checkout writers, capture working files and index, and recheck the live remote. Add an exact ignore rule and verify packaging. No push was performed."
-	if e = store.Save(dir, a); e != nil {
+	prepared, e := preparationflow.TransitionPushRecoveryPreparationLifecycle(
+		preparationflow.State(a.State), preparationflow.Succeeded,
+	)
+	if e != nil {
 		return a, e
 	}
+	completed := a
+	completed.State = string(prepared)
+	completed.Message = "Replacement commits verified; active branch unchanged. Backup covers committed history only. Before applying, pause shared-checkout writers, capture working files and index, and recheck the live remote. Add an exact ignore rule and verify packaging. No push was performed."
+	if e = store.Save(dir, completed); e != nil {
+		return a, e
+	}
+	a = completed
 	return a, nil
 }
 

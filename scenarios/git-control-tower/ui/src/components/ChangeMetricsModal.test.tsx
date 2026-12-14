@@ -4,11 +4,9 @@ import { ChangeMetricsModal } from "./ChangeMetricsModal";
 import { renderWithProviders } from "../test-utils/renderWithProviders";
 import type { DiffStats, RepoFileStats } from "../lib/api";
 
-// Mock useIsMobile to test both modes
+// Mock the shared media query to test both modes
 let mockIsMobile = false;
-vi.mock("../hooks", () => ({
-  useIsMobile: () => mockIsMobile,
-}));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => mockIsMobile, useBreakpoint: () => true }));
 
 const fileStats: DiffStats = {
   additions: 42,
@@ -159,9 +157,7 @@ describe("ChangeMetricsModal", () => {
         stats={fileStats}
       />,
     );
-    // Click the backdrop (outermost div with role=dialog)
-    const dialog = screen.getByRole("dialog");
-    fireEvent.click(dialog);
+    fireEvent.click(screen.getByTestId("overlays.full-page-drawer.backdrop"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

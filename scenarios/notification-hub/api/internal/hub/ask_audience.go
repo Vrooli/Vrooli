@@ -14,17 +14,20 @@ import (
 // Three kinds of reader exist:
 //
 //   - the owner (the recipient): every ask addressed to them;
-//   - a verified agent run: the asks of its conversation, which are the asks it
-//     sent and the asks of the runs that came before or after it in the same
-//     line of work (a recovered run, a child run, a re-attached session); and
-//     any ask whose subject key it names exactly, when it is a run of the same
-//     owner (see HoldsKey);
+//   - a verified agent run or permission-authorized local CLI agent: the
+//     configured owner's inbox, subject to the decision-read policy; a run
+//     carries its identity for attribution, while a local CLI caller does not;
+//     neither audience confers owner-only projections or writes;
 //   - a verified service: the event-sourced asks whose Source is its own name,
 //     because an event-sourced ask has no verified sender but the scenario that
 //     raised it is the only one that may read it back.
 type AskAudience struct {
 	// Owner sees every ask of the recipient.
 	Owner bool
+	// All is an agent-policy reader's inbox-wide read scope, for a verified run
+	// or credential-free direct loopback CLI call. It is deliberately separate
+	// from Owner: it does not grant owner-only projections or writes.
+	All bool
 	// CreatedBy sees the asks recorded as sent by this identity.
 	CreatedBy string
 	// Conversation sees the asks sent from this verified conversation. A run
@@ -47,7 +50,7 @@ func OwnerAudience() AskAudience { return AskAudience{Owner: true} }
 // Sees reports whether the audience may read ask by its id or in a list.
 func (a AskAudience) Sees(ask AskRecord) bool {
 	switch {
-	case a.Owner:
+	case a.Owner, a.All:
 		return true
 	case a.CreatedBy != "" && ask.CreatedBy == a.CreatedBy:
 		return true
@@ -76,7 +79,7 @@ func (a AskAudience) SeesByKey(ask AskRecord) bool {
 
 // empty reports an audience that can see nothing at all in a list.
 func (a AskAudience) empty() bool {
-	return !a.Owner && a.CreatedBy == "" && a.Conversation == "" && a.Source == "" && a.DirectSubjectSource == ""
+	return !a.Owner && !a.All && a.CreatedBy == "" && a.Conversation == "" && a.Source == "" && a.DirectSubjectSource == ""
 }
 
 // scopeKey names the audience inside a list cursor, so a cursor made for one
@@ -85,6 +88,9 @@ func (a AskAudience) empty() bool {
 func (a AskAudience) scopeKey() string {
 	if a.Owner {
 		return "owner"
+	}
+	if a.All {
+		return "agent-inbox"
 	}
 	return strings.Join([]string{"created:" + a.CreatedBy, "conversation:" + a.Conversation, "source:" + a.Source, "direct-subject-source:" + a.DirectSubjectSource}, "|")
 }

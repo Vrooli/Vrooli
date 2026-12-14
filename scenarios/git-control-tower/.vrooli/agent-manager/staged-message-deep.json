@@ -2,7 +2,7 @@
   "schemaVersion": "agent-workflow/v1",
   "owner": "git-control-tower",
   "key": "git-control-tower/staged-message-deep",
-  "version": "1.2.4",
+  "version": "1.2.6",
   "description": "Draft from an initial immutable staged collection or investigate a successful partial draft using bounded metadata inventory and agent-selected representative patches; preserve detailed inspection accounting separately.",
   "inputSchema": {
     "type": "object",

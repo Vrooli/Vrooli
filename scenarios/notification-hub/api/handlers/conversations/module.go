@@ -20,6 +20,7 @@ import (
 	"github.com/vrooli/api-core/filekind"
 	apilifecycle "github.com/vrooli/api-core/lifecycle"
 	"github.com/vrooli/api-core/operatordecision"
+	"github.com/vrooli/api-core/provenance"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations"
 	connectv1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations/conversations_v1connect"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/shared"
@@ -29,6 +30,7 @@ import (
 	identity "notification-hub/internal/identity"
 	"notification-hub/internal/linkedartifact"
 	"notification-hub/internal/module"
+	"notification-hub/internal/permissionpolicy"
 )
 
 // ErrorReasonHeader is the Connect error metadata key that names why a
@@ -54,7 +56,10 @@ const ReasonContextNotAccepted = "context_not_accepted"
 const ReasonAskRefused = "ask_refused"
 
 type handler struct {
-	service                  *hub.Service
+	service     *hub.Service
+	permissions interface {
+		IsAllowed(context.Context, string, string, string) (bool, error)
+	}
 	verifier                 identity.Verifier
 	stepUp                   rootPasswordAuthenticator
 	beforeRootReadDisclosure func() // test seam, immediately before final association check
@@ -98,6 +103,18 @@ func ModuleWithStepUp(service *hub.Service, verifier identity.Verifier, services
 	return h.module()
 }
 
+// ModuleWithPolicy is ModuleWithStepUp plus the configurable owner permission
+// catalog. A nil policy keeps the legacy isolated-test seam permissive; the
+// production composition root always supplies the persistent policy store.
+func ModuleWithPolicy(service *hub.Service, verifier identity.Verifier, services identity.ServiceVerifiers, artifacts *linkedartifact.Resolver, forwarder identity.Forwarder, policy interface {
+	IsAllowed(context.Context, string, string, string) (bool, error)
+}) module.Module {
+	h := newHandler(service, verifier, services, artifacts)
+	h.stepUp = forwarder
+	h.permissions = policy
+	return h.module()
+}
+
 func (h *handler) module() module.Module {
 	return module.Module{Name: "conversations", Mount: func(r *mux.Router) {
 		path, general, upload := h.connectHandlers()
@@ -131,12 +148,27 @@ type linkedArtifactMetadata struct {
 }
 
 func (h *handler) authorizeLinkedArtifact(w http.ResponseWriter, r *http.Request) bool {
-	owner, err := identity.Subject(r.Context(), r.Header, h.verifier)
-	if err != nil || owner == "" {
-		http.Error(w, "verified owner identity is required", http.StatusUnauthorized)
+	audience, ok := h.readAudienceHTTP(w, r)
+	if !ok {
 		return false
 	}
-	if _, err := h.service.GetAskFor(r.Context(), mux.Vars(r)["ask_id"], owner, hub.OwnerAudience()); err != nil {
+	recipient := h.service.ResolveRecipient(r.Context())
+	if audience.Owner {
+		owner, err := identity.Subject(r.Context(), r.Header, h.verifier)
+		if err != nil || owner == "" {
+			http.Error(w, "verified owner identity is required", http.StatusUnauthorized)
+			return false
+		}
+		recipient = owner
+	} else if !audience.All {
+		notFound(w)
+		return false
+	}
+	if recipient == "" {
+		notFound(w)
+		return false
+	}
+	if _, err := h.service.GetAskFor(r.Context(), mux.Vars(r)["ask_id"], recipient, audience); err != nil {
 		notFound(w)
 		return false
 	}
@@ -155,7 +187,7 @@ func (h *handler) linkedArtifactMetadata(w http.ResponseWriter, r *http.Request)
 	defer file.Close()
 	name := filepath.Base(info.Name())
 	result := filekind.Classify(name, nil)
-	contentURL := linkedArtifactContentPath + "?path=" + url.QueryEscape(r.URL.Query().Get("path"))
+	contentURL := strings.Replace(linkedArtifactContentPath, "{ask_id}", url.PathEscape(mux.Vars(r)["ask_id"]), 1) + "?path=" + url.QueryEscape(r.URL.Query().Get("path"))
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "private, no-store")
 	_ = json.NewEncoder(w).Encode(linkedArtifactMetadata{Name: name, Kind: string(result.Kind), MIMEType: result.MIME, SizeBytes: info.Size(), ContentURL: contentURL})
@@ -214,20 +246,54 @@ func (h *handler) directProducer(ctx context.Context, headers http.Header) (iden
 	return identity.ResolveDirectProducer(ctx, headers, h.verifier, h.services, h.service.ResolveRecipient(ctx))
 }
 
-// reader resolves which asks the caller may read. A caller with no verified
-// identity is refused: asks hold what the operator and a requester said to each
-// other, and loopback reachability proves nothing about who is asking.
+// reader resolves which asks the caller may read. Verified callers receive
+// their scoped audience; credential-free loopback callers are evaluated under
+// the configured agent permission policy. Loopback reachability alone grants
+// no access.
 func (h *handler) reader(ctx context.Context, headers http.Header) (hub.AskAudience, error) {
-	audience, err := identity.ReaderFor(ctx, headers, h.verifier, h.services)
+	return h.readerFromPeer(ctx, headers, "")
+}
+
+func (h *handler) readerFromPeer(ctx context.Context, headers http.Header, peerAddr string) (hub.AskAudience, error) {
+	// Without a policy store there is no configured local-agent grant. Preserve
+	// the ordinary verified-reader requirement for unconfigured/test modules.
+	if h.permissions == nil {
+		peerAddr = ""
+	}
+	audience, err := identity.ReaderForPeer(ctx, headers, h.verifier, h.services, peerAddr)
 	if err == nil && audience.Owner {
-		subject, subjectErr := identity.Subject(ctx, headers, h.verifier)
+		subject, subjectErr := identity.ReadSubject(ctx, headers, h.verifier)
 		recipient := h.service.ResolveRecipient(ctx)
-		if subjectErr != nil || subject == "" || (recipient != "" && subject != recipient) {
+		if subjectErr != nil || subject == "" {
 			err = errors.New("owner does not match recipient")
+		} else if recipient != "" && subject != recipient {
+			return hub.AskAudience{}, connect.NewError(connect.CodeNotFound, errors.New("ask not found"))
 		}
 	}
 	if err != nil {
-		return hub.AskAudience{}, connect.NewError(connect.CodeUnauthenticated, errors.New("a verified owner, agent run or service identity is required to read asks"))
+		return hub.AskAudience{}, connect.NewError(connect.CodeUnauthenticated, errors.New("a verified owner, agent run or service identity, or a direct loopback request, is required to read asks"))
+	}
+	if h.permissions != nil {
+		actor := ""
+		switch {
+		case audience.Owner:
+			actor = permissionpolicy.OwnerActor
+		case strings.HasPrefix(audience.CreatedBy, "run:"):
+			actor = permissionpolicy.AgentActor
+		case audience.All:
+			// A credential-free loopback CLI call is a local agent. The same
+			// permission grants govern it and verified runs; loopback is only the
+			// caller class, not permission to skip the policy.
+			actor = permissionpolicy.AgentActor
+		}
+		if actor != "" {
+			if err := h.requirePermission(ctx, actor, "decisions", "read"); err != nil {
+				return hub.AskAudience{}, err
+			}
+			if actor == permissionpolicy.AgentActor {
+				audience.All = true
+			}
+		}
 	}
 	return audience, nil
 }
@@ -283,7 +349,32 @@ func notificationState(state string) shared.NotificationState {
 
 func (h *handler) Answer(ctx context.Context, req *connect.Request[v1.AnswerRequest]) (*connect.Response[v1.AnswerResponse], error) {
 	actor, err := h.owner(ctx, req.Header())
+	permissionActor := permissionpolicy.OwnerActor
+	answeredBy := identity.AnsweredBy(ctx)
+	answerIdentityKind, answerIdentitySource := identity.AnswerIdentity(ctx)
 	if err != nil {
+		audience, readErr := h.readerFromPeer(ctx, req.Header(), req.Peer().Addr)
+		if readErr != nil || audience.Owner || !audience.All {
+			return nil, err
+		}
+		actor = h.service.ResolveRecipient(ctx)
+		if actor == "" {
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("Notification Hub recipient is not configured"))
+		}
+		permissionActor = permissionpolicy.AgentActor
+		if strings.HasPrefix(audience.CreatedBy, "run:") {
+			agent := provenance.FromContext(ctx)
+			answeredBy = "run:" + strings.TrimSpace(agent.RunID)
+			answerIdentityKind, answerIdentitySource = hub.AnswerIdentityKindAgent, "agent_manager"
+		} else {
+			answeredBy = "local-agent"
+			// Local permission access is intentionally not recorded as a verified
+			// run or human. The actor label remains useful; identity attestation
+			// stays unknown.
+			answerIdentityKind, answerIdentitySource = hub.AnswerIdentityKindUnknown, ""
+		}
+	}
+	if err := h.requirePermission(ctx, permissionActor, "decisions", "answer"); err != nil {
 		return nil, err
 	}
 	var expectedRevision *int
@@ -294,17 +385,25 @@ func (h *handler) Answer(ctx context.Context, req *connect.Request[v1.AnswerRequ
 		}
 		expectedRevision = &revision
 	}
+	// Replacing a completed answer is explicit and bound to the exact answer
+	// the recipient read. The ordinary first-answer path remains unchanged.
+	expectedAnsweredAt := strings.TrimSpace(req.Header().Get("Hub-Answer-Replacement"))
+	if expectedAnsweredAt != "" {
+		if _, err := time.Parse(time.RFC3339Nano, expectedAnsweredAt); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("Hub-Answer-Replacement must be the answered_at timestamp returned by GetAsk"))
+		}
+	}
 	// Attribute the answer to the ACTUAL verified human (the Cloudflare Access
 	// subject/email) while keeping the recipient-only authorization check keyed on
 	// the recipient subject (actor). AnsweredBy is "" on the bearer/cookie path,
 	// where AnswerAsk falls back to actor — preserving prior behavior.
-	answerIdentityKind, answerIdentitySource := identity.AnswerIdentity(ctx)
 	ask, err := h.service.AnswerAsk(ctx, hub.AnswerInput{
 		AskID:                    req.Msg.GetAskId(),
 		Answer:                   req.Msg.GetAnswer(),
 		Actor:                    actor,
 		ExpectedRevision:         expectedRevision,
-		AnsweredBy:               identity.AnsweredBy(ctx),
+		ExpectedAnsweredAt:       expectedAnsweredAt,
+		AnsweredBy:               answeredBy,
 		AnsweredByIdentityKind:   answerIdentityKind,
 		AnsweredByIdentitySource: answerIdentitySource,
 		Note:                     req.Msg.GetNote(),
@@ -325,6 +424,9 @@ func (h *handler) MarkRead(ctx context.Context, req *connect.Request[v1.MarkRead
 	if err != nil {
 		return nil, err
 	}
+	if err := h.requirePermission(ctx, permissionpolicy.OwnerActor, "decisions", "mark_read"); err != nil {
+		return nil, err
+	}
 	ask, err := h.service.MarkReadStatus(ctx, req.Msg.GetAskId(), actor)
 	if err != nil {
 		return nil, connectError(err)
@@ -337,11 +439,36 @@ func (h *handler) Dismiss(ctx context.Context, req *connect.Request[v1.DismissRe
 	if err != nil {
 		return nil, err
 	}
+	if err := h.requirePermission(ctx, permissionpolicy.OwnerActor, "decisions", "dismiss"); err != nil {
+		return nil, err
+	}
 	ask, err := h.service.DismissAsk(ctx, req.Msg.GetAskId(), actor, req.Msg.GetNote())
 	if err != nil {
 		return nil, connectError(err)
 	}
 	return connect.NewResponse(&v1.DismissResponse{AskId: ask.ID, State: ask.State}), nil
+}
+
+func (h *handler) requirePermission(ctx context.Context, actor, resource, action string) error {
+	if h.permissions == nil {
+		return nil
+	}
+	allowed, err := h.permissions.IsAllowed(ctx, actor, resource, action)
+	if err != nil {
+		unavailable := connect.NewError(connect.CodeUnavailable, errors.New("Notification Hub permission policy is unavailable; no decision change was applied"))
+		unavailable.Meta().Set("Hub-Permission-Error-Reason", "policy_unavailable")
+		unavailable.Meta().Set("Hub-Permission-Resource", resource)
+		unavailable.Meta().Set("Hub-Permission-Action", action)
+		return unavailable
+	}
+	if !allowed {
+		denied := connect.NewError(connect.CodePermissionDenied, errors.New("this Notification Hub action is disabled by the active permission policy"))
+		denied.Meta().Set("Hub-Permission-Error-Reason", "permission_disabled")
+		denied.Meta().Set("Hub-Permission-Resource", resource)
+		denied.Meta().Set("Hub-Permission-Action", action)
+		return denied
+	}
+	return nil
 }
 
 func (h *handler) Withdraw(ctx context.Context, req *connect.Request[v1.WithdrawRequest]) (*connect.Response[v1.WithdrawResponse], error) {
@@ -434,6 +561,9 @@ func (h *handler) attestPortfolioContinuity(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *handler) readDecisionFamily(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.readAudienceHTTP(w, r); !ok {
+		return
+	}
 	members, err := h.service.ReadDecisionFamily(r.Context(), r.URL.Query().Get("family"))
 	switch {
 	case errors.Is(err, hub.ErrInvalidArgument):
@@ -450,6 +580,9 @@ func (h *handler) readDecisionFamily(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) queueReadiness(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.readAudienceHTTP(w, r); !ok {
+		return
+	}
 	counts, err := h.service.ReadQueueReadiness(r.Context())
 	if errors.Is(err, hub.ErrNotFound) {
 		http.Error(w, "no decision inbox is configured", http.StatusNotFound)
@@ -465,6 +598,9 @@ func (h *handler) queueReadiness(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) resolvePresentationReference(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.readAudienceHTTP(w, r); !ok {
+		return
+	}
 	id, revision, err := h.service.ResolveOpenAskPresentation(r.Context(), r.URL.Query().Get("subject_key"))
 	switch {
 	case errors.Is(err, hub.ErrNotFound):
@@ -486,6 +622,9 @@ func (h *handler) resolvePresentationReference(w http.ResponseWriter, r *http.Re
 }
 
 func (h *handler) readAskPresentationRevision(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.readAudienceHTTP(w, r); !ok {
+		return
+	}
 	revision, err := h.service.OpenAskPresentationRevision(r.Context(), mux.Vars(r)["ask_id"])
 	if errors.Is(err, hub.ErrNotFound) {
 		http.Error(w, "open direct decision not found", http.StatusNotFound)
@@ -646,7 +785,7 @@ const maxKeyedWaitHops = 10
 // closes it and opens a successor), the wait continues on the successor, and
 // returns when the key's ask is answered or otherwise ends.
 func (h *handler) Wait(ctx context.Context, req *connect.Request[v1.WaitRequest]) (*connect.Response[v1.WaitResponse], error) {
-	audience, err := h.reader(ctx, req.Header())
+	audience, err := h.readerFromPeer(ctx, req.Header(), req.Peer().Addr)
 	if err != nil {
 		return nil, err
 	}
@@ -683,7 +822,7 @@ func (h *handler) Wait(ctx context.Context, req *connect.Request[v1.WaitRequest]
 }
 
 func (h *handler) GetAsk(ctx context.Context, req *connect.Request[v1.GetAskRequest]) (*connect.Response[v1.GetAskResponse], error) {
-	audience, err := h.reader(ctx, req.Header())
+	audience, err := h.readerFromPeer(ctx, req.Header(), req.Peer().Addr)
 	if err != nil {
 		return nil, err
 	}
@@ -727,7 +866,7 @@ func (h *handler) GetAsk(ctx context.Context, req *connect.Request[v1.GetAskRequ
 }
 
 func (h *handler) ListAsks(ctx context.Context, req *connect.Request[v1.ListAsksRequest]) (*connect.Response[v1.ListAsksResponse], error) {
-	audience, err := h.reader(ctx, req.Header())
+	audience, err := h.readerFromPeer(ctx, req.Header(), req.Peer().Addr)
 	if err != nil {
 		return nil, err
 	}
@@ -755,7 +894,7 @@ func (h *handler) ListAsks(ctx context.Context, req *connect.Request[v1.ListAsks
 }
 
 func (h *handler) ListPendingDecisionReferences(ctx context.Context, req *connect.Request[v1.ListPendingDecisionReferencesRequest]) (*connect.Response[v1.ListPendingDecisionReferencesResponse], error) {
-	owner, err := h.pendingDecisionOwner(ctx, req.Header())
+	owner, err := h.pendingDecisionOwner(ctx, req.Header(), req.Peer().Addr)
 	if err != nil {
 		return nil, err
 	}
@@ -774,7 +913,7 @@ func (h *handler) ListPendingDecisionReferences(ctx context.Context, req *connec
 }
 
 func (h *handler) ReadPendingDecisionReference(ctx context.Context, req *connect.Request[v1.ReadPendingDecisionReferenceRequest]) (*connect.Response[v1.ReadPendingDecisionReferenceResponse], error) {
-	owner, err := h.pendingDecisionOwner(ctx, req.Header())
+	owner, err := h.pendingDecisionOwner(ctx, req.Header(), req.Peer().Addr)
 	if err != nil {
 		return nil, err
 	}
@@ -785,16 +924,24 @@ func (h *handler) ReadPendingDecisionReference(ctx context.Context, req *connect
 	return connect.NewResponse(&v1.ReadPendingDecisionReferenceResponse{Decision: pendingDecisionReferenceToProto(value)}), nil
 }
 
-func (h *handler) pendingDecisionOwner(ctx context.Context, headers http.Header) (string, error) {
-	owner, err := h.owner(ctx, headers)
+func (h *handler) pendingDecisionOwner(ctx context.Context, headers http.Header, peerAddr string) (string, error) {
+	audience, err := h.readerFromPeer(ctx, headers, peerAddr)
 	if err != nil {
 		return "", err
 	}
 	recipient := h.service.ResolveRecipient(ctx)
-	if recipient == "" || owner != recipient {
-		return "", connect.NewError(connect.CodeUnauthenticated, errors.New("verified decision owner required"))
+	if recipient == "" {
+		return "", connect.NewError(connect.CodeUnavailable, errors.New("Notification Hub recipient is not configured"))
 	}
-	return owner, nil
+	if audience.Owner {
+		owner, ownerErr := identity.Subject(ctx, headers, h.verifier)
+		if ownerErr != nil || owner != recipient {
+			return "", connect.NewError(connect.CodeUnauthenticated, errors.New("verified decision owner required"))
+		}
+	} else if !audience.All {
+		return "", connect.NewError(connect.CodePermissionDenied, errors.New("decision reference reads are limited to the configured owner and authorized agents"))
+	}
+	return recipient, nil
 }
 
 func pendingDecisionReferenceToProto(value hub.PendingDecisionReference) *v1.PendingDecisionReference {
@@ -1029,7 +1176,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "conversations_list_native_consents", Path: connectv1.ConversationsServiceListNativeConsentsProcedure, Method: http.MethodPost, Summary: "Read source-owned native consent without approving or creating an ask", Category: "conversations"},
 	{ID: "conversations_ask", Path: connectv1.ConversationsServiceAskProcedure, Method: http.MethodPost, Summary: "Ask a question and persist its deadline", Category: "conversations"},
 	{ID: "conversations_check_ask", Path: connectv1.ConversationsServiceCheckAskProcedure, Method: http.MethodPost, Summary: "Run the packet check and preview the notification for an ask without storing it", Category: "conversations"},
-	{ID: "conversations_answer", Path: connectv1.ConversationsServiceAnswerProcedure, Method: http.MethodPost, Summary: "Record an allowed answer", Category: "conversations"},
+	{ID: "conversations_answer", Path: connectv1.ConversationsServiceAnswerProcedure, Method: http.MethodPost, Summary: "Record an allowed answer or replace the recipient's current answer", Category: "conversations"},
 	{ID: "conversations_answer_root_with_password", Path: connectv1.ConversationsServiceAnswerRootWithPasswordProcedure, Method: http.MethodPost, Summary: "Authenticate and answer one root decision", Category: "conversations"},
 	{ID: "conversations_mark_read", Path: connectv1.ConversationsServiceMarkReadProcedure, Method: http.MethodPost, Summary: "Mark a status update as read without sending steering", Category: "conversations"},
 	{ID: "conversations_dismiss", Path: connectv1.ConversationsServiceDismissProcedure, Method: http.MethodPost, Summary: "Dismiss an ask without answering", Category: "conversations"},

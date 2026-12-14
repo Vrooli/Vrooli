@@ -32,7 +32,7 @@ describe("GCT-MOBILE embedded shell regression contract", () => {
   it("GCT-MOBILE-005: anchors file actions below the bounded diff scroller", () => {
     expect(diffViewer).toContain('<CardContent className="flex min-h-0 flex-1 flex-col p-0 overflow-hidden relative">');
     expect(diffViewer).toContain('<ScrollArea className="w-full flex-1 min-h-0"');
-    expect(diffViewer).toContain('className="sticky bottom-0 z-20 flex-none p-3 bg-slate-900/95 backdrop-blur-sm border-t border-slate-800" data-testid="diff-mobile-actions"');
+    expect(diffViewer).toContain('className="sticky bottom-0 z-20 flex-none p-3 bg-app-surface/95 backdrop-blur-sm border-t border-slate-800" data-testid="diff-mobile-actions"');
     expect(diffViewer.indexOf("</ScrollArea>")).toBeLessThan(diffViewer.indexOf('data-testid="diff-mobile-actions"'));
     expect(diffViewer).not.toContain("Mobile spacer to account for fixed action bar");
   });

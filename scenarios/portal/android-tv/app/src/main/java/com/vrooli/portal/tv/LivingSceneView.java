@@ -13,6 +13,8 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.SystemClock;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.View;
 
 import java.time.LocalDate;
@@ -25,14 +27,14 @@ import java.util.Random;
  * change; clouds, precipitation, water motion and wildlife are cheap dynamic
  * layers. No image decoding or network work happens on the launch path.
  */
-final class LivingSceneView extends View {
+final class LivingSceneView extends SurfaceView implements SurfaceHolder.Callback {
     private static final float W = 1920f;
     private static final float H = 1080f;
     private static final float HORIZON = H * 0.62f;
     private static final float LAKE_TOP = H * 0.79f;
     private static final float MAIN_BASE = H * 0.82f;
     private static final float MAIN_AMP = H * 0.52f;
-    private static final int FRAME_MS = 40;
+    private static final int FRAME_MS = 33;
 
     private static final int[] FOREST_SPRING = {0xff3f6b4a, 0xff5a8659, 0xff7fa36a};
     private static final int[] FOREST_SUMMER = {0xff2f5c42, 0xff41734e, 0xff5b8a5f};
@@ -53,15 +55,38 @@ final class LivingSceneView extends View {
     private final PorterDuffColorFilter[] tintFilters = new PorterDuffColorFilter[2];
     private final int[] tintColors = new int[2];
 
-    private String season = LivingSceneModel.WINTER;
-    private String condition = LivingSceneModel.CLEAR;
-    private boolean animationRequested;
-    private boolean reducedMotion;
-    private long attachedAt;
+    private volatile String season = LivingSceneModel.WINTER;
+    private volatile String condition = LivingSceneModel.CLEAR;
+    private volatile boolean animationRequested;
+    private volatile boolean reducedMotion;
+    private volatile boolean surfaceReady;
+    private volatile boolean viewVisible = true;
+    private volatile boolean attached;
+    private volatile boolean renderRequested = true;
+    private volatile boolean firstFramePresented;
+    private volatile Runnable firstFrameListener;
+    private final Object renderLock = new Object();
+    private Thread renderThread;
+    private int surfaceWidth;
+    private int surfaceHeight;
+    private long perfWindowStart;
+    private int perfWindowFrames;
+    private long perfLockMs;
+    private long perfStaticMs;
+    private long perfDynamicMs;
+    private long perfPostMs;
+    private boolean daylightMismatchLogged;
+    private boolean surfaceFailureLogged;
+    private volatile long cachedMinute = Long.MIN_VALUE;
+    private long staticMinute = Long.MIN_VALUE;
+    private int staticWidth = -1, staticHeight = -1;
+    private String staticSeason, staticCondition;
+    private float sceneHour;
+    private String paletteSeason, paletteCondition;
+    private final LivingSceneModel.Palette palette = new LivingSceneModel.Palette();
 
     private Bitmap staticLayer;
     private Canvas staticCanvas;
-    private String staticKey;
     private float viewScale = 1f;
     private float viewDx, viewDy;
 
@@ -84,18 +109,13 @@ final class LivingSceneView extends View {
     private float celestialY = HORIZON;
     private boolean celestialWarm;
 
-    private final Runnable frame = new Runnable() {
-        @Override public void run() {
-            if (!animating() || !isShown()) return;
-            invalidate();
-            postDelayed(this, FRAME_MS);
-        }
-    };
-
     LivingSceneView(Context context) {
         super(context);
-        setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        setWillNotDraw(false);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        setFocusable(false);
+        setClickable(false);
+        setZOrderOnTop(false);
+        getHolder().addCallback(this);
         buildGeometry();
     }
 
@@ -105,22 +125,166 @@ final class LivingSceneView extends View {
         if (s.equals(season) && c.equals(condition)) return;
         season = s;
         condition = c;
-        staticKey = null;
-        invalidate();
+        requestRender();
+    }
+
+    /** Request a clock-driven redraw even when animation frames are paused. */
+    void refreshTimeOfDay() {
+        cachedMinute = Long.MIN_VALUE;
+        requestRender();
+    }
+
+    boolean hasPresentedFrame() { return firstFramePresented; }
+
+    void setOnFirstFrameListener(Runnable listener) {
+        firstFrameListener = listener;
+        if (firstFramePresented && listener != null) post(listener);
     }
 
     void setAnimationEnabled(boolean enabled) {
         animationRequested = enabled;
         reducedMotion = animationsDisabled();
-        removeCallbacks(frame);
-        if (animating() && isShown() && isAttachedToWindow()) {
-            attachedAt = SystemClock.uptimeMillis();
-            post(frame);
-        }
-        invalidate();
+        requestRender();
     }
 
     private boolean animating() { return animationRequested && !reducedMotion; }
+
+    private boolean renderable() { return surfaceReady && viewVisible && attached; }
+
+    private void requestRender() {
+        renderRequested = true;
+        synchronized (renderLock) { renderLock.notifyAll(); }
+    }
+
+    private void startRenderer() {
+        synchronized (renderLock) {
+            if (renderThread != null && renderThread.isAlive()) {
+                renderRequested = true;
+                renderLock.notifyAll();
+                return;
+            }
+            renderRequested = true;
+            renderThread = new Thread(this::renderLoop, "PortalLivingScene");
+            renderThread.setPriority(Thread.NORM_PRIORITY - 1);
+            renderThread.start();
+        }
+    }
+
+    private void stopRenderer() {
+        Thread thread;
+        synchronized (renderLock) {
+            thread = renderThread;
+            renderThread = null;
+            renderRequested = true;
+            renderLock.notifyAll();
+        }
+        if (thread != null && thread != Thread.currentThread()) {
+            try { thread.join(1000L); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        }
+    }
+
+    private void renderLoop() {
+        // Java's low Thread.NORM_PRIORITY mapping becomes a background Linux
+        // nice value on Android TV, starving a small renderer behind launcher
+        // UI work. Render above background priority so its 30 Hz pacing is
+        // actually schedulable; it only owns this one full-screen layer.
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY);
+        while (true) {
+            synchronized (renderLock) {
+                while (renderThread == Thread.currentThread() && !renderRequested
+                        && !(animating() && renderable())) {
+                    try { renderLock.wait(); }
+                    catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return; }
+                }
+                if (renderThread != Thread.currentThread()) return;
+                renderRequested = false;
+            }
+            if (!renderable()) continue;
+            long frameStart = SystemClock.uptimeMillis();
+            renderSurfaceFrame();
+            if (animating() && renderable()) {
+                long delay = FRAME_MS - (SystemClock.uptimeMillis() - frameStart);
+                if (delay > 0L) {
+                    try { Thread.sleep(delay); }
+                    catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return; }
+                }
+            }
+        }
+    }
+
+    private void renderSurfaceFrame() {
+        if (surfaceWidth <= 0 || surfaceHeight <= 0) return;
+        SurfaceHolder holder = getHolder();
+        Canvas canvas = null;
+        boolean posted = false;
+        boolean rendered = false;
+        long frameStarted = SystemClock.uptimeMillis();
+        long lockFinished = frameStarted;
+        long staticFinished = frameStarted;
+        long dynamicFinished = frameStarted;
+        long postFinished = frameStarted;
+        try {
+            canvas = holder.lockHardwareCanvas();
+            lockFinished = SystemClock.uptimeMillis();
+            if (canvas == null) return;
+            int width = surfaceWidth, height = surfaceHeight;
+            if (width <= 0 || height <= 0) return;
+            updateTransform(width, height);
+            long now = SystemClock.uptimeMillis();
+            updatePalette();
+            ensureStatic(width, height);
+            canvas.drawBitmap(staticLayer, 0f, 0f, null);
+            staticFinished = SystemClock.uptimeMillis();
+            if (animating()) {
+                int save = canvas.save();
+                canvas.translate(viewDx, viewDy);
+                canvas.scale(viewScale, viewScale);
+                drawDynamic(canvas, palette, now);
+                canvas.restoreToCount(save);
+            }
+            rendered = true;
+            dynamicFinished = SystemClock.uptimeMillis();
+        } catch (RuntimeException failure) {
+            if (!surfaceFailureLogged) {
+                surfaceFailureLogged = true;
+                android.util.Log.w("PortalLivingScene", "Surface frame failed", failure);
+            }
+        } finally {
+            if (canvas != null) {
+                try { holder.unlockCanvasAndPost(canvas); posted = true; }
+                catch (RuntimeException failure) {
+                    android.util.Log.w("PortalLivingScene", "Surface post failed", failure);
+                }
+                postFinished = SystemClock.uptimeMillis();
+            }
+        }
+        if (posted && rendered) recordRenderTiming(lockFinished - frameStarted, staticFinished - lockFinished,
+                dynamicFinished - staticFinished, postFinished - dynamicFinished);
+        if (posted && rendered && !firstFramePresented) {
+            firstFramePresented = true;
+            Runnable listener = firstFrameListener;
+            if (listener != null) post(listener);
+        }
+    }
+
+    private void recordRenderTiming(long lockMs, long staticMs, long dynamicMs, long postMs) {
+        long now = SystemClock.uptimeMillis();
+        if (perfWindowStart == 0L) perfWindowStart = now;
+        perfWindowFrames++;
+        perfLockMs += Math.max(0L, lockMs);
+        perfStaticMs += Math.max(0L, staticMs);
+        perfDynamicMs += Math.max(0L, dynamicMs);
+        perfPostMs += Math.max(0L, postMs);
+        if (now - perfWindowStart < 5000L) return;
+        int count = Math.max(1, perfWindowFrames);
+        android.util.Log.i("PortalLivingScenePerf", "frames=" + perfWindowFrames
+                + " avgMs(lock/static/dynamic/post)=" + perfLockMs / count + "/"
+                + perfStaticMs / count + "/" + perfDynamicMs / count + "/" + perfPostMs / count);
+        perfWindowStart = now;
+        perfWindowFrames = 0;
+        perfLockMs = perfStaticMs = perfDynamicMs = perfPostMs = 0L;
+    }
 
     private boolean animationsDisabled() {
         try {
@@ -133,76 +297,87 @@ final class LivingSceneView extends View {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        attachedAt = SystemClock.uptimeMillis();
-        removeCallbacks(frame);
-        if (animating() && isShown()) post(frame);
+        attached = true;
+        if (surfaceReady) startRenderer();
     }
 
     @Override protected void onDetachedFromWindow() {
-        removeCallbacks(frame);
+        attached = false;
+        stopRenderer();
         super.onDetachedFromWindow();
     }
 
     @Override protected void onVisibilityChanged(View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
-        removeCallbacks(frame);
-        if (visibility == VISIBLE && animating() && isAttachedToWindow()) post(frame);
+        viewVisible = visibility == VISIBLE;
+        if (viewVisible && surfaceReady && attached) startRenderer();
+        else requestRender();
     }
 
-    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
-        updateTransform();
-        staticKey = null;
-        staticLayer = null;
-        staticCanvas = null;
-        invalidate();
+    @Override public void surfaceCreated(SurfaceHolder holder) {
+        surfaceReady = true;
+        if (attached && viewVisible) startRenderer();
     }
 
-    private void updateTransform() {
-        int w = getWidth(), h = getHeight();
+    @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        surfaceWidth = width;
+        surfaceHeight = height;
+        requestRender();
+    }
+
+    @Override public void surfaceDestroyed(SurfaceHolder holder) {
+        surfaceReady = false;
+        firstFramePresented = false;
+        stopRenderer();
+        Runnable listener = firstFrameListener;
+        if (listener != null) listener.run();
+    }
+
+    private void updateTransform(int w, int h) {
         if (w <= 0 || h <= 0) return;
         viewScale = Math.max(w / W, h / H);
         viewDx = (w - W * viewScale) * 0.5f;
         viewDy = (h - H * viewScale) * 0.5f;
     }
 
-    @Override protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        int width = getWidth(), height = getHeight();
-        if (width <= 0 || height <= 0) return;
-        if (viewScale <= 0f) updateTransform();
-        long now = SystemClock.uptimeMillis();
-        float hour = LocalTime.now().toSecondOfDay() / 3600f;
-        ensureStatic(hour, width, height);
-        if (staticLayer != null) canvas.drawBitmap(staticLayer, 0f, 0f, null);
-
-        int save = canvas.save();
-        canvas.translate(viewDx, viewDy);
-        canvas.scale(viewScale, viewScale);
-        LivingSceneModel.Palette palette = LivingSceneModel.palette(hour, season, condition);
-        drawDynamic(canvas, palette, now);
-        canvas.restoreToCount(save);
-    }
-
     // ---------------------------------------------------------------- static
 
-    private void ensureStatic(float hour, int width, int height) {
-        int minute = (int) (hour * 60f);
-        String key = season + '|' + condition + '|' + minute + '|' + width + 'x' + height;
-        if (key.equals(staticKey) && staticLayer != null) return;
+    private void updatePalette() {
+        long minute = System.currentTimeMillis() / 60_000L;
+        if (minute == cachedMinute && season.equals(paletteSeason)
+                && condition.equals(paletteCondition)) return;
+        LocalTime time = LocalTime.now();
+        sceneHour = time.toSecondOfDay() / 3600f;
+        LivingSceneModel.palette(sceneHour, season, condition, palette);
+        cachedMinute = minute;
+        paletteSeason = season;
+        paletteCondition = condition;
+    }
+
+    private void ensureStatic(int width, int height) {
+        if (staticLayer != null && staticMinute == cachedMinute && staticWidth == width
+                && staticHeight == height && season.equals(staticSeason)
+                && condition.equals(staticCondition)) return;
         if (staticLayer == null || staticLayer.getWidth() != width || staticLayer.getHeight() != height) {
             if (staticLayer != null) staticLayer.recycle();
             staticLayer = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
             staticCanvas = new Canvas(staticLayer);
         }
         staticCanvas.drawColor(Color.BLACK);
+        resetPaintForStaticLayer();
         int save = staticCanvas.save();
         staticCanvas.translate(viewDx, viewDy);
         staticCanvas.scale(viewScale, viewScale);
-        LivingSceneModel.Palette p = LivingSceneModel.palette(hour, season, condition);
+        LivingSceneModel.Palette p = palette;
+        if (!daylightMismatchLogged && sceneHour >= 8f && sceneHour < 17f && p.light < 0.35f) {
+            daylightMismatchLogged = true;
+            android.util.Log.w("PortalLivingScene", "Low scene light during local daytime: hour=" + sceneHour
+                    + " season=" + season + " condition=" + condition + " light=" + p.light
+                    + " skyTop=#" + Integer.toHexString(p.skyTop & 0x00ffffff));
+        }
         drawSky(staticCanvas, p);
         drawStars(staticCanvas, p);
-        drawCelestial(staticCanvas, p, hour);
+        drawCelestial(staticCanvas, p, sceneHour);
         drawFarRange(staticCanvas, 0, p);
         drawFarRange(staticCanvas, 1, p);
         drawMainRange(staticCanvas, p);
@@ -212,9 +387,26 @@ final class LivingSceneView extends View {
         drawNearForest(staticCanvas, p);
         drawBank(staticCanvas, p);
         drawAtmosphere(staticCanvas, p);
-        drawScrim(staticCanvas);
+        drawScrim(staticCanvas, p);
         staticCanvas.restoreToCount(save);
-        staticKey = key;
+        staticMinute = cachedMinute;
+        staticWidth = width;
+        staticHeight = height;
+        staticSeason = season;
+        staticCondition = condition;
+    }
+
+    private void resetPaintForStaticLayer() {
+        // Dynamic water/weather passes leave translucent alpha and filters on
+        // the shared Paint. A minute-triggered cache rebuild must start opaque.
+        paint.setAlpha(255);
+        paint.setColorFilter(null);
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setStrokeWidth(1f);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        paint.setStrokeJoin(Paint.Join.MITER);
+        paint.setFilterBitmap(false);
     }
 
     private void drawSky(Canvas c, LivingSceneModel.Palette p) {
@@ -340,6 +532,8 @@ final class LivingSceneView extends View {
         rock = LivingSceneModel.mix(rock, p.haze, index == 0 ? 0.34f : 0.22f);
         int ridge = LivingSceneModel.mix(rock, 0xffe6f0f4, 0.18f + p.golden * 0.12f);
         int foot = LivingSceneModel.mix(rock, 0xff060f19, 0.38f);
+        paint.setAlpha(255);
+        paint.setColorFilter(null);
         paint.setShader(new LinearGradient(0f, H * 0.38f, 0f, H * 0.80f,
                 new int[]{ridge, rock, foot}, new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
         buildRangePath(path, ys, H + 10f);
@@ -359,6 +553,8 @@ final class LivingSceneView extends View {
         rock = LivingSceneModel.mix(rock, 0xffe0a878, p.golden * 0.12f);
         int lit = LivingSceneModel.mix(rock, 0xffe8dcc8, 0.30f + p.golden * 0.18f);
         int shadow = LivingSceneModel.mix(rock, 0xff02070e, 0.50f);
+        paint.setAlpha(255);
+        paint.setColorFilter(null);
         paint.setShader(new LinearGradient(0f, H * 0.20f, 0f, MAIN_BASE,
                 new int[]{lit, rock, shadow}, new float[]{0f, 0.38f, 1f}, Shader.TileMode.CLAMP));
         buildRangePath(mainPath, ys, H + 20f);
@@ -410,6 +606,9 @@ final class LivingSceneView extends View {
             snowBottom = LivingSceneModel.mix(snowBottom, 0xffcf9f86, p.golden * 0.22f);
             paint.setShader(new LinearGradient(0f, snowline - 240f, 0f, snowline + 10f,
                     new int[]{snowTop, snowBottom}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+            // Snow is terrain, not atmospheric haze: keep the base fill fully opaque.
+            paint.setAlpha(255);
+            paint.setColorFilter(null);
             c.drawPath(snowPath, paint);
             paint.setShader(null);
             save = c.save();
@@ -432,6 +631,8 @@ final class LivingSceneView extends View {
         int day = LivingSceneModel.mix(forest, 0xff162a2a, 0.18f);
         int color = LivingSceneModel.mix(0xff0a1618, day, p.light);
         color = LivingSceneModel.mix(color, 0xffe0a878, p.golden * 0.10f);
+        paint.setAlpha(255);
+        paint.setColorFilter(null);
         paint.setShader(new LinearGradient(0f, H * 0.76f, 0f, H,
                 new int[]{LivingSceneModel.mix(color, 0xffd8e4dc, 0.10f), color,
                         LivingSceneModel.mix(color, 0xff030b0b, 0.4f)},
@@ -699,18 +900,26 @@ final class LivingSceneView extends View {
         }
     }
 
-    private void drawScrim(Canvas c) {
+    private void drawScrim(Canvas c, LivingSceneModel.Palette p) {
+        int top = LivingSceneModel.scrimAlpha(p.light, 0x6a, 0x18);
+        int lowerMiddle = LivingSceneModel.scrimAlpha(p.light, 0x5c, 0x12);
+        int lowerBottom = LivingSceneModel.scrimAlpha(p.light, 0xc4, 0x35);
+        int vignette = LivingSceneModel.scrimAlpha(p.light, 0x5c, 0x16);
         paint.setShader(new LinearGradient(0f, 0f, 0f, H * 0.20f,
-                new int[]{0x6a040a12, 0x00040a12}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+                new int[]{LivingSceneModel.withAlpha(0xff040a12, top), 0x00040a12},
+                new float[]{0f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(0f, 0f, W, H * 0.20f, paint);
         paint.setShader(null);
         paint.setShader(new LinearGradient(0f, H * 0.55f, 0f, H,
-                new int[]{0x0006101a, 0x5c06101a, 0xc406101a},
+                new int[]{0x0006101a,
+                        LivingSceneModel.withAlpha(0xff06101a, lowerMiddle),
+                        LivingSceneModel.withAlpha(0xff06101a, lowerBottom)},
                 new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(0f, H * 0.55f, W, H, paint);
         paint.setShader(null);
         paint.setShader(new RadialGradient(W * 0.5f, H * 0.42f, W * 0.78f,
-                new int[]{0x00000000, 0x00000000, 0x5c030a14},
+                new int[]{0x00000000, 0x00000000,
+                        LivingSceneModel.withAlpha(0xff030a14, vignette)},
                 new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(0f, 0f, W, H, paint);
         paint.setShader(null);
@@ -735,6 +944,7 @@ final class LivingSceneView extends View {
         float speed = 0.55f + LivingSceneModel.wind(condition) * 1.25f;
         paint.setStyle(Paint.Style.FILL);
         paint.setFilterBitmap(true);
+        paint.setColorFilter(filter(1, p.cloudLight));
         for (Cloud cloud : clouds) {
             if (cloud.layer == 1 && cover < 0.44f) continue;
             if (cloud.threshold > cover + 0.08f) continue;
@@ -743,12 +953,8 @@ final class LivingSceneView extends View {
             float alpha = cloud.alpha * (0.48f + cover * 0.52f) * (0.66f + p.light * 0.34f);
             float w = 512f * cloud.scale;
             float h = 256f * cloud.scale;
-            rect.set(x, y + 10f * cloud.scale, x + w, y + h + 10f * cloud.scale);
-            paint.setColorFilter(filter(0, p.cloudDark));
-            paint.setAlpha((int) Math.min(255f, alpha * 0.42f));
-            c.drawBitmap(cloudSprites[cloud.sprite], null, rect, paint);
+            if (x + w <= 0f || x >= W || y + h <= 0f || y >= H) continue;
             rect.set(x, y, x + w, y + h);
-            paint.setColorFilter(filter(1, p.cloudLight));
             paint.setAlpha((int) Math.min(255f, alpha));
             c.drawBitmap(cloudSprites[cloud.sprite], null, rect, paint);
         }
@@ -785,9 +991,9 @@ final class LivingSceneView extends View {
         paint.setStyle(Paint.Style.FILL);
         paint.setFilterBitmap(true);
         paint.setColorFilter(filter(0, p.haze));
-        int bands = fog ? 4 : 2;
+        int bands = fog ? 3 : 2;
         for (int i = 0; i < bands; i++) {
-            float y = H * (0.675f + i * 0.058f);
+            float y = H * (0.675f + i * (fog ? 0.087f : 0.058f));
             float drift = wrap(sec * (7f - i * 2.2f) + i * 410f, W * 1.5f) - W * 0.25f;
             float alpha = fog ? (58f - i * 9f) : 16f;
             paint.setAlpha((int) (alpha * (0.6f + p.light * 0.4f)));
@@ -800,13 +1006,18 @@ final class LivingSceneView extends View {
     }
 
     private void drawWaterMotion(Canvas c, LivingSceneModel.Palette p, float sec) {
+        // Every animated water frame used to tessellate and apply the entire
+        // shoreline Path just to clip short strokes well inside the lake.
+        // The motion sits below the highest point of the cached shoreline, so
+        // a rectangular clip preserves the visible result at a fraction of the
+        // per-frame clip cost.
         int save = c.save();
-        c.clipPath(lakePath);
+        c.clipRect(0f, LAKE_TOP + 16f, W, H);
         int shimmer = LivingSceneModel.mix(p.waterTop, 0xffffffff, 0.36f);
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        for (int i = 0; i < 18; i++) {
+        for (int i = 0; i < 8; i++) {
             float y = LAKE_TOP + 22f + i * 10.4f;
             float x = wrap(i * 227f + sec * (9f + i % 5 * 4f), W + 260f) - 130f;
             float length = 42f + (i % 6) * 26f;
@@ -817,7 +1028,7 @@ final class LivingSceneView extends View {
         }
         if (celestialY < HORIZON + 40f) {
             int glitter = LivingSceneModel.mix(p.sunGlow, 0xffffffff, 0.45f);
-            for (int i = 0; i < 16; i++) {
+            for (int i = 0; i < 10; i++) {
                 float y = LAKE_TOP + 16f + i * 12f;
                 float sway = (float) Math.sin(sec * 0.9f + i * 0.8f) * 24f;
                 float width = 10f + (i % 4) * 14f;
@@ -994,10 +1205,10 @@ final class LivingSceneView extends View {
                     70 + bladeRandom.nextInt(100));
         }
 
-        clouds = new Cloud[15];
+        clouds = new Cloud[7];
         Random cloudRandom = new Random(0xC10D);
         for (int i = 0; i < clouds.length; i++) {
-            boolean high = i < 6;
+            boolean high = i < 4;
             float x = cloudRandom.nextFloat() * (W + 900f);
             float y = high ? 90f + cloudRandom.nextFloat() * 190f : 235f + cloudRandom.nextFloat() * 185f;
             float scale = high ? 0.42f + cloudRandom.nextFloat() * 0.42f : 0.78f + cloudRandom.nextFloat() * 0.82f;
@@ -1007,7 +1218,7 @@ final class LivingSceneView extends View {
                     high ? 0 : 1, i / (float) clouds.length, cloudRandom.nextFloat() * 6.28f);
         }
 
-        flakes = new Flake[84];
+        flakes = new Flake[48];
         Random flakeRandom = new Random(0x5F0A);
         for (int i = 0; i < flakes.length; i++) {
             flakes[i] = new Flake(flakeRandom.nextFloat() * W, flakeRandom.nextFloat() * H,
@@ -1016,7 +1227,7 @@ final class LivingSceneView extends View {
                     0.35f + flakeRandom.nextFloat() * 1.2f, flakeRandom.nextFloat() * 6.28f);
         }
 
-        drops = new Drop[132];
+        drops = new Drop[56];
         Random dropRandom = new Random(0x7A1B);
         for (int i = 0; i < drops.length; i++) {
             drops[i] = new Drop(dropRandom.nextFloat() * W, dropRandom.nextFloat() * H,
@@ -1024,7 +1235,7 @@ final class LivingSceneView extends View {
                     1.2f + dropRandom.nextFloat() * 1.6f, 46 + dropRandom.nextInt(88));
         }
 
-        rings = new Ring[12];
+        rings = new Ring[10];
         Random ringRandom = new Random(0x1C3D);
         for (int i = 0; i < rings.length; i++) {
             rings[i] = new Ring(W * (0.08f + ringRandom.nextFloat() * 0.84f),
@@ -1187,8 +1398,9 @@ final class LivingSceneView extends View {
     private void buildCloudSprites() {
         cloudSprites = new Bitmap[3];
         for (int sprite = 0; sprite < cloudSprites.length; sprite++) {
-            Bitmap bitmap = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888);
+            Bitmap bitmap = Bitmap.createBitmap(256, 128, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
+            canvas.scale(0.5f, 0.5f);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             Random random = new Random(0x9000 + sprite * 733);
             for (int i = 0; i < 13; i++) {

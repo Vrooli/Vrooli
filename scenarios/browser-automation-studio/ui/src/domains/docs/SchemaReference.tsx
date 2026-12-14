@@ -7,7 +7,8 @@ import {
   ChevronDown,
   ExternalLink,
 } from "lucide-react";
-import { MarkdownRenderer } from "./MarkdownRenderer";
+import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
+import { openExternalMarkdownLink } from "@/lib/markdownLinks";
 import { WORKFLOW_SCHEMA_INTRO } from "./content/gettingStarted";
 import { schemaClient } from "../../api/schema";
 
@@ -121,33 +122,33 @@ function SchemaProperty({ name, schema, required = false, depth = 0 }: SchemaPro
 
   return (
     <div
-      className={`${depth > 0 ? "ml-4 pl-4 border-l border-gray-800" : ""}`}
+      className={`${depth > 0 ? "ml-4 pl-4 border-l border-[color:var(--color-neutral-gray-800)]" : ""}`}
     >
       <div
-        className={`flex items-start gap-2 py-1.5 ${hasChildren ? "cursor-pointer hover:bg-gray-800/30 -mx-2 px-2 rounded" : ""}`}
+        className={`flex items-start gap-2 py-1.5 ${hasChildren ? "cursor-pointer hover:bg-[color:var(--color-neutral-gray-800)]/30 -mx-2 px-2 rounded" : ""}`}
         onClick={() => hasChildren && setIsExpanded(!isExpanded)}
       >
         {hasChildren && (
-          <span className="mt-1 text-gray-500">
+          <span className="mt-1 text-[color:var(--color-neutral-gray-500)]">
             {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </span>
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <code className="text-amber-300 text-sm">{name}</code>
+            <code className="text-[color:var(--color-warning-amber-300)] text-sm">{name}</code>
             {typeDisplay && (
-              <span className="text-xs text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded">
+              <span className="text-xs text-[color:var(--color-accent-purple-400)] bg-[color:var(--color-accent-purple-400)]/10 px-1.5 py-0.5 rounded">
                 {typeDisplay}
               </span>
             )}
             {required && (
-              <span className="text-xs text-rose-400 bg-rose-400/10 px-1.5 py-0.5 rounded">
+              <span className="text-xs text-[color:var(--color-danger-rose-400)] bg-[color:var(--color-danger-rose-400)]/10 px-1.5 py-0.5 rounded">
                 required
               </span>
             )}
           </div>
           {description && (
-            <p className="text-xs text-gray-500 mt-0.5">{description}</p>
+            <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-0.5">{description}</p>
           )}
         </div>
       </div>
@@ -167,10 +168,10 @@ function SchemaProperty({ name, schema, required = false, depth = 0 }: SchemaPro
       )}
 
       {isExpanded && items && !properties && (
-        <div className="mt-1 ml-4 pl-4 border-l border-gray-800">
-          <div className="text-xs text-gray-500 mb-1">Array items:</div>
+        <div className="mt-1 ml-4 pl-4 border-l border-[color:var(--color-neutral-gray-800)]">
+          <div className="text-xs text-[color:var(--color-neutral-gray-500)] mb-1">Array items:</div>
           {(items as Record<string, unknown>).$ref ? (
-            <code className="text-xs text-cyan-400">
+            <code className="text-xs text-[color:var(--color-info-cyan-400)]">
               {String((items as Record<string, unknown>).$ref)}
             </code>
           ) : (
@@ -230,7 +231,7 @@ export function SchemaReference(_props: SchemaReferenceProps = {}) {
   return (
     <div className="h-full flex flex-col">
       {/* Tab Navigation */}
-      <div className="flex border-b border-gray-800 px-4">
+      <div className="flex border-b border-[color:var(--color-neutral-gray-800)] px-4">
         {(
           [
             { id: "overview", label: "Overview" },
@@ -255,7 +256,7 @@ export function SchemaReference(_props: SchemaReferenceProps = {}) {
           <button
             type="button"
             onClick={copySchema}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-400 hover:text-surface bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[color:var(--color-neutral-gray-400)] hover:text-surface bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? "Copied!" : "Copy JSON"}
@@ -267,36 +268,36 @@ export function SchemaReference(_props: SchemaReferenceProps = {}) {
       <div className="flex-1 overflow-y-auto p-6">
         {activeTab === "overview" && (
           <div className="max-w-4xl">
-            <MarkdownRenderer content={WORKFLOW_SCHEMA_INTRO} />
+            <MarkdownRenderer content={WORKFLOW_SCHEMA_INTRO} onLinkClick={openExternalMarkdownLink} />
           </div>
         )}
 
         {activeTab === "schema" && (
           <div className="max-w-4xl">
             <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 bg-amber-500/20 rounded-lg">
-                <FileJson size={24} className="text-amber-400" />
+              <div className="p-2 bg-[color:var(--color-warning-amber-500)]/20 rounded-lg">
+                <FileJson size={24} className="text-[color:var(--color-warning-amber-400)]" />
               </div>
               <div>
                 <h2 className="text-xl font-bold text-surface">
                   {schema.title as string || "Workflow Schema"}
                 </h2>
-                <p className="text-sm text-gray-400">
+                <p className="text-sm text-[color:var(--color-neutral-gray-400)]">
                   {schema.description as string}
                 </p>
               </div>
             </div>
 
-            <div className="mb-4 p-3 bg-gray-800/50 rounded-lg border border-gray-700">
-              <div className="flex items-center gap-2 text-xs text-gray-400">
+            <div className="mb-4 p-3 bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg border border-[color:var(--color-neutral-gray-700)]">
+              <div className="flex items-center gap-2 text-xs text-[color:var(--color-neutral-gray-400)]">
                 <ExternalLink size={12} />
                 <span>Schema ID:</span>
-                <code className="text-cyan-400">{schema.$id as string}</code>
+                <code className="text-[color:var(--color-info-cyan-400)]">{schema.$id as string}</code>
               </div>
             </div>
 
             <h3 className="text-lg font-semibold text-surface mb-3">Properties</h3>
-            <div className="bg-gray-900/50 rounded-lg border border-gray-800 p-4">
+            <div className="bg-[color:var(--color-neutral-gray-900)]/50 rounded-lg border border-[color:var(--color-neutral-gray-800)] p-4">
               {properties &&
                 Object.entries(properties).map(([name, propSchema]) => (
                   <SchemaProperty
@@ -313,7 +314,7 @@ export function SchemaReference(_props: SchemaReferenceProps = {}) {
         {activeTab === "definitions" && (
           <div className="max-w-4xl">
             <h2 className="text-xl font-bold text-surface mb-4">Type Definitions</h2>
-            <p className="text-gray-400 mb-6">
+            <p className="text-[color:var(--color-neutral-gray-400)] mb-6">
               These are the reusable type definitions referenced throughout the schema.
             </p>
 
@@ -327,23 +328,23 @@ export function SchemaReference(_props: SchemaReferenceProps = {}) {
                   return (
                     <div
                       key={name}
-                      className="bg-gray-900/50 rounded-lg border border-gray-800 p-4"
+                      className="bg-[color:var(--color-neutral-gray-900)]/50 rounded-lg border border-[color:var(--color-neutral-gray-800)] p-4"
                     >
                       <h3 className="text-lg font-semibold text-surface mb-2 flex items-center gap-2">
-                        <code className="text-cyan-400">#{name}</code>
+                        <code className="text-[color:var(--color-info-cyan-400)]">#{name}</code>
                         {typeof def.type === "string" && (
-                          <span className="text-xs text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded">
+                          <span className="text-xs text-[color:var(--color-accent-purple-400)] bg-[color:var(--color-accent-purple-400)]/10 px-1.5 py-0.5 rounded">
                             {def.type}
                           </span>
                         )}
                       </h3>
                       {typeof def.description === "string" && (
-                        <p className="text-sm text-gray-400 mb-3">
+                        <p className="text-sm text-[color:var(--color-neutral-gray-400)] mb-3">
                           {def.description}
                         </p>
                       )}
                       {defProperties && (
-                        <div className="mt-3 pt-3 border-t border-gray-800">
+                        <div className="mt-3 pt-3 border-t border-[color:var(--color-neutral-gray-800)]">
                           {Object.entries(defProperties).map(([propName, propSchema]) => (
                             <SchemaProperty
                               key={propName}

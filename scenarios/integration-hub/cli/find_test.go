@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/cli-core/keycatalog"
 	"github.com/vrooli/cli-core/mcpcatalog"
 )
 
@@ -25,8 +26,21 @@ func TestUnifiedFind(t *testing.T) {
 		return report
 	}
 	full := search("", false)
-	if len(full.Managed) != 23 || len(full.Tools) != 41 || full.MCPSource != "available" {
+	if len(full.Managed) != len(keycatalog.All())+1 || len(full.Tools) != 45 || full.MCPSource != "available" {
 		t.Fatal("missing built-ins")
+	}
+	for _, id := range []string{"stripe", "huggingface"} {
+		if got := search(id, false); len(got.Managed) != 1 || got.Managed[0].ID != id || !got.Managed[0].ProviderCheck {
+			t.Fatalf("missing managed connector %s: %#v", id, got.Managed)
+		}
+	}
+	github := search("github", false)
+	if len(github.Managed) != 1 || github.Managed[0].ID != "github" || !github.Managed[0].ProviderCheck || github.Managed[0].ProviderCheckDocs == "" {
+		t.Fatal(github)
+	}
+	jina := search("jina", false)
+	if len(jina.Managed) != 1 || jina.Managed[0].ProviderCheck || jina.Managed[0].ProviderCheckNote == "" {
+		t.Fatalf("Jina limitation note missing: %+v", jina.Managed)
 	}
 	f := search("FIRECRAWL", false)
 	if len(f.Managed) != 1 || f.Managed[0].ID != "firecrawl" || len(f.Tools) == 0 || f.Tools[0].Protocol != "not_probed" {
@@ -63,7 +77,7 @@ func TestFindShowsSupportedNextSteps(t *testing.T) {
 	if err := run(t.Context(), []string{"find"}, "", strings.NewReader(""), &out); err != nil {
 		t.Fatal(err)
 	}
-	for _, hint := range []string{"account status unchecked", "integration-hub status --connections-only --connector firecrawl", "integration-hub status --mcp-only --connector gsc", "integration-hub mcp tools firecrawl", "api-library catalog integrations"} {
+	for _, hint := range []string{"account status unchecked", "integration-hub status --connections-only --connector firecrawl", "integration-hub verify --connector firecrawl --id ID", "Provider check unavailable · The public model-list endpoint does not verify credentials.", "integration-hub status --mcp-only --connector gsc", "integration-hub mcp tools firecrawl", "api-library catalog integrations"} {
 		if strings.Count(out.String(), hint) != 1 {
 			t.Fatal("missing or repeated hint", hint)
 		}

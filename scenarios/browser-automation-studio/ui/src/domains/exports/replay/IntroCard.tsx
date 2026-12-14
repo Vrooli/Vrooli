@@ -3,6 +3,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { IntroCardSettings } from '@stores/settingsStore';
 import { useAssetStore } from '@stores/assetStore';
 
@@ -77,7 +78,7 @@ export function IntroCard({ settings }: IntroCardProps) {
     return null;
   }
 
-  const backgroundStyle: React.CSSProperties = backgroundUrl
+  const backgroundStyle: CSSProperties = backgroundUrl
     ? {
         backgroundImage: `url(${backgroundUrl})`,
         backgroundSize: 'cover',
@@ -86,6 +87,7 @@ export function IntroCard({ settings }: IntroCardProps) {
     : {
         backgroundColor: settings.backgroundColor,
       };
+  const textStyle: CSSProperties = { color: settings.textColor };
 
   return (
     <div
@@ -94,7 +96,7 @@ export function IntroCard({ settings }: IntroCardProps) {
     >
       {/* Overlay for better text readability */}
       {backgroundUrl && (
-        <div className="absolute inset-0 bg-black/40" />
+        <div className="absolute inset-0 bg-[color:var(--color-contrast-dark)]/40" />
       )}
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-2xl">
@@ -112,7 +114,7 @@ export function IntroCard({ settings }: IntroCardProps) {
         {settings.title && (
           <h1
             className="text-4xl font-bold mb-4 leading-tight"
-            style={{ color: settings.textColor }}
+            style={textStyle}
           >
             {settings.title}
           </h1>
@@ -122,7 +124,7 @@ export function IntroCard({ settings }: IntroCardProps) {
         {settings.subtitle && (
           <p
             className="text-xl opacity-80"
-            style={{ color: settings.textColor }}
+            style={textStyle}
           >
             {settings.subtitle}
           </p>

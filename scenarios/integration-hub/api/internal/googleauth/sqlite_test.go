@@ -4,15 +4,41 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io/fs"
 	"net/url"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/vrooli/api-core/database"
 	_ "modernc.org/sqlite"
 )
+
+func TestGoogleOAuthMigrationIsVersionedAndBootSchemaUsesTheSameSource(t *testing.T) {
+	provider := MigrationProvider()
+	identity, err := database.DescribeMigrations(provider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity.DomainID != "integration_hub_googleauth" || identity.Mode != database.MigrationModeVersioned || identity.TargetVersion != 20261214090000 || len(identity.Files) != 1 {
+		t.Fatalf("migration identity = %+v", identity)
+	}
+	files := provider.Migrations()
+	contents, err := fs.ReadFile(files, identity.Files[0].Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, up, ok := strings.Cut(string(contents), "-- +goose Up\n")
+	if !ok {
+		t.Fatal("versioned migration is missing its Up section")
+	}
+	if got := strings.TrimSpace(up); got != Schema() {
+		t.Fatalf("bootstrap schema and versioned migration differ\nbootstrap: %s\nmigration: %s", Schema(), got)
+	}
+}
 
 type cleanupVault struct {
 	fail    bool

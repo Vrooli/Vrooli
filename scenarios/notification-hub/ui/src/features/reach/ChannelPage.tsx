@@ -6,7 +6,7 @@ import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { recipientsClient } from "../../api/notifications";
 import { EmptyNotice, QueryError } from "../../components/QueryNotice";
-import { SkeletonRows } from "../../components/Skeleton";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { dialogPrefixes, selectors } from "../../consts/selectors";

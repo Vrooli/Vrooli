@@ -2,14 +2,17 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { FileUpload } from "@vrooli/react-component-library/FileUpload/0";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { ExperienceSurface, type ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { casesClient } from "../api/cases";
 import { selectors } from "../consts/selectors";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export function CasesPage() {
   const [selected, setSelected] = useState("");
+  const [importFileName, setImportFileName] = useState("");
   const qc = useQueryClient();
   const list = useQuery({ queryKey:["forensic-cases"], queryFn:()=>casesClient.listCases({limit:100}) });
   const detail = useQuery({ queryKey:["forensic-case",selected], queryFn:()=>casesClient.getCase({id:selected}), enabled:Boolean(selected) });
@@ -26,9 +29,9 @@ export function CasesPage() {
   const state:ExperienceSurfaceState=list.isLoading?"loading":list.error?"error":list.data?.cases.length===0?"empty":"ready";
   return <section className="flex flex-col gap-space-md" data-testid={selectors.pages.cases}>
     <PageHeader headingId="forensic-cases-heading" title="Chain forensics" description="Review sourced chain facts, preserve attribution gaps, and export a private packet locally." />
-    <Card><CardHeader className="flex-row items-center justify-between gap-3"><CardTitle as="h2">Case file</CardTitle><label className="text-sm">Import evidence JSON<input className="ml-2 min-h-11 rounded-md border border-app-border px-3 py-2" type="file" accept="application/json,.json" onChange={(e)=>{const file=e.target.files?.[0];if(file)importCase.mutate(file);}} /></label></CardHeader>
+    <Card><CardHeader className="flex-row items-center justify-between gap-3"><CardTitle as="h2">Case file</CardTitle><div className="text-sm"><FileUpload accept="application/json,.json" onFiles={(files)=>{const file=files[0];if(file){setImportFileName(file.name);importCase.mutate(file);}}}>{importFileName || "Import evidence JSON"}</FileUpload></div></CardHeader>
       <CardContent><ExperienceSurface surfaceId="forensic-cases-list" state={state} statusMessage={list.error instanceof Error?list.error.message:undefined}>
-        {list.data?.cases.length===0?<EmptyState title="No cases yet" />:<div className="grid gap-2">{list.data?.cases.map((item)=><button key={item.id} className={`rounded-md border p-3 text-left ${selected===item.id?"border-primary":"border-app-border"}`} onClick={()=>setSelected(item.id)}><span className="block font-medium">{item.title}</span><span className="text-sm text-app-muted-foreground">{item.id} · {item.sourceCount} sources · {item.occurrenceCount} occurrences · {item.edgeCount} flow edges · {item.private?"private":"not private"}</span></button>)}</div>}
+        {list.data?.cases.length===0?<EmptyState title="No cases yet" />:<div className="grid gap-2">{list.data?.cases.map((item)=><RclButton type="submit" key={item.id} className={`rounded-md border p-3 text-left ${selected===item.id?"border-primary":"border-app-border"}`} onClick={()=>setSelected(item.id)}><span className="block font-medium">{item.title}</span><span className="text-sm text-app-muted-foreground">{item.id} · {item.sourceCount} sources · {item.occurrenceCount} occurrences · {item.edgeCount} flow edges · {item.private?"private":"not private"}</span></RclButton>)}</div>}
       </ExperienceSurface></CardContent></Card>
     {detail.data?.case&&<div className="grid gap-space-md xl:grid-cols-2">
       <Card><CardHeader className="flex-row items-center justify-between"><CardTitle as="h2">{detail.data.case.title}</CardTitle><Button size="sm" disabled={!detail.data.case.private||packet.isPending} onClick={()=>packet.mutate()}>Export private packet</Button></CardHeader><CardContent className="space-y-4">

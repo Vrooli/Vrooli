@@ -3,6 +3,7 @@ import {
   ApplyMirrorRequestSchema,
   ConfirmMirrorRequestSchema,
   GetMirrorOperationRequestSchema,
+  ListMirrorOperationsRequestSchema,
   PrepareMirrorRequestSchema,
 } from "@vrooli/proto-types/git-control-tower/v1/source_mirror/source_mirror_pb";
 import { sourceMirrorClient } from "./connect";
@@ -19,8 +20,17 @@ export function getSourceMirrorOperation(operationId: string) {
   return sourceMirrorClient.getMirrorOperation(create(GetMirrorOperationRequestSchema, { operationId }));
 }
 
-export function confirmSourceMirror(operationId: string, acknowledgeUnresolved: boolean) {
-  return sourceMirrorClient.confirmMirror(create(ConfirmMirrorRequestSchema, { operationId, acknowledgeUnresolved }));
+export function listSourceMirrorOperations(distributionId: string, repositoryId = "", pageSize = 25, pageToken = "") {
+  return sourceMirrorClient.listMirrorOperations(create(ListMirrorOperationsRequestSchema, {
+    distributionId,
+    repositoryId,
+    pageSize,
+    pageToken,
+  }));
+}
+
+export function confirmSourceMirror(operationId: string) {
+  return sourceMirrorClient.confirmMirror(create(ConfirmMirrorRequestSchema, { operationId }));
 }
 
 export function applySourceMirror(operationId: string, intentId: string) {

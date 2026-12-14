@@ -22,7 +22,7 @@ export interface BaseFieldProps {
   className?: string;
   /** Icon component to show next to label (supports Lucide icons) */
   icon?: LucideIcon | ComponentType<{ size?: number | string; className?: string }>;
-  /** Icon color class (e.g., "text-blue-400") */
+  /** Icon color class (e.g., "text-[color:var(--color-primary-blue-400)]") */
   iconClassName?: string;
 }
 

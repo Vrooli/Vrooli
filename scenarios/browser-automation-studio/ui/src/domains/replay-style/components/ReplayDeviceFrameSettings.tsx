@@ -41,7 +41,7 @@ export function ReplayDeviceFrameSettings({
               'relative flex flex-col items-center rounded-xl border p-3 transition-all focus:outline-none focus:ring-2 focus:ring-flow-accent/60',
               isActive
                 ? 'border-flow-accent bg-flow-accent/10 ring-1 ring-flow-accent/50'
-                : 'border-gray-700 bg-gray-800/30 hover:border-gray-600 hover:bg-gray-800/50',
+                : 'border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/30 hover:border-[color:var(--color-neutral-gray-600)] hover:bg-[color:var(--color-neutral-gray-800)]/50',
             )}
           >
             {/* Selection indicator */}
@@ -50,10 +50,10 @@ export function ReplayDeviceFrameSettings({
                 'absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full border-2 transition-colors',
                 isActive
                   ? 'border-flow-accent bg-flow-accent'
-                  : 'border-slate-600 bg-transparent',
+                  : 'border-[color:var(--color-neutral-slate-600)] bg-transparent',
               )}
             >
-              {isActive && <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />}
+              {isActive && <Check className="h-2.5 w-2.5 text-[color:var(--color-contrast-light)]" strokeWidth={3} />}
             </div>
 
             {/* Device frame preview */}
@@ -66,12 +66,12 @@ export function ReplayDeviceFrameSettings({
               <div className={clsx(
                 'font-medium',
                 isCompact ? 'text-xs' : 'text-sm',
-                isActive ? 'text-white' : 'text-gray-300',
+                isActive ? 'text-[color:var(--color-contrast-light)]' : 'text-[color:var(--color-neutral-gray-300)]',
               )}>
                 {option.label}
               </div>
               {!isCompact && (
-                <div className="mt-0.5 text-xs text-gray-500">{option.subtitle}</div>
+                <div className="mt-0.5 text-xs text-[color:var(--color-neutral-gray-500)]">{option.subtitle}</div>
               )}
             </div>
           </button>

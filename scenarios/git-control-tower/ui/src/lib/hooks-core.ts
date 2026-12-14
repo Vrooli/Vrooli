@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
-import { useQuery, useMutation, useQueryClient, useIsMutating, useMutationState, type QueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, useIsMutating, useMutationState, type MutationFilters, type QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "./hooks-query-keys";
 import { invalidateBranchWorkspace, invalidateCommitEffects } from "./hooks-query-invalidations";
 import type { RepoFileStats } from "./api-types-repo";
@@ -84,7 +84,7 @@ export function useHealth() {
 }
 
 export function useRepoStatus(repoId?: string | null) {
-  const pending = useIsMutating({ mutationKey: workspaceMutationKey(repoId) });
+  const pending = useIsMutating(pendingWorkspaceFilter(repoId));
   const queryClient = useQueryClient();
   const queryKey = queryKeys.repoStatus(repoId);
   const hasCachedStatus = queryClient.getQueryData(queryKey) !== undefined;
@@ -348,7 +348,18 @@ export function applyDiscardOptimistic(status: RepoStatus, paths: string[]): Rep
 }
 
 const workspaceMutationKey = (repoId?: string | null) => ["repo", "workspace-mutation", repoId ?? "default"];
-type WorkspaceRequest = { paths: string[] };
+type WorkspaceRequest = { paths: string[]; repositoryId?: string | null };
+function pendingWorkspaceFilter(repoId?: string | null): MutationFilters {
+  return {
+    mutationKey: ["repo", "workspace-mutation"],
+    status: "pending",
+    predicate: (mutation) => {
+      const request = mutation.state.variables as WorkspaceRequest | undefined;
+      const target = request?.repositoryId;
+      return (target === undefined ? mutation.options.mutationKey?.[2] : target ?? "default") === (repoId ?? "default");
+    },
+  };
+}
 type OptimisticOperation = { apply: (status: RepoStatus) => RepoStatus; failed: boolean; settled: boolean };
 type OptimisticBatch = { base?: RepoStatus; operations: OptimisticOperation[] };
 const optimisticBatches = new WeakMap<QueryClient, Map<string, OptimisticBatch>>();
@@ -364,9 +375,8 @@ function useWorkspaceMutation<Request extends WorkspaceRequest, Response extends
 ) {
   const queryClient = useQueryClient();
   const [failure, setFailure] = useState<Error | null>(null);
-  const statusKey = queryKeys.repoStatus(repoId);
-  const id = repoId ?? "default";
-  const project = (batch: OptimisticBatch) => {
+  const requestRepo = (request: WorkspaceRequest) => request.repositoryId === undefined ? repoId : request.repositoryId;
+  const project = (batch: OptimisticBatch, statusKey: ReturnType<typeof queryKeys.repoStatus>) => {
     if (!batch.base) return;
     const status = batch.operations.reduce((status, item) => item.failed ? status : item.apply(status), batch.base);
     queryClient.setQueryData(statusKey, status);
@@ -374,12 +384,15 @@ function useWorkspaceMutation<Request extends WorkspaceRequest, Response extends
   const mutation = useMutation({
     mutationKey: [...workspaceMutationKey(repoId), operation],
     scope: { id: JSON.stringify(workspaceMutationKey(repoId)) },
-    mutationFn: async (request: Request) => {
-      const response = await run(request, repoId ?? undefined);
+    mutationFn: async (request: Request & Pick<WorkspaceRequest, "repositoryId">) => {
+      const response = await run(request, requestRepo(request) ?? undefined);
       if (!response.success) throw new Error(response.errors?.join("; ") || `${operation} failed`);
       return response;
     },
-    onMutate: async (request: Request) => {
+    onMutate: async (request: Request & Pick<WorkspaceRequest, "repositoryId">) => {
+      const targetRepo = requestRepo(request);
+      const statusKey = queryKeys.repoStatus(targetRepo);
+      const id = targetRepo ?? "default";
       await queryClient.cancelQueries({ queryKey: statusKey });
       let batches = optimisticBatches.get(queryClient);
       if (!batches) { batches = new Map(); optimisticBatches.set(queryClient, batches); }
@@ -387,20 +400,20 @@ function useWorkspaceMutation<Request extends WorkspaceRequest, Response extends
       if (!batch) { batch = { base: queryClient.getQueryData<RepoStatus>(statusKey), operations: [] }; batches.set(id, batch); }
       const item = { apply: (status: RepoStatus) => apply(status, request.paths), failed: false, settled: false };
       batch.operations.push(item);
-      project(batch);
-      return { batch, item };
+      project(batch, statusKey);
+      return { batch, item, id, statusKey };
     },
     onError: (error, _request, context) => {
       setFailure(error);
-      if (context) { context.item.failed = true; project(context.batch); }
+      if (context) { context.item.failed = true; project(context.batch, context.statusKey); }
     },
-    onSettled: (_data, _error, _request, context) => {
+    onSettled: (_data, _error, request, context) => {
       if (context) {
         context.item.settled = true;
         if (context.batch.operations.some(item => !item.settled)) return;
-        optimisticBatches.get(queryClient)?.delete(id);
+        optimisticBatches.get(queryClient)?.delete(context.id);
       }
-      void queryClient.invalidateQueries({ queryKey: statusKey });
+      void queryClient.invalidateQueries({ queryKey: context?.statusKey ?? queryKeys.repoStatus(requestRepo(request)) });
     },
   });
   return { ...mutation, error: failure, reset: () => {
@@ -413,7 +426,7 @@ function useWorkspaceMutation<Request extends WorkspaceRequest, Response extends
 
 export function usePendingWorkspaceChanges(repoId?: string | null) {
   const requests = useMutationState({
-    filters: { mutationKey: workspaceMutationKey(repoId), status: "pending" },
+    filters: pendingWorkspaceFilter(repoId),
     select: mutation => mutation.state.variables as WorkspaceRequest,
   });
   return useMemo(() => ({ count: requests.length, paths: new Set(requests.flatMap(request => request.paths)) }), [requests]);

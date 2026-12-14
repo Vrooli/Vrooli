@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"data-backup-manager/internal/engine"
@@ -53,6 +54,8 @@ type Service interface {
 	Reconcile(ctx context.Context) error
 	// Shutdown drains the background executor, bounded by ctx.
 	Shutdown(ctx context.Context) error
+	// CancelStaleVerify requests cancellation of a stale in-process scratch verify.
+	CancelStaleVerify(ctx context.Context, id string, expectedRequestedAt time.Time, reason string) (CancelResult, error)
 }
 
 // Deps bundles the seams the restores service orchestrates.
@@ -90,13 +93,20 @@ type Deps struct {
 	// PlatformReceipts records successful scratch verifies as native-runtime
 	// evidence. Nil preserves isolation for narrow tests and fixtures.
 	PlatformReceipts platformreceipts.Sink
+	// OperationTimeout is the age threshold before a scratch verification may be cancelled.
+	OperationTimeout time.Duration
+	// CancellationWaitTimeout bounds how long cancellation waits for worker cleanup.
+	CancellationWaitTimeout time.Duration
 }
 
 const defaultRestoreListLimit = 100
+const defaultRestoreOperationTimeout = 6 * time.Hour
 
 type service struct {
 	deps     Deps
 	executor Executor
+	activeMu sync.Mutex
+	active   map[string]*workerControl
 }
 
 // NewService constructs the production restore service and starts its background
@@ -106,7 +116,7 @@ func NewService(d Deps) Service {
 	if d.RemoveAll == nil {
 		d.RemoveAll = removeScratchTree
 	}
-	s := &service{deps: d}
+	s := &service{deps: d, active: make(map[string]*workerControl)}
 	exec := d.Executor
 	if exec == nil {
 		exec = NewAsyncExecutor(d.Workers)
@@ -312,6 +322,11 @@ func (s *service) VerifyTarget(ctx context.Context, targetID, destinationID, sna
 func (s *service) executeJob(ctx context.Context, job RestoreJob) {
 	defer job.work.Done()
 	ctx = job.work.Start(ctx)
+	control := newWorkerControl(ctx)
+	job.control = control
+	s.registerWorker(job.Restore.ID, control)
+	defer s.completeWorker(job.Restore.ID, control)
+	ctx = control.ctx
 	// Resolve again in the worker immediately before repository use. Requests
 	// may sit in the queue while a removable volume is unplugged or remounted.
 	dest, err := s.deps.Destinations.DestinationForRestore(ctx, job.DestinationID)
@@ -398,13 +413,13 @@ func (s *service) runVerify(ctx context.Context, job RestoreJob) {
 	id := job.Restore.ID
 	if err := s.deps.Repo.UpdateRestoreStatus(ctx, id, EventStartVerify); err != nil {
 		s.logf("restore %s -> verifying: %v", id, err)
-		s.finishFailed(ctx, id, fmt.Sprintf("could not persist verifying transition: %v", err))
+		s.finishFailedJob(ctx, job, fmt.Sprintf("could not persist verifying transition: %v", err))
 		return
 	}
 
 	scratch, err := s.newVerifyScratch(ctx, id)
 	if err != nil {
-		s.finishFailed(ctx, id, fmt.Sprintf("scratch dir: %v", err))
+		s.finishFailedJob(ctx, job, fmt.Sprintf("scratch dir: %v", err))
 		return
 	}
 	defer scratch.release()
@@ -463,26 +478,15 @@ func (s *service) runVerify(ctx context.Context, job RestoreJob) {
 		if cleanupErr != nil {
 			workErr = fmt.Errorf("%w; scratch cleanup: %v", workErr, cleanupErr)
 		}
-		s.finishFailed(ctx, id, workErr.Error())
+		s.finishFailedJob(ctx, job, workErr.Error())
 		return
 	}
 	if cleanupErr != nil {
-		s.finishFailed(ctx, id, fmt.Sprintf("scratch cleanup: %v", cleanupErr))
+		s.finishFailedJob(ctx, job, fmt.Sprintf("scratch cleanup: %v", cleanupErr))
 		return
 	}
 
-	now := s.deps.Clock.Now().UTC()
-	if err := s.deps.Repo.FinishRestore(ctx, id, EventVerified, checksum, now, now, ""); err != nil {
-		s.logf("finish verify %s: %v", id, err)
-	} else if s.deps.PlatformReceipts != nil {
-		if err := s.deps.PlatformReceipts.Record(ctx, platformreceipts.Input{
-			Capability: "scratch_restore", Outcome: "passed", Operation: job.Restore.ID,
-			TargetID: job.Restore.TargetID, DestinationID: job.Restore.DestinationID,
-			Proof: checksum, ObservedAt: now,
-		}); err != nil {
-			s.logf("verify %s platform receipt: %v", id, err)
-		}
-	}
+	s.finishVerifiedJob(ctx, job, checksum)
 }
 
 // withResolvedDestination makes the repository locator current immediately

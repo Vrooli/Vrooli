@@ -10,8 +10,6 @@ import (
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
-const minimumRenderDiskFreeBytes int64 = 120 << 30
-
 // DiskJobAdmitter is the shared host-capacity owner boundary for one complete
 // render attempt. Production supplies packages/capacity; tests use bounded
 // fake filesystems and leases.
@@ -101,13 +99,12 @@ func (c *Coordinator) reserveDiskJob(ctx context.Context, route routePin, job jo
 		Paths: []sharedcapacity.DiskJobPath{{
 			Path: route.Root, Role: "device-studio-render-workspace-and-output", PeakBytes: peak,
 		}},
-		FloorBytes: minimumRenderDiskFreeBytes,
 	})
 	if err != nil {
 		return nil, false, fmt.Errorf("renderjobs: reserve %d-byte render peak: %w", peak, err)
 	}
 	r := lease.Reservation()
-	if r.ID == "" || r.OwnerID != OwnerID || r.JobID != job.ID || r.Status != "active" || len(r.Filesystems) != 1 || len(r.Paths) != 1 || r.Filesystems[0].PeakBytes < peak || r.Filesystems[0].FloorBytes < minimumRenderDiskFreeBytes {
+	if r.ID == "" || r.OwnerID != OwnerID || r.JobID != job.ID || r.Status != "active" || len(r.Filesystems) != 1 || len(r.Paths) != 1 || r.Filesystems[0].PeakBytes < peak {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		cleanupErr := lease.Release(cleanup)
 		cancel()

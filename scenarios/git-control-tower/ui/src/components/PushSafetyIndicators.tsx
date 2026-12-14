@@ -160,7 +160,7 @@ export function HistorySafetyBadge({ hash, unpushed }: { hash: string; unpushed:
   const { report, review } = usePushSafety();
   const label = historySafetyLabel(report, hash, unpushed);
   if (!label || !review) return null;
-  return <button type="button" className="rounded border border-amber-500/30 px-1 text-amber-200 text-[10px]" onClick={event => { event.stopPropagation(); review(); }} title="File-size policy check for the outgoing snapshot; this is separate from merge conflicts. Opens a read-only review.">{label}</button>;
+  return <button type="button" className="rounded border border-app-warning/30 px-1 text-amber-200 text-[10px]" onClick={event => { event.stopPropagation(); review(); }} title="File-size policy check for the outgoing snapshot; this is separate from merge conflicts. Opens a read-only review.">{label}</button>;
 }
 
 export function StagedSafetyBadge({ path }: { path: string }) {

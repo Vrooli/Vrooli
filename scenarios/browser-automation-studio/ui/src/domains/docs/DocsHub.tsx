@@ -3,7 +3,6 @@ import {
   BookOpen,
   Blocks,
   FileJson,
-  X,
   ArrowLeft,
   Keyboard,
   Wand2,
@@ -23,6 +22,7 @@ import { SchemaReference } from "./SchemaReference";
 import { PrivacyData } from "./PrivacyData";
 import { About } from "./About";
 import { KeyboardShortcutsContent } from "@shared/layout/KeyboardShortcutsModal";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 
 type DocsTab =
   | "getting-started"
@@ -85,14 +85,14 @@ export function DocsHub({
 
   const content = (
     <div className="flex flex-col h-full bg-flow-bg">
-      {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-gray-800">
+      {/* Page-mode header; modal mode supplies its frame from RCL. */}
+      {mode !== "modal" && <header className="flex items-center justify-between px-6 py-4 border-b border-[color:var(--color-neutral-gray-800)]">
         <div className="flex items-center gap-4">
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="p-2 text-gray-400 hover:text-surface hover:bg-gray-800 rounded-lg transition-colors"
+              className="p-2 text-[color:var(--color-neutral-gray-400)] hover:text-surface hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
               aria-label="Back to dashboard"
             >
               <ArrowLeft size={20} />
@@ -100,7 +100,7 @@ export function DocsHub({
           )}
           <div>
             <h1 className="text-xl font-bold text-surface">Documentation</h1>
-            <p className="text-sm text-gray-400">
+            <p className="text-sm text-[color:var(--color-neutral-gray-400)]">
               Learn how to use Vrooli Ascension
             </p>
           </div>
@@ -110,26 +110,16 @@ export function DocsHub({
             <button
               type="button"
               onClick={handleOpenTutorial}
-              className="px-3 py-2 text-sm text-white bg-flow-accent hover:bg-flow-accent/90 rounded-lg transition-colors"
+              className="px-3 py-2 text-sm text-[color:var(--color-contrast-light)] bg-flow-accent hover:bg-flow-accent/90 rounded-lg transition-colors"
             >
               Open Tutorial
             </button>
           )}
-        {mode === "modal" && onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 text-gray-400 hover:text-surface hover:bg-gray-800 rounded-lg transition-colors"
-            aria-label="Close documentation"
-          >
-            <X size={20} />
-          </button>
-        )}
         </div>
-      </header>
+      </header>}
 
       {/* Tab Navigation */}
-      <nav className="flex overflow-x-auto border-b border-gray-800 px-6 scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-transparent">
+      <nav className="flex overflow-x-auto border-b border-[color:var(--color-neutral-gray-800)] px-6 scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-transparent">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -177,11 +167,9 @@ export function DocsHub({
 
   if (mode === "modal") {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-        <div className="w-full h-full max-w-6xl max-h-[90vh] m-4 rounded-xl overflow-hidden shadow-2xl border border-gray-700">
-          {content}
-        </div>
-      </div>
+      <ResponsiveDialog open title="Documentation" ariaLabel="Documentation" onClose={onClose} closeLabel="Close documentation" size="lg" contentPadding="none">
+        {content}
+      </ResponsiveDialog>
     );
   }
 

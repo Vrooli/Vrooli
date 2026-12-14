@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronDown, ChevronRight, FileCode, TestTube, FileText, Folder, Link, Loader2, AlertCircle } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1";
 import { ScrollArea } from "./ui/scroll-area";
 import { useRelatedFiles } from "../lib/hooks";
 import type { RelatedFile, RelationType } from "../lib/api";
@@ -105,9 +105,9 @@ function getRelationColor(type: RelationType): string {
     case "index":
       return "text-amber-400";
     case "types":
-      return "text-cyan-400";
+      return "text-app-primary";
     default:
-      return "text-slate-400";
+      return "text-app-muted-foreground";
   }
 }
 
@@ -125,7 +125,7 @@ function SectionHeader({ title, count, icon: Icon, color, collapsed, onToggle }:
     <button
       type="button"
       onClick={onToggle}
-      className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium uppercase tracking-wide ${color} bg-slate-800/50 hover:bg-slate-800/80 transition-colors`}
+      className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium uppercase tracking-wide ${color} bg-app-surface-muted/50 hover:bg-app-surface-muted/80 transition-colors`}
     >
       <ChevronIcon className="h-3.5 w-3.5 text-slate-500" />
       <Icon className="h-3.5 w-3.5" />
@@ -146,7 +146,7 @@ function FileItem({ file, onSelect }: { file: RelatedFile; onSelect: () => void 
     <button
       type="button"
       onClick={onSelect}
-      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-slate-800/50 transition-colors"
+      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-app-surface-muted/50 transition-colors"
     >
       <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
       <div className="flex-1 min-w-0 flex items-baseline gap-2">
@@ -197,14 +197,14 @@ export function RelatedFilesPanel({
         <button
           type="button"
           onClick={onBack}
-          className="p-1 -ml-1 text-slate-400 hover:text-slate-200 transition-colors"
+          className="p-1 -ml-1 text-app-muted-foreground hover:text-slate-200 transition-colors"
           aria-label="Back to changes"
           data-testid="related-files-back"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
         <CardTitle className="flex-1 min-w-0">
-          <span className="text-xs text-slate-400">Related to</span>
+          <span className="text-xs text-app-muted-foreground">Related to</span>
           <p className="font-mono text-xs truncate text-slate-200 mt-0.5" title={forPath}>
             {forPath.split("/").pop()}
           </p>
@@ -223,8 +223,8 @@ export function RelatedFilesPanel({
           {/* Error state */}
           {error && !isLoading && (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-              <AlertCircle className="h-8 w-8 text-red-400 mb-3" />
-              <p className="text-sm text-red-400">Failed to load related files</p>
+              <AlertCircle className="h-8 w-8 text-app-danger mb-3" />
+              <p className="text-sm text-app-danger">Failed to load related files</p>
               <p className="text-xs text-slate-500 mt-1">{error.message}</p>
             </div>
           )}
@@ -350,7 +350,7 @@ export function RelatedFilesPanel({
                     title="Types"
                     count={grouped.types.length}
                     icon={FileText}
-                    color="text-cyan-400"
+                    color="text-app-primary"
                     collapsed={typesCollapsed}
                     onToggle={() => setTypesCollapsed(prev => !prev)}
                   />

@@ -7,6 +7,9 @@
     "answered": "الإجابة: {{option}}",
     "answeredBy": "بواسطة",
     "answeredAt": "الوقت",
+    "changeAnswer": "تغيير الإجابة",
+    "changeAnswerDetail": "سيصل هذا الجواب الجديد إلى صاحب الطلب. سيبقى الجواب السابق في السجل، لكن هذا لن يتراجع عن العمل الذي بدأ بالفعل.",
+    "cancelAnswerChange": "إلغاء التغيير",
     "answerNote": "ملاحظة",
     "answerFileNotes": "ملاحظات على الملفات",
     "defaulted": "طُبق {{option}} افتراضيًا. لا يزال بإمكانك الاختيار مرة واحدة، وتحل إجابتك محله.",
@@ -120,7 +123,7 @@
     "reviewNothing": "لم يتم اختيار شيء بعد",
     "reviewRequired": "يحتاج إلى إجابة",
     "reviewSkipped": "بلا إجابة",
-    "closeChoices": "Close choices"
+    "closeChoices": "إغلاق الخيارات"
   },
   "context": {
     "open": "أحتاج إلى مزيد من السياق",
@@ -262,7 +265,7 @@
   "statusBar": {
     "label": "Status update response",
     "read": "Marked as read.",
-    "review": "Review",
+    "review": "مراجعة",
     "notes_one": "{{count}} note",
     "notes": "{{count}} notes",
     "changes_one": "{{count}} change",
@@ -276,7 +279,7 @@
     "notePlaceholder": "Add a note…",
     "selectedChanges": "Selected page changes",
     "noteChip": "Note · {{label}}",
-    "send": "Send",
+    "send": "إرسال",
     "sendCount": "Send {{count}}",
     "sending": "Sending…",
     "markRead": "Mark read",

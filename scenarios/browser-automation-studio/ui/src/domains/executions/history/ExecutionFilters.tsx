@@ -9,11 +9,11 @@ const DEFAULT_FILTERS: StatusFilter[] = ['all', 'running', 'completed', 'failed'
 
 /** Status badge color mapping */
 const statusBadgeColors: Record<StatusFilter, { bg: string; text: string; activeBg: string }> = {
-  all: { bg: 'bg-gray-600', text: 'text-gray-200', activeBg: 'bg-gray-500' },
-  running: { bg: 'bg-green-600/80', text: 'text-green-100', activeBg: 'bg-green-500' },
-  completed: { bg: 'bg-emerald-600/80', text: 'text-emerald-100', activeBg: 'bg-emerald-500' },
-  failed: { bg: 'bg-red-600/80', text: 'text-red-100', activeBg: 'bg-red-500' },
-  cancelled: { bg: 'bg-amber-600/80', text: 'text-amber-100', activeBg: 'bg-amber-500' },
+  all: { bg: 'bg-[color:var(--color-neutral-gray-600)]', text: 'text-[color:var(--color-neutral-gray-200)]', activeBg: 'bg-[color:var(--color-neutral-gray-500)]' },
+  running: { bg: 'bg-[color:var(--color-success-green-600)]/80', text: 'text-[color:var(--color-success-green-100)]', activeBg: 'bg-[color:var(--color-success-green-500)]' },
+  completed: { bg: 'bg-[color:var(--color-success-emerald-600)]/80', text: 'text-[color:var(--color-success-emerald-100)]', activeBg: 'bg-[color:var(--color-success-emerald-500)]' },
+  failed: { bg: 'bg-[color:var(--color-danger-red-600)]/80', text: 'text-[color:var(--color-danger-red-100)]', activeBg: 'bg-[color:var(--color-danger-red-500)]' },
+  cancelled: { bg: 'bg-[color:var(--color-warning-amber-600)]/80', text: 'text-[color:var(--color-warning-amber-100)]', activeBg: 'bg-[color:var(--color-warning-amber-500)]' },
 };
 
 export interface ExecutionFiltersProps {
@@ -118,8 +118,8 @@ export const ExecutionFilters: React.FC<ExecutionFiltersProps> = ({
     <div className={`flex items-center gap-2 ${className}`}>
       {/* Desktop filters */}
       <div className="hidden md:flex items-center gap-2 flex-wrap">
-        {showFilterIcon && <Filter size={14} className="text-gray-500" />}
-        <div className="flex items-center gap-1 bg-gray-800/50 rounded-lg p-1">
+        {showFilterIcon && <Filter size={14} className="text-[color:var(--color-neutral-gray-500)]" />}
+        <div className="flex items-center gap-1 bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg p-1">
           {filters.map((filter) => {
             const isActive = statusFilter === filter;
             return (
@@ -130,8 +130,8 @@ export const ExecutionFilters: React.FC<ExecutionFiltersProps> = ({
                 className={`
                   flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors
                   ${isActive
-                    ? 'bg-gray-700 text-white'
-                    : 'text-gray-400 hover:text-gray-300 hover:bg-gray-700/50'
+                    ? 'bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-contrast-light)]'
+                    : 'text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)]/50'
                   }
                 `}
               >
@@ -150,7 +150,7 @@ export const ExecutionFilters: React.FC<ExecutionFiltersProps> = ({
             ref={buttonRef}
             type="button"
             onClick={() => setIsMobileOpen((prev) => !prev)}
-            className="w-full flex items-center justify-between gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white hover:border-blue-500 transition-colors"
+            className="w-full flex items-center justify-between gap-2 rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)] px-3 py-2 text-sm text-[color:var(--color-contrast-light)] hover:border-[color:var(--color-primary-blue-500)] transition-colors"
             aria-haspopup="listbox"
             aria-expanded={isMobileOpen}
           >
@@ -168,7 +168,7 @@ export const ExecutionFilters: React.FC<ExecutionFiltersProps> = ({
             <div
               ref={dropdownRef}
               style={floatingStyles}
-              className="z-20 rounded-lg border border-gray-700 bg-gray-800 shadow-lg overflow-hidden"
+              className="z-20 rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)] shadow-lg overflow-hidden"
             >
               {filters.map((filter) => {
                 const isActive = statusFilter === filter;
@@ -183,8 +183,8 @@ export const ExecutionFilters: React.FC<ExecutionFiltersProps> = ({
                     className={`
                       w-full flex items-center justify-between px-4 py-2.5 text-sm transition-colors
                       ${isActive
-                        ? 'bg-blue-500/20 text-white'
-                        : 'text-gray-300 hover:bg-gray-700/50 hover:text-white'
+                        ? 'bg-[color:var(--color-primary-blue-500)]/20 text-[color:var(--color-contrast-light)]'
+                        : 'text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)]/50 hover:text-[color:var(--color-contrast-light)]'
                       }
                     `}
                   >
@@ -204,7 +204,7 @@ export const ExecutionFilters: React.FC<ExecutionFiltersProps> = ({
         onClick={onRefresh}
         disabled={isRefreshing}
         className={`
-          flex items-center gap-2 p-2 text-gray-400 hover:text-white hover:bg-gray-700
+          flex items-center gap-2 p-2 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-700)]
           rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed
           ${showRefreshLabel ? 'px-3' : ''}
         `}

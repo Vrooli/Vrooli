@@ -18,9 +18,9 @@ metadata:
 
 ## Make a decision the operator can answer cold
 
-Sending an ask needs no identity, grant or permission request. The Hub stores every
-ask; a per-source bucket only delays device pushes, so never resend because a push
-was held back.
+Sending an ask or an informational notification needs no identity, grant or
+permission request. The Hub stores every accepted request; a per-source bucket
+only delays device pushes, so never resend because a push was held back.
 
 The operator reads your decision on a phone, between other things, with none of
 your context: not your chat, files, IDs or plan. A hard-to-read decision waits, and
@@ -28,7 +28,7 @@ so does every agent behind it.
 
 **A decision is a page plus a packet.** The page shows what is going on, what you
 recommend and what each answer does. The packet is the brief a worker needs to carry
-out the answer, `work/<ID>/BRIEF.md` (`docs/agent-system/LEVELS.md`), sent with
+out the answer, `work/<ID>/BRIEF.md` (`scenarios/research-desk/skills/research-coordination/references/operator-attention.md`), sent with
 `--packet work/<ID>`. The Hub attaches it, the page gains "What happens when you
 approve", and `wait` prints the message that starts the executor. An ask sent
 without a page is shown with the Hub's plain page, which only repeats your question

@@ -35,6 +35,16 @@ A locked phone unlocks itself when it has an unlock profile: `device-control aut
 then `read -rs PIN && printf %s "$PIN" | device-control auth provision <profile-id>`. The PIN never appears in a command line or
 in chat, and a profile whose last attempt failed is not retried until re-provisioned.
 
+Development devices that share one PIN can point every per-device profile at the shared credential identity
+`device-control/dev-default/unlock` (field `pin`), so the PIN is provisioned once while each device keeps its own profile.
+The PIN lives only in the credential authority; never commit it. Device Control resolves the device's active profile
+automatically for `screen ready` and for flows that set `require_unlocked`.
+
+To open Audio Tools' live microphone page on a phone through a lease-owned reverse tunnel, run
+`ops/device-capture-session.sh` (or `device-control flow run --file fixtures/device-capture.json --device <id> --actor operator`).
+It auto-unlocks the phone, opens `http://localhost:<ui-port>/device-capture` in Chrome, and holds the tunnel for the flow
+window; the live transcript renders on the phone.
+
 ## I want to understand it
 
 - [concepts/ARCHITECTURE.md](concepts/ARCHITECTURE.md): identity, transports, leases, flows.

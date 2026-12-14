@@ -20,6 +20,7 @@ final class TvTheme {
     static final int INK = 0xFF081320;
     static final int TEXT = 0xFFF5F5F2;
     static final int SECONDARY = 0xFFBBC9D9;
+    static final int NAVIGATION_INACTIVE = TEXT;
     static final int ACCENT = 0xFFAFF0D0;
     static final int SURFACE = 0xE3102033;
     static final int OVERLAY = 0xF51A2938;

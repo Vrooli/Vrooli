@@ -69,12 +69,13 @@ func (c *DesktopPackagerClient) endpoint(ctx context.Context, path string) (stri
 
 // QuickGenerateRequest is the request for quick desktop generation.
 type QuickGenerateRequest struct {
-	ScenarioName       string   `json:"scenario_name"`
-	TemplateType       string   `json:"template_type,omitempty"`
-	DeploymentMode     string   `json:"deployment_mode"`
-	BundleManifestPath string   `json:"bundle_manifest_path,omitempty"`
-	Platforms          []string `json:"platforms,omitempty"`
-	StrategyID         string   `json:"strategy_id,omitempty"`
+	ScenarioName        string   `json:"scenario_name"`
+	TemplateType        string   `json:"template_type,omitempty"`
+	DeploymentMode      string   `json:"deployment_mode"`
+	DistributionChannel string   `json:"distribution_channel,omitempty"`
+	BundleManifestPath  string   `json:"bundle_manifest_path,omitempty"`
+	Platforms           []string `json:"platforms,omitempty"`
+	StrategyID          string   `json:"strategy_id,omitempty"`
 }
 
 // QuickGenerateResponse is the response from quick desktop generation.

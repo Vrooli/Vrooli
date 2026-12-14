@@ -16,6 +16,7 @@ import { strings } from "../../consts/strings";
 import { errorMessage } from "../../lib/errorMessage";
 import { useTranslation } from "../../i18n";
 import type { ContractFinding } from "@vrooli/proto-types/business-health/v1/contract/contract_pb";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const severityIsError = (severity: string): boolean => severity.toLowerCase() === "error";
 
@@ -224,7 +225,7 @@ function FindingRow({ finding, active, preview, apply, onPreview, onApply }: Fin
 
       {finding.autofixAvailable && (
         <div className="flex flex-col gap-3">
-          <button
+          <RclButton
             type="button"
             data-testid={selectors.findings.previewFix}
             onClick={onPreview}
@@ -234,7 +235,7 @@ function FindingRow({ finding, active, preview, apply, onPreview, onApply }: Fin
             {active && preview.isPending
               ? t(strings.findings.previewLoading)
               : t(strings.findings.previewFix)}
-          </button>
+          </RclButton>
 
           {active && !preview.isPending && (
             <FixPanel preview={preview} apply={apply} onApply={onApply} />
@@ -304,7 +305,7 @@ function FixPanel({ preview, apply, onApply }: FixPanelProps) {
         </ul>
       )}
 
-      <button
+      <RclButton
         type="button"
         data-testid={selectors.findings.applyFix}
         onClick={onApply}
@@ -312,7 +313,7 @@ function FixPanel({ preview, apply, onApply }: FixPanelProps) {
         className="self-start rounded-control border border-app-primary bg-app-primary/10 px-3 py-1.5 text-sm font-medium text-app-primary hover:bg-app-primary/20 disabled:opacity-60"
       >
         {apply.isPending ? t(strings.findings.applying) : t(strings.findings.applyFix)}
-      </button>
+      </RclButton>
 
       {apply.isSuccess && (
         <p role="status" className="text-xs text-app-success">

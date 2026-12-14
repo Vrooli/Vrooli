@@ -270,7 +270,7 @@ func TestObserveActTracePromotionAndCloseMapToBroker(t *testing.T) {
 	assertion := &actionsv1.ActionDefinition{Type: actionsv1.ActionType_ACTION_TYPE_ASSERT}
 	broker := &brokerFixture{trace: automationaccess.Trace{
 		ID: "trace-1", SessionID: "session-1", PermissionRef: "profile-1",
-		Events: []automationaccess.TraceEvent{{Sequence: 2, Kind: "action", OccurredAt: time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC), Instruction: &contracts.CompiledInstruction{Action: action}, Outcome: &contracts.StepOutcome{Success: true}, Parameters: []automationaccess.Parameter{{Name: "query", Kind: "text"}}}},
+		Events: []automationaccess.TraceEvent{{Sequence: 2, Kind: "action", PermissionClass: "act", EffectClass: "navigation", TargetOrigin: "https://example.test", OccurredAt: time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC), Instruction: &contracts.CompiledInstruction{Action: action}, Outcome: &contracts.StepOutcome{Success: true}, Parameters: []automationaccess.Parameter{{Name: "query", Kind: "text"}}}},
 	}}
 	client, closeServer := testClient(t, broker)
 	defer closeServer()
@@ -297,6 +297,9 @@ func TestObserveActTracePromotionAndCloseMapToBroker(t *testing.T) {
 	}
 	if broker.traceSession != "session-1" || trace.Msg.GetTraceId() != "trace-1" || trace.Msg.GetPermissionRef() != "" || len(trace.Msg.GetEvents()) != 1 || trace.Msg.Events[0].GetInstruction().Type != action.Type || !trace.Msg.Events[0].GetActionSucceeded() {
 		t.Fatalf("trace mapping: response=%+v", trace.Msg)
+	}
+	if trace.Msg.Events[0].GetPermissionClass() != "act" || trace.Msg.Events[0].GetEffectClass() != "navigation" || trace.Msg.Events[0].GetTargetOrigin() != "https://example.test" {
+		t.Fatalf("trace omitted source-owned permission/effect scope: %+v", trace.Msg.Events[0])
 	}
 	draft, err := client.DraftTrace(context.Background(), authorizedRequest(&agentaccessv1.DraftTraceRequest{SessionId: "session-1", Name: "preview", Assertions: []*actionsv1.ActionDefinition{assertion}}))
 	if err != nil {

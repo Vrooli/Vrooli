@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Form as RclForm } from "@vrooli/react-component-library/Form/1";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
@@ -58,7 +60,8 @@ function formatBytes(value: bigint): string {
 export function SourceMediaPanel({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [file, setFile] = useState<File>();
+  const picker = useRef<HTMLInputElement>(null);
+  const [hasFile, setHasFile] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const list = useInfiniteQuery({
     queryKey: ["project-source-media", projectId],
@@ -71,16 +74,15 @@ export function SourceMediaPanel({ projectId }: { projectId: string }) {
   });
   const media = list.data?.pages.flatMap((page) => page.sourceMedia) ?? [];
   const upload = useMutation({
-    mutationFn: () => {
+    mutationFn: (file: File) => {
       if (!file) throw new Error(t(strings.media.chooseFile));
       return uploadSourceMedia(projectId, file);
     },
     onSuccess: async (saved) => {
       setSelectedId(saved.id);
       queryClient.setQueryData(["project-source-media-item", projectId, saved.id], { sourceMedia: saved });
-      setFile(undefined);
-      const input = document.getElementById(selectors.media.fileInput) as HTMLInputElement | null;
-      if (input) input.value = "";
+      if (picker.current) picker.current.value = "";
+      setHasFile(false);
       await queryClient.invalidateQueries({ queryKey: ["project-source-media", projectId] });
     },
   });
@@ -180,15 +182,19 @@ export function SourceMediaPanel({ projectId }: { projectId: string }) {
     <Card className="source-media-controls min-w-0">
       <CardHeader><CardTitle as="h3">{t(strings.media.title)}</CardTitle><p className="text-sm text-app-muted-foreground">{t(strings.media.description)}</p></CardHeader>
       <CardContent className="flex flex-col gap-space-md">
-      <form className="flex flex-col gap-space-sm" onSubmit={(event) => { event.preventDefault(); upload.mutate(); }}>
+      <RclForm mode="native" className="flex flex-col gap-space-sm" onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const file = picker.current?.files?.[0];
+        if (file && !upload.isPending) upload.mutate(file);
+      }}>
         <label htmlFor={selectors.media.fileInput} className="text-sm font-medium">{t(strings.media.fileLabel)}</label>
-        <input id={selectors.media.fileInput} data-testid={selectors.media.fileInput} type="file" accept="image/png,image/jpeg,video/mp4,video/quicktime,video/webm,video/x-matroska" disabled={upload.isPending} onChange={(event) => { setFile(event.currentTarget.files?.[0]); upload.reset(); }} aria-describedby={selectors.media.fileHelp} className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 py-2 text-base text-app-foreground file:mr-3 file:min-h-8 file:rounded-control file:border-0 file:bg-app-muted file:px-3 file:text-sm file:font-medium" />
+        <input ref={picker} id={selectors.media.fileInput} data-testid={selectors.media.fileInput} type="file" accept="image/png,image/jpeg,video/mp4,video/quicktime,video/webm,video/x-matroska" disabled={upload.isPending} onChange={(event) => { setHasFile(Boolean(event.currentTarget.files?.length)); upload.reset(); }} aria-describedby={selectors.media.fileHelp} className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 py-2 text-base text-app-foreground file:mr-3 file:min-h-8 file:rounded-control file:border-0 file:bg-app-muted file:px-3 file:text-sm file:font-medium" />
         <p id={selectors.media.fileHelp} className="text-sm text-app-muted-foreground">{t(strings.media.fileHelp)}</p>
-        <div><Button data-testid={selectors.media.uploadButton} type="submit" className="min-h-11" disabled={!file || upload.isPending}>{upload.isPending ? t(strings.media.uploading) : t(strings.media.upload)}</Button></div>
+        <div><Button data-testid={selectors.media.uploadButton} type="submit" className="min-h-11" disabled={!hasFile || upload.isPending}>{upload.isPending ? t(strings.media.uploading) : t(strings.media.upload)}</Button></div>
         {upload.isPending && <p data-testid={selectors.media.pending} role="status">{t(strings.media.uploading)}</p>}
         {upload.error && <div data-testid={selectors.media.uploadError} role="alert" className="rounded-panel border border-app-danger/40 bg-app-danger/10 p-space-sm text-sm"><p>{errorMessage(upload.error, t)}</p><Button type="submit" variant="outline" className="mt-2 min-h-11" disabled={upload.isPending}>{t(strings.media.retry)}</Button></div>}
         {upload.data && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.media.importSuccess, { name: upload.data.originalFilename })}</p>}
-      </form>
+      </RclForm>
 
       <section aria-labelledby={selectors.media.listHeading} className="flex flex-col gap-space-sm">
         <h4 id={selectors.media.listHeading} className="font-medium">{t(strings.media.saved)}</h4>
@@ -197,10 +203,10 @@ export function SourceMediaPanel({ projectId }: { projectId: string }) {
         {!list.isLoading && !list.error && media.length === 0 && <p data-testid={selectors.media.empty} className="text-sm text-app-muted-foreground">{t(strings.media.empty)}</p>}
         {media.length > 0 && <ul data-testid={selectors.media.list} className="flex flex-col divide-y divide-app-border rounded-panel border border-app-border">
           {media.map((item) => <li key={item.id}>
-            <button type="button" data-testid={selectors.media.selectButton({ id: item.id })} aria-pressed={selectedId === item.id} onClick={() => { setSelectedId(item.id); }} className="flex min-h-14 w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-app-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-primary">
+            <RclButton type="button" data-testid={selectors.media.selectButton({ id: item.id })} aria-pressed={selectedId === item.id} onClick={() => { setSelectedId(item.id); }} className="flex min-h-14 w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-app-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-primary">
               <span className="min-w-0"><span className="block truncate text-sm font-medium">{item.originalFilename}</span><span className="block text-xs text-app-muted-foreground">{item.mediaType}{item.width !== undefined && item.height !== undefined ? ` · ${item.width} × ${item.height}` : ""} · {formatBytes(item.sizeBytes)}{item.kind === SourceMediaKind.VIDEO ? ` · ${t(readinessKey(item.readiness))}` : ""}</span></span>
               <span className="shrink-0 text-xs font-medium text-app-primary">{selectedId === item.id ? t(strings.media.selected) : t(strings.media.select)}</span>
-            </button>
+            </RclButton>
           </li>)}
         </ul>}
         {list.hasNextPage && <Button data-testid={selectors.media.loadMore} variant="outline" className="min-h-11 self-start" disabled={list.isFetchingNextPage} onClick={() => { void list.fetchNextPage(); }}>{list.isFetchingNextPage ? t(strings.media.loading) : t(strings.media.loadMore)}</Button>}

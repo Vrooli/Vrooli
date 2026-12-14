@@ -38,9 +38,10 @@ describe("BriefInspector", () => {
     api.getPortalBrief.mockResolvedValue(delivered);
     renderWithProviders(<BriefInspector chatId="chat-1" />);
 
-    await waitFor(() => expect(screen.getByText("DELIVER · EXTERNAL HARNESS · 2026-09-07T12:00:00Z")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Select context brief" })).toHaveTextContent("DELIVER · EXTERNAL HARNESS · 2026-09-07T12:00:00Z"));
     expect(api.listPortalBriefs).toHaveBeenCalledWith({ chatId: "chat-1", consumer: 0, limit: 20 });
-    await user.selectOptions(screen.getByRole("combobox", { name: "Select context brief" }), "brief-1");
+    await user.click(screen.getByRole("button", { name: "Select context brief" }));
+    await user.click(screen.getByRole("option", { name: /DELIVER · EXTERNAL HARNESS/ }));
     await waitFor(() => expect(api.recordPortalBriefUse).toHaveBeenCalledWith("brief-1", -1, 1));
     expect(screen.getByText((value) => value.includes("Searched: cli-health.commands, web-search.live") && value.includes("never executes them"))).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy command" })).toBeInTheDocument();
@@ -58,8 +59,9 @@ describe("BriefInspector", () => {
     api.listPortalBriefs.mockResolvedValue([withheld]);
     api.getPortalBrief.mockResolvedValue(withheld);
     renderWithProviders(<BriefInspector chatId="chat-2" />);
-    await waitFor(() => expect(screen.getByText("WITHHELD · EXTERNAL HARNESS · 2026-09-07T12:00:00Z")).toBeInTheDocument());
-    await user.selectOptions(screen.getByRole("combobox", { name: "Select context brief" }), "brief-2");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Select context brief" })).toHaveTextContent("WITHHELD · EXTERNAL HARNESS · 2026-09-07T12:00:00Z"));
+    await user.click(screen.getByRole("button", { name: "Select context brief" }));
+    await user.click(screen.getByRole("option", { name: /WITHHELD · EXTERNAL HARNESS/ }));
     await waitFor(() => expect(screen.getByText("best item effective score 0.100000 is below threshold")).toBeInTheDocument());
     expect(screen.getByText("best item effective score 0.100000 is below threshold")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Copy command" })).not.toBeInTheDocument();
@@ -92,8 +94,9 @@ describe("BriefInspector", () => {
     api.listPortalBriefs.mockResolvedValueOnce([delivered]);
     api.getPortalBrief.mockRejectedValueOnce(new Error("brief detail failed"));
     renderWithProviders(<BriefInspector chatId="chat-selection-error" />);
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Select context brief" })).toBeInTheDocument());
-    await user.selectOptions(screen.getByRole("combobox", { name: "Select context brief" }), "brief-1");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Select context brief" })).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Select context brief" }));
+    await user.click(screen.getByRole("option", { name: /DELIVER · EXTERNAL HARNESS/ }));
     await waitFor(() => expect(screen.getByText("brief detail failed")).toBeInTheDocument());
   });
 
@@ -110,8 +113,9 @@ describe("BriefInspector", () => {
     const user = userEvent.setup();
     api.listPortalBriefs.mockResolvedValue([delivered]);
     renderWithProviders(<BriefInspector chatId="chat-filter" />);
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Filter context briefs" })).toBeInTheDocument());
-    await user.selectOptions(screen.getByRole("combobox", { name: "Filter context briefs" }), "2");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Filter context briefs" })).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Filter context briefs" }));
+    await user.click(screen.getByRole("option", { name: "PORTAL AGENT" }));
     await waitFor(() => expect(api.listPortalBriefs).toHaveBeenLastCalledWith({ chatId: "chat-filter", consumer: 2, limit: 20 }));
   });
 });

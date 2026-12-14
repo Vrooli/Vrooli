@@ -82,6 +82,7 @@ func (UnavailableProvider) WriteClipboard(context.Context, string) error  { retu
 type Manager struct {
 	mu        sync.Mutex
 	provider  Provider
+	newPeer   func(context.Context, webrtc.Configuration, DataMessageHandler) (*PionPeer, error)
 	now       func() time.Time
 	sessions  map[string]*state
 	previews  map[string]*displayPreview
@@ -140,7 +141,7 @@ func (m *Manager) Signal(ctx context.Context, req *desktopv1.DesktopSignalReques
 	if err == nil && s.peer == nil {
 		peerCtx, cancel := context.WithCancel(context.Background())
 		var peer *PionPeer
-		peer, err = NewPionPeerWithDataHandler(peerCtx, iceConfiguration(req.GetIceServers()), func(label string, payload []byte) {
+		peer, err = m.newPeer(peerCtx, iceConfiguration(req.GetIceServers()), func(label string, payload []byte) {
 			m.handleDataMessage(req.GetSession().GetSessionId(), peer, label, payload)
 		})
 		if err == nil {
@@ -269,7 +270,7 @@ func (m *Manager) handleDataMessage(sessionID string, peer *PionPeer, label stri
 }
 
 func NewManager(provider Provider) *Manager {
-	return &Manager{provider: provider, now: func() time.Time { return time.Now().UTC() },
+	return &Manager{provider: provider, newPeer: NewPionPeerWithDataHandler, now: func() time.Time { return time.Now().UTC() },
 		sessions: make(map[string]*state), previews: make(map[string]*displayPreview)}
 }
 

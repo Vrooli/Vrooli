@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { HealthCard as LibraryHealthCard } from "@vrooli/react-component-library/HealthCard/0.1.6";
+import { HealthCard as LibraryHealthCard } from "@vrooli/react-component-library/HealthCard/0";
 
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";

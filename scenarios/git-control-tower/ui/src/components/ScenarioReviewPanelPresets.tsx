@@ -65,21 +65,21 @@ export function PresetConfigPanel({ config, onChange }: { config: CapturePreset[
 
   return (
     <div className="p-3 space-y-3 min-w-[260px]">
-      <p className="text-xs font-medium text-slate-400">Capture presets</p>
+      <p className="text-xs font-medium text-app-muted-foreground">Capture presets</p>
 
       {/* Current preset list */}
       {config.map(p => (
         <div key={presetKey(p)} className="flex items-center gap-2 text-xs text-slate-300">
           <span className="flex-1 truncate">{p.name}</span>
           <span className="text-slate-500">{p.width}&times;{p.height}</span>
-          <span className={`px-1.5 py-0.5 rounded text-[10px] ${p.theme === "dark" ? "bg-slate-700 text-slate-300" : "bg-slate-800 text-slate-400"}`}>
+          <span className={`px-1.5 py-0.5 rounded text-[10px] ${p.theme === "dark" ? "bg-slate-700 text-slate-300" : "bg-app-surface-muted text-app-muted-foreground"}`}>
             {p.theme === "dark" ? "Dark" : "Light"}
           </span>
           <button
             type="button"
             onClick={() => removePreset(p)}
             disabled={config.length <= 1}
-            className="text-slate-600 hover:text-red-400 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="text-slate-600 hover:text-app-danger disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <X className="h-3 w-3" />
           </button>
@@ -94,13 +94,13 @@ export function PresetConfigPanel({ config, onChange }: { config: CapturePreset[
           placeholder={autoName}
           value={addName}
           onChange={e => setAddName(e.target.value)}
-          className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
+          className="w-full px-2 py-1 rounded bg-app-surface-muted border border-app-border text-xs text-slate-300 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
         />
         <div className="flex items-center gap-1.5">
           <select
             value={addSize}
             onChange={e => setAddSize(e.target.value)}
-            className="flex-1 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="flex-1 px-2 py-1 rounded bg-app-surface-muted border border-app-border text-xs text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
             {sizeEntries.map(([name, s]) => (
               <option key={name} value={name}>{name} ({s.width}&times;{s.height})</option>
@@ -110,7 +110,7 @@ export function PresetConfigPanel({ config, onChange }: { config: CapturePreset[
           <select
             value={addTheme}
             onChange={e => setAddTheme(e.target.value as CaptureTheme)}
-            className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="px-2 py-1 rounded bg-app-surface-muted border border-app-border text-xs text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
             <option value="light">Light</option>
             <option value="dark">Dark</option>
@@ -123,7 +123,7 @@ export function PresetConfigPanel({ config, onChange }: { config: CapturePreset[
               placeholder="W"
               value={addCustomW}
               onChange={e => setAddCustomW(e.target.value)}
-              className="w-20 px-1.5 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-20 px-1.5 py-1 rounded bg-app-surface-muted border border-app-border text-xs text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
             <span className="text-xs text-slate-600">&times;</span>
             <input
@@ -131,7 +131,7 @@ export function PresetConfigPanel({ config, onChange }: { config: CapturePreset[
               placeholder="H"
               value={addCustomH}
               onChange={e => setAddCustomH(e.target.value)}
-              className="w-20 px-1.5 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-20 px-1.5 py-1 rounded bg-app-surface-muted border border-app-border text-xs text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
         )}
@@ -166,7 +166,7 @@ export function ScreenshotImage({
 
   return (
     <div
-      className="rounded-lg border border-slate-800 overflow-hidden bg-slate-900 cursor-pointer hover:ring-2 hover:ring-blue-500/50 transition-shadow"
+      className="rounded-lg border border-slate-800 overflow-hidden bg-app-surface cursor-pointer hover:ring-2 hover:ring-blue-500/50 transition-shadow"
       onClick={onClick}
     >
       <img

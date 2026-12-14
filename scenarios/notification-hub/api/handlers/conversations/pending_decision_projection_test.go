@@ -24,7 +24,7 @@ func TestPendingDecisionProjectionIsOwnerAuthenticatedAndAllowlisted(t *testing.
 	wrongOwner, err := f.client.ListPendingDecisionReferences(context.Background(), wrongOwnerReq)
 	require.Nil(t, wrongOwner)
 	require.Error(t, err)
-	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "a different owner receives the same hidden-as-missing response as an unknown ask")
 
 	page, err := f.client.ListPendingDecisionReferences(context.Background(), reading("owner", &v1.ListPendingDecisionReferencesRequest{Limit: 1}))
 	require.NoError(t, err)

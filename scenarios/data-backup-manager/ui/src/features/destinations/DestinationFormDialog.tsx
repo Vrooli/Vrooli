@@ -1,10 +1,10 @@
 import { useState } from "react";
 
-import { Dialog } from "../../components/ui/dialog";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { Field } from "../../components/ui/field";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Select } from "../../components/ui/select";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useCreateDestination, useUpdateDestination } from "../../hooks/useDestinations";
 import { BackendKind, CapPolicy, type Destination } from "../../api/destinations";
 import { backendSlug, capPolicySlug } from "../../lib/status";
@@ -109,7 +109,7 @@ export function DestinationFormDialog({
       open={open}
       onClose={close}
       title={isEdit ? t(strings.destinations.editTitle) : t(strings.destinations.createTitle)}
-      data-testid={selectors.destinations.form}
+      testId={selectors.destinations.form}
       footer={
         <>
           <Button
@@ -137,7 +137,7 @@ export function DestinationFormDialog({
           </Button>
         </>
       }
-    >
+     closeLabel={t(strings.common.close)}>
       <div className="flex flex-col gap-4">
         {isEdit && <p className="text-xs text-app-muted-foreground">{t(strings.destinations.editLockedHint)}</p>}
         <Field label={t(strings.destinations.name)} hint={isEdit ? undefined : t(strings.destinations.nameHint)} error={nameError}>
@@ -155,17 +155,15 @@ export function DestinationFormDialog({
           {(p) => (
             <Select
               {...p}
+              options={BACKEND_OPTIONS.map((b) => ({
+                value: String(b),
+                label: t(BACKEND_STRINGS[backendSlug(b)]),
+              }))}
               data-testid={selectors.destinations.formBackend}
               value={backend}
               disabled={isEdit}
               onChange={(e) => setBackend(Number(e.target.value))}
-            >
-              {BACKEND_OPTIONS.map((b) => (
-                <option key={b} value={b}>
-                  {t(BACKEND_STRINGS[backendSlug(b)])}
-                </option>
-              ))}
-            </Select>
+            />
           )}
         </Field>
         <Field label={t(strings.destinations.location)} hint={isEdit ? undefined : t(strings.destinations.locationHint)} error={locationError}>
@@ -202,16 +200,14 @@ export function DestinationFormDialog({
           {(p) => (
             <Select
               {...p}
+              options={POLICY_OPTIONS.map((pol) => ({
+                value: String(pol),
+                label: t(CAP_POLICY_STRINGS[capPolicySlug(pol)]),
+              }))}
               data-testid={selectors.destinations.formPolicy}
               value={policy}
               onChange={(e) => setPolicy(Number(e.target.value))}
-            >
-              {POLICY_OPTIONS.map((pol) => (
-                <option key={pol} value={pol}>
-                  {t(CAP_POLICY_STRINGS[capPolicySlug(pol)])}
-                </option>
-              ))}
-            </Select>
+            />
           )}
         </Field>
         {(create.isError || update.isError) && (

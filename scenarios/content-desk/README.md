@@ -2,6 +2,8 @@
 
 Editorial production ledger for marketing content: drafts, verifiable claims, review gates, and publish history
 
+For PP9's current schedule-source cross-owner assessment and unresolved row links, see the [PP9 schedule ownership map](../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/OWNER-MAP.md). The map is an integration reference; it does not change Content Desk ownership or authorize a source read.
+
 This scenario provides
 the standard full-stack Vrooli scenario shape:
 

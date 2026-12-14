@@ -95,7 +95,7 @@ describe("TargetsPage", () => {
     renderWithProviders(<TargetsPage />);
     await screen.findByTestId(selectors.targets.row({ id: "t1" }));
     await user.click(screen.getByTestId(selectors.targets.deregisterButton));
-    await user.click(screen.getByTestId(selectors.targets.deregisterConfirm));
+    await user.click(screen.getByTestId(`${selectors.targets.deregisterConfirmPrefix}-confirm`));
     expect(targetsApi.deregisterTarget).toHaveBeenCalledWith("prompt-manager", "store");
   });
 });

@@ -1,4 +1,4 @@
-import * as MonetizationAccount from '@components/MonetizationAccount';
+import * as MonetizationAccount from '@vrooli/react-component-library/MonetizationAccount/2';
 import { useEntitlementStore } from '@stores/entitlementStore';
 import { LANDING_PAGE_URL } from '@shared/upgradeDestination';
 

@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 
 import { renderWithProviders } from "./test-utils";
-import { selectors } from "./consts/selectors";
 
 vi.mock("./pages/InventoryPage", () => ({
   InventoryPage() {
@@ -30,7 +29,7 @@ describe("App per-route ErrorBoundary", () => {
 
   it("contains a render-time crash in the route without dismounting the shell", async () => {
     renderWithProviders(<App />, { routerEntries: ["/flows"] });
-    expect(await screen.findByTestId(selectors.errorBoundary.root)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByTestId("flow-verifier-app-shell")).toBeInTheDocument();
   });
 });

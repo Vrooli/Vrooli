@@ -4,7 +4,7 @@ import { CalendarClock, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { AsyncSection } from "../components/AsyncSection";
-import { ConfirmDialog } from "../components/ConfirmDialog";
+import { AlertDialog as ConfirmDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { StatusChip } from "../components/ui/status-chip";
 import { PlanFormDialog } from "../features/plans/PlanFormDialog";
@@ -165,12 +165,12 @@ export function PlansPage() {
 
       <ConfirmDialog
         open={deleting !== null}
-        onClose={() => setDeleting(null)}
+        onCancel={() => setDeleting(null)}
         onConfirm={confirmDelete}
         title={t(strings.plans.deleteTitle)}
-        body={t(strings.plans.deleteBody, { name: deleting?.name ?? "" })}
+        description={t(strings.plans.deleteBody, { name: deleting?.name ?? "" })}
         confirmLabel={t(strings.plans.delete)}
-        danger
+        destructive
         busy={del.isPending}
       />
     </section>

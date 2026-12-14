@@ -11,7 +11,7 @@ import { ROUTES } from "../../routes.generated";
 import { Button } from "../../shared/ui/primitives/Button";
 import { PanelHeader } from "../../shared/ui/composites/PanelHeader";
 import { LoadingSkeleton } from "../../shared/ui/composites/LoadingSkeleton";
-import { EmptyState } from "../../shared/ui/composites/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { MetadataList } from "../../shared/ui/composites/MetadataList";
 
 /**
@@ -55,8 +55,7 @@ export function SkillDetail() {
   const skill = skillQuery.data?.skill;
   if (!skill) {
     return (
-      <EmptyState
-        testId={selectors.skills.empty}
+      <EmptyState density="compact"
         title={t(strings.skills.empty)}
         description={t(strings.skills.emptyDescription)}
         action={

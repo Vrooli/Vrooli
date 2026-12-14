@@ -621,7 +621,10 @@ func (r *Reader) resourceArchitectureClaimsAt(now time.Time) ([]ResourceArchitec
 			for _, architecture := range profile.Architectures {
 				declared[strings.TrimSpace(architecture)] = struct{}{}
 			}
-			mismatch := support != "unsupported" && len(declared) == 0
+			// A host resource (for example a Docker service) may explicitly
+			// decline desktop bundling. Missing profiles still need review.
+			noDesktop := strings.TrimSpace(profile.Support) == "unsupported"
+			mismatch := support != "unsupported" && !noDesktop && len(declared) == 0
 			platform := ResourcePlatformClaim{
 				HostOS:        hostOS,
 				Support:       support,
@@ -631,6 +634,8 @@ func (r *Reader) resourceArchitectureClaimsAt(now time.Time) ([]ResourceArchitec
 			}
 			if mismatch {
 				platform.Reason = "resource platform is declared available but its deployment profile declares no architectures"
+			} else if noDesktop && support != "unsupported" {
+				platform.Reason = "host resource available, desktop deployment explicitly unsupported"
 			}
 			for _, architecture := range resourceArchitectures {
 				architectureSupport := "unsupported"

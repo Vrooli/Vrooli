@@ -60,26 +60,26 @@ export function FeatureAccessList() {
           <Lock size={20} className="text-flow-accent" />
           Entitlement Access
         </h3>
-        <p className="text-sm text-gray-400 mt-1">
+        <p className="text-sm text-[color:var(--color-neutral-gray-400)] mt-1">
           See what your current subscription unlocks and what upgrades provide.
         </p>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-3 rounded-xl border border-gray-800 bg-gray-900/40 p-4">
+        <div className="space-y-3 rounded-xl border border-[color:var(--color-neutral-gray-800)] bg-[color:var(--color-neutral-gray-900)]/40 p-4">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-semibold text-surface">Included</h4>
-            <span className="text-xs text-gray-400">{includedFeatures.length}</span>
+            <span className="text-xs text-[color:var(--color-neutral-gray-400)]">{includedFeatures.length}</span>
           </div>
           {includedFeatures.length === 0 ? (
-            <div className="text-sm text-gray-500">No entitlements detected.</div>
+            <div className="text-sm text-[color:var(--color-neutral-gray-500)]">No entitlements detected.</div>
           ) : (
             includedFeatures.map((feature) => {
               const Icon = FEATURE_ICONS[feature.id] ?? Lock;
               return (
                 <div
                   key={feature.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-gray-800 bg-gray-900/60 p-3"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-[color:var(--color-neutral-gray-800)] bg-[color:var(--color-neutral-gray-900)]/60 p-3"
                 >
                   <div className="flex items-center gap-3">
                     <div className="rounded-lg bg-flow-accent/15 p-2">
@@ -87,11 +87,11 @@ export function FeatureAccessList() {
                     </div>
                     <div>
                       <div className="font-medium text-surface">{feature.label}</div>
-                      <p className="text-xs text-gray-500">{feature.description}</p>
+                      <p className="text-xs text-[color:var(--color-neutral-gray-500)]">{feature.description}</p>
                     </div>
                   </div>
-                  <div className="rounded-full bg-green-900/30 p-1.5">
-                    <Check size={16} className="text-green-400" />
+                  <div className="rounded-full bg-[color:var(--color-success-green-900)]/30 p-1.5">
+                    <Check size={16} className="text-[color:var(--color-success-green-400)]" />
                   </div>
                 </div>
               );
@@ -99,13 +99,13 @@ export function FeatureAccessList() {
           )}
         </div>
 
-        <div className="space-y-3 rounded-xl border border-gray-800 bg-gray-900/40 p-4">
+        <div className="space-y-3 rounded-xl border border-[color:var(--color-neutral-gray-800)] bg-[color:var(--color-neutral-gray-900)]/40 p-4">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-semibold text-surface">Locked</h4>
-            <span className="text-xs text-gray-400">{lockedFeatures.length}</span>
+            <span className="text-xs text-[color:var(--color-neutral-gray-400)]">{lockedFeatures.length}</span>
           </div>
           {lockedFeatures.length === 0 ? (
-            <div className="text-sm text-gray-500">You have access to everything listed.</div>
+            <div className="text-sm text-[color:var(--color-neutral-gray-500)]">You have access to everything listed.</div>
           ) : (
             lockedFeatures.map((feature) => {
               const Icon = FEATURE_ICONS[feature.id] ?? Lock;
@@ -113,26 +113,26 @@ export function FeatureAccessList() {
               return (
                 <div
                   key={feature.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-gray-800 bg-gray-900/30 p-3"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-[color:var(--color-neutral-gray-800)] bg-[color:var(--color-neutral-gray-900)]/30 p-3"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-gray-800/70 p-2">
-                      <Icon size={18} className="text-gray-500" />
+                    <div className="rounded-lg bg-[color:var(--color-neutral-gray-800)]/70 p-2">
+                      <Icon size={18} className="text-[color:var(--color-neutral-gray-500)]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-medium text-gray-300">{feature.label}</span>
+                        <span className="font-medium text-[color:var(--color-neutral-gray-300)]">{feature.label}</span>
                         {tierConfig && (
                           <span className={`text-[10px] px-1.5 py-0.5 rounded ${tierConfig.bgColor} ${tierConfig.color}`}>
                             {tierConfig.label}+
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-gray-500">{feature.description}</p>
+                      <p className="text-xs text-[color:var(--color-neutral-gray-500)]">{feature.description}</p>
                     </div>
                   </div>
-                  <div className="rounded-full bg-gray-800 p-1.5">
-                    <X size={16} className="text-gray-500" />
+                  <div className="rounded-full bg-[color:var(--color-neutral-gray-800)] p-1.5">
+                    <X size={16} className="text-[color:var(--color-neutral-gray-500)]" />
                   </div>
                 </div>
               );

@@ -7,6 +7,7 @@ import (
 	"golang.org/x/oauth2"
 )
 
+// #nosec G101 -- OAuth endpoint URLs and public scope identifiers, not credentials.
 const (
 	googleAuthorizationEndpoint = "https://accounts.google.com/o/oauth2/v2/auth"
 	googleTokenEndpoint         = "https://oauth2.googleapis.com/token"
@@ -63,9 +64,13 @@ func validToken(s string, min, max int) bool {
 		return false
 	}
 	for _, c := range s {
-		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.' || c == '~') {
+		if !validTokenCharacter(c) {
 			return false
 		}
 	}
 	return true
+}
+
+func validTokenCharacter(c rune) bool {
+	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.' || c == '~'
 }

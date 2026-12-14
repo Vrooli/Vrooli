@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { DiffStats } from "../lib/api";
-import { formatPath, stripPathPrefix } from "../lib/utils";
+import { stripPathPrefix } from "../lib/utils";
 import { MobileContext, type FileCategory, type FileListProps, type FileRowProps, LineStats, getStatusBadge } from "./FileListTypes";
 import { FileRow } from "./FileRow";
 
@@ -38,7 +38,6 @@ interface VirtualizedFileSectionsProps {
   binaryFiles?: Set<string>;
   runIndex?: FileListProps["runIndex"];
   onOpenRun?: FileListProps["onOpenRun"];
-  maxPathChars: number;
   selectedKeySet?: Set<string>;
   selectionKey: FileListProps["selectionKey"];
   onSelectFile: FileListProps["onSelectFile"];
@@ -53,6 +52,7 @@ interface VirtualizedFileSectionsProps {
   resolvedGroups?: FileListProps["resolvedGroups"];
   onOpenMobileActions?: FileRowProps["onOpenMobileActions"];
   onContextMenu?: FileRowProps["onContextMenu"];
+  selectionMode: boolean;
   mobileSelectionMode: boolean;
   onLongPress?: FileRowProps["onLongPress"];
   onMobileTap?: FileRowProps["onMobileTap"];
@@ -80,7 +80,6 @@ export function VirtualizedFileSections({
   binaryFiles,
   runIndex,
   onOpenRun,
-  maxPathChars,
   selectedKeySet,
   selectionKey,
   onSelectFile,
@@ -95,6 +94,7 @@ export function VirtualizedFileSections({
   resolvedGroups,
   onOpenMobileActions,
   onContextMenu,
+  selectionMode,
   mobileSelectionMode,
   onLongPress,
   onMobileTap,
@@ -161,8 +161,6 @@ export function VirtualizedFileSections({
     getItemKey,
     estimateSize,
     overscan: 8,
-    // Changes content starts below the optional mobile selection toolbar.
-    scrollMargin: scrollRef.current?.querySelector<HTMLElement>("[data-testid=mobile-selection-toolbar]")?.offsetHeight ?? 0,
   });
 
   useEffect(() => {
@@ -191,7 +189,7 @@ export function VirtualizedFileSections({
         if (item.type === "custom") return (
           <div key={item.key} ref={rowVirtualizer.measureElement} data-index={virtualItem.index}
             className="absolute top-0 left-0 right-0"
-            style={{ transform: `translateY(${virtualItem.start - (rowVirtualizer.options?.scrollMargin ?? 0)}px)` }}>
+            style={{ transform: `translateY(${virtualItem.start}px)` }}>
             {item.block.render()}
           </div>
         );
@@ -205,9 +203,9 @@ export function VirtualizedFileSections({
               data-index={virtualItem.index}
               data-testid={`file-section-${section.category}`}
               className="absolute top-0 left-0 right-0 mb-1"
-              style={{ transform: `translateY(${virtualItem.start - (rowVirtualizer.options?.scrollMargin ?? 0)}px)` }}
+              style={{ transform: `translateY(${virtualItem.start}px)` }}
             >
-              <div className={`flex w-full items-center gap-2 rounded px-2 py-1.5 transition-colors hover:bg-slate-800/50 ${isMobile ? "min-h-11" : ""}`}>
+              <div className={`flex w-full items-center gap-2 rounded px-2 py-1.5 transition-colors hover:bg-app-surface-muted/50 ${isMobile ? "min-h-11" : ""}`}>
                 <button
                   type="button"
                   className={`flex min-w-0 flex-1 items-center gap-2 text-left ${isMobile ? "min-h-11" : ""}`}
@@ -221,7 +219,7 @@ export function VirtualizedFileSections({
                     <ChevronRight className={`text-slate-500 ${isMobile ? "h-4 w-4" : "h-3 w-3"}`} />
                   )}
                   {section.icon}
-                  <span className="truncate text-[11px] font-semibold uppercase tracking-[0.09em] text-slate-400">
+                  <span className="truncate text-[11px] font-semibold uppercase tracking-[0.09em] text-app-muted-foreground">
                     {section.title}
                   </span>
                 </button>
@@ -253,12 +251,12 @@ export function VirtualizedFileSections({
             ref={rowVirtualizer.measureElement}
             data-index={virtualItem.index}
             className="absolute top-0 left-0 right-0"
-            style={{ transform: `translateY(${virtualItem.start - (rowVirtualizer.options?.scrollMargin ?? 0)}px)` }}
+            style={{ transform: `translateY(${virtualItem.start}px)` }}
           >
             <ul className="contents">
               <FileRow
                 file={file}
-                displayPath={formatPath(stripPathPrefix(file, section.displayPrefix), maxPathChars)}
+                displayPath={stripPathPrefix(file, section.displayPrefix)}
                 lineStats={section.fileStats?.[file]}
                 badge={getStatusBadge(fileStatuses?.[file], section.category)}
                 isSelected={selectedKeySet?.has(selectionKey(entry)) ?? false}
@@ -287,6 +285,7 @@ export function VirtualizedFileSections({
                 resolvedGroups={resolvedGroups}
                 onOpenMobileActions={onOpenMobileActions}
                 onContextMenu={onContextMenu}
+                selectionMode={selectionMode}
                 mobileSelectionMode={mobileSelectionMode}
                 onLongPress={onLongPress}
                 onMobileTap={onMobileTap}

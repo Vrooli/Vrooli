@@ -144,8 +144,11 @@ describe("PhotographicScenePanel",()=>{
     vi.mocked(getPhotographicPNG).mockRejectedValueOnce(new Error("bad owner bytes"));
     renderWithProviders(<PhotographicScenePanel projectId="p1"/>);
     await user.type(await screen.findByLabelText("Describe the scene"),"A quiet reading room");
-    await user.selectOptions(screen.getByLabelText("Output dimensions"),"512x768");
+    const dimensions = screen.getByRole("button", { name: "Output dimensions" });
+    await user.click(dimensions);
+    await user.keyboard("{ArrowDown}{Enter}");
     await user.click(screen.getByRole("button",{name:"Generate one local image"}));
+    expect(submitPhotographicScene).toHaveBeenCalledWith("p1", expect.objectContaining({ width: 512, height: 768 }));
     await user.click(await screen.findByRole("button",{name:"Import generated image into this project"}));
     expect(await screen.findByText(/could not be imported/)).toBeInTheDocument();
     await user.click(screen.getByRole("button",{name:"Start a different image"}));

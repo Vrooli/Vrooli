@@ -28,6 +28,7 @@ type CommitDeps struct {
 	CandidateSecurity CandidateSecurityScanner
 	Checks            CommitCheckRecorder
 	Attempts          CommitAttemptRecorder
+	QueueSubject      *CommitQueueSubject
 	BeforeMutation    func(context.Context, string) (func(), error)
 	AfterMutation     func(context.Context, string) error
 }
@@ -189,7 +190,7 @@ func createAuthorizedCommit(ctx context.Context, deps CommitDeps, req CommitRequ
 		messageDigest := fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(message)))
 		attempt := CommitAttempt{
 			IntentID: req.IntentID, Repository: repoDir, BaseHead: strings.TrimSpace(string(baseHead)),
-			CandidateTree: candidateTree, MessageDigest: messageDigest, Amend: req.Amend,
+			CandidateTree: candidateTree, MessageDigest: messageDigest, Amend: req.Amend, Queue: deps.QueueSubject,
 		}
 		if err := deps.Attempts.Begin(ctx, attempt); err != nil {
 			if errors.Is(err, ErrCommitAttemptConflict) {
@@ -240,9 +241,12 @@ func createAuthorizedCommit(ctx context.Context, deps CommitDeps, req CommitRequ
 		}
 	}
 	if deps.Attempts != nil {
-		if err := deps.Attempts.Settle(ctx, req.IntentID, commitAttemptCommitted, committed.Hash, CommitAttemptOutcome{
+		settleCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		err := deps.Attempts.Settle(settleCtx, req.IntentID, commitAttemptCommitted, committed.Hash, CommitAttemptOutcome{
 			MutationMS: time.Since(attemptStarted).Milliseconds(),
-		}); err != nil {
+		})
+		stop()
+		if err != nil {
 			settleCommitAttempt(deps.Attempts, req.IntentID, commitAttemptUnknown, "", CommitAttemptOutcome{
 				ErrorCode: "commit_attempt_settlement_failed", FailureStage: "durable_settlement",
 				SafeSummary: "Git commit completed, but durable attempt settlement could not be confirmed.",

@@ -238,7 +238,7 @@ type askListCursor struct {
 // condition); a run or a service only its own. ok is false for an audience that
 // can see nothing.
 func askVisibility(audience AskAudience) (condition string, args []any, ok bool) {
-	if audience.Owner {
+	if audience.Owner || audience.All {
 		return "", nil, true
 	}
 	if audience.empty() {

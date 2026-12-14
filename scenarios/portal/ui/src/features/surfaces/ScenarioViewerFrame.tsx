@@ -1,3 +1,9 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
+import { Form as RclForm } from "@vrooli/react-component-library/Form/1";
+import { createFormStore, useFormStore } from "@vrooli/react-component-library/FormStore/1";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Maximize2, Minimize2, ExternalLink, RefreshCw, ScanSearch, X } from "lucide-react";
 import { resolveApplication, type ApplicationInstanceVariant, type ApplicationTarget } from "../../api/applications";
@@ -167,9 +173,10 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
   const [variantError, setVariantError] = useState("");
   const [reportLoading, setReportLoading] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [reportSeverity, setReportSeverity] = useState("normal");
-  const [reportTitle, setReportTitle] = useState("");
-  const [reportDescription, setReportDescription] = useState("");
+  const reportStore = useMemo(() => createFormStore({ initialValues: { severity: "normal", title: "", description: "" } }), []);
+  const reportSeverity = useFormStore(reportStore, "severity");
+  const reportTitle = useFormStore(reportStore, "title");
+  const reportDescription = useFormStore(reportStore, "description");
   const [reportScreenshot, setReportScreenshot] = useState<Uint8Array | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportReceipt, setReportReceipt] = useState<ReportReceiptState | null>(null);
@@ -334,7 +341,7 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
           : { id: "", digest: "", invalid: true };
       }
     } catch { fixIntent.current = { id: "", digest: "", invalid: true }; }
-    setReportTitle(`${title} issue`); setReportDescription(""); setReportSeverity("normal"); setReportOpen(true);
+    reportStore.setValues({ title: `${title} issue`, description: "", severity: "normal" }); setReportOpen(true);
     const id = crypto.randomUUID(); screenshotRequest.current = id; setReportLoading(true);
     if (screenshotTimeout.current) clearTimeout(screenshotTimeout.current);
     screenshotTimeout.current = setTimeout(() => {
@@ -430,8 +437,7 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
     setLogsOpen(true);
     post({ v: 1, t: "LOGS", cmd: "PULL", requestId, options: { limit: MAX_LOG_EVENTS } });
   };
-  const submitReport = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const submitReport = async (values: { severity: string; title: string; description: string }) => {
     if (!scenario || !reportScreenshot || reportBusy) return;
     if (!access?.account || access.account.expires <= Date.now()) { setReportError(t(strings.appLibrary.reportAccountRequired)); return; }
     setReportBusy(true); setReportError("");
@@ -443,7 +449,7 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
     }
     setReportReceipt({ id, status: "pending", notificationId: "" });
     try {
-      const receipt = await submitApplicationReport({ reportId:id, scenario, ownerUrl:currentSrc, variant:currentVariant, severity:reportSeverity, title:reportTitle, description:reportDescription, screenshotPng:reportScreenshot, logs:logs.map(entry=>({level:entry.level,message:entry.message,timestamp:entry.timestamp??""})), selectedElement:inspectResult ? {selector:inspectResult.selector,tag:inspectResult.tag,text:inspectResult.text,width:inspectResult.width,height:inspectResult.height,fontFamily:inspectResult.fontFamily,fontSize:inspectResult.fontSize,fontWeight:inspectResult.fontWeight,color:inspectResult.color,backgroundColor:inspectResult.backgroundColor} : undefined }, access);
+      const receipt = await submitApplicationReport({ reportId:id, scenario, ownerUrl:currentSrc, variant:currentVariant, severity:values.severity, title:values.title, description:values.description, screenshotPng:reportScreenshot, logs:logs.map(entry=>({level:entry.level,message:entry.message,timestamp:entry.timestamp??""})), selectedElement:inspectResult ? {selector:inspectResult.selector,tag:inspectResult.tag,text:inspectResult.text,width:inspectResult.width,height:inspectResult.height,fontFamily:inspectResult.fontFamily,fontSize:inspectResult.fontSize,fontWeight:inspectResult.fontWeight,color:inspectResult.color,backgroundColor:inspectResult.backgroundColor} : undefined }, access);
       setReportReceipt({id:receipt.reportId,status:receipt.status,notificationId:receipt.notificationId});
       if (receipt.status === "submitted") clearPendingReport(access.actor, scenario, id);
       else setReportError(t(strings.appLibrary.reportUnknown));
@@ -457,7 +463,7 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
     setFixBusy(true); setFixError("");
     try {
       const reportId = fixIntent.current.id || crypto.randomUUID();
-      const request: SwarmFixInput = { reportId, scenario, ownerUrl: currentSrc, variant: currentVariant, severity: reportSeverity, title: reportTitle, description: reportDescription, logs: logs.map(entry=>({level:entry.level,message:entry.message,timestamp:entry.timestamp??""})), selectedElement: inspectResult ? {selector:inspectResult.selector,tag:inspectResult.tag,text:inspectResult.text,width:inspectResult.width,height:inspectResult.height,fontFamily:inspectResult.fontFamily,fontSize:inspectResult.fontSize,fontWeight:inspectResult.fontWeight,color:inspectResult.color,backgroundColor:inspectResult.backgroundColor} : undefined };
+      const request: SwarmFixInput = { reportId, scenario, ownerUrl: currentSrc, variant: currentVariant, severity: reportSeverity.value, title: reportTitle.value, description: reportDescription.value, logs: logs.map(entry=>({level:entry.level,message:entry.message,timestamp:entry.timestamp??""})), selectedElement: inspectResult ? {selector:inspectResult.selector,tag:inspectResult.tag,text:inspectResult.text,width:inspectResult.width,height:inspectResult.height,fontFamily:inspectResult.fontFamily,fontSize:inspectResult.fontSize,fontWeight:inspectResult.fontWeight,color:inspectResult.color,backgroundColor:inspectResult.backgroundColor} : undefined };
       const digest = await prepareSwarmFix(request, access);
       if (fixIntent.current.digest && fixIntent.current.digest !== digest) {
         setFixError(t(strings.appLibrary.fixReportIntentChanged));
@@ -502,7 +508,7 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
   if (!expected) return <div role="alert" data-testid="scenario-viewer-unavailable">{t(strings.appLibrary.frameUnavailable)}</div>;
   if (failed) return <div role="alert" data-testid="scenario-viewer-unavailable" className={className}>
     <p>{t(strings.appLibrary.frameFailed, { app: title })}</p>
-    <button type="button" onClick={() => { setFrameEpoch(value => value + 1); setFailed(false); }}>{t(strings.appLibrary.retryViewer)}</button>
+    <RclButton type="button" onClick={() => { setFrameEpoch(value => value + 1); setFailed(false); }}>{t(strings.appLibrary.retryViewer)}</RclButton>
     <a data-testid={selectors.appLibrary.viewerDirectOpen} href={currentSrc} target="_blank" rel="noopener noreferrer">{t(strings.appLibrary.openDirect)}</a>
   </div>;
 
@@ -510,14 +516,14 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
     <header className="flex min-h-11 flex-wrap items-center justify-between gap-2">
       <h2 className="min-w-0 truncate font-semibold">{title}</h2>
       <nav aria-label={t(strings.appLibrary.viewerControls, { app: title })} className="flex items-center gap-2">
-        {scenario && canUseShadow ? <button type="button" data-testid={selectors.appLibrary.viewerVariant} onClick={() => void changeVariant()} disabled={variantBusy} aria-label={t(currentVariant === "shadow" ? strings.appLibrary.switchToLive : strings.appLibrary.switchToShadow, { current: t(currentVariant === "shadow" ? strings.appLibrary.shadow : strings.appLibrary.live) })}><span>{t(currentVariant === "shadow" ? strings.appLibrary.shadow : strings.appLibrary.live)}</span></button> : scenario && <span role="status" data-testid={selectors.appLibrary.viewerVariant} className="rounded-full border border-app-border px-3 py-1 text-xs">{t(currentVariant === "shadow" ? strings.appLibrary.shadow : strings.appLibrary.live)}</span>}
-        <button type="button" data-testid={selectors.appLibrary.viewerInspect} aria-pressed={inspect} disabled={!bridgeReady} onClick={() => { const next = !inspect; setInspect(next); if (next) setInspectResult(null); post({ v: 1, t: "INSPECT", cmd: next ? "START" : "STOP" }); }}><ScanSearch size={18} aria-hidden /><span className="sr-only">{t(inspect ? strings.appLibrary.stopInspect : strings.appLibrary.inspect)}</span></button>
-        <button type="button" data-testid={selectors.appLibrary.viewerLogs} aria-expanded={logsOpen} disabled={!bridgeReady} onClick={() => logsOpen ? setLogsOpen(false) : requestLogs()}><span>{t(strings.appLibrary.logs)}</span></button>
-        {onTogglePin && <button type="button" data-testid={selectors.appLibrary.viewerPin} aria-pressed={pinned} disabled={pinDisabled} onClick={onTogglePin}>{t(pinned ? strings.appLibrary.unpinTarget : strings.appLibrary.pinTarget,{app:title})}</button>}
-        <button type="button" data-testid={selectors.appLibrary.viewerReport} onClick={() => void resolveReportTools()} disabled={!scenario || reportLoading || !bridgeReady && !(reportReceipt && !["submitted", "not_found"].includes(reportReceipt.status))}>{reportLoading ? t(strings.appLibrary.resolvingReportTools) : t(strings.appLibrary.reportIssue)}</button>
+        {scenario && canUseShadow ? <RclButton type="button" data-testid={selectors.appLibrary.viewerVariant} onClick={() => void changeVariant()} disabled={variantBusy} aria-label={t(currentVariant === "shadow" ? strings.appLibrary.switchToLive : strings.appLibrary.switchToShadow, { current: t(currentVariant === "shadow" ? strings.appLibrary.shadow : strings.appLibrary.live) })}><span>{t(currentVariant === "shadow" ? strings.appLibrary.shadow : strings.appLibrary.live)}</span></RclButton> : scenario && <span role="status" data-testid={selectors.appLibrary.viewerVariant} className="rounded-full border border-app-border px-3 py-1 text-xs">{t(currentVariant === "shadow" ? strings.appLibrary.shadow : strings.appLibrary.live)}</span>}
+        <RclButton type="button" data-testid={selectors.appLibrary.viewerInspect} aria-pressed={inspect} disabled={!bridgeReady} onClick={() => { const next = !inspect; setInspect(next); if (next) setInspectResult(null); post({ v: 1, t: "INSPECT", cmd: next ? "START" : "STOP" }); }}><ScanSearch size={18} aria-hidden /><span className="sr-only">{t(inspect ? strings.appLibrary.stopInspect : strings.appLibrary.inspect)}</span></RclButton>
+        <RclButton type="button" data-testid={selectors.appLibrary.viewerLogs} aria-expanded={logsOpen} disabled={!bridgeReady} onClick={() => logsOpen ? setLogsOpen(false) : requestLogs()}><span>{t(strings.appLibrary.logs)}</span></RclButton>
+        {onTogglePin && <RclButton type="button" data-testid={selectors.appLibrary.viewerPin} aria-pressed={pinned} disabled={pinDisabled} onClick={onTogglePin}>{t(pinned ? strings.appLibrary.unpinTarget : strings.appLibrary.pinTarget,{app:title})}</RclButton>}
+        <RclButton type="button" data-testid={selectors.appLibrary.viewerReport} onClick={() => void resolveReportTools()} disabled={!scenario || reportLoading || !bridgeReady && !(reportReceipt && !["submitted", "not_found"].includes(reportReceipt.status))}>{reportLoading ? t(strings.appLibrary.resolvingReportTools) : t(strings.appLibrary.reportIssue)}</RclButton>
         <a data-testid={selectors.appLibrary.viewerDirectOpen} href={currentSrc} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden /><span className="sr-only">{t(strings.appLibrary.openDirect)}</span></a>
-        <button type="button" data-testid={selectors.appLibrary.viewerFullscreen} aria-label={t(fullscreen ? strings.appLibrary.exitFullscreen : strings.appLibrary.openFullscreen)} onClick={() => setFullscreen(value => !value)}>{fullscreen ? <Minimize2 size={18} aria-hidden /> : <Maximize2 size={18} aria-hidden />}</button>
-        {onClose && <button type="button" aria-label="Close app" onClick={onClose}><X size={18} aria-hidden /></button>}
+        <RclButton type="button" data-testid={selectors.appLibrary.viewerFullscreen} aria-label={t(fullscreen ? strings.appLibrary.exitFullscreen : strings.appLibrary.openFullscreen)} onClick={() => setFullscreen(value => !value)}>{fullscreen ? <Minimize2 size={18} aria-hidden /> : <Maximize2 size={18} aria-hidden />}</RclButton>
+        {onClose && <RclButton type="button" aria-label="Close app" onClick={onClose}><X size={18} aria-hidden /></RclButton>}
       </nav>
     </header>
     {variantError && <p role="status" className="text-sm text-app-muted-foreground">{variantError}</p>}
@@ -527,27 +533,27 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
       {inspectResult.text && <p>{inspectResult.text}</p>}
       <p>{t(strings.appLibrary.inspectSize, { width: inspectResult.width, height: inspectResult.height })}</p>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-2 text-xs"><dt>{t(strings.appLibrary.inspectFont)}</dt><dd>{inspectResult.fontFamily || "Unavailable"} / {inspectResult.fontSize || "Unavailable"} / {inspectResult.fontWeight || "Unavailable"}</dd><dt>{t(strings.appLibrary.inspectColors)}</dt><dd>Text {inspectResult.color || "Unavailable"}; background {inspectResult.backgroundColor || "Unavailable"}</dd></dl>
-      <button type="button" className="mt-2 min-h-11 rounded-control border border-app-border px-3" onClick={() => void resolveReportTools()}>{t(strings.appLibrary.addSelectedToReport)}</button>
+      <RclButton type="button" className="mt-2 min-h-11 rounded-control border border-app-border px-3" onClick={() => void resolveReportTools()}>{t(strings.appLibrary.addSelectedToReport)}</RclButton>
     </section>}
-    {reportOpen && <div role="dialog" aria-modal="true" aria-labelledby="scenario-report-heading" className="fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4"><form onSubmit={submitReport} className="w-full max-w-xl space-y-3 rounded-xl border border-app-border bg-app-card p-5 shadow-xl">
-      <div className="flex items-center justify-between"><h3 id="scenario-report-heading" className="font-semibold">{t(strings.appLibrary.reportHeading,{app:title})}</h3><button type="button" className="min-h-11 min-w-11" onClick={() => setReportOpen(false)} aria-label={t(strings.appLibrary.closeReport)}>×</button></div>
-      {reportReceipt ? <><p role="status">{reportReceipt.status === "not_found" ? t(strings.appLibrary.reportNoRecord) : reportReceipt.status === "recovering" ? t(strings.appLibrary.reportRecovering) : t(strings.appLibrary.reportStatus,{status:reportReceipt.status})}{reportReceipt.notificationId ? ` · Notification ${reportReceipt.notificationId}` : ""}</p>{reportReceipt.status === "not_found" ? <button type="button" className="min-h-11 rounded-control border px-3" onClick={() => void resolveReportTools()} disabled={reportLoading || !bridgeReady}>{t(strings.appLibrary.captureNewReport)}</button> : reportReceipt.status !== "submitted" && <button type="button" className="min-h-11 rounded-control border px-3" onClick={() => void reconcileReport()} disabled={reportBusy}>{reportBusy ? t(strings.appLibrary.reconciling) : t(strings.appLibrary.reconcileDelivery)}</button>}</> : <>
-        <label className="block text-sm">{t(strings.appLibrary.reportSeverity)}<select className="mt-1 min-h-11 w-full rounded-control border bg-app-background px-3" value={reportSeverity} onChange={e=>setReportSeverity(e.target.value)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option></select></label>
-        <label className="block text-sm">{t(strings.appLibrary.reportTitle)}<input className="mt-1 min-h-11 w-full rounded-control border bg-app-background px-3" value={reportTitle} onChange={e=>setReportTitle(e.target.value)} minLength={3} maxLength={120} required /></label>
-        <label className="block text-sm">{t(strings.appLibrary.reportDescription)}<textarea className="mt-1 min-h-24 w-full rounded-control border bg-app-background p-3" value={reportDescription} onChange={e=>setReportDescription(e.target.value)} minLength={10} maxLength={4000} required /></label>
+    {reportOpen && <div role="dialog" aria-modal="true" aria-labelledby="scenario-report-heading" className="fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4"><RclForm store={reportStore} onSubmit={submitReport} className="w-full max-w-xl space-y-3 rounded-xl border border-app-border bg-app-card p-5 shadow-xl">
+      <div className="flex items-center justify-between"><h3 id="scenario-report-heading" className="font-semibold">{t(strings.appLibrary.reportHeading,{app:title})}</h3><RclButton type="button" className="min-h-11 min-w-11" onClick={() => setReportOpen(false)} aria-label={t(strings.appLibrary.closeReport)}>×</RclButton></div>
+      {reportReceipt ? <><p role="status">{reportReceipt.status === "not_found" ? t(strings.appLibrary.reportNoRecord) : reportReceipt.status === "recovering" ? t(strings.appLibrary.reportRecovering) : t(strings.appLibrary.reportStatus,{status:reportReceipt.status})}{reportReceipt.notificationId ? ` · Notification ${reportReceipt.notificationId}` : ""}</p>{reportReceipt.status === "not_found" ? <RclButton type="button" className="min-h-11 rounded-control border px-3" onClick={() => void resolveReportTools()} disabled={reportLoading || !bridgeReady}>{t(strings.appLibrary.captureNewReport)}</RclButton> : reportReceipt.status !== "submitted" && <RclButton type="button" className="min-h-11 rounded-control border px-3" onClick={() => void reconcileReport()} disabled={reportBusy}>{reportBusy ? t(strings.appLibrary.reconciling) : t(strings.appLibrary.reconcileDelivery)}</RclButton>}</> : <>
+        <label className="block text-sm">{t(strings.appLibrary.reportSeverity)}<RclSelect className="mt-1 min-h-11 w-full rounded-control border bg-app-background px-3" value={reportSeverity.value} onValueChange={reportSeverity.setValue} options={[{ value: "low", label: "Low" }, { value: "normal", label: "Normal" }, { value: "high", label: "High" }, { value: "critical", label: "Critical" }]} /></label>
+        <label className="block text-sm">{t(strings.appLibrary.reportTitle)}<RclInput className="mt-1 min-h-11 w-full rounded-control border bg-app-background px-3" value={reportTitle.value} onChange={e=>reportTitle.setValue(e.target.value)} minLength={3} maxLength={120} required /></label>
+        <label className="block text-sm">{t(strings.appLibrary.reportDescription)}<RclTextarea className="mt-1 min-h-24 w-full rounded-control border bg-app-background p-3" value={reportDescription.value} onChange={e=>reportDescription.setValue(e.target.value)} minLength={10} maxLength={4000} required /></label>
         <p role="status">{reportLoading ? t(strings.appLibrary.capturingScreenshot) : reportScreenshot ? t(strings.appLibrary.screenshotAttached,{bytes:reportScreenshot.byteLength,count:logs.length}) : t(strings.appLibrary.screenshotUnavailable)}</p>
         {inspectResult && <p>{t(strings.appLibrary.selectedElementIncluded,{selector:inspectResult.selector})}</p>}
         <section className="space-y-2 rounded border border-app-border p-3" aria-label={t(strings.appLibrary.swarmFixHeading)}>
           <h4 className="font-medium">{t(strings.appLibrary.swarmFixHeading)}</h4>
           <p className="text-sm text-app-muted-foreground">{t(strings.appLibrary.swarmFixDescription)}</p>
           {fixReceipt && <p role="status">{t(strings.appLibrary.fixReportStatus,{status:fixReceipt.status})} · <a className="underline" href={fixReceipt.url}>{fixReceipt.kind}/{fixReceipt.name}</a></p>}
-          <button type="button" data-testid={selectors.appLibrary.viewerSwarmFix} className="min-h-11 rounded-control border border-app-border px-4" onClick={() => void submitFixToSwarm()} disabled={fixBusy || Boolean(fixReceipt) || reportLoading || !scenario || reportTitle.trim().length < 3 || reportDescription.trim().length < 10}>{fixBusy ? t(strings.appLibrary.fixReportSubmitting) : t(strings.appLibrary.submitSwarmFix)}</button>
+          <RclButton type="button" data-testid={selectors.appLibrary.viewerSwarmFix} className="min-h-11 rounded-control border border-app-border px-4" onClick={() => void submitFixToSwarm()} disabled={fixBusy || Boolean(fixReceipt) || reportLoading || !scenario || reportTitle.value.trim().length < 3 || reportDescription.value.trim().length < 10}>{fixBusy ? t(strings.appLibrary.fixReportSubmitting) : t(strings.appLibrary.submitSwarmFix)}</RclButton>
           {fixError && <p role="alert">{fixError}</p>}
         </section>
-        <button type="submit" className="min-h-11 rounded-control bg-app-accent px-4 text-white" disabled={reportBusy || reportLoading || !reportScreenshot}>{reportBusy ? t(strings.appLibrary.submittingReport) : t(strings.appLibrary.submitReport)}</button>
+        <RclButton type="submit" className="min-h-11 rounded-control bg-app-accent px-4 text-white" disabled={reportBusy || reportLoading || !reportScreenshot}>{reportBusy ? t(strings.appLibrary.submittingReport) : t(strings.appLibrary.submitReport)}</RclButton>
       </>}
       {reportError && <p role="alert">{reportError}</p>}
-    </form></div>}
+    </RclForm></div>}
     <p className="sr-only" aria-live="polite">{t(bridgeReady ? strings.appLibrary.bridgeConnected : strings.appLibrary.bridgeUnavailable)}</p>
     <iframe
       key={`${currentSrc}:${bridgeNonce}`}
@@ -577,7 +583,7 @@ export function ScenarioViewerFrame({ scenario, src, title, variant = "live", sh
       onError={handleFrameError}
     />
     {logsOpen && <section aria-label={t(strings.appLibrary.ownerLogs, { app: title })} className="mt-2 max-h-40 overflow-auto rounded border border-app-border p-2">
-      <div className="flex justify-between"><h3 className="font-medium">{t(strings.appLibrary.ownerLogs, { app: title })}</h3><button type="button" aria-label={t(strings.appLibrary.closeLogs)} onClick={() => setLogsOpen(false)}>{t(strings.appLibrary.closeLogs)}</button><button type="button" aria-label={t(strings.appLibrary.refreshLogs)} onClick={requestLogs}><RefreshCw size={16} aria-hidden /></button></div>
+      <div className="flex justify-between"><h3 className="font-medium">{t(strings.appLibrary.ownerLogs, { app: title })}</h3><RclButton type="button" aria-label={t(strings.appLibrary.closeLogs)} onClick={() => setLogsOpen(false)}>{t(strings.appLibrary.closeLogs)}</RclButton><RclButton type="button" aria-label={t(strings.appLibrary.refreshLogs)} onClick={requestLogs}><RefreshCw size={16} aria-hidden /></RclButton></div>
       {logs.length ? <ul>{logs.map((entry, index) => <li key={`${entry.timestamp}-${index}`}><span>{entry.level}: </span>{entry.message}</li>)}</ul> : <p role="status">{t(strings.appLibrary.noOwnerLogs)}</p>}
     </section>}
   </section>;

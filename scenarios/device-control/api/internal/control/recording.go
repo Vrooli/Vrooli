@@ -294,7 +294,10 @@ func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWire
 		}
 		flow.Steps = append(flow.Steps, Step{ID: "wake", Kind: "screen", Target: "wake", RequiredCapabilities: []string{strategy.CapScreenControl}, TimeoutMS: 15000})
 		if request.Home {
-			flow.Steps = append(flow.Steps, Step{ID: "home", Kind: "home-set", RequiredCapabilities: []string{strategy.CapAppLifecycle}, TimeoutMS: 15000})
+			// Capture's Home option navigates to the launcher for this one flow.
+			// home-set changes the device's default launcher and requires a target
+			// plus readback arguments, so it is not appropriate here.
+			flow.Steps = append(flow.Steps, Step{ID: "home", Kind: "key", Target: "HOME", RequiredCapabilities: []string{strategy.CapInput}, TimeoutMS: 15000})
 		}
 	}
 	if kind == "screenshot" {

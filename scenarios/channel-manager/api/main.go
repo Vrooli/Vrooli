@@ -90,7 +90,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("load channel-manager descriptors: %v", err)
 	}
-	channelService, err := core.New(platforms, programs)
+	clock := schedule.System()
+	channelService, err := core.NewWithClock(platforms, programs, clock)
 	if err != nil {
 		log.Fatalf("validate channel-manager descriptors: %v", err)
 	}
@@ -109,9 +110,9 @@ func main() {
 	}
 
 	srv := server.New(
-		server.Deps{Clock: schedule.System(), Logger: log.Default()},
+		server.Deps{Clock: clock, Logger: log.Default()},
 		healthH.Module(db, "channel-manager-api", "1.0.0"),
-		channelManagerH.Module(channelService, channelStore),
+		channelManagerH.ModuleWithClock(channelService, channelStore, clock),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development

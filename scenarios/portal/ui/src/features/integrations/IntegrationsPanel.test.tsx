@@ -1,5 +1,6 @@
 // provider-free-exception: The test uses a provider-free or feature-specific harness to isolate its boundary.
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,7 +45,8 @@ describe("IntegrationsPanel deployment profile setup", () => {
     ];
   });
 
-  it("shows the client profile ready and reports missing local control", () => {
+  it("shows the client profile ready and reports missing local control", async () => {
+    const user = userEvent.setup();
     renderPanel();
 
     expect(screen.getByTestId(selectors.integrations.deploymentProfilePanel)).toBeInTheDocument();
@@ -52,9 +54,8 @@ describe("IntegrationsPanel deployment profile setup", () => {
       "integrations.settings.profileReady",
     );
 
-    fireEvent.change(screen.getByTestId(selectors.integrations.deploymentProfileSelect), {
-      target: { value: "local-control" },
-    });
+    await user.click(screen.getByTestId(selectors.integrations.deploymentProfileSelect));
+    await user.click(screen.getByRole("option", { name: strings.integrations.settings.profileLocalControl }));
     expect(screen.getByTestId(selectors.integrations.deploymentProfileStatus)).toHaveTextContent(
       "integrations.settings.missingCapabilities",
     );
@@ -104,14 +105,14 @@ describe("IntegrationsPanel overview", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it("keeps the search mode control on the Search detail view", () => {
+  it("keeps the search mode control on the Search detail view", async () => {
+    const user = userEvent.setup();
     renderPanel();
     expect(screen.queryByTestId(selectors.integrations.overrideSelect)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: new RegExp(strings.integrations.settings.items.searchHub.name) }));
-    fireEvent.change(screen.getByTestId(selectors.integrations.overrideSelect), {
-      target: { value: String(BehaviorOverride.FORCE_OFF) },
-    });
+    await user.click(screen.getByTestId(selectors.integrations.overrideSelect));
+    await user.click(screen.getByRole("option", { name: strings.integrations.settings.overrideForceOff }));
     expect(setOverride).toHaveBeenCalledWith(BehaviorOverride.FORCE_OFF);
     // The connection settings belong to the overview, not to one integration's detail.
     expect(screen.queryByTestId(selectors.integrations.deploymentProfilePanel)).not.toBeInTheDocument();

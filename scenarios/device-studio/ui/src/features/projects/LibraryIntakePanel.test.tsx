@@ -246,7 +246,8 @@ describe("LibraryIntakePanel", () => {
     const user = userEvent.setup();
     renderWithProviders(<LibraryIntakePanel />);
     await user.click(await screen.findByRole("button", { name: "Edit material" }));
-    await user.selectOptions(screen.getByRole("combobox"), "1");
+    await user.click(screen.getByRole("button", { name: "Observed material" }));
+    await user.click(screen.getByRole("option", { name: /\[1\] display trim/ }));
     await user.type(screen.getByLabelText("New metallic · leave blank to keep"), "0.3");
     await user.type(screen.getByLabelText("New base color RGBA · comma-separated, leave blank to keep"), "0.2,0.3,0.4,1");
     await user.type(screen.getByLabelText("New emissive RGB · comma-separated, leave blank to keep"), "0.1,0.2,0.3");

@@ -50,12 +50,16 @@ export function ZoneColorEvidence({ title, mode, scaledLabel, offLabel, noColorL
   return <div className="lightdesk-color-evidence">
     <strong>{title}</strong>
     <div className="lightdesk-color-values">
-      <span className="lightdesk-color-sample" style={{ backgroundColor: hex }} aria-hidden="true" />
+      <span className="lightdesk-color-sample" style={{
+        backgroundColor: hex,
+      }} aria-hidden="true" />
       <span><b>{hex}</b><small>{t(strings.lightDesk.rgbChannels, { channels: rgbLabel(color) })} · {t(strings.lightDesk.percentageValue, { percent: brightness })}</small></span>
     </div>
     {mode.case === "effect" ? <small className="lightdesk-muted">{t(strings.lightDesk.effectColorInput)}</small> : null}
     {scaled && scaledHex ? <div className="lightdesk-scaled-color">
-      <span className="lightdesk-color-sample lightdesk-color-sample--scaled" style={{ backgroundColor: scaledHex }} aria-hidden="true" />
+      <span className="lightdesk-color-sample lightdesk-color-sample--scaled" style={{
+        backgroundColor: scaledHex,
+      }} aria-hidden="true" />
       <span><small>{scaledLabel}</small><b>{scaledHex}</b><small>{t(strings.lightDesk.rgbChannels, { channels: rgbLabel(scaled) })}</small></span>
     </div> : null}
   </div>;

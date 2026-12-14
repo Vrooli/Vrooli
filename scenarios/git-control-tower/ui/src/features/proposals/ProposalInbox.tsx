@@ -4,7 +4,7 @@ import {
   ProposalState,
   type Proposal,
 } from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
-import { Badge } from "../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { useCombineProposals } from "../../lib/hooks-proposals";
 import {
   hasPriorWork,
@@ -70,7 +70,7 @@ export function ProposalInbox({
       data-testid="proposal-inbox"
     >
       <div className="mx-auto max-w-5xl">
-        <p className="max-w-2xl text-sm leading-relaxed text-slate-400">
+        <p className="max-w-2xl text-sm leading-relaxed text-app-muted-foreground">
           Review agent-proposed work before creating a commit. Closing a
           proposal keeps all code and staged changes.
         </p>
@@ -88,7 +88,7 @@ export function ProposalInbox({
             {(["open", "closed"] as const).map((state) => (
               <button
                 key={state}
-                className={`min-h-10 rounded-md px-4 text-sm capitalize ${filter === state ? "bg-slate-800 text-slate-100" : "text-slate-400"}`}
+                className={`min-h-10 rounded-md px-4 text-sm capitalize ${filter === state ? "bg-app-surface-muted text-slate-100" : "text-app-muted-foreground"}`}
                 onClick={() => {
                   setFilter(state);
                   setSelected([]);
@@ -110,7 +110,7 @@ export function ProposalInbox({
           </div>
           {filter === "open" && (
             <button
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-700 px-4 text-sm text-slate-200 disabled:opacity-40"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-app-border px-4 text-sm text-slate-200 disabled:opacity-40"
               disabled={selected.length < 2 || selected.length > 20}
               onClick={() => {
                 setSubject("Review combined work");
@@ -132,7 +132,7 @@ export function ProposalInbox({
           </p>
         )}
         {isLoading && (
-          <p className="text-sm text-slate-400">Loading proposals…</p>
+          <p className="text-sm text-app-muted-foreground">Loading proposals…</p>
         )}
         {!isLoading && !error && visible.length === 0 && (
           <p className="rounded-lg border border-dashed border-slate-800 px-6 py-12 text-center text-sm text-slate-500">
@@ -144,7 +144,7 @@ export function ProposalInbox({
             <h2 className="mb-2 break-words text-xs font-medium text-slate-500">
               {effortLabel(effort)}
             </h2>
-            <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800 bg-slate-900/30">
+            <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800 bg-app-surface/30">
               {items.map((p) => {
                 const uncertain = p.files.filter((f) => hasPriorWork(f)).length;
                 const status = freshnessMeta(p.freshness?.state);
@@ -211,7 +211,7 @@ export function ProposalInbox({
             data-testid="proposal-combine-preview"
           >
             <h2 className="text-sm font-semibold">Create one review package</h2>
-            <p className="text-xs leading-relaxed text-slate-400">
+            <p className="text-xs leading-relaxed text-app-muted-foreground">
               Combines the exact selected revisions. Shared files appear once.
               Different file versions or proposals without saved contents cannot
               be combined. Working files are never included automatically.
@@ -225,13 +225,13 @@ export function ProposalInbox({
               ))}
             </ul>
             <input
-              className="w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
+              className="w-full rounded border border-app-border bg-app-surface px-3 py-2 text-sm"
               aria-label="Combined commit subject"
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
             />
             <textarea
-              className="w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
+              className="w-full rounded border border-app-border bg-app-surface px-3 py-2 text-sm"
               rows={3}
               aria-label="Combined commit body"
               value={body}
@@ -244,7 +244,7 @@ export function ProposalInbox({
             )}
             <div className="flex justify-end gap-2">
               <button
-                className="min-h-11 px-3 text-sm text-slate-400"
+                className="min-h-11 px-3 text-sm text-app-muted-foreground"
                 onClick={() => setCombining(false)}
               >
                 Cancel

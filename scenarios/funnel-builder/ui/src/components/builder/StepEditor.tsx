@@ -4,6 +4,7 @@ import QuizEditor from './editors/QuizEditor'
 import FormEditor from './editors/FormEditor'
 import ContentEditor from './editors/ContentEditor'
 import CTAEditor from './editors/CTAEditor'
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 interface StepEditorProps {
   step: FunnelStep
@@ -23,7 +24,7 @@ const StepEditor = ({ step }: StepEditorProps) => {
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Step Title
           </label>
-          <input
+          <RclInput
             type="text"
             value={step.title}
             onChange={(e) => handleUpdate({ title: e.target.value })}

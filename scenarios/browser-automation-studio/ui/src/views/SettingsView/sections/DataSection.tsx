@@ -7,13 +7,13 @@ import {
   RotateCcw,
   Trash2,
   RefreshCw,
-  Loader2,
   Check,
 } from 'lucide-react';
 import { useSettingsStore } from '@stores/settingsStore';
 import { useProjectStore } from '@/domains/projects/store';
 import { useExportStore } from '@/domains/exports';
 import { SettingSection } from './shared';
+import { AlertDialog } from '@vrooli/react-component-library/AlertDialog/2';
 
 export function DataSection() {
   const {
@@ -232,10 +232,10 @@ export function DataSection() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 mb-6">
-        <Database size={24} className="text-red-400" />
+        <Database size={24} className="text-[color:var(--color-danger-red-400)]" />
         <div>
           <h2 className="text-lg font-semibold text-surface">Data Management</h2>
-          <p className="text-sm text-gray-400">Clear and manage your stored data</p>
+          <p className="text-sm text-[color:var(--color-neutral-gray-400)]">Clear and manage your stored data</p>
         </div>
       </div>
 
@@ -243,7 +243,7 @@ export function DataSection() {
       <div className="flex justify-end mb-4">
         <button
           onClick={refreshDataCounts}
-          className="flex items-center gap-2 px-3 py-2 text-sm text-subtle hover:text-surface hover:bg-gray-700 rounded-lg transition-colors"
+          className="flex items-center gap-2 px-3 py-2 text-sm text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
         >
           <RefreshCw size={14} />
           Refresh Counts
@@ -255,8 +255,8 @@ export function DataSection() {
         <div
           className={`p-4 rounded-lg border mb-6 ${
             deleteResult.success
-              ? 'bg-green-500/10 border-green-500/30 text-green-300'
-              : 'bg-red-500/10 border-red-500/30 text-red-300'
+              ? 'bg-[color:var(--color-success-green-500)]/10 border-[color:var(--color-success-green-500)]/30 text-[color:var(--color-success-green-300)]'
+              : 'bg-[color:var(--color-danger-red-500)]/10 border-[color:var(--color-danger-red-500)]/30 text-[color:var(--color-danger-red-300)]'
           }`}
         >
           <div className="flex items-start gap-3">
@@ -271,12 +271,12 @@ export function DataSection() {
       )}
 
       {/* Warning banner */}
-      <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 mb-6">
+      <div className="bg-[color:var(--color-warning-amber-500)]/10 border border-[color:var(--color-warning-amber-500)]/30 rounded-lg p-4 mb-6">
         <div className="flex items-start gap-3">
-          <AlertTriangle size={20} className="text-amber-400 flex-shrink-0 mt-0.5" />
+          <AlertTriangle size={20} className="text-[color:var(--color-warning-amber-400)] flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm text-amber-200 font-medium">Danger Zone</p>
-            <p className="text-xs text-amber-300/80 mt-1">
+            <p className="text-sm text-[color:var(--color-warning-amber-200)] font-medium">Danger Zone</p>
+            <p className="text-xs text-[color:var(--color-warning-amber-300)]/80 mt-1">
               The actions on this page will permanently delete your data. Please make sure you have backups before proceeding.
             </p>
           </div>
@@ -286,10 +286,10 @@ export function DataSection() {
       <SettingSection title="Projects & Workflows" tooltip="Delete all projects and their workflows.">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <FolderX size={20} className="text-gray-400" />
+            <FolderX size={20} className="text-[color:var(--color-neutral-gray-400)]" />
             <div>
               <p className="text-sm text-surface">Delete All Projects</p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)]">
                 {projects.length === 0
                   ? 'No projects to delete'
                   : `${projects.length} project${projects.length !== 1 ? 's' : ''} will be deleted along with all workflows`}
@@ -299,7 +299,7 @@ export function DataSection() {
           <button
             onClick={() => setDeleteConfirmation('projects')}
             disabled={projects.length === 0}
-            className="px-4 py-2 text-sm text-red-400 border border-red-500/50 rounded-lg hover:bg-red-500/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 text-sm text-[color:var(--color-danger-red-400)] border border-[color:var(--color-danger-red-500)]/50 rounded-lg hover:bg-[color:var(--color-danger-red-500)]/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Delete All
           </button>
@@ -309,10 +309,10 @@ export function DataSection() {
       <SettingSection title="Exports" tooltip="Delete all exported recordings and files.">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <FileX size={20} className="text-gray-400" />
+            <FileX size={20} className="text-[color:var(--color-neutral-gray-400)]" />
             <div>
               <p className="text-sm text-surface">Delete All Exports</p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)]">
                 {exports.length === 0
                   ? 'No exports to delete'
                   : `${exports.length} export${exports.length !== 1 ? 's' : ''} will be permanently deleted`}
@@ -322,7 +322,7 @@ export function DataSection() {
           <button
             onClick={() => setDeleteConfirmation('exports')}
             disabled={exports.length === 0}
-            className="px-4 py-2 text-sm text-red-400 border border-red-500/50 rounded-lg hover:bg-red-500/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 text-sm text-[color:var(--color-danger-red-400)] border border-[color:var(--color-danger-red-500)]/50 rounded-lg hover:bg-[color:var(--color-danger-red-500)]/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Delete All
           </button>
@@ -332,17 +332,17 @@ export function DataSection() {
       <SettingSection title="Settings" tooltip="Reset all settings to defaults.">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <RotateCcw size={20} className="text-gray-400" />
+            <RotateCcw size={20} className="text-[color:var(--color-neutral-gray-400)]" />
             <div>
               <p className="text-sm text-surface">Reset All Settings</p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)]">
                 Display, replay, workflow defaults, API keys, and presets will be reset
               </p>
             </div>
           </div>
           <button
             onClick={() => setDeleteConfirmation('settings')}
-            className="px-4 py-2 text-sm text-amber-400 border border-amber-500/50 rounded-lg hover:bg-amber-500/10 transition-colors"
+            className="px-4 py-2 text-sm text-[color:var(--color-warning-amber-400)] border border-[color:var(--color-warning-amber-500)]/50 rounded-lg hover:bg-[color:var(--color-warning-amber-500)]/10 transition-colors"
           >
             Reset All
           </button>
@@ -351,31 +351,31 @@ export function DataSection() {
 
       <div className="relative my-8">
         <div className="absolute inset-0 flex items-center" aria-hidden="true">
-          <div className="w-full border-t border-red-500/30"></div>
+          <div className="w-full border-t border-[color:var(--color-danger-red-500)]/30"></div>
         </div>
         <div className="relative flex justify-center">
-          <span className="bg-flow-bg px-3 text-xs text-red-400 uppercase tracking-wider">Nuclear Option</span>
+          <span className="bg-flow-bg px-3 text-xs text-[color:var(--color-danger-red-400)] uppercase tracking-wider">Nuclear Option</span>
         </div>
       </div>
 
-      <div className="border border-red-500/30 rounded-lg p-6 bg-red-500/5">
+      <div className="border border-[color:var(--color-danger-red-500)]/30 rounded-lg p-6 bg-[color:var(--color-danger-red-500)]/5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <Trash2 size={24} className="text-red-400 flex-shrink-0 mt-0.5" />
+            <Trash2 size={24} className="text-[color:var(--color-danger-red-400)] flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-lg font-medium text-surface">Delete Everything</p>
-              <p className="text-sm text-gray-400 mt-1">
+              <p className="text-sm text-[color:var(--color-neutral-gray-400)] mt-1">
                 This will permanently delete all projects, workflows, exports, and reset all settings.
                 Use this to completely start fresh.
               </p>
               <div className="flex flex-wrap gap-2 mt-3">
-                <span className="px-2 py-1 text-xs bg-gray-800 text-gray-400 rounded">
+                <span className="px-2 py-1 text-xs bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-400)] rounded">
                   {projects.length} projects
                 </span>
-                <span className="px-2 py-1 text-xs bg-gray-800 text-gray-400 rounded">
+                <span className="px-2 py-1 text-xs bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-400)] rounded">
                   {exports.length} exports
                 </span>
-                <span className="px-2 py-1 text-xs bg-gray-800 text-gray-400 rounded">
+                <span className="px-2 py-1 text-xs bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-400)] rounded">
                   All settings
                 </span>
               </div>
@@ -383,7 +383,7 @@ export function DataSection() {
           </div>
           <button
             onClick={() => setDeleteConfirmation('all')}
-            className="px-6 py-3 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors flex-shrink-0"
+            className="px-6 py-3 text-sm font-medium text-[color:var(--color-contrast-light)] bg-[color:var(--color-danger-red-600)] rounded-lg hover:bg-[color:var(--color-danger-red-700)] transition-colors flex-shrink-0"
           >
             Delete Everything
           </button>
@@ -391,45 +391,18 @@ export function DataSection() {
       </div>
 
       {/* Confirmation Dialog */}
-      {deleteConfirmation && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl animate-fade-in">
-            <h3 className="text-lg font-semibold text-surface mb-4 flex items-center gap-2">
-              <AlertTriangle size={20} className="text-red-400" />
-              {getDeleteConfirmationTitle()}
-            </h3>
-            <p className="text-sm text-gray-400 mb-6">
-              {getDeleteConfirmationMessage()}
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setDeleteConfirmation(null)}
-                disabled={isDeleting}
-                className="flex-1 px-4 py-2 text-subtle hover:text-surface hover:bg-gray-800 rounded-lg transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                disabled={isDeleting}
-                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                {isDeleting ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" />
-                    Deleting...
-                  </>
-                ) : (
-                  <>
-                    <Trash2 size={16} />
-                    {deleteConfirmation === 'settings' ? 'Reset' : 'Delete'}
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AlertDialog
+        open={!!deleteConfirmation}
+        title={getDeleteConfirmationTitle()}
+        description={getDeleteConfirmationMessage()}
+        destructive
+        busy={isDeleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteConfirmation(null)}
+        confirmLabel={deleteConfirmation === 'settings' ? 'Reset' : 'Delete'}
+        busyLabel="Deleting..."
+        closeLabel="Close delete confirmation"
+      />
     </div>
   );
 }

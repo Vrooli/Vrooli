@@ -95,12 +95,6 @@ func isPreviewWorkspaceScrollNode(node *AXNode) bool {
 	return strings.HasPrefix(testID, "components-editor-gallery") || strings.HasPrefix(testID, "components-editor-example-")
 }
 
-func isAppChromeControlTestID(testID string) bool {
-	return strings.HasPrefix(testID, "layout-sidebar-link-") ||
-		strings.HasPrefix(testID, "layout-bottom-nav-link-") ||
-		strings.HasPrefix(testID, "mobile-nav-")
-}
-
 func isInteractiveNode(node *AXNode) bool {
 	if node == nil {
 		return false

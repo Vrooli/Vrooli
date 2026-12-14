@@ -101,12 +101,12 @@ export function IntroCardSettings() {
       {/* Enable Toggle */}
       <div className="flex items-center justify-between py-2">
         <div className="flex-1">
-          <label className="text-sm text-gray-300 block">Enable Intro Card</label>
-          <span className="text-xs text-gray-500">Show a title slide before the replay starts</span>
+          <label className="text-sm text-[color:var(--color-neutral-gray-300)] block">Enable Intro Card</label>
+          <span className="text-xs text-[color:var(--color-neutral-gray-500)]">Show a title slide before the replay starts</span>
         </div>
         <div className="flex items-center gap-3">
           {!hasAccess && (
-            <span className="flex items-center gap-1 text-xs text-amber-400/80">
+            <span className="flex items-center gap-1 text-xs text-[color:var(--color-warning-amber-400)]/80">
               <Lock size={10} />
               {tierConfig.label}+
             </span>
@@ -118,11 +118,11 @@ export function IntroCardSettings() {
             disabled={!hasAccess}
             onClick={() => hasAccess && updateIntroCard({ enabled: !introCard.enabled })}
             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-flow-accent/50 ${
-              introCard.enabled ? 'bg-flow-accent' : 'bg-gray-700'
+              introCard.enabled ? 'bg-flow-accent' : 'bg-[color:var(--color-neutral-gray-700)]'
             } ${!hasAccess ? 'opacity-60 cursor-not-allowed' : ''}`}
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+              className={`inline-block h-4 w-4 transform rounded-full bg-app-surface shadow-sm transition-transform ${
                 introCard.enabled ? 'translate-x-6' : 'translate-x-1'
               }`}
             />
@@ -132,23 +132,23 @@ export function IntroCardSettings() {
 
       {/* Upgrade banner for restricted tiers */}
       {!hasAccess && (
-        <div className="rounded-xl border border-amber-500/30 bg-gradient-to-r from-amber-950/30 to-amber-900/20 p-4">
+        <div className="rounded-xl border border-[color:var(--color-warning-amber-500)]/30 bg-gradient-to-r from-[color:var(--color-warning-amber-950)]/30 to-[color:var(--color-warning-amber-900)]/20 p-4">
           <div className="flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-amber-500/10">
-              <Crown size={18} className="text-amber-400" />
+            <div className="p-2 rounded-lg bg-[color:var(--color-warning-amber-500)]/10">
+              <Crown size={18} className="text-[color:var(--color-warning-amber-400)]" />
             </div>
             <div className="flex-1">
-              <h4 className="text-sm font-medium text-amber-200">
+              <h4 className="text-sm font-medium text-[color:var(--color-warning-amber-200)]">
                 Intro Cards require {tierConfig.label}
               </h4>
-              <p className="text-xs text-amber-200/60 mt-1">
+              <p className="text-xs text-[color:var(--color-warning-amber-200)]/60 mt-1">
                 Add professional title slides to your replays with custom branding.
               </p>
               <a
                 href={upgradeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 text-xs font-medium text-amber-900 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 rounded-lg transition-all"
+                className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 text-xs font-medium text-[color:var(--color-warning-amber-900)] bg-gradient-to-r from-[color:var(--color-warning-amber-400)] to-[color:var(--color-warning-amber-500)] hover:from-[color:var(--color-warning-amber-300)] hover:to-[color:var(--color-warning-amber-400)] rounded-lg transition-all"
               >
                 Upgrade to {tierConfig.label}
                 <ArrowRight size={12} />
@@ -160,41 +160,41 @@ export function IntroCardSettings() {
 
       {/* Settings (only show when enabled and has access) */}
       {introCard.enabled && hasAccess && (
-        <div className="space-y-4 pt-2 border-t border-gray-800">
+        <div className="space-y-4 pt-2 border-t border-[color:var(--color-neutral-gray-800)]">
           {/* Title */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Title</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Title</label>
             <input
               type="text"
               value={introCard.title}
               onChange={(e) => updateIntroCard({ title: e.target.value })}
               placeholder="Welcome to our demo"
-              className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-flow-accent"
+              className="w-full px-3 py-2 bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent"
             />
           </div>
 
           {/* Subtitle */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Subtitle</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Subtitle</label>
             <input
               type="text"
               value={introCard.subtitle}
               onChange={(e) => updateIntroCard({ subtitle: e.target.value })}
               placeholder="A quick walkthrough of our features"
-              className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-flow-accent"
+              className="w-full px-3 py-2 bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent"
             />
           </div>
 
           {/* Logo Selection */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Logo (optional)</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Logo (optional)</label>
             {logoAsset ? (
               <div
                 className={`flex items-center gap-3 p-3 rounded-lg border ${
-                  logoAsset.isBuiltIn ? 'bg-amber-950/20 border-amber-500/30' : 'bg-gray-800 border-gray-700'
+                  logoAsset.isBuiltIn ? 'bg-[color:var(--color-warning-amber-950)]/20 border-[color:var(--color-warning-amber-500)]/30' : 'bg-[color:var(--color-neutral-gray-800)] border-[color:var(--color-neutral-gray-700)]'
                 }`}
               >
-                <div className="w-10 h-10 rounded-lg overflow-hidden bg-gray-900 flex-shrink-0 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg overflow-hidden bg-[color:var(--color-neutral-gray-900)] flex-shrink-0 flex items-center justify-center">
                   {logoAsset.thumbnail ? (
                     <img
                       src={logoAsset.thumbnail}
@@ -202,14 +202,14 @@ export function IntroCardSettings() {
                       className="w-full h-full object-contain p-1"
                     />
                   ) : (
-                    <ImageIcon size={16} className="text-gray-600" />
+                    <ImageIcon size={16} className="text-[color:var(--color-neutral-gray-600)]" />
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-white truncate">{logoAsset.name}</span>
+                    <span className="text-sm text-[color:var(--color-contrast-light)] truncate">{logoAsset.name}</span>
                     {logoAsset.isBuiltIn && (
-                      <span className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium bg-amber-500/20 text-amber-400 rounded">
+                      <span className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium bg-[color:var(--color-warning-amber-500)]/20 text-[color:var(--color-warning-amber-400)] rounded">
                         <Sparkles size={8} />
                         Built-in
                       </span>
@@ -219,14 +219,14 @@ export function IntroCardSettings() {
                 <button
                   type="button"
                   onClick={() => setShowLogoPicker(true)}
-                  className="px-2 py-1 text-xs text-flow-accent hover:bg-blue-900/30 rounded transition-colors"
+                  className="px-2 py-1 text-xs text-flow-accent hover:bg-[color:var(--color-primary-blue-900)]/30 rounded transition-colors"
                 >
                   Change
                 </button>
                 <button
                   type="button"
                   onClick={() => updateIntroCard({ logoAssetId: null })}
-                  className="p-1 text-gray-500 hover:text-red-400 rounded transition-colors"
+                  className="p-1 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-danger-red-400)] rounded transition-colors"
                 >
                   <X size={14} />
                 </button>
@@ -235,7 +235,7 @@ export function IntroCardSettings() {
               <button
                 type="button"
                 onClick={() => setShowLogoPicker(true)}
-                className="w-full flex items-center justify-center gap-2 p-3 border border-dashed border-gray-700 rounded-lg text-gray-400 hover:border-gray-600 hover:text-white transition-colors"
+                className="w-full flex items-center justify-center gap-2 p-3 border border-dashed border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-neutral-gray-400)] hover:border-[color:var(--color-neutral-gray-600)] hover:text-[color:var(--color-contrast-light)] transition-colors"
               >
                 <ImageIcon size={16} />
                 <span className="text-sm">Select Logo</span>
@@ -245,14 +245,14 @@ export function IntroCardSettings() {
 
           {/* Background Selection */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Background Image (optional)</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Background Image (optional)</label>
             {backgroundAsset ? (
               <div
                 className={`flex items-center gap-3 p-3 rounded-lg border ${
-                  backgroundAsset.isBuiltIn ? 'bg-amber-950/20 border-amber-500/30' : 'bg-gray-800 border-gray-700'
+                  backgroundAsset.isBuiltIn ? 'bg-[color:var(--color-warning-amber-950)]/20 border-[color:var(--color-warning-amber-500)]/30' : 'bg-[color:var(--color-neutral-gray-800)] border-[color:var(--color-neutral-gray-700)]'
                 }`}
               >
-                <div className="w-10 h-10 rounded-lg overflow-hidden bg-gray-900 flex-shrink-0">
+                <div className="w-10 h-10 rounded-lg overflow-hidden bg-[color:var(--color-neutral-gray-900)] flex-shrink-0">
                   {backgroundAsset.thumbnail ? (
                     <img
                       src={backgroundAsset.thumbnail}
@@ -260,21 +260,21 @@ export function IntroCardSettings() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <ImageIcon size={16} className="text-gray-600" />
+                    <ImageIcon size={16} className="text-[color:var(--color-neutral-gray-600)]" />
                   )}
                 </div>
-                <span className="flex-1 text-sm text-white truncate">{backgroundAsset.name}</span>
+                <span className="flex-1 text-sm text-[color:var(--color-contrast-light)] truncate">{backgroundAsset.name}</span>
                 <button
                   type="button"
                   onClick={() => setShowBackgroundPicker(true)}
-                  className="px-2 py-1 text-xs text-flow-accent hover:bg-blue-900/30 rounded transition-colors"
+                  className="px-2 py-1 text-xs text-flow-accent hover:bg-[color:var(--color-primary-blue-900)]/30 rounded transition-colors"
                 >
                   Change
                 </button>
                 <button
                   type="button"
                   onClick={() => updateIntroCard({ backgroundAssetId: null })}
-                  className="p-1 text-gray-500 hover:text-red-400 rounded transition-colors"
+                  className="p-1 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-danger-red-400)] rounded transition-colors"
                 >
                   <X size={14} />
                 </button>
@@ -283,7 +283,7 @@ export function IntroCardSettings() {
               <button
                 type="button"
                 onClick={() => setShowBackgroundPicker(true)}
-                className="w-full flex items-center justify-center gap-2 p-3 border border-dashed border-gray-700 rounded-lg text-gray-400 hover:border-gray-600 hover:text-white transition-colors"
+                className="w-full flex items-center justify-center gap-2 p-3 border border-dashed border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-neutral-gray-400)] hover:border-[color:var(--color-neutral-gray-600)] hover:text-[color:var(--color-contrast-light)] transition-colors"
               >
                 <ImageIcon size={16} />
                 <span className="text-sm">Select Background</span>
@@ -293,38 +293,38 @@ export function IntroCardSettings() {
 
           {/* Background Color (fallback) */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Background Color</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Background Color</label>
             <div className="flex items-center gap-3">
               <input
                 type="color"
                 value={introCard.backgroundColor}
                 onChange={(e) => updateIntroCard({ backgroundColor: e.target.value })}
-                className="w-10 h-10 rounded-lg border border-gray-700 cursor-pointer"
+                className="w-10 h-10 rounded-lg border border-[color:var(--color-neutral-gray-700)] cursor-pointer"
               />
               <input
                 type="text"
                 value={introCard.backgroundColor}
                 onChange={(e) => updateIntroCard({ backgroundColor: e.target.value })}
-                className="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white font-mono text-sm"
+                className="flex-1 px-3 py-2 bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] font-mono text-sm"
               />
             </div>
           </div>
 
           {/* Text Color */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Text Color</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Text Color</label>
             <div className="flex items-center gap-3">
               <input
                 type="color"
                 value={introCard.textColor}
                 onChange={(e) => updateIntroCard({ textColor: e.target.value })}
-                className="w-10 h-10 rounded-lg border border-gray-700 cursor-pointer"
+                className="w-10 h-10 rounded-lg border border-[color:var(--color-neutral-gray-700)] cursor-pointer"
               />
               <input
                 type="text"
                 value={introCard.textColor}
                 onChange={(e) => updateIntroCard({ textColor: e.target.value })}
-                className="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white font-mono text-sm"
+                className="flex-1 px-3 py-2 bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] font-mono text-sm"
               />
             </div>
           </div>
@@ -332,7 +332,7 @@ export function IntroCardSettings() {
           {/* Duration */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-400">Duration</label>
+              <label className="text-sm text-[color:var(--color-neutral-gray-400)]">Duration</label>
               <span className="text-sm font-medium text-flow-accent">{(introCard.duration / 1000).toFixed(1)}s</span>
             </div>
             <input
@@ -344,7 +344,7 @@ export function IntroCardSettings() {
               onChange={(e) => updateIntroCard({ duration: parseInt(e.target.value, 10) })}
               className="w-full accent-flow-accent"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
               <span>1s</span>
               <span>5s</span>
             </div>
@@ -424,8 +424,8 @@ function UnrestrictedIntroCardSettings() {
       {/* Enable Toggle */}
       <div className="flex items-center justify-between py-2">
         <div>
-          <label className="text-sm text-gray-300 block">Enable Intro Card</label>
-          <span className="text-xs text-gray-500">Show a title slide before the replay starts</span>
+          <label className="text-sm text-[color:var(--color-neutral-gray-300)] block">Enable Intro Card</label>
+          <span className="text-xs text-[color:var(--color-neutral-gray-500)]">Show a title slide before the replay starts</span>
         </div>
         <button
           type="button"
@@ -433,11 +433,11 @@ function UnrestrictedIntroCardSettings() {
           aria-checked={introCard.enabled}
           onClick={() => updateIntroCard({ enabled: !introCard.enabled })}
           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-flow-accent/50 ${
-            introCard.enabled ? 'bg-flow-accent' : 'bg-gray-700'
+            introCard.enabled ? 'bg-flow-accent' : 'bg-[color:var(--color-neutral-gray-700)]'
           }`}
         >
           <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+            className={`inline-block h-4 w-4 transform rounded-full bg-app-surface shadow-sm transition-transform ${
               introCard.enabled ? 'translate-x-6' : 'translate-x-1'
             }`}
           />
@@ -445,41 +445,41 @@ function UnrestrictedIntroCardSettings() {
       </div>
 
       {introCard.enabled && (
-        <div className="space-y-4 pt-2 border-t border-gray-800">
+        <div className="space-y-4 pt-2 border-t border-[color:var(--color-neutral-gray-800)]">
           {/* Title */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Title</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Title</label>
             <input
               type="text"
               value={introCard.title}
               onChange={(e) => updateIntroCard({ title: e.target.value })}
               placeholder="Welcome to our demo"
-              className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-flow-accent"
+              className="w-full px-3 py-2 bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent"
             />
           </div>
 
           {/* Subtitle */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Subtitle</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Subtitle</label>
             <input
               type="text"
               value={introCard.subtitle}
               onChange={(e) => updateIntroCard({ subtitle: e.target.value })}
               placeholder="A quick walkthrough of our features"
-              className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-flow-accent"
+              className="w-full px-3 py-2 bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent"
             />
           </div>
 
           {/* Logo Selection */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Logo (optional)</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Logo (optional)</label>
             {logoAsset ? (
               <div
                 className={`flex items-center gap-3 p-3 rounded-lg border ${
-                  logoAsset.isBuiltIn ? 'bg-amber-950/20 border-amber-500/30' : 'bg-gray-800 border-gray-700'
+                  logoAsset.isBuiltIn ? 'bg-[color:var(--color-warning-amber-950)]/20 border-[color:var(--color-warning-amber-500)]/30' : 'bg-[color:var(--color-neutral-gray-800)] border-[color:var(--color-neutral-gray-700)]'
                 }`}
               >
-                <div className="w-10 h-10 rounded-lg overflow-hidden bg-gray-900 flex-shrink-0 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg overflow-hidden bg-[color:var(--color-neutral-gray-900)] flex-shrink-0 flex items-center justify-center">
                   {logoAsset.thumbnail ? (
                     <img
                       src={logoAsset.thumbnail}
@@ -487,14 +487,14 @@ function UnrestrictedIntroCardSettings() {
                       className="w-full h-full object-contain p-1"
                     />
                   ) : (
-                    <ImageIcon size={16} className="text-gray-600" />
+                    <ImageIcon size={16} className="text-[color:var(--color-neutral-gray-600)]" />
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-white truncate">{logoAsset.name}</span>
+                    <span className="text-sm text-[color:var(--color-contrast-light)] truncate">{logoAsset.name}</span>
                     {logoAsset.isBuiltIn && (
-                      <span className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium bg-amber-500/20 text-amber-400 rounded">
+                      <span className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium bg-[color:var(--color-warning-amber-500)]/20 text-[color:var(--color-warning-amber-400)] rounded">
                         <Sparkles size={8} />
                         Built-in
                       </span>
@@ -504,14 +504,14 @@ function UnrestrictedIntroCardSettings() {
                 <button
                   type="button"
                   onClick={() => setShowLogoPicker(true)}
-                  className="px-2 py-1 text-xs text-flow-accent hover:bg-blue-900/30 rounded transition-colors"
+                  className="px-2 py-1 text-xs text-flow-accent hover:bg-[color:var(--color-primary-blue-900)]/30 rounded transition-colors"
                 >
                   Change
                 </button>
                 <button
                   type="button"
                   onClick={() => updateIntroCard({ logoAssetId: null })}
-                  className="p-1 text-gray-500 hover:text-red-400 rounded transition-colors"
+                  className="p-1 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-danger-red-400)] rounded transition-colors"
                 >
                   <X size={14} />
                 </button>
@@ -520,7 +520,7 @@ function UnrestrictedIntroCardSettings() {
               <button
                 type="button"
                 onClick={() => setShowLogoPicker(true)}
-                className="w-full flex items-center justify-center gap-2 p-3 border border-dashed border-gray-700 rounded-lg text-gray-400 hover:border-gray-600 hover:text-white transition-colors"
+                className="w-full flex items-center justify-center gap-2 p-3 border border-dashed border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-neutral-gray-400)] hover:border-[color:var(--color-neutral-gray-600)] hover:text-[color:var(--color-contrast-light)] transition-colors"
               >
                 <ImageIcon size={16} />
                 <span className="text-sm">Select Logo</span>
@@ -530,14 +530,14 @@ function UnrestrictedIntroCardSettings() {
 
           {/* Background Selection */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Background Image (optional)</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Background Image (optional)</label>
             {backgroundAsset ? (
               <div
                 className={`flex items-center gap-3 p-3 rounded-lg border ${
-                  backgroundAsset.isBuiltIn ? 'bg-amber-950/20 border-amber-500/30' : 'bg-gray-800 border-gray-700'
+                  backgroundAsset.isBuiltIn ? 'bg-[color:var(--color-warning-amber-950)]/20 border-[color:var(--color-warning-amber-500)]/30' : 'bg-[color:var(--color-neutral-gray-800)] border-[color:var(--color-neutral-gray-700)]'
                 }`}
               >
-                <div className="w-10 h-10 rounded-lg overflow-hidden bg-gray-900 flex-shrink-0">
+                <div className="w-10 h-10 rounded-lg overflow-hidden bg-[color:var(--color-neutral-gray-900)] flex-shrink-0">
                   {backgroundAsset.thumbnail ? (
                     <img
                       src={backgroundAsset.thumbnail}
@@ -545,21 +545,21 @@ function UnrestrictedIntroCardSettings() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <ImageIcon size={16} className="text-gray-600" />
+                    <ImageIcon size={16} className="text-[color:var(--color-neutral-gray-600)]" />
                   )}
                 </div>
-                <span className="flex-1 text-sm text-white truncate">{backgroundAsset.name}</span>
+                <span className="flex-1 text-sm text-[color:var(--color-contrast-light)] truncate">{backgroundAsset.name}</span>
                 <button
                   type="button"
                   onClick={() => setShowBackgroundPicker(true)}
-                  className="px-2 py-1 text-xs text-flow-accent hover:bg-blue-900/30 rounded transition-colors"
+                  className="px-2 py-1 text-xs text-flow-accent hover:bg-[color:var(--color-primary-blue-900)]/30 rounded transition-colors"
                 >
                   Change
                 </button>
                 <button
                   type="button"
                   onClick={() => updateIntroCard({ backgroundAssetId: null })}
-                  className="p-1 text-gray-500 hover:text-red-400 rounded transition-colors"
+                  className="p-1 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-danger-red-400)] rounded transition-colors"
                 >
                   <X size={14} />
                 </button>
@@ -568,7 +568,7 @@ function UnrestrictedIntroCardSettings() {
               <button
                 type="button"
                 onClick={() => setShowBackgroundPicker(true)}
-                className="w-full flex items-center justify-center gap-2 p-3 border border-dashed border-gray-700 rounded-lg text-gray-400 hover:border-gray-600 hover:text-white transition-colors"
+                className="w-full flex items-center justify-center gap-2 p-3 border border-dashed border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-neutral-gray-400)] hover:border-[color:var(--color-neutral-gray-600)] hover:text-[color:var(--color-contrast-light)] transition-colors"
               >
                 <ImageIcon size={16} />
                 <span className="text-sm">Select Background</span>
@@ -578,38 +578,38 @@ function UnrestrictedIntroCardSettings() {
 
           {/* Background Color */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Background Color</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Background Color</label>
             <div className="flex items-center gap-3">
               <input
                 type="color"
                 value={introCard.backgroundColor}
                 onChange={(e) => updateIntroCard({ backgroundColor: e.target.value })}
-                className="w-10 h-10 rounded-lg border border-gray-700 cursor-pointer"
+                className="w-10 h-10 rounded-lg border border-[color:var(--color-neutral-gray-700)] cursor-pointer"
               />
               <input
                 type="text"
                 value={introCard.backgroundColor}
                 onChange={(e) => updateIntroCard({ backgroundColor: e.target.value })}
-                className="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white font-mono text-sm"
+                className="flex-1 px-3 py-2 bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] font-mono text-sm"
               />
             </div>
           </div>
 
           {/* Text Color */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Text Color</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Text Color</label>
             <div className="flex items-center gap-3">
               <input
                 type="color"
                 value={introCard.textColor}
                 onChange={(e) => updateIntroCard({ textColor: e.target.value })}
-                className="w-10 h-10 rounded-lg border border-gray-700 cursor-pointer"
+                className="w-10 h-10 rounded-lg border border-[color:var(--color-neutral-gray-700)] cursor-pointer"
               />
               <input
                 type="text"
                 value={introCard.textColor}
                 onChange={(e) => updateIntroCard({ textColor: e.target.value })}
-                className="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white font-mono text-sm"
+                className="flex-1 px-3 py-2 bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] font-mono text-sm"
               />
             </div>
           </div>
@@ -617,7 +617,7 @@ function UnrestrictedIntroCardSettings() {
           {/* Duration */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-400">Duration</label>
+              <label className="text-sm text-[color:var(--color-neutral-gray-400)]">Duration</label>
               <span className="text-sm font-medium text-flow-accent">{(introCard.duration / 1000).toFixed(1)}s</span>
             </div>
             <input
@@ -629,7 +629,7 @@ function UnrestrictedIntroCardSettings() {
               onChange={(e) => updateIntroCard({ duration: parseInt(e.target.value, 10) })}
               className="w-full accent-flow-accent"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
               <span>1s</span>
               <span>5s</span>
             </div>

@@ -8,6 +8,8 @@ import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
 import { fleetClient } from "../../api/fleet";
 import { tierMeta } from "./coverage";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const FLEET_QUERY_KEY = ["fleet-coverage"] as const;
 
@@ -76,7 +78,7 @@ export function FleetTable({
 
       {entries.length > 0 && (
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
+          <Table mode="semantic" className="w-full border-collapse text-sm">
             <thead>
               <tr className="text-start text-xs uppercase tracking-wide text-app-muted-foreground">
                 <th scope="col" className="px-2 py-1 text-start font-medium">{t(strings.fleet.col.scenario)}</th>
@@ -105,7 +107,7 @@ export function FleetTable({
                     onClick={() => onSelect(entry.scenario)}
                   >
                     <td className="px-2 py-1.5">
-                      <button
+                      <RclButton
                         type="button"
                         className="font-medium text-app-foreground hover:underline focus:underline focus:outline-none"
                         aria-pressed={isSelected}
@@ -115,7 +117,7 @@ export function FleetTable({
                         }}
                       >
                         {entry.scenario}
-                      </button>
+                      </RclButton>
                     </td>
                     <td className="px-2 py-1.5">
                       <span
@@ -154,7 +156,7 @@ export function FleetTable({
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </section>

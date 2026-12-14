@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, HardDrive, Info } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useTrackedBinaries, useUntrackBinary } from "../lib/hooks";
 import type { TrackedBinary } from "../lib/api";
 
@@ -66,7 +66,7 @@ export function TrackedBinariesSection({ isMobile, repoId }: TrackedBinariesSect
     return (
       <div className="space-y-4">
         {heading}
-        <p className={`${textXs} text-red-400`}>Failed to scan for large or generated tracked files: {query.error.message}</p>
+        <p className={`${textXs} text-app-danger`}>Failed to scan for large or generated tracked files: {query.error.message}</p>
       </div>
     );
   }
@@ -95,9 +95,9 @@ export function TrackedBinariesSection({ isMobile, repoId }: TrackedBinariesSect
       </div>
 
       {query.data?.history_warning && (
-        <div className={`flex items-start gap-2 rounded-lg border border-slate-800 bg-slate-900/40 ${px} ${py}`}>
-          <Info className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
-          <p className={`${textXs} text-slate-400`}>{query.data.history_warning}</p>
+        <div className={`flex items-start gap-2 rounded-lg border border-slate-800 bg-app-surface/40 ${px} ${py}`}>
+          <Info className="h-4 w-4 text-app-muted-foreground mt-0.5 shrink-0" />
+          <p className={`${textXs} text-app-muted-foreground`}>{query.data.history_warning}</p>
         </div>
       )}
 
@@ -114,7 +114,7 @@ export function TrackedBinariesSection({ isMobile, repoId }: TrackedBinariesSect
               className={`space-y-2 rounded-lg border border-amber-900/40 bg-amber-950/10 ${px} ${py}`}
             >
               <div className="flex items-start gap-2">
-                <HardDrive className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" />
+                <HardDrive className="h-4 w-4 text-app-warning mt-0.5 shrink-0" />
                 {/* Full path, filename emphasized; wraps instead of truncating so
                     every name stays readable on a narrow screen. */}
                 <p className={`${textSm} min-w-0 flex-1 break-all font-mono leading-snug`} title={binary.path}>
@@ -130,17 +130,16 @@ export function TrackedBinariesSection({ isMobile, repoId }: TrackedBinariesSect
                 <span className="break-all">ignore in {ignoreTarget}</span>
                 {binary.already_ignored && <span className="text-slate-600">&middot; already ignored</span>}
               </p>
-              <p className={`${textXs} text-slate-400`}>
+              <p className={`${textXs} text-app-muted-foreground`}>
                 This keeps the local file, removes it from the Git index, and adds the rule to {ignoreTarget}.
               </p>
               <div className="flex justify-end">
                 <Button
                   variant="secondary"
                   size="sm"
-                  className={`h-8 px-3 text-xs ${isMobile ? "w-full" : ""}`}
+                  className={`h-8 px-3 text-xs ${isMobile ? "w-full" : ""} !bg-transparent`}
                   onClick={() => handleUntrack(binary)}
                   disabled={busy}
-                  style={{ background: "transparent" }}
                 >
                   {pendingPath === binary.path ? "Untracking…" : "Keep local & untrack"}
                 </Button>
@@ -151,7 +150,7 @@ export function TrackedBinariesSection({ isMobile, repoId }: TrackedBinariesSect
       </div>
 
       {untrack.isError && (
-        <p className={`${textXs} text-red-400`}>Untrack failed: {untrack.error.message}</p>
+        <p className={`${textXs} text-app-danger`}>Untrack failed: {untrack.error.message}</p>
       )}
     </div>
   );

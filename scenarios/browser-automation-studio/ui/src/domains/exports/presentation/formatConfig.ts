@@ -17,26 +17,26 @@ import type {
 export const FORMAT_CONFIG: Record<ExportFormat, ExportFormatDisplayConfig> = {
   mp4: {
     icon: Film,
-    color: 'text-purple-400',
-    bgColor: 'bg-purple-500/10',
+    color: 'text-[color:var(--color-accent-purple-400)]',
+    bgColor: 'bg-[color:var(--color-accent-purple-500)]/10',
     label: 'MP4 Video',
   },
   gif: {
     icon: Image,
-    color: 'text-pink-400',
-    bgColor: 'bg-pink-500/10',
+    color: 'text-[color:var(--color-accent-pink-400)]',
+    bgColor: 'bg-[color:var(--color-accent-pink-500)]/10',
     label: 'Animated GIF',
   },
   json: {
     icon: FileJson,
-    color: 'text-blue-400',
-    bgColor: 'bg-blue-500/10',
+    color: 'text-[color:var(--color-primary-blue-400)]',
+    bgColor: 'bg-[color:var(--color-primary-blue-500)]/10',
     label: 'JSON Package',
   },
   html: {
     icon: Globe,
-    color: 'text-green-400',
-    bgColor: 'bg-green-500/10',
+    color: 'text-[color:var(--color-success-green-400)]',
+    bgColor: 'bg-[color:var(--color-success-green-500)]/10',
     label: 'HTML Bundle',
   },
 };

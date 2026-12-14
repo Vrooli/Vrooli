@@ -1,4 +1,7 @@
 import { useMemo, useState, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
+import { useConfirmDialog } from '@hooks/useConfirmDialog';
+import { ConfirmDialog } from '@shared/ui/ConfirmDialog';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 import {
   ArrowLeft,
   Settings,
@@ -6,8 +9,6 @@ import {
   RotateCcw,
   Shuffle,
   Save,
-  Check,
-  Bookmark,
   Monitor,
   Wrench,
   Sparkles,
@@ -165,6 +166,8 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
   const hasAppliedServerExtrasRef = useRef(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [newPresetName, setNewPresetName] = useState('');
+  const presetNameRef = useRef<HTMLInputElement>(null);
+  const { dialogState, requestConfirmation, close } = useConfirmDialog();
 
   const styleOverrides = useMemo(
     () => ({
@@ -296,25 +299,25 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
     return () => observer.disconnect();
   }, [activeTab]);
 
-  const handleReset = useCallback(() => {
+  const handleReset = useCallback(async () => {
     if (activeTab === 'display') {
-      if (window.confirm('Reset all display settings to defaults?')) {
+      if (await requestConfirmation({ title: 'Reset display settings?', message: 'All display settings will return to their defaults.', confirmLabel: 'Reset', danger: true })) {
         resetDisplaySettings();
       }
     } else if (activeTab === 'replay') {
-      if (window.confirm('Reset all replay settings to defaults?')) {
+      if (await requestConfirmation({ title: 'Reset replay settings?', message: 'All replay settings will return to their defaults.', confirmLabel: 'Reset', danger: true })) {
         resetReplaySettings();
       }
     } else if (activeTab === 'workflow') {
-      if (window.confirm('Reset all workflow defaults to their original values?')) {
+      if (await requestConfirmation({ title: 'Reset workflow defaults?', message: 'All workflow defaults will return to their original values.', confirmLabel: 'Reset', danger: true })) {
         resetWorkflowDefaults();
       }
     } else if (activeTab === 'apikeys') {
-      if (window.confirm('Clear all API keys? This cannot be undone.')) {
+      if (await requestConfirmation({ title: 'Clear all API keys?', message: 'This action cannot be undone.', confirmLabel: 'Clear keys', danger: true })) {
         clearApiKeys();
       }
     }
-  }, [activeTab, resetDisplaySettings, resetReplaySettings, resetWorkflowDefaults, clearApiKeys]);
+  }, [activeTab, confirm, resetDisplaySettings, resetReplaySettings, resetWorkflowDefaults, clearApiKeys]);
 
   const handleRandomize = useCallback(() => {
     randomizeSettings();
@@ -330,26 +333,27 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
 
   return (
     <div className="flex h-full flex-col bg-flow-bg">
+      <ConfirmDialog state={dialogState} onClose={close} />
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-gray-800 bg-flow-bg/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-[color:var(--color-neutral-gray-800)] bg-flow-bg/95 backdrop-blur">
         <div className="px-4 py-4 sm:px-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
                 onClick={onBack}
-                className="p-2 text-subtle hover:text-surface hover:bg-gray-700 rounded-lg transition-colors"
+                className="p-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
                 title="Back to Dashboard"
                 aria-label="Back to Dashboard"
               >
                 <ArrowLeft size={20} />
               </button>
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-gray-800 rounded-lg">
+                <div className="p-2 bg-[color:var(--color-neutral-gray-800)] rounded-lg">
                   <Settings size={20} className="text-flow-accent" />
                 </div>
                 <div>
                   <h1 className="text-xl font-bold text-surface">Settings</h1>
-                  <p className="text-sm text-gray-400 hidden sm:block">Manage your preferences and integrations</p>
+                  <p className="text-sm text-[color:var(--color-neutral-gray-400)] hidden sm:block">Manage your preferences and integrations</p>
                 </div>
               </div>
             </div>
@@ -357,7 +361,7 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
               {activeTab === 'replay' && (
                 <button
                   onClick={handleRandomize}
-                  className="flex items-center gap-2 px-3 py-2 text-sm text-amber-400 hover:text-amber-300 hover:bg-amber-900/30 rounded-lg transition-colors"
+                  className="flex items-center gap-2 px-3 py-2 text-sm text-[color:var(--color-warning-amber-400)] hover:text-[color:var(--color-warning-amber-300)] hover:bg-[color:var(--color-warning-amber-900)]/30 rounded-lg transition-colors"
                   title="Randomize all settings"
                 >
                   <Shuffle size={16} />
@@ -367,7 +371,7 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
               {activeTab === 'replay' && (
                 <button
                   onClick={() => setShowSaveDialog(true)}
-                  className="flex items-center gap-2 px-3 py-2 text-sm text-flow-accent hover:text-blue-300 hover:bg-blue-900/30 rounded-lg transition-colors"
+                  className="flex items-center gap-2 px-3 py-2 text-sm text-flow-accent hover:text-[color:var(--color-primary-blue-300)] hover:bg-[color:var(--color-primary-blue-900)]/30 rounded-lg transition-colors"
                   title="Save current settings as a preset"
                 >
                   <Save size={16} />
@@ -376,7 +380,7 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
               )}
               <button
                 onClick={handleReset}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-subtle hover:text-surface hover:bg-gray-700 rounded-lg transition-colors"
+                className="flex items-center gap-2 px-3 py-2 text-sm text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
                 title={activeTab === 'apikeys' ? 'Clear all API keys' : 'Reset to defaults'}
               >
                 <RotateCcw size={16} />
@@ -388,7 +392,7 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
       </header>
 
       {/* Tabs */}
-      <div className="border-b border-gray-800 bg-flow-bg/95 backdrop-blur">
+      <div className="border-b border-[color:var(--color-neutral-gray-800)] bg-flow-bg/95 backdrop-blur">
         <div className="px-4 sm:px-6">
           <nav className="flex gap-1 -mb-px overflow-x-auto">
             {SETTINGS_TABS.map((tab) => (
@@ -398,7 +402,7 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                   activeTab === tab.id
                     ? 'border-flow-accent text-surface'
-                    : 'border-transparent text-subtle hover:text-surface hover:border-gray-600'
+                    : 'border-transparent text-subtle hover:text-surface hover:border-[color:var(--color-neutral-gray-600)]'
                 }`}
               >
                 {tab.icon}
@@ -410,47 +414,48 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
       </div>
 
       {/* Save Preset Dialog */}
-      {showSaveDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl animate-fade-in">
-            <h3 className="text-lg font-semibold text-surface mb-4 flex items-center gap-2">
-              <Bookmark size={20} className="text-flow-accent" />
+      <ResponsiveDialog
+        open={showSaveDialog}
+        onClose={() => setShowSaveDialog(false)}
+        title="Save Preset"
+        closeLabel="Close save preset"
+        size="sm"
+        contentPadding="comfortable"
+        initialFocusRef={presetNameRef}
+        footer={
+          <>
+            <button
+              onClick={() => setShowSaveDialog(false)}
+              className="px-4 py-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSavePreset}
+              disabled={!newPresetName.trim()}
+              className="px-4 py-2 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-app-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
               Save Preset
-            </h3>
-            <p className="text-sm text-gray-400 mb-4">
-              Save your current settings as a reusable preset.
-            </p>
-            <input
-              type="text"
-              value={newPresetName}
-              onChange={(e) => setNewPresetName(e.target.value)}
-              placeholder="My Custom Preset"
-              className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-surface placeholder-gray-500 focus:outline-none focus:border-flow-accent focus:ring-2 focus:ring-flow-accent/30"
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSavePreset();
-                if (e.key === 'Escape') setShowSaveDialog(false);
-              }}
-            />
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setShowSaveDialog(false)}
-                className="flex-1 px-4 py-2 text-subtle hover:text-surface hover:bg-gray-800 rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSavePreset}
-                disabled={!newPresetName.trim()}
-                className="flex-1 px-4 py-2 bg-flow-accent text-white rounded-lg hover:bg-blue-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                <Check size={16} />
-                Save Preset
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </button>
+          </>
+        }
+      >
+        <p className="mb-4 text-sm text-[color:var(--color-neutral-gray-400)]">
+          Save your current settings as a reusable preset.
+        </p>
+        <input
+          ref={presetNameRef}
+          type="text"
+          value={newPresetName}
+          onChange={(e) => setNewPresetName(e.target.value)}
+          placeholder="My Custom Preset"
+          aria-label="Preset name"
+          className="w-full rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)] px-4 py-3 text-surface placeholder-[color:var(--color-neutral-gray-500)] focus:border-flow-accent focus:outline-none focus:ring-2 focus:ring-flow-accent/30"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleSavePreset();
+          }}
+        />
+      </ResponsiveDialog>
 
       {/* Content */}
       <div className="flex-1 overflow-hidden flex flex-col lg:flex-row">
@@ -476,17 +481,17 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
         {activeTab === 'replay' && (
           <div
             data-theme="dark"
-            className="lg:w-1/2 xl:w-3/5 border-t lg:border-t-0 lg:border-l border-gray-800 bg-gray-900/50 flex flex-col min-h-0 overflow-hidden"
+            className="lg:w-1/2 xl:w-3/5 border-t lg:border-t-0 lg:border-l border-[color:var(--color-neutral-gray-800)] bg-[color:var(--color-neutral-gray-900)]/50 flex flex-col min-h-0 overflow-hidden"
           >
-            <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-gray-800">
+            <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-[color:var(--color-neutral-gray-800)]">
               <div className="flex items-center gap-2">
-                <Film size={16} className="text-gray-400" />
+                <Film size={16} className="text-[color:var(--color-neutral-gray-400)]" />
                 <span className="text-sm font-medium text-surface">Live Preview</span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsPreviewPlaying(!isPreviewPlaying)}
-                className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-400 hover:text-surface bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
+                className="flex items-center gap-2 px-3 py-1.5 text-sm text-[color:var(--color-neutral-gray-400)] hover:text-surface bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
               >
                 {isPreviewPlaying ? <Pause size={14} /> : <Play size={14} />}
                 {isPreviewPlaying ? 'Pause' : 'Play'}
@@ -496,8 +501,8 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
               <div ref={previewBoundsRef} className="absolute inset-4 flex items-center justify-center">
                 <Suspense
                   fallback={
-                    <div className="w-full aspect-video flex items-center justify-center bg-gray-800 rounded-lg">
-                      <span className="text-gray-400">Loading preview...</span>
+                    <div className="w-full aspect-video flex items-center justify-center bg-[color:var(--color-neutral-gray-800)] rounded-lg">
+                      <span className="text-[color:var(--color-neutral-gray-400)]">Loading preview...</span>
                     </div>
                   }
                 >
@@ -529,8 +534,8 @@ export function SettingsView({ onBack, activeTab, onTabChange }: SettingsViewPro
                 </Suspense>
               </div>
             </div>
-            <div className="flex-shrink-0 px-4 py-3 border-t border-gray-800 text-center">
-              <p className="text-xs text-gray-500">
+            <div className="flex-shrink-0 px-4 py-3 border-t border-[color:var(--color-neutral-gray-800)] text-center">
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)]">
                 Preview shows a sample 3-step workflow with your current settings
               </p>
             </div>

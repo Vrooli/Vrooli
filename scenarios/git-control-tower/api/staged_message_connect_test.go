@@ -5,9 +5,12 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -61,14 +64,32 @@ func (g *connectSnapshotGit) diffBytes() []byte {
 	return []byte(out.String())
 }
 
-func (g *connectSnapshotGit) Read(_ context.Context, _ string, _ []byte, args ...string) ([]byte, error) {
+func (g *connectSnapshotGit) Read(_ context.Context, _ string, input []byte, args ...string) ([]byte, error) {
 	switch {
+	case len(args) == 2 && args[0] == "rev-parse" && args[1] == "--show-object-format":
+		return []byte("sha1\n"), nil
+	case len(args) >= 5 && args[0] == "ls-files" && args[1] == "--others":
+		return []byte(strings.Join(args[5:], "\x00") + "\x00"), nil
 	case len(args) == 3 && args[0] == "rev-parse" && args[1] == "--verify" && args[2] == "HEAD":
 		return append([]byte(nil), g.head...), nil
 	case len(args) >= 2 && args[0] == "ls-files" && args[1] == "--stage":
 		return g.indexBytes(), nil
 	case len(args) >= 2 && args[0] == "diff" && args[1] == "--cached":
 		return g.diffBytes(), nil
+	case len(args) == 2 && args[0] == "cat-file" && (args[1] == "--batch" || strings.HasPrefix(args[1], "--batch-check=")):
+		var out strings.Builder
+		for _, oid := range strings.Fields(string(input)) {
+			blob, ok := g.blobs[oid]
+			if !ok {
+				return nil, fmt.Errorf("unknown blob %q", oid)
+			}
+			fmt.Fprintf(&out, "%s blob %d\n", oid, len(blob))
+			if args[1] == "--batch" {
+				out.Write(blob)
+				out.WriteByte('\n')
+			}
+		}
+		return []byte(out.String()), nil
 	case len(args) == 3 && args[0] == "cat-file" && args[1] == "-s":
 		blob, ok := g.blobs[args[2]]
 		if !ok {
@@ -142,6 +163,53 @@ func TestStagedMessageStorageErrorsAreSafeInternalFailures(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "private database diagnostic") || !strings.Contains(err.Error(), "storage is temporarily unavailable") {
 		t.Fatalf("storage error leaked details or lost recovery guidance: %v", err)
+	}
+}
+
+func TestQueueSnapshotConflictRetainsRetryClassificationOverConnect(t *testing.T) {
+	queueErr := fmt.Errorf("%w: %w", reviewjobs.ErrQueueSnapshotChanged, reviewjobs.ErrQueueConflict)
+	transportErr := stagedMessageError(queueErr)
+	if got := connect.CodeOf(transportErr); got != connect.CodeAborted {
+		t.Fatalf("queue snapshot conflict code = %s, want Aborted", got)
+	}
+	if !strings.Contains(strings.ToLower(transportErr.Error()), reviewjobs.ErrQueueSnapshotChanged.Error()) {
+		t.Fatalf("queue snapshot retry identity was lost in transport error: %v", transportErr)
+	}
+}
+
+func TestQueueConflictsExposeTypedDetailsAndPreserveMessages(t *testing.T) {
+	tests := []struct {
+		name    string
+		err     error
+		kind    v1.WorktreeSuggestionQueueConflict_Kind
+		message string
+	}{
+		{"snapshot changed", fmt.Errorf("%w: %w", reviewjobs.ErrQueueSnapshotChanged, reviewjobs.ErrQueueConflict), v1.WorktreeSuggestionQueueConflict_KIND_QUEUE_SNAPSHOT_CHANGED, "queue snapshot changed"},
+		{"suggestion start in progress", fmt.Errorf("%w: %w", reviewjobs.ErrSuggestionStartInProgress, reviewjobs.ErrQueueConflict), v1.WorktreeSuggestionQueueConflict_KIND_SUGGESTION_START_IN_PROGRESS, "queued selection suggestion start is in progress"},
+		{"saved selection mismatch", fmt.Errorf("%w: %w: selected content does not match saved snapshot", stagedmessages.ErrConflict, stagedmessages.ErrSavedSelectionMismatch), v1.WorktreeSuggestionQueueConflict_KIND_SAVED_SELECTION_MISMATCH, "selected content does not match saved snapshot"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			transportErr := stagedMessageError(tt.err)
+			if got := connect.CodeOf(transportErr); got != connect.CodeAborted {
+				t.Fatalf("error code = %s, want Aborted", got)
+			}
+			if !strings.Contains(transportErr.Error(), tt.message) {
+				t.Fatalf("human-readable message %q missing from %v", tt.message, transportErr)
+			}
+			var connectErr *connect.Error
+			if !errors.As(transportErr, &connectErr) || len(connectErr.Details()) != 1 {
+				t.Fatalf("typed conflict detail missing: %v", transportErr)
+			}
+			value, err := connectErr.Details()[0].Value()
+			if err != nil {
+				t.Fatal(err)
+			}
+			detail, ok := value.(*v1.WorktreeSuggestionQueueConflict)
+			if !ok || detail.GetKind() != tt.kind {
+				t.Fatalf("detail = %#v, want kind %s", value, tt.kind)
+			}
+		})
 	}
 }
 
@@ -383,5 +451,74 @@ func TestStagedMessageTypedTransportUsesImmutableIndexAndDurableOwner(t *testing
 	retained, e := client.GetStagedMessageJob(ctx, connect.NewRequest(&v1.StagedMessageJobRequest{RepositoryId: repoID, JobId: start.Msg.Id}))
 	if e != nil || retained.Msg.Result == nil || retained.Msg.Applicable {
 		t.Fatalf("stale result lost %v %v", retained, e)
+	}
+}
+
+func TestQueueStageGrantRequiresVerifiedHumanAndDoesNotAuthorizeProvider(t *testing.T) {
+	ctx, dir := t.Context(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "selection.go"), []byte("package fixture\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	repos := newTestRepoStore(t)
+	record, err := repos.Upsert(ctx, RepoRecord{Path: dir, Name: "stage-grant-fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := reviewjobs.New(testdb.OpenSQLiteMemory(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := newConnectSnapshotGit("fixture-head")
+	handler := advisoryConnectServer{server: &Server{
+		repos:          NewRepoService(repos, NewFakeGitRunner()),
+		stagedMessages: stagedmessages.New(store, stagedmessages.GitSnapshotter{Reader: reader}, nil, nil),
+	}}
+	request := connect.NewRequest(&v1.QueueWorktreeSelectionRequest{
+		RepositoryId: repositoryIDFor(&record), SelectionId: "operator-selection",
+		Source: v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_INDEX_TO_WORKTREE,
+		Paths:  []string{"selection.go"}, AuthorizeBackgroundStage: true,
+	})
+	if _, err := handler.QueueWorktreeSelection(ctx, request); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("unauthenticated queue stage: %v", err)
+	}
+	result, err := handler.QueueWorktreeSelection(authorizedHumanContextWithoutIntent(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant, err := store.WorktreeStageGrant(ctx, request.Msg.RepositoryId, result.Msg.SelectionId, result.Msg.SnapshotDigest)
+	if err != nil || grant != "test-operator" {
+		t.Fatalf("queue stage grant = %q, %v", grant, err)
+	}
+	queue, err := store.ListWorktreeQueue(ctx, request.Msg.RepositoryId)
+	if err != nil || len(queue.Entries) != 1 || queue.Entries[0].SuggestionAuthorizedBy != "" {
+		t.Fatalf("stage-only action granted provider work: %+v, %v", queue, err)
+	}
+	projected := func() *v1.WorktreeSuggestionQueueEntry {
+		response, err := handler.ListWorktreeSuggestionQueue(ctx, connect.NewRequest(&v1.ListWorktreeSuggestionQueueRequest{RepositoryId: request.Msg.RepositoryId}))
+		if err != nil || len(response.Msg.Entries) != 1 {
+			t.Fatalf("queue projection: %v, %v", response, err)
+		}
+		return response.Msg.Entries[0]
+	}()
+	if !projected.GetBackgroundStageAuthorized() {
+		t.Fatal("queue projection lost server stage ownership")
+	}
+	if err := store.SettleWorktreeStageGrant(ctx, reviewjobs.PendingWorktreeStageGrant{
+		RepositoryID: request.Msg.RepositoryId, EntryID: result.Msg.SelectionId, SnapshotDigest: result.Msg.SnapshotDigest,
+	}, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	// After a lost admission response, the worktree can already be different.
+	// Recovery must use the immutable receipt without recapturing that path.
+	if err := os.Remove(filepath.Join(dir, "selection.go")); err != nil {
+		t.Fatal(err)
+	}
+	replay, err := handler.QueueWorktreeSelection(authorizedHumanContextWithoutIntent(), request)
+	if err != nil || replay.Msg.SnapshotDigest != result.Msg.SnapshotDigest || replay.Msg.SelectionId != result.Msg.SelectionId {
+		t.Fatalf("could not recover the original stage receipt: %+v, %v", replay, err)
+	}
+	request.Msg.Paths = []string{"another.go"}
+	if _, err := handler.QueueWorktreeSelection(authorizedHumanContextWithoutIntent(), request); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("reused selection ID for a different file: %v", err)
 	}
 }

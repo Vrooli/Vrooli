@@ -144,8 +144,7 @@ export function StateGraph({
       aria-label={t("stateGraph.aria", {
         defaultValue: "State machine graph",
       })}
-      className="rounded-panel border border-app-border bg-app-surface"
-      style={{ height: 420 }}
+      className="rounded-panel border border-app-border bg-app-surface h-[420px]"
     >
       <ReactFlow
         nodes={nodes}

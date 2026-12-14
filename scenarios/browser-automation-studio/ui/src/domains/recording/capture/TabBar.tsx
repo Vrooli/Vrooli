@@ -94,11 +94,11 @@ function Tab({
           relative flex items-center gap-2 px-3 py-2 min-w-0 text-left
           rounded-t-lg transition-all duration-150 ease-out
           border-t border-l border-r cursor-pointer
-          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500
+          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-primary-blue-500)]
           ${canClose ? 'pr-8' : ''}
           ${isActive
-            ? 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 z-10 -mb-px'
-            : 'bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 opacity-80 hover:opacity-100'
+            ? 'bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] z-10 -mb-px'
+            : 'bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-gray-750 opacity-80 hover:opacity-100'
           }
         `}
         title={`${page.title}\n${page.url}`}
@@ -115,8 +115,8 @@ function Tab({
           <span aria-hidden="true" className={`
             flex-shrink-0 w-4 h-4 rounded flex items-center justify-center text-[10px] font-semibold
             ${isActive
-              ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400'
-              : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+              ? 'bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/40 text-app-primary dark:text-[color:var(--color-primary-blue-400)]'
+              : 'bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]'
             }
           `}>
             {faviconLetter}
@@ -127,8 +127,8 @@ function Tab({
         <span className={`
           flex-1 text-xs font-medium truncate
           ${isActive
-            ? 'text-gray-900 dark:text-gray-100'
-            : 'text-gray-600 dark:text-gray-400'
+            ? 'text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)]'
+            : 'text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]'
           }
         `}>
           {displayTitle}
@@ -136,12 +136,12 @@ function Tab({
 
         {/* Activity indicator - only show when no close button visible */}
         {hasActivity && !isActive && !canClose && (
-          <span className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
+          <span className="absolute top-1 right-1 w-2 h-2 bg-[color:var(--color-primary-blue-500)] rounded-full animate-pulse" />
         )}
 
         {/* Active indicator line */}
         {isActive && (
-          <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500" />
+          <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[color:var(--color-primary-blue-500)]" />
         )}
       </button>
 
@@ -153,10 +153,10 @@ function Tab({
           onClick={handleClose}
           className={`
             absolute right-2 top-1/2 -translate-y-1/2 z-20 w-4 h-4 rounded-sm flex items-center justify-center
-            text-gray-400 hover:text-gray-600 dark:hover:text-gray-300
-            hover:bg-gray-200 dark:hover:bg-gray-600
+            text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-600)] dark:hover:text-[color:var(--color-neutral-gray-300)]
+            hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-600)]
             opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150
-            focus:opacity-100 focus:outline-none focus:ring-1 focus:ring-gray-400
+            focus:opacity-100 focus:outline-none focus:ring-1 focus:ring-[color:var(--color-neutral-gray-400)]
           `}
           title="Close tab (Delete)"
           aria-label={`Close ${page.title || 'tab'}`}
@@ -183,26 +183,26 @@ function NewTabPlaceholder({ onClick }: { onClick?: () => void }) {
         relative group flex items-center gap-2 px-3 py-2 max-w-[200px]
         rounded-t-lg transition-all duration-150 ease-out
         border-t border-l border-r cursor-pointer
-        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500
+        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-primary-blue-500)]
         disabled:cursor-default
-        bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 z-10 -mb-px
+        bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] z-10 -mb-px
       `}
       title="New Tab"
     >
       {/* Plus icon */}
-      <span aria-hidden="true" className="flex-shrink-0 w-4 h-4 rounded flex items-center justify-center bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
+      <span aria-hidden="true" className="flex-shrink-0 w-4 h-4 rounded flex items-center justify-center bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
         </svg>
       </span>
 
       {/* Tab title */}
-      <span className="flex-1 text-xs font-medium truncate text-gray-900 dark:text-gray-100">
+      <span className="flex-1 text-xs font-medium truncate text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)]">
         New Tab
       </span>
 
       {/* Active indicator line */}
-      <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500" />
+      <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[color:var(--color-primary-blue-500)]" />
     </button>
   );
 }
@@ -241,7 +241,7 @@ export function TabBar({
   const hasPages = pages.length > 0;
 
   return (
-    <div className="flex items-center px-2 py-1.5 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700 overflow-x-auto min-h-[42px]">
+    <div className="flex items-center px-2 py-1.5 bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/50 border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] overflow-x-auto min-h-[42px]">
       {/* Tab list */}
       <div ref={tabListRef} className="flex items-end gap-0.5" role="tablist" aria-label="Browser tabs"
         onFocusCapture={event => {
@@ -298,7 +298,7 @@ export function TabBar({
         <button
           type="button"
           onClick={onCreateTab}
-          className="flex-shrink-0 ml-1 p-1.5 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+          className="flex-shrink-0 ml-1 p-1.5 rounded-md text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-600)] dark:hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-700)] transition-colors"
           title="Open new tab"
           aria-label="Open new tab"
         >
@@ -310,7 +310,7 @@ export function TabBar({
 
       {/* Loading indicator */}
       {isLoading && (
-        <div className="ml-2 flex items-center gap-1 px-2 py-1 text-xs text-gray-500 dark:text-gray-400">
+        <div className="ml-2 flex items-center gap-1 px-2 py-1 text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
           <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />

@@ -139,3 +139,96 @@ completed work to [`../internal/PROGRESS.md`](../internal/PROGRESS.md).
 - [`OBSERVABILITY.md`](OBSERVABILITY.md) — logs, metrics, and health signals
 - [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — common fixes
 - [`../reference/configuration.md`](../reference/configuration.md) — runtime configuration
+
+## PP9 release lifecycle projection
+
+Channel Manager exposes durable release admissions, reported provider-held or
+provider-scheduled state, and outcome receipts through `GET
+/api/v1/channel-manager/provider-releases`. The projection reports local-ledger
+observation and deterministic revisions; it does not read provider state.
+The handler reads Channel Manager's local release ledger and does not call
+Portfolio or Personal Planner.
+Local queue status remains separate from provider state. The owner record keeps
+the provider schedule reference and reported instant; the consumer view exposes
+the instant but omits the reference. Provider freshness is unknown, and the source does not support withdrawal
+tombstones. Do not use an empty projection or a missing receipt to conclude
+that a provider queue is empty or a release was withdrawn. New typed release
+admissions require the exact approved draft revision. This read route requires a verified principal with
+`channel-manager:read`; this runbook does not establish a production caller,
+grant, or cross-scenario authorization. See the [PP9 cross-owner
+map](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/OWNER-MAP.md)
+and [G5 projection receipt](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/CHANNEL-MANAGER-G5-20261210.md)
+for the implemented read boundary and unresolved limits.
+
+### Inspect and recover a projection read
+
+Use a verified owner client with `channel-manager:read`:
+
+```text
+GET /api/v1/channel-manager/provider-releases
+```
+
+Record `source_revision`, `observed_at`, `freshness`, `provider_freshness`,
+`completeness`, and the returned release IDs/revisions. The snapshot revision
+is deterministic over the projected release items; the observation time
+only means the Channel Manager ledger was read. It is not a provider check.
+The projection includes queued admissions and completed receipts. It identifies
+legacy receipts without an approved draft revision or provider-state report as
+incomplete; do not infer missing data from current drafts or platform state.
+
+This route is the approved `internal_project_metadata` view for callers that
+already hold `channel-manager:read`; it does not grant a principal, capability,
+or operation. Its field allowlist is: snapshot contract/version/source/source
+revision; observed time, freshness, provider freshness, completeness and notes;
+tombstones and support flag; and for each release ID/revision, draft ID and
+revision/binding, local status, provider state, provider scheduled and observed
+times, completion time, outcome source, and evidence reference. `provider_reference`
+is deliberately omitted here and remains only in the durable owner receipt.
+
+Each projected release has a stable item `revision`, `draft_id`, exact
+`draft_revision_id` when known, local `status`, `provider_state`, optional
+provider schedule time and observation time, and `outcome_source`.
+`evidence_reference` is emitted only as the exact opaque locator
+`channel-manager:release-receipt/<release-id>`; it is not dereference authority.
+`provider_state` is `provider_held`,
+`provider_scheduled`, or `unknown_not_reported`; these observations never
+change the local action's queue status. `outcome_source` is
+`manual_owner_report`, `verified_provider_receipt`, or an explicit unknown for
+legacy data. The top-level `source_revision` covers the sorted projected items.
+Repeat reads are safe and have no write side effect.
+
+Owner synthetic checks:
+
+```bash
+cd scenarios/channel-manager/api
+go test ./internal/channelmanager -run 'Test(RevisionBoundProvider|ProviderReleaseSnapshot|StoreRoundTrip)' -count=1
+go test ./handlers/channelmanager -run 'Test(ProviderReleaseSnapshot|EligibilityAndRelease|SubmitReleaseFailsClosed)' -count=1
+```
+
+If the route is unavailable, check `make status` and `make logs`, then follow
+this RUNBOOK's service recovery and backup/restore steps. Restore the local
+database only with the scenario stopped. Before resuming queued work after a
+restore, reconcile completed actions against the live accounts as this RUNBOOK
+requires. Then repeat the GET and compare the returned source/release
+revisions. A read retry is safe to repeat; it does not queue or dispatch an
+action. The projection has no local last-good cache or outage status separate
+from route availability.
+
+### Correction, replay, withdrawal, and rollback limits
+
+This projection is read-only. It has no downstream-reader registration,
+correction, withdrawal, conflict-resolution, replay-write, rollback, or
+provider-refresh operation. Its deterministic revision supports comparing
+repeated reads; it does not make provider state replayable. Queued action
+records are not exposed as provider-scheduled state, and missing receipts do
+not establish absence or withdrawal. A completed receipt's current source
+fields do not provide an approved draft revision for correction. Do not change
+a receipt or retry a provider action to repair a projection discrepancy. Route
+any outcome dispute through the existing Channel Manager owner procedure and
+accountable operator;
+live browser/provider execution remains subject to the acceptance gate above.
+The source's lack of withdrawal/tombstone support and exact draft-revision
+binding remain unresolved owner capabilities.
+No existing Portfolio publication row is mapped to a release by this route;
+the Marketing and Presence manager's row classification and source-owner
+acceptance remain open.

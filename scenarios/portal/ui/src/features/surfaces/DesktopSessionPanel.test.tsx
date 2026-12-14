@@ -5,6 +5,7 @@ import { DesktopSessionsProvider, useDesktopSession } from "./useDesktopSession"
 import { OwnerCleanupResponseSchema, OwnerListAdmissionsResponseSchema, OwnerOpenDispositionSchema } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import { create } from "@bufbuild/protobuf";
 import { fireEvent, render as renderUI, screen, waitFor, cleanup, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LoginResponseSchema, RefreshResponseSchema } from "@vrooli/proto-types/scenario-authenticator/v1/accounts/accounts_pb";
 import { ApplicationsResponseSchema, OwnerOpenResponseSchema, ObserveResponseSchema, ActResponseSchema, StopResponseSchema } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
@@ -14,6 +15,11 @@ import { desktopClient, operatorClient } from "../../api/desktop";
 import { strings } from "../../consts/strings";
 vi.mock("../../api/desktop", () => ({ desktopClient: { reconcileOpen: vi.fn(), listAdmissions: vi.fn(), readCleanup: vi.fn(), open: vi.fn(), applications: vi.fn(), observe: vi.fn(), act: vi.fn(), stop: vi.fn() }, operatorClient: { refresh: vi.fn(), login: vi.fn(), register: vi.fn(), logout: vi.fn() }, operatorHeaders: (token: string) => ({ Authorization: `Bearer ${token}` }) }));
 const render = (ui: React.ReactNode) => renderUI(ui, { wrapper: DesktopSessionsProvider });
+const chooseOption = async (label: string, option: string) => {
+ const user = userEvent.setup();
+ await user.click(screen.getByRole("button", { name: label }));
+ await user.click(await screen.findByRole("option", { name: option }));
+};
 const surface = create(SurfaceRefSchema, { ownerScenario: "device-control", surfaceId: "desktop", target: { ownerScenario: "vrooli-bridge", resourceId: "host", hostNodeId: "host" } });
 const opened = (control = false) => create(OwnerOpenResponseSchema, { session: { surface, sessionId: "lease", desktopSessionId: "2" }, control, expiresAt: { seconds: BigInt(Math.floor(Date.now() / 1000) + 60) } });
 const frame = () => create(ObserveResponseSchema, { png: new Uint8Array([1, 2]), width: 1000, height: 500, displayId: "display", geometryRevision: "revision" });
@@ -67,13 +73,18 @@ it("rejects malformed retained desktop references before recovery", () => {
  }
 });
 async function login() {
- fireEvent.change(screen.getByLabelText(strings.desktop.email), { target: { value: "owner@example.test" } });
- fireEvent.change(screen.getByLabelText(strings.desktop.password), { target: { value: "password" } });
- fireEvent.click(screen.getByRole("button", { name: strings.desktop.signIn }));
+ const user = userEvent.setup();
+ const email = screen.getByLabelText(strings.desktop.email);
+ await user.click(email);
+ await user.keyboard("{Enter}");
+ expect(operatorClient.login).not.toHaveBeenCalled();
+ await user.type(email, "owner@example.test");
+ await user.type(screen.getByLabelText(strings.desktop.password), "password{Enter}");
  await waitFor(() => expect(screen.getByRole("button", { name: strings.desktop.observe })).toBeEnabled());
 }
 it("keeps account tokens in memory and observation cannot inject input", async () => {
  const onActive = vi.fn(); render(<DesktopSessionPanel surface={surface} onActive={onActive} />);
+ expect(screen.getByRole("status")).toHaveTextContent(strings.desktop.signIn);
  await login();
  expect(localStorage.length).toBe(0); expect(sessionStorage.length).toBe(0);
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.observe }));
@@ -130,29 +141,28 @@ it("inserts prepared Unicode into the exact observed field", async () => {
  await screen.findByRole("img");
  fireEvent.click(screen.getByText(strings.desktop.applicationFields));
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.discoverApplications }));
- await screen.findByRole("option", { name: "Editor · 2" });
- fireEvent.change(screen.getByLabelText(strings.desktop.application), { target: { value: "app-2" } });
+ await screen.findByText("Editor · 1");
+ await chooseOption(strings.desktop.application, "Editor · 2");
  fireEvent.change(screen.getByLabelText(strings.desktop.insertDraft), { target: { value: "日本語 🧪" } });
  vi.mocked(desktopClient.observe).mockResolvedValue(create(ObserveResponseSchema, { png: new Uint8Array([1, 2]), width: 1000, height: 500, displayId: "display", geometryRevision: "revision", semantic: { revision: "semantic-revision", processId: 42, expiresAt: { seconds: BigInt(Math.floor(Date.now()/1000)+5) }, elements: [{ elementId: "window-1", name: "Editor", windowId: "window-1" }, { elementId: "window-2", name: "Editor", windowId: "window-2" }, { elementId: "first", name: "Entry", editable: true, parentId: "window-1", windowId: "window-1" }, { elementId: "second", name: "Entry", editable: true, parentId: "window-2", windowId: "window-2" }] } }));
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.inspectApplication }));
- await screen.findByLabelText(strings.desktop.window);
- expect(screen.getByLabelText(strings.desktop.editableField)).toBeDisabled();
- fireEvent.change(screen.getByLabelText(strings.desktop.window), { target: { value: "window-1" } });
- fireEvent.change(screen.getByLabelText(strings.desktop.editableField), { target: { value: "first" } });
- fireEvent.change(screen.getByLabelText(strings.desktop.window), { target: { value: "window-2" } });
- expect(screen.getByLabelText(strings.desktop.editableField)).toHaveValue("");
+ await screen.findByRole("button", { name: strings.desktop.window });
+ expect(screen.getByRole("button", { name: strings.desktop.editableField })).toBeDisabled();
+ await chooseOption(strings.desktop.window, "Editor · 1");
+ await chooseOption(strings.desktop.editableField, "Entry · 1");
+ await chooseOption(strings.desktop.window, "Editor · 2");
+ expect(screen.getByRole("button", { name: strings.desktop.editableField })).toHaveTextContent(strings.desktop.chooseField);
  expect(screen.getByRole("button", { name: strings.desktop.insertText })).toBeDisabled();
- expect(screen.getAllByRole("option", { name: "Entry · 1" })).toHaveLength(1);
  expect(desktopClient.observe).toHaveBeenLastCalledWith({ session: opened(true).session, applicationId: "app-2", applicationRevision: "catalog" }, expect.anything());
- fireEvent.change(screen.getByLabelText(strings.desktop.editableField), { target: { value: "second" } });
+ await chooseOption(strings.desktop.editableField, "Entry · 1");
  fireEvent.change(screen.getByLabelText(strings.desktop.characterPosition), { target: { value: "2" } });
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.insertText }));
  await waitFor(() => expect(desktopClient.act).toHaveBeenCalled());
  expect(desktopClient.act).toHaveBeenCalledWith(expect.objectContaining({ action: { action: { case: "text", value: { text: "日本語 🧪", elementId: "second", observationRevision: "semantic-revision", position: 2 } } } }), expect.anything());
  await waitFor(() => expect(screen.getByLabelText(strings.desktop.insertDraft)).toHaveValue(""));
  expect(desktopClient.observe).toHaveBeenLastCalledWith({ session: opened(true).session }, expect.anything());
- fireEvent.change(screen.getByLabelText(strings.desktop.application), { target: { value: "app-1" } });
- expect(screen.queryByLabelText(strings.desktop.editableField)).not.toBeInTheDocument();
+ await chooseOption(strings.desktop.application, "Editor · 1");
+ expect(screen.queryByRole("button", { name: strings.desktop.editableField })).not.toBeInTheDocument();
 
 });
 it("refuses insertion through expired semantic observations", async () => {
@@ -161,8 +171,8 @@ it("refuses insertion through expired semantic observations", async () => {
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.control })); await screen.findByRole("img");
  fireEvent.click(screen.getByText(strings.desktop.applicationFields));
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.discoverApplications }));
- await screen.findByRole("option", { name: "Editor · 2" });
- fireEvent.change(screen.getByLabelText(strings.desktop.application), { target: { value: "app-2" } });
+ await screen.findByText("Editor · 1");
+ await chooseOption(strings.desktop.application, "Editor · 2");
  vi.mocked(desktopClient.observe).mockResolvedValue(create(ObserveResponseSchema, { png: new Uint8Array([1, 2]), width: 1000, height: 500, displayId: "display", geometryRevision: "revision", semantic: { revision: "expired", processId: 42, expiresAt: { seconds: 1n }, elements: [{ elementId: "field", editable: true }] } }));
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.inspectApplication }));
  await screen.findByText(strings.desktop.fieldsExpired);
@@ -177,7 +187,7 @@ it("requires rediscovery after catalog expiry and never guesses an application",
  fireEvent.click(screen.getByText(strings.desktop.applicationFields));
  fireEvent.click(screen.getByRole("button",{name:strings.desktop.discoverApplications}));
  await screen.findByText(strings.desktop.applicationsExpired);
- expect(screen.getByLabelText(strings.desktop.application)).toBeDisabled();
+ expect(screen.getByRole("button", { name: strings.desktop.application })).toBeDisabled();
  expect(screen.getByRole("button",{name:strings.desktop.inspectApplication})).toBeDisabled();
  expect(desktopClient.observe).toHaveBeenCalledTimes(1);
 });
@@ -190,7 +200,7 @@ it("discards a catalog returned after Stop", async () => {
  fireEvent.click(screen.getByRole("button",{name:strings.desktop.discoverApplications}));
  fireEvent.click(screen.getByRole("button",{name:strings.desktop.stop}));
  await act(async()=>{resolve(catalog());await Promise.resolve();});
- expect(screen.queryByLabelText(strings.desktop.application)).not.toBeInTheDocument();
+ expect(screen.queryByRole("button", { name: strings.desktop.application })).not.toBeInTheDocument();
  expect(screen.queryByRole("img")).not.toBeInTheDocument();
 });
 

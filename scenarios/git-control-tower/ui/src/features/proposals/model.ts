@@ -55,7 +55,7 @@ export function kindMarker(kind: FileChangeKind): {
     case FileChangeKind.ADDED:
       return { letter: "A", className: "text-emerald-400", label: "added" };
     case FileChangeKind.DELETED:
-      return { letter: "D", className: "text-red-400", label: "deleted" };
+      return { letter: "D", className: "text-app-danger", label: "deleted" };
     default:
       return { letter: "M", className: "text-amber-400", label: "modified" };
   }
@@ -74,17 +74,17 @@ export function resolutionMeta(resolution: TrailerResolution): {
     case TrailerResolution.LEGACY:
       return {
         label: "legacy",
-        className: "border-slate-700 bg-slate-900 text-slate-400",
+        className: "border-app-border bg-app-surface text-app-muted-foreground",
       };
     case TrailerResolution.NOT_APPLICABLE:
       return {
         label: "kept",
-        className: "border-slate-700 bg-slate-900 text-slate-300",
+        className: "border-app-border bg-app-surface text-slate-300",
       };
     case TrailerResolution.INACCESSIBLE:
       return {
         label: "private",
-        className: "border-slate-700 bg-slate-900 text-slate-400",
+        className: "border-app-border bg-app-surface text-app-muted-foreground",
       };
     case TrailerResolution.DELETED:
       return {

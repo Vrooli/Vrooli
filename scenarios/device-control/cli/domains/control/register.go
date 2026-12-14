@@ -650,7 +650,17 @@ func flowRequest(ctx cliapp.RunContext, core *cliapp.ScenarioApp, path string, r
 	} else {
 		body["strategy_id"] = ctx.Flag("strategy")
 	}
-	return post(ctx, core, path, body, "Flow")
+	if !run {
+		return post(ctx, core, path, body, "Flow")
+	}
+	// A flow run legitimately lasts up to the five-minute flow contract, so it
+	// must not inherit the CLI's ordinary 30-second request deadline. The
+	// server's write timeout is that budget plus one minute for evidence.
+	b, e := core.APIClient.WithTimeout(6 * time.Minute).Request(http.MethodPost, core.APIPath(path), nil, body)
+	if e != nil {
+		return e
+	}
+	return emit(ctx, b, "Flow")
 }
 
 func watchDevice(ctx cliapp.RunContext, core *cliapp.ScenarioApp, deviceID string) error {

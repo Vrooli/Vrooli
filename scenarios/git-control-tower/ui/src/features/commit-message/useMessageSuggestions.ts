@@ -2,17 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { isLimitedDraft } from "./message";
+import { isMessageJobActive } from "./messageJobState";
 import {
   cancelMessageJob, checkMessage, collectMessage, getMessageJob, getMessageProviderReadiness, retryMessage, startMessage, waitMessageJob,
   type StagedMessageCollection, type StagedMessageJob,
 } from "./api";
 import { StagedMessageMode } from "@vrooli/proto-types/git-control-tower/v1/advisory/advisory_pb";
 import { initialSession, messageSessionKey, resetMessageSession, storageKey, type DraftSession } from "./messageSession";
+import { experienceJobSignal } from "../../lib/experience";
+import { transitionDraftSession, type DraftSessionPhaseEventType } from "./draft-session/flow/transition";
 type AdmissionRequest = Parameters<typeof startMessage>[0];
 
-const activeStates = new Set(["queued", "dispatching", "running", "awaiting_input", "cancelling"]);
 const autoReconnectLimit = 8;
-export function isMessageJobActive(status?: string) { return activeStates.has(status ?? ""); }
+export { isMessageJobActive };
 function retainOwnerProgress(current: StagedMessageJob | undefined, next: StagedMessageJob) {
   if (!current || current.id !== next.id) return next;
   if (["succeeded", "failed", "cancelled", "stale", "awaiting_provider"].includes(current.status) && current.status !== next.status) return current;
@@ -47,8 +49,12 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
   const { data: session } = useQuery({ queryKey: key, queryFn: () => initialSession(repo), initialData: () => initialSession(repo), enabled: false, gcTime: Infinity });
   const isCurrentSession = useCallback((generation = session.generation) =>
     client.getQueryData<DraftSession>(key)?.generation === generation, [client, key, session.generation]);
-  const update = useCallback((patch: Partial<DraftSession>, generation = session.generation) => {
-    client.setQueryData<DraftSession>(key, current => current?.generation === generation ? { ...current, ...patch } : current);
+  const update = useCallback((patch: Partial<Omit<DraftSession, "phase">>, generation = session.generation, event?: DraftSessionPhaseEventType) => {
+    client.setQueryData<DraftSession>(key, current => {
+      if (current?.generation !== generation) return current;
+      const phase = event ? transitionDraftSession({ status: current.phase }, { type: event }).status : current.phase;
+      return { ...current, ...patch, phase };
+    });
   }, [client, key, session.generation]);
   const controller = useRef<AbortController>();
   const requestSequence = useRef(0);
@@ -66,8 +72,9 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
     preparedCollection.current = undefined;
   }, []);
   const actionPending = useRef(false);
+  const recordedTaskFinishes = useRef(new Set<string>());
   const mounted = useRef(true);
-  const [action, setAction] = useState<"start" | "cancel" | "check" | null>(null);
+  const [action, setAction] = useState<"start" | "cancel" | "check" | "recheck" | null>(null);
   const [observerAttempt, setObserverAttempt] = useState(0);
   const [open, setOpen] = useState(false);
   const job = useQuery({
@@ -76,12 +83,12 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
       const result = await getMessageJob(repo, session.jobID ?? "", session.requestKey);
       return retainOwnerProgress(client.getQueryData(["commit-message", "job", repo, session.jobID || session.requestKey]), result);
     },
-    enabled: Boolean(session.jobID || session.requestKey) && action !== "start",
+    enabled: Boolean(session.jobID || session.requestKey),
     retry: false,
-    // A transient owner error on an active job used to freeze the status
-    // panel until the operator clicked Reconnect. Keep re-reading so a clear
-    // arrives on its own; the manual control remains for a real outage.
-    refetchInterval: (query) => query.state.data?.error && isMessageJobActive(query.state.data?.status) ? 4000 : false,
+    // Discover the durable job by request key while the Start acknowledgement
+    // is pending. Active jobs reconcile through Wait, which can clear a stale
+    // persisted owner error; polling Get here would only replay that row.
+    refetchInterval: (query) => action === "start" && !query.state.data ? 1000 : false,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
@@ -97,7 +104,7 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
   const maintenancePaused = job.data?.errorCode === "provider_admission_maintenance"
     && !(providerReadiness.data?.known && providerReadiness.data.state === "open");
   const hasHandle = Boolean(session.jobID || session.requestKey);
-  const admissionState = action === "start" ? "starting" : job.data ? "confirmed"
+  const admissionState = job.data ? "confirmed" : action === "start" ? "starting"
     : !hasHandle ? "idle" : job.isFetching ? "recovering"
     : job.error && ConnectError.from(job.error).code === Code.NotFound ? "not_found" : "unknown";
   const unresolvedAdmission = hasHandle && !job.data;
@@ -116,12 +123,29 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
     if (job.data && session.launchError) update({ error: undefined, launchError: undefined });
   }, [job.data, session.launchError, update]);
   useEffect(() => {
+    const current = job.data;
+    if (!current || !session.requestKey || current.id !== session.jobID) return;
+    if (!["succeeded", "failed", "cancelled", "interrupted", "awaiting_provider"].includes(current.status)) return;
+    const key = `${session.requestKey}:${current.id}:${current.status}`;
+    if (recordedTaskFinishes.current.has(key)) return;
+    recordedTaskFinishes.current.add(key);
+    const createdAt = Date.parse(current.createdAt);
+    const updatedAt = Date.parse(current.updatedAt);
+    const backendDurationMs = Number.isFinite(createdAt) && Number.isFinite(updatedAt)
+      ? Math.max(0, updatedAt - createdAt)
+      : undefined;
+    experienceJobSignal("finish", session.requestKey, current.id, current.status, backendDurationMs);
+  }, [job.data, session.jobID, session.requestKey]);
+  useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       invalidateCollection();
       const current = client.getQueryData<DraftSession>(key);
-      if (current?.phase === "collecting") client.setQueryData(key, { ...current, phase: "cancelled" });
+      if (current?.phase === "collecting") client.setQueryData(key, {
+        ...current,
+        phase: transitionDraftSession({ status: current.phase }, { type: "cancel_collection" }).status,
+      });
     };
   }, [client, key, invalidateCollection]);
   const observedGeneration = useRef(session.generation);
@@ -135,38 +159,49 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
     setAction(null);
   }, [session.generation, session.phase, invalidateCollection]);
   useEffect(() => {
-    if (!isMessageJobActive(job.data?.status) || job.data?.error) return;
+    if (!isMessageJobActive(job.data?.status)) return;
     const wait = new AbortController();
     const handle = session.jobID || session.requestKey;
     const follow = async () => {
       let unchanged = 0;
       let previous = "";
-      try {
-        while (!wait.signal.aborted) {
-          const began = Date.now();
+      let failures = 0;
+      while (!wait.signal.aborted) {
+        const began = Date.now();
+        try {
           const result = await waitMessageJob(repo, session.jobID ?? "", session.requestKey ?? "", wait.signal);
           if (wait.signal.aborted || !isCurrentSession()) return;
           const observed = client.setQueryData<StagedMessageJob>(["commit-message", "job", repo, handle], current => retainOwnerProgress(current, result));
           if (!observed || !isMessageJobActive(observed.status)) return;
           if (observed.error) {
+            failures++;
             update({ error: `Execution status is temporarily unavailable: ${observed.error}` });
-            return;
+          } else {
+            failures = 0;
+            update({ error: undefined });
           }
           const fingerprint = `${observed.status}\u0000${observed.phase}\u0000${observed.cancelRequested}`;
           unchanged = fingerprint === previous ? unchanged + 1 : 0;
           previous = fingerprint;
-          // A healthy Wait blocks at the owner. Bound reattachment if an
-          // unavailable/misbehaving provider returns unchanged state early.
-          await pauseObserver(Math.min(8000, 1000 * 2 ** Math.min(unchanged, 3)) - (Date.now() - began), wait.signal);
+          // A healthy Wait blocks at the owner. Transient errors keep this
+          // observer attached with bounded backoff instead of freezing the
+          // active job behind a stale error receipt.
+          const backoff = failures > 0
+            ? Math.min(8000, 250 * 2 ** Math.min(failures - 1, 5))
+            : Math.min(8000, 1000 * 2 ** Math.min(unchanged, 3));
+          await pauseObserver(backoff - (Date.now() - began), wait.signal);
+        } catch (error) {
+          if (wait.signal.aborted) return;
+          failures++;
+          update({ error: `Could not follow the existing drafting job: ${errorText(error)}` });
+          await pauseObserver(Math.min(8000, 250 * 2 ** Math.min(failures - 1, 5)), wait.signal);
         }
-      } catch (error) {
-        if (!wait.signal.aborted) update({ error: `Could not follow the existing drafting job: ${errorText(error)}` });
       }
     };
     void follow();
     // Cancels only the observer request. AM continues to own execution.
     return () => wait.abort();
-  }, [client, repo, session.jobID, session.requestKey, job.data?.status, job.data?.error, update, observerAttempt, isCurrentSession]);
+  }, [client, repo, session.jobID, session.requestKey, job.data?.status, update, observerAttempt, isCurrentSession]);
   const snapshot = job.data?.snapshot ?? session.collection?.snapshot ?? (previousMatches ? previousJob.data?.snapshot : undefined);
   const digest = job.data?.snapshotDigest || snapshot?.digest || "";
   const standing = useQuery({
@@ -198,7 +233,7 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
     void prepared.promise.catch(() => {
       if (preparedCollection.current === prepared && !prepared.claimed) preparedCollection.current = undefined;
     });
-  }, [repo, statusVersion, stagedCount, updatingIndex, session.phase, job.data?.status, unresolvedAdmission, beginCollection]);
+  }, [repo, stagedCount, updatingIndex, session.phase, job.data?.status, unresolvedAdmission, beginCollection]);
   useEffect(() => {
     const prepared = preparedCollection.current;
     if (!prepared || prepared.claimed) return;
@@ -233,10 +268,16 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
     }
     prepared.claimed = true;
     try { localStorage.removeItem(storageKey(repo)); } catch { /* Old terminal handle is no longer active. */ }
-    const generation = (client.getQueryData<DraftSession>(key)?.generation ?? session.generation) + 1;
-    client.setQueryData<DraftSession>(key, { generation, phase: "idle", initialMessage: "", selectedContextIDs: [], note: "" });
+    // Every new investigation gets its own identity. A commit started against
+    // the previous session must not retire evidence collected afterward.
+    const previous = client.getQueryData<DraftSession>(key) ?? session;
+    const generation = previous.generation + 1;
+    client.setQueryData<DraftSession>(key, {
+      generation, phase: transitionDraftSession({ status: previous.phase }, { type: "reset" }).status,
+      initialMessage: "", selectedContextIDs: [], note: "",
+    });
     setOpen(true);
-    update({ phase: "collecting", initialMessage: message, error: undefined, launchError: undefined, staleReason: undefined, jobID: undefined, collection: undefined, requestKey: undefined, admissionRequest: undefined, selectedContextIDs: [], applied: false }, generation);
+    update({ initialMessage: message, error: undefined, launchError: undefined, staleReason: undefined, jobID: undefined, collection: undefined, requestKey: undefined, admissionRequest: undefined, selectedContextIDs: [], applied: false }, generation, "begin_collection");
     try {
       let collection = await prepared.promise;
       // Status refreshes include unstaged worktree changes. If one completed
@@ -256,17 +297,17 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
         const selectedContextIDs = collection.contexts.filter(context =>
           retained.has(context.id) && context.kind === "proposal" && context.fullMatch && context.status === "retained_edits_included",
         ).slice(0, 20).map(context => context.id);
-        update({ phase: "collected", collection, selectedContextIDs }, generation);
+        update({ collection, selectedContextIDs }, generation, "collection_complete");
       }
     } catch (error) {
-      if (prepared.sequence === requestSequence.current && !prepared.controller.signal.aborted) update({ phase: "idle", error: errorText(error) }, generation);
+      if (prepared.sequence === requestSequence.current && !prepared.controller.signal.aborted) update({ error: errorText(error) }, generation, "collection_failed");
     } finally {
       if (preparedCollection.current === prepared) preparedCollection.current = undefined;
     }
   };
   const cancelCollection = () => {
     invalidateCollection();
-    update({ phase: "cancelled" });
+    update({}, session.generation, "cancel_collection");
   };
   const verify = async () => {
     if (!digest || updatingIndex) return false;
@@ -298,19 +339,23 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
     actionPending.current = true;
     setAction("start");
     const requestKey = request.requestKey;
-    update({ requestKey, admissionRequest: request, jobID: undefined, error: undefined, launchError: undefined, applied: false });
+    experienceJobSignal("start", requestKey);
+    // Dispatch can begin in the same event that creates a new generation
+    // (startQuickNow). Use that generation explicitly: the callback's default
+    // is captured by the render before the new session was installed.
+    update({ requestKey, admissionRequest: request, jobID: undefined, error: undefined, launchError: undefined, applied: false }, selected.generation);
     try { localStorage.setItem(storageKey(repo), JSON.stringify({ requestKey, admissionRequest: request, initialMessage: selected.initialMessage })); } catch { /* Admission remains server-owned. */ }
     try {
       const created = await startMessage(request);
-      if (!isCurrentSession()) return;
+      if (!isCurrentSession(selected.generation)) return;
       client.setQueryData(["commit-message", "job", repo, created.id], created);
-      update({ jobID: created.id });
+      update({ jobID: created.id }, selected.generation);
       try { localStorage.setItem(storageKey(repo), JSON.stringify({ jobID: created.id, requestKey, admissionRequest: request, initialMessage: selected.initialMessage })); } catch { /* Server job remains authoritative. */ }
     } catch (error) {
       const failure = launchError(error);
-      update({ error: failure.message, launchError: failure });
+      update({ error: failure.message, launchError: failure }, selected.generation);
     }
-    finally { actionPending.current = false; if (isCurrentSession()) setAction(null); }
+    finally { actionPending.current = false; if (isCurrentSession(selected.generation)) setAction(null); }
   };
   const start = async (mode = StagedMessageMode.QUICK) => {
     // React Query batches notifications. Read the authoritative local selection
@@ -329,6 +374,20 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
     } : undefined);
     if (request) await dispatch(request, selected);
   };
+  const startQuickNow = async (message: string) => {
+    if (updatingIndex || stagedCount === 0 || isMessageJobActive(job.data?.status) || actionPending.current || unresolvedAdmission) return;
+    invalidateCollection();
+    const previous = client.getQueryData<DraftSession>(key) ?? session;
+    const generation = previous.generation + 1;
+    const selected: DraftSession = {
+      generation,
+      phase: transitionDraftSession({ status: previous.phase }, { type: "direct_quick_admit" }).status,
+      initialMessage: message, selectedContextIDs: [], note: "",
+    };
+    client.setQueryData<DraftSession>(key, selected);
+    setOpen(true);
+    await dispatch({ repositoryId: repo, collectionId: "", snapshotDigest: "", selectedContextIds: [], operatorNote: "", requestKey: crypto.randomUUID(), mode: StagedMessageMode.QUICK }, selected);
+  };
   const retryDraft = async () => {
     const selected = client.getQueryData<DraftSession>(key) ?? session;
     const failedJob = job.data;
@@ -341,6 +400,7 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
       // no longer contain the original collection or admission envelope.
       if (!await verify()) return;
       const mode = failedJob.evidenceFilesTotal ? StagedMessageMode.DEEP : selected.admissionRequest?.mode ?? StagedMessageMode.QUICK;
+      experienceJobSignal("start", requestKey);
       setAction("start");
       update({ requestKey, jobID: undefined, admissionRequest: undefined, error: undefined, launchError: undefined, applied: false });
       try { localStorage.setItem(storageKey(repo), JSON.stringify({ requestKey, initialMessage: selected.initialMessage })); } catch { /* The request key can still reconnect in memory. */ }
@@ -397,8 +457,29 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
     update({ staleReason: undefined, error: undefined });
     if (hasHandle) await refetchJob();
   }, [update, refetchJob, hasHandle]);
+  const canRecheckAgentStart = Boolean(job.data?.status === "failed" && job.data.errorCode === "agent_execution_failed" && job.data.executionId && !job.data.executionStartedKnown);
+  const recheckAgentStart = async () => {
+    const saved = job.data;
+    if (!saved || !canRecheckAgentStart || actionPending.current) return;
+    actionPending.current = true;
+    setAction("recheck");
+    update({ error: undefined });
+    const request = new AbortController();
+    try {
+      const receipt = await waitMessageJob(repo, saved.id, "", request.signal);
+      client.setQueryData<StagedMessageJob>(["commit-message", "job", repo, session.jobID || session.requestKey], receipt);
+    } catch {
+      update({ error: "Could not confirm whether the agent started. Check the connection and recheck; no replacement was started." });
+    } finally {
+      actionPending.current = false;
+      if (mounted.current) setAction(null);
+    }
+  };
   const reconnect = useCallback(async () => {
     update({ error: undefined });
+    // Always refresh the durable row before reattaching. Wait can be detached
+    // or stale while the owner advances; a fresh GET may already show that the
+    // job completed and prevents the browser from following an obsolete state.
     await refetchJob();
     setObserverAttempt(value => value + 1);
   }, [update, refetchJob]);
@@ -406,7 +487,7 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
   // retried automatically: on a bounded backoff, and immediately when the
   // operator returns to the page. The manual control remains a fallback.
   const lostConnection = hasHandle && action === null && !job.isFetching &&
-    (admissionState === "unknown" || admissionState === "not_found" || isMessageJobActive(job.data?.status) && Boolean(session.error || job.data?.error));
+    (admissionState === "unknown" || admissionState === "not_found" || Boolean(session.error || job.data?.error));
   const connected = !hasHandle || Boolean(job.data && !session.error && !job.data.error);
   const reconnectAttempt = useRef(0);
   if (connected) reconnectAttempt.current = 0;
@@ -435,5 +516,8 @@ export function useMessageSuggestions(repo: string, statusVersion: number, updat
   }, [lostConnection, following, reconnect]);
   const canAdoptVerified = () => isCurrentSession() && mounted.current && !verificationGeneration.current.updatingIndex && !unresolvedAdmission && !isMessageJobActive(job.data?.status) && action !== "start" && action !== "cancel" && verifiedEpoch.current === verificationGeneration.current.epoch;
   const retryDraftMode = job.data?.evidenceFilesTotal ? StagedMessageMode.DEEP : session.admissionRequest?.mode ?? StagedMessageMode.QUICK;
-  return { session, job: job.data, snapshot, previousSuggestion, previousSnapshot: previousMatches ? previousJob.data?.snapshot : undefined, canInvestigate, investigateRemaining, staleReason, error: session.error || job.data?.error || job.error?.message || standing.error?.message, action, admissionState, providerReadiness: providerReadiness.data, maintenancePaused, canRetryAdmission: admissionState === "not_found" && Boolean(session.admissionRequest), canRetryDraft: Boolean(job.data?.id && job.data.executionId && ["failed", "cancelled", "awaiting_provider"].includes(job.data.status) && (job.data.status !== "failed" || job.data.retryable) && !maintenancePaused && !updatingIndex && !unresolvedAdmission), retryDraftMode, retryDraft, open, setOpen, update, collect, prefetch, cancelCollection, start, cancelAgent, verify, canAdoptVerified, discard, reconnect, recheckApplicability, reconnecting: hasHandle && job.isPending };
+  const retryableTerminal = job.data?.status === "failed"
+    ? job.data.retryable && (Boolean(job.data.executionId) || job.data.executionStartedKnown && !job.data.executionStarted)
+    : Boolean(job.data?.executionId && ["cancelled", "awaiting_provider"].includes(job.data?.status ?? ""));
+  return { session, job: job.data, snapshot, previousSuggestion, previousSnapshot: previousMatches ? previousJob.data?.snapshot : undefined, canInvestigate, investigateRemaining, staleReason, error: session.error || job.data?.error || job.error?.message || standing.error?.message, action, admissionState, providerReadiness: providerReadiness.data, maintenancePaused, canRetryAdmission: admissionState === "not_found" && Boolean(session.admissionRequest), canRetryDraft: Boolean(job.data?.id && retryableTerminal && !maintenancePaused && !updatingIndex && !unresolvedAdmission), canRecheckAgentStart, recheckAgentStart, retryDraftMode, retryDraft, open, setOpen, update, collect, prefetch, cancelCollection, start, startQuickNow, cancelAgent, verify, canAdoptVerified, discard, reconnect, recheckApplicability, reconnecting: hasHandle && job.isPending };
 }

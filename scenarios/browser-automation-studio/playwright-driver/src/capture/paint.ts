@@ -54,17 +54,44 @@ export async function waitForPaintReadinessInPage(options: {
     attributes: true,
     characterData: true,
   });
+  let layoutObserver: PerformanceObserver | undefined;
+  if (typeof PerformanceObserver !== 'undefined') {
+    try {
+      layoutObserver = new PerformanceObserver((list) => {
+        // Layout can shift without a DOM mutation (for example, late fonts or
+        // image dimensions). Keep the same quiet-window contract for pixels.
+        if (
+          list
+            .getEntries()
+            .some(
+              (entry) => !(entry as PerformanceEntry & { hadRecentInput: boolean }).hadRecentInput
+            )
+        )
+          lastMutation = performance.now();
+      });
+      layoutObserver.observe({ type: 'layout-shift', buffered: true });
+    } catch {
+      layoutObserver?.disconnect();
+      layoutObserver = undefined;
+    }
+  }
+  // Font substitution can move text after the DOM quiet window. Keep observing
+  // while fonts settle, but never let a hung font load exceed the paint budget.
+  let fontTimer = 0;
+  await Promise.race([
+    document.fonts?.ready.catch(() => undefined) ?? Promise.resolve(),
+    new Promise<void>((resolve) => {
+      fontTimer = window.setTimeout(resolve, Math.max(0, deadline - performance.now()));
+    }),
+  ]);
+  window.clearTimeout(fontTimer);
   while (performance.now() - lastMutation < options.quietMs && performance.now() < deadline)
     await frame();
   observer.disconnect();
+  layoutObserver?.disconnect();
   const settled = performance.now() - lastMutation >= options.quietMs;
   await frame();
   await frame();
-  try {
-    await document.fonts.ready;
-  } catch {
-    /* font loading state is optional */
-  }
   return { content, settled, waitedMs: Math.round(performance.now() - started) };
 }
 

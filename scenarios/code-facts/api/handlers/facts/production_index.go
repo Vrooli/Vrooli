@@ -98,6 +98,10 @@ func (index *ProductionIndex) DescribeFileMetrics(ctx context.Context, target *f
 		rootRel = ""
 	}
 	rootRel = filepath.ToSlash(rootRel)
+	scopes, err := fileMetricCatalogScopes(index.repoRoot, rootRel, target.GetRootPaths())
+	if err != nil {
+		return nil, nil, []*factsv1.Warning{{Code: "file_metrics_target_outside_catalog", Message: err.Error(), Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_UNSUPPORTED}}, nil
+	}
 	generation, err := index.catalog.Active(ctx)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("read active Code Facts catalog for file metrics: %w", err)
@@ -105,62 +109,65 @@ func (index *ProductionIndex) DescribeFileMetrics(ctx context.Context, target *f
 	facts := make([]*factsv1.GenericFact, 0)
 	warnings := make([]*factsv1.Warning, 0)
 	allSourcePaths := make([]string, 0)
-	for token := ""; ; {
-		if err := ctx.Err(); err != nil {
-			return nil, nil, nil, err
-		}
-		page, pageErr := index.catalog.PageFilesUnder(ctx, generation.ID, rootRel, token, 1024)
-		if pageErr != nil {
-			return nil, nil, nil, pageErr
-		}
-		for _, file := range page.Files {
-			if !pathfilter.IsSourceExt(filepath.Ext(file.Path)) || excludedCatalogPath(file.Path) {
-				continue
+	for _, scope := range scopes {
+		for token := ""; ; {
+			if err := ctx.Err(); err != nil {
+				return nil, nil, nil, err
 			}
-			metrics, hash, countErr := inspectCatalogFile(ctx, filepath.Join(index.repoRoot, filepath.FromSlash(file.Path)), file.Language)
-			if countErr != nil {
-				// A catalog row can outlive its file until reconciliation drops it.
-				// A deleted file has no metrics to report, so skipping it keeps the
-				// projection complete for every file that still exists; any other
-				// failure is a real measurement problem the caller must see.
-				if errors.Is(countErr, fs.ErrNotExist) {
+			page, pageErr := index.catalog.PageFilesUnder(ctx, generation.ID, scope, token, 1024)
+			if pageErr != nil {
+				return nil, nil, nil, pageErr
+			}
+			for _, file := range page.Files {
+				if !pathfilter.IsSourceExt(filepath.Ext(file.Path)) || excludedCatalogPath(file.Path) {
 					continue
 				}
-				warnings = append(warnings, &factsv1.Warning{Code: "file_metrics_unavailable", Message: fmt.Sprintf("%s: %v", file.Path, countErr), Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_UNKNOWN})
-				continue
+				metrics, hash, countErr := inspectCatalogFile(ctx, filepath.Join(index.repoRoot, filepath.FromSlash(file.Path)), file.Language)
+				if countErr != nil {
+					// A catalog row can outlive its file until reconciliation drops it.
+					// A deleted file has no metrics to report, so skipping it keeps the
+					// projection complete for every file that still exists; any other
+					// failure is a real measurement problem the caller must see.
+					if errors.Is(countErr, fs.ErrNotExist) {
+						continue
+					}
+					warnings = append(warnings, &factsv1.Warning{Code: "file_metrics_unavailable", Message: fmt.Sprintf("%s: %v", file.Path, countErr), Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_UNKNOWN})
+					continue
+				}
+				if hash != file.Hash {
+					// The metrics above were computed from the file's current bytes, so
+					// they are fresh even though the catalog generation is behind. Keep
+					// the warning so callers know the generation is stale, but still
+					// project the measurement instead of dropping the file.
+					warnings = append(warnings, &factsv1.Warning{Code: "file_metrics_stale_catalog", Message: file.Path + " changed after the active catalog generation; reconcile Code Facts before treating its catalog evidence as current.", Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_UNKNOWN})
+				}
+				relPath := file.Path
+				if rootRel != "" {
+					relPath = strings.TrimPrefix(strings.TrimPrefix(file.Path, rootRel), "/")
+				}
+				allSourcePaths = append(allSourcePaths, relPath)
+				attributes := metrics.attributes()
+				attributes["file_path"] = relPath
+				attributes["file_extension"] = filepath.Ext(file.Path)
+				attributes["language"] = file.Language
+				attributes["role"] = string(file.Role)
+				attributes["size_bytes"] = strconv.FormatInt(file.Size, 10)
+				attributes["source_hash"] = file.Hash
+				attributes["generation"] = generation.ID
+				facts = append(facts, &factsv1.GenericFact{
+					Id: "code-facts:file-metrics:" + file.ID, Family: factsv1.FactFamily_FACT_FAMILY_FILE_METRICS,
+					Kind: "catalog_lexical_file_metrics", Subject: relPath,
+					Attributes: attributes,
+					Evidence:   []*factsv1.Evidence{{Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN, Confidence: 1, Analyzer: "code-facts.catalog", Message: "Lexical file metrics were computed from a file whose content hash matches the active catalog."}},
+				})
 			}
-			if hash != file.Hash {
-				// The metrics above were computed from the file's current bytes, so
-				// they are fresh even though the catalog generation is behind. Keep
-				// the warning so callers know the generation is stale, but still
-				// project the measurement instead of dropping the file.
-				warnings = append(warnings, &factsv1.Warning{Code: "file_metrics_stale_catalog", Message: file.Path + " changed after the active catalog generation; reconcile Code Facts before treating its catalog evidence as current.", Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_UNKNOWN})
+			if page.NextToken == "" {
+				break
 			}
-			relPath := file.Path
-			if rootRel != "" {
-				relPath = strings.TrimPrefix(strings.TrimPrefix(file.Path, rootRel), "/")
-			}
-			allSourcePaths = append(allSourcePaths, relPath)
-			attributes := metrics.attributes()
-			attributes["file_path"] = relPath
-			attributes["file_extension"] = filepath.Ext(file.Path)
-			attributes["language"] = file.Language
-			attributes["role"] = string(file.Role)
-			attributes["size_bytes"] = strconv.FormatInt(file.Size, 10)
-			attributes["source_hash"] = file.Hash
-			attributes["generation"] = generation.ID
-			facts = append(facts, &factsv1.GenericFact{
-				Id: "code-facts:file-metrics:" + file.ID, Family: factsv1.FactFamily_FACT_FAMILY_FILE_METRICS,
-				Kind: "catalog_lexical_file_metrics", Subject: relPath,
-				Attributes: attributes,
-				Evidence:   []*factsv1.Evidence{{Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN, Confidence: 1, Analyzer: "code-facts.catalog", Message: "Lexical file metrics were computed from a file whose content hash matches the active catalog."}},
-			})
+			token = page.NextToken
 		}
-		if page.NextToken == "" {
-			break
-		}
-		token = page.NextToken
 	}
+	sort.Slice(facts, func(i, j int) bool { return facts[i].GetSubject() < facts[j].GetSubject() })
 	// Test-file classification and companion matching are source facts shared
 	// by all FILE_METRICS consumers. Compute them from the same catalog snapshot
 	// instead of making each consumer maintain its own filename policy.
@@ -174,6 +181,54 @@ func (index *ProductionIndex) DescribeFileMetrics(ctx context.Context, target *f
 	}
 	evidence := []*factsv1.Evidence{{Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN, Confidence: 1, Analyzer: "code-facts.catalog", Message: fmt.Sprintf("Returned current non-empty line counts for %d catalog source files in generation %s.", len(facts), generation.ID)}}
 	return facts, evidence, warnings, nil
+}
+
+// fileMetricCatalogScopes maps a target's declared roots to catalog prefixes.
+// Targets with no explicit roots retain the legacy target-root behavior. A
+// target with roots must remain fenced to its requested root; invalid scopes
+// fail closed instead of silently widening the inventory.
+func fileMetricCatalogScopes(repoRoot, targetRoot string, roots []string) ([]string, error) {
+	if len(roots) == 0 {
+		return []string{targetRoot}, nil
+	}
+	targetRoot = filepath.FromSlash(targetRoot)
+	unique := make(map[string]struct{}, len(roots))
+	scopes := make([]string, 0, len(roots))
+	for _, root := range roots {
+		rel, err := filepath.Rel(repoRoot, filepath.Clean(root))
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+			return nil, fmt.Errorf("declared file-metrics scope %q is outside the active repository catalog", root)
+		}
+		if targetRoot != "" && targetRoot != "." && rel != targetRoot && !strings.HasPrefix(rel, targetRoot+string(filepath.Separator)) {
+			return nil, fmt.Errorf("declared file-metrics scope %q is outside target root %q", root, targetRoot)
+		}
+		rel = filepath.ToSlash(rel)
+		if rel == "." {
+			rel = ""
+		}
+		if _, exists := unique[rel]; exists {
+			continue
+		}
+		unique[rel] = struct{}{}
+		scopes = append(scopes, rel)
+	}
+	sort.Strings(scopes)
+	// A parent prefix already covers every nested prefix. Drop those redundant
+	// roots so catalog rows are never inspected twice.
+	filtered := scopes[:0]
+	for _, scope := range scopes {
+		covered := false
+		for _, parent := range filtered {
+			if parent == "" || strings.HasPrefix(scope, parent+"/") {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			filtered = append(filtered, scope)
+		}
+	}
+	return filtered, nil
 }
 
 func excludedCatalogPath(path string) bool {
@@ -1259,19 +1314,68 @@ func (index *ProductionIndex) watch(ctx context.Context) {
 	if watcher != nil {
 		events = watcher.Events()
 	}
-	refresh := func() {
-		paths, err := index.dirtyPaths(ctx)
-		if err == nil && len(paths) > 0 {
-			if paths, err = index.filterDrift(ctx, paths); err == nil && len(paths) > 0 {
-				if len(paths) > 256 {
-					paths = paths[:256]
-				}
-				_ = index.refreshDirtyBatch(ctx, paths)
+	pendingSet := map[string]struct{}{}
+	pendingPaths := make([]string, 0)
+	enqueue := func(paths []string) {
+		for _, path := range paths {
+			if _, exists := pendingSet[path]; exists {
+				continue
 			}
+			pendingSet[path] = struct{}{}
+			pendingPaths = append(pendingPaths, path)
 		}
 	}
+	refresh := func(initial bool) {
+		var paths []string
+		fullScan := initial || watcher == nil
+		if watcher != nil {
+			var requested bool
+			paths, requested = watcher.DrainChanges()
+			fullScan = fullScan || requested
+		}
+		enqueue(paths)
+		if fullScan {
+			currentPaths, err := index.dirtyPaths(ctx)
+			if err != nil {
+				if watcher != nil {
+					watcher.RequestFullScan()
+				}
+				return
+			}
+			enqueue(currentPaths)
+		}
+		if len(pendingPaths) == 0 {
+			return
+		}
+		batchSize := len(pendingPaths)
+		if watcher != nil && batchSize > 256 {
+			batchSize = 256
+		}
+		batch := append([]string(nil), pendingPaths[:batchSize]...)
+		clear(pendingPaths[:batchSize])
+		pendingPaths = pendingPaths[batchSize:]
+		for _, path := range batch {
+			delete(pendingSet, path)
+		}
+		if len(pendingPaths) == 0 {
+			pendingPaths = pendingPaths[:0]
+		}
+		if len(pendingPaths) > 0 && watcher != nil {
+			watcher.RequestRefresh()
+		}
+		if paths, err := index.filterDrift(ctx, batch); err != nil || len(paths) == 0 {
+			return
+		} else {
+			_ = index.refreshDirtyBatch(ctx, paths)
+		}
+	}
+	initial := true
+	nextRefresh := func() {
+		refresh(initial)
+		initial = false
+	}
 	audit := func() { _ = index.auditManifest(ctx) }
-	runWatchLoop(ctx, events, watchLoopConfig{debounce: watchDebounce, minInterval: watchMinInterval, backstop: watchBackstop}, refresh, audit)
+	runWatchLoop(ctx, events, watchLoopConfig{debounce: watchDebounce, minInterval: watchMinInterval, backstop: watchBackstop}, nextRefresh, audit)
 }
 
 // runWatchLoop turns raw watcher wake-ups into bounded refresh runs.

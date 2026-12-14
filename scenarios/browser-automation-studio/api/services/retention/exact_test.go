@@ -39,11 +39,18 @@ func TestInspectArtifactTreeUsesCanonicalEvidenceIntegrity(t *testing.T) {
 
 type exactFS struct{ failDelete, retainOnDelete bool }
 
-type incompleteExactStore struct{ *fakeStore }
+type incompleteExactStore struct {
+	*fakeStore
+	changeTarget func(*database.ExecutionIndex)
+}
 
 func (s incompleteExactStore) ListExecutions(ctx context.Context, q database.ExecutionQuery) ([]*database.ExecutionIndex, int, error) {
 	rows, total, err := s.fakeStore.ListExecutions(ctx, q)
-	if err == nil {
+	if err == nil && s.changeTarget != nil {
+		target := *rows[0]
+		s.changeTarget(&target)
+		rows = []*database.ExecutionIndex{&target}
+	} else if err == nil {
 		total++
 	}
 	return rows, total, err
@@ -359,6 +366,55 @@ func TestExactPurgePreviewRefusesIncompleteOwnershipInventory(t *testing.T) {
 	svc.store = incompleteExactStore{fakeStore: store}
 	if _, err := svc.PreviewExactPurge(context.Background(), execution.ID); err == nil {
 		t.Fatal("incomplete execution inventory must not prove artifact exclusivity")
+	}
+}
+
+func TestExactPurgeRefusesConflictingTargetInventory(t *testing.T) {
+	for name, change := range map[string]func(*database.ExecutionIndex){
+		"workflow": func(row *database.ExecutionIndex) { row.WorkflowID = uuid.New() },
+		"status":   func(row *database.ExecutionIndex) { row.Status = database.ExecutionStatusRunning },
+		"path":     func(row *database.ExecutionIndex) { row.ResultPath = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, store, execution, _ := exactFixture(t, database.ExecutionStatusCompleted, exactFS{})
+			svc.store = incompleteExactStore{fakeStore: store, changeTarget: change}
+			if _, err := svc.PreviewExactPurge(context.Background(), execution.ID); !errors.Is(err, ErrExactInventoryInvalid) {
+				t.Fatalf("conflicting metadata accepted: %v", err)
+			}
+		})
+	}
+}
+
+type changedOwnerStore struct {
+	*fakeStore
+	reads int
+}
+
+func (s *changedOwnerStore) GetExecution(ctx context.Context, id uuid.UUID) (*database.ExecutionIndex, error) {
+	row, err := s.fakeStore.GetExecution(ctx, id)
+	s.reads++
+	if s.reads == 2 && row != nil {
+		row.WorkflowID = uuid.New()
+	}
+	return row, err
+}
+
+func TestExactPurgeRechecksOwnerBeforeRemovingFiles(t *testing.T) {
+	ctx := context.Background()
+	svc, store, execution, _ := exactFixture(t, database.ExecutionStatusCompleted, exactFS{})
+	preview, err := svc.PreviewExactPurge(ctx, execution.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.store = &changedOwnerStore{fakeStore: store}
+	if _, err := svc.PurgeExact(ctx, execution.ID, execution.ID.String(), preview); !errors.Is(err, ErrExactPreviewChanged) {
+		t.Fatalf("expected refusal after ownership change, got %v", err)
+	}
+	if _, err := os.Stat(execution.ResultPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.GetExecution(ctx, execution.ID); err != nil {
+		t.Fatal(err)
 	}
 }
 

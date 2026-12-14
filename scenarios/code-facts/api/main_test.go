@@ -60,9 +60,24 @@ INSERT INTO code_facts_cache_entries (
 		t.Fatal(err)
 	}
 
-	sweep, err := factsH.SweepCache(ctx, primary, factsH.DefaultCacheMaxBytes())
-	if err != nil || sweep.StaleRows+sweep.ExpiredRows+sweep.EvictedRows != 0 || sweep.DiskBytesReclaimed <= 0 || sweep.MaintenanceDeferred != "" {
-		t.Fatalf("cache sweep after reader finished = %+v, error = %v", sweep, err)
+	// A sweep has a bounded vacuum budget. On a busy host the 70 MiB fixture
+	// can require multiple passes even after the reader releases its snapshot.
+	var reclaimed int64
+	for pass := 1; ; pass++ {
+		sweep, err := factsH.SweepCache(ctx, primary, factsH.DefaultCacheMaxBytes())
+		if err != nil || sweep.StaleRows+sweep.ExpiredRows+sweep.EvictedRows != 0 {
+			t.Fatalf("cache sweep after reader finished = %+v, error = %v", sweep, err)
+		}
+		reclaimed += sweep.DiskBytesReclaimed
+		if sweep.MaintenanceDeferred == "" {
+			break
+		}
+		if pass >= 5 || sweep.DiskBytesReclaimed <= 0 {
+			t.Fatalf("cache reclaim stalled after %d passes: %+v", pass, sweep)
+		}
+	}
+	if reclaimed <= 0 {
+		t.Fatal("cache sweep did not reclaim disk space after reader finished")
 	}
 	after, err := sqlitemaintenance.Measure(ctx, primary)
 	if err != nil || after.DatabaseBytes >= before.DatabaseBytes {

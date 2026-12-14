@@ -35,10 +35,10 @@ func TestCandidateListIsOwnerScopedPagedAndReadOnly(t *testing.T) {
 		handler.ServeHTTP(rec, req)
 		return rec
 	}
-	if got := request("", "/google/oauth/candidates"); got.Code != http.StatusForbidden {
+	if got := request("", "/api/v1/integrations/google/oauth/candidates"); got.Code != http.StatusForbidden {
 		t.Fatalf("anonymous: %d", got.Code)
 	}
-	got := request("owner", "/google/oauth/candidates?limit=1")
+	got := request("owner", "/api/v1/integrations/google/oauth/candidates?limit=1")
 	var page struct {
 		Candidates []googleCandidateResponse `json:"candidates"`
 		Next       string                    `json:"next_after"`
@@ -49,7 +49,7 @@ func TestCandidateListIsOwnerScopedPagedAndReadOnly(t *testing.T) {
 	if strings.Contains(got.Body.String(), "synthetic-secret") || strings.Contains(got.Body.String(), "credential_ref") {
 		t.Fatal("credential data exposed")
 	}
-	got = request("owner", "/google/oauth/candidates?limit=1&after="+page.Next)
+	got = request("owner", "/api/v1/integrations/google/oauth/candidates?limit=1&after="+page.Next)
 	page = struct {
 		Candidates []googleCandidateResponse `json:"candidates"`
 		Next       string                    `json:"next_after"`
@@ -57,10 +57,10 @@ func TestCandidateListIsOwnerScopedPagedAndReadOnly(t *testing.T) {
 	if json.Unmarshal(got.Body.Bytes(), &page) != nil || len(page.Candidates) != 1 || page.Candidates[0].ID != strings.Repeat("b", 43) || page.Next != "" {
 		t.Fatalf("second page: %s", got.Body.String())
 	}
-	if got = request("other", "/google/oauth/candidates"); got.Code != 200 || strings.Contains(got.Body.String(), "owner@example.test") {
+	if got = request("other", "/api/v1/integrations/google/oauth/candidates"); got.Code != 200 || strings.Contains(got.Body.String(), "owner@example.test") {
 		t.Fatalf("owner isolation: %d %s", got.Code, got.Body.String())
 	}
-	if got = request("owner", "/google/oauth/candidates?limit=101"); got.Code != 400 {
+	if got = request("owner", "/api/v1/integrations/google/oauth/candidates?limit=101"); got.Code != 400 {
 		t.Fatalf("bad limit: %d", got.Code)
 	}
 	if len(store.data.Connections) != 0 {

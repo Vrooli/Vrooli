@@ -112,7 +112,7 @@ const DEFAULT_INTRO_CARD_SETTINGS: IntroCardSettings = {
   subtitle: '',
   logoAssetId: null,
   backgroundAssetId: null,
-  backgroundColor: '#0f172a',
+  backgroundColor: 'var(--color-neutral-slate-900)',
   textColor: '#ffffff',
   duration: 2000,
 };
@@ -124,7 +124,7 @@ const DEFAULT_OUTRO_CARD_SETTINGS: OutroCardSettings = {
   ctaUrl: '',
   logoAssetId: null,
   backgroundAssetId: null,
-  backgroundColor: '#0f172a',
+  backgroundColor: 'var(--color-neutral-slate-900)',
   textColor: '#ffffff',
   duration: 3000,
 };

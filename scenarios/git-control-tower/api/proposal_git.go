@@ -45,6 +45,14 @@ func (g *proposalGit) commandRunner() proposalCommandRunner {
 	return execProposalCommandRunner{}
 }
 
+func (g *proposalGit) resolveHooksDir(ctx context.Context) (string, error) {
+	hooks, _, err := resolveHooksDirWithReader(ctx, g.repoDir, func(readCtx context.Context, _ string) (string, error) {
+		out, err := g.read(readCtx, nil, "config", "--get", "core.hooksPath")
+		return string(out), err
+	})
+	return hooks, err
+}
+
 var _ proposals.Git = (*proposalGit)(nil)
 
 // proposalGitFor builds the proposals seam for one repository. Transport
@@ -70,17 +78,9 @@ func (g *proposalGit) read(ctx context.Context, stdin []byte, args ...string) ([
 func (g *proposalGit) write(ctx context.Context, stdin []byte, args ...string) error {
 	full := append([]string{"--literal-pathspecs", "-C", g.repoDir}, args...)
 	spec := proposalCommand{Path: g.gitPath, Args: full, Stdin: stdin}
-	var out []byte
-	var err error
-	for attempt := 1; attempt <= indexLockMaxAttempts; attempt++ {
-		out, err = g.commandRunner().Combined(ctx, spec)
-		if err == nil || !outputIndicatesIndexLock(out) || attempt == indexLockMaxAttempts {
-			break
-		}
-		if sleepErr := sleepBackoff(ctx, attempt, indexLockBaseBackoff); sleepErr != nil {
-			break
-		}
-	}
+	out, err := retryOutputOnIndexLock(ctx, indexLockMaxAttempts, indexLockBaseBackoff, func() ([]byte, error) {
+		return g.commandRunner().Combined(ctx, spec)
+	})
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return fmt.Errorf("git %s interrupted: %w", args[0], ctxErr)

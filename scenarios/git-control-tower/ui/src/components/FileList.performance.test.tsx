@@ -13,7 +13,8 @@ vi.mock("@tanstack/react-virtual", async (importOriginal) => {
   };
   return { ...actual, useVirtualizer: (options: Parameters<typeof actual.useVirtualizer>[0]) => actual.useVirtualizer({ ...options, observeElementRect, measureElement: () => 32 }) };
 });
-vi.mock("../hooks", () => ({ useIsMobile: () => false, useLongPress: () => ({}) }));
+vi.mock("../hooks", () => ({ useLongPress: () => ({}) }));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => false, useBreakpoint: () => true }));
 
 function propsFor(paths: string[], grouped: boolean): FileListProps {
   return {

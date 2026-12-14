@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 
 interface ReplayCanvasProps {
   width: number;
@@ -25,12 +25,21 @@ export function ReplayCanvas({
   emptyState,
   children,
 }: ReplayCanvasProps) {
+  const styles: { canvas: CSSProperties; screenshot: CSSProperties } = {
+    canvas: { width: `${width}px`, height: `${height}px` },
+    screenshot: {
+      transform: `scale(${zoom})`,
+      transformOrigin: anchorStyle,
+      transition,
+    },
+  };
+
   return (
-    <div className="relative" style={{ width: `${width}px`, height: `${height}px` }}>
+    <div className="relative" style={styles.canvas}>
       <div
         ref={screenshotRef}
         className="absolute inset-0"
-        style={{ transform: `scale(${zoom})`, transformOrigin: anchorStyle, transition }}
+        style={styles.screenshot}
       >
         {screenshotUrl ? (
           <img
@@ -41,7 +50,7 @@ export function ReplayCanvas({
           />
         ) : (
           emptyState ?? (
-            <div className="flex h-full w-full items-center justify-center bg-slate-900 text-slate-500">
+            <div className="flex h-full w-full items-center justify-center bg-[color:var(--color-neutral-slate-900)] text-app-muted-foreground">
               Screenshot unavailable
             </div>
           )

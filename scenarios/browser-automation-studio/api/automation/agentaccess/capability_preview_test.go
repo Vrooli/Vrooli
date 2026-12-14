@@ -100,7 +100,7 @@ func TestCapabilityPreviewUsesCurrentAgentManagerGrantAcrossModes(t *testing.T) 
 			}
 			if tc.mode == "managed" {
 				profileForRequirements.Control = true
-				profileForRequirements.Approval = sessionpermission.ApprovalEveryAction
+				profileForRequirements.RequireApprovalFor = []string{"control"}
 				profileForRequirements.CredentialIDs = []string{"vault-ref-1"}
 				profileForRequirements.HistoryRead = true
 			}
@@ -145,7 +145,7 @@ func TestCapabilityPreviewUsesCurrentAgentManagerGrantAcrossModes(t *testing.T) 
 				t.Fatalf("backend invented fresh-session identity: %#v", selected.ConfiguredIdentity)
 			}
 			if tc.mode == "managed" {
-				if !selected.OpenRequestAllowed || !preview.PermissionProfile.HistoryRead || preview.PermissionProfile.Approval != sessionpermission.ApprovalEveryAction || preview.PermissionProfile.CredentialRefs[0] != "vault-ref-1" {
+				if !selected.OpenRequestAllowed || !preview.PermissionProfile.HistoryRead || len(preview.PermissionProfile.RequireApprovalFor) != 1 || preview.PermissionProfile.RequireApprovalFor[0] != "control" || preview.PermissionProfile.CredentialRefs[0] != "vault-ref-1" {
 					t.Fatalf("managed grant summary/preflight = %#v / %#v", preview.PermissionProfile, selected)
 				}
 				if modeCapability(preview.Modes, sessionpermission.BackendInstalled).ProfileCompatible {

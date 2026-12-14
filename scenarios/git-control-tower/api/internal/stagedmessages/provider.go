@@ -106,6 +106,13 @@ type Execution struct {
 	TokensKnown           bool
 	ChargeMicroUSD        int64
 	ChargeKnown           bool
+	// SuppliedEvidenceIDs are complete immutable patches that the successful
+	// workflow actually received in its compact input. They are persisted as a
+	// receipt during successful settlement, alongside evidence-page reads.
+	SuppliedEvidenceIDs []int
+	// SuppliedInventoryIDs are the complete metadata rows verified in the same
+	// finished workflow input. They are kept separate from patch inspection.
+	SuppliedInventoryIDs []int
 }
 
 // Provider is the policy-filtered Agent Manager boundary. Search MUST NOT start

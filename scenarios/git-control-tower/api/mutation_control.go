@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"git-control-tower/internal/policygate"
+	"git-control-tower/internal/stagedmessages"
 	coreidentity "github.com/vrooli/api-core/identity"
 	"github.com/vrooli/cli-core/cliutil"
 )
@@ -225,31 +226,31 @@ func (s *Server) prepareMutationWithContext(ctx context.Context, repositoryID, o
 		revision = "empty-repository"
 	}
 	digestInput := []byte(revision + "\x00" + subjectContext + "\x00")
-	var candidatePaths []string
+	var candidate stagedmessages.QueueCommitAdmission
 	if operation == mutationOperationCommit && s.stagedMessages != nil {
-		candidatePaths, err = s.stagedMessages.CommitCandidatePaths(ctx, repositoryIDFor(repo), status.Files.Staged)
+		candidate, err = s.stagedMessages.CommitCandidate(ctx, repositoryIDFor(repo), status.Files.Staged)
 		if err != nil {
 			return MutationPreviewResponse{}, err
 		}
 	}
-	if len(candidatePaths) == 0 {
+	if len(candidate.Paths) == 0 {
 		diff, err := s.git.Diff(ctx, repo.Path, "", true)
 		if err != nil {
 			return MutationPreviewResponse{}, err
 		}
 		digestInput = append(digestInput, diff...)
 	} else {
-		sort.Strings(candidatePaths)
-		digestInput = append(digestInput, []byte("queue-head-v1\x00")...)
-		for _, path := range candidatePaths {
-			diff, err := s.git.Diff(ctx, repo.Path, path, true)
-			if err != nil {
-				return MutationPreviewResponse{}, err
-			}
-			digestInput = append(digestInput, []byte(path+"\x00")...)
-			digestInput = append(digestInput, diff...)
-			digestInput = append(digestInput, 0)
+		sort.Strings(candidate.Paths)
+		entries, err := s.git.ReadStagedSelection(ctx, repo.Path, candidate.Paths)
+		if err != nil {
+			return MutationPreviewResponse{}, err
 		}
+		digestInput = append(digestInput, []byte("queue-head-v2\x00"+candidate.EntryID+"\x00"+candidate.SnapshotDigest+"\x00")...)
+		for _, path := range candidate.Paths {
+			digestInput = append(digestInput, []byte(path+"\x00")...)
+		}
+		digestInput = append(digestInput, 0)
+		digestInput = append(digestInput, entries...)
 	}
 	if operation == mutationOperationApplyProposal {
 		evidence, err := s.proposalSubjectEvidence(ctx, repo, subjectContext)
@@ -259,7 +260,11 @@ func (s *Server) prepareMutationWithContext(ctx context.Context, repositoryID, o
 		digestInput = append(append(digestInput, 0), evidence...)
 	}
 	hash := sha256.Sum256(digestInput)
-	return MutationPreviewResponse{RepositoryID: repositoryIDFor(repo), RepositoryPath: repo.Path, Operation: operation, Branch: status.Branch.Head, ExpectedRevision: revision, SubjectDigest: hex.EncodeToString(hash[:]), StagedFiles: append([]string(nil), status.Files.Staged...), FileCount: len(status.Files.Staged), GeneratedAt: time.Now().UTC(), SubjectContext: subjectContext}, nil
+	stagedFiles := status.Files.Staged
+	if len(candidate.Paths) > 0 {
+		stagedFiles = candidate.Paths
+	}
+	return MutationPreviewResponse{RepositoryID: repositoryIDFor(repo), RepositoryPath: repo.Path, Operation: operation, Branch: status.Branch.Head, ExpectedRevision: revision, SubjectDigest: hex.EncodeToString(hash[:]), StagedFiles: append([]string(nil), stagedFiles...), FileCount: len(stagedFiles), GeneratedAt: time.Now().UTC(), SubjectContext: subjectContext}, nil
 }
 
 func (s *Server) mutationRepo(ctx context.Context, repositoryID string) (*RepoRecord, error) {

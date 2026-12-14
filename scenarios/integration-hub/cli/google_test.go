@@ -24,7 +24,7 @@ func TestGoogleCommandsUseHubOwnerEndpointAndExplicitSendScope(t *testing.T) {
 			t.Error("missing owner assertion")
 		}
 		switch r.URL.Path {
-		case "/google/oauth/start":
+		case "/api/v1/integrations/google/oauth/start":
 			var input struct {
 				ProfileID         string `json:"profile_id"`
 				RequestSendAccess bool   `json:"request_send_access"`
@@ -33,7 +33,7 @@ func TestGoogleCommandsUseHubOwnerEndpointAndExplicitSendScope(t *testing.T) {
 			if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(r.Body).Decode(&input) != nil || input.ProfileID != "profile" || input.RequestSendAccess != (calls == 2) || input.Reauthorize != (calls == 3) {
 				t.Errorf("start request: %+v", input)
 			}
-		case "/google/oauth/candidate":
+		case "/api/v1/integrations/google/oauth/candidate":
 			if r.Method != http.MethodPost {
 				t.Errorf("candidate method %s", r.Method)
 			}
@@ -88,14 +88,14 @@ func TestGoogleProfileAndCandidateInspection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(seen) != 3 || seen[0] != "PUT /google/client-profile" || seen[1] != "GET /google/client-profile" || seen[2] != "GET /google/oauth/candidate" {
+	if len(seen) != 3 || seen[0] != "PUT /api/v1/integrations/google/client-profile" || seen[1] != "GET /api/v1/integrations/google/client-profile" || seen[2] != "GET /api/v1/integrations/google/oauth/candidate" {
 		t.Fatalf("calls %v", seen)
 	}
 }
 
 func TestGoogleCandidateListUsesCursorWithoutID(t *testing.T) {
 	server := testutil.Server(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != "/google/oauth/candidates" || r.URL.Query().Get("after") != "cursor" || r.URL.Query().Has("id") {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/integrations/google/oauth/candidates" || r.URL.Query().Get("after") != "cursor" || r.URL.Query().Has("id") {
 			t.Errorf("request: %s %s", r.Method, r.URL.String())
 		}
 		_, _ = w.Write([]byte(`{"candidates":[]}`))

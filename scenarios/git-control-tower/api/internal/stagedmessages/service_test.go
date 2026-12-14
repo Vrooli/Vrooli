@@ -64,6 +64,31 @@ func TestCollectUsesInjectedIdentityAndClock(t *testing.T) {
 	}
 }
 
+func TestDirectQuickStartFreezesAndAdmitsWithoutCollectingRelatedEvidence(t *testing.T) {
+	s, _, snapshotter, provider := serviceFixture(t)
+	request := &v1.StartStagedMessageRequest{RequestKey: "quick-now", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK}
+	job, err := s.Start(t.Context(), "repo", "fixture", request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if job.GetStatus() != string(reviewjobs.Running) || job.GetSnapshotDigest() != "sha256:original" || provider.starts != 1 || provider.searches != 0 {
+		t.Fatalf("direct Quick start waited for evidence or lost its staged subject: job=%+v starts=%d searches=%d", job, provider.starts, provider.searches)
+	}
+	if provider.lastInput.Snapshot.GetDigest() != "sha256:original" || len(provider.lastInput.Snapshot.GetFiles()) != 1 || len(provider.lastInput.Contexts) != 0 {
+		t.Fatalf("provider input was not the frozen staged manifest: %+v", provider.lastInput)
+	}
+
+	replayed, err := s.Start(t.Context(), "repo", "fixture", request)
+	if err != nil || replayed.GetId() != job.GetId() || provider.starts != 1 {
+		t.Fatalf("same-key replay started a second job: replay=%+v starts=%d err=%v", replayed, provider.starts, err)
+	}
+
+	snapshotter.drift()
+	if _, err := s.Start(t.Context(), "repo", "fixture", request); !errors.Is(err, ErrConflict) {
+		t.Fatalf("same request key accepted a different staged snapshot: %v", err)
+	}
+}
+
 func TestQueueSelectionCapturesWithoutStartingAndFinalizesExactStagedContent(t *testing.T) {
 	s, store, _, provider := serviceFixture(t)
 	dir := t.TempDir()
@@ -116,8 +141,8 @@ func TestQueueSelectionCapturesWithoutStartingAndFinalizesExactStagedContent(t *
 		t.Fatalf("finalized state = %v", finalized.State)
 	}
 	writeFixture(t, dir, "file.txt", "newer different content\n")
-	if _, err = s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{SelectionId: "selection-1", SnapshotDigest: queued.SnapshotDigest, RequestKey: "start-selection-1", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK}); !errors.Is(err, ErrConflict) {
-		t.Fatalf("start accepted content changed since queue capture: %v", err)
+	if _, err = s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{SelectionId: "selection-1", SnapshotDigest: queued.SnapshotDigest, RequestKey: "start-selection-1", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK}); !errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "no longer matches the saved file versions") {
+		t.Fatalf("start did not explain content drift since queue capture: %v", err)
 	}
 	writeFixture(t, dir, "file.txt", "captured staged content\n")
 	reader.setManifest(append(unrelated, selected))
@@ -129,12 +154,47 @@ func TestQueueSelectionCapturesWithoutStartingAndFinalizesExactStagedContent(t *
 	if _, _, err = store.UpdateWorktreeQueueEntry(context.Background(), "repo", "selection-1", "selection-1", storedQueue.Revision, reviewjobs.WorktreeQueueStaged, ""); err != nil {
 		t.Fatal(err)
 	}
+	generatedJobs := 0
+	var tailJob *v1.StagedMessageJob
+	s.generateID = func(prefix string) (string, error) {
+		if prefix != "message-" {
+			return prefix + "unexpected", nil
+		}
+		generatedJobs++
+		jobID := fmt.Sprintf("message-race-%d", generatedJobs)
+		if generatedJobs == 1 {
+			// Model a second selection being captured and started after the first
+			// request read its queue revision but before its job write commits.
+			writeFixture(t, dir, "other.go", "independent tail content\n")
+			reader.untracked = []byte("other.go\x00")
+			tail, queueErr := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
+				SelectionId: "selection-2", Source: v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_INDEX_TO_WORKTREE,
+				Paths: []string{"other.go"},
+			})
+			if queueErr != nil {
+				return "", queueErr
+			}
+			var startErr error
+			tailJob, startErr = s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{
+				SelectionId: tail.SelectionId, SnapshotDigest: tail.SnapshotDigest,
+				RequestKey: "start-tail-selection-1", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK,
+			})
+			if startErr != nil {
+				return "", startErr
+			}
+		}
+		return jobID, nil
+	}
 	job, err := s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{SelectionId: "selection-1", SnapshotDigest: queued.SnapshotDigest, RequestKey: "start-selection-1", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if job.GetId() == "" || provider.starts != 1 {
+	if job.GetId() == "" || tailJob == nil || tailJob.GetId() == job.GetId() || provider.starts != 2 {
 		t.Fatalf("explicit start did not bind a job: job=%+v starts=%d", job, provider.starts)
+	}
+	queue, err = s.ListWorktreeQueue(context.Background(), "repo")
+	if err != nil || len(queue.Entries) != 2 || queue.Entries[0].Id != "selection-1" || queue.Entries[0].State != v1.WorktreeSuggestionQueueState_WORKTREE_SUGGESTION_QUEUE_STATE_STAGED || queue.Entries[0].JobId != job.GetId() || queue.Entries[1].Id != "selection-2" || queue.Entries[1].JobId != tailJob.GetId() {
+		t.Fatalf("concurrent suggestion starts did not rebase over the tail admission or preserve staged state: queue=%+v err=%v", queue, err)
 	}
 	replayed, err := s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{SelectionId: "selection-1", SnapshotDigest: queued.SnapshotDigest, RequestKey: "start-selection-1", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK})
 	if err != nil || replayed.GetId() != job.GetId() {
@@ -147,7 +207,7 @@ func TestQueueSelectionCapturesWithoutStartingAndFinalizesExactStagedContent(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(queue.Entries) != 1 || queue.Entries[0].JobId != job.GetId() || queue.Entries[0].Mode != v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK {
+	if len(queue.Entries) != 2 || queue.Entries[0].JobId != job.GetId() || queue.Entries[0].Mode != v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK || queue.Entries[1].Id != "selection-2" || queue.Entries[1].JobId != tailJob.GetId() {
 		t.Fatalf("rejected second start changed queue ownership: %+v", queue)
 	}
 	if err = store.Transition(context.Background(), job.GetId(), []reviewjobs.State{reviewjobs.Queued, reviewjobs.Running}, reviewjobs.Failed, "", "fixture failure"); err != nil {
@@ -156,6 +216,161 @@ func TestQueueSelectionCapturesWithoutStartingAndFinalizesExactStagedContent(t *
 	retry, err := s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{SelectionId: "selection-1", SnapshotDigest: queued.SnapshotDigest, RequestKey: "start-selection-3", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK})
 	if err != nil || retry.GetId() == job.GetId() {
 		t.Fatalf("explicit retry did not replace a terminal failed job: retry=%+v err=%v", retry, err)
+	}
+	retryRow, err := store.Get(context.Background(), retry.GetId())
+	if err != nil || !retryRow.RetryLineageKnown || retryRow.RetryOfJobID != job.GetId() {
+		t.Fatalf("queued retry lineage = known %t parent %q err=%v", retryRow.RetryLineageKnown, retryRow.RetryOfJobID, err)
+	}
+	queue, err = s.ListWorktreeQueue(context.Background(), "repo")
+	if err != nil || len(queue.Entries) != 2 || queue.Entries[0].State != v1.WorktreeSuggestionQueueState_WORKTREE_SUGGESTION_QUEUE_STATE_STAGED || queue.Entries[0].JobId != retry.GetId() || queue.Entries[1].Id != "selection-2" || queue.Entries[1].JobId != tailJob.GetId() {
+		t.Fatalf("retrying advisory work lost the staged queue state: queue=%+v err=%v", queue, err)
+	}
+}
+
+func TestQueuedSelectionCannotBeExtendedDuringSuggestionStart(t *testing.T) {
+	s, store, _, provider := serviceFixture(t)
+	dir := t.TempDir()
+	reader := &repositorySnapshotGitFake{
+		head:      []byte("base-head\n"),
+		untracked: []byte("first.go\x00second.go\x00"),
+		blobs:     map[string][]byte{},
+	}
+	s.snapshots = GitSnapshotter{Reader: reader}
+	writeFixture(t, dir, "first.go", "first selected group\n")
+	writeFixture(t, dir, "second.go", "next independent group\n")
+	queued, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
+		SelectionId: "first-selection",
+		Source:      v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_INDEX_TO_WORKTREE,
+		Paths:       []string{"first.go"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.searchEntered = make(chan struct{})
+	provider.searchRelease = make(chan struct{})
+	var releaseOnce sync.Once
+	releaseSearch := func() { releaseOnce.Do(func() { close(provider.searchRelease) }) }
+	t.Cleanup(releaseSearch)
+	type startResult struct {
+		job *v1.StagedMessageJob
+		err error
+	}
+	started := make(chan startResult, 1)
+	go func() {
+		job, startErr := s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{
+			SelectionId: queued.SelectionId, SnapshotDigest: queued.SnapshotDigest,
+			RequestKey: "start-first-selection", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK,
+		})
+		started <- startResult{job: job, err: startErr}
+	}()
+	select {
+	case <-provider.searchEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("suggestion start did not reach context search")
+	}
+	_, err = s.ExtendQueuedSelection(context.Background(), "repo", dir, &v1.ExtendQueuedSelectionRequest{
+		SelectionId: queued.SelectionId, ExpectedSnapshotDigest: queued.SnapshotDigest, Paths: []string{"second.go"},
+	})
+	if !errors.Is(err, reviewjobs.ErrQueueConflict) {
+		t.Fatalf("selection extension during start = %v, want queue conflict", err)
+	}
+	releaseSearch()
+	var job *v1.StagedMessageJob
+	select {
+	case result := <-started:
+		if result.err != nil || result.job == nil {
+			t.Fatalf("claimed suggestion start failed after extension refusal: job=%+v err=%v", result.job, result.err)
+		}
+		job = result.job
+	case <-time.After(3 * time.Second):
+		t.Fatal("claimed suggestion start did not finish")
+	}
+	queue, err := store.ListWorktreeQueue(context.Background(), "repo")
+	if err != nil || len(queue.Entries) != 1 || queue.Entries[0].JobID != job.GetId() || len(queue.Entries[0].Paths) != 1 || queue.Entries[0].Paths[0] != "first.go" {
+		t.Fatalf("start claim did not preserve the immutable first group: queue=%+v err=%v", queue, err)
+	}
+}
+
+func TestIndependentQueuedSelectionsReachProviderStartConcurrently(t *testing.T) {
+	s, _, _, provider := serviceFixture(t)
+	dir := t.TempDir()
+	reader := &repositorySnapshotGitFake{
+		head:      []byte("base-head\n"),
+		untracked: []byte("first.go\x00second.go\x00"),
+		blobs:     map[string][]byte{},
+	}
+	s.snapshots = GitSnapshotter{Reader: reader}
+	writeFixture(t, dir, "first.go", "first independent selection\n")
+	writeFixture(t, dir, "second.go", "second independent selection\n")
+	first, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
+		SelectionId: "first-selection",
+		Source:      v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_INDEX_TO_WORKTREE,
+		Paths:       []string{"first.go"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
+		SelectionId: "second-selection",
+		Source:      v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_INDEX_TO_WORKTREE,
+		Paths:       []string{"second.go"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	provider.startEntered = make(chan struct{})
+	provider.startRelease = make(chan struct{})
+	provider.startCalls = make(chan int, 2)
+	var releaseOnce sync.Once
+	releaseProvider := func() { releaseOnce.Do(func() { close(provider.startRelease) }) }
+	t.Cleanup(releaseProvider)
+	type result struct {
+		job *v1.StagedMessageJob
+		err error
+	}
+	results := make(chan result, 2)
+	start := func(selection *v1.QueuedWorktreeSelection, requestKey string) {
+		go func() {
+			job, startErr := s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{
+				SelectionId:    selection.SelectionId,
+				SnapshotDigest: selection.SnapshotDigest,
+				RequestKey:     requestKey,
+				Mode:           v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK,
+			})
+			results <- result{job: job, err: startErr}
+		}()
+	}
+	start(first, "start-first-selection")
+	select {
+	case <-provider.startEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first queued selection did not reach provider start")
+	}
+	start(second, "start-second-selection")
+	for i := 0; i < 2; i++ {
+		select {
+		case <-provider.startCalls:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("provider start %d did not overlap the held first start", i+1)
+		}
+	}
+	releaseProvider()
+
+	jobs := make(map[string]bool, 2)
+	for i := 0; i < 2; i++ {
+		select {
+		case got := <-results:
+			if got.err != nil || got.job == nil {
+				t.Fatalf("queued selection start failed: job=%+v err=%v", got.job, got.err)
+			}
+			jobs[got.job.GetId()] = true
+		case <-time.After(2 * time.Second):
+			t.Fatal("concurrent queued selection start did not return")
+		}
+	}
+	if len(jobs) != 2 {
+		t.Fatalf("independent selections did not receive distinct jobs: %v", jobs)
 	}
 }
 
@@ -244,6 +459,52 @@ func TestExtendQueuedSelectionRejectsPathOwnedByAnotherGroup(t *testing.T) {
 		t.Fatalf("extend accepted a path owned by another group: %v", err)
 	}
 	_ = second
+}
+
+func TestQueueSelectionCanPreserveActiveStagedCommitAsHead(t *testing.T) {
+	s, _, _, provider := serviceFixture(t)
+	dir := t.TempDir()
+	writeFixture(t, dir, "head.go", "active staged commit\n")
+	content := []byte("active staged commit\n")
+	blobID, err := gitBlobID("sha1", content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := &repositorySnapshotGitFake{head: []byte("base-head\n"), blobs: map[string][]byte{blobID: content}}
+	reader.setManifest([]snapshotFixtureFile{{path: "head.go", oldID: strings.Repeat("0", 40), newID: blobID, oldMode: "000000", newMode: "100644", status: "A"}})
+	s.snapshots = GitSnapshotter{Reader: reader}
+
+	selection, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
+		SelectionId:              "active-head",
+		Source:                   v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_HEAD_TO_INDEX,
+		Paths:                    []string{"head.go"},
+		PreserveStagedCommitHead: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue, err := s.ListWorktreeQueue(context.Background(), "repo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(queue.Entries) != 1 || queue.Entries[0].Id != "active-head" || queue.Entries[0].State != v1.WorktreeSuggestionQueueState_WORKTREE_SUGGESTION_QUEUE_STATE_STAGED || selection.SnapshotDigest != queue.Entries[0].SnapshotDigest {
+		t.Fatalf("active staged candidate was not preserved as the durable head: selection=%+v queue=%+v", selection, queue.Entries)
+	}
+	candidate, err := s.CommitCandidate(context.Background(), "repo", []string{"head.go"})
+	if err != nil || len(candidate.Paths) != 1 || candidate.Paths[0] != "head.go" {
+		t.Fatalf("commit candidate lost the active staged head: paths=%v err=%v", candidate.Paths, err)
+	}
+	if provider.starts != 0 || provider.searches != 0 {
+		t.Fatalf("preserving the staged head unexpectedly started AI work: starts=%d searches=%d", provider.starts, provider.searches)
+	}
+	if _, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
+		SelectionId:              "invalid-head",
+		Source:                   v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_INDEX_TO_WORKTREE,
+		Paths:                    []string{"head.go"},
+		PreserveStagedCommitHead: true,
+	}); err == nil {
+		t.Fatal("preserving a current commit head accepted an unstaged worktree selection")
+	}
 }
 
 func TestQueueSelectionAcceptsLargeExactStagedSelection(t *testing.T) {
@@ -357,6 +618,13 @@ type fakeSnapshot struct {
 	patch    string
 }
 
+type fakeSnapshotWithCommandReader struct {
+	*fakeSnapshot
+	reader GitCommandReader
+}
+
+func (f *fakeSnapshotWithCommandReader) CommandReader() GitCommandReader { return f.reader }
+
 func (f *fakeSnapshot) Identity(context.Context, string, string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -393,6 +661,9 @@ type fakeProvider struct {
 	cancelByKeyResult                                 DispatchCancellation
 	startEntered                                      chan struct{}
 	startRelease                                      chan struct{}
+	startCalls                                        chan int
+	searchEntered                                     chan struct{}
+	searchRelease                                     chan struct{}
 	startErrors                                       map[int]error
 	startKeys                                         []string
 	cancelStatus                                      string
@@ -403,7 +674,15 @@ type fakeProvider struct {
 func (f *fakeProvider) Search(context.Context, *v1.StagedMessageSnapshot) ([]*v1.StagedMessageContext, []*v1.Omission, error) {
 	f.mu.Lock()
 	f.searches++
+	call := f.searches
+	entered, release := f.searchEntered, f.searchRelease
 	f.mu.Unlock()
+	if entered != nil && call == 1 {
+		close(entered)
+	}
+	if release != nil && call == 1 {
+		<-release
+	}
 	return f.contexts, f.omissions, f.searchErr
 }
 
@@ -417,11 +696,15 @@ func (f *fakeProvider) Start(_ context.Context, input DraftInput, key string) (E
 	f.lastInput = input
 	execution := Execution{ID: "owner-execution", Status: f.status, Phase: f.phase, Result: f.result, Error: f.error, ErrorCode: f.errorCode, Retryable: f.retryable, ExecutionStarted: f.executionStarted, ExecutionStartedKnown: f.executionStartedKnown, TokensUsed: f.tokensUsed, TokensKnown: f.tokensKnown, ChargeMicroUSD: f.chargeMicroUSD, ChargeKnown: f.chargeKnown}
 	entered, release := f.startEntered, f.startRelease
+	startCalls := f.startCalls
 	var startErr error
 	if f.startErrors != nil {
 		startErr = f.startErrors[call]
 	}
 	f.mu.Unlock()
+	if startCalls != nil {
+		startCalls <- call
+	}
 	if entered != nil && call == 1 {
 		close(entered)
 	}
@@ -592,6 +875,77 @@ func TestJobGetIsObservationalAndAdvanceDispatches(t *testing.T) {
 	}
 }
 
+func TestWaitReconcilesLegacyUnknownStartWithoutStartingAnotherRun(t *testing.T) {
+	s, store, _, provider := serviceFixture(t)
+	provider.status = "failed"
+	provider.error = "Workspace Sandbox could not access its private lifecycle control socket."
+	provider.errorCode = "sandbox_lifecycle_unavailable"
+	provider.retryable = true
+	provider.executionStarted = false
+	provider.executionStartedKnown = true
+	provider.tokensUsed = 0
+	provider.tokensKnown = true
+	snapshot := &v1.StagedMessageSnapshot{Digest: "sha256:original", RepositoryId: "repo", Files: []*v1.StagedMessageFile{{Path: "file", EditCount: 1}}}
+	raw, err := json.Marshal(DraftInput{FormatVersion: 2, Snapshot: snapshot})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, _, err := store.Create(t.Context(), reviewjobs.Job{
+		ID: "legacy-unknown-start", IdempotencyKey: "legacy-unknown-start", InputDigest: digest(raw), InputJSON: string(raw),
+		Operation: operation, RepositoryID: "repo", ExecutionID: "owner-execution", State: reviewjobs.Failed,
+		// This exact older receipt shape has no typed code. Its saved workflow
+		// handle allows a read-only owner recheck, but not an automatic retry.
+		Error: "child Run failed", Retryable: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	observed, err := s.Job(t.Context(), "repo", "fixture", job.ID, "", "get", 0)
+	if err != nil || observed.ErrorCode != "agent_execution_failed" || observed.Retryable || observed.ExecutionStartedKnown || provider.gets != 0 {
+		t.Fatalf("ordinary GET reconciled or changed the failure: job=%+v gets=%d err=%v", observed, provider.gets, err)
+	}
+
+	reconciled, err := s.Job(t.Context(), "repo", "fixture", job.ID, "", "wait", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := store.Get(t.Context(), job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if provider.gets != 1 || provider.starts != 0 || reconciled.ErrorCode != "sandbox_lifecycle_unavailable" || !reconciled.Retryable || !reconciled.ExecutionStartedKnown || reconciled.ExecutionStarted || !reconciled.TokensKnown || reconciled.TokensUsed != 0 || stored.ErrorCode != "sandbox_lifecycle_unavailable" {
+		t.Fatalf("explicit status recheck did not persist the owner no-start receipt safely: response=%+v stored=%+v starts=%d gets=%d", reconciled, stored, provider.starts, provider.gets)
+	}
+}
+
+func TestJobProjectsKnownAuthenticationStartRefusalsAsRetryableNoStart(t *testing.T) {
+	s, store, _, _ := serviceFixture(t)
+	snapshot := &v1.StagedMessageSnapshot{Digest: "sha256:auth-refusal", RepositoryId: "repo", Files: []*v1.StagedMessageFile{{Path: "file", EditCount: 1}}}
+	raw, err := json.Marshal(DraftInput{FormatVersion: 2, Snapshot: snapshot})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, refusal := range []string{
+		"start message workflow: unauthenticated: 401 Unauthorized",
+		"failed_precondition: Sign in through a trusted browser session before starting a drafting agent",
+	} {
+		id := fmt.Sprintf("legacy-auth-refusal-%d", index)
+		job, _, createErr := store.Create(t.Context(), reviewjobs.Job{
+			ID: id, IdempotencyKey: id, InputDigest: digest(raw), InputJSON: string(raw),
+			Operation: operation, RepositoryID: "repo", State: reviewjobs.Failed, Error: refusal,
+		})
+		if createErr != nil {
+			t.Fatal(createErr)
+		}
+		got, getErr := s.Job(t.Context(), "repo", "fixture", job.ID, "", "get", 0)
+		if getErr != nil || got.ErrorCode != "authentication_required" || !got.Retryable ||
+			!got.ExecutionStartedKnown || got.ExecutionStarted || !got.TokensKnown || got.TokensUsed != 0 || !got.ChargeKnown || got.ChargeMicroUsd != 0 {
+			t.Fatalf("known start refusal was not safely projected: job=%+v err=%v", got, getErr)
+		}
+	}
+}
+
 func TestJobStatusMarksStaleOnlyOnOwnerNotFound(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -683,6 +1037,27 @@ func TestBudgetFailurePersistsOwnerWorkAndChargeReceipts(t *testing.T) {
 	}
 	if stored.State != reviewjobs.Failed || stored.ErrorCode != "budget_exhausted" || stored.Retryable || !stored.ExecutionStartedKnown || !stored.ExecutionStarted || !stored.TokensKnown || stored.TokensUsed != 1200 || !stored.ChargeKnown || stored.ChargeMicroUSD != 25000 {
 		t.Fatalf("persisted budget receipt = %+v", stored)
+	}
+}
+
+func TestOwnerFailureWithoutCodeGetsExplicitUnknownClassification(t *testing.T) {
+	s, store, _, provider := serviceFixture(t)
+	provider.status = "failed"
+	provider.error = "Owner supplied a failure message without a category."
+	provider.errorCode = ""
+	provider.retryable = true
+
+	_, got := admission(t, s, "uncoded-owner-failure")
+	stored, err := store.Get(t.Context(), got.Id)
+	if err != nil || got.Status != string(reviewjobs.Failed) || got.ErrorCode != ownerFailureUnclassified || got.Error != provider.error || !got.Retryable {
+		t.Fatalf("owner failure projection = %+v err=%v", got, err)
+	}
+	if stored.State != reviewjobs.Failed || stored.ErrorCode != ownerFailureUnclassified || stored.Error != provider.error || !stored.Retryable {
+		t.Fatalf("owner failure receipt = %+v", stored)
+	}
+	metrics, err := s.Metrics(t.Context(), time.Now(), time.Minute)
+	if err != nil || metrics.FailuresByCode[ownerFailureUnclassified] != 1 || metrics.FailuresByCode["unclassified"] != 0 {
+		t.Fatalf("owner failure category metrics = %+v err=%v", metrics.FailuresByCode, err)
 	}
 }
 
@@ -1093,9 +1468,30 @@ func TestRetryDraftUsesSavedInputWithoutBrowserAdmission(t *testing.T) {
 	if err != nil || retried.GetId() == failed.GetId() || provider.starts != 2 {
 		t.Fatalf("retry did not create a new job from the saved input: job=%+v starts=%d err=%v", retried, provider.starts, err)
 	}
+	retryRow, err := store.Get(context.Background(), retried.GetId())
+	if err != nil || !retryRow.RetryLineageKnown || retryRow.RetryOfJobID != failed.GetId() {
+		t.Fatalf("manual retry lineage = known %t parent %q err=%v", retryRow.RetryLineageKnown, retryRow.RetryOfJobID, err)
+	}
 	replay, err := s.Retry(context.Background(), "repo", "fixture", request)
 	if err != nil || replay.GetId() != retried.GetId() || provider.starts != 2 {
 		t.Fatalf("retry idempotency did not reconnect to the saved retry: replay=%+v starts=%d err=%v", replay, provider.starts, err)
+	}
+}
+
+func TestRetryIdempotencyBindsKnownParentAndPreservesLegacyUnknown(t *testing.T) {
+	parent := reviewjobs.Job{ID: "parent-a"}
+	otherParent := reviewjobs.Job{ID: "parent-b"}
+	knownRetry := reviewjobs.Job{ID: "retry", RetryOfJobID: parent.ID, RetryLineageKnown: true}
+	if !retryMatchesParent(knownRetry, parent) || retryMatchesParent(knownRetry, otherParent) {
+		t.Fatal("known retry lineage did not bind idempotent replay to its original parent")
+	}
+	legacyRetry := reviewjobs.Job{ID: "legacy-retry"}
+	if !retryMatchesParent(legacyRetry, parent) {
+		t.Fatal("legacy retry with unknown lineage lost idempotent recovery")
+	}
+	unconfirmed := reviewjobs.Job{ID: parent.ID}
+	if !retryMatchesParent(unconfirmed, parent) {
+		t.Fatal("same-job unconfirmed dispatch recovery was rejected")
 	}
 }
 
@@ -1536,6 +1932,10 @@ func TestLostAdmissionAcknowledgementSurvivesLaterAuthenticationFailure(t *testi
 	if first.Status != "dispatching" || first.ExecutionId != "" || first.ErrorCode != "dispatch_unconfirmed" || strings.Contains(first.Error, "connection lost") {
 		t.Fatalf("initial uncertainty was lost: %v", first)
 	}
+	firstReceipt, err := store.GetByIdempotency(t.Context(), key("repo", "uncertain-admission"))
+	if err != nil || firstReceipt.ProviderStartCallStartedAt == nil || firstReceipt.ProviderStartCallReturnedAt == nil {
+		t.Fatalf("first owner call timing was not persisted: %+v err=%v", firstReceipt, err)
+	}
 	p.deny = true
 	reopened := New(store, snapshot, nil, p)
 	denied, err := reopened.Job(t.Context(), "repo", "fixture", "", "uncertain-admission", "advance", 0)
@@ -1548,10 +1948,20 @@ func TestLostAdmissionAcknowledgementSurvivesLaterAuthenticationFailure(t *testi
 	if err != nil || unavailable.Status != "dispatching" || unavailable.Id != first.Id || unavailable.ErrorCode != "dispatch_unconfirmed" || unavailable.ExecutionStartedKnown || unavailable.TokensKnown || unavailable.ChargeKnown {
 		t.Fatalf("provider outage discarded uncertain admission or invented no-work certainty: %v %v", unavailable, err)
 	}
+	beforeRecovery, err := store.GetByIdempotency(t.Context(), key("repo", "uncertain-admission"))
+	if err != nil || beforeRecovery.ProviderStartCallStartedAt == nil {
+		t.Fatalf("reconciliation attempt timing missing: %+v err=%v", beforeRecovery, err)
+	}
 	p.deny = false
 	restored, err := New(store, snapshot, nil, p).Job(t.Context(), "repo", "fixture", "", "uncertain-admission", "advance", 0)
 	if err != nil || restored.Status != "running" || restored.ExecutionId != "original-owner-execution" || restored.Id != first.Id || len(p.accepted) != 1 || len(p.keys) != 3 {
 		t.Fatalf("credential restore did not recover single original execution: %v %v keys=%v", restored, err, p.keys)
+	}
+	recoveredReceipt, err := store.GetByIdempotency(t.Context(), key("repo", "uncertain-admission"))
+	if err != nil || recoveredReceipt.ProviderStartCallStartedAt == nil || recoveredReceipt.ProviderStartCallReturnedAt == nil ||
+		!recoveredReceipt.ProviderStartCallStartedAt.After(*beforeRecovery.ProviderStartCallStartedAt) ||
+		recoveredReceipt.ProviderStartCallReturnedAt.Before(*recoveredReceipt.ProviderStartCallStartedAt) {
+		t.Fatalf("recovery reused a previous call interval instead of recording the new owner Start: %+v err=%v", recoveredReceipt, err)
 	}
 	for _, requestKey := range p.keys {
 		if requestKey != key("repo", "uncertain-admission") {
@@ -1731,6 +2141,100 @@ func (p *concurrentOwner) Start(ctx context.Context, _ DraftInput, key string) (
 		return Execution{ID: "one-owner-execution", Status: "running"}, nil
 	case <-ctx.Done():
 		return Execution{}, ctx.Err()
+	}
+}
+
+func TestDistinctQueuedSelectionsReachProviderConcurrently(t *testing.T) {
+	s, store, snapshot, _ := serviceFixture(t)
+	dir := t.TempDir()
+	reader := &repositorySnapshotGitFake{head: []byte("base-head\n"), blobs: map[string][]byte{}}
+	files := []snapshotFixtureFile{}
+	for _, path := range []string{"first.go", "second.go"} {
+		before := []byte("indexed " + path + "\n")
+		after := []byte("worktree " + path + "\n")
+		beforeID, err := gitBlobID("sha1", before)
+		if err != nil {
+			t.Fatal(err)
+		}
+		afterID, err := gitBlobID("sha1", after)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader.blobs[beforeID] = before
+		reader.blobs[afterID] = after
+		files = append(files, snapshotFixtureFile{path: path, oldID: beforeID, newID: beforeID, oldMode: "100644", newMode: "100644", status: "M"})
+		writeFixture(t, dir, path, string(after))
+	}
+	reader.setManifest(files)
+	s.snapshots = &fakeSnapshotWithCommandReader{fakeSnapshot: snapshot, reader: reader}
+
+	owner := &concurrentOwner{keys: map[string]bool{}, entered: make(chan struct{}, 2), release: make(chan struct{})}
+	s.provider = owner
+	selections := []struct{ id, digest string }{}
+	for index, selectionID := range []string{"independent-first", "independent-second"} {
+		path := []string{"first.go", "second.go"}[index]
+		selection, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
+			SelectionId: selectionID,
+			Source:      v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_INDEX_TO_WORKTREE,
+			Paths:       []string{path},
+		})
+		if err != nil {
+			t.Fatalf("queue selection %s: %v", selectionID, err)
+		}
+		if selection.GetSnapshotDigest() == "" {
+			t.Fatalf("selection %s has no immutable digest", selectionID)
+		}
+		selections = append(selections, struct{ id, digest string }{id: selectionID, digest: selection.GetSnapshotDigest()})
+	}
+
+	type reply struct {
+		job *v1.StagedMessageJob
+		err error
+	}
+	replies := make(chan reply, len(selections))
+	for index, selection := range selections {
+		go func(index int, selection struct{ id, digest string }) {
+			job, err := s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{
+				SelectionId:    selection.id,
+				SnapshotDigest: selection.digest,
+				RequestKey:     fmt.Sprintf("start-independent-%d", index),
+				Mode:           v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK,
+			})
+			replies <- reply{job: job, err: err}
+		}(index, selection)
+	}
+	for i := 0; i < len(selections); i++ {
+		select {
+		case <-owner.entered:
+		case <-time.After(3 * time.Second):
+			close(owner.release)
+			t.Fatalf("only %d independent provider admission(s) entered; queued suggestions are serialized", i)
+		}
+	}
+	close(owner.release)
+	jobIDs := map[string]bool{}
+	for range selections {
+		result := <-replies
+		if result.err != nil {
+			t.Fatalf("concurrent queued suggestion admission failed: %v", result.err)
+		}
+		jobIDs[result.job.GetId()] = true
+	}
+	if len(jobIDs) != len(selections) {
+		t.Fatalf("independent selections did not retain distinct jobs: %v", jobIDs)
+	}
+	owner.admissionMu.Lock()
+	if len(owner.keys) != len(selections) {
+		owner.admissionMu.Unlock()
+		t.Fatalf("provider received %d distinct admissions, want %d: %v", len(owner.keys), len(selections), owner.keys)
+	}
+	owner.admissionMu.Unlock()
+	queue, err := store.ListWorktreeQueue(context.Background(), "repo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(queue.Entries) != len(selections) || queue.Entries[0].JobID == "" || queue.Entries[1].JobID == "" || queue.Entries[0].JobID == queue.Entries[1].JobID {
+		t.Fatalf("concurrent admissions were not durably attached to independent queue entries: %+v", queue.Entries)
 	}
 }
 

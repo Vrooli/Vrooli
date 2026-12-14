@@ -8,10 +8,10 @@
     {
       "id": "GCT-OT-P1-002",
       "title": "AI-assisted commit messages",
-      "status": "complete",
+      "status": "in_progress",
       "prd_ref": "OT-P1-002",
       "category": "operational_target.p1",
-      "description": "When an operator requests a commit message, the system SHOULD collect exact staged evidence, offer full or disclosed partial reusable messages and quick or direct deep read-only suggestions, and bind durable jobs to the immutable selection; when the operator queues follow-up changes, the system SHOULD capture each exact index-to-worktree selection and offer an independent quick or deep suggestion job while the current suggestion remains active, then stage the next unchanged selection only after the current commit succeeds; accepting a suggestion MUST preserve operator edits and MUST NOT stage or commit files.",
+      "description": "When an operator requests a commit message, the system SHOULD collect exact staged evidence, offer full or disclosed partial reusable messages and quick or direct deep read-only suggestions, and bind durable jobs to the immutable selection; when the operator queues follow-up changes, the system SHOULD capture each exact index-to-worktree selection, offer an independent quick or deep suggestion job, and stage disjoint tails while the current suggestion or private-index checks run, while serializing index mutations and binding the current commit to its exact head paths; after a successful commit, the system SHOULD stage the next unchanged selection for review; accepting a suggestion MUST preserve operator edits and MUST NOT stage or commit files.",
       "validation": [
         {
           "type": "test",
@@ -39,7 +39,7 @@
           "ref": "ui/src/features/commit-message/stageQueue.test.ts",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Pure projection tests cover ordered groups, exact-path commit candidates bound to snapshot digests, explicit stale/commit-pending mapping, staged-to-queued demotion and successful-commit ordering."
+        "notes": "Pure projection tests cover ordered groups, exact-path commit candidates bound to snapshot digests, explicit stale/commit-pending mapping, staged-to-queued demotion and successful-commit ordering. Unspecified and future enum states remain unavailable and cannot start suggestions, stage, reconcile into a known state, or pass commit readiness."
         },
         {
           "type": "test",
@@ -110,6 +110,13 @@
           "phase": "unit",
           "status": "implemented",
           "notes": "A cached applicable suggestion does not claim to describe a staged selection that is missing one of its files."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/commit-message/useWorktreeSuggestionQueue.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Fake-backed queue-hook tests verify that stage requests during dispatching, awaiting-input, provider-waiting, and unrecognized states enter the confirmation/queue path instead of mutating the active suggestion's staged selection."
         },
         {
           "type": "test",
@@ -194,6 +201,13 @@
           "phase": "workflow",
           "status": "implemented",
           "notes": "Selected browser run f263360d-9b16-4e82-9557-bd8fef239adc passed desktop and companion mobile observer cases; actual screenshots were inspected. Feature interaction is covered by component and API fixtures; no live paid model qualification was performed. AM unit/contracts run 20261022-032302-b40db304 passed; final workflow/profile hashes were read back after lifecycle activation. The latest Test Genie unit phase and requirements sync passed; broader scenario certification and live model qualification were not performed."
+        },
+        {
+          "type": "manual",
+          "ref": "docs/internal/PROBLEMS.md#queue-workflow-still-forces-serial-operator-work",
+          "phase": "business",
+          "status": "failing",
+          "notes": "The operator reaffirms that the queue still permits only one stage → AI suggestion → commit cycle at a time. A deferred-admission UI regression proves selected work reaches the serialized stage boundary before Quick admission returns. Regressions prove queued tail staging and confirmed stage overrides invoke the direct stage writer while holding the per-repository Web Lock; ordinary stage batching and all App unstage paths use the same lock. The 31-test queue-hook suite, 9 workspace-mutation tests, type-check, scoped ESLint, and production build pass. The served UI asset is byte-identical to the new bundle. No live stage, suggestion, commit, or Git operation ran. Source and bundle evidence do not prove real provider overlap or operator wait reduction; manual operator-throughput acceptance remains failing."
         }
       ]
     }

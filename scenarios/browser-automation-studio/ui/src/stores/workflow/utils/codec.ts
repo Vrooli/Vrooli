@@ -82,9 +82,9 @@ export const workflowDefinitionToCanvas = (raw: unknown): { nodes: NodeWithActio
     if (data) edge.data = data;
     const condition = typeof data?.condition === 'string' ? data.condition : '';
     const labels: Record<string, [string, string]> = {
-      if_true: ['IF TRUE', '#4ade80'], if_false: ['IF FALSE', '#f87171'],
-      loop_body: ['LOOP BODY', '#38bdf8'], loop_next: ['AFTER LOOP', '#7c3aed'],
-      loop_continue: ['CONTINUE', '#22c55e'], loop_break: ['BREAK', '#f43f5e'],
+      if_true: ['IF TRUE', 'var(--color-success-green-400)'], if_false: ['IF FALSE', 'var(--color-danger-red-400)'],
+      loop_body: ['LOOP BODY', 'var(--color-primary-sky-400)'], loop_next: ['AFTER LOOP', 'var(--color-accent-violet-600)'],
+      loop_continue: ['CONTINUE', 'var(--color-success-green-500)'], loop_break: ['BREAK', 'var(--color-danger-rose-500)'],
     };
     if (labels[condition]) {
       edge.label = labels[condition][0];

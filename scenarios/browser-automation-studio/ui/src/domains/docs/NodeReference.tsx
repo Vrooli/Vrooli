@@ -11,7 +11,8 @@ import {
   GitBranch,
   Server,
 } from "lucide-react";
-import { MarkdownRenderer } from "./MarkdownRenderer";
+import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
+import { openExternalMarkdownLink } from "@/lib/markdownLinks";
 import {
   NODE_DOCUMENTATION,
   CATEGORY_ORDER,
@@ -99,23 +100,23 @@ export function NodeReference({ initialNodeType, onSelectNode }: NodeReferencePr
   return (
     <div className="flex h-full">
       {/* Sidebar - Node List */}
-      <div className="w-72 flex-shrink-0 border-r border-gray-800 flex flex-col bg-flow-bg">
+      <div className="w-72 flex-shrink-0 border-r border-[color:var(--color-neutral-gray-800)] flex flex-col bg-flow-bg">
         {/* Search */}
-        <div className="p-4 border-b border-gray-800">
+        <div className="p-4 border-b border-[color:var(--color-neutral-gray-800)]">
           <div className="relative">
             <Search
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)]"
             />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search nodes..."
-            className="w-full bg-gray-800/50 border border-gray-700 rounded-lg py-2 pl-10 pr-4 text-sm text-surface placeholder:text-gray-500 focus:outline-none focus:border-flow-accent"
+            className="w-full bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-lg py-2 pl-10 pr-4 text-sm text-surface placeholder:text-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent"
             />
           </div>
-          <div className="mt-2 text-xs text-gray-500">
+          <div className="mt-2 text-xs text-[color:var(--color-neutral-gray-500)]">
             {totalNodes} node{totalNodes !== 1 ? "s" : ""} available
           </div>
         </div>
@@ -130,23 +131,23 @@ export function NodeReference({ initialNodeType, onSelectNode }: NodeReferencePr
             const CategoryIcon = CATEGORY_ICONS[category] || Database;
 
             return (
-              <div key={category} className="border-b border-gray-800/50">
+              <div key={category} className="border-b border-[color:var(--color-neutral-gray-800)]/50">
                 <button
                   type="button"
                   onClick={() => toggleCategory(category)}
-                  className="w-full flex items-center gap-2 px-4 py-3 text-left hover:bg-gray-800/30 transition-colors"
+                  className="w-full flex items-center gap-2 px-4 py-3 text-left hover:bg-[color:var(--color-neutral-gray-800)]/30 transition-colors"
                 >
                   <CategoryIcon size={16} className="text-flow-accent flex-shrink-0" />
-                  <span className="text-sm font-medium text-gray-300 flex-1">
+                  <span className="text-sm font-medium text-[color:var(--color-neutral-gray-300)] flex-1">
                     {category}
                   </span>
-                  <span className="text-xs text-gray-500 mr-1">
+                  <span className="text-xs text-[color:var(--color-neutral-gray-500)] mr-1">
                     {nodes.length}
                   </span>
                   {isExpanded ? (
-                    <ChevronDown size={14} className="text-gray-500" />
+                    <ChevronDown size={14} className="text-[color:var(--color-neutral-gray-500)]" />
                   ) : (
-                    <ChevronRight size={14} className="text-gray-500" />
+                    <ChevronRight size={14} className="text-[color:var(--color-neutral-gray-500)]" />
                   )}
                 </button>
 
@@ -165,24 +166,24 @@ export function NodeReference({ initialNodeType, onSelectNode }: NodeReferencePr
                           className={`w-full flex items-start gap-3 px-4 py-2 text-left transition-colors ${
                             isSelected
                               ? "bg-flow-accent/20 border-l-2 border-flow-accent"
-                              : "hover:bg-gray-800/30 border-l-2 border-transparent"
+                              : "hover:bg-[color:var(--color-neutral-gray-800)]/30 border-l-2 border-transparent"
                           }`}
                         >
                           {NodeIcon && (
                             <NodeIcon
                               size={16}
-                              className={`mt-0.5 flex-shrink-0 ${nodeDef?.color || "text-gray-400"}`}
+                              className={`mt-0.5 flex-shrink-0 ${nodeDef?.color || "text-[color:var(--color-neutral-gray-400)]"}`}
                             />
                           )}
                           <div className="min-w-0 flex-1">
                             <div
                               className={`text-sm font-medium ${
-                                isSelected ? "text-surface" : "text-gray-300"
+                                isSelected ? "text-surface" : "text-[color:var(--color-neutral-gray-300)]"
                               }`}
                             >
                               {node.name}
                             </div>
-                            <div className="text-xs text-gray-500 truncate">
+                            <div className="text-xs text-[color:var(--color-neutral-gray-500)] truncate">
                               {node.summary}
                             </div>
                           </div>
@@ -196,7 +197,7 @@ export function NodeReference({ initialNodeType, onSelectNode }: NodeReferencePr
           })}
 
           {Object.keys(filteredNodesByCategory).length === 0 && (
-            <div className="p-4 text-center text-gray-500 text-sm">
+            <div className="p-4 text-center text-[color:var(--color-neutral-gray-500)] text-sm">
               No nodes match "{searchQuery}"
             </div>
           )}
@@ -208,10 +209,10 @@ export function NodeReference({ initialNodeType, onSelectNode }: NodeReferencePr
         {selectedDoc ? (
           <div className="p-6 max-w-4xl">
             {/* Header with icon */}
-            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-800">
+            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-[color:var(--color-neutral-gray-800)]">
               {selectedNodeDef?.icon && (
                 <div
-                  className={`p-3 rounded-lg bg-gray-800/50 ${selectedNodeDef.color}`}
+                  className={`p-3 rounded-lg bg-[color:var(--color-neutral-gray-800)]/50 ${selectedNodeDef.color}`}
                 >
                   <selectedNodeDef.icon size={24} />
                 </div>
@@ -220,17 +221,17 @@ export function NodeReference({ initialNodeType, onSelectNode }: NodeReferencePr
                 <h1 className="text-2xl font-bold text-surface">
                   {selectedDoc.name}
                 </h1>
-                <div className="text-sm text-gray-400 mt-1">
-                  {selectedDoc.category} • Type: <code className="text-amber-300">{selectedDoc.type}</code>
+                <div className="text-sm text-[color:var(--color-neutral-gray-400)] mt-1">
+                  {selectedDoc.category} • Type: <code className="text-[color:var(--color-warning-amber-300)]">{selectedDoc.type}</code>
                 </div>
               </div>
             </div>
 
             {/* Markdown content */}
-            <MarkdownRenderer content={selectedDoc.content} />
+            <MarkdownRenderer content={selectedDoc.content} onLinkClick={openExternalMarkdownLink} />
           </div>
         ) : (
-          <div className="flex items-center justify-center h-full text-gray-500">
+          <div className="flex items-center justify-center h-full text-[color:var(--color-neutral-gray-500)]">
             <div className="text-center">
               <Database size={48} className="mx-auto mb-4 opacity-50" />
               <p className="text-lg">Select a node to view its documentation</p>

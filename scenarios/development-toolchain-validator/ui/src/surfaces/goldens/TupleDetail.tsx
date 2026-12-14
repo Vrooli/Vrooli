@@ -20,24 +20,19 @@ import { errorMessage } from "../../lib/errorMessage";
 import { segmentToTupleKind, verdictToKind } from "../../lib/verdict";
 import { ROUTES } from "../../routes.generated";
 import { Button } from "../../shared/ui/primitives/Button";
-import { Badge, type BadgeProps } from "../../shared/ui/primitives/Badge";
-import { Card, CardHeader, CardTitle } from "../../shared/ui/primitives/Card";
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from "../../shared/ui/primitives/Tabs";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Card, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { PanelHeader } from "../../shared/ui/composites/PanelHeader";
 import { LoadingSkeleton } from "../../shared/ui/composites/LoadingSkeleton";
-import { EmptyState } from "../../shared/ui/composites/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { MetadataList } from "../../shared/ui/composites/MetadataList";
 
-const KIND_TO_BADGE_VARIANT: Record<string, BadgeProps["variant"]> = {
-  pass: "verdict-pass",
-  stale: "verdict-stale",
-  unexpected: "verdict-unexpected",
-  failure: "verdict-failure",
+const KIND_TO_BADGE_TONE: Record<string, "neutral" | "info" | "success" | "warning" | "danger"> = {
+  pass: "success",
+  stale: "warning",
+  unexpected: "warning",
+  failure: "danger",
   neutral: "neutral",
 };
 
@@ -117,8 +112,7 @@ export function TupleDetail() {
   const latestKind = latest
     ? verdictToKind(latest.verdict, false)
     : "neutral";
-  const latestBadgeVariant: BadgeProps["variant"] =
-    KIND_TO_BADGE_VARIANT[latestKind] ?? "neutral";
+  const latestBadgeTone = KIND_TO_BADGE_TONE[latestKind] ?? "neutral";
 
   return (
     <section
@@ -170,11 +164,11 @@ export function TupleDetail() {
       ) : null}
 
       {latest ? (
-        <Card surface="raised" data-testid={selectors.goldens.tupleDetailRunSummary}>
+        <Card variant="surface" data-testid={selectors.goldens.tupleDetailRunSummary}>
           <CardHeader>
             <CardTitle>
               <span className="mr-2">{t(strings.goldens.tupleRunSummary)}</span>
-              <Badge variant={latestBadgeVariant}>
+              <Badge tone={latestBadgeTone}>
                 {Verdict[latest.verdict] || "—"}
               </Badge>
             </CardTitle>
@@ -217,29 +211,28 @@ export function TupleDetail() {
           />
         </Card>
       ) : (
-        <EmptyState
+        <EmptyState density="compact"
           title={t(strings.goldens.tupleRunSummary)}
           description={t(strings.goldens.tupleNoRuns)}
         />
       )}
 
       <Tabs
-        value={tab}
-        onValueChange={(v) => setTab(v as "diff" | "manifest" | "history")}
-      >
-        <TabsList>
-          <TabsTrigger value="diff" data-testid={selectors.goldens.tupleDetailDiff}>
-            {t(strings.goldens.tupleTabDiff)}
-          </TabsTrigger>
-          <TabsTrigger value="manifest" data-testid={selectors.goldens.tupleDetailManifest}>
-            {t(strings.goldens.tupleTabManifest)}
-          </TabsTrigger>
-          <TabsTrigger value="history" data-testid={selectors.goldens.tupleDetailHistory}>
-            {t(strings.goldens.tupleTabHistory)}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="diff">
-          {latest && latest.diffHash ? (
+        items={[
+          { id: "diff", label: t(strings.goldens.tupleTabDiff) },
+          { id: "manifest", label: t(strings.goldens.tupleTabManifest) },
+          { id: "history", label: t(strings.goldens.tupleTabHistory) },
+        ]}
+        active={tab}
+        onChange={(value) => setTab(value as typeof tab)}
+        ariaLabel={t(strings.goldens.tupleDetailTitle, { subject: subjectId, slug })}
+        itemTestId={(value) => ({
+          diff: selectors.goldens.tupleDetailDiff,
+          manifest: selectors.goldens.tupleDetailManifest,
+          history: selectors.goldens.tupleDetailHistory,
+        })[value as typeof tab]}
+        panels={{
+          diff: latest && latest.diffHash ? (
             <p className="text-xs text-app-muted-foreground">
               {t(strings.goldens.tupleDiffPlaceholder, { hash: latest.diffHash })}
             </p>
@@ -247,30 +240,23 @@ export function TupleDetail() {
             <p className="text-xs text-app-muted-foreground">
               {t(strings.goldens.tupleNoDiff)}
             </p>
-          )}
-        </TabsContent>
-        <TabsContent value="manifest">
-          {tupleKind === TupleKind.SKILL && manifestQuery.data?.manifest ? (
+          ),
+          manifest: tupleKind === TupleKind.SKILL && manifestQuery.data?.manifest ? (
             <MetadataList
               items={[
                 {
                   label: t(strings.manifests.allowedPathsLabel),
-                  value:
-                    manifestQuery.data.manifest.allowedPaths.join(", ") || "—",
+                  value: manifestQuery.data.manifest.allowedPaths.join(", ") || "—",
                   mono: true,
                 },
                 {
                   label: t(strings.manifests.wildcardAllowedLabel),
-                  value: manifestQuery.data.manifest.wildcardAllowed
-                    ? "yes"
-                    : "no",
+                  value: manifestQuery.data.manifest.wildcardAllowed ? "yes" : "no",
                 },
                 {
                   label: t(strings.manifests.pinningLabel, {
-                    template:
-                      manifestQuery.data.manifest.templateVersionPinned || "—",
-                    skill:
-                      manifestQuery.data.manifest.skillVersionPinned || "—",
+                    template: manifestQuery.data.manifest.templateVersionPinned || "—",
+                    skill: manifestQuery.data.manifest.skillVersionPinned || "—",
                   }),
                   value: "",
                 },
@@ -280,10 +266,8 @@ export function TupleDetail() {
             <p className="text-xs text-app-muted-foreground">
               {t(strings.goldens.tupleManifestEmpty)}
             </p>
-          )}
-        </TabsContent>
-        <TabsContent value="history">
-          {records.length === 0 ? (
+          ),
+          history: records.length === 0 ? (
             <p className="text-xs text-app-muted-foreground">
               {t(strings.goldens.tupleHistoryEmpty)}
             </p>
@@ -291,8 +275,7 @@ export function TupleDetail() {
             <ul className="flex flex-col gap-2">
               {records.map((r) => {
                 const kind = verdictToKind(r.verdict, false);
-                const variant: BadgeProps["variant"] =
-                  KIND_TO_BADGE_VARIANT[kind] ?? "neutral";
+                const tone = KIND_TO_BADGE_TONE[kind] ?? "neutral";
                 return (
                   <li
                     key={r.id}
@@ -306,14 +289,14 @@ export function TupleDetail() {
                           })
                         : r.id}
                     </span>
-                    <Badge variant={variant}>{Verdict[r.verdict] || "—"}</Badge>
+                    <Badge tone={tone}>{Verdict[r.verdict] || "—"}</Badge>
                   </li>
                 );
               })}
             </ul>
-          )}
-        </TabsContent>
-      </Tabs>
+          ),
+        }}
+      />
     </section>
   );
 }

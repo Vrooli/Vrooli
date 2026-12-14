@@ -4,8 +4,10 @@ import type { CodeGraphWarning } from "../../api/graph";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { SeverityBadge, type SeverityLevel } from "../../components/SeverityBadge";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 type WarnKindKey = (typeof strings.warnings.kind)[keyof typeof strings.warnings.kind];
 
@@ -63,17 +65,7 @@ export function WarningsTab({ warnings, includeVendor, onToggleVendor }: Warning
         <p className="text-sm text-app-muted-foreground">{t(strings.warnings.description)}</p>
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          data-testid={selectors.features.warnings.vendorToggle}
-          checked={includeVendor}
-          onChange={(e) => onToggleVendor(e.target.checked)}
-          className="h-4 w-4 rounded border-app-border"
-        />
-        <span>{t(strings.warnings.vendorToggle)}</span>
-        <span className="text-xs text-app-muted-foreground">{t(strings.warnings.vendorHint)}</span>
-      </label>
+      <RclCheckbox className="flex items-center gap-2 text-sm" label={<><span>{t(strings.warnings.vendorToggle)}</span><span className="text-xs text-app-muted-foreground">{t(strings.warnings.vendorHint)}</span></>} data-testid={selectors.features.warnings.vendorToggle} checked={includeVendor} onChange={(e) => onToggleVendor(e.target.checked)} />
 
       <p
         data-testid={selectors.features.warnings.summary}
@@ -84,7 +76,7 @@ export function WarningsTab({ warnings, includeVendor, onToggleVendor }: Warning
 
       {warnings.length === 0 ? (
         <div data-testid={selectors.features.warnings.empty}>
-          <EmptyState title={t(strings.warnings.empty)} />
+          <EmptyState title={t(strings.warnings.empty)} density="compact" />
         </div>
       ) : (
         <ul data-testid={selectors.features.warnings.list} className="flex flex-col gap-2">

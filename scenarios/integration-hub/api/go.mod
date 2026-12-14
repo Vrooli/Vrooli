@@ -1,6 +1,6 @@
 module github.com/vrooli/vrooli/scenarios/integration-hub/api
 
-go 1.26.0
+go 1.26.12
 
 require (
 	connectrpc.com/connect v1.19.2
@@ -14,6 +14,7 @@ require (
 	github.com/bmatcuk/doublestar/v4 v4.10.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
+	github.com/gorilla/mux v1.8.1 // indirect
 	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mfridman/interpolate v0.2.0 // indirect

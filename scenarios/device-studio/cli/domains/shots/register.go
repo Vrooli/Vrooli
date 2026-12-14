@@ -19,6 +19,9 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		"ShotsService.ListShotRevisions": cliapp.ProtoList(h.revisionsCall, h.revisionsReport),
 		"ShotsService.CompileShot":       cliapp.ProtoList(h.compileCall, h.compileReport),
 		"ShotsService.ValidateShot":      cliapp.ProtoList(h.validateCall, h.validateReport),
+		"export-bundle":                  cliapp.Action(h.exportPackage, packageCommandReport),
+		"verify-bundle":                  cliapp.Action(h.verifyPackage, packageCommandReport),
+		"import-bundle":                  cliapp.Action(h.importPackage, packageCommandReport),
 	}
 	group, err := cliapp.LoadFromManifestPrimitives(manifest, GroupName, bindings)
 	if err != nil {

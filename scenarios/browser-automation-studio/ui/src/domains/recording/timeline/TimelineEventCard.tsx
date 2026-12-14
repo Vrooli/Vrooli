@@ -16,7 +16,7 @@ import { useState } from 'react';
 import type { TimelineItem, TimelineMode } from '../types/timeline-unified';
 
 /** Page color type for multi-tab recording */
-export type PageColorClass = 'bg-blue-500' | 'bg-green-500' | 'bg-purple-500' | 'bg-orange-500' | 'bg-pink-500' | 'bg-cyan-500' | 'bg-yellow-500' | 'bg-red-500' | 'bg-gray-500';
+export type PageColorClass = 'bg-[color:var(--color-primary-blue-500)]' | 'bg-[color:var(--color-success-green-500)]' | 'bg-[color:var(--color-accent-purple-500)]' | 'bg-[color:var(--color-warning-orange-500)]' | 'bg-[color:var(--color-accent-pink-500)]' | 'bg-[color:var(--color-info-cyan-500)]' | 'bg-[color:var(--color-warning-yellow-500)]' | 'bg-[color:var(--color-danger-red-500)]' | 'bg-[color:var(--color-neutral-gray-500)]';
 
 interface TimelineEventCardProps {
   /** The timeline item to render */
@@ -232,7 +232,7 @@ function getStatusIndicator(item: TimelineItem, mode: TimelineMode) {
   if (mode === 'recording') {
     // Recording mode: show recording indicator
     return (
-      <span className="flex-shrink-0 w-2 h-2 rounded-full bg-red-500 animate-pulse" title="Recording" />
+      <span className="flex-shrink-0 w-2 h-2 rounded-full bg-[color:var(--color-danger-red-500)] animate-pulse" title="Recording" />
     );
   }
 
@@ -242,7 +242,7 @@ function getStatusIndicator(item: TimelineItem, mode: TimelineMode) {
   // Execution mode: show status based on executionStatus or success
   if (item.success === true || execStatus === 'completed') {
     return (
-      <span className="flex-shrink-0 text-green-500" title="Success">
+      <span className="flex-shrink-0 text-[color:var(--color-success-green-500)]" title="Success">
         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
           <path
             fillRule="evenodd"
@@ -256,7 +256,7 @@ function getStatusIndicator(item: TimelineItem, mode: TimelineMode) {
 
   if (item.success === false || execStatus === 'failed') {
     return (
-      <span className="flex-shrink-0 text-red-500" title={item.error ?? 'Failed'}>
+      <span className="flex-shrink-0 text-[color:var(--color-danger-red-500)]" title={item.error ?? 'Failed'}>
         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
           <path
             fillRule="evenodd"
@@ -271,13 +271,13 @@ function getStatusIndicator(item: TimelineItem, mode: TimelineMode) {
   // Pending (not started yet) - show gray circle
   if (execStatus === 'pending') {
     return (
-      <span className="flex-shrink-0 w-2.5 h-2.5 rounded-full border-2 border-gray-400 dark:border-gray-500" title="Pending" />
+      <span className="flex-shrink-0 w-2.5 h-2.5 rounded-full border-2 border-[color:var(--color-neutral-gray-400)] dark:border-[color:var(--color-neutral-gray-500)]" title="Pending" />
     );
   }
 
   // Running/in-progress - show blue spinner
   return (
-    <span className="flex-shrink-0 text-blue-500 animate-spin" title="In Progress">
+    <span className="flex-shrink-0 text-[color:var(--color-primary-blue-500)] animate-spin" title="In Progress">
       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
           strokeLinecap="round"
@@ -295,7 +295,7 @@ function ModeBadge({ mode, isAI }: { mode: TimelineMode; isAI?: boolean }) {
   // AI badge takes precedence when action is AI-originated
   if (isAI) {
     return (
-      <span className="px-1.5 py-0.5 text-[10px] font-medium bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 rounded">
+      <span className="px-1.5 py-0.5 text-[10px] font-medium bg-[color:var(--color-accent-purple-100)] dark:bg-[color:var(--color-accent-purple-900)]/50 text-[color:var(--color-accent-purple-700)] dark:text-[color:var(--color-accent-purple-300)] rounded">
         AI
       </span>
     );
@@ -303,14 +303,14 @@ function ModeBadge({ mode, isAI }: { mode: TimelineMode; isAI?: boolean }) {
 
   if (mode === 'recording') {
     return (
-      <span className="px-1.5 py-0.5 text-[10px] font-medium bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300 rounded">
+      <span className="px-1.5 py-0.5 text-[10px] font-medium bg-[color:var(--color-danger-red-100)] dark:bg-[color:var(--color-danger-red-900)]/50 text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-300)] rounded">
         REC
       </span>
     );
   }
 
   return (
-    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 rounded">
+    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/50 text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-300)] rounded">
       EXEC
     </span>
   );
@@ -375,18 +375,18 @@ export function TimelineEventCard({
 
   return (
     <div
-      className={`py-2 px-3 transition-colors border-b border-gray-200 dark:border-gray-700 ${
-        isExpanded ? 'bg-gray-50 dark:bg-gray-800/50' : 'hover:bg-gray-50 dark:hover:bg-gray-800'
-      } ${isSelected && !isPageEvent ? 'bg-blue-50 dark:bg-blue-900/30 border-l-2 border-l-blue-500' : ''} ${
+      className={`py-2 px-3 transition-colors border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] ${
+        isExpanded ? 'bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/50' : 'hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-[color:var(--color-neutral-gray-800)]'
+      } ${isSelected && !isPageEvent ? 'bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/30 border-l-2 border-l-blue-500' : ''} ${
         isFailed ? 'border-l-2 border-l-red-400' : ''
       } ${
-        isRunning ? 'bg-blue-50/50 dark:bg-blue-900/20 border-l-4 border-l-blue-500 animate-pulse' : ''
+        isRunning ? 'bg-[color:var(--color-primary-blue-50)]/50 dark:bg-[color:var(--color-primary-blue-900)]/20 border-l-4 border-l-blue-500 animate-pulse' : ''
       } ${
         isPending && !isRunning ? 'opacity-60' : ''
       } ${
         isCompleted ? 'border-l-2 border-l-green-500' : ''
       } ${
-        isPageEvent ? 'bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-l-gray-300 dark:border-l-gray-600' : ''
+        isPageEvent ? 'bg-[color:var(--color-neutral-gray-50)]/50 dark:bg-[color:var(--color-neutral-gray-800)]/30 border-l-2 border-l-gray-300 dark:border-l-gray-600' : ''
       }`}
     >
       {/* Card header */}
@@ -412,36 +412,36 @@ export function TimelineEventCard({
               type="checkbox"
               checked={isSelected}
               onChange={handleCheckboxChange}
-              className="w-4 h-4 text-blue-500 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+              className="w-4 h-4 text-[color:var(--color-primary-blue-500)] border-[color:var(--color-neutral-gray-300)] rounded focus:ring-[color:var(--color-primary-blue-500)] cursor-pointer"
             />
           </label>
         ) : (
           <span className={`flex-shrink-0 w-6 h-6 flex items-center justify-center text-xs font-mono ${
             isPageEvent
-              ? 'text-gray-300 dark:text-gray-600'
-              : 'text-gray-400 bg-gray-100 dark:bg-gray-800'
+              ? 'text-[color:var(--color-neutral-gray-300)] dark:text-[color:var(--color-neutral-gray-600)]'
+              : 'text-[color:var(--color-neutral-gray-400)] bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)]'
           } rounded`}>
             {isPageEvent ? '•' : index + 1}
           </span>
         )}
 
         {/* Icon */}
-        <span className="flex-shrink-0 text-gray-600 dark:text-gray-400">
+        <span className="flex-shrink-0 text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]">
           {getActionIcon(item.actionType)}
         </span>
 
         {/* Label */}
-        <span className={`flex-1 text-sm leading-snug break-words ${isPageEvent ? 'text-gray-500 dark:text-gray-400 italic' : ''}`}>
+        <span className={`flex-1 text-sm leading-snug break-words ${isPageEvent ? 'text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] italic' : ''}`}>
           {formatActionType(item.actionType)}
           {/* Show selector for actions */}
           {item.selector && !isPageEvent && (
-            <span className="ml-1 text-gray-500 dark:text-gray-400 font-mono text-xs truncate max-w-[200px] inline-block align-middle">
+            <span className="ml-1 text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] font-mono text-xs truncate max-w-[200px] inline-block align-middle">
               {item.selector.length > 30 ? `${item.selector.slice(0, 30)}...` : item.selector}
             </span>
           )}
           {/* Show URL for page events */}
           {isPageEvent && item.url && (
-            <span className="ml-1 text-gray-400 dark:text-gray-500 font-mono text-xs truncate max-w-[200px] inline-block align-middle">
+            <span className="ml-1 text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)] font-mono text-xs truncate max-w-[200px] inline-block align-middle">
               {item.url.length > 40 ? `${item.url.slice(0, 40)}...` : item.url}
             </span>
           )}
@@ -455,14 +455,14 @@ export function TimelineEventCard({
 
         {/* Duration */}
         {item.durationMs !== undefined && (
-          <span className="flex-shrink-0 text-xs text-gray-400 font-mono">{item.durationMs}ms</span>
+          <span className="flex-shrink-0 text-xs text-[color:var(--color-neutral-gray-400)] font-mono">{item.durationMs}ms</span>
         )}
 
         {/* Delete button - not shown for page events (informational only) */}
         {onDelete && !isPageEvent && (
           <button
             onClick={handleDeleteClick}
-            className="flex-shrink-0 p-1 text-gray-400 hover:text-red-500 transition-colors"
+            className="flex-shrink-0 p-1 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-danger-red-500)] transition-colors"
             title="Delete"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -478,7 +478,7 @@ export function TimelineEventCard({
 
         {/* Expand indicator */}
         <svg
-          className={`w-4 h-4 text-gray-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+          className={`w-4 h-4 text-[color:var(--color-neutral-gray-400)] transition-transform ${isExpanded ? 'rotate-180' : ''}`}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -492,9 +492,9 @@ export function TimelineEventCard({
         <div className="mt-3 ml-9 space-y-2 text-sm">
           {/* AI Reasoning (for AI-originated actions) */}
           {item.isAI && item.aiMetadata?.reasoning && (
-            <div className="p-2 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
-              <span className="text-purple-600 dark:text-purple-400 text-xs uppercase tracking-wide block mb-1">AI Reasoning</span>
-              <p className="text-purple-800 dark:text-purple-200 text-sm whitespace-pre-wrap">
+            <div className="p-2 bg-[color:var(--color-accent-purple-50)] dark:bg-[color:var(--color-accent-purple-900)]/20 rounded-lg border border-[color:var(--color-accent-purple-200)] dark:border-[color:var(--color-accent-purple-800)]">
+              <span className="text-[color:var(--color-accent-purple-600)] dark:text-[color:var(--color-accent-purple-400)] text-xs uppercase tracking-wide block mb-1">AI Reasoning</span>
+              <p className="text-[color:var(--color-accent-purple-800)] dark:text-[color:var(--color-accent-purple-200)] text-sm whitespace-pre-wrap">
                 {item.aiMetadata.reasoning}
               </p>
             </div>
@@ -502,9 +502,9 @@ export function TimelineEventCard({
 
           {/* AI Token Usage */}
           {item.isAI && item.aiMetadata?.tokensUsed && (
-            <div className="flex items-center gap-3 text-xs text-gray-500">
+            <div className="flex items-center gap-3 text-xs text-[color:var(--color-neutral-gray-500)]">
               <span>Tokens: {item.aiMetadata.tokensUsed.totalTokens.toLocaleString()}</span>
-              <span className="text-gray-400">
+              <span className="text-[color:var(--color-neutral-gray-400)]">
                 ({item.aiMetadata.tokensUsed.promptTokens.toLocaleString()} in, {item.aiMetadata.tokensUsed.completionTokens.toLocaleString()} out)
               </span>
             </div>
@@ -512,7 +512,7 @@ export function TimelineEventCard({
 
           {/* Goal achieved indicator */}
           {item.isAI && item.aiMetadata?.goalAchieved && (
-            <div className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-400">
+            <div className="flex items-center gap-1.5 text-xs text-[color:var(--color-success-green-600)] dark:text-[color:var(--color-success-green-400)]">
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
               </svg>
@@ -522,8 +522,8 @@ export function TimelineEventCard({
 
           {/* Error message */}
           {item.error && (
-            <div className="p-2 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-              <p className="text-xs font-medium text-red-700 dark:text-red-300">{item.error}</p>
+            <div className="p-2 rounded-lg bg-[color:var(--color-danger-red-50)] dark:bg-[color:var(--color-danger-red-900)]/20 border border-[color:var(--color-danger-red-200)] dark:border-[color:var(--color-danger-red-800)]">
+              <p className="text-xs font-medium text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-300)]">{item.error}</p>
             </div>
           )}
 
@@ -531,17 +531,17 @@ export function TimelineEventCard({
           {item.selector && (
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-gray-500 text-xs uppercase tracking-wide">Selector</span>
+                <span className="text-[color:var(--color-neutral-gray-500)] text-xs uppercase tracking-wide">Selector</span>
                 {item.mode === 'recording' && onEditSelector && (
                   <button
                     onClick={handleEditSelectorClick}
-                    className="text-xs text-blue-500 hover:text-blue-600 font-medium"
+                    className="text-xs text-[color:var(--color-primary-blue-500)] hover:text-app-primary font-medium"
                   >
                     Edit Selector
                   </button>
                 )}
               </div>
-              <code className="block px-2 py-1 text-xs font-mono bg-gray-100 dark:bg-gray-800 rounded overflow-x-auto">
+              <code className="block px-2 py-1 text-xs font-mono bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] rounded overflow-x-auto">
                 {item.selector}
               </code>
             </div>
@@ -550,13 +550,13 @@ export function TimelineEventCard({
           {/* URL */}
           {item.url && (
             <div>
-              <span className="text-gray-500 text-xs uppercase tracking-wide">URL</span>
-              <p className="text-xs text-gray-600 dark:text-gray-400 truncate">{item.url}</p>
+              <span className="text-[color:var(--color-neutral-gray-500)] text-xs uppercase tracking-wide">URL</span>
+              <p className="text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] truncate">{item.url}</p>
             </div>
           )}
 
           {/* Timestamp */}
-          <div className="text-xs text-gray-400">{item.timestamp.toLocaleTimeString()}</div>
+          <div className="text-xs text-[color:var(--color-neutral-gray-400)]">{item.timestamp.toLocaleTimeString()}</div>
         </div>
       )}
     </div>
@@ -606,21 +606,18 @@ export function UnifiedTimeline({
 }: UnifiedTimelineProps) {
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-48 text-gray-500">
+      <div className="flex flex-col items-center justify-center h-48 text-[color:var(--color-neutral-gray-500)]">
         {isLive ? (
           <>
             <div className="animate-pulse flex space-x-1 mb-2">
               <div
-                className="w-2 h-2 bg-red-500 rounded-full animate-bounce"
-                style={{ animationDelay: '0ms' }}
+                className="w-2 h-2 bg-[color:var(--color-danger-red-500)] rounded-full animate-bounce"
               />
               <div
-                className="w-2 h-2 bg-red-500 rounded-full animate-bounce"
-                style={{ animationDelay: '150ms' }}
+                className="w-2 h-2 bg-[color:var(--color-danger-red-500)] rounded-full animate-bounce [animation-delay:150ms]"
               />
               <div
-                className="w-2 h-2 bg-red-500 rounded-full animate-bounce"
-                style={{ animationDelay: '300ms' }}
+                className="w-2 h-2 bg-[color:var(--color-danger-red-500)] rounded-full animate-bounce [animation-delay:300ms]"
               />
             </div>
             <p className="text-sm">
@@ -632,7 +629,7 @@ export function UnifiedTimeline({
         ) : (
           <>
             <svg
-              className="w-12 h-12 mb-2 text-gray-400"
+              className="w-12 h-12 mb-2 text-[color:var(--color-neutral-gray-400)]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -645,7 +642,7 @@ export function UnifiedTimeline({
               />
             </svg>
             <p className="text-sm">No events yet</p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-[color:var(--color-neutral-gray-400)] mt-1">
               {mode === 'recording' ? 'Start recording to capture actions' : 'Start execution to see progress'}
             </p>
           </>
@@ -655,7 +652,7 @@ export function UnifiedTimeline({
   }
 
   return (
-    <div className="divide-y divide-gray-200 dark:divide-gray-700">
+    <div className="divide-y divide-[color:var(--color-neutral-gray-200)] dark:divide-[color:var(--color-neutral-gray-700)]">
       {items.map((item, index) => (
         <TimelineEventCard
           key={item.id}

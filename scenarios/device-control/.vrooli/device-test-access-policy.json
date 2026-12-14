@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "default": {
+    "connect_decision": "required"
+  },
+  "devices": {
+    "android-6affcac615a281a2": {
+      "purpose": "testing",
+      "connect_decision": "skip_for_reversible_tests",
+      "allowed_without_connect_decision": [
+        "read_only_inspection",
+        "reversible_ui_testing"
+      ],
+      "always_requires_separate_authorization": [
+        "pairing_or_os_consent",
+        "destructive_changes",
+        "high_load_testing"
+      ]
+    }
+  }
+}

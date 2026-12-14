@@ -22,15 +22,19 @@ import (
 
 	identity "notification-hub/internal/identity"
 	"notification-hub/internal/module"
+	"notification-hub/internal/permissionpolicy"
 	"notification-hub/internal/preferences"
 
 	"github.com/gorilla/mux"
 )
 
 type handler struct {
-	store     *preferences.Storage
-	verifier  identity.Verifier
-	recipient func(context.Context) string
+	store       *preferences.Storage
+	verifier    identity.Verifier
+	recipient   func(context.Context) string
+	permissions interface {
+		IsAllowed(context.Context, string, string, string) (bool, error)
+	}
 }
 
 // Module wires the preferences REST surface with no identity verifier; useful
@@ -50,7 +54,16 @@ func ModuleWithVerifier(store *preferences.Storage, verifier identity.Verifier) 
 // recipient and rejects writes by another verified subject. Without a
 // configured recipient, writes use their verified subject as their own key.
 func ModuleWithRecipientResolver(store *preferences.Storage, recipient func(context.Context) string, verifier identity.Verifier) module.Module {
-	h := &handler{store: store, verifier: verifier, recipient: recipient}
+	return ModuleWithPolicy(store, recipient, verifier, nil)
+}
+
+// ModuleWithPolicy applies the operator-managed permission catalog to
+// notification delivery preference writes while preserving the owner and
+// recipient identity checks above it.
+func ModuleWithPolicy(store *preferences.Storage, recipient func(context.Context) string, verifier identity.Verifier, policy interface {
+	IsAllowed(context.Context, string, string, string) (bool, error)
+}) module.Module {
+	h := &handler{store: store, verifier: verifier, recipient: recipient, permissions: policy}
 	return module.Module{Name: "preferences", Mount: func(r *mux.Router) {
 		r.HandleFunc("/api/v1/notifications/catalog", h.getCatalog).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/notifications/preferences", h.getPreferences).Methods(http.MethodGet)
@@ -80,6 +93,35 @@ func (h *handler) authenticatedRecipient(w http.ResponseWriter, r *http.Request)
 		return "", false
 	}
 	return subject, true
+}
+
+func (h *handler) readableRecipient(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if h.permissions == nil {
+		return h.configuredRecipient(r.Context()), true
+	}
+	recipient, err := identity.ReadSubject(r.Context(), r.Header, h.verifier)
+	if err != nil {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return "", false
+	}
+	if configured := h.configuredRecipient(r.Context()); configured == "" || recipient != configured {
+		http.Error(w, "verified identity is not the configured notification recipient", http.StatusForbidden)
+		return "", false
+	}
+	allowed, err := h.permissions.IsAllowed(r.Context(), permissionpolicy.OwnerActor, "notification_delivery_preferences", "read")
+	if err != nil {
+		w.Header().Set("Hub-Permission-Error-Reason", "policy_unavailable")
+		http.Error(w, "Notification Hub permission policy is unavailable", http.StatusServiceUnavailable)
+		return "", false
+	}
+	if !allowed {
+		w.Header().Set("Hub-Permission-Error-Reason", "permission_disabled")
+		w.Header().Set("Hub-Permission-Resource", "notification_delivery_preferences")
+		w.Header().Set("Hub-Permission-Action", "read")
+		http.Error(w, "notification preference reads are disabled by the active permission policy", http.StatusForbidden)
+		return "", false
+	}
+	return recipient, true
 }
 
 // categoryView is one category under a source in the catalog response.
@@ -172,7 +214,10 @@ func filterPreferences(prefs []preferences.Preference, filter map[string]struct{
 }
 
 func (h *handler) getCatalog(w http.ResponseWriter, r *http.Request) {
-	recipient := h.configuredRecipient(r.Context())
+	recipient, ok := h.readableRecipient(w, r)
+	if !ok {
+		return
+	}
 	filter := sourceFilter(r)
 	sources, err := h.store.ListCatalog(r.Context())
 	if err != nil {
@@ -191,7 +236,10 @@ func (h *handler) getCatalog(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) getPreferences(w http.ResponseWriter, r *http.Request) {
-	recipient := h.configuredRecipient(r.Context())
+	recipient, ok := h.readableRecipient(w, r)
+	if !ok {
+		return
+	}
 	prefs, err := h.store.ListPreferences(r.Context(), recipient)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -204,6 +252,20 @@ func (h *handler) putPreference(w http.ResponseWriter, r *http.Request) {
 	subject, ok := h.authenticatedRecipient(w, r)
 	if !ok {
 		return
+	}
+	if h.permissions != nil {
+		allowed, err := h.permissions.IsAllowed(r.Context(), permissionpolicy.OwnerActor, "notification_delivery_preferences", "manage")
+		if err != nil {
+			w.Header().Set("Hub-Permission-Error-Reason", "policy_unavailable")
+			http.Error(w, "Notification Hub permission policy is unavailable; no preference was changed", http.StatusServiceUnavailable)
+			return
+		}
+		if !allowed {
+			w.Header().Set("Hub-Permission-Error-Reason", "permission_disabled")
+			w.Header().Set("Hub-Permission-ID", "owner.manage_notifications")
+			http.Error(w, "notification settings are disabled by the active permission policy", http.StatusForbidden)
+			return
+		}
 	}
 	var err error
 	rawBody, err := io.ReadAll(io.LimitReader(r.Body, 64*1024+1))

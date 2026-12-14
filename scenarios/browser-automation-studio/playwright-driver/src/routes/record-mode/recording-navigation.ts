@@ -28,6 +28,80 @@ import type { NavigateRequest, NavigationResponse, NavigationStateResponse } fro
 
 type NavigationHistory = { currentIndex: number; entries: Array<{ id: number; url: string; title: string }> };
 
+export type BrowserDocumentBinding = {
+  document_id: string;
+  frame_id: string;
+  origin: string;
+};
+
+export type BrowserDocumentObservation = BrowserDocumentBinding & {
+  document_id_status: 'observed' | 'unavailable';
+};
+
+/**
+ * Observe only the active top-level document identity and origin. Chromium's
+ * loader ID stays stable for same-document history changes and changes when a
+ * new document loads, so protected operations can reject stale bindings
+ * without reading page content or exposing a full URL.
+ */
+export async function readBrowserDocumentObservation(page: Page): Promise<BrowserDocumentObservation> {
+  const unavailable: BrowserDocumentObservation = {
+    document_id_status: 'unavailable',
+    document_id: '',
+    frame_id: '',
+    origin: '',
+  };
+  let cdp: Awaited<ReturnType<typeof createCDPSession>> | undefined;
+  try {
+    cdp = await createCDPSession(page);
+    const response = (await cdp.send('Page.getFrameTree')) as {
+      frameTree?: { frame?: { id?: unknown; loaderId?: unknown; url?: unknown } };
+    };
+    const frame = response.frameTree?.frame;
+    if (
+      typeof frame?.id !== 'string' ||
+      frame.id.length === 0 ||
+      typeof frame.loaderId !== 'string' ||
+      frame.loaderId.length === 0 ||
+      typeof frame.url !== 'string'
+    ) {
+      return unavailable;
+    }
+    let documentURL: URL;
+    try {
+      documentURL = new URL(frame.url);
+    } catch {
+      return unavailable;
+    }
+    if (
+      (documentURL.protocol !== 'http:' && documentURL.protocol !== 'https:') ||
+      documentURL.origin === 'null'
+    ) {
+      return unavailable;
+    }
+    return {
+      document_id_status: 'observed',
+      document_id: frame.loaderId,
+      frame_id: frame.id,
+      origin: documentURL.origin,
+    };
+  } catch {
+    return unavailable;
+  } finally {
+    if (cdp) await detachCDPSession(cdp).catch(() => undefined);
+  }
+}
+
+export async function readBrowserDocumentBinding(page: Page): Promise<BrowserDocumentBinding | undefined> {
+  const observation = await readBrowserDocumentObservation(page);
+  if (observation.document_id_status !== 'observed') return undefined;
+  return {
+    document_id: observation.document_id,
+    frame_id: observation.frame_id,
+    origin: observation.origin,
+  };
+}
+
 // Every history observation owns a short-lived attachment to the original page.
 async function readBrowserHistory(page: Page, assertCurrent: () => void): Promise<NavigationHistory> {
   const cdp = await createCDPSession(page);

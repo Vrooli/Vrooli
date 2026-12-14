@@ -17,13 +17,15 @@ import {
   type Strategy,
 } from "../api/deviceControl";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { HealthCard } from "../features/health/HealthCard";
 import { listAuthProfiles, getAuthProfile, type AuthProfile, type ProviderStatus } from "../api/authentication";
 import { AuthenticationProfilesCard } from "../features/auth/AuthenticationProfilesCard";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 /** Dashboard / home page for device health, onboarding, and lease controls. */
 export function DashboardPage() {
@@ -199,7 +201,7 @@ export function DashboardPage() {
         </CardContent>
       </Card>
 
-      {pairing && <Card data-testid={selectors.pages.dashboardPairDialog}><CardHeader><CardTitle>{t(strings.pages.dashboard.pairDevice, { name: pairing.name || t(strings.pages.dashboard.unnamedDevice) })}</CardTitle></CardHeader><CardContent className="flex flex-col gap-3"><p>{pairingID ? t(strings.pages.dashboard.pairingStarted) : t(strings.pages.dashboard.pairingStarting)}</p><input data-testid={selectors.pages.dashboardPairPin} disabled={!pairingID} inputMode="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/[^0-9a-f]/gi, "").toUpperCase())} /><div className="flex gap-2"><Button disabled={!pairingID || pin.length !== 6} onClick={() => void completePairing(pairing.id, pairingID, pin).then(() => { setPin(""); setPairingID(""); setPairing(undefined); return discoverDevices(); }).then((result) => setDiscovered(result.services)).catch((cause: Error) => setError(cause.message))}>{t(strings.pages.dashboard.pair)}</Button><Button onClick={() => { setPairingID(""); setPairing(undefined); }}>{t(strings.pages.dashboard.cancel)}</Button></div></CardContent></Card>}
+      {pairing && <Card data-testid={selectors.pages.dashboardPairDialog}><CardHeader><CardTitle>{t(strings.pages.dashboard.pairDevice, { name: pairing.name || t(strings.pages.dashboard.unnamedDevice) })}</CardTitle></CardHeader><CardContent className="flex flex-col gap-3"><p>{pairingID ? t(strings.pages.dashboard.pairingStarted) : t(strings.pages.dashboard.pairingStarting)}</p><RclInput data-testid={selectors.pages.dashboardPairPin} disabled={!pairingID} inputMode="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/[^0-9a-f]/gi, "").toUpperCase())} /><div className="flex gap-2"><Button disabled={!pairingID || pin.length !== 6} onClick={() => void completePairing(pairing.id, pairingID, pin).then(() => { setPin(""); setPairingID(""); setPairing(undefined); return discoverDevices(); }).then((result) => setDiscovered(result.services)).catch((cause: Error) => setError(cause.message))}>{t(strings.pages.dashboard.pair)}</Button><Button onClick={() => { setPairingID(""); setPairing(undefined); }}>{t(strings.pages.dashboard.cancel)}</Button></div></CardContent></Card>}
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
@@ -300,7 +302,7 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <Table mode="semantic" className="w-full text-left text-sm">
                 <thead>
                   <tr>
                     <th className="p-2">{t(strings.pages.flows.strategy)}</th>
@@ -323,7 +325,7 @@ export function DashboardPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </CardContent>
         </Card>

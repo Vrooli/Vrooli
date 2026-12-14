@@ -15,7 +15,7 @@ import { errorMessage } from "../../lib/errorMessage";
 import { ROUTES } from "../../routes.generated";
 import { Button } from "../../shared/ui/primitives/Button";
 import { Textarea } from "../../shared/ui/primitives/Textarea";
-import { Card, CardHeader, CardTitle } from "../../shared/ui/primitives/Card";
+import { Card, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { PanelHeader } from "../../shared/ui/composites/PanelHeader";
 import { LoadingSkeleton } from "../../shared/ui/composites/LoadingSkeleton";
 
@@ -232,7 +232,7 @@ export function ManifestEditor() {
         </p>
       ) : null}
 
-      <Card surface="raised">
+      <Card variant="surface">
         <CardHeader>
           <CardTitle>
             {t(strings.manifests.pinningLabel, {

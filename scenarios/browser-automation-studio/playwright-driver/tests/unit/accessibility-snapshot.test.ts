@@ -18,6 +18,7 @@ import {
   ACCESSIBILITY_CONTRACT,
   ACCESSIBILITY_SNAPSHOT_FILE,
   ACCESSIBILITY_MAX_NODES,
+  COMPUTED_STYLE_PROPERTIES,
   type RawAXNode,
   type DomNodeInfo,
   type DOMSnapshotResult,
@@ -203,6 +204,20 @@ describe('deriveStates', () => {
 });
 
 describe('parseDomSnapshot', () => {
+  it('requests the computed-style evidence needed by design checks', () => {
+    expect(COMPUTED_STYLE_PROPERTIES).toEqual([
+      'color', 'background-color', 'border-color', 'font-size', 'line-height', 'font-weight',
+      'letter-spacing', 'margin', 'padding', 'width', 'height', 'gap', 'border-radius',
+      'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius',
+      'border-bottom-left-radius', 'border-top-width', 'border-right-width', 'border-bottom-width',
+      'border-left-width', 'font-family', 'text-wrap', 'text-align', 'text-transform', 'z-index',
+      'display', 'position', 'pointer-events', 'box-shadow', 'opacity', 'transition-duration',
+      'transition-timing-function', 'animation-name', 'animation-duration',
+      'animation-timing-function', 'animation-delay', 'animation-iteration-count',
+      'animation-direction', 'animation-fill-mode', 'animation-play-state',
+    ]);
+  });
+
   it('joins backend node id → tag, data-testid, and layout bounds', () => {
     // strings table: index → value
     const strings = [

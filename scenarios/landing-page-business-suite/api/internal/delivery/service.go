@@ -735,7 +735,7 @@ func (s *Service) CommitArtifact(ctx context.Context, bundleKey string, req Comm
 		if lookupErr != nil {
 			return nil, lookupErr
 		}
-		if existing == nil || !sameImmutableObject(*existing, size, req.SHA256, req.SHA512, etag) ||
+		if existing == nil || !sameImmutableObject(*existing, size, req.SHA256, req.SHA512, etag, appKey, contentType, req.OriginalFilename, req.Platform, req.ReleaseVersion) ||
 			!reflect.DeepEqual(existing.Metadata["linux_appimage_proof"], req.Metadata["linux_appimage_proof"]) {
 			return nil, fmt.Errorf("%w: %s/%s", ErrImmutableArtifactConflict, bucket, req.ObjectKey)
 		}
@@ -815,11 +815,16 @@ func decodeDigest(value string) ([]byte, error) {
 	return hex.DecodeString(value)
 }
 
-func sameImmutableObject(existing Artifact, observedSize int64, sha256, sha512, etag string) bool {
+func sameImmutableObject(existing Artifact, observedSize int64, sha256, sha512, etag, appKey, contentType, filename, platform, releaseVersion string) bool {
 	if existing.SizeBytes != observedSize || strings.TrimSpace(existing.ETag) != strings.TrimSpace(etag) {
 		return false
 	}
-	return strings.EqualFold(strings.TrimSpace(existing.SHA256), strings.TrimSpace(sha256)) &&
+	return strings.TrimSpace(existing.AppKey) == strings.TrimSpace(appKey) &&
+		strings.TrimSpace(existing.ContentType) == strings.TrimSpace(contentType) &&
+		strings.TrimSpace(existing.OriginalFilename) == strings.TrimSpace(filename) &&
+		strings.TrimSpace(existing.Platform) == strings.TrimSpace(platform) &&
+		strings.TrimSpace(existing.ReleaseVersion) == strings.TrimSpace(releaseVersion) &&
+		strings.EqualFold(strings.TrimSpace(existing.SHA256), strings.TrimSpace(sha256)) &&
 		strings.EqualFold(strings.TrimSpace(existing.SHA512), strings.TrimSpace(sha512))
 }
 

@@ -20,6 +20,11 @@ import { errorMessage } from "../../lib/errorMessage";
 import { formatDate } from "../../i18n/format";
 import { timestampToDate } from "../../lib/protoTime";
 import { useTranslation } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Table } from "@vrooli/react-component-library/Table/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 // `label` holds the typed key path (referenced explicitly so the
 // no-unused-keys audit sees every `strings.fleet.column.*` leaf).
@@ -77,7 +82,7 @@ export function FleetPage() {
             </p>
           )}
         </div>
-        <button
+        <RclButton
           type="button"
           data-testid={selectors.fleet.refresh}
           onClick={() => void query.refetch()}
@@ -90,7 +95,7 @@ export function FleetPage() {
             className={query.isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"}
           />
           {t(strings.fleet.refresh)}
-        </button>
+        </RclButton>
       </header>
 
       {query.isLoading && (
@@ -148,7 +153,7 @@ export function FleetPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <input
+            <RclInput
               type="search"
               data-testid={selectors.fleet.filterText}
               value={filters.text}
@@ -182,7 +187,7 @@ export function FleetPage() {
             </p>
           ) : (
             <div className="overflow-x-auto rounded-panel border border-app-border">
-              <table
+              <Table mode="semantic"
                 data-testid={selectors.fleet.table}
                 className="w-full min-w-[48rem] border-collapse text-sm"
               >
@@ -199,7 +204,7 @@ export function FleetPage() {
                           }
                           className={column.numeric ? "px-3 py-2 text-end" : "px-3 py-2 text-start"}
                         >
-                          <button
+                          <RclButton
                             type="button"
                             onClick={() => setSort((prev) => toggleSort(prev, column.col))}
                             className={
@@ -215,7 +220,7 @@ export function FleetPage() {
                               ) : (
                                 <ArrowDown aria-hidden="true" className="h-3 w-3" />
                               ))}
-                          </button>
+                          </RclButton>
                         </th>
                       );
                     })}
@@ -229,7 +234,7 @@ export function FleetPage() {
                       className="hover:bg-app-surface-muted"
                     >
                       <td className="px-3 py-2">
-                        <button
+                        <RclButton
                           type="button"
                           onClick={() =>
                             navigate("/matrix?scenario=" + encodeURIComponent(entry.scenario))
@@ -237,7 +242,7 @@ export function FleetPage() {
                           className="min-h-[2rem] text-start font-medium text-app-primary hover:underline"
                         >
                           {entry.scenario}
-                        </button>
+                        </RclButton>
                       </td>
                       <td className="px-3 py-2">
                         <StatusChip tone={entry.passed ? "success" : "danger"}>
@@ -267,7 +272,7 @@ export function FleetPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           )}
 
@@ -317,16 +322,7 @@ function FilterToggle({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <label className="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-app-foreground">
-      <input
-        type="checkbox"
-        data-testid={testId}
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="h-4 w-4 rounded border-app-border"
-      />
-      {label}
-    </label>
+    <RclCheckbox className="inline-flex min-h-[2.25rem] items-center gap-2 text-sm text-app-foreground" label={<>{label}</>} data-testid={testId} checked={checked} onChange={(event) => onChange(event.target.checked)} />
   );
 }
 

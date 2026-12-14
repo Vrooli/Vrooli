@@ -23,7 +23,8 @@
     "escalation": "Escalation order",
     "appearance": "Appearance and language",
     "session": "Session",
-    "sources": "Event sources"
+    "sources": "Event sources",
+    "permissions": "Permissions"
   },
   "summary": {
     "signInToView": "Sign in to view",
@@ -41,7 +42,8 @@
     "signedOut": "Not signed in",
     "noSources": "None yet",
     "sources_one": "1 source",
-    "sources": "{{count}} sources"
+    "sources": "{{count}} sources",
+    "permissions": "{{count}} permissions"
   },
   "days": {
     "every": "Every day",
@@ -160,5 +162,53 @@
       "high": "High",
       "critical": "Critical"
     }
+  },
+  "permissions": {
+    "description": "Review the permission catalog and change which capabilities are active. Every steward request still needs your approval.",
+    "loadFailed": "Couldn’t load the permission policy",
+    "loadFailedDetail": "No policy changes were made.",
+    "refreshFailed": "Couldn’t refresh the policy",
+    "refreshFailedDetail": "Showing the last policy received. Refresh before making another change.",
+    "policyStatus": "Policy status",
+    "statusUnknown": "Unknown status",
+    "revision": "Revision {{revision}}",
+    "updated": "Last updated",
+    "updatedBy": "Changed by",
+    "catalogDigest": "Catalog digest",
+    "notRecorded": "Not recorded",
+    "notScheduled": "No end date",
+    "stewardPaused": "Steward permission changes are paused",
+    "stewardPausedUntil": "Permission proposals stay disabled through {{date}}; an owner must enable them manually afterward.",
+    "stewardBoundary": "The portfolio steward can only propose permission changes. Each proposal requires your approval; it cannot read or manage notifications or decisions.",
+    "catalog": "Permission catalog",
+    "catalogDescription": "Each entry shows who may do what, its read or write level, why it exists, its current state, and any expiry. A write grant also grants read access to the same resource.",
+    "permissionCount": "{{count}} permissions",
+    "empty": "The policy has no permission entries.",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "approvalRequired": "Owner approval required",
+    "rationale": "Rationale",
+    "actor": "Actor",
+    "resource": "Resource",
+    "action": "Action",
+    "accessLevel": "Access level",
+    "inheritedFromWrite": "Read inherited from write access",
+    "disabledUntil": "Disabled until",
+    "permissionId": "Permission ID",
+    "enabledLabel": "Enable {{title}}",
+    "revisionConflict": "The policy changed elsewhere",
+    "revisionConflictDetail": "Your draft is still here. Review the refreshed policy and save again to apply your choices.",
+    "saveFailed": "Couldn’t save permission changes",
+    "saveFailedDetail": "Error category: {{code}} ({{reason}}). {{message}} Your draft is still here.",
+    "errorCategory": "Error category: {{code}} · reason: {{reason}}.",
+    "noReason": "no reason supplied",
+    "unsavedChange": "Unsaved",
+    "saved": "Permission policy saved.",
+    "saveChanges": "Save {{count}} changes",
+    "history": "Change history",
+    "noHistory": "No policy changes have been recorded yet.",
+    "changeAtRevision": "Policy change at revision {{revision}}",
+    "historyMeta": "{{date}} · {{actor}} · revision {{revision}}",
+    "approvalAsk": "Approval decision: {{askId}}"
   }
 }

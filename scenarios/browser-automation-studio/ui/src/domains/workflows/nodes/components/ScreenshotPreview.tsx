@@ -5,7 +5,7 @@
  * Supports highlight overlays for selected/hovered elements.
  */
 
-import { FC, memo, useCallback, useMemo, useRef, useState } from 'react';
+import { FC, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Loader2, Sparkles } from 'lucide-react';
 import type { BoundingBox } from '@/types/elements';
 
@@ -56,6 +56,8 @@ const ScreenshotPreview: FC<ScreenshotPreviewProps> = ({
   onToggleAiPanel,
 }) => {
   const imageRef = useRef<HTMLImageElement | null>(null);
+  const previewBoxRef = useRef<HTMLDivElement | null>(null);
+  const highlightRef = useRef<HTMLDivElement | null>(null);
   const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
   const [hoverPosition, setHoverPosition] = useState<{ x: number; y: number } | null>(null);
   const [clickPosition, setClickPosition] = useState<{ x: number; y: number } | null>(null);
@@ -119,23 +121,7 @@ const ScreenshotPreview: FC<ScreenshotPreviewProps> = ({
     setHoverPosition(null);
   }, []);
 
-  // Calculate highlight style for bounding box overlay
-  const highlightStyle = useMemo(() => {
-    const source = hoveredBoundingBox ?? selectedBoundingBox;
-    if (!source || !imageSize) {
-      return null;
-    }
-    const { width: imgWidth, height: imgHeight } = imageSize;
-    if (imgWidth <= 0 || imgHeight <= 0) {
-      return null;
-    }
-    return {
-      left: `${(source.x / imgWidth) * 100}%`,
-      top: `${(source.y / imgHeight) * 100}%`,
-      width: `${(source.width / imgWidth) * 100}%`,
-      height: `${(source.height / imgHeight) * 100}%`,
-    } as const;
-  }, [hoveredBoundingBox, selectedBoundingBox, imageSize]);
+  const highlightedElement = hoveredBoundingBox ?? selectedBoundingBox;
 
   // Calculate aspect ratio for preview container
   const previewAspectRatio = useMemo(() => {
@@ -154,36 +140,40 @@ const ScreenshotPreview: FC<ScreenshotPreviewProps> = ({
     return DEFAULT_ASPECT_RATIO;
   }, [viewport, imageSize]);
 
-  const previewBoxStyle = useMemo(
-    () => ({
-      aspectRatio: previewAspectRatio,
-      width: '100%',
-      maxHeight: '240px',
-    }),
-    [previewAspectRatio],
-  );
+  useLayoutEffect(() => {
+    previewBoxRef.current?.style.setProperty('--preview-aspect-ratio', previewAspectRatio);
+  }, [previewAspectRatio]);
+
+  useLayoutEffect(() => {
+    const highlight = highlightRef.current;
+    if (!highlight || !highlightedElement || !imageSize || imageSize.width <= 0 || imageSize.height <= 0) return;
+    highlight.style.setProperty('--element-left', `${(highlightedElement.x / imageSize.width) * 100}%`);
+    highlight.style.setProperty('--element-top', `${(highlightedElement.y / imageSize.height) * 100}%`);
+    highlight.style.setProperty('--element-width', `${(highlightedElement.width / imageSize.width) * 100}%`);
+    highlight.style.setProperty('--element-height', `${(highlightedElement.height / imageSize.height) * 100}%`);
+  }, [highlightedElement, imageSize]);
 
   const isHovered = Boolean(hoveredBoundingBox);
 
   return (
-    <div className="border border-gray-800 rounded-lg bg-flow-bg/60 mb-3 overflow-hidden">
+    <div className="border border-[color:var(--color-neutral-gray-800)] rounded-lg bg-flow-bg/60 mb-3 overflow-hidden">
       {/* Header */}
       <button
         type="button"
         onClick={onToggle}
-        className="w-full flex items-center justify-between px-3 py-2 text-xs text-gray-300 border-b border-gray-800 bg-flow-bg/60 hover:bg-flow-bg/80 transition-colors"
+        className="w-full flex items-center justify-between px-3 py-2 text-xs text-[color:var(--color-neutral-gray-300)] border-b border-[color:var(--color-neutral-gray-800)] bg-flow-bg/60 hover:bg-flow-bg/80 transition-colors"
       >
         <span className="flex items-center gap-2">
           {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           Preview
         </span>
-        {sourceLabel && <span className="text-[10px] text-gray-500">{sourceLabel}</span>}
+        {sourceLabel && <span className="text-[10px] text-[color:var(--color-neutral-gray-500)]">{sourceLabel}</span>}
       </button>
 
       {/* Screenshot area */}
       {isOpen &&
         (screenshot ? (
-          <div className="relative w-full overflow-hidden bg-black/40" style={previewBoxStyle}>
+          <div ref={previewBoxRef} className="relative aspect-[var(--preview-aspect-ratio)] max-h-60 w-full overflow-hidden bg-[color:var(--color-contrast-dark)]/40">
             <img
               ref={imageRef}
               src={screenshot}
@@ -198,8 +188,8 @@ const ScreenshotPreview: FC<ScreenshotPreviewProps> = ({
             {/* Picker mode overlay */}
             {pickerActive && (
               <div className="absolute inset-0 pointer-events-none">
-                <div className="absolute inset-0 bg-black/25" />
-                <div className="absolute top-2 left-2 bg-black/70 text-[11px] text-white px-2 py-1 rounded">
+                <div className="absolute inset-0 bg-[color:var(--color-contrast-dark)]/25" />
+                <div className="absolute top-2 left-2 bg-[color:var(--color-contrast-dark)]/70 text-[11px] text-[color:var(--color-contrast-light)] px-2 py-1 rounded">
                   Click anywhere on the screenshot to select an element
                 </div>
               </div>
@@ -207,35 +197,36 @@ const ScreenshotPreview: FC<ScreenshotPreviewProps> = ({
 
             {/* Hover coordinates display */}
             {hoverPosition && pickerActive && (
-              <div className="absolute top-2 right-2 bg-gray-900/80 text-[11px] text-gray-100 px-2 py-1 rounded font-mono pointer-events-none">
+              <div className="absolute top-2 right-2 bg-[color:var(--color-neutral-gray-900)]/80 text-[11px] text-[color:var(--color-neutral-gray-100)] px-2 py-1 rounded font-mono pointer-events-none">
                 ({hoverPosition.x}, {hoverPosition.y})
               </div>
             )}
 
             {/* Click position indicator */}
             {clickPosition && pickerActive && imageSize && (
-              <div
-                className="absolute w-3 h-3 bg-blue-500 border-2 border-white rounded-full pointer-events-none transform -translate-x-1/2 -translate-y-1/2"
-                style={{
-                  left: `${(clickPosition.x / imageSize.width) * 100}%`,
-                  top: `${(clickPosition.y / imageSize.height) * 100}%`,
-                }}
-              />
+              <svg className="absolute inset-0 h-full w-full pointer-events-none" aria-hidden="true">
+                <circle
+                  cx={`${(clickPosition.x / imageSize.width) * 100}%`}
+                  cy={`${(clickPosition.y / imageSize.height) * 100}%`}
+                  r="6"
+                  className="fill-[color:var(--color-primary-blue-500)] stroke-[color:var(--color-contrast-light)] stroke-2"
+                />
+              </svg>
             )}
 
             {/* Element highlight overlay */}
-            {highlightStyle && !pickerActive && (
+            {highlightedElement && imageSize && !pickerActive && (
               <div
+                ref={highlightRef}
                 className={`absolute rounded-sm pointer-events-none ${
                   isHovered
-                    ? 'border-2 border-purple-400/80 bg-purple-400/10'
-                    : 'border-2 border-emerald-400/90 bg-emerald-400/10'
-                }`}
-                style={highlightStyle}
+                    ? 'border-2 border-[color:var(--color-accent-purple-400)]/80 bg-[color:var(--color-accent-purple-400)]/10'
+                    : 'border-2 border-[color:var(--color-success-emerald-400)]/90 bg-[color:var(--color-success-emerald-400)]/10'
+                } left-[var(--element-left)] top-[var(--element-top)] h-[var(--element-height)] w-[var(--element-width)]`}
               >
                 <div
-                  className={`absolute -top-4 left-0 text-black text-[10px] font-medium px-1 rounded ${
-                    isHovered ? 'bg-purple-500' : 'bg-emerald-500'
+                  className={`absolute -top-4 left-0 text-[color:var(--color-contrast-dark)] text-[10px] font-medium px-1 rounded ${
+                    isHovered ? 'bg-[color:var(--color-accent-purple-500)]' : 'bg-[color:var(--color-success-emerald-500)]'
                   }`}
                 >
                   {isHovered ? 'Suggested element' : 'Selected element'}
@@ -245,13 +236,13 @@ const ScreenshotPreview: FC<ScreenshotPreviewProps> = ({
 
             {/* Loading overlay during selection */}
             {isSelecting && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                <Loader2 size={18} className="text-blue-400 animate-spin" />
+              <div className="absolute inset-0 flex items-center justify-center bg-[color:var(--color-contrast-dark)]/40">
+                <Loader2 size={18} className="text-[color:var(--color-primary-blue-400)] animate-spin" />
               </div>
             )}
           </div>
         ) : (
-          <div className="px-3 py-4 text-xs text-gray-500">
+          <div className="px-3 py-4 text-xs text-[color:var(--color-neutral-gray-500)]">
             Connect this node to a Navigate node with a captured preview or to a Screenshot node to
             view the screenshot here.
           </div>
@@ -259,22 +250,22 @@ const ScreenshotPreview: FC<ScreenshotPreviewProps> = ({
 
       {/* Footer */}
       {isOpen && screenshot && (
-        <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-gray-800 bg-flow-bg/70">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-[color:var(--color-neutral-gray-800)] bg-flow-bg/70">
           <button
             type="button"
             className={`inline-flex items-center gap-1 text-[11px] transition-colors ${
               canShowAiSuggestions
-                ? 'text-gray-300 hover:text-white'
-                : 'text-gray-500 cursor-not-allowed'
+                ? 'text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)]'
+                : 'text-[color:var(--color-neutral-gray-500)] cursor-not-allowed'
             }`}
             disabled={!canShowAiSuggestions}
             onClick={onToggleAiPanel}
           >
-            <Sparkles size={12} className="text-yellow-400" />
+            <Sparkles size={12} className="text-[color:var(--color-warning-yellow-400)]" />
             AI suggestions
           </button>
           {capturedAt && (
-            <span className="text-[10px] text-gray-500">
+            <span className="text-[10px] text-[color:var(--color-neutral-gray-500)]">
               Captured {new Date(capturedAt).toLocaleTimeString()}
             </span>
           )}

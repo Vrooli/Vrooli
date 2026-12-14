@@ -11,6 +11,7 @@ import (
 // dispatch, then applies and persists the owner receipt against its claim.
 func (s *Service) recordExecutionSuccess(ctx context.Context, job reviewjobs.Job, input DraftInput, execution Execution) (reviewjobs.Job, bool, error) {
 	next := job
+	startCallReturnedAt := job.ProviderStartCallReturnedAt
 	if job.ExecutionID == "" && job.DispatchAttempted {
 		latest, err := s.store.Get(ctx, job.ID)
 		if err != nil {
@@ -21,6 +22,8 @@ func (s *Service) recordExecutionSuccess(ctx context.Context, job reviewjobs.Job
 		}
 		if latest.CancelRequested {
 			job, next = latest, latest
+			job.ProviderStartCallReturnedAt = startCallReturnedAt
+			next.ProviderStartCallReturnedAt = startCallReturnedAt
 			resolved, finished, err := s.reconcileCancelledReceipt(ctx, job, next, input, execution)
 			if err != nil {
 				return reviewjobs.Job{}, false, err
@@ -35,6 +38,7 @@ func (s *Service) recordExecutionSuccess(ctx context.Context, job reviewjobs.Job
 	if err != nil {
 		return reviewjobs.Job{}, false, err
 	}
+	next.ProviderStartCallReturnedAt = startCallReturnedAt
 	if _, err := s.store.UpdateAdvisory(ctx, job, next); err != nil {
 		return reviewjobs.Job{}, false, err
 	}

@@ -190,7 +190,7 @@ export default function WorkflowEditorView() {
     <div className="h-full flex flex-col bg-flow-bg" data-testid={selectors.app.shell.ready}>
       <Suspense
         fallback={
-          <div className="h-[72px] border-b border-gray-800 bg-flow-bg/95 backdrop-blur supports-[backdrop-filter]:bg-flow-bg/90" />
+          <div className="h-[72px] border-b border-[color:var(--color-neutral-gray-800)] bg-flow-bg/95 backdrop-blur supports-[backdrop-filter]:bg-flow-bg/90" />
         }
       >
         <Header
@@ -208,7 +208,7 @@ export default function WorkflowEditorView() {
       <div className="flex-1 flex overflow-hidden min-h-0">
         <Suspense
           fallback={
-            <div className="hidden lg:block w-64 border-r border-gray-800 bg-flow-bg" />
+            <div className="hidden lg:block w-64 border-r border-[color:var(--color-neutral-gray-800)] bg-flow-bg" />
           }
         >
           <Sidebar />
@@ -224,7 +224,7 @@ export default function WorkflowEditorView() {
           <WorkflowBuilder projectId={project?.id} onStartRecording={handleStartRecording} />
         </Suspense>
         {currentExecution && projectId && (
-          <aside className="w-1/2 min-w-[360px] border-l border-gray-800 bg-flow-bg overflow-hidden">
+          <aside className="w-1/2 min-w-[360px] border-l border-[color:var(--color-neutral-gray-800)] bg-flow-bg overflow-hidden">
             <InlineExecutionViewer
               executionId={currentExecution.id}
               workflowId={currentExecution.workflowId}
@@ -241,7 +241,7 @@ export default function WorkflowEditorView() {
       {showAIModal && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--color-contrast-dark)]/50">
               <LoadingSpinner variant="branded" size={24} message="Loading AI assistant..." />
             </div>
           }

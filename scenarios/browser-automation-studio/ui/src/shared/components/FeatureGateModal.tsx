@@ -85,7 +85,7 @@ export function FeatureGateModal({ isOpen, onClose, feature, onOpenSettings }: F
         {/* Close button */}
         <button
           onClick={onClose}
-          className="absolute top-0 right-0 p-1 text-gray-400 hover:text-gray-200 transition-colors"
+          className="absolute top-0 right-0 p-1 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-200)] transition-colors"
         >
           <X size={20} />
         </button>
@@ -100,29 +100,29 @@ export function FeatureGateModal({ isOpen, onClose, feature, onOpenSettings }: F
               {config.title}
             </h2>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-sm text-gray-400">Requires</span>
+              <span className="text-sm text-[color:var(--color-neutral-gray-400)]">Requires</span>
               <PlanBadge plan={config.requiredTier} size="sm" />
-              <span className="text-sm text-gray-400">or higher</span>
+              <span className="text-sm text-[color:var(--color-neutral-gray-400)]">or higher</span>
             </div>
           </div>
         </div>
 
         {/* Feature Description */}
-        <div className="p-4 rounded-lg bg-gray-800/50 border border-gray-700 mb-4">
+        <div className="p-4 rounded-lg bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] mb-4">
           <div className="flex items-start gap-3">
             <div className={`p-2 rounded-lg ${tierConfig.bgColor}`}>
               <Icon size={20} className={tierConfig.color} />
             </div>
-            <p className="text-gray-300 text-sm">{config.description}</p>
+            <p className="text-[color:var(--color-neutral-gray-300)] text-sm">{config.description}</p>
           </div>
         </div>
 
         {/* Benefits List */}
         <div className="mb-6">
-          <h3 className="text-sm font-medium text-gray-400 mb-3">What you&apos;ll get:</h3>
+          <h3 className="text-sm font-medium text-[color:var(--color-neutral-gray-400)] mb-3">What you&apos;ll get:</h3>
           <ul className="space-y-2">
             {config.benefits.map((benefit, index) => (
-              <li key={index} className="flex items-center gap-2 text-sm text-gray-300">
+              <li key={index} className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-gray-300)]">
                 <div className={`w-1.5 h-1.5 rounded-full ${tierConfig.bgColor.replace('bg-', 'bg-').replace('/30', '')}`} />
                 {benefit}
               </li>
@@ -132,8 +132,8 @@ export function FeatureGateModal({ isOpen, onClose, feature, onOpenSettings }: F
 
         {/* Current Tier Info */}
         {status && (
-          <div className="flex items-center justify-between p-3 rounded-lg bg-gray-800/30 border border-gray-700 mb-6">
-            <span className="text-sm text-gray-400">Your current plan:</span>
+          <div className="flex items-center justify-between p-3 rounded-lg bg-[color:var(--color-neutral-gray-800)]/30 border border-[color:var(--color-neutral-gray-700)] mb-6">
+            <span className="text-sm text-[color:var(--color-neutral-gray-400)]">Your current plan:</span>
               <PlanBadge plan={status.tier} size="sm" />
           </div>
         )}
@@ -146,10 +146,10 @@ export function FeatureGateModal({ isOpen, onClose, feature, onOpenSettings }: F
             rel="noopener noreferrer"
             className="
               flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg
-              bg-gradient-to-r from-purple-600 to-blue-600
-              hover:from-purple-500 hover:to-blue-500
-              text-white font-medium
-              transition-all shadow-lg hover:shadow-purple-500/25
+              bg-gradient-to-r from-[color:var(--color-accent-purple-600)] to-app-primary
+              hover:from-[color:var(--color-accent-purple-500)] hover:to-[color:var(--color-primary-blue-500)]
+              text-[color:var(--color-contrast-light)] font-medium
+              transition-all shadow-lg hover:shadow-[color:var(--color-accent-purple-500)]/25
             "
           >
             <Crown size={18} />
@@ -165,8 +165,8 @@ export function FeatureGateModal({ isOpen, onClose, feature, onOpenSettings }: F
               }}
               className="
                 w-full px-4 py-2 rounded-lg
-                bg-gray-700 hover:bg-gray-600
-                text-gray-300 text-sm
+                bg-[color:var(--color-neutral-gray-700)] hover:bg-[color:var(--color-neutral-gray-600)]
+                text-[color:var(--color-neutral-gray-300)] text-sm
                 transition-colors
               "
             >
@@ -178,7 +178,7 @@ export function FeatureGateModal({ isOpen, onClose, feature, onOpenSettings }: F
             onClick={onClose}
             className="
               w-full px-4 py-2 rounded-lg
-              text-gray-400 hover:text-gray-300 text-sm
+              text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-300)] text-sm
               transition-colors
             "
           >

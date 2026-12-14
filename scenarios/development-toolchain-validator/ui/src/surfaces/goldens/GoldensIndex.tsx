@@ -12,8 +12,8 @@ import { summarizeVerdicts, summaryToVariant } from "../../lib/verdict";
 import { ROUTES } from "../../routes.generated";
 import { Button } from "../../shared/ui/primitives/Button";
 import { Input } from "../../shared/ui/primitives/Input";
-import { Card } from "../../shared/ui/primitives/Card";
-import { Badge, type BadgeProps } from "../../shared/ui/primitives/Badge";
+import { Card } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import {
   Sheet,
   SheetHeader,
@@ -21,7 +21,7 @@ import {
   SheetDescription,
 } from "../../shared/ui/primitives/Sheet";
 import { PanelHeader } from "../../shared/ui/composites/PanelHeader";
-import { EmptyState } from "../../shared/ui/composites/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { LoadingSkeleton } from "../../shared/ui/composites/LoadingSkeleton";
 
 const GOLDENS_QUERY_KEY = ["goldens"] as const;
@@ -40,11 +40,11 @@ const EMPTY_FORM: RegisterFormState = {
   path: "",
 };
 
-const KIND_TO_VARIANT: Record<string, BadgeProps["variant"]> = {
-  pass: "verdict-pass",
-  stale: "verdict-stale",
-  unexpected: "verdict-unexpected",
-  failure: "verdict-failure",
+const KIND_TO_TONE: Record<string, "neutral" | "info" | "success" | "warning" | "danger"> = {
+  pass: "success",
+  stale: "warning",
+  unexpected: "warning",
+  failure: "danger",
   neutral: "neutral",
 };
 
@@ -124,8 +124,7 @@ export function GoldensIndex() {
       ) : null}
 
       {!listQuery.isLoading && goldens.length === 0 && !listQuery.error ? (
-        <EmptyState
-          testId={selectors.goldens.empty}
+        <EmptyState density="compact"
           icon={<Target className="h-8 w-8" aria-hidden />}
           title={t(strings.goldens.empty)}
           description={t(strings.goldens.emptyDescription)}
@@ -164,7 +163,7 @@ export function GoldensIndex() {
                   onClick={() => void navigate(ROUTES.goldenDetail(g.slug))}
                   className="w-full text-left"
                 >
-                  <Card surface="raised" className="transition-colors hover:border-app-accent">
+                  <Card variant="surface" interactive>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-app-foreground">{g.slug}</p>
@@ -179,7 +178,7 @@ export function GoldensIndex() {
                       </div>
                       <Badge
                         data-testid={selectors.goldens.rowVerdictSummary}
-                        variant={KIND_TO_VARIANT[variantKind] ?? "neutral"}
+                        tone={KIND_TO_TONE[variantKind] ?? "neutral"}
                       >
                         {chipText}
                       </Badge>

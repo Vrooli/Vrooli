@@ -17,13 +17,13 @@ interface CalendarViewProps {
 // Color palette for different schedules (consistent colors per schedule)
 const SCHEDULE_COLORS = [
   'var(--flow-accent)',
-  '#10b981', // emerald
-  '#f59e0b', // amber
-  '#8b5cf6', // violet
-  '#ec4899', // pink
-  '#06b6d4', // cyan
-  '#f97316', // orange
-  '#84cc16', // lime
+  'var(--color-success-emerald-500)', // emerald
+  'var(--color-warning-amber-500)', // amber
+  'var(--color-accent-violet-500)', // violet
+  'var(--color-accent-pink-500)', // pink
+  'var(--color-info-cyan-500)', // cyan
+  'var(--color-warning-orange-500)', // orange
+  'var(--color-success-lime-500)', // lime
 ];
 
 function getScheduleColor(scheduleId: string): string {
@@ -32,7 +32,7 @@ function getScheduleColor(scheduleId: string): string {
   for (let i = 0; i < scheduleId.length; i++) {
     hash = scheduleId.charCodeAt(i) + ((hash << 5) - hash);
   }
-  return SCHEDULE_COLORS[Math.abs(hash) % SCHEDULE_COLORS.length] ?? '#3b82f6';
+  return SCHEDULE_COLORS[Math.abs(hash) % SCHEDULE_COLORS.length] ?? 'var(--color-primary-blue-500)';
 }
 
 export function CalendarView({ onCreateSchedule, onEditSchedule }: CalendarViewProps) {

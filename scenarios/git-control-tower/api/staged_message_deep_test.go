@@ -27,7 +27,10 @@ func stagedDeepInput(count int) stagedmessages.DraftInput {
 
 func TestDirectDeepWorkflowInputHasNoSyntheticParentCoverage(t *testing.T) {
 	in := stagedmessages.DraftInput{FormatVersion: 4, Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP, JobID: "initial-deep-job", Snapshot: &v1.StagedMessageSnapshot{RepositoryId: "repo", Digest: "initial-subject"}}
-	in.Snapshot.Files = []*v1.StagedMessageFile{{Path: "src/one.go", EditCount: 1, OmissionReason: "quick sample omitted detail"}}
+	in.Snapshot.Files = []*v1.StagedMessageFile{
+		{Path: "src/one.go", EditCount: 1, Patch: "@@ -1 +1 @@\n-old\n+new\n"},
+		{Path: "src/two.go", EditCount: 1, OmissionReason: "quick sample omitted detail"},
+	}
 	packed, err := packageStagedMessageInput(in, "/workspace/registered-fixture")
 	if err != nil {
 		t.Fatal(err)
@@ -43,8 +46,145 @@ func TestDirectDeepWorkflowInputHasNoSyntheticParentCoverage(t *testing.T) {
 	if projection.FormatVersion != 4 || projection.DraftContext.InvestigationMode != "deep" || projection.DraftContext.EvidenceJobID != in.JobID || projection.DraftContext.PreviousTitle != "" || projection.DraftContext.PreviousBody != "" || len(projection.DraftContext.PreviouslyCoveredIDs) != 0 {
 		t.Fatalf("initial deep workflow input implied a parent draft: %+v", projection.DraftContext)
 	}
-	if len(projection.DraftContext.Files) != 0 {
-		t.Fatal("deep initial admission leaked quick sample details instead of requiring job-bound reads")
+	if len(projection.DraftContext.Files) != 1 || projection.DraftContext.Files[0].ID != 1 || !projection.DraftContext.Files[0].CompletePatch || projection.DraftContext.Files[0].Patch != in.Snapshot.Files[0].Patch {
+		t.Fatal("initial deep admission did not include the representative immutable patch already captured for this job")
+	}
+	if !projection.DraftContext.InventoryComplete || len(projection.DraftContext.Inventory) != 2 || projection.DraftContext.Inventory[0].ID != 1 || projection.DraftContext.Inventory[0].Path != "src/one.go" {
+		t.Fatal("deep initial admission did not include its complete bounded immutable inventory")
+	}
+	if strings.Contains(strings.Join(projection.DraftContext.Limitations, " "), "still write the best supported message") == false {
+		t.Fatal("initial deep instructions still make the evidence CLI a drafting prerequisite")
+	}
+}
+
+func TestDirectDeepLargeSelectionKeepsCapturedPatchesWhenInventoryExceedsPrompt(t *testing.T) {
+	in := stagedmessages.DraftInput{FormatVersion: 4, Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP, JobID: "large-initial-deep-job", Snapshot: &v1.StagedMessageSnapshot{RepositoryId: "repo", Digest: "large-initial-subject"}}
+	for index := 0; index < 595; index++ {
+		file := &v1.StagedMessageFile{Path: fmt.Sprintf("scenarios/scope-%02d/file-%04d.go", index%12, index), EditCount: 1, OmissionReason: "representative patch not captured"}
+		if index < 64 {
+			file.Patch = fmt.Sprintf("@@ -1 +1 @@\n-old %d\n+new behavior %d\n", index, index)
+			file.OmissionReason = ""
+		}
+		in.Snapshot.Files = append(in.Snapshot.Files, file)
+	}
+	packed, err := packageStagedMessageInput(in, "/workspace/registered-fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(packed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var projection stagedMessageCompactInput
+	if err := json.Unmarshal(raw, &projection); err != nil {
+		t.Fatal(err)
+	}
+	if projection.DraftContext.InventoryComplete || len(projection.DraftContext.Files) == 0 {
+		t.Fatalf("large deep input dropped all concrete evidence when inventory exceeded the prompt bound: complete=%v patches=%d", projection.DraftContext.InventoryComplete, len(projection.DraftContext.Files))
+	}
+	limitations := strings.Join(projection.DraftContext.Limitations, " ")
+	if !strings.Contains(limitations, "still write the best supported suggestion") {
+		t.Fatalf("large deep input still treats the evidence CLI as a drafting prerequisite: %s", limitations)
+	}
+}
+
+func TestDeepContinuationKeepsUncoveredCapturedPatchesWhenEvidenceCLIIsUnavailable(t *testing.T) {
+	in := stagedmessages.DraftInput{
+		FormatVersion: 4, Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP,
+		JobID: "continued-deep-job", ContinuationOfJobID: "prior-quick-job",
+		Snapshot: &v1.StagedMessageSnapshot{RepositoryId: "repo", Digest: "continued-subject"},
+		PriorResult: &v1.StagedMessageSuggestion{
+			Title: "Update staged behavior", Body: "Preserve this earlier useful draft.",
+			Coverage: &v1.StagedMessageCoverage{Partial: true},
+		},
+	}
+	priorCovered := map[string]bool{}
+	for index := 0; index < 609; index++ {
+		path := fmt.Sprintf("scenarios/scope-%02d/file-%04d.go", index%12, index)
+		file := &v1.StagedMessageFile{Path: path, EditCount: 1, OmissionReason: "patch not captured"}
+		if index < 45 {
+			file.Patch = fmt.Sprintf("@@ -1 +1 @@\n-old %d\n+new behavior %d\n", index, index)
+			file.OmissionReason = ""
+		}
+		if index < 5 {
+			priorCovered[path] = true
+			in.PriorResult.Coverage.CoveredPaths = append(in.PriorResult.Coverage.CoveredPaths, path)
+		}
+		in.Snapshot.Files = append(in.Snapshot.Files, file)
+	}
+
+	packed, err := packageStagedMessageInput(in, "/workspace/registered-fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(packed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var projection stagedMessageCompactInput
+	if err := json.Unmarshal(raw, &projection); err != nil {
+		t.Fatal(err)
+	}
+	if projection.DraftContext.InvestigationMode != "continuation" || projection.DraftContext.PreviousBody != in.PriorResult.Body || len(projection.DraftContext.PreviouslyCoveredIDs) != len(priorCovered) {
+		t.Fatalf("continuation lost its parent intent or verified coverage: %+v", projection.DraftContext)
+	}
+	if len(projection.DraftContext.Files) == 0 {
+		t.Fatal("continuation dropped every captured immutable patch and still depended on the evidence CLI")
+	}
+	for _, file := range projection.DraftContext.Files {
+		if priorCovered[file.Path] || !file.CompletePatch || file.Patch == "" {
+			t.Fatalf("continuation repeated covered evidence or supplied an incomplete patch: %+v", file)
+		}
+	}
+	limitations := strings.Join(projection.DraftContext.Limitations, " ")
+	if !strings.Contains(limitations, "still write the best supported message") {
+		t.Fatalf("continuation still treats CLI access as a drafting prerequisite: %s", limitations)
+	}
+}
+
+func TestDeepContinuationAcceptsExactlySuppliedCapturedPatchAsEvidence(t *testing.T) {
+	in := stagedmessages.DraftInput{
+		FormatVersion: 4, Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP,
+		JobID: "continued-captured-job", ContinuationOfJobID: "prior-quick-job",
+		Snapshot: &v1.StagedMessageSnapshot{RepositoryId: "repo", Digest: "continued-captured-subject", Files: []*v1.StagedMessageFile{
+			{Path: "src/new.go", Patch: "@@ -1 +1 @@\\n-old behavior\\n+new behavior\\n"},
+		}},
+		PriorResult: &v1.StagedMessageSuggestion{Title: "Previous draft", Body: "Preserve the earlier behavior summary.", Coverage: &v1.StagedMessageCoverage{Partial: true}},
+	}
+	execution := deepExecutionFixture(t, in)
+	setCompactOutput(t, execution, stagedMessageCompactResult{
+		Title: "Update staged behavior", Body: "Change the behavior implemented by the staged file.",
+		Trailers: []any{}, CoveredFileIDs: []int{1}, SourceIDs: []string{}, Unknowns: []string{},
+		MessageScope: "limited", MessageScopeExplanation: "The remaining staged selection was not inspected.",
+	})
+	got, err := decodeStagedMessageSynthesisResult(execution, in, nil, nil)
+	if err != nil {
+		t.Fatalf("continuation with a verified captured patch was rejected: %v", err)
+	}
+	if len(got.Coverage.CoveredPaths) != 1 || got.Coverage.CoveredPaths[0] != "src/new.go" {
+		t.Fatalf("captured continuation patch was not counted as detailed evidence: %+v", got.Coverage)
+	}
+}
+
+func TestEmptyDeepContinuationPreservesThePreviousMessage(t *testing.T) {
+	in := stagedmessages.DraftInput{
+		FormatVersion: 4, Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP,
+		JobID: "empty-limited-job", ContinuationOfJobID: "prior-job",
+		Snapshot:    &v1.StagedMessageSnapshot{RepositoryId: "repo", Digest: "empty-limited-subject", Files: []*v1.StagedMessageFile{{Path: "src/change.go", EditCount: 1, Patch: "@@ -1 +1 @@\n-old\n+new\n"}}},
+		PriorResult: &v1.StagedMessageSuggestion{Title: "Previous draft", Body: "Useful earlier message.", Coverage: &v1.StagedMessageCoverage{Partial: true}},
+	}
+	execution := deepExecutionFixture(t, in)
+	setCompactOutput(t, execution, stagedMessageCompactResult{
+		Title: "Update Go packages", Body: "  ", Trailers: []any{}, CoveredFileIDs: []int{},
+		SourceIDs: []string{}, Unknowns: []string{"The scoped CLI could not start."},
+		MessageScope: "limited", MessageScopeExplanation: "The new investigation made no progress.",
+	})
+	got, err := decodeStagedMessageSynthesisResult(execution, in, nil, nil)
+	if err != nil {
+		t.Fatalf("empty continuation did not preserve its previous draft: %v", err)
+	}
+	if got.Title != in.PriorResult.Title || got.Body != in.PriorResult.Body || got.MessageScope != v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_LIMITED || len(got.Unknowns) == 0 || got.Unknowns[0] == "" {
+		t.Fatalf("empty continuation replaced the useful parent draft: %+v", got)
 	}
 }
 
@@ -57,15 +197,66 @@ func TestDirectDeepResultDecodesFromJobBoundEvidence(t *testing.T) {
 		Trailers: []any{}, CoveredFileIDs: []int{1}, Unknowns: []string{},
 		MessageScope: "whole_selection", MessageScopeExplanation: "The complete inventory and inspected patch support this summary.",
 	})
-	got, err := decodeStagedMessageSynthesisResult(execution, in, map[int]bool{1: true}, map[int]bool{1: true})
+	got, err := decodeStagedMessageSynthesisResult(execution, in, nil, map[int]bool{1: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Title != "Update the staged behavior" || got.Coverage.Partial || len(got.Coverage.CoveredPaths) != 1 {
 		t.Fatalf("direct deep result did not retain job-bound evidence: %+v", got)
 	}
-	if _, err := decodeStagedMessageSynthesisResult(execution, in, nil, map[int]bool{1: true}); err == nil {
-		t.Fatal("direct deep result accepted claimed coverage without job-bound patch evidence")
+	unpatched := in
+	unpatchedFile := *in.Snapshot.Files[0]
+	unpatchedFile.Patch = ""
+	unpatchedFile.OmissionReason = "patch not supplied"
+	unpatched.Snapshot = &v1.StagedMessageSnapshot{RepositoryId: in.Snapshot.RepositoryId, Digest: in.Snapshot.Digest, Files: []*v1.StagedMessageFile{&unpatchedFile}}
+	unpatchedExecution := deepExecutionFixture(t, unpatched)
+	setCompactOutput(t, unpatchedExecution, stagedMessageCompactResult{
+		Title: "Update the staged behavior", Body: "Describe the inspected change.", Trailers: []any{},
+		CoveredFileIDs: []int{1}, Unknowns: []string{}, MessageScope: "whole_selection",
+		MessageScopeExplanation: "The complete inventory and inspected patch support this summary.",
+	})
+	if _, err := decodeStagedMessageSynthesisResult(unpatchedExecution, unpatched, nil, map[int]bool{1: true}); err == nil {
+		t.Fatal("direct deep result accepted claimed coverage without a supplied or job-bound patch")
+	}
+	setCompactOutput(t, execution, stagedMessageCompactResult{
+		Title: "Update the staged behavior", Body: "The complete inventory supports this summary.",
+		Trailers: []any{}, CoveredFileIDs: []int{}, Unknowns: []string{},
+		MessageScope: "whole_selection", MessageScopeExplanation: "The supplied complete inventory and bounded selection evidence support this summary.",
+	})
+	got, err = decodeStagedMessageSynthesisResult(execution, in, nil, nil)
+	if err != nil || got.MessageScope != v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_WHOLE_SELECTION || !got.Coverage.Partial {
+		t.Fatalf("exact prompt inventory did not support scope while keeping patch coverage separate: result=%+v err=%v", got, err)
+	}
+	withoutPromptInventory(t, execution)
+	got, err = decodeStagedMessageSynthesisResult(execution, in, nil, nil)
+	if err != nil || got.MessageScope != v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_LIMITED {
+		t.Fatalf("missing prompt inventory did not constrain synthesis scope: result=%+v err=%v", got, err)
+	}
+}
+
+func withoutPromptInventory(t *testing.T, execution *ampb.WorkflowExecution) {
+	t.Helper()
+	raw, err := json.Marshal(execution.GetInput().AsInterface())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var input stagedMessageCompactInput
+	if err := json.Unmarshal(raw, &input); err != nil {
+		t.Fatal(err)
+	}
+	input.DraftContext.InventoryComplete = false
+	input.DraftContext.Inventory = nil
+	raw, err = json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		t.Fatal(err)
+	}
+	execution.Input, err = structpb.NewValue(value)
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -165,6 +356,12 @@ func TestSynthesisResultSeparatesWholeMessageFromSelectiveInspection(t *testing.
 			in := stagedDeepInput(count)
 			in.FormatVersion = 4
 			execution := deepExecutionFixture(t, in)
+			if count <= 285 && !mustDeepInventoryComplete(t, execution) {
+				t.Fatal("bounded full inventory was omitted despite fitting in the workflow context")
+			}
+			if count > 285 && mustDeepInventoryComplete(t, execution) {
+				t.Fatal("oversized inventory was marked complete in a bounded workflow context")
+			}
 			inventory := map[int]bool{}
 			for i := 1; i <= count; i++ {
 				inventory[i] = true
@@ -179,6 +376,7 @@ func TestSynthesisResultSeparatesWholeMessageFromSelectiveInspection(t *testing.
 			if got.MessageScope != v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_WHOLE_SELECTION || !got.Coverage.Partial || len(got.Coverage.CoveredPaths) != 2 || len(got.Unknowns) != 0 {
 				t.Fatalf("message scope inflated inspection: %v", got.Coverage)
 			}
+			withoutPromptInventory(t, execution)
 			delete(inventory, count)
 			limited, err := decodeStagedMessageSynthesisResult(execution, in, evidence, inventory)
 			if err != nil || limited.MessageScope != v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_LIMITED || !strings.Contains(limited.MessageScopeExplanation, "complete immutable inventory") {
@@ -196,6 +394,46 @@ func TestSynthesisResultSeparatesWholeMessageFromSelectiveInspection(t *testing.
 				t.Fatal("inventory substituted for inspected patch")
 			}
 		})
+	}
+}
+
+func mustDeepInventoryComplete(t *testing.T, execution *ampb.WorkflowExecution) bool {
+	t.Helper()
+	raw, err := json.Marshal(execution.GetInput().AsInterface())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var input stagedMessageCompactInput
+	if err := json.Unmarshal(raw, &input); err != nil {
+		t.Fatal(err)
+	}
+	return input.DraftContext.InventoryComplete
+}
+
+func TestCompletePromptInventoryMustMatchCanonicalSnapshot(t *testing.T) {
+	in := stagedmessages.DraftInput{FormatVersion: 4, Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP, JobID: "inventory-job", Snapshot: &v1.StagedMessageSnapshot{RepositoryId: "repo", Digest: "inventory-subject", Files: []*v1.StagedMessageFile{{Path: "src/one.go", Status: "modified", EditCount: 2, Patch: "@@ diff @@\n+one"}, {Path: "src/two.go", Status: "added", EditCount: 1, Patch: "@@ diff @@\n+two"}}}}
+	execution := deepExecutionFixture(t, in)
+	setCompactOutput(t, execution, stagedMessageCompactResult{
+		Title: "Update both staged behaviors", Trailers: []any{}, CoveredFileIDs: []int{}, SourceIDs: []string{}, Unknowns: []string{},
+		MessageScope: "whole_selection", MessageScopeExplanation: "The complete immutable inventory and selected evidence support both changes.",
+	})
+	if _, err := decodeStagedMessageSynthesisResult(execution, in, nil, nil); err != nil {
+		t.Fatalf("exact prompt inventory rejected: %v", err)
+	}
+	raw, _ := json.Marshal(execution.GetInput().AsInterface())
+	var projection stagedMessageCompactInput
+	if err := json.Unmarshal(raw, &projection); err != nil {
+		t.Fatal(err)
+	}
+	projection.DraftContext.Inventory[0].Path = "invented/path.go"
+	raw, _ = json.Marshal(projection)
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		t.Fatal(err)
+	}
+	execution.Input, _ = structpb.NewValue(value)
+	if _, err := decodeStagedMessageSynthesisResult(execution, in, nil, nil); err == nil {
+		t.Fatal("tampered prompt inventory gained whole-selection authority")
 	}
 }
 
@@ -267,6 +505,7 @@ func TestSynthesisKeepsFileInspectionSeparateFromEmptyContextSources(t *testing.
 	if err != nil || got.MessageScope != v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_WHOLE_SELECTION || len(got.Coverage.CoveredPaths) != 29 || len(got.Coverage.UncoveredPaths) != 256 || len(got.SourceIds) != 0 {
 		t.Fatalf("whole-selection synthesis lost supported sparse inspection: result=%v err=%v", got, err)
 	}
+	withoutPromptInventory(t, execution)
 	delete(inventory, 285)
 	limited, err := decode()
 	if err != nil || limited.MessageScope != v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_LIMITED || !strings.Contains(limited.MessageScopeExplanation, "complete immutable inventory") {

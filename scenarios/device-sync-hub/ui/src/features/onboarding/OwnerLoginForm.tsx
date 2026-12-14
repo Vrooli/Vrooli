@@ -3,12 +3,13 @@ import { useMutation } from "@tanstack/react-query";
 import { Code, ConnectError } from "@connectrpc/connect";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { identityClient } from "../../api/identity";
 import { useSession } from "../session/SessionProvider";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type Mode = "signin" | "register";
 
@@ -108,7 +109,7 @@ export function OwnerLoginForm({ onBack }: { onBack?: () => void }) {
       <p className="mt-1 text-sm text-app-muted-foreground">{t(strings.login.intro)}</p>
 
       <div role="tablist" aria-label={t(strings.login.title)} className="mt-5 flex gap-2">
-        <button
+        <RclButton
           type="button"
           role="tab"
           data-testid={selectors.login.tabSignIn}
@@ -117,8 +118,8 @@ export function OwnerLoginForm({ onBack }: { onBack?: () => void }) {
           onClick={() => switchMode("signin")}
         >
           {t(strings.login.tabSignIn)}
-        </button>
-        <button
+        </RclButton>
+        <RclButton
           type="button"
           role="tab"
           data-testid={selectors.login.tabCreate}
@@ -127,7 +128,7 @@ export function OwnerLoginForm({ onBack }: { onBack?: () => void }) {
           onClick={() => switchMode("register")}
         >
           {t(strings.login.tabCreate)}
-        </button>
+        </RclButton>
       </div>
 
       <form

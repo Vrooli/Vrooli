@@ -23,7 +23,7 @@ const FADE = "pointer-events-none absolute inset-y-0 w-10 md:hidden";
  * page overflow.
  */
 export function FilterChips({ label, chips, testId }: { label: string; chips: readonly FilterChip[]; testId?: string }) {
-  const strip = useRef<HTMLElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ before: false, after: false });
   const measure = useCallback(() => {
     const element = strip.current;
@@ -44,8 +44,9 @@ export function FilterChips({ label, chips, testId }: { label: string; chips: re
 
   return (
     <div className="relative -mx-4 md:mx-0">
-      <nav
+      <div
         ref={strip}
+        role="group"
         aria-label={label}
         data-testid={testId}
         onScroll={measure}
@@ -58,7 +59,7 @@ export function FilterChips({ label, chips, testId }: { label: string; chips: re
                 to={chip.to}
                 replace
                 data-testid={chip.testId}
-                aria-current={chip.current ? "page" : undefined}
+                aria-current={chip.current ? true : undefined}
                 className={chipClass(chip.current)}
               >
                 {chip.label}
@@ -66,7 +67,7 @@ export function FilterChips({ label, chips, testId }: { label: string; chips: re
             </li>
           ))}
         </ul>
-      </nav>
+      </div>
       {more.before && <span data-edge="before" aria-hidden="true" className={cn(FADE, "start-0 bg-gradient-to-r from-[var(--color-background)] to-transparent rtl:bg-gradient-to-l")} />}
       {more.after && <span data-edge="after" aria-hidden="true" className={cn(FADE, "end-0 bg-gradient-to-l from-[var(--color-background)] to-transparent rtl:bg-gradient-to-r")} />}
     </div>

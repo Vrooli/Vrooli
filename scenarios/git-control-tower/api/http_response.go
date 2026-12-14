@@ -1,17 +1,18 @@
 package main
 
 import (
-	"encoding/json"
 	"net/http"
+
+	"github.com/vrooli/api-core/apihttp"
 )
 
-// HTTPResponse provides consistent response handling for all handlers.
+// HTTPResponse provides consistent response handling for legacy HTTP handlers.
 // This reduces cognitive load by centralizing JSON encoding and status decisions.
 type HTTPResponse struct {
 	w http.ResponseWriter
 }
 
-// NewResponse creates an HTTPResponse for the given ResponseWriter.
+// NewResponse creates an HTTPResponse for a legacy HTTP handler's writer.
 func NewResponse(w http.ResponseWriter) *HTTPResponse {
 	return &HTTPResponse{w: w}
 }
@@ -19,9 +20,13 @@ func NewResponse(w http.ResponseWriter) *HTTPResponse {
 // JSON writes a JSON response with the given status code.
 // Use this for all successful responses.
 func (r *HTTPResponse) JSON(status int, data interface{}) {
-	r.w.Header().Set("Content-Type", "application/json")
-	r.w.WriteHeader(status)
-	_ = json.NewEncoder(r.w).Encode(data)
+	if err := apihttp.WriteJSONResponse(r.w, status, data); err != nil {
+		apihttp.ReportAPIResponseWriteFailure(nil, r.w, apihttp.APIResponseWriteFailure{
+			Operation: "git-control-tower.http_response",
+			Status:    status,
+			Cause:     err,
+		})
+	}
 }
 
 // OK writes a 200 OK JSON response.

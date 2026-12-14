@@ -171,7 +171,7 @@
       "to": "scenario_detail",
       "presentations": [
         { "in": "scenarios", "label": "Open scenario",
-          "test_id": "scenario-row-open", "reachable_via": ["mouse", "keyboard"] }
+          "test_id": "scenario-link-open", "reachable_via": ["mouse", "keyboard"] }
       ]
     },
     {

@@ -1,3 +1,7 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -287,31 +291,31 @@ export function GeometryCreationPanel({ projectId }: { projectId: string }) {
   return <Card className="physical-shot__intake" data-testid="geometry-creation-panel">
     <CardHeader><CardTitle as="h3">{t(strings.physical.createTitle)}</CardTitle><p>{t(strings.physical.createHelp)}</p></CardHeader>
     <CardContent className="physical-shot__fields">
-      <label>{t(strings.physical.createBrief)}<textarea className="physical-shot__input min-h-24" value={brief} maxLength={4000} disabled={!editable || visualRefinementDraft} onChange={(event) => setBrief(event.target.value)} /></label>
+      <label>{t(strings.physical.createBrief)}<RclTextarea className="physical-shot__input min-h-24" value={brief} maxLength={4000} disabled={!editable || visualRefinementDraft} onChange={(event) => setBrief(event.target.value)} /></label>
       <div className="grid grid-cols-1 gap-space-sm sm:grid-cols-3">
-        {dimensions.map((value, index) => <label key={index}>{t(index === 0 ? strings.physical.createWidth : index === 1 ? strings.physical.createHeight : strings.physical.createDepth)}<input className="physical-shot__input" type="number" min="0.1" max="1000" step="0.1" value={value} disabled={!editable || visualRefinementDraft} onChange={(event) => setDimensions((current) => current.map((old, i) => i === index ? event.target.value : old) as [string, string, string])} /></label>)}
+        {dimensions.map((value, index) => <label key={index}>{t(index === 0 ? strings.physical.createWidth : index === 1 ? strings.physical.createHeight : strings.physical.createDepth)}<RclInput className="physical-shot__input" type="number" min="0.1" max="1000" step="0.1" value={value} disabled={!editable || visualRefinementDraft} onChange={(event) => setDimensions((current) => current.map((old, i) => i === index ? event.target.value : old) as [string, string, string])} /></label>)}
       </div>
       <fieldset className="flex flex-col gap-space-xs"><legend>{t(strings.physical.createReferences)}</legend>
         {media.isLoading && <p role="status">{t(strings.physical.catalogLoading)}</p>}
         {media.error && <p role="alert">{t(strings.physical.createReferenceUnavailable)}</p>}
         {!media.isLoading && !media.error && references.length === 0 && <p>{t(strings.physical.createNoImages)}</p>}
-        {references.map((item) => <label key={item.id} className="physical-shot__checkbox-row"><input type="checkbox" checked={selectedIDs.includes(item.id)} disabled={!editable || visualRefinementDraft || (!selectedIDs.includes(item.id) && selectedIDs.length >= 4)} onChange={() => toggleReference(item.id)} />{item.originalFilename} · {item.mediaType} · {item.sizeBytes.toString()} bytes</label>)}
+        {references.map((item) => <label key={item.id} className="physical-shot__checkbox-row"><RclCheckbox checked={selectedIDs.includes(item.id)} disabled={!editable || visualRefinementDraft || (!selectedIDs.includes(item.id) && selectedIDs.length >= 4)} onChange={() => toggleReference(item.id)} />{item.originalFilename} · {item.mediaType} · {item.sizeBytes.toString()} bytes</label>)}
         {selectedIDs.length > 0 && !referencesWithinLimit && <p role="alert">{t(strings.physical.createReferencesTooLarge)}</p>}
         {media.hasNextPage && <Button type="button" variant="outline" className="min-h-11" disabled={media.isFetchingNextPage} onClick={() => void media.fetchNextPage()}>{t(strings.physical.intakeLoadMore)}</Button>}
       </fieldset>
-      <label>{t(strings.physical.createFundingRoute)}<select className="physical-shot__input" value={fundingRoute} disabled={!editable || visualRefinementDraft} onChange={(event) => { setFundingRoute(event.target.value as FundingRoute); setConfirmed(false); }}>
-        <option value="local">{t(strings.physical.createFundingLocal)}</option>
-        <option value="byok">{t(strings.physical.createFundingBYOK)}</option>
-        <option value="vrooli_credits">{t(strings.physical.createFundingCredits)}</option>
-      </select></label>
+      <label>{t(strings.physical.createFundingRoute)}<RclSelect className="physical-shot__input" value={fundingRoute} disabled={!editable || visualRefinementDraft} onValueChange={(value) => { setFundingRoute(value as FundingRoute); setConfirmed(false); }} options={[
+        { value: "local", label: t(strings.physical.createFundingLocal) },
+        { value: "byok", label: t(strings.physical.createFundingBYOK) },
+        { value: "vrooli_credits", label: t(strings.physical.createFundingCredits) },
+      ]} /></label>
       <p>{fundingRoute === "local" ? t(strings.physical.createDisclosure) : t(strings.physical.createRemoteDisclosure, { provider: fundingRoute === "byok" ? "OpenRouter BYOK" : "Vrooli credits via LPBS" })}</p>
       {fundingRoute !== "local" && <>
-        <label>{t(strings.physical.createSpendCeiling)}<input className="physical-shot__input" type="text" inputMode="decimal" autoComplete="off" value={maxSpendUSD} disabled={!editable || visualRefinementDraft} onChange={(event) => setMaxSpendUSD(event.target.value)} aria-describedby="geometry-spend-help" aria-invalid={maxSpendUSD.length > 0 && maxSpendMicros === undefined} /></label>
+        <label>{t(strings.physical.createSpendCeiling)}<RclInput className="physical-shot__input" type="text" inputMode="decimal" autoComplete="off" value={maxSpendUSD} disabled={!editable || visualRefinementDraft} onChange={(event) => setMaxSpendUSD(event.target.value)} aria-describedby="geometry-spend-help" aria-invalid={maxSpendUSD.length > 0 && maxSpendMicros === undefined} /></label>
         <p id="geometry-spend-help">{t(strings.physical.createSpendHelp)}</p>
         {maxSpendMicros !== undefined && !operation?.jobId && <p role="status">{t(strings.physical.createSpendCapKnown, { amount: maxSpendText(maxSpendMicros) })}</p>}
         {maxSpendUSD.length > 0 && maxSpendMicros === undefined && <p role="alert">{t(strings.physical.createSpendInvalid)}</p>}
       </>}
-      {sessionContinuationAuthorized ? <p role="status">{t(strings.physical.createSessionContinuation)}</p> : <label className="physical-shot__checkbox-row"><input type="checkbox" checked={confirmed} disabled={!editable} onChange={(event) => setConfirmed(event.target.checked)} /><span>{fundingRoute === "local" ? t(strings.physical.createLocalConfirm) : t(strings.physical.createRemoteConfirm)}</span></label>}
+      {sessionContinuationAuthorized ? <p role="status">{t(strings.physical.createSessionContinuation)}</p> : <label className="physical-shot__checkbox-row"><RclCheckbox checked={confirmed} disabled={!editable} onChange={(event) => setConfirmed(event.target.checked)} /><span>{fundingRoute === "local" ? t(strings.physical.createLocalConfirm) : t(strings.physical.createRemoteConfirm)}</span></label>}
       {storageUnavailable && <p role="alert">{t(strings.physical.createStorageUnavailable)}</p>}
       {restoreUnavailable && <div role="alert"><p>{t(strings.physical.createStorageReadUnavailable)}</p><Button type="button" variant="outline" className="min-h-11" onClick={restoreOperation}>{t(strings.physical.createStorageRetry)}</Button></div>}
       {operation?.phase === "draft" && correction.data?.disposition === "available" && <section data-testid="geometry-correction-draft" aria-live="polite">
@@ -320,7 +324,7 @@ export function GeometryCreationPanel({ projectId }: { projectId: string }) {
           ? <p role="alert">{t(strings.physical.createCorrectionBevelIssue, { part: correction.data.issue.part_id, bevel: correction.data.issue.bevel_mm, dimension: correction.data.issue.minimum_dimension_mm, upperExclusive: correction.data.issue.max_bevel_exclusive_mm })}</p>
           : <p role="alert">{t(strings.physical.createCorrectionIssue, { part: correction.data.issue.part_id, axis: correction.data.issue.axis, lower: issueLower, upper: issueUpper })}</p>)}
         <details><summary>{t(strings.physical.createCorrectionPrior)}</summary><pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs">{correction.data.prior_recipe_json}</pre><p>{t(strings.physical.createCorrectionDigest, { sha: correction.data.recipe_sha256 })}</p></details>
-        <label>{t(strings.physical.createCorrectionFeedback)}<textarea className="physical-shot__input min-h-24" value={correctionFeedback} maxLength={1200} onChange={(event) => setCorrectionFeedback(event.target.value)} /></label>
+        <label>{t(strings.physical.createCorrectionFeedback)}<RclTextarea className="physical-shot__input min-h-24" value={correctionFeedback} maxLength={1200} onChange={(event) => setCorrectionFeedback(event.target.value)} /></label>
       </section>}
       {operation?.phase === "draft" && correction.isError && <p role="alert">{t(strings.physical.createCorrectionUnavailable)}</p>}
       {pendingScopeExpansion && <section role="alert" data-testid="geometry-scope-expansion">

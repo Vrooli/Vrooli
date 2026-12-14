@@ -150,16 +150,16 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
     <div
       key={workflow.id}
       onClick={() => onNavigateToWorkflow(workflow.projectId, workflow.id)}
-      className="group flex items-center gap-3 p-3 rounded-lg hover:bg-gray-700/50 cursor-pointer transition-colors border border-transparent hover:border-gray-600"
+      className="group flex items-center gap-3 p-3 rounded-lg hover:bg-[color:var(--color-neutral-gray-700)]/50 cursor-pointer transition-colors border border-transparent hover:border-[color:var(--color-neutral-gray-600)]"
     >
-      <div className="flex items-center justify-center w-10 h-10 bg-gray-700/50 rounded-lg text-gray-400 group-hover:bg-gray-600/50 transition-colors">
+      <div className="flex items-center justify-center w-10 h-10 bg-[color:var(--color-neutral-gray-700)]/50 rounded-lg text-[color:var(--color-neutral-gray-400)] group-hover:bg-[color:var(--color-neutral-gray-600)]/50 transition-colors">
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
         </svg>
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium text-surface truncate">{workflow.name}</div>
-        <div className="text-xs text-gray-500 truncate">
+        <div className="text-xs text-[color:var(--color-neutral-gray-500)] truncate">
           {showProject && <span>{workflow.projectName} &middot; </span>}
           {workflow.folderPath !== '/' && <span>{workflow.folderPath} &middot; </span>}
           <Clock className="inline w-3 h-3 mr-1" />
@@ -171,8 +171,8 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
           onClick={(e) => handleToggleFavorite(e, workflow)}
           className={`p-1.5 rounded-md transition-colors ${
             isFavorite(workflow.id)
-              ? 'text-yellow-400 hover:text-yellow-300'
-              : 'text-gray-500 hover:text-yellow-400'
+              ? 'text-[color:var(--color-warning-yellow-400)] hover:text-[color:var(--color-warning-yellow-300)]'
+              : 'text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-warning-yellow-400)]'
           }`}
           title={isFavorite(workflow.id) ? 'Remove from favorites' : 'Add to favorites'}
         >
@@ -181,7 +181,7 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
         {onRunWorkflow && (
           <button
             onClick={(e) => handleRunWorkflow(e, workflow.id)}
-            className="p-1.5 text-gray-500 hover:text-green-400 rounded-md transition-colors"
+            className="p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-success-green-400)] rounded-md transition-colors"
             title="Run workflow"
           >
             <Play className="w-4 h-4" />
@@ -194,19 +194,19 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-[100svh] overflow-hidden bg-flow-bg">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-gray-800 bg-flow-bg/95 backdrop-blur supports-[backdrop-filter]:bg-flow-bg/90">
+      <header className="sticky top-0 z-30 border-b border-[color:var(--color-neutral-gray-800)] bg-flow-bg/95 backdrop-blur supports-[backdrop-filter]:bg-flow-bg/90">
         <div className="px-4 py-4 sm:px-6">
           <div className="flex items-center gap-4">
             <button
               onClick={onBack}
-              className="p-2 text-subtle hover:text-surface hover:bg-gray-700 rounded-lg transition-colors"
+              className="p-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
               title="Back to Dashboard"
             >
               <ChevronLeft size={20} />
             </button>
             <div>
               <h1 className="text-xl font-bold text-surface">All Workflows</h1>
-              <p className="text-sm text-gray-400">
+              <p className="text-sm text-[color:var(--color-neutral-gray-400)]">
                 {isLoading ? 'Loading...' : `${filteredWorkflows.length} workflow${filteredWorkflows.length !== 1 ? 's' : ''}`}
               </p>
             </div>
@@ -215,18 +215,18 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
           {/* Search and Filters */}
           <div className="mt-4 flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)]" />
               <input
                 type="text"
                 placeholder="Search workflows..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-10 py-2 bg-flow-node border border-gray-700 rounded-lg text-surface placeholder-gray-500 focus:outline-none focus:border-flow-accent focus:ring-2 focus:ring-flow-accent/50"
+                className="w-full pl-10 pr-10 py-2 bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg text-surface placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent focus:ring-2 focus:ring-flow-accent/50"
               />
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)]"
                 >
                   <X size={16} />
                 </button>
@@ -237,7 +237,7 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
               className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors ${
                 showFilters
                   ? 'bg-flow-accent/20 border-flow-accent text-flow-accent'
-                  : 'bg-gray-800/50 border-gray-700 text-subtle hover:text-surface'
+                  : 'bg-[color:var(--color-neutral-gray-800)]/50 border-[color:var(--color-neutral-gray-700)] text-subtle hover:text-surface'
               }`}
             >
               <Filter size={16} />
@@ -247,13 +247,13 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
 
           {/* Filter Options */}
           {showFilters && (
-            <div className="mt-3 flex flex-wrap gap-4 p-3 bg-gray-800/50 rounded-lg border border-gray-700">
+            <div className="mt-3 flex flex-wrap gap-4 p-3 bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg border border-[color:var(--color-neutral-gray-700)]">
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Sort by</label>
+                <label className="block text-xs text-[color:var(--color-neutral-gray-400)] mb-1">Sort by</label>
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as SortOption)}
-                  className="px-3 py-1.5 bg-gray-700 border border-gray-600 rounded text-sm text-surface focus:outline-none focus:border-flow-accent"
+                  className="px-3 py-1.5 bg-[color:var(--color-neutral-gray-700)] border border-[color:var(--color-neutral-gray-600)] rounded text-sm text-surface focus:outline-none focus:border-flow-accent"
                 >
                   <option value="recent">Most Recent</option>
                   <option value="name">Name</option>
@@ -261,11 +261,11 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Group by</label>
+                <label className="block text-xs text-[color:var(--color-neutral-gray-400)] mb-1">Group by</label>
                 <select
                   value={groupBy}
                   onChange={(e) => setGroupBy(e.target.value as GroupOption)}
-                  className="px-3 py-1.5 bg-gray-700 border border-gray-600 rounded text-sm text-surface focus:outline-none focus:border-flow-accent"
+                  className="px-3 py-1.5 bg-[color:var(--color-neutral-gray-700)] border border-[color:var(--color-neutral-gray-600)] rounded text-sm text-surface focus:outline-none focus:border-flow-accent"
                 >
                   <option value="project">Project</option>
                   <option value="none">None</option>
@@ -281,24 +281,24 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
         {isLoading ? (
           <div className="space-y-4">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="animate-pulse flex items-center gap-3 p-3 bg-gray-800/30 rounded-lg">
-                <div className="w-10 h-10 bg-gray-700 rounded-lg" />
+              <div key={i} className="animate-pulse flex items-center gap-3 p-3 bg-[color:var(--color-neutral-gray-800)]/30 rounded-lg">
+                <div className="w-10 h-10 bg-[color:var(--color-neutral-gray-700)] rounded-lg" />
                 <div className="flex-1">
-                  <div className="h-4 bg-gray-700 rounded w-1/3 mb-2" />
-                  <div className="h-3 bg-gray-700/50 rounded w-1/2" />
+                  <div className="h-4 bg-[color:var(--color-neutral-gray-700)] rounded w-1/3 mb-2" />
+                  <div className="h-3 bg-[color:var(--color-neutral-gray-700)]/50 rounded w-1/2" />
                 </div>
               </div>
             ))}
           </div>
         ) : filteredWorkflows.length === 0 ? (
           <div className="text-center py-12">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-800 flex items-center justify-center">
-              <Search size={28} className="text-gray-500" />
+            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[color:var(--color-neutral-gray-800)] flex items-center justify-center">
+              <Search size={28} className="text-[color:var(--color-neutral-gray-500)]" />
             </div>
             <h3 className="text-lg font-semibold text-surface mb-2">
               {searchTerm ? 'No workflows found' : 'No workflows yet'}
             </h3>
-            <p className="text-gray-400">
+            <p className="text-[color:var(--color-neutral-gray-400)]">
               {searchTerm
                 ? `No workflows match "${searchTerm}"`
                 : 'Create your first workflow to get started'}
@@ -306,7 +306,7 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
-                className="mt-4 text-flow-accent hover:text-blue-400 text-sm"
+                className="mt-4 text-flow-accent hover:text-[color:var(--color-primary-blue-400)] text-sm"
               >
                 Clear search
               </button>
@@ -322,12 +322,12 @@ export const GlobalWorkflowsView: React.FC<GlobalWorkflowsViewProps> = ({
               <div key={group.projectId}>
                 <div className="flex items-center gap-2 mb-2 sticky top-0 bg-flow-bg py-2">
                   {group.projectId === '__favorites__' ? (
-                    <Star size={16} className="text-yellow-400" fill="currentColor" />
+                    <Star size={16} className="text-[color:var(--color-warning-yellow-400)]" fill="currentColor" />
                   ) : (
                     <FolderOpen size={16} className="text-flow-accent" />
                   )}
-                  <h2 className="text-sm font-medium text-gray-300">{group.projectName}</h2>
-                  <span className="text-xs text-gray-500">({group.workflows.length})</span>
+                  <h2 className="text-sm font-medium text-[color:var(--color-neutral-gray-300)]">{group.projectName}</h2>
+                  <span className="text-xs text-[color:var(--color-neutral-gray-500)]">({group.workflows.length})</span>
                 </div>
                 <div className="space-y-1 ml-6">
                   {group.workflows.map((workflow) => renderWorkflowItem(workflow, false))}

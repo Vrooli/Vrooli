@@ -58,6 +58,8 @@ export interface FileListProps {
   groupingAvailable?: boolean;
   onCycleViewMode?: () => void;
   onStagePaths?: (paths: string[]) => void;
+  /** Save the selected worktree paths as an independent queue group and start Quick. */
+  onQueueWorkAhead?: (paths: string[]) => void | Promise<void>;
   onUnstagePaths?: (paths: string[]) => void;
   onDiscardPaths?: (paths: string[], untracked: boolean) => void;
   /** Clear the desktop multi-file selection (no-op when the host owns selection). */
@@ -121,6 +123,7 @@ export interface FileRowProps {
   resolvedGroups?: ChangeGroupAPI[];
   onOpenMobileActions?: (file: string) => void;
   onContextMenu?: (file: string, event: React.MouseEvent) => void;
+  selectionMode?: boolean;
   mobileSelectionMode?: boolean;
   onLongPress?: (file: string, staged: boolean) => void;
   onMobileTap?: (file: string, staged: boolean, mode: "toggle" | "range") => void;
@@ -129,8 +132,8 @@ export interface FileRowProps {
 }
 
 export const statusStyleMap = {
-  D: "text-red-400 border-red-500/40 bg-red-500/10",
-  M: "text-amber-300 border-amber-500/40 bg-amber-500/10",
+  D: "text-app-danger border-red-500/40 bg-red-500/10",
+  M: "text-amber-300 border-app-warning/40 bg-app-warning/10",
   A: "text-emerald-300 border-emerald-500/40 bg-emerald-500/10",
   R: "text-cyan-300 border-cyan-500/40 bg-cyan-500/10",
   U: "text-red-300 border-red-500/40 bg-red-500/10",

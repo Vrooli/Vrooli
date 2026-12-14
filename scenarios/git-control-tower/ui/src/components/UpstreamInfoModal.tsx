@@ -1,9 +1,9 @@
-import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
-import { GitBranch, Info, X } from "lucide-react";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
+import { GitBranch, Info } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { useIsMobile } from "../hooks";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { runUpstreamAction, type UpstreamActionRequest } from "../lib/api";
 import { queryKeys } from "../lib/hooks";
 
@@ -42,7 +42,6 @@ export function UpstreamInfoModal({
   onClose,
   repoId
 }: UpstreamInfoModalProps) {
-  const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const [selectedActionId, setSelectedActionId] = useState<string | null>(null);
   const [runState, setRunState] = useState<{
@@ -168,23 +167,18 @@ export function UpstreamInfoModal({
   };
 
   const content = (
-    <>
+    <div className="space-y-4">
       <div className="space-y-2">
-        <div className="flex items-center gap-2 text-slate-200">
-          <GitBranch className="h-4 w-4 text-slate-400" />
-          <h2 className="text-sm font-semibold">Branch tracking</h2>
-        </div>
         <p className="text-xs text-slate-500">{summary}</p>
         <p className="text-xs text-slate-500">{implication}</p>
         {mismatchNote && <p className="text-xs text-amber-300">{mismatchNote}</p>}
         {syncSummary && <p className="text-xs text-slate-500">{syncSummary}</p>}
       </div>
-
       <div className="space-y-3">
         {showActions ? (
           <>
             <div className="flex items-center gap-2 text-xs text-slate-300">
-              <Info className="h-3.5 w-3.5 text-slate-400" />
+              <Info className="h-3.5 w-3.5 text-app-muted-foreground" />
               Recommended actions
             </div>
             <div className="grid gap-3">
@@ -203,14 +197,14 @@ export function UpstreamInfoModal({
                     disabled={action.disabled}
                     className={`w-full rounded-xl border px-4 py-4 text-left transition ${
                       action.disabled
-                        ? "border-slate-800/50 bg-slate-900/20 text-slate-600"
+                        ? "border-slate-800/50 bg-app-surface/20 text-slate-600"
                         : isSelected
                           ? "border-blue-400/60 bg-blue-500/10 text-slate-200 ring-1 ring-blue-400/30"
-                          : "border-slate-800 bg-slate-900/40 text-slate-200 hover:bg-slate-800/60"
+                          : "border-slate-800 bg-app-surface/40 text-slate-200 hover:bg-app-surface-muted/60"
                     }`}
                   >
                     <div className="text-sm font-semibold">{action.title}</div>
-                    <div className="mt-1 text-xs text-slate-400">{action.description}</div>
+                    <div className="mt-1 text-xs text-app-muted-foreground">{action.description}</div>
                     <div className="mt-2 text-[11px] text-emerald-300">{action.safety}</div>
                     <div className="mt-2 text-[11px] font-mono text-slate-500">
                       {action.command}
@@ -229,7 +223,7 @@ export function UpstreamInfoModal({
                     ? "border-emerald-800/60 bg-emerald-950/40 text-emerald-300"
                     : runState.status === "error"
                       ? "border-red-800/60 bg-red-950/40 text-red-300"
-                      : "border-slate-800/70 bg-slate-900/40 text-slate-400"
+                      : "border-slate-800/70 bg-app-surface/40 text-app-muted-foreground"
                 }`}
               >
                 {runState.status === "running" ? "Running action..." : runState.message}
@@ -237,15 +231,14 @@ export function UpstreamInfoModal({
             )}
           </>
         ) : (
-          <div className="rounded-lg border border-slate-800/70 bg-slate-900/40 px-3 py-3 text-xs text-slate-400">
+          <div className="rounded-lg border border-slate-800/70 bg-app-surface/40 px-3 py-3 text-xs text-app-muted-foreground">
             Tracking looks correct and the remote is not ahead. Actions are hidden by default.
             <div className="mt-2">
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => setShowActionsOverride(true)}
-                className="h-7 px-2 text-xs"
-                style={{ background: "transparent" }}
+                className="h-7 px-2 text-xs !bg-transparent"
               >
                 Show actions anyway
               </Button>
@@ -253,115 +246,25 @@ export function UpstreamInfoModal({
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 
-  if (isMobile) {
-    return (
-      <FullPageDrawer
-        open={isOpen}
-        onClose={onClose}
-        title="Branch tracking"
-        ariaLabel="Branch tracking"
-        closeLabel="Close"
-        dismissAffordance="close"
-        contentClassName="px-3 py-4 space-y-4"
-        footer={
-          <div className="flex w-full items-center gap-3">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCopy}
-              disabled={!selectedAction}
-              className="flex-1 h-12 text-sm touch-target"
-              style={{ background: "transparent" }}
-            >
-              Copy
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleRun}
-              disabled={!selectedAction || runState.status === "running"}
-              className="flex-1 h-12 text-sm touch-target"
-            >
-              {runState.status === "running" ? "Running..." : "Run now"}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={onClose}
-              className="flex-1 h-12 text-sm touch-target"
-              style={{ background: "transparent" }}
-            >
-              Close
-            </Button>
-          </div>
-        }
-      >
-        {content}
-      </FullPageDrawer>
-    );
-  }
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Branch tracking"
+    <ResponsiveDialog
+      open={isOpen}
+      onClose={onClose}
+      title={<span className="flex items-center gap-2"><GitBranch className="h-4 w-4 text-app-muted-foreground" />Branch tracking</span>}
+      ariaLabel="Branch tracking"
+      closeLabel="Close branch tracking"
+      size="lg"
+      contentClassName="space-y-4 px-4 py-4"
+      footer={<OverlayActionBar actions={[
+        { id: "run", label: runState.status === "running" ? "Running..." : "Run now", onSelect: handleRun, disabled: !selectedAction || runState.status === "running", primary: true },
+        { id: "copy", label: "Copy", onSelect: handleCopy, disabled: !selectedAction },
+        { id: "close", label: "Close", onSelect: onClose },
+      ]} />}
     >
-      <div className="w-full max-w-lg rounded-xl border border-slate-800 bg-slate-950 shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <GitBranch className="h-4 w-4 text-slate-400" />
-            <div>
-              <h2 className="text-sm font-semibold text-slate-100">Branch tracking</h2>
-              <p className="text-xs text-slate-500">How upstream affects push and pull</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="rounded-md p-2 text-slate-400 hover:bg-slate-900 hover:text-slate-200"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="px-4 py-4 space-y-4">
-          {content}
-        </div>
-
-        <div className="flex items-center justify-end gap-2 border-t border-slate-800 px-4 py-3">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleCopy}
-            disabled={!selectedAction}
-            style={{ background: "transparent" }}
-          >
-            Copy
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleRun}
-            disabled={!selectedAction || runState.status === "running"}
-          >
-            {runState.status === "running" ? "Running..." : "Run now"}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onClose}
-            style={{ background: "transparent" }}
-          >
-            Close
-          </Button>
-        </div>
-      </div>
-    </div>
+      {content}
+    </ResponsiveDialog>
   );
 }

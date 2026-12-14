@@ -47,7 +47,7 @@ async function bootstrap() {
     { ThemeProvider },
   ] = await Promise.all([
     import("./App"),
-    import("./components/ErrorBoundary"),
+    import("./components/AppErrorBoundary"),
     import("./lib/profiler"),
     import("react-router-dom"),
     import("./components/theme/ThemeProvider"),

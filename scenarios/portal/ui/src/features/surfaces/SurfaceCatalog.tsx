@@ -5,6 +5,7 @@ import { fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { SurfaceRefSchema } from "@vrooli/proto-types/common/v1/surface_pb";
 import { listSurfaces, SurfaceKind, SurfaceCapabilityState, type SurfaceRef, type SurfaceDescriptor } from "../../api/surfaces";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { portalLearningSensor } from "../../lib/learningSensors";
@@ -86,6 +87,11 @@ export function SurfaceCatalog() {
   const effectiveRef = desktop.active?.ref.surface ?? selectedRef;
   const selectedKey = surfaceKey(effectiveRef);
   const selected = surfaces.find(surface => surfaceKey(surface.ref) === selectedKey);
+  const selectionOptions: Array<{ value: string; label: string }> = [
+    { value: "", label: t(strings.surfaces.none) },
+    ...(effectiveRef && !selected ? [{ value: selectedKey, label: t(strings.surfaces.unavailableSelection) }] : []),
+    ...surfaces.map(surface => ({ value: surfaceKey(surface.ref), label: `${surface.displayLabel} — ${kindLabel(surface.kind)} · ${surface.ref?.target?.ownerScenario}/${surface.ref?.target?.resourceId}` })),
+  ];
   const kindLabel = (kind: SurfaceKind) => t(kind === SurfaceKind.TERMINAL ? strings.surfaces.terminal : kind === SurfaceKind.DESKTOP ? strings.surfaces.desktop : kind === SurfaceKind.BROWSER ? strings.surfaces.browser : kind === SurfaceKind.SCENARIO ? strings.surfaces.scenario : strings.surfaces.device);
   return <section aria-labelledby="surfaces-heading" className="rounded-xl border border-app-border bg-app-card p-4">
     <div className="flex items-center justify-between gap-3">
@@ -98,11 +104,7 @@ export function SurfaceCatalog() {
     {query.data?.sources.filter(source => source.state !== "ready").map(source => <p role="status" key={source.ownerScenario} className="mt-2 text-sm">{t(strings.surfaces.sourceUnavailable, { owner: source.ownerScenario })}</p>)}
     {!query.isPending && !surfaces.length && <p className="mt-3 text-sm">{t(strings.surfaces.empty)}</p>}
     <label htmlFor="surface-selection" className="mt-3 block text-sm font-medium">{t(strings.surfaces.select)}</label>
-    <select disabled={desktopActive || Boolean(desktop.active) || desktop.opening || desktop.recoveryRequired} id="surface-selection" className="mt-1 w-full rounded-control border border-app-border bg-app-background p-2 text-app-foreground" value={selectedKey} onChange={event => setSelectedRef(surfaces.find(surface => surfaceKey(surface.ref) === event.target.value)?.ref)}>
-      <option value="">{t(strings.surfaces.none)}</option>
-      {effectiveRef && !selected && <option value={selectedKey}>{t(strings.surfaces.unavailableSelection)}</option>}
-      {surfaces.map(surface => <option key={surfaceKey(surface.ref)} value={surfaceKey(surface.ref)}>{surface.displayLabel} — {kindLabel(surface.kind)} · {surface.ref?.target?.ownerScenario}/{surface.ref?.target?.resourceId}</option>)}
-    </select>
+    <RclSelect disabled={desktopActive || Boolean(desktop.active) || desktop.opening || desktop.recoveryRequired} id="surface-selection" aria-label={t(strings.surfaces.select)} className="mt-1 w-full rounded-control border border-app-border bg-app-background p-2 text-app-foreground" value={selectedKey} onValueChange={value => setSelectedRef(surfaces.find(surface => surfaceKey(surface.ref) === value)?.ref)} options={selectionOptions} />
     {effectiveRef && !selected && <p role="status" className="mt-2 text-sm">{t(strings.surfaces.selectionMissing)}</p>}
     {selected && <div className="mt-3 space-y-2 text-sm" aria-live="polite">
       <p className="font-medium">{selected.displayLabel} — {kindLabel(selected.kind)}</p>

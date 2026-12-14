@@ -29,38 +29,38 @@ function getIndicatorClasses(status: DriverHealthStatus): {
   switch (status) {
     case 'healthy':
       return {
-        dot: 'bg-green-400',
-        ping: 'bg-green-400',
+        dot: 'bg-[color:var(--color-success-green-400)]',
+        ping: 'bg-[color:var(--color-success-green-400)]',
         animate: false,
       };
     case 'degraded':
       return {
-        dot: 'bg-yellow-400',
-        ping: 'bg-yellow-400',
+        dot: 'bg-[color:var(--color-warning-yellow-400)]',
+        ping: 'bg-[color:var(--color-warning-yellow-400)]',
         animate: true,
       };
     case 'unhealthy':
       return {
-        dot: 'bg-red-500',
-        ping: 'bg-red-500',
+        dot: 'bg-[color:var(--color-danger-red-500)]',
+        ping: 'bg-[color:var(--color-danger-red-500)]',
         animate: false,
       };
     case 'restarting':
       return {
-        dot: 'bg-yellow-400',
-        ping: 'bg-yellow-400',
+        dot: 'bg-[color:var(--color-warning-yellow-400)]',
+        ping: 'bg-[color:var(--color-warning-yellow-400)]',
         animate: true,
       };
     case 'unrecoverable':
       return {
-        dot: 'bg-red-600',
-        ping: 'bg-red-600',
+        dot: 'bg-[color:var(--color-danger-red-600)]',
+        ping: 'bg-[color:var(--color-danger-red-600)]',
         animate: false,
       };
     default:
       return {
-        dot: 'bg-gray-400',
-        ping: 'bg-gray-400',
+        dot: 'bg-[color:var(--color-neutral-gray-400)]',
+        ping: 'bg-[color:var(--color-neutral-gray-400)]',
         animate: false,
       };
   }
@@ -86,7 +86,7 @@ export const DriverStatusIndicator: React.FC<DriverStatusIndicatorProps> = ({ cl
       {/* Compact indicator button */}
       <button
         onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-center gap-2 px-3 py-1.5 bg-gray-800/50 hover:bg-gray-700/50 border border-gray-700 rounded-lg transition-colors"
+        className="flex items-center gap-2 px-3 py-1.5 bg-[color:var(--color-neutral-gray-800)]/50 hover:bg-[color:var(--color-neutral-gray-700)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
         title={`Driver: ${label}`}
       >
         <div className="relative flex items-center justify-center w-4 h-4">
@@ -99,7 +99,7 @@ export const DriverStatusIndicator: React.FC<DriverStatusIndicatorProps> = ({ cl
         </div>
         <span className={`text-sm font-medium ${colorClass}`}>{label}</span>
         <svg
-          className={`w-4 h-4 text-gray-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+          className={`w-4 h-4 text-[color:var(--color-neutral-gray-400)] transition-transform ${isExpanded ? 'rotate-180' : ''}`}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -115,11 +115,11 @@ export const DriverStatusIndicator: React.FC<DriverStatusIndicatorProps> = ({ cl
           <div className="fixed inset-0 z-40" onClick={() => setIsExpanded(false)} />
 
           {/* Dropdown panel */}
-          <div className="absolute right-0 top-full mt-2 w-80 bg-gray-900 border border-gray-700 rounded-lg shadow-xl z-50 overflow-hidden">
+          <div className="absolute right-0 top-full mt-2 w-80 bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)] rounded-lg shadow-xl z-50 overflow-hidden">
             {/* Header */}
-            <div className="px-4 py-3 border-b border-gray-700 bg-gray-800/50">
+            <div className="px-4 py-3 border-b border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/50">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-200">Driver Status</span>
+                <span className="text-sm font-medium text-[color:var(--color-neutral-gray-200)]">Driver Status</span>
                 <div className="flex items-center gap-2">
                   <div className={`w-2 h-2 ${indicator.dot} rounded-full`} />
                   <span className={`text-sm ${colorClass}`}>{label}</span>
@@ -130,7 +130,7 @@ export const DriverStatusIndicator: React.FC<DriverStatusIndicatorProps> = ({ cl
             {/* Content */}
             <div className="p-4 space-y-3">
               {!health ? (
-                <div className="text-sm text-gray-400">
+                <div className="text-sm text-[color:var(--color-neutral-gray-400)]">
                   {isConnected
                     ? 'Waiting for driver status...'
                     : 'WebSocket disconnected. Reconnecting...'}
@@ -140,10 +140,10 @@ export const DriverStatusIndicator: React.FC<DriverStatusIndicatorProps> = ({ cl
                   {/* Status details */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <div className="text-xs text-gray-500 uppercase tracking-wide">
+                      <div className="text-xs text-[color:var(--color-neutral-gray-500)] uppercase tracking-wide">
                         Circuit Breaker
                       </div>
-                      <div className="text-sm text-gray-300 mt-0.5">
+                      <div className="text-sm text-[color:var(--color-neutral-gray-300)] mt-0.5">
                         {health.circuitBreaker === 'closed'
                           ? 'Closed (OK)'
                           : health.circuitBreaker === 'open'
@@ -154,20 +154,20 @@ export const DriverStatusIndicator: React.FC<DriverStatusIndicatorProps> = ({ cl
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs text-gray-500 uppercase tracking-wide">
+                      <div className="text-xs text-[color:var(--color-neutral-gray-500)] uppercase tracking-wide">
                         Active Sessions
                       </div>
-                      <div className="text-sm text-gray-300 mt-0.5">{health.activeSessions}</div>
+                      <div className="text-sm text-[color:var(--color-neutral-gray-300)] mt-0.5">{health.activeSessions}</div>
                     </div>
                     <div>
-                      <div className="text-xs text-gray-500 uppercase tracking-wide">
+                      <div className="text-xs text-[color:var(--color-neutral-gray-500)] uppercase tracking-wide">
                         Restart Count
                       </div>
-                      <div className="text-sm text-gray-300 mt-0.5">{health.restartCount}</div>
+                      <div className="text-sm text-[color:var(--color-neutral-gray-300)] mt-0.5">{health.restartCount}</div>
                     </div>
                     <div>
-                      <div className="text-xs text-gray-500 uppercase tracking-wide">Uptime</div>
-                      <div className="text-sm text-gray-300 mt-0.5">
+                      <div className="text-xs text-[color:var(--color-neutral-gray-500)] uppercase tracking-wide">Uptime</div>
+                      <div className="text-sm text-[color:var(--color-neutral-gray-300)] mt-0.5">
                         {formatDuration(health.uptimeMs)}
                       </div>
                     </div>
@@ -175,10 +175,10 @@ export const DriverStatusIndicator: React.FC<DriverStatusIndicatorProps> = ({ cl
 
                   {/* Estimated recovery time */}
                   {health.estimatedRecoveryMs && health.estimatedRecoveryMs > 0 && (
-                    <div className="mt-3 p-2 bg-yellow-900/20 border border-yellow-700/30 rounded">
+                    <div className="mt-3 p-2 bg-[color:var(--color-warning-yellow-900)]/20 border border-[color:var(--color-warning-yellow-700)]/30 rounded">
                       <div className="flex items-center gap-2">
                         <svg
-                          className="w-4 h-4 text-yellow-500"
+                          className="w-4 h-4 text-[color:var(--color-warning-yellow-500)]"
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
@@ -190,7 +190,7 @@ export const DriverStatusIndicator: React.FC<DriverStatusIndicatorProps> = ({ cl
                             d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
                           />
                         </svg>
-                        <span className="text-sm text-yellow-400">
+                        <span className="text-sm text-[color:var(--color-warning-yellow-400)]">
                           Estimated recovery: {formatDuration(health.estimatedRecoveryMs)}
                         </span>
                       </div>
@@ -199,16 +199,16 @@ export const DriverStatusIndicator: React.FC<DriverStatusIndicatorProps> = ({ cl
 
                   {/* Last error */}
                   {health.lastError && (
-                    <div className="mt-3 p-2 bg-red-900/20 border border-red-700/30 rounded">
-                      <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">
+                    <div className="mt-3 p-2 bg-[color:var(--color-danger-red-900)]/20 border border-[color:var(--color-danger-red-700)]/30 rounded">
+                      <div className="text-xs text-[color:var(--color-neutral-gray-500)] uppercase tracking-wide mb-1">
                         Last Error
                       </div>
-                      <div className="text-sm text-red-400 break-words">{health.lastError}</div>
+                      <div className="text-sm text-[color:var(--color-danger-red-400)] break-words">{health.lastError}</div>
                     </div>
                   )}
 
                   {/* Updated timestamp */}
-                  <div className="text-xs text-gray-500 mt-2">
+                  <div className="text-xs text-[color:var(--color-neutral-gray-500)] mt-2">
                     Updated: {new Date(health.updatedAt).toLocaleTimeString()}
                   </div>
                 </>
@@ -216,15 +216,15 @@ export const DriverStatusIndicator: React.FC<DriverStatusIndicatorProps> = ({ cl
             </div>
 
             {/* Footer with subscription status */}
-            <div className="px-4 py-2 border-t border-gray-700 bg-gray-800/30">
-              <div className="flex items-center justify-between text-xs text-gray-500">
+            <div className="px-4 py-2 border-t border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/30">
+              <div className="flex items-center justify-between text-xs text-[color:var(--color-neutral-gray-500)]">
                 <span>
                   WebSocket: {isConnected ? 'Connected' : 'Disconnected'}
                   {isSubscribed && ' (subscribed)'}
                 </span>
                 {!isConnected && (
                   <button
-                    className="text-blue-400 hover:text-blue-300"
+                    className="text-[color:var(--color-primary-blue-400)] hover:text-[color:var(--color-primary-blue-300)]"
                     onClick={() => window.location.reload()}
                   >
                     Refresh

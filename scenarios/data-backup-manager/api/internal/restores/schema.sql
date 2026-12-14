@@ -16,7 +16,9 @@ CREATE TABLE IF NOT EXISTS restores (
   error            TEXT NOT NULL DEFAULT '',
   -- heartbeat: last time the record's status was persisted, so an in-flight or
   -- wedged restore is observable and startup reconciliation can age it
-  updated_at       TEXT NOT NULL DEFAULT ''
+  updated_at       TEXT NOT NULL DEFAULT '',
+  cancel_requested_at TEXT NOT NULL DEFAULT '',
+  cancel_reason    TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_restores_target ON restores(target_id, requested_at DESC);

@@ -25,6 +25,8 @@ import {
   recordNotApplicableResponsivenessMetric,
   rpc,
   withJourneyResources,
+  monitorJourney,
+  finishJourneyDiagnostics,
 } from './support';
 
 jest.setTimeout(120000);
@@ -53,6 +55,10 @@ describe('[REQ:BAS-RH-J27] BAS UI execution history and artifacts', () => {
       resources.add('close J27 UI browser', () => browser.close());
       await recordJourneyRuntimeIdentity('J27', browser.version());
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      const diagnostics = monitorJourney('J27', page.context());
+      resources.add('check J27 browser diagnostics', () =>
+        Promise.resolve(finishJourneyDiagnostics(diagnostics))
+      );
       const definitionJson = JSON.stringify(
         toJson(
           WorkflowDefinitionV2Schema,

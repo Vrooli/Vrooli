@@ -6,6 +6,8 @@ import { useTranslation } from "../../i18n";
 import { ListToolbar } from "../listing/ListToolbar";
 import type { SortDir as ListingSortDir } from "../listing/types";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Select } from "@vrooli/react-component-library/Select/2";
 export type StatusKey = "passed" | "failed" | "error" | "none";
 export type LanguageKey = "all" | "ts" | "go";
 export type SortKey = "flowId" | "language" | "status" | "finishedAt";
@@ -60,34 +62,31 @@ export function InventoryFilters({
         <>
           <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
             <span>{t("inventory.scenarioLabel", { defaultValue: "Scenario" })}</span>
-            <select
+            <Select
+              variant="compact"
               data-testid="inventory-scenario"
               value={value.scenarioId}
               onChange={(e) => onChange({ ...value, scenarioId: e.target.value })}
-              className="h-9 min-w-[12rem] rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground"
-            >
-              <option value="">
-                {t("inventory.scenarioAll", { defaultValue: "All scenarios" })}
-              </option>
-              {scenarios.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.displayName} ({s.flowCount})
-                </option>
-              ))}
-            </select>
+              className="min-w-[12rem]"
+              options={[
+                { value: "", label: t("inventory.scenarioAll", { defaultValue: "All scenarios" }) },
+                ...scenarios.map((scenario) => ({ value: scenario.id, label: `${scenario.displayName} (${scenario.flowCount})` })),
+              ]}
+            />
           </label>
           <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
             <span>{t("inventory.language", { defaultValue: "Language" })}</span>
-            <select
+            <Select
+              variant="compact"
               data-testid="inventory-language"
               value={value.language}
               onChange={(e) => onChange({ ...value, language: e.target.value as LanguageKey })}
-              className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground"
-            >
-              <option value="all">{t("inventory.langAll", { defaultValue: "All" })}</option>
-              <option value="ts">{t("inventory.langTs", { defaultValue: "TypeScript" })}</option>
-              <option value="go">{t("inventory.langGo", { defaultValue: "Go" })}</option>
-            </select>
+              options={[
+                { value: "all", label: t("inventory.langAll", { defaultValue: "All" }) },
+                { value: "ts", label: t("inventory.langTs", { defaultValue: "TypeScript" }) },
+                { value: "go", label: t("inventory.langGo", { defaultValue: "Go" }) },
+              ]}
+            />
           </label>
         </>
       }
@@ -104,15 +103,15 @@ export function InventoryFilters({
       }}
       actions={
         <>
-          <button
+          <Button
             type="button"
             data-testid="inventory-reload"
             onClick={onReload}
             className="inline-flex h-9 items-center rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground hover:bg-app-surface-muted"
           >
             {t("inventory.reload", { defaultValue: "Reload" })}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             data-testid="inventory-verify-all"
             onClick={onVerifyAll}
@@ -122,7 +121,7 @@ export function InventoryFilters({
             {verifyingAll
               ? t("inventory.verifyingAll", { defaultValue: "Verifying…" })
               : t("inventory.verifyAll", { defaultValue: "Verify all" })}
-          </button>
+          </Button>
         </>
       }
       summary={
@@ -135,7 +134,7 @@ export function InventoryFilters({
           {STATUS_OPTIONS.map((s) => {
             const active = value.status.includes(s);
             return (
-              <button
+              <Button
                 key={s}
                 type="button"
                 data-testid={`inventory-status-${s}`}
@@ -149,7 +148,7 @@ export function InventoryFilters({
                 ].join(" ")}
               >
                 {t(`inventory.status.${s}`, { defaultValue: s })}
-              </button>
+              </Button>
             );
           })}
         </div>

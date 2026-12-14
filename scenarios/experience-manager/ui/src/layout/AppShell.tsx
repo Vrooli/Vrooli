@@ -7,6 +7,7 @@ import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { useTheme, type ThemeChoice } from "../theme/themeContext";
 import { NAV_ITEMS } from "./navItems";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 const NAV_ICONS = {
@@ -46,9 +47,7 @@ export function AppShell() {
       utility={(
         <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
           <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
-          <select value={choice} onChange={(event) => setTheme(event.target.value as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 text-app-foreground">
-            {THEME_CHOICES.map((theme) => <option key={theme} value={theme}>{t(strings.theme.choice[theme])}</option>)}
-          </select>
+          <RclSelect options={[...THEME_CHOICES.map((theme) => ({ value: String(theme), label: String(t(strings.theme.choice[theme])) }))]} value={choice} onValueChange={(selectedValue) => setTheme(selectedValue as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 text-app-foreground"></RclSelect>
         </label>
       )}
       onNavigate={(item) => navigate(item.href)}

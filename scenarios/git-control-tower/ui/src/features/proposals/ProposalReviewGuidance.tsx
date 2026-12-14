@@ -1,79 +1,16 @@
 import { ProposalGuidance, type GuidanceAction } from "./ProposalGuidance";
+import {
+  ProposalReviewAction,
+  type ProposalReviewBlocker,
+} from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
 
-export type ReviewBlocker = {
-  kind:
-    | "operator"
-    | "comparison"
-    | "closed"
-    | "legacy"
-    | "diff"
-    | "draft"
-    | "prior"
-    | "staging"
-    | "base"
-    | "status";
-  message: string;
-};
 export type ProposalGuide = "blocked" | "version" | "update";
-
-/** One ordered blocker drives both the button explanation and its next step. */
-export function reviewBlocker(input: {
-  canApprove: boolean;
-  operatorReason?: string;
-  comparing: boolean;
-  open: boolean;
-  historical: boolean;
-  captured: boolean;
-  diffReason?: string;
-  dirty: boolean;
-  needsAcknowledgment: boolean;
-  differentStaged: boolean;
-  baseChanged: boolean;
-  reviewable: boolean;
-  foreignStaged: boolean;
-}): ReviewBlocker | undefined {
-  if (!input.canApprove)
-    return {
-      kind: "operator",
-      message:
-        input.operatorReason || "Only the operator can approve proposals",
-    };
-  if (!input.open)
-    return {
-      kind: "closed",
-      message: input.historical
-        ? "Viewing a retained revision"
-        : "This proposal is closed",
-    };
-  if (input.comparing)
-    return {
-      kind: "comparison",
-      message: "Show the proposal version before committing",
-    };
-  if (!input.captured)
-    return {
-      kind: "legacy",
-      message: "Choose the latest working files for this older proposal",
-    };
-  if (input.diffReason) return { kind: "diff", message: input.diffReason };
-  if (input.dirty) return { kind: "draft", message: "Save your edits first" };
-  if (input.needsAcknowledgment)
-    return {
-      kind: "prior",
-      message: "Review and acknowledge the earlier or unattributed work",
-    };
-  if (input.differentStaged)
-    return { kind: "staging", message: "Different file versions are staged" };
-  if (input.baseChanged)
-    return { kind: "base", message: "New commits changed proposal files" };
-  if (!input.reviewable)
-    return {
-      kind: "status",
-      message: "Check the proposal status before committing",
-    };
-  if (input.foreignStaged)
-    return { kind: "staging", message: "Unstage the other staged files first" };
-}
+export type LocalReviewBlocker = {
+  detail: string;
+  paths: string[];
+  recoveryAction: "show-saved-version" | "save-message" | ProposalReviewAction;
+};
+type ReviewBlocker = ProposalReviewBlocker | LocalReviewBlocker;
 
 export function ProposalReviewGuidance({
   guide,
@@ -82,8 +19,6 @@ export function ProposalReviewGuidance({
   error,
   captured,
   open,
-  priorPaths,
-  stagedPaths,
   onClose,
   onUpdateGuide,
   onUpdate,
@@ -100,8 +35,6 @@ export function ProposalReviewGuidance({
   error?: string;
   captured: boolean;
   open: boolean;
-  priorPaths: string[];
-  stagedPaths: string[];
   onClose: () => void;
   onUpdateGuide: () => void;
   onUpdate: () => void;
@@ -118,6 +51,32 @@ export function ProposalReviewGuidance({
   };
   const action = (label: string, callback?: () => void): GuidanceAction[] =>
     callback ? [{ label, onClick: closeAfter(callback) }] : [];
+  const recovery = (value: ReviewBlocker["recoveryAction"]): GuidanceAction[] => {
+    switch (value) {
+      case "show-saved-version":
+        return action("Show proposal version", onReturn);
+      case "save-message":
+        return onSave ? [{ label: "Save message", onClick: onSave }] : [];
+      case ProposalReviewAction.AUTHENTICATE_OPERATOR:
+        return [];
+      case ProposalReviewAction.RELOAD_PROPOSAL:
+        return action("Reload latest proposal", onRetry);
+      case ProposalReviewAction.ADOPT_LATEST_FILES:
+        return [{ label: "Use latest working files", onClick: onUpdateGuide }];
+      case ProposalReviewAction.ACKNOWLEDGE_PRIOR_WORK:
+        return action("Include these whole files", onAcknowledge);
+      case ProposalReviewAction.REFRESH_PROPOSAL:
+        return [{ label: "Refresh proposal", onClick: onUpdateGuide }];
+      case ProposalReviewAction.REVIEW_STAGED_CHANGES:
+        return action("Review staged changes", onWorkingChanges);
+      case ProposalReviewAction.CHECK_STATUS:
+        return action("Check status again", onRetry);
+      case ProposalReviewAction.RETURN_CURRENT_REVIEW:
+        return action("Return to current review", onRetry);
+      default:
+        return [];
+    }
+  };
   let actions: GuidanceAction[] = [];
   if (guide === "update")
     actions = [{ label: "Update proposal", onClick: onUpdate }];
@@ -129,37 +88,7 @@ export function ProposalReviewGuidance({
         : []),
     ];
   else if (!busy) {
-    switch (blocker?.kind) {
-      case "comparison":
-        actions = action("Show proposal version", onReturn);
-        break;
-      case "legacy":
-      case "base":
-        actions = [
-          { label: "Use latest working files", onClick: onUpdateGuide },
-        ];
-        break;
-      case "draft":
-        actions = onSave ? [{ label: "Save message", onClick: onSave }] : [];
-        break;
-      case "prior":
-        actions = action("Include these whole files", onAcknowledge);
-        break;
-      case "staging":
-        actions = action("Review staged changes", onWorkingChanges);
-        break;
-      case "diff":
-      case "status":
-        actions = action("Check status again", onRetry);
-        break;
-      case "closed":
-        actions = action("Return to current review", onRetry);
-        break;
-      case "operator":
-        break;
-      default:
-        actions = action("Return to confirmation", () => {});
-    }
+    actions = blocker ? recovery(blocker.recoveryAction) : [];
   }
   const title =
     guide === "version"
@@ -169,32 +98,18 @@ export function ProposalReviewGuidance({
         : busy
           ? "An action is running"
           : "Before you create this commit";
-  const descriptions: Record<ReviewBlocker["kind"], string> = {
-    operator:
-      "Approval requires an operator session. You can continue reviewing the saved files here.",
-    comparison:
-      "You are viewing edits made after the proposal. Show the proposal version to review exactly what this commit will include.",
-    closed:
-      "This historical record stays available to review. Choose the current proposal or return to the inbox to continue.",
-    legacy:
-      "The original contents of this older proposal were not saved. Use the latest working files to create a reviewable proposal version.",
-    diff: "The saved diff must load before approval. Select a file to review, or check status again to retry the request.",
-    draft:
-      "Save your message edits before requesting approval. Your unsaved text stays here. The subject must not be blank.",
-    prior:
-      "These files also contain earlier or unattributed work. Committing a whole file includes all of its reviewed contents. Confirm that you want to include them.",
-    staging:
-      "Review staging in Working changes. Unstage the files you want to leave out, then return here. Unstaging keeps code in your working files; it does not delete it. Different staged versions are kept intact until you decide what to do with them.",
-    base: "Changes were already committed to these files after the proposal was made. Update and review the proposal to avoid replacing that committed work.",
-    status:
-      "The current branch or proposal status could not be confirmed. Check status again before requesting approval.",
+  const descriptions: Partial<Record<ReviewBlocker["recoveryAction"], string>> = {
+    [ProposalReviewAction.AUTHENTICATE_OPERATOR]: "You can continue reviewing the retained proposal. Commit approval remains an operator action.",
+    [ProposalReviewAction.RELOAD_PROPOSAL]: "Reload to review the current saved revision before continuing.",
+    [ProposalReviewAction.ADOPT_LATEST_FILES]: "Adopting current files creates a new proposal revision. Review its captured contents before committing.",
+    [ProposalReviewAction.ACKNOWLEDGE_PRIOR_WORK]: "Acknowledging includes the complete listed files in the proposed commit.",
+    [ProposalReviewAction.REFRESH_PROPOSAL]: "Refresh creates a new proposal revision from current repository state.",
+    [ProposalReviewAction.REVIEW_STAGED_CHANGES]: "Review or unstage the listed changes. Nothing is discarded by this action.",
+    [ProposalReviewAction.CHECK_STATUS]: "Retry the repository status check before requesting a commit preview.",
+    [ProposalReviewAction.RETURN_CURRENT_REVIEW]: "The retained record stays available; return to the current review to continue.",
+    "show-saved-version": "The commit preview must match the saved proposal version. Later working edits remain uncommitted.",
+    "save-message": "Save your message edits before requesting a commit preview. Your unsaved text stays here.",
   };
-  const paths =
-    blocker?.kind === "prior"
-      ? priorPaths
-      : blocker?.kind === "staging"
-        ? stagedPaths
-        : [];
   return (
     <ProposalGuidance
       error={error}
@@ -240,12 +155,12 @@ export function ProposalReviewGuidance({
       ) : (
         <>
           <p className="font-medium text-amber-200">
-            {blocker?.message || "Confirm the preview above to continue."}
+            {blocker?.detail || "Confirm the preview above to continue."}
           </p>
-          {blocker && <p>{descriptions[blocker.kind]}</p>}
-          {paths.length > 0 && (
+          {blocker && <p>{descriptions[blocker.recoveryAction]}</p>}
+          {blocker && blocker.paths.length > 0 && (
             <ul className="max-h-40 overflow-auto break-all text-xs">
-              {paths.map((path) => (
+              {blocker.paths.map((path) => (
                 <li key={path}>{path}</li>
               ))}
             </ul>

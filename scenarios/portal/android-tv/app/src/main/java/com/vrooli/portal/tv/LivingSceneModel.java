@@ -218,8 +218,13 @@ final class LivingSceneModel {
     static boolean foggy(String condition) { return FOG.equals(condition(condition)); }
 
     static Palette palette(float hour, String season, String condition) {
-        String s = season(season), c = condition(condition);
         Palette p = new Palette();
+        palette(hour, season, condition, p);
+        return p;
+    }
+
+    static void palette(float hour, String season, String condition, Palette p) {
+        String s = season(season), c = condition(condition);
         Key[] keys = KEYFRAMES[seasonIndex(s)];
         float h = wrap(hour);
         Key a = keys[0], b = keys[1];
@@ -252,7 +257,6 @@ final class LivingSceneModel {
         p.cloudCover = cloudCover(c);
 
         applyWeather(p, c, baseLight);
-        return p;
     }
 
     private static void applyWeather(Palette p, String condition, float baseLight) {
@@ -313,6 +317,10 @@ final class LivingSceneModel {
 
     static float clamp(float value, float low, float high) { return Math.max(low, Math.min(high, value)); }
     static int clamp(int value, int low, int high) { return Math.max(low, Math.min(high, value)); }
+
+    static int scrimAlpha(float daylight, int nightAlpha, int dayAlpha) {
+        return Math.round(nightAlpha + (dayAlpha - nightAlpha) * clamp(daylight, 0f, 1f));
+    }
 
     static float smoothstep(float edge0, float edge1, float value) {
         if (edge0 == edge1) return value < edge0 ? 0f : 1f;

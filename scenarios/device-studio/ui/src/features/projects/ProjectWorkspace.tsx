@@ -1,9 +1,12 @@
-import { useRef, useState } from "react";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { ExperienceSurface } from "@vrooli/react-component-library/ExperienceSurface/1";
+import { Form as RclForm } from "@vrooli/react-component-library/Form/1";
+import { createFormStore, useFormStore } from "@vrooli/react-component-library/FormStore/1";
 import { ArrowUpRight, Plus, ScanLine } from "lucide-react";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -21,7 +24,8 @@ function ReadRecoveryNotice({ message, retrying, onRetry }: { message: string; r
 export function ProjectWorkspace() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [name, setName] = useState("");
+  const nameStore = useMemo(() => createFormStore({ initialValues: { name: "" } }), []);
+  const nameField = useFormStore(nameStore, "name");
   const [creating, setCreating] = useState(false);
   const [createDialogVisited, setCreateDialogVisited] = useState(false);
   const newProjectRef = useRef<HTMLButtonElement>(null);
@@ -38,7 +42,7 @@ export function ProjectWorkspace() {
   const create = useMutation({
     mutationFn: (value: string) => projectsClient.createProject({ name: value }),
     onSuccess: async () => {
-      setName("");
+      nameStore.setValue("name", "");
       setCreating(false);
       await queryClient.invalidateQueries({ queryKey: KEY });
     },
@@ -77,12 +81,15 @@ export function ProjectWorkspace() {
         {query.hasNextPage && !query.isFetchNextPageError && <Button className="min-h-11 self-start" variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{t(strings.projects.loadMore)}</Button>}
       </div>
       {createDialogVisited && <Dialog open={creating} title={t(strings.projects.newProject)} description={t(strings.projects.description)} onClose={() => setCreating(false)} closeLabel={t(strings.layout.closeDialog)} returnFocusRef={newProjectRef} initialFocusRef={nameRef}>
-        <form className="studio-create-form" onSubmit={(event) => { event.preventDefault(); create.mutate(name.trim()); }}>
+        <RclForm
+          store={nameStore}
+          onSubmit={async ({ name }: { name: string }) => { await create.mutateAsync(name.trim()); }}
+          footer={<Button className="studio-primary min-h-11" data-testid="confirm-create-project" type="submit" disabled={create.isPending || !nameField.value.trim()}>{t(strings.projects.create)}</Button>}
+        >
           {query.error && <ReadRecoveryNotice message={errorMessage(query.error, t)} retrying={query.isFetching} onRetry={retryProjects} />}
-          <label className="studio-field" htmlFor="new-project-name">{t(strings.projects.nameLabel)}<input ref={nameRef} id="new-project-name" data-testid={selectors.projects.nameInput} className="min-h-12 rounded-control border border-app-border bg-app-surface px-3 py-2 text-base text-app-foreground" value={name} onChange={(event) => setName(event.target.value)} required /></label>
+          <label className="studio-field" htmlFor="new-project-name">{t(strings.projects.nameLabel)}<RclInput ref={nameRef} id="new-project-name" data-testid={selectors.projects.nameInput} className="min-h-12 rounded-control border border-app-border bg-app-surface px-3 py-2 text-base text-app-foreground" value={nameField.value} onChange={(event) => nameField.setValue(event.target.value)} required /></label>
           {create.error && <p data-testid={selectors.projects.error} role="alert">{errorMessage(create.error, t)}</p>}
-          <Button className="studio-primary min-h-11" data-testid="confirm-create-project" type="submit" disabled={create.isPending || !name.trim()}>{t(strings.projects.create)}</Button>
-        </form>
+        </RclForm>
       </Dialog>}
     </ExperienceSurface>
   );

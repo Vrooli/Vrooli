@@ -24,6 +24,9 @@ import (
 type SourceDistribution struct {
 	DistributionID            string `json:"distribution_id"`
 	Scenario                  string `json:"scenario"`
+	TargetKind                string `json:"target_kind"`
+	TargetID                  string `json:"target_id"`
+	LayoutProfile             string `json:"layout_profile"`
 	SourceDigest              string `json:"source_digest"`
 	ClosureDigest             string `json:"closure_digest"`
 	RecipeDigest              string `json:"recipe_digest"`
@@ -249,7 +252,7 @@ func mapDistribution(d *sourcev1.Distribution, owner, freshness string) SourceDi
 	if d == nil {
 		return SourceDistribution{}
 	}
-	return SourceDistribution{DistributionID: d.DistributionId, Scenario: d.Scenario, SourceDigest: d.SourceDigest, ClosureDigest: d.ClosureDigest, RecipeDigest: d.RecipeDigest, PolicyDigest: d.PolicyDigest, ArtifactID: d.ArtifactId, ArtifactDigest: d.ArtifactDigest, VerificationStatus: d.VerificationStatus, VerificationReceipt: d.VerificationReceipt, DeploymentManagerDecision: d.DeploymentManagerDecision, PublicationStatus: d.PublicationStatus, Destination: d.DestinationReference, DestinationRevision: d.DestinationRevision, ReadbackReceipt: d.ReadbackReceipt, DriftState: d.DriftState, SourceOfTruth: firstNonEmpty(d.SourceOfTruth, owner, "scenario-to-repository"), SourceTimestamp: protoTime(d.SourceTimestamp), Freshness: firstNonEmpty(d.Freshness, freshness, "unknown"), UpdatedAt: protoTime(d.UpdatedAt), WorkflowURL: d.WorkflowUrl}
+	return SourceDistribution{DistributionID: d.DistributionId, Scenario: d.Scenario, TargetKind: d.TargetKind, TargetID: d.TargetId, LayoutProfile: d.LayoutProfile, SourceDigest: d.SourceDigest, ClosureDigest: d.ClosureDigest, RecipeDigest: d.RecipeDigest, PolicyDigest: d.PolicyDigest, ArtifactID: d.ArtifactId, ArtifactDigest: d.ArtifactDigest, VerificationStatus: d.VerificationStatus, VerificationReceipt: d.VerificationReceipt, DeploymentManagerDecision: d.DeploymentManagerDecision, PublicationStatus: d.PublicationStatus, Destination: d.DestinationReference, DestinationRevision: d.DestinationRevision, ReadbackReceipt: d.ReadbackReceipt, DriftState: d.DriftState, SourceOfTruth: firstNonEmpty(d.SourceOfTruth, owner, "scenario-to-repository"), SourceTimestamp: protoTime(d.SourceTimestamp), Freshness: firstNonEmpty(d.Freshness, freshness, "unknown"), UpdatedAt: protoTime(d.UpdatedAt), WorkflowURL: d.WorkflowUrl}
 }
 func protoTime(t *timestamppb.Timestamp) string {
 	if t == nil {

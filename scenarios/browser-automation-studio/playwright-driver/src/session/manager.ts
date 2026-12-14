@@ -1121,6 +1121,22 @@ export class SessionManager {
 
   // Observation must not extend a session lease. Health and observability use
   // this side-effect-free lookup so polling cannot defeat idle cleanup.
+  hasSession(sessionId: string): boolean {
+    return this.sessions.has(sessionId);
+  }
+
+  isProtectedLease(executionId: string, leaseId: string): boolean {
+    for (const session of this.sessions.values()) {
+      if (
+        session.ownerExecutionId === executionId &&
+        session.leaseId === leaseId &&
+        session.protectedExpiresAt
+      )
+        return true;
+    }
+    return false;
+  }
+
   peekSession(sessionId: string): SessionState {
     const session = this.sessions.get(sessionId);
     if (!session) {

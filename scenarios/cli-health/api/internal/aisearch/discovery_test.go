@@ -363,6 +363,102 @@ func TestFilesystemDiscoverySource_ListScenarios(t *testing.T) {
 	}
 }
 
+func TestDiscoverExternalUsesConfiguredManifestBeforeBinary(t *testing.T) {
+	root := t.TempDir()
+	manifestPath := filepath.Join(root, "cli", "manifest.json")
+	if err := os.MkdirAll(filepath.Dir(manifestPath), 0o755); err != nil {
+		t.Fatalf("mkdir manifest: %v", err)
+	}
+	manifest := `{"name":"vrooli","groups":[{"name":"mcp","commands":[{"name":"inventory","description":"List MCP servers","binding":{"kind":"local"},"governance":{"effect":"read","run_eligible":true}},{"name":"show","description":"Show one MCP server","positionals":[{"name":"id","required":true}],"binding":{"kind":"local"},"governance":{"effect":"read","run_eligible":true}}]},{"name":"scenario","commands":[{"name":"wait","description":"Wait for scenario health","positionals":[{"name":"name","required":true}],"binding":{"kind":"local"},"governance":{"effect":"read","run_eligible":true}}]}]}`
+	if err := os.WriteFile(manifestPath, []byte(manifest), 0o644); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+	src := NewFilesystemDiscoverySource(root)
+	records, err := src.DiscoverExternal(context.Background(), ExternalCLI{
+		Name: "vrooli", Binary: "binary-that-must-not-exist", Manifest: "cli/manifest.json",
+	})
+	if err != nil {
+		t.Fatalf("DiscoverExternal: %v", err)
+	}
+	for _, record := range records {
+		if record.FullPath == "vrooli mcp show" {
+			if record.Args == nil || len(record.Args.Positionals) != 1 || record.Args.Positionals[0].Name != "id" {
+				t.Fatalf("manifest positional metadata was not retained: %+v", record)
+			}
+		}
+		if record.FullPath == "vrooli scenario wait" {
+			if record.Args == nil || len(record.Args.Positionals) != 1 || record.Args.Positionals[0].Name != "name" {
+				t.Fatalf("scenario positional metadata was not retained: %+v", record)
+			}
+		}
+		if record.FullPath == "vrooli mcp inventory" {
+			if record.Source != SourceManifest || record.Origin != "vrooli" {
+				t.Fatalf("unexpected root command record: %+v", record)
+			}
+			return
+		}
+	}
+	t.Fatalf("manifest command was not discovered: %+v", records)
+}
+
+func TestDiscoverExternalRejectsManifestPathTraversal(t *testing.T) {
+	src := NewFilesystemDiscoverySource(t.TempDir())
+	_, err := src.DiscoverExternal(context.Background(), ExternalCLI{Name: "vrooli", Manifest: "../outside.json"})
+	if err == nil {
+		t.Fatal("expected manifest path traversal to be rejected")
+	}
+}
+
+func TestProjectRootManifestKeepsScenarioWaitArguments(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join("..", "..", "..", "..", ".."))
+	if err != nil {
+		t.Fatalf("resolve repository root: %v", err)
+	}
+	src := NewFilesystemDiscoverySource(repoRoot)
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "cli", "manifest.json"))
+	if err != nil {
+		t.Fatalf("read root manifest: %v", err)
+	}
+	parsed, err := cliapp.ParseManifest(raw)
+	if err != nil {
+		t.Fatalf("parse root manifest: %v", err)
+	}
+	var waitCommand *cliapp.ManifestCommand
+	for i := range parsed.Groups {
+		if parsed.Groups[i].Name == "scenario" {
+			for j := range parsed.Groups[i].Commands {
+				if parsed.Groups[i].Commands[j].Name == "wait" {
+					waitCommand = &parsed.Groups[i].Commands[j]
+				}
+			}
+		}
+	}
+	if waitCommand == nil {
+		t.Fatal("root scenario wait command missing from parsed manifest")
+	}
+	if _, err := cliapp.ManifestArgs(*waitCommand); err != nil {
+		t.Fatalf("root scenario wait arguments fail schema validation: %v", err)
+	}
+	cli := ExternalCLI{Name: "vrooli", Binary: "vrooli", Manifest: "cli/manifest.json"}
+	records, err := src.DiscoverExternal(context.Background(), cli)
+	if err != nil {
+		t.Fatalf("DiscoverExternal: %v", err)
+	}
+	var waitMatches []CommandRecord
+	for _, record := range records {
+		if record.FullPath != "vrooli scenario wait" {
+			continue
+		}
+		waitMatches = append(waitMatches, record)
+	}
+	if len(waitMatches) != 1 {
+		t.Fatalf("root scenario wait records = %d, want exactly one", len(waitMatches))
+	}
+	if record := waitMatches[0]; record.Args == nil || len(record.Args.Positionals) != 1 || record.Args.Positionals[0].Name != "name" {
+		t.Fatalf("root scenario wait argument metadata = %+v", record)
+	}
+}
+
 func equalStrings(a, b []string) bool {
 	if len(a) != len(b) {
 		return false

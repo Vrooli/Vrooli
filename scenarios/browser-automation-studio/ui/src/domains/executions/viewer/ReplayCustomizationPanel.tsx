@@ -75,13 +75,13 @@ export function ReplayCustomizationPanel({ controller }: ReplayCustomizationPane
       : "Off";
 
   return (
-    <div className="rounded-2xl border border-white/5 bg-slate-950/40 px-4 py-3 shadow-inner">
+    <div className="rounded-2xl border border-[color:var(--color-contrast-light)]/5 bg-[color:var(--color-neutral-slate-950)]/40 px-4 py-3 shadow-inner">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-[11px] uppercase tracking-[0.24em] text-slate-400">
+          <span className="text-[11px] uppercase tracking-[0.24em] text-[color:var(--color-neutral-slate-400)]">
             Replay customization
           </span>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-app-muted-foreground">
             <span>Mode • {modeSummary}</span>
             <span>Chrome • {chromeSummary}</span>
             <span>Background • {backgroundSummary}</span>
@@ -93,7 +93,7 @@ export function ReplayCustomizationPanel({ controller }: ReplayCustomizationPane
         <button
           type="button"
           onClick={() => setIsCustomizationCollapsed(!isCustomizationCollapsed)}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-200 transition-colors transition-transform hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-flow-accent/60 focus:ring-offset-2 focus:ring-offset-slate-900"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[color:var(--color-contrast-light)]/10 bg-app-surface/5 text-[color:var(--color-neutral-slate-200)] transition-colors transition-transform hover:bg-app-surface/10 focus:outline-none focus:ring-2 focus:ring-flow-accent/60 focus:ring-offset-2 focus:ring-offset-slate-900"
           aria-expanded={!isCustomizationCollapsed}
           aria-label={
             isCustomizationCollapsed
@@ -113,10 +113,10 @@ export function ReplayCustomizationPanel({ controller }: ReplayCustomizationPane
         <div className="mt-4 space-y-4">
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] uppercase tracking-[0.24em] text-slate-400">
+              <span className="text-[11px] uppercase tracking-[0.24em] text-[color:var(--color-neutral-slate-400)]">
                 Replay mode
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-app-muted-foreground">
                 Choose how the replay is framed
               </span>
             </div>
@@ -129,10 +129,10 @@ export function ReplayCustomizationPanel({ controller }: ReplayCustomizationPane
           {replayPresentation.showBrowserFrame && (
             <div>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] uppercase tracking-[0.24em] text-slate-400">
+                <span className="text-[11px] uppercase tracking-[0.24em] text-[color:var(--color-neutral-slate-400)]">
                   Browser frame
                 </span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-[11px] text-app-muted-foreground">
                   Customize the replay window
                 </span>
               </div>
@@ -147,12 +147,12 @@ export function ReplayCustomizationPanel({ controller }: ReplayCustomizationPane
           )}
 
           {replayPresentation.showDesktop && (
-            <div className="border-t border-white/5 pt-3 space-y-3">
+            <div className="border-t border-[color:var(--color-contrast-light)]/5 pt-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] uppercase tracking-[0.24em] text-slate-400">
+                <span className="text-[11px] uppercase tracking-[0.24em] text-[color:var(--color-neutral-slate-400)]">
                   Background
                 </span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-[11px] text-app-muted-foreground">
                   Set the stage behind the browser
                 </span>
               </div>
@@ -165,12 +165,12 @@ export function ReplayCustomizationPanel({ controller }: ReplayCustomizationPane
           )}
 
           {replayPresentation.showDesktop && replayPresentation.showDeviceFrame && (
-            <div className="border-t border-white/5 pt-3 space-y-3">
+            <div className="border-t border-[color:var(--color-contrast-light)]/5 pt-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] uppercase tracking-[0.24em] text-slate-400">
+                <span className="text-[11px] uppercase tracking-[0.24em] text-[color:var(--color-neutral-slate-400)]">
                   Device frame
                 </span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-[11px] text-app-muted-foreground">
                   Subtle bezel around the stage
                 </span>
               </div>
@@ -181,12 +181,12 @@ export function ReplayCustomizationPanel({ controller }: ReplayCustomizationPane
               />
             </div>
           )}
-          <div className="border-t border-white/5 pt-3 space-y-4">
+          <div className="border-t border-[color:var(--color-contrast-light)]/5 pt-3 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] uppercase tracking-[0.24em] text-slate-400">
+              <span className="text-[11px] uppercase tracking-[0.24em] text-[color:var(--color-neutral-slate-400)]">
                 Cursor
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-app-muted-foreground">
                 Style the virtual pointer overlay
               </span>
             </div>

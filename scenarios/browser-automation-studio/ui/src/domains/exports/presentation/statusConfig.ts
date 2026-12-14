@@ -25,26 +25,26 @@ import { formatCapturedLabel } from './formatters';
 export const EXPORT_STATUS_CONFIG: Record<ExportStatus, ExportStatusConfig> = {
   pending: {
     icon: Clock,
-    color: 'text-gray-400',
-    bgColor: 'bg-gray-500/10',
+    color: 'text-[color:var(--color-neutral-gray-400)]',
+    bgColor: 'bg-[color:var(--color-neutral-gray-500)]/10',
     label: 'Pending',
   },
   processing: {
     icon: Loader2,
-    color: 'text-yellow-400',
-    bgColor: 'bg-yellow-500/10',
+    color: 'text-[color:var(--color-warning-yellow-400)]',
+    bgColor: 'bg-[color:var(--color-warning-yellow-500)]/10',
     label: 'Processing',
   },
   completed: {
     icon: CheckCircle2,
-    color: 'text-green-400',
-    bgColor: 'bg-green-500/10',
+    color: 'text-[color:var(--color-success-green-400)]',
+    bgColor: 'bg-[color:var(--color-success-green-500)]/10',
     label: 'Ready',
   },
   failed: {
     icon: XCircle,
-    color: 'text-red-400',
-    bgColor: 'bg-red-500/10',
+    color: 'text-[color:var(--color-danger-red-400)]',
+    bgColor: 'bg-[color:var(--color-danger-red-500)]/10',
     label: 'Failed',
   },
 };
@@ -55,32 +55,32 @@ export const EXPORT_STATUS_CONFIG: Record<ExportStatus, ExportStatusConfig> = {
 export const EXECUTION_STATUS_CONFIG: Record<string, ExportStatusConfig> = {
   pending: {
     icon: Clock,
-    color: 'text-gray-400',
-    bgColor: 'bg-gray-500/10',
+    color: 'text-[color:var(--color-neutral-gray-400)]',
+    bgColor: 'bg-[color:var(--color-neutral-gray-500)]/10',
     label: 'Pending',
   },
   running: {
     icon: Loader2,
-    color: 'text-green-400',
-    bgColor: 'bg-green-500/10',
+    color: 'text-[color:var(--color-success-green-400)]',
+    bgColor: 'bg-[color:var(--color-success-green-500)]/10',
     label: 'Running',
   },
   completed: {
     icon: CheckCircle2,
-    color: 'text-emerald-400',
-    bgColor: 'bg-emerald-500/10',
+    color: 'text-[color:var(--color-success-emerald-400)]',
+    bgColor: 'bg-[color:var(--color-success-emerald-500)]/10',
     label: 'Completed',
   },
   failed: {
     icon: XCircle,
-    color: 'text-red-400',
-    bgColor: 'bg-red-500/10',
+    color: 'text-[color:var(--color-danger-red-400)]',
+    bgColor: 'bg-[color:var(--color-danger-red-500)]/10',
     label: 'Failed',
   },
   cancelled: {
     icon: AlertCircle,
-    color: 'text-amber-400',
-    bgColor: 'bg-amber-500/10',
+    color: 'text-[color:var(--color-warning-amber-400)]',
+    bgColor: 'bg-[color:var(--color-warning-amber-500)]/10',
     label: 'Cancelled',
   },
 };
@@ -95,8 +95,8 @@ export const getExportStatusConfig = (status: string): ExportStatusConfig => {
 /** Default fallback status configuration. */
 const DEFAULT_STATUS_CONFIG: ExportStatusConfig = {
   icon: Clock,
-  color: 'text-gray-400',
-  bgColor: 'bg-gray-500/10',
+  color: 'text-[color:var(--color-neutral-gray-400)]',
+  bgColor: 'bg-[color:var(--color-neutral-gray-500)]/10',
   label: 'Pending',
 };
 

@@ -1,6 +1,6 @@
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { SkeletonRows } from "../../components/Skeleton";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { SessionPanel, SessionUnavailable } from "../session/SessionGate";
 import { RootEnrollment } from "../session/RootEnrollment";
 import { SignedOutCard } from "../session/SignedOutCard";

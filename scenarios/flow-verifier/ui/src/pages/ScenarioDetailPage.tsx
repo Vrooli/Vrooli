@@ -9,6 +9,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
+import { DataTable } from "@vrooli/react-component-library/DataTable/1";
 
 import { useState } from "react";
 
@@ -24,6 +25,7 @@ import { useTranslation } from "../i18n";
 import { ArtifactStatusPill } from "../features/artifacts/ArtifactStatusPill";
 import { ROUTES } from "../routes.generated";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 export function ScenarioDetailPage() {
   const { t } = useTranslation();
   const { scenarioId = "" } = useParams<{ scenarioId: string }>();
@@ -153,7 +155,7 @@ export function ScenarioDetailPage() {
         </div>
         {flows.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            <Button
               type="button"
               data-testid="scenario-detail-verify-all"
               onClick={() => verifyAll.mutate()}
@@ -163,8 +165,8 @@ export function ScenarioDetailPage() {
               {verifyAll.isPending
                 ? t("scenarioDetail.verifyingAll", { defaultValue: "Verifying all…" })
                 : t("scenarioDetail.verifyAll", { defaultValue: "Verify all" })}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               data-testid="scenario-detail-generate-all"
               onClick={() => generateAll.mutate()}
@@ -174,9 +176,9 @@ export function ScenarioDetailPage() {
               {generateAll.isPending
                 ? t("scenarioDetail.generatingAll", { defaultValue: "Generating…" })
                 : t("scenarioDetail.generateAll", { defaultValue: "Generate all artifacts" })}
-            </button>
+            </Button>
             {!confirmingClear ? (
-              <button
+              <Button
                 type="button"
                 data-testid="scenario-detail-clear-all"
                 onClick={() => setConfirmingClear(true)}
@@ -184,7 +186,7 @@ export function ScenarioDetailPage() {
                 className="inline-flex h-9 items-center rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground hover:bg-app-surface-muted disabled:opacity-60"
               >
                 {t("scenarioDetail.clearAll", { defaultValue: "Clear all artifacts" })}
-              </button>
+              </Button>
             ) : (
               <div data-testid="scenario-detail-clear-confirm" className="flex items-center gap-2">
                 <span className="text-xs text-app-warning">
@@ -192,7 +194,7 @@ export function ScenarioDetailPage() {
                     defaultValue: "Remove every generated/ tree in this scenario?",
                   })}
                 </span>
-                <button
+                <Button
                   type="button"
                   data-testid="scenario-detail-clear-all-yes"
                   onClick={() => clearAll.mutate()}
@@ -200,15 +202,15 @@ export function ScenarioDetailPage() {
                   className="inline-flex h-9 items-center rounded-control border border-app-border bg-app-danger px-3 text-xs text-app-primary-foreground disabled:opacity-60"
                 >
                   {t("scenarioDetail.clearAllYes", { defaultValue: "Yes, remove" })}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   data-testid="scenario-detail-clear-all-cancel"
                   onClick={() => setConfirmingClear(false)}
                   className="inline-flex h-9 items-center rounded-control border border-app-border bg-app-surface px-3 text-xs"
                 >
                   {t("scenarioDetail.clearAllCancel", { defaultValue: "Cancel" })}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -229,84 +231,51 @@ export function ScenarioDetailPage() {
           })}
         </p>
       ) : (
-        <table
-          data-testid="scenario-detail-flows"
-          className="w-full border-collapse text-left text-sm"
-        >
-          <thead>
-            <tr className="border-b border-app-border text-xs uppercase tracking-wide text-app-muted-foreground">
-              <th className="py-2 pr-3 font-medium">
-                {t("scenarioDetail.col.flow", { defaultValue: "Flow" })}
-              </th>
-              <th className="py-2 pr-3 font-medium">
-                {t("scenarioDetail.col.language", { defaultValue: "Language" })}
-              </th>
-              <th className="py-2 pr-3 font-medium">
-                {t("scenarioDetail.col.status", { defaultValue: "Last run" })}
-              </th>
-              <th className="py-2 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {flows.map((f) => {
-              const last = latestByFlow.get(f.flowId);
-              return (
-                <tr
-                  key={f.flowId}
-                  data-testid={`scenario-detail-row-${f.flowId}`}
-                  className="border-b border-app-border last:border-b-0"
-                >
-                  <td className="py-2 pr-3">
-                    <Link
-                      to={`${ROUTES.flowDetail(encodeURIComponent(f.flowId))}?scenario=${encodeURIComponent(scenarioId)}`}
-                      className="font-mono text-app-primary hover:underline"
-                    >
-                      {f.flowId}
-                    </Link>
-                    <div className="font-mono text-xs text-app-muted-foreground">
-                      {f.contractPath}
-                    </div>
-                  </td>
-                  <td className="py-2 pr-3 text-xs text-app-muted-foreground">{f.language}</td>
-                  <td className="py-2 pr-3 text-xs">
-                    {last ? (
-                      needsGenerate(last) ? (
-                        <Link to={ROUTES.runDetail(last.id)}>
-                          <ArtifactStatusPill
-                            status="needs_generate"
-                            testId={`scenario-detail-pill-${f.flowId}`}
-                          />
-                        </Link>
-                      ) : (
-                        <Link
-                          to={ROUTES.runDetail(last.id)}
-                          className={statusClass(last.status)}
-                        >
-                          {last.status}
-                        </Link>
-                      )
-                    ) : (
-                      <span className="text-app-muted-foreground">—</span>
-                    )}
-                  </td>
-                  <td className="py-2 text-right">
-                    <button
-                      type="button"
-                      data-testid={`scenario-detail-verify-${f.flowId}`}
-                      onClick={() => verifyOne.mutate(f.flowId)}
-                      disabled={verifyOne.isPending}
-                      className="inline-flex h-7 items-center rounded-control border border-app-border bg-app-surface px-3 text-xs font-medium text-app-foreground hover:bg-app-surface-muted disabled:opacity-60"
-                    >
-                      {verifyOne.isPending && verifyOne.variables === f.flowId
-                        ? t("scenarioDetail.verifying", { defaultValue: "…" })
-                        : t("scenarioDetail.verify", { defaultValue: "Verify" })}
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <DataTable
+          rows={flows}
+          columns={[
+            {
+              id: "flow",
+              header: t("scenarioDetail.col.flow", { defaultValue: "Flow" }),
+              accessor: (flow) => (
+                <div data-testid={`scenario-detail-row-${flow.flowId}`}>
+                  <Link to={`${ROUTES.flowDetail(encodeURIComponent(flow.flowId))}?scenario=${encodeURIComponent(scenarioId)}`} className="font-mono text-app-primary hover:underline">
+                    {flow.flowId}
+                  </Link>
+                  <div className="font-mono text-xs text-app-muted-foreground">{flow.contractPath}</div>
+                </div>
+              ),
+              sortValue: (flow) => flow.flowId,
+            },
+            { id: "language", header: t("scenarioDetail.col.language", { defaultValue: "Language" }), accessor: (flow) => flow.language },
+            {
+              id: "status",
+              header: t("scenarioDetail.col.status", { defaultValue: "Last run" }),
+              accessor: (flow) => {
+                const last = latestByFlow.get(flow.flowId);
+                return last ? needsGenerate(last) ? (
+                  <Link to={ROUTES.runDetail(last.id)}><ArtifactStatusPill status="needs_generate" testId={`scenario-detail-pill-${flow.flowId}`} /></Link>
+                ) : <Link to={ROUTES.runDetail(last.id)} className={statusClass(last.status)}>{last.status}</Link> : "—";
+              },
+            },
+            {
+              id: "verify",
+              header: t("scenarioDetail.verify", { defaultValue: "Verify" }),
+              accessor: (flow) => (
+                <Button type="button" data-testid={`scenario-detail-verify-${flow.flowId}`} onClick={() => verifyOne.mutate(flow.flowId)} disabled={verifyOne.isPending} variant="secondary" size="sm" shape="square">
+                  {verifyOne.isPending && verifyOne.variables === flow.flowId
+                    ? t("scenarioDetail.verifying", { defaultValue: "…" })
+                    : t("scenarioDetail.verify", { defaultValue: "Verify" })}
+                </Button>
+              ),
+            },
+          ]}
+          getRowKey={(flow) => flow.flowId}
+          caption={t("scenarioDetail.tableCaption", { defaultValue: "Scenario flows" })}
+          tableTestId="scenario-detail-flows"
+          hideQueryControls
+          hideDensityControl
+        />
       )}
 
       {verifyAll.error && (

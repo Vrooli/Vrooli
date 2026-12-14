@@ -48,6 +48,22 @@ async function openShotHistory(user: ReturnType<typeof userEvent.setup>) {
   const summary = screen.getByText(new RegExp(`^${i18n.t(strings.shot.pinnedRevision)}`), { selector: "summary" });
   if (!summary.closest("details")?.open) await user.click(summary);
 }
+function nativeSelect(label: string, occurrence = 0) {
+  return screen.getAllByLabelText(label).filter((control): control is HTMLSelectElement => control instanceof HTMLSelectElement)[occurrence]!;
+}
+async function chooseSelectOption(user: ReturnType<typeof userEvent.setup>, label: string, value: string, occurrence = 0) {
+  const controls = screen.getAllByLabelText(label);
+  const select = controls.filter((control): control is HTMLSelectElement => control instanceof HTMLSelectElement)[occurrence]!;
+  const option = Array.from(select.options).find(candidate => candidate.value === value);
+  if (!option) throw new Error(`Missing option ${value} for ${label}`);
+  const trigger = controls.filter(control => control.hasAttribute("data-rcl-select-trigger"))[occurrence];
+  if (!trigger) {
+    await user.selectOptions(select, value);
+    return;
+  }
+  await user.click(trigger);
+  await user.click(screen.getByRole("option", { name: option.textContent?.trim() ?? "" }));
+}
 
 describe("ShotWorkspace", () => {
   beforeEach(async () => { await setLocale("en"); vi.mocked(rendersClient.listRenders).mockReset().mockResolvedValue({ jobs: [], nextPageToken: "" } as never); });
@@ -61,8 +77,7 @@ describe("ShotWorkspace", () => {
     vi.mocked(shotsClient.listShotRevisions).mockResolvedValue({ revisions: [revision(1n)], nextPageToken: "" } as never);
     renderWithProviders(<ShotWorkspace projectId="project-1" />);
     await openShotManagement(user);
-    await user.type(await screen.findByTestId("new-shot-name"), "Daylight");
-    await user.click(screen.getByRole("button", { name: "New shot" }));
+    await user.type(await screen.findByTestId("new-shot-name"), "Daylight{Enter}");
     await screen.findByTestId("shot-editor");
     const request = vi.mocked(shotsClient.createShot).mock.calls[0]?.[0];
     if (!request?.snapshot) throw new Error("create request snapshot missing");
@@ -172,8 +187,8 @@ describe("ShotWorkspace", () => {
     await openShotManagement(user);
     await user.click(await screen.findByRole("button", { name: /Daylight/ }));
     await user.click(screen.getByText(i18n.t(strings.shot.screenPresentation)));
-    const captureAreas = screen.getAllByLabelText(i18n.t(strings.shot.captureArea));
-    await user.selectOptions(captureAreas[1]!, String(PresentationKind.PHONE_SYSTEM));
+    await chooseSelectOption(user, i18n.t(strings.shot.captureArea), String(CaptureArea.APP_ONLY));
+    await chooseSelectOption(user, i18n.t(strings.shot.presentationKind), String(PresentationKind.PHONE_SYSTEM), 1);
     await user.click(screen.getByRole("button", { name: i18n.t(strings.shot.save) }));
     await waitFor(() => expect(screen.getByLabelText(i18n.t(strings.shot.carrier))).toHaveValue("Meridian"));
     expect(screen.getByText(i18n.t(strings.shot.renderSaved, { revision: "2" }))).toBeInTheDocument();
@@ -198,8 +213,8 @@ describe("ShotWorkspace", () => {
     await openShotManagement(user);
     await user.click(await screen.findByRole("button", { name: /Daylight/ }));
     await user.click(screen.getByText(i18n.t(strings.shot.screenPresentation)));
-    const captureAreas = screen.getAllByLabelText(i18n.t(strings.shot.captureArea));
-    await user.selectOptions(captureAreas[1]!, String(PresentationKind.PHONE_SYSTEM));
+    await chooseSelectOption(user, i18n.t(strings.shot.captureArea), String(CaptureArea.APP_ONLY));
+    await chooseSelectOption(user, i18n.t(strings.shot.presentationKind), String(PresentationKind.PHONE_SYSTEM), 1);
     const name = screen.getByTestId("shot-name-input");
     await user.clear(name);
     await user.type(name, "Submitted name");
@@ -613,7 +628,7 @@ describe("ShotWorkspace", () => {
     await user.click(screen.getByRole("button", { name: i18n.t(strings.shot.save) }));
     await waitFor(() => expect(shotsClient.saveShot).toHaveBeenCalledTimes(1));
     expect(screen.getByText(i18n.t(strings.shot.renderBlocked))).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.shot.videoTrimEnd)), "48");
+    await chooseSelectOption(user, i18n.t(strings.shot.videoTrimEnd), "48");
     expect(screen.queryByText(i18n.t(strings.shot.cameraClipTooLong))).not.toBeInTheDocument();
     expect(screen.getByText(i18n.t(strings.shot.cameraDurationSummary, { frames: "24", seconds: "1.00", rate: "24" }))).toHaveAttribute("role", "status");
     const durationInput = screen.getByLabelText(i18n.t(strings.shot.cameraDurationFrames));
@@ -762,13 +777,12 @@ describe("ShotWorkspace", () => {
     await user.click(await screen.findByRole("button", { name: /Daylight/ }));
     await user.click(screen.getByText(i18n.t(strings.shot.screenPresentation)));
     await user.selectOptions(screen.getByLabelText(i18n.t(strings.shot.screenSource)), "screen-1");
-    const captureControls = screen.getAllByLabelText(i18n.t(strings.shot.captureArea));
-    await user.selectOptions(captureControls[0]!, "1");
-    await user.selectOptions(captureControls[1]!, "3");
+    await chooseSelectOption(user, i18n.t(strings.shot.captureArea), String(CaptureArea.APP_ONLY));
+    await chooseSelectOption(user, i18n.t(strings.shot.presentationKind), String(PresentationKind.BROWSER_DESKTOP), 1);
     await user.click(screen.getByText(i18n.t(strings.shot.browserChrome)));
     await user.type(screen.getByLabelText(i18n.t(strings.shot.windowTitle)), "Daylight in the field");
     await user.type(screen.getByLabelText(i18n.t(strings.shot.addressText)), "app.example.test");
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.shot.appearance)), String(PresentationAppearance.DARK));
+    await chooseSelectOption(user, i18n.t(strings.shot.appearance), String(PresentationAppearance.DARK));
     await user.type(screen.getByLabelText(i18n.t(strings.shot.windowX)), "500");
     await user.type(screen.getByLabelText(i18n.t(strings.shot.windowY)), "500");
     await user.type(screen.getByLabelText(i18n.t(strings.shot.windowWidth)), "8000");
@@ -799,13 +813,12 @@ describe("ShotWorkspace", () => {
     await openShotManagement(user);
     await user.click(await screen.findByRole("button", { name: /Daylight/ }));
     await user.click(screen.getByText(i18n.t(strings.shot.screenPresentation)));
-    const captureControls = screen.getAllByLabelText(i18n.t(strings.shot.captureArea));
-    await user.selectOptions(captureControls[0]!, "1");
-    await user.selectOptions(captureControls[1]!, "2");
+    await chooseSelectOption(user, i18n.t(strings.shot.captureArea), String(CaptureArea.APP_ONLY));
+    await chooseSelectOption(user, i18n.t(strings.shot.presentationKind), String(PresentationKind.PHONE_SYSTEM), 1);
     await user.click(screen.getByText(i18n.t(strings.shot.phoneChrome)));
-    const appearance = screen.getByLabelText(i18n.t(strings.shot.appearance));
+    const appearance = nativeSelect(i18n.t(strings.shot.appearance));
     expect(appearance).toHaveValue(String(PresentationAppearance.AUTO));
-    await user.selectOptions(appearance, String(PresentationAppearance.DARK));
+    await chooseSelectOption(user, i18n.t(strings.shot.appearance), String(PresentationAppearance.DARK));
     await user.click(screen.getByLabelText(i18n.t(strings.shot.statusBar)));
     await user.click(screen.getByLabelText(i18n.t(strings.shot.batteryLabel)));
     await user.type(screen.getByLabelText(i18n.t(strings.shot.topFill)), "#112233");
@@ -833,11 +846,10 @@ describe("ShotWorkspace", () => {
     await user.click(screen.getByRole("button", { name: i18n.t(strings.shot.create) }));
     await screen.findByTestId("shot-editor");
     await user.click(screen.getByText(i18n.t(strings.shot.screenPresentation)));
-    const [captureArea, presentationKind] = screen.getAllByLabelText(i18n.t(strings.shot.captureArea));
-    await user.selectOptions(captureArea!, String(CaptureArea.APP_ONLY));
-    await user.selectOptions(presentationKind!, String(PresentationKind.PHONE_SYSTEM));
+    await chooseSelectOption(user, i18n.t(strings.shot.captureArea), String(CaptureArea.APP_ONLY));
+    await chooseSelectOption(user, i18n.t(strings.shot.presentationKind), String(PresentationKind.PHONE_SYSTEM), 1);
     await user.click(screen.getByText(i18n.t(strings.shot.phoneChrome)));
-    expect(screen.getByLabelText(i18n.t(strings.shot.appearance))).toHaveValue(String(PresentationAppearance.AUTO));
+    expect(nativeSelect(i18n.t(strings.shot.appearance))).toHaveValue(String(PresentationAppearance.AUTO));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.shot.save) }));
     await waitFor(() => expect(shotsClient.saveShot).toHaveBeenCalled());
     expect(vi.mocked(shotsClient.saveShot).mock.calls[0]?.[0].snapshot?.presentation?.phoneSystemChrome?.appearance).toBe(PresentationAppearance.AUTO);

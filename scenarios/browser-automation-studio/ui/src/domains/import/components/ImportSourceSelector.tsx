@@ -118,16 +118,16 @@ export function ImportSourceSelector({
 
         {/* Mobile divider - only shown on small screens */}
         <div className="flex items-center gap-3 py-4 md:hidden">
-          <div className="flex-1 h-px bg-gray-700/50" />
-          <span className="text-xs text-gray-500">or browse below</span>
-          <div className="flex-1 h-px bg-gray-700/50" />
+          <div className="flex-1 h-px bg-[color:var(--color-neutral-gray-700)]/50" />
+          <span className="text-xs text-[color:var(--color-neutral-gray-500)]">or browse below</span>
+          <div className="flex-1 h-px bg-[color:var(--color-neutral-gray-700)]/50" />
         </div>
 
         {/* Desktop vertical divider - only shown on md+ */}
         <div className="hidden md:flex md:flex-col md:items-center md:px-4">
-          <div className="flex-1 w-px bg-gray-700/50" />
-          <span className="text-xs text-gray-500 py-2 whitespace-nowrap">or</span>
-          <div className="flex-1 w-px bg-gray-700/50" />
+          <div className="flex-1 w-px bg-[color:var(--color-neutral-gray-700)]/50" />
+          <span className="text-xs text-[color:var(--color-neutral-gray-500)] py-2 whitespace-nowrap">or</span>
+          <div className="flex-1 w-px bg-[color:var(--color-neutral-gray-700)]/50" />
         </div>
 
         {/* Right side: Path input + FolderBrowser */}
@@ -135,7 +135,7 @@ export function ImportSourceSelector({
           {/* Path Input */}
           {showPathInput && (
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-300)] mb-2">
                 {pathLabel}
               </label>
               <div className="relative">
@@ -145,12 +145,12 @@ export function ImportSourceSelector({
                   value={pathValue}
                   onChange={(e) => onPathChange?.(e.target.value)}
                   onKeyDown={handlePathKeyDown}
-                  className={`w-full px-4 py-2.5 pr-10 bg-gray-800/50 border-2 rounded-xl text-white placeholder-gray-500 focus:outline-none font-mono text-sm transition-colors ${
+                  className={`w-full px-4 py-2.5 pr-10 bg-[color:var(--color-neutral-gray-800)]/50 border-2 rounded-xl text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none font-mono text-sm transition-colors ${
                     pathError
-                      ? 'border-red-500/50 focus:border-red-500'
+                      ? 'border-[color:var(--color-danger-red-500)]/50 focus:border-[color:var(--color-danger-red-500)]'
                       : pathValidationStatus === 'valid'
-                      ? 'border-green-500/50 focus:border-green-500'
-                      : 'border-gray-700/50 focus:border-flow-accent'
+                      ? 'border-[color:var(--color-success-green-500)]/50 focus:border-[color:var(--color-success-green-500)]'
+                      : 'border-[color:var(--color-neutral-gray-700)]/50 focus:border-flow-accent'
                   }`}
                   placeholder={pathPlaceholder}
                   disabled={disabled || isLoading}
@@ -158,18 +158,18 @@ export function ImportSourceSelector({
                 {/* Validation status indicator */}
                 <div className="absolute right-3 top-1/2 -translate-y-1/2">
                   {pathValidationStatus === 'checking' && (
-                    <Loader2 size={16} className="animate-spin text-gray-500" />
+                    <Loader2 size={16} className="animate-spin text-[color:var(--color-neutral-gray-500)]" />
                   )}
                   {pathValidationStatus === 'valid' && (
-                    <CheckCircle2 size={16} className="text-green-400" />
+                    <CheckCircle2 size={16} className="text-[color:var(--color-success-green-400)]" />
                   )}
                   {pathValidationStatus === 'invalid' && (
-                    <AlertCircle size={16} className="text-red-400" />
+                    <AlertCircle size={16} className="text-[color:var(--color-danger-red-400)]" />
                   )}
                 </div>
               </div>
               {pathError && (
-                <p className="mt-1.5 text-red-400 text-xs flex items-center gap-1">
+                <p className="mt-1.5 text-[color:var(--color-danger-red-400)] text-xs flex items-center gap-1">
                   <AlertCircle size={12} />
                   {pathError}
                 </p>
@@ -192,7 +192,7 @@ export function ImportSourceSelector({
 
       {/* Loading indicator */}
       {isLoading && (
-        <div className="flex items-center justify-center gap-2 text-gray-400 py-2">
+        <div className="flex items-center justify-center gap-2 text-[color:var(--color-neutral-gray-400)] py-2">
           <Loader2 size={16} className="animate-spin" />
           <span className="text-sm">Processing...</span>
         </div>

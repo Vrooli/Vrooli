@@ -10,7 +10,7 @@
 export * from '../ui';
 
 // Shared components
-export { SubscriptionBadge } from '@components/MonetizationAccount';
+export { SubscriptionBadge } from '@vrooli/react-component-library/MonetizationAccount/2';
 export { default as FeatureGateModal } from './FeatureGateModal';
 export type { GatedFeature } from './FeatureGateModal';
 export {

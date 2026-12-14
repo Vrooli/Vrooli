@@ -47,7 +47,7 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
           {/* Content */}
           <div className="space-y-6 max-w-xl">
             <div className="flex items-start gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-flow-accent/20 to-purple-500/15 text-surface border border-flow-border/60 shadow-md shadow-blue-500/10">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-flow-accent/20 to-[color:var(--color-accent-purple-500)]/15 text-surface border border-flow-border/60 shadow-md shadow-[color:var(--color-primary-blue-500)]/10">
                 {icon}
               </div>
               <div className="space-y-1">
@@ -64,7 +64,7 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
               <button
                 onClick={primaryCta.onClick}
-                className="hero-button-primary btn-press w-full sm:w-auto justify-center shadow-lg shadow-blue-500/20"
+                className="hero-button-primary btn-press w-full sm:w-auto justify-center shadow-lg shadow-[color:var(--color-primary-blue-500)]/20"
               >
                 {primaryCta.label}
                 <div className="hero-button-glow" />
@@ -87,9 +87,9 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
                 </span>
                 {progressPath.map((step, idx) => {
                   const circleClasses = step.active
-                    ? 'bg-flow-accent text-white border-flow-accent/70'
+                    ? 'bg-flow-accent text-[color:var(--color-contrast-light)] border-flow-accent/70'
                     : step.completed
-                      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60'
+                      ? 'bg-[color:var(--color-success-emerald-500)]/20 text-[color:var(--color-success-emerald-200)] border-[color:var(--color-success-emerald-400)]/60'
                       : 'bg-flow-node/60 text-flow-text-muted border-flow-border/60';
 
                   return (
@@ -104,7 +104,7 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
                           step.active
                             ? 'text-surface'
                             : step.completed
-                              ? 'text-emerald-100'
+                              ? 'text-[color:var(--color-success-emerald-100)]'
                               : ''
                         }`}
                       >
@@ -119,11 +119,10 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
             {/* Features */}
             {features.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                {features.map((feature, index) => (
+                {features.map((feature) => (
                   <div
                     key={feature.title}
                     className="rounded-lg border border-flow-border/40 bg-transparent p-3 hover:border-flow-border/70 transition-colors duration-200"
-                    style={{ animationDelay: `${index * 60}ms` }}
                   >
                     <div className="flex items-start gap-3">
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-flow-accent/8 text-flow-accent border border-flow-border/50">
@@ -163,8 +162,8 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
       <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-2 lg:items-center">
         {/* Content */}
         <div className="space-y-5">
-          <div className="inline-flex items-center gap-3 rounded-xl bg-flow-node/80 px-3 py-2 border border-flow-border/60 shadow-inner shadow-black/10">
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-gradient-to-br from-flow-accent/25 to-purple-500/20 text-surface shadow-md shadow-blue-500/20">
+          <div className="inline-flex items-center gap-3 rounded-xl bg-flow-node/80 px-3 py-2 border border-flow-border/60 shadow-inner shadow-[color:var(--color-contrast-dark)]/10">
+            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-gradient-to-br from-flow-accent/25 to-[color:var(--color-accent-purple-500)]/20 text-surface shadow-md shadow-[color:var(--color-primary-blue-500)]/20">
               {icon}
             </div>
             <div>
@@ -179,7 +178,7 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <button
               onClick={primaryCta.onClick}
-              className="hero-button-primary btn-press w-full sm:w-auto justify-center shadow-lg shadow-blue-500/20"
+              className="hero-button-primary btn-press w-full sm:w-auto justify-center shadow-lg shadow-[color:var(--color-primary-blue-500)]/20"
             >
               {primaryCta.label}
               <div className="hero-button-glow" />
@@ -199,13 +198,13 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
             <div className="flex flex-wrap items-center gap-3 text-xs text-flow-text-muted">
               {progressPath.map((step, idx) => {
                 const circleClasses = step.active
-                  ? 'bg-flow-accent text-white border-flow-accent/70'
+                  ? 'bg-flow-accent text-[color:var(--color-contrast-light)] border-flow-accent/70'
                   : step.completed
-                    ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60'
+                    ? 'bg-[color:var(--color-success-emerald-500)]/20 text-[color:var(--color-success-emerald-200)] border-[color:var(--color-success-emerald-400)]/60'
                     : 'bg-flow-node text-flow-text-muted border-flow-border';
 
                 const lineClasses = step.completed
-                  ? 'bg-emerald-400/70'
+                  ? 'bg-[color:var(--color-success-emerald-400)]/70'
                   : step.active
                     ? 'bg-flow-accent/60'
                     : 'bg-flow-border';
@@ -218,7 +217,7 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
                       >
                         {step.completed ? '✓' : idx + 1}
                       </div>
-                      <span className={`font-medium ${step.active ? 'text-surface' : step.completed ? 'text-emerald-100' : ''}`}>
+                      <span className={`font-medium ${step.active ? 'text-surface' : step.completed ? 'text-[color:var(--color-success-emerald-100)]' : ''}`}>
                         {step.label}
                       </span>
                     </div>
@@ -234,11 +233,10 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
           {/* Features */}
           {features.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {features.map((feature, index) => (
+              {features.map((feature) => (
                 <div
                   key={feature.title}
                   className="feature-card rounded-xl border border-flow-border/60 bg-flow-node/70 p-4 hover:border-flow-accent/40 transition-all duration-200"
-                  style={{ animationDelay: `${index * 60}ms` }}
                 >
                   <div className="flex items-start gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-flow-accent/10 text-flow-accent border border-flow-border/60">

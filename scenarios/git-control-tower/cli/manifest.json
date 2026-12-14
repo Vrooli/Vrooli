@@ -355,6 +355,22 @@
           }
         },
         {
+          "name": "cache-metrics",
+          "description": "Show process-local repository status cache hits, freshness, and load latency",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RepoService",
+            "method": "GetRepoStatusCacheMetrics"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          }
+        },
+        {
           "name": "groups",
           "description": "Resolve changed files into manual, contract-derived, and builtin groups",
           "binding": {
@@ -1872,6 +1888,44 @@
           "architecture": {
             "primitive": "operational"
           }
+        },
+        {
+          "name": "timeline",
+          "description": "Read retained timing receipts for an exact worktree selection without advancing it",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": true,
+              "bind": {
+                "field": "repository_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AdvisoryService",
+            "method": "GetWorktreeSelectionTimeline"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          },
+          "positionals": [
+            {
+              "name": "selection",
+              "description": "Opaque captured selection ID",
+              "required": true,
+              "bind": {
+                "field": "selection_id"
+              }
+            }
+          ]
         },
         {
           "name": "metrics",

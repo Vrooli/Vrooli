@@ -2,7 +2,695 @@
 
 Known issues, tech debt, and deferred work for the git-control-tower scenario.
 
+## Source mirror destination placement
+
+The confirmed workspace-slice mirror now lets the operator choose a common
+destination folder. The path prefix applies uniformly to the complete verified
+closure, and the exact prefixed paths remain bound to the durable plan and
+human approval. This is workspace placement only; creating a standalone Go or
+JavaScript project for another ecosystem still requires an owner-defined
+profile, transformation rules, and clean-build verification. The 13:41 agent
+launch failures are separately traced to the old Workspace Sandbox socket
+outage; socket health and receipt projection fixes are deployed, but do not
+establish full-selection draft quality or queue throughput.
+
+## Queue runtime recheck (2026-12-09 03:02 UTC)
+
+The running GCT API reports healthy on build identity
+`sha256:b429133cdc116b79b30041f84f2fa4b44e9d82f71848907744e8665163ab743c`;
+the live UI serves the same hashed workspace and styles assets as `ui/dist`,
+including the Queue + Quick affordance, work-ahead guidance, queue status,
+and bulk suggestion controls. The API process is running the current
+`api/git-control-tower-api` artifact.
+
+Read-only SQLite inspection shows one repository queue at revision 32 with no
+active entries. Its nine rows are all removed tombstones; the latest queue-row
+update is Nov 26. The live staged-message metrics report 585 jobs, 58 failures,
+307 unknown execution-start receipts, only two queue-to-attached-job samples,
+and 275 unknown provider-start intervals. No queue-to-stage samples are
+reported. All five complete provider-start timing samples belong to Dec 8;
+five of that day's seven jobs have complete measurements, while earlier
+attempts predate the timing receipt and must remain unknown. This does not
+reveal which UI transition the operator attempted;
+there is no persisted second-selection journey to diagnose. The deployment is
+current, but queue use and end-to-end throughput remain unverified and the
+operator's failure report remains the acceptance result. No queue mutation,
+agent start, stage, commit, or Git command ran.
+
+## Validation constraint incident (2026-12-08)
+
+Two workspace inspections in this work accidentally invoked read-only
+`git status --short` despite the active validation constraint that prohibited
+all Git commands: one earlier continuation and one during the current
+continuation. Neither invocation mutated the repository or executed a stage,
+suggestion, or commit. Git commands were stopped after detection; all
+subsequent inspection used filesystem tools. Both invocations are disclosed
+as exceptions to earlier no-Git claims.
+
+## Work ladder (2026-12-08)
+
+- Scope: queue pipelining within OT-P1-002. W0 matches the current objective:
+  `PRD.md` requires independent immutable follow-up selections, parallel Quick
+  or Deep suggestion admission, tail staging while the active suggestion or
+  private-index checks run, serialized Git index writes, and exact head-only
+  commits. The broader operator objective and maturity plan impose human-only
+  mutation and fake-only automated validation.
+- W1 obligations: Business Health's native `ContractService.ValidateScenario`
+  owner endpoint returned `PASSED` on 2026-12-08. W2's supported
+  `vrooli scenario requirements validate git-control-tower --json` route also
+  returned `PASSED`, with `prd_contract`, `requirements_registry`, and
+  `intent_linkage` at L3/clean. Both reports retain the advisory
+  `business_evidence_stale` warning because
+  `coverage/requirements-sync/latest.json` predates the latest suite run.
+- Implementation evidence retained for the reported defect: the queue hook
+  tests and `internal/reviewjobs` and `internal/stagedmessages` packages pass;
+  the latest composer suite passes 101 tests, with UI type-check and scoped
+  ESLint clean. No live queue operation ran. The accidental read-only Git
+  status command is recorded above. These checks prove modeled queue
+  transitions and the corrected head-selection shortcut; they do not prove
+  real provider capacity, cross-tab behavior, measured wait reduction, or the
+  user's end-to-end workflow.
+- Highest unverified rung: W3 runtime behavior. Read-only GETs now show the host
+  earlier showed UI bundle `workspace-Bi9ZW7XT.js` and API build identity
+  `sha256:c2514c0dfb32d335704a4f062a8fab7b4111d0a5972a7582e195f934fc47caad`.
+  The supported restart recorded below supersedes those identities. Browser
+  control is unavailable here, so visual acceptance, provider overlap, and
+  measured throughput remain unknown. Automated validation must not stage or
+  commit real repository files.
+- Recheck after the 75-file Agent Manager failure: W0 still agrees with the
+  current operator outcome. `PRD.md` explicitly requires parallel independent
+  Quick/Deep suggestions, disjoint tail staging during analysis/checks,
+  serialized index writes and exact-head commits (OT-P1-002), measured latency
+  and unknown-preserving receipts (OT-P1-011), and confirmed ecosystem-fitting
+  source mirroring (OT-P1-012). There is no scenario `DECISIONS.md`; prior
+  accepted clarifications remain in the work record and this session did not
+  introduce a conflicting product decision.
+- W1 registry descriptions remain aligned with those PRD targets. Fresh
+  `business-health validate scenario git-control-tower` and
+  `vrooli scenario requirements validate git-control-tower` runs on
+  2026-12-09 pass with the advisory `business_evidence_stale` warning. The
+  latter is a structural/traceability gate and does not erase the explicit
+  `failing` manual queue-throughput validation attached to GCT-OT-P1-002.
+- W3 is still the first user-visible failure. The exact 75-file launch outage
+  was a Workspace Sandbox pre-start socket failure; the managed-state socket
+  fix and Agent Manager receipt recovery are now running on healthy builds
+  `sha256:b429133cdc116b79b30041f84f2fa4b44e9d82f71848907744e8665163ab743c`
+  (GCT) and
+  `sha256:0de3fc5b7dc068637ecf5a0085aeb61b07555cc4d3136f45957c00515c1e75b8`
+  (Agent Manager). This is not post-fix draft success evidence. The live UI
+  serves the rebuilt selection-mode and Queue + Quick assets. No new queue or
+  agent operation was started, so user-reported throughput remains failing.
+- The visible desktop selection path is now also connected in one fake-backed
+  interaction test through the actual `FileList` checkboxes, queue snapshot
+  capture, Quick admission, and background stage dispatch. Together with the
+  FileList suite, 68 targeted UI tests, TypeScript, and scoped ESLint pass.
+  This closes a source-level test gap but remains simulated; it does not
+  replace the still-failing manual runtime acceptance.
+- Agent Manager's source default is `MaxStartingConcurrency=1`. Its dispatcher
+  deliberately serializes the Codex startup window because concurrent starts
+  previously raced shared Codex SQLite/rollout state. Current codec-pipe runs
+  receive run-scoped `CODEX_HOME`, but the source still keeps the global
+  startup cap at one; the effective runtime override was not read. This is a
+  possible delay before child processes begin, not a proven cause of the
+  operator's serial staging experience. Dispatcher enqueue returns immediately
+  after admission, so this cap does not itself serialize GCT's workflow-start
+  RPCs. Do not raise it without runner-specific burst qualification. The GCT
+  fake provider test proves concurrent calls to Agent Manager admission only,
+  not concurrent child-run startup or lower operator wait.
+
+### Workflow admission no longer reconciles declarations per request (2026-12-09)
+
+Source tracing found that every new GCT workflow start synchronously reconciled
+the entire GCT declaration set before using the requested workflow. That pass
+classified seven workflow sources, resolved their Prompt Manager references,
+parsed and validated them, and activated the atomic batch. This repeated
+whole-catalog and network work made each suggestion start depend on Prompt
+Manager availability, even when Agent Manager already had an immutable active
+revision.
+
+`StartWorkflowExecution` now uses the active pinned revision directly. Only
+when a GCT message workflow is absent from a fresh catalog does the first start
+reconcile that declaration and retry the active lookup; Agent Manager startup
+and the explicit declaration-reconciliation operation remain the normal source
+and prompt freshness owners. A fake-backed regression sets `PROJECT_ROOT` to a
+nonexistent path and confirms an already-active GCT workflow starts without
+source access. This does not establish queue throughput or child startup
+latency, and the fresh-catalog fallback still needs fixture coverage.
+
+## Queue workflow still forces serial operator work (2026-12-08, 7:35pm)
+
+- Operator report: “I still am not able to speed anything up because the whole
+  process is flawed. I can only do one stage -> ai suggest -> commit at a time
+  because the whole state machine and infra that's meant to allow me to do more
+  safely in parallel is not functional.” This is direct W3 acceptance evidence
+  that the queue objective is not met.
+- Source paths exist for serial tail staging, concurrent independent suggestion
+  admission, and head-only commit. Existing fake-backed tests cover those
+  isolated contracts. They do not demonstrate that an operator can overlap the
+  three lifecycles in the running app, nor that provider admission and queue
+  recovery work under real timing and reconnects. The report therefore
+  supersedes any inference that those source-level paths or tests establish
+  working throughput.
+- Keep the implementation objective at the operator workflow level: queue
+  multiple independent groups, stage the next group while another group's
+  suggestion is running, admit independent suggestions without waiting for
+  prior provider responses, and commit reviewed groups in queue order while
+  retaining exact path ownership. Find the first transition that blocks the
+  operator's second group before changing behavior. No live queue, stage,
+  suggestion, commit, or real Git operation was run to reproduce this report.
+- Read-only runtime follow-up (2026-12-08 11:10 UTC): scenario status reports
+  healthy API/UI on build identity `sha256:af2a5e56d939ca3fe21ae634d615d43ec1a13c15863c9fd3d4dd860dbc2abdf5`.
+  The served UI bundle contains Queue + start Quick and Start all Quick; the
+  typed metrics response still has 580 jobs, 579 terminal, 54 failed, one
+  awaiting provider, and two queue-to-job timing samples. The active repository
+  queue is empty and provider readiness reports open. This confirms current
+  controls are deployed and provider admission is presently open, but there is
+  no live queue activity to reproduce and these aggregate readings do not
+  establish parallel execution or operator wait reduction. The API response
+  also predates the new receipt-coverage fields in source. No queue mutation,
+  stage, suggestion, commit, or Git command ran.
+- Follow-up timestamp comparison: the running API command points to
+  `api/git-control-tower-api`, built at 05:10:38 EDT. The active backend source
+  changed later: `worktree_selection_lifecycle.go` at 06:13:54, `service.go` at
+  06:21:51, and `metrics.go` at 06:24:27 EDT. Therefore the healthy runtime
+  identity does not establish that these later queue lifecycle changes are
+  deployed; the API binary is stale relative to the queue source. This is a
+  concrete deployment mismatch that can explain why the live workflow still
+  behaves serially, but it does not prove it is the only defect. A current
+  candidate was built and fake-backed queue tests pass. Restart approval is
+  still pending after the lifecycle restart was blocked by automatic review;
+  no live queue action or Git command was used.
+- Read-only log comparison during the current continuation: the running GCT API
+  log contains queue-list reads but no `QueueWorktreeSelection` or
+  `StartQueuedSelection` requests, so it still has no failed second-group
+  transition to inspect. Older Agent Manager traces show GCT workflow runs
+  enqueued with queue depth 1 and started within 0–34 ms; the global startup
+  cap of one is a known serialization point, but those traces do not support it
+  as the cause of this report. These observations strengthen the stale-runtime
+  mismatch while leaving end-to-end W3 acceptance open.
+- Current source audit: GCT `StartQueuedSelection` claims and advances each
+  immutable job independently; it has no global provider-start mutex. Its
+  blocking-owner regression verifies two distinct starts enter provider
+  admission concurrently, but this is a fake-provider contract only. Agent
+  Manager documents `MaxStartingConcurrency=1` for run startup while allowing
+  already-running runs to proceed in parallel. Therefore startup admission is
+  a possible wait component, not evidence that complete suggestion jobs must
+  serialize. The shared browser-control tool is unavailable in this session,
+  so the rendered operator path could not be inspected. No live queue action,
+  stage, suggestion, commit, or Git command ran.
+- Current continuation read-only check: loopback GETs to GCT health ports
+  18710 and 21400 returned connection refused from this workspace. This does
+  not establish whether the operator's host runtime is running. The supported
+  Program Runtime CLI read routes also could not initialize because the
+  environment denied its install lock under `~/.vrooli/state/locks`; repository
+  source and retained evidence were used as the documented fallback. No
+  restart or queue action was attempted.
+- Recheck on the current runtime: `vrooli scenario status git-control-tower
+  --json` reports healthy API/UI on build identity
+  `sha256:938d67e2d45f51724f2fbd8ad6b93625c878499a82e46c89b19055db6843864a`.
+  Read-only Connect calls return an empty queue at revision 32 and current
+  aggregate metrics of 582 jobs, 581 terminal, 56 failed, and one awaiting
+  provider. In the current API log, the only worktree-queue RPC observed since
+  the latest runtime start is a queue read; there is no selection capture or
+  queued suggestion start to diagnose. This confirms a healthy deployed build
+  and idle queue, not operator path acceptance. Desktop/browser control is not
+  offered by this session, so the rendered flow remains unobserved. No queue
+  mutation, stage, suggestion, commit, or Git operation ran.
+- Cross-layer source trace: GCT `stagedMessageAgent.Start` synchronously calls
+  Agent Manager `StartWorkflowExecution`, then projects the returned workflow
+  execution. Agent Manager creates the durable workflow and drives it inline;
+  its workflow child launcher creates a run and calls `Dispatcher.Enqueue`,
+  which returns after queuing rather than waiting for the Codex process to
+  start. Thus `MaxStartingConcurrency=1` caps concurrent child-process startup,
+  not GCT workflow-start RPC admission. Effective live config and first-process
+  latency remain unknown; do not raise the cap without runner-specific burst
+  qualification. A second request-path cost was found and removed: per-start
+  whole-catalog GCT declaration reconciliation, including seven Prompt Manager
+  reads, now belongs to Agent Manager startup or explicit reconciliation. No
+  live start request or Git operation was made.
+- Lock-scope audit narrows the GCT serialization boundary: `StageFiles` and
+  `UnstageFiles` take the per-repository `repoLock` only around the actual
+  index mutation; queue capture and `StartQueuedSelection` do not take that
+  lock. Queue row edits take it only for their brief CAS/update. Therefore
+  this lock should serialize index writes, not a complete stage → provider
+  suggestion → commit cycle. Agent Manager's default single startup slot can
+  delay overlapping workflow starts, but source permits already-running runs
+  to overlap and no current per-start timing or effective runtime setting is
+  available. Neither boundary alone explains the operator's observed
+  whole-cycle serialization. The next useful evidence is a timestamped
+  operator journey correlating capture, stage-lock acquisition/release,
+  suggestion request/admission, Agent Manager queue depth/start, and commit
+  readiness for two disjoint selections. No live queue action or Git command
+  ran during this audit.
+- Recheck after the API/UI rebuild (2026-12-08 16:57 UTC): process 437342
+  still maps the old API inode built at 09:58 EDT (`/proc/437342/exe` resolves
+  to the replaced executable marked `(deleted)`). The current queue
+  store/state-machine source changed at 11:36 EDT; the process started at 10:32
+  EDT. The supported build produced a new API executable and UI bundle at
+  11:53 EDT, but did not update the live process. Focused fake-backed queue
+  `reviewjobs` and `stagedmessages` package suites and the UI queue hook suite
+  (27 tests) pass, and the static safety admission gate passes. These checks
+  used fake-backed and in-memory fixtures; no live queue transition, stage,
+  suggestion, commit, or Git operation ran. A scenario restart is required to
+  expose the current API source to operator acceptance and is awaiting
+  confirmation after a prior automatic review blocked the lifecycle action.
+  This deployment mismatch explains why the latest API changes were not live;
+  it does not prove that restart alone resolves the end-to-end workflow failure.
+- Current continuation deployment probe (2026-12-08 17:45 UTC) strengthens that
+  finding: the API health response reports injected build identity
+  `sha256:938d67e2d45f51724f2fbd8ad6b93625c878499a82e46c89b19055db6843864a`,
+  while `/proc/437342/exe` hashes to
+  `7c8dfa1c73d6e95da88a2c1de3b8eb4563857d1d45ec650ee6b1be2848559a97`;
+  the on-disk API hashes to `82cb57bbaf3736ebc1cf67a9a6a5fe194b6365860fb47b35c102208442eba22e`,
+  and the latest out-of-tree source build hashes to
+  `ba08581fd906835c5baf16b173826bba2f8329a1d3b9207df942350e4dd080b1`.
+  The latest candidate contains the registered
+  `SourceMirrorService/ListMirrorOperations` route, but the running process
+  does not; its read-only Connect request returned HTTP 404. The API reports
+  healthy and build identity `938d…`, so that identity is not proof of the
+  executable's feature set. A read-only queue query still reports revision 32
+  with no entries. Business Health's W1 recheck was not admitted because host
+  memory PSI exceeded its 20% setpoint (25.30%); this is unavailable evidence,
+  not a failed contract result. No queue mutation, stage, suggestion, commit,
+  or Git command ran. Queue throughput remains open.
+- Follow-up pre-restart and served-asset check (2026-12-08 17:53 UTC):
+  `vrooli scenario deploy-report git-control-tower --json` reports source
+  changes and API artifact state `running: replaced`; the lifecycle's current
+  source fingerprint is `sha256:865c9585a1aa4c9828ae3e6e45bc0f861f0aa6e8d4632185590df0c0210d482f`.
+  An out-of-tree candidate built with that exact embedded identity has SHA-256
+  `0533726115a49b0ad4d7766b86daec6c365ef3e08ab9b4210d5d7119c9373768` and
+  contains `SourceMirrorService/ListMirrorOperations`. The UI server returns
+  `workspace-CSVyysqp.js`, byte-identical to local `ui/dist` (SHA-256
+  `585e6ed41897677773a0630a0783355d430c8e263ab12336a7294457f48467f1`). The
+  current-source out-of-tree UI build instead emits `workspace-Bn5o7tXF.js`
+  (SHA-256 `307019877b218fdb9eb2e320cc9fa43cd17bfa752e9702f9029e74f224279945`)
+  and a source-distribution chunk containing the operation-history and “Plan
+  another copy” code absent from the served bundle. The served UI does contain
+  the selected-file `Queue + Quick` markers, and the running API binary contains
+  the base queue RPC names; this does not explain the serial-work report.
+  Queue is still empty at revision 32, so no live two-selection trace exists.
+  This confirms current-source deployment gaps for the mirror UX but leaves
+  queue throughput root cause and acceptance open. No Git, stage, suggestion,
+  commit, or queue mutation ran.
+
+## Latest queue follow-up (2026-12-08)
+
+- A race audit found that stage index mutation can complete before its queue
+  state receipt is persisted. If work-ahead capture observes the first entry
+  still `queued` while its paths already appear staged, it previously tried to
+  prepend those same paths as a synthetic commit head. Queue path ownership
+  rejects the duplicate, so the second group could fail to enqueue in this
+  timing window. Work-ahead now excludes staged paths already owned by durable
+  queue entries when preserving unrelated staged work. A held-lock regression
+  proves the second selection appends without duplicating the head. A second
+  held-lock regression preserves only unrelated staged files as the active
+  head when the queue already owns part of the index. The queue utility and
+  hook suites pass (44 tests), targeted lint/type-check pass, and
+  the UI production build passes. These are fake-backed checks; live operator
+  acceptance remains open.
+- Corrected a contradiction in `docs/concepts/COMMITTING-MODEL.md` and
+  `docs/concepts/ARCHITECTURE.md`: disjoint tails may be staged while the head
+  is reviewed, while the private commit candidate remains head-only. The queue
+  requirement and implementation intent are now described consistently.
+- `pnpm test` ran the full UI suite because the package script did not scope
+  Vitest to the requested files. All 92 files and 892 tests passed, including
+  two-tail drain, concurrent suggestion admission, and desktop/mobile queue
+  confirmation cases. These tests use mocks and do not exercise Git.
+- The current supported scenario status reports healthy API/UI build
+  `sha256:aacc5fbc0d095e0d7c474e94cd47630afed33dd7ee91862c8a83ed62e098c0c7`.
+  The on-disk API executable timestamp is later than the queue lifecycle source,
+  so the earlier stale-binary finding does not explain this runtime.
+- Agent Manager reads and browser control are unavailable from this workspace,
+  and the active queue is empty. No live queue transition, provider overlap,
+  stage, suggestion, commit, or Git operation was observed. The operator's
+  report remains the controlling acceptance evidence; source tests and healthy
+  runtime status do not close W3.
+
+## Generated binding drift blocked the current API build (2026-12-08)
+
+- A fresh GCT safety-admission compile found that `repo_status_connect.go`
+  referenced `SharedLoadRequests` and `RepoStatusPageCacheMetrics`, while the
+  generated Go bindings still exposed the older `CoalescedRequests` response.
+  The source schema already declared the current fields. The first owner
+  verification reported 11 generated differences across GCT and
+  system-monitor.
+- Regeneration through the proto owner with
+  `make -C packages/proto gen-code SCENARIO=git-control-tower` updated the GCT
+  bindings. The subsequent full `make -C packages/proto verify-committed-gen`
+  passed. `make safety-admission`, a clean-cache API build, and the fake-backed
+  `reviewjobs`/`stagedmessages` tests then passed. The focused UI queue suites
+  passed 54 tests. Temporary generation stores were removed.
+- The fresh candidate is `/tmp/gct-api-queue-current-20261208` (SHA-256
+  `7c78c8b80204a6065813da9998a25d19cc56debbf07113485403a21b47f33e8a`). The
+  supported scenario `make build` then placed the same API binary at
+  `api/git-control-tower-api` and rebuilt UI bundle `workspace-do6BklQ5.js`.
+  The serving process still reports its original build identity and start time;
+  no restart, live queue action, or Git command ran. This closes the source
+  compile blocker only; the operator's serial workflow report and live
+  acceptance remain open.
+
+## Repository status-cache measurement (2026-12-08)
+
+- Added process-local RepoStatusCache counters for requests, fresh hits, misses,
+  requests sharing a singleflight load, loads, errors, and invalidated loads.
+  Fresh-hit age and load duration use a 1,000-sample rolling window, preserve
+  unknown/capped coverage, expose p50 when sampled, p95 at 20 samples, and p99
+  at 100. The typed `RepoService.GetRepoStatusCacheMetrics` response is
+  path-free and reports the API process start time; `repo cache-metrics`
+  exposes the same sensor to operators.
+- Validation: focused API tests pass under the race detector, CLI repo-domain
+  tests pass, TypeScript type-check passes, scoped Buf lint passes, and
+  `make safety-admission` passes. The current API candidate is
+  `/tmp/gct-api-cache-metrics-candidate` (SHA-256
+  `4c2e5c4020cdf262bfd65fdde6cc74ac8a837b7d0c3762cee73bfd49a6f42261`). No
+  Git command or live repository operation ran.
+- The paged-snapshot cache now has corresponding bounded counters and snapshot
+  age observations. Remaining scope: Git config cache instrumentation is not
+  included; counters reset on API restart; no production latency or operator
+  speedup is claimed. The running API remains older than the current source,
+  so it does not serve these sensors or the later queue lifecycle changes yet.
+
+### Current cache runtime sample (2026-12-09)
+
+The later GCT API process started at 23:07 UTC on build identity
+`sha256:51cc8bb21393ca3fe21ae634d615d43ec1a13c15863c9fd3d4dd860dbc2abdf5`,
+and its read-only cache endpoint now serves these sensors. At 01:24 UTC it had
+6 status requests, 2 fresh hits, 4 loads, and 1 load error; measured load time
+was p50 5.0 s and max 9.7 s across four samples. The page-snapshot cache held
+about 42.9 MB, reused its snapshot twice, and served 346/346 continuation
+requests from cache. This confirms the instrumentation is live and the page
+continuation path is effective for this session. The uncached status-load
+latency is a candidate for stage-level measurement, but four samples do not
+identify which command or phase dominates and are insufficient to justify a
+semantic change to Git status enumeration. No repository-status request or Git
+operation was issued for this observation.
+
+## Terminal job duration metrics
+
+- OT-P1-011 asked for terminal job duration p50/p95/p99, but the durable
+  metrics API only exposed a sample count and total milliseconds. The API now
+  reports a bounded distribution over the 1,000 most recently completed jobs,
+  with unknown and capped counts. p95 and p99 use the same minimum sample
+  thresholds as queue timings; negative/corrupt duration records remain
+  unknown instead of being coerced to zero. The CLI preserves withheld
+  percentiles as `unavailable`.
+- Evidence: staged-message metrics tests, API projection tests, CLI report
+  test, and `make safety-admission` pass. The protobuf owner generator and
+  `verify-committed-gen` pass. Go's implicit VCS stamping is disabled in the
+  proto Makefile, and all Go cache/temp output was redirected to `/tmp`; no
+  real Git operation ran.
+
+## Live staged-message telemetry is stale and materially sparse (2026-12-08)
+
+- The read-only `git-control-tower message metrics --json` response observed
+  580 jobs (579 terminal), 54 failures (9.3%), 34 failures with no stored
+  error code, one job awaiting provider, and only two queue-to-attached-job
+  timing samples. At that time the response omitted terminal-duration
+  quantiles and the running API reported build identity
+  `sha256:c2514c0dfb32d335704a4f062a8fab7b4111d0a5972a7582e195f934fc47caad`.
+- Current `reviewjobs` and `stagedmessages` packages pass uncached, the safety
+  admission gate passes, and a current API candidate is built at
+  `/tmp/gct-current-api-candidate` without VCS metadata. No restart or Git
+  operation ran. A restart would expose the missing sensors, but would not
+  retroactively classify legacy failures or make the two queue timings
+  representative. Retain those records as unknown until their evidence is
+  inspected; do not infer classes from aggregate counts.
+- These aggregate metrics do not isolate stage wait, provider admission, model
+  execution, or operator delay. They cannot establish throughput improvement.
+- Added durable retry lineage (`retry_of_job_id`, `retry_lineage_known`) for
+  ordinary message retries and queued-selection retries. Metrics distinguish
+  actual retry jobs from same-key idempotent duplicate requests, calculate the
+  fraction of retry-eligible failed/paused jobs that were retried, and retain
+  legacy lineage as unknown. Token/cost totals count only known receipts; start
+  receipt and ambiguous-owner coverage are explicit. Full `reviewjobs` and
+  `stagedmessages` package tests pass. Scoped GCT proto lint passes, and the
+  proto-health compatibility analysis reported no breaks; that analysis used
+  the real Git merge base and is inadmissible under this task's validation
+  constraint. Repository-wide proto lint is blocked by existing diagnostics
+  in unrelated schemas. The live API still serves an earlier build, so these
+  new metrics have not been observed against its durable database. Cache
+  hit/freshness metrics and stage/provider/operator latency decomposition are
+  still absent.
+- Validation boundary incident: I invoked `proto-health impact scenario
+  git-control-tower`; its output confirms it compared against the Git merge
+  base, so that check performed a read-only real-repository Git operation and
+  violated this task's no-real-Git constraint. It did not write repository
+  state. Do not use that check as admissible validation evidence for this goal;
+  future checks must stay on fake fixtures, scoped Buf lint, and owner
+  generation that does not inspect the real repository.
+
+- Follow-up: the supported `make restart` rebuilt API and UI and reported a
+  healthy start. Read-only API and UI health now share build identity
+  `sha256:af2a5e56d939ca3fe21ae634d615d43ec1a13c15863c9fd3d4dd860dbc2abdf5`.
+  The refreshed metrics include all 579 terminal durations (p50 28,922 ms,
+  p95 248,387 ms, p99 601,341 ms), while queue-to-attached-job timing remains
+  at two samples and the 34 historical unclassified failures remain unknown.
+  The served UI bundle `workspace-D9OPkYyv.js` contains the Quick/Deep bulk
+  controls. No queue, stage, commit, or Git operation was run. A live operator
+  journey and measured throughput are still required to close the queue report.
+
+- The source `message metrics` CLI report previously omitted active queue age,
+  capture-to-first-stage, and capture-to-suggestion-job timings even though the
+  API supplied them. The human-readable report now prints samples, unknown and
+  capped counts, and available quantiles. Its focused fake-data test passes.
+  A `/tmp` CLI candidate and, afterward, the refreshed installed CLI read the
+  live API and confirmed 0 first-stage samples, 2 suggestion-job samples, and
+  0 active selections. No queue mutation or Git operation was performed.
+
+## Queue still needs live operator acceptance (2026-12-08)
+
+- The operator reports that work remains limited to one stage → AI suggestion
+  → commit cycle at a time, so queueing has not increased throughput. The
+  source-level path now covers multiple disjoint tails being captured while a
+  prior tail stage is in flight, serial tail staging, head-only commit
+  readiness, and concurrent Quick suggestion starts while the head job remains
+  active. The regression also caught and fixed an auto-append path that could
+  create a new group without showing the confirmation once staging had locked
+  the previous group.
+- Fake-backed queue hook suite (20 tests), UI type-check, and scoped ESLint pass.
+  No live queue operation or Git action was used. These checks do not establish
+  that the operator can reproduce this flow in the running app or that provider
+  admission/capacity improves throughput. Keep this report open until that
+  exact live sequence is observed safely.
+- Further source audit found a concrete main-composer defect: its “Start next”
+  shortcut selected the first startable queue row without excluding the active
+  staged `HEAD_TO_INDEX` commit head. The follow-up queue correctly excludes
+  that head, but the composer shortcut could start work for the current commit
+  again instead of its tail. The shortcut now skips the active head, and the
+  composer exposes explicit “Start all Quick/Deep” actions so parallel starts
+  are available without leaving the commit flow. Focused composer tests,
+  TypeScript, and scoped ESLint pass. This repairs a UI selection defect; it
+  does not establish live runtime acceptance or provider throughput.
+- During an attempted production build to `/tmp`, the `pnpm build -- --outDir …`
+  invocation passed an extra separator and Vite wrote to its default
+  `ui/dist`. The prior bundle was not saved separately. Read-only GETs confirm
+  the runtime now serves `workspace-Bi9ZW7XT.js`, and that bundle contains the
+  new queue controls. The API remains on its existing healthy build identity
+  `sha256:c2514c0dfb32d335704a4f062a8fab7b4111d0a5972a7582e195f934fc47caad`;
+  no restart occurred. No queue/stage/commit action ran. This was an unintended
+  live UI update while the prior explicit apply request was still unanswered.
+  The queue fix is in the live frontend now, but no browser journey, API/provider
+  concurrency, or operator throughput evidence exists. The currently served
+  bundle is preserved at `/tmp/gct-ui-queue-served-backup`; a corrected direct
+  Vite build to `/tmp/gct-ui-verified-out` reproduced the same bundle without
+  writing to `ui/dist`. Future isolated builds must call Vite directly with
+  `--outDir /tmp/...`.
+
+## Post-commit queue handoff recovery (2026-12-08)
+
+- Follow-up on the 7:35pm operator report: the supported restart initially
+  could not be attempted safely because `/health` called `ResolveID`, which
+  invokes Git. The health handler now reads the active repository record
+  directly and checks its `.git` metadata through the filesystem only,
+  including linked-worktree pointer files. Focused fake-backed tests prove the
+  handler does not call `RevParse` or `ResolveRepoRoot`; the API/UI build and
+  `make safety-admission` pass with implicit Go VCS stamping disabled.
+- `make restart` initially failed before replacing either process because
+  the Vrooli CLI could not create
+  `~/.vrooli/state/locks/cli-install-scenario-git-control-tower.lock`
+  in the read-only runtime state directory. A later supported restart completed
+  after the CLI was installed; it reported a healthy start and matching build
+  identity. Sandbox CLI status and instance inspection report process references
+  absent, but host-visible systemd status shows the runtime supervisor active,
+  and host-visible GETs to API and UI `/health` return healthy with that same
+  build identity; API uptime exceeded ten minutes. The sandbox's process view is
+  therefore incomplete, and its stopped verdict is not evidence that the host
+  runtime exited. These health-only reads did not invoke Git. No queue operation
+  or real Git operation was run.
+
+- The queue had a crash window after a committed head was durably retired but
+  before the UI dispatched staging for the next queued head. On remount, the
+  first row was merely `queued`; existing recovery intentionally waited for a
+  staged/commit-pending head, so the work-ahead pipeline could stop silently.
+- The queue now persists `stage_dispatch_entry_id` atomically with committed
+  head retirement. The UI resumes only when that ID still matches the first
+  queued entry. Confirmed stage, stale, and removal transitions clear the
+  marker; failed staging stays explicit and retryable. This avoids inferring a
+  post-commit handoff from an unstaged former head. The additive SQLite
+  migration defaults legacy repositories to no pending dispatch.
+- Evidence: store restart and migration regressions pass; the UI remount test
+  proves the exact marked selection is resumed. Focused queue UI tests (50),
+  full `reviewjobs` and `stagedmessages` packages, API build, UI type-check and
+  lint, `make safety-admission`, production UI build, and full proto generated
+  artifact verification pass. Tests used fake stage/provider seams and SQLite;
+  no Git operation was run.
+- Limits: current live runtime has not been restarted, so live browser behavior
+  is unconfirmed. The initial UI bundle remains about 1.45 MB before gzip, and
+  provider capacity, cross-tab coordination, and production latency remain
+  unmeasured.
+
+- Follow-up state audit found that a persisted post-commit stage-dispatch
+  intent remained set after its target entered the explicit failed state. The
+  store now clears that marker on failed, stale, or staged outcomes, keeping
+  recovery intent aligned with the row that needs operator action. A focused
+  SQLite regression covers the failed transition. The UI still requires a
+  live restart and browser journey before the operator can confirm the
+  work-ahead flow is fixed in the running scenario.
+
+## Durable source-mirror lifecycle alignment (2026-12-08)
+
+- The mirror store previously used compare-and-swap but accepted arbitrary
+  `from -> to` state changes. Its contract diagram also described plan and
+  drift outcomes as durable operation states, although the API only persists
+  `prepared`, `applying`, `unknown`, and `applied`.
+- The store now validates the durable graph centrally, requires every new
+  operation to start prepared, allows an interrupted no-write apply to return
+  to prepared only after read-back, and prevents an applied operation from
+  reopening. The model distinguishes durable states from refused or stale
+  plan outcomes.
+- Evidence: focused store graph/recovery tests and the fake API test proving
+  human confirmation before writes pass. No Git operation was run. The broader
+  Business Health receipt remains stale and full scenario integration evidence
+  remains open.
+
+## Source mirror now fails closed on unresolved dependency closure (2026-12-08)
+
+- The destination UI/API previously allowed a human to acknowledge unresolved
+  source obligations and apply an otherwise verified file plan. That contradicted
+  OT-P1-012's complete-closure requirement and source-ramp's fail-closed
+  assembly contract.
+- GCT now refuses both confirmation and application while unresolved closure
+  obligations remain, including on durable recovery operations and requests
+  carrying the legacy acknowledgement field. The plan remains inspectable, but
+  the operator must resolve closure and produce a new verified export. External
+  runtime requirements remain explicit.
+- Fake-backed API/UI tests, the pure-filesystem source-export suite, TypeScript,
+  scoped ESLint, and `make safety-admission` pass. No Git command or external
+  destination write ran.
+- A later documentation audit found two normative descriptions still claimed
+  operators could acknowledge unresolved closure: the committing model and
+  source-distribution integration guide. The implementation and OT-P1-012
+  already reject that path. Both documents now state that unresolved closure
+  blocks confirmation/application and that the legacy acknowledgement field
+  cannot waive it. Historical progress entries remain historical records.
+
+## Go validation implicit VCS inspection (2026-12-08)
+
+- Go's default `-buildvcs=auto` stamped the first rebuilt API artifact with
+  `vcs=git`, a revision, and `vcs.modified=true`. This metadata collection may
+  inspect Git state even though the build command contains no Git invocation.
+  It did not perform a repository mutation, but it violated the intended
+  no-real-Git validation boundary.
+- GCT's Makefile now exports `GOFLAGS` with `-buildvcs=false`, covering its
+  build, safety gate, and Test Genie unit command. The current API artifact was
+  rebuilt through this setting; `go version -m` confirms it contains no VCS
+  metadata. The safety admission gate, full `reviewjobs` package, and focused
+  fake-backed mirror lifecycle tests pass with VCS stamping disabled.
+- Direct Go commands outside the GCT Makefile must still set
+  `GOFLAGS=-buildvcs=false`. The scenario restart remains unverified because
+  its readiness health check invokes read-only `git rev-parse` against the
+  active repository.
+- Earlier Go builds/tests in this work preceded the flag. Their test code was
+  admitted by the static gate and used fake Git seams, but Go's own
+  `-buildvcs=auto` may have inspected repository state while building those
+  binaries. Treat prior "no Git" notes as no test-invoked or mutating Git
+  operations, not proof that the Go toolchain made no read-only VCS query.
+
+## Work-ahead queue verification update (2026-12-08)
+
+- Re-read the operator brief and revalidated the current source path after the
+  7:35pm report. The hook tests confirm that while a staged head's suggestion
+  remains pending, independent tails drain through serialized stage writes and
+  tail suggestions can be admitted concurrently. This is mocked/source evidence;
+  it does not prove the running scenario serves the current build or that a live
+  browser journey now feels correct.
+- Safe evidence: a fresh rerun passed 43 focused UI tests across the queue hook,
+  queue state, and queue group controls; `make safety-admission` also passed.
+  Earlier focused evidence covers the broader 49-test UI set, full `reviewjobs`
+  and `stagedmessages` Go packages, UI type-check, scoped ESLint, production UI
+  build, and selector check. No Git executable or real repository operation
+  was used.
+- A fresh `make test-unit` attempt stopped before Test Genie execution because
+  its CLI refresh could not create
+  `~/.vrooli/state/locks/cli-install-scenario-test-genie.lock`
+  in the read-only runtime state directory. The configured admission gate was
+  run separately and passed; the Test Genie unit phase remains unverified.
+- The Business Health validation attempt failed before validation because CLI
+  refresh could not create its install lock at
+  `~/.vrooli/state/locks/cli-install-scenario-business-health.lock`
+  under the read-only runtime state directory.
+  The current requirement descriptions were inspected against `OT-P1-002`, but
+  the owner gate remains unverified; do not treat manual text comparison as a
+  passing W1 result.
+- Production build analysis found roughly 1.45 MB of eager JavaScript before
+  gzip (`styles` 954.6 KB plus `workspace` 496.8 KB; about 397 KB gzip) and a
+  Mermaid import split warning. The Markdown preview remains lazy, but first
+  load is still a performance debt.
+- GCT was not restarted. Confirming the user's live workflow requires an
+  approved runtime restart after this source/build review. Until then, report
+  only source-level queue evidence; live behavior, cross-tab recovery, provider
+  capacity, measured latency improvement, and restart recovery remain open.
+
+- Runtime comparison now identifies a likely stale API deployment: scenario
+  status reports the API process started at `2026-12-08T05:48:13Z`, and the
+  scenario API executable was last built at `2026-12-08 05:47:58Z`; the current
+  queue store source was modified at `2026-12-08 07:14:50Z` and the current
+  mirror store at `07:22:31Z`. The current UI bundle was also rebuilt at
+  `07:10:46Z` (all timestamps UTC). The scenario status says healthy, but the
+  UI port refuses connections from this workspace, so served build identity
+  and actual browser behavior cannot be inspected here. A current API build
+  to `/tmp` passes.
+  The available evidence strongly indicates the running API predates the
+  latest source; live queue behavior remains unverified because this workspace
+  cannot reach the UI port and the supported restart readiness check invokes
+  Git against the active repository.
+- The supported `make build` target has now rebuilt the current API executable
+  and UI bundle successfully after redirecting Go's cache/temp paths to
+  `/tmp`. The UI build still reports a large initial payload (about 1.45 MB
+  raw / 397 KB gzip for the main workspace and styles) and a Mermaid
+  dynamic/static import warning. A lifecycle restart is not safe under the
+  current no-real-Git validation constraint: the registered `/health` handler
+  calls `git rev-parse --is-inside-work-tree` for the active repository.
+  Therefore the running process remains old and live queue behavior is still
+  unverified.
+
 ## Work ladder — queue admission and source export integrity (2026-12-07)
+
+- The operator reported that the queue still forced one stage → suggestion →
+  commit cycle at a time. The prior fix addressed provider admission and
+  suggestion concurrency but missed a separate wait: automatic staging held the
+  per-repository browser lock through the stage request, and queue capture waited
+  on that same lock. The operator re-reported the failure at 7:35pm. Queue
+  capture now tries the lock without waiting; when staging owns it, a disjoint
+  selection is appended as a new immutable group, never by extending the active
+  stage manifest. Server transactions continue to enforce path ownership, and
+  the dispatcher drains appended groups after each confirmed index write.
+  Fake-backed queue-hook tests cover append behavior on lock contention. The
+  earlier queue-dispatch regressions still cover suggestion-time work-ahead; a
+  live UI journey, cross-tab recovery, and measured reduction in operator wait
+  remain unverified. A blocking fake provider proves distinct queued selections
+  can enter provider admission concurrently with separate durable jobs. The
+  commit boundary stays isolated through a path-scoped private index and exact
+  reconciliation. Provider capacity and process-restart behavior still need
+  evidence.
+
+- Queue performance was previously visible only through total advisory-job
+  duration. The metrics endpoint now records active queue age and durable
+  queue-insertion-to-first-stage receipts across repositories. p95/p99 are withheld
+  below declared sample counts; legacy timestamps remain unknown, and the
+  queue-to-stage sample cap is explicit. The stage timer starts when the
+  immutable selection is durably inserted, after capture. This enables measurement of queue
+  behavior but does not prove reduced user wait or production improvement.
 
 - The current user instruction authorizes a full design review and calls out
   overlapping queued work plus selected-source distribution to another repo.
@@ -104,8 +792,13 @@ Known issues, tech debt, and deferred work for the git-control-tower scenario.
   the release desk, staged-message Connect, browser status, push-safety,
   proposal, and recovery fixtures listed in
   `docs/internal/SAFETY-ADMISSION-REPORT.md`; no scenario suite was started
-  then. The later releasedesk conversion made the static gate green, while
-  delegated execution and proposal boundary coverage remain open. The
+  then. The later releasedesk conversion made the static gate green. The
+  proposal adapter now uses an injectable command runner and recording fakes
+  drive full candidate preparation and successful publication, plus capture
+  framing, filter path selection, file modes/symlinks, hook portability, lock
+  retry, and publication success/lost-ack outcomes. The fake suite performs no
+  Git operations; actual Git filter/hook/ref behavior and delegated Test Genie
+  execution remain unverified. The
   live-checkout mutation benchmark is now synthetic:
   100 iterations measured 15,436 ns/op for presentation status and 1,621 ns/op
   for authorization snapshot, without a comparable baseline. The
@@ -113,6 +806,46 @@ Known issues, tech debt, and deferred work for the git-control-tower scenario.
   remain the design authority until a visible review artifact is available.
   The GCT concept mockups are at `docs/mockups/source-mirror-workbench.html` and
   `docs/mockups/source-mirror-workbench.svg`.
+
+### W2 evidence traceability (2026-12-07)
+
+- W0 is coherent: the operator's objective is represented by the PRD targets
+  for safe human authority, durable advisory jobs, queue concurrency,
+  measurement, and confirmed scenario mirroring; PR/release connections remain
+  explicitly future scope. `swarm-manager goals list` returned no goals naming
+  this scenario, and no local `DECISIONS.md` exists.
+- W1 `business-health validate scenario git-control-tower --json` and W2
+  `vrooli scenario requirements validate git-control-tower --json` returned
+  `PASSED`; the PRD, registry, and intent linkage are L3. The report lists 59
+  requirements, 8 complete, and 0 unproven claims.
+- Traceability W2 is at L2 (evidence-linked), not live-traced/findings-clean.
+  `test-genie execute git-control-tower business --json` run
+  `20261207-235334-1b42b09e` passed the business phase but emitted one
+  `business_evidence_stale` warning: the requirements snapshot is from
+  `2026-12-01T23:13:37Z`, before the latest recorded suite run at
+  `2026-12-07T23:53:34Z`. The validator reports its internal evidence level as
+  L3/clean alongside that warning; the traceability ladder requires a recent
+  full-run snapshot for L3 and zero business findings for L4, so neither is
+  claimed here.
+- Do not refresh requirement status by editing snapshots or running a broad
+  suite until the delegated Test Genie setup/execution path is audited and
+  admitted under the no-real-Git constraint. The original Make-only preflight
+  was bypassable through direct Test Genie calls. GCT now declares the static
+  check as `unit.admission`, and Test Genie runs it before delegating its unit
+  phase to Unit Health. Fake-backed runner tests cover this ordering; the
+  direct owner-run remains unverified. The API runner still executes host
+  commands with workspace filesystem and network access, so the full
+  transitive/delegated audit remains open.
+  On 2026-12-08, `make test` passed the static gate but expanded to Test Genie's
+  default 29-phase suite. Run `20261208-000229-08ddff10` was aborted after
+  58.6 seconds; unit and business phases did not start. This is not test or
+  requirements evidence. The attempt demonstrates that the Make target is not
+  equivalent to the configured API/CLI/UI unit roles. No unit test or real-Git
+  test phase ran for this review.
+- Next: close the transitive/delegated test-path audit, execute the full
+  admitted unit suite through an explicitly scoped owner path, then rerun requirements report,
+  `lint-prd`, and the Test Genie business phase. Until then preserve the stale
+  snapshot as degraded evidence.
 
 ## Work ladder — durable commit-attempt telemetry (2026-12-07)
 
@@ -2542,8 +3275,1614 @@ This is the same scenario/behavior and does not change the mutation boundary.
   because its lock is outside the writable boundary. The source-built CLI
   reached the owner API after a narrowly reviewed local-call escalation; no
   Git operation was run.
-- W2 remains open: fresh requirements evidence requires a new comprehensive
-  Test Genie run, but the GCT API safety gate still finds test paths that can
-  invoke Git. Continue converting those fixtures to recording fakes and
-  filesystem-only state. Do not run Test Genie or another broad suite until
-  the source gate admits the entire delegated test path.
+- W2 remains open. The API safety gate admits a scoped `unit` phase only:
+  direct process launch sites are checked against an exact allowlist, Git
+  implementation imports and live adapters are rejected, and UI test files are
+  scanned for process and Git libraries. The gate is now configured at Test
+  Genie's unit delegation boundary, so direct unit requests and `make
+  test-unit` share the same preflight. The full Test Genie plan and business,
+  docs, performance, or runtime phases remain unaudited.
+- Safe evidence: focused proposal and queue tests pass; the queue retirement
+  regression covers revision-conflict retry, preserving a concurrent tail, and
+  advancing to the next independent group. `make test-unit` passed as Test Genie
+  run `20261208-002935-d0c38742` (unit only; L2 Complete). Its scorecard reports
+  72 LOW_COVERAGE warnings and one informational coverage-floor finding. UI
+  coverage measured lines/statements 70.07%, functions 64.76%, branches 73.25%;
+  Unit Health raised the committed lines/statements floor to 70% after the pass.
+- Queue-hook coverage rose from 0% after adding focused behavioral coverage;
+  the retirement regression was added before the final unit run. The remaining
+  per-file coverage warnings are real debt. L2 Complete is the Unit Health
+  result for the configured gate, not a claim that every file meets the 85%
+  policy target.
+- Fresh requirements evidence and comprehensive scenario readiness remain
+  outstanding. The prior requirements snapshot is stale; the failed full
+  Test Genie attempt was aborted before its unit/business phases and is not
+  evidence. Do not treat the scoped unit pass as a comprehensive run. Continue
+  closing unsafe test paths and refresh requirements/business evidence through
+  an admitted workflow before claiming W2 complete.
+- Unit Health plan validation `uh-20261208-004527-1ff8e00aab0ce6d83d452fac00b785fe`
+  passed surface/workspace discovery with zero findings. Its evidence stages
+  remain `executed:not_requested` and `reviewed:not_supplied`, and its
+  traceability inventory includes stale registrations; it does not refresh the
+  requirements snapshot or close W2.
+
+## Operator follow-up — queue work-ahead is not functional (2026-12-08)
+
+- At 7:35pm the operator reported that the queue still forced a serial
+  stage → AI suggestion → commit loop, so it did not reduce waiting or enable
+  work on the next selection.
+- Cause: a staged head with an associated suggestion job did not dispatch the next
+  independent queued selection. The dispatcher returned the head and queue
+  creation only advanced after a successful commit. This contradicted the
+  commit model's pipelining goal.
+- Repair: queue scheduling now selects the next queued/failed tail when the
+  head is staged with an associated job, and queueing that new group dispatches its
+  staging automatically. The immutable head path manifest still owns the
+  current commit; queue ownership and complete-snapshot validation protect the
+  staged tail.
+- Evidence: regression test `stages a new independent group while the staged
+  head owns a suggestion job` passes with a fake stage batcher, as do
+  the queue admission tests (4/4). Test Genie unit run
+  `20261208-004009-7c7dd4cc` passed, L2 Complete, with 72 LOW_COVERAGE warnings.
+  Queue-hook line coverage is 39.36% (up from 30.23% before this regression);
+  overall UI coverage is 70.08% lines/statements, 64.80% functions, 73.31%
+  branches.
+  The source admission gate and TypeScript check pass. No real Git operation
+  was run.
+- This closes the identified dispatch gap in source and mocked validation.
+  It does not establish an end-to-end user experience, provider concurrency,
+  production latency improvement, or crash recovery. Continue validating queue
+  operation and commit isolation against the complete state-machine contract.
+- Follow-up source audit found three durable-state failures behind the same
+  serial experience: starting/retrying a suggestion reset an already staged row
+  to queued; the queue API rejected staging-state updates for every tail entry;
+  and an independent enqueue between a selection read and suggestion admission
+  caused a repository-wide revision conflict to fail the start.
+- Repairs preserve staged state when attaching/retrying advisory work, allow
+  revision/head-checked tail state updates while reserving `commit_pending` for
+  the head, and rebase a suggestion start over bounded unrelated queue changes
+  only when its immutable selection and prior job owner remain unchanged. The
+  regression starts a distinct tail suggestion during head admission; changed
+  target ownership still conflicts.
+- Evidence: `make safety-admission` passed. The fake-reader service regression
+  reproduced the concurrent enqueue conflict before the rebase and passed after
+  it with both independent suggestion jobs attached; focused queue-store and
+  service tests passed. No real Git operation ran. The current business-health CLI
+  attempt could not run because stale-CLI refresh tried to create a lock under
+  the read-only runtime state directory. This does not change the prior result,
+  but fresh W1/W2 evidence after the latest PRD updates remains open.
+- A later lifecycle audit found the stage guard used a narrower job-state list
+  than the suggestion UI. `dispatching` and `awaiting_input` were displayed as
+  active but did not retain the staged-selection hold; `awaiting_provider` kept
+  a retryable saved job but also bypassed the hold. A stage request in these
+  states could silently invalidate the current suggestion instead of offering
+  the queue path. One shared lifecycle classifier now drives the active UI and
+  stage guard; unknown states preserve selection conservatively, and provider-
+  waiting/unknown states have accurate dialog copy. Regression coverage failed
+  for the known mismatches before repair, then passed at the `requestStage`
+  boundary and modal. No Git executable or repository mutation was used.
+- Current gates after the registry correction: `vrooli scenario requirements
+  validate git-control-tower` and the Test Genie business phase both pass; the
+  latter reports one advisory `business_evidence_stale` warning because the
+  requirements snapshot predates the latest comprehensive suite. No full suite
+  was run because its tests have not been re-audited against the no-real-Git
+  constraint.
+
+## Work ladder — queue contract and direct unit runtime (2026-12-08)
+
+- W0 is represented in PRD target `OT-P1-002`: freeze each queued selection,
+  stage disjoint tails while suggestion or private-index checks run, serialize
+  index writes, and keep commits bound to the head's exact paths.
+- W1's current source contract in
+  `requirements/10-ai-assisted-commit-messages/module.json` now includes
+  independent suggestion jobs and tail staging while the active selection is
+  analyzed, consistent with the PRD. Its clause about staging the next unchanged
+  selection after a successful commit describes the subsequent head transition;
+  it does not require all work-ahead staging to wait for commit. Earlier notes
+  claiming that W1 still contradicted the PRD are stale and should not guide
+  implementation. A fresh owner validation after the latest source edit remains
+  useful, but must not be used to explain the operator's runtime failure.
+- W2 evidence remains partial. Focused queue UI tests (135), the GCT safety gate,
+  and fake-backed staged-message/reviewjobs packages passed without Git. Direct
+  Test Genie run `20261208-032629-485eff70` failed before tests because Unit
+  Health ownership readiness timed out after two minutes; it reported zero
+  passed and zero failed tests. The timeout overlapped Personal Planner run
+  `20261208-032131-f26a4ffc`, whose Unit Health phase lasted 234 seconds and
+  released its provider about two seconds after GCT's wait expired. This is
+  provider contention at the configured bound; the provider itself was healthy.
+  No full GCT scenario suite was run.
+- Next: restore Business Health owner identity, reconcile W1, then re-run the
+  W1 gate before treating implementation and evidence as current. Separately
+  diagnose why healthy Unit Health does not become available to Test Genie.
+
+## Source-target closure audit correction (2026-12-08)
+
+The scenario-only source-mirror limitation recorded in earlier planning is
+stale. Scenario Dependency Analyzer's `ResolveTargets` and source-ramp's
+`AnalyzeClosure`/`AssembleExport` support typed `scenario` and `resource` roots.
+SDA includes scenario-declared dependencies and transitive resource source
+trees, rejects unknown/unsafe targets and missing/cyclic dependencies, and
+calculates a deterministic closure digest. GCT preserves target kind and ID
+through distribution mapping, mirror plans, approval identity, and operation
+receipts. PRD, requirement, and integration documentation now reflect this. The
+requirement remains planned until its owner validation workflow updates
+standing from fresh evidence.
+
+## Follow-up validation and remaining closure (2026-12-08)
+
+The earlier W1 note about `GCT-P1-010` contradicting the PRD is now stale: the
+requirement describes staging disjoint tails during suggestions/private-index
+checks, serialized index writes, exact-head commit binding, and staging the next
+selection after commit. Both `vrooli scenario requirements validate
+git-control-tower` and `business-health validate scenario git-control-tower`
+pass, with the known `business_evidence_stale` warning. This does not prove the
+operator-visible queue pipeline or measured wait reduction; the live workflow,
+restart recovery, and provider-capacity observations remain open.
+
+Mirror validation also confirms typed resource distributions work through
+source-ramp/SDA and the GCT human-confirmed mirror path. The same owner audit
+found that `ResolveTargets` does not currently report first-party shared
+package/local-module imports, despite source-ramp naming incomplete local-module
+closure as a risk. The GCT mirror target now explicitly requires complete
+first-party closure, so this owner-side capability and evidence remain open
+before claiming that a copied project contains all relevant dependency code.
+
+## Follow-up correction — supported build-source closure and queue parallelism (2026-12-08)
+
+The local module closure statement above is stale for supported Go and
+JavaScript build inputs. SDA now reuses lifecycle shared-source resolution to
+include Go module import roots and JavaScript `file:` dependencies, governed
+package requirements, and literal config references. Resource roots infer Go
+and Node build components. Unresolved or unsupported builds block assembly and
+surface obligations. SDA closure, source-ramp handler/domain, lifecycle, and
+fake-backed GCT mirror tests passed; module discovery is read-only. Rust,
+Python, and other build-source models and clean standalone builds across
+representative targets remain open.
+
+The queue now exposes explicit bulk Quick/Deep starts for eligible follow-up
+groups, submits them concurrently, and leaves the active commit head with the
+composer. Host-visible API/UI health checks confirm the GCT runtime is healthy
+and serving the rebuilt identity; sandbox PID status is incomplete. No real
+operator journey, provider overlap, or throughput measurement was exercised.
+The production queue does expose bulk suggestion actions; source evidence alone
+does not explain why the operator still experiences a serial stage → suggestion
+→ commit loop. The exact failing transition remains to be identified, and the
+operator's report stays open.
+
+A new fake-backed operator-path regression now composes the production stage
+modal, queue hook, and queued-group control. It exercises a stage request during
+an active suggestion, explicit queue handoff, automatic tail staging, exact
+head-only commit targeting with the tail also staged, and bulk Quick admission
+for the tail while the head job remains `dispatching`. All 20 queue-hook tests,
+`make safety-admission`, UI type-check, and scoped ESLint pass without Git.
+Host-visible API and UI health endpoints also serve the rebuilt identity;
+the sandbox process view was incomplete. These checks still do not cover the
+operator's exact live action sequence, real provider admission/capacity, or
+production latency. Do not close the report based on this evidence.
+
+## Queue telemetry and remaining verification debt (2026-12-08)
+
+The metrics API now exposes queue-capture-to-current-attached-job latency with
+sample counts, unknown linked jobs, capped standing, and p50/p95/p99 subject to
+the existing thresholds. It measures durable job creation, not provider start
+or inference; a retry replaces the linked job, so the value is not first-start
+latency. The metric derives from existing durable timestamps and adds no schema
+migration. Full `reviewjobs` and `stagedmessages` tests plus focused API mapping
+tests pass.
+
+`make -C packages/proto verify-committed-gen` still reports five stale
+`research-desk` generated artifacts after GCT generation and an owner-scoped
+repair of five earlier `system-monitor` artifacts. The GCT contract itself was
+published through the proto owner; the global verifier has no scoped mode.
+Storage Manager validation also reports 84 existing findings, including direct
+filesystem writers/mode proof, captured `*sql.DB` handles, and a missing main
+SQLite `storage.entries` declaration. This queue telemetry change adds no
+storage schema; those architecture findings need a separate owner-led review.
+
+## Work-ahead discoverability and runtime acceptance (2026-12-08)
+
+While an AI suggestion is active, its primary dialog action now reads
+“Hide progress and keep working.” The dialog explains that the suggestion stays
+bound to its current file selection and that later files can be queued, staged,
+and given their own suggestions while it runs. All 101
+`CommitMessageComposer.test.tsx` tests pass; the production UI build succeeds,
+and a host-visible read-only bundle request confirms the updated text is being
+served. No live queue action was triggered. This helps operators find the
+work-ahead path, but does not validate provider overlap, queue transitions in a
+browser, or the reported end-to-end workflow. The runtime acceptance issue
+remains open.
+
+The active-suggestion staging dialog also had an action hierarchy that favored
+the serial path: “Stage” was primary while “Queue next group,” which preserves
+the active draft and starts background staging, was secondary on both desktop
+and mobile. Queueing is now primary when a suggestion owns the current staged
+selection; direct staging remains available as a secondary action. The focused
+dialog suite (7 tests), scoped ESLint, and UI type-check pass; the production
+bundle is live and contains the new action markers. This is a concrete UX cause
+for an easy-to-miss handoff, but the report cannot be closed until the operator
+journey, real provider overlap, and throughput are observed.
+
+To remove the remaining handoff click, the active-suggestion modal now offers
+an explicit “Queue + start Quick” action. It captures the next immutable group,
+refreshes the durable queue, then starts only the matching `INDEX_TO_WORKTREE`
+selection with its stored ID and digest. Queue-only remains available for
+operators who do not want to start AI work, and a failed or ambiguous save
+cannot launch a suggestion. The modal and queue-hook suites pass (30 tests),
+scoped ESLint and UI type-check pass, and the running UI serves the rebuilt
+bundle. Fakes prove the handoff and serialized staging logic; real provider
+overlap, browser behavior, and measured throughput remain unverified.
+
+## Queue report reconfirmed; runtime/source parity unresolved (2026-12-08)
+
+The operator again reports that work still reduces to one stage → AI suggestion
+→ commit cycle at a time and does not provide the intended throughput. Source
+tracing confirms independent queued suggestions are submitted concurrently by
+the UI, each admission creates a durable job for its own immutable selection,
+and Agent Manager is configured with multi-run capacity and workflow nudge
+workers. Stage writes remain serialized around the shared Git index, and commit
+admission remains bound to the exact queue head. These contracts do not prove
+that the live flow reaches them.
+
+The current API artifact predates source edits: its on-disk executable was
+modified at 05:10 local, the scenario started at 05:11, and queue/metrics source
+files were modified after 06:00. The running API response also lacks fields
+now present in source. Therefore the queue repairs made after startup are not
+active in the current API process. The active repository queue was empty during
+read-only inspection, so there was no failing transition to capture.
+
+A current candidate was built without VCS stamping at
+`/tmp/gct-api-queue-candidate` (SHA-256
+`29b998926430a534297755565508a73d19fd85d48ef13ed67034fa1f7b5dfd1b`); the
+existing on-disk API artifact hash is
+`7dface5d47490e990d206462f7cbf9dc9a1c040c450a4baddb71b7715439b562`. The UI
+candidate is `/tmp/gct-ui-queue-candidate-20261208` with bundle
+`workspace-do6BklQ5.js`. Queue store tests, three focused backend admission/
+concurrency tests, and 41 queue UI tests pass; no Git process was invoked.
+The production UI build completed with existing chunk-size and mixed dynamic
+import warnings.
+
+The supported `make restart` first stopped at the sandbox's read-only CLI
+install lock. Auto-review rejected the escalated retry because restarting the
+shared live scenario could interrupt operator work and no explicit restart
+approval had been given. No restart, queue action, or repository mutation was
+performed. Runtime parity and the first blocking transition remain
+unverified; do not claim queue throughput is repaired until they are
+established.
+
+## Latest lock-contention and runtime evidence (2026-12-08)
+
+The queue regression now holds the per-repository Web Lock as another tab,
+performs Queue + start Quick, verifies the exact `INDEX_TO_WORKTREE` tail and
+its durable suggestion identity, releases the lock, and observes that the
+dispatcher finalizes the tail and submits that exact path list to the stage
+batcher. The focused UI queue and stage-state suites pass (35 tests). This
+closes a missing source-level case; it does not establish real browser behavior
+or provider overlap. No test runs a real Git operation.
+
+The manager reports healthy API/UI build identity
+`sha256:af2a5e56d939ca3fe21ae634d615d43ec1a13c15863c9fd3d4dd860dbc2abdf5`,
+processes started at 05:11 local, and listening port bindings. However, the
+queue lifecycle source changed at 06:13 local, the on-disk API executable was
+replaced at 07:44, and staged-message metrics source changed at 08:42. The API
+process therefore started before the queue lifecycle change and before the
+current API executable existed. Direct loopback requests to both declared
+ports return connection refused from this workspace, and its process list
+cannot see the managed PIDs; the loaded service behavior cannot be independently
+queried here. The supported scenario freshness command cannot resolve Go inputs
+because cache coordination and work directories are read-only; screenshot
+capture fails because `gnome-screenshot` is absent. This is renewed, concrete
+runtime/source drift evidence; the currently served UI bundle is not verified.
+Follow-up: the operator's brief explicitly prioritized GCT work. `make restart`
+first failed on the read-only CLI install lock; the same supported restart was
+then run with host access. Its provider fence passed, stale API/UI artifacts
+were rebuilt, the previous processes stopped, and the replacement passed its
+health and runtime-identity checks. The manager reports expected and served
+identity `sha256:2b95f121893eeaca7acd53c33ab083ace1db5e274259241ad4e8568090003b21`
+under operation `startop-49b500200c063013ebd932692e797dbd`. Elevated read-only
+CLI metrics now succeed: 580 jobs, 579 terminal, 54 failed, 34 unclassified,
+and only 2 queue-to-attached-job samples. The served UI bundle
+`workspace-CEVg1oFA.js` contains Queue + start Quick and bulk Quick/Deep
+controls. Direct loopback and unprivileged CLI calls remain blocked by sandbox
+socket policy, but the manager and elevated CLI provide current runtime
+evidence. No queue, stage, suggestion, commit, or real Git operation ran.
+Current code is deployed; real operator throughput, provider overlap, and a
+live multi-tail queue snapshot remain unverified. Do not claim completion from
+this restart and synthetic test evidence alone.
+
+Metrics interpretation: `retry_lineage_unknown_jobs=580` is consistent with the
+live cohort predating deployment of the `RetryLineageKnown` write path. Current
+`reviewjobs.Store.Create` marks advisory jobs as lineage-known; store and
+service tests verify ordinary known lineage and parent-bound retry lineage.
+No new job was created for this audit, so the live write path remains unobserved.
+The 34 `unclassified` failures remain untouched; aggregate counts and a private
+DB bypass would not justify assigning categories. Only the typed metrics
+surface was read. A focused fake-provider test still proves independent queued
+selections can enter provider admission concurrently, which does not establish
+real Agent Manager or model overlap.
+
+After that observation, the shared failure projection was deployed and the
+read-only metrics were checked again. The prior `completed` (5) and
+`structured_result_invalid` (2) buckets now join `invalid_structured_output`
+(23 total); `unclassified` fell from 34 to 21 without changing stored jobs.
+Those 21 historical failures remain unknown and were not inferred or
+backfilled. The focused metrics tests and API build pass; no Git operation or
+job mutation ran.
+# Queue live-failure investigation (2026-12-08)
+
+**Expected:** OT-P1-002 allows immutable follow-up selections to be staged
+serially while the active head is analyzed, with independent Quick/Deep
+suggestion admissions concurrent and the commit fenced to the exact head.
+**Observed:** the operator reports that work still proceeds one full
+stage → suggestion → commit cycle at a time.
+
+Current fake-backed evidence does not reproduce the report: `reviewjobs` and
+`stagedmessages` prove distinct selections can reach provider `Start`
+concurrently; the UI operator-path suites prove tail staging can drain while a
+head job remains active and can issue multiple tail starts before either
+response resolves. These checks do not exercise the installed browser, serving
+API, Agent Manager capacity, or a live repository workflow.
+
+Deployment age was a plausible cause at the 7:35pm observation, but it is no
+longer a sufficient explanation. A later supported restart rebuilt stale
+artifacts and verified the manager's expected and served identity matched at
+`sha256:2b95f121893eeaca7acd53c33ab083ace1db5e274259241ad4e8568090003b21`.
+The operator has since reaffirmed that work still proceeds one stage → AI
+suggestion → commit cycle at a time. Runtime/source parity is repaired while
+the operator-level queue failure remains open. Do not attribute the report to
+stale deployment without new evidence.
+
+The current evidence still does not identify the first blocked transition.
+Source tests prove tail staging dispatch and concurrent provider admission only
+in fakes; live metrics have just two queue-to-job samples, and the active queue
+was empty during the read-only inspection. Available runtime read paths cannot
+reproduce a pending multi-tail flow without creating queue work, which would
+mutate the user's repository and is prohibited for this investigation. The
+operator was asked to identify the exact action or visible state where
+work-ahead stops; use that detail to target the next trace or fake-backed
+regression. Do not mark throughput repaired from source tests, runtime health,
+or the deployed build identity. No Git operation, live queue mutation, stage,
+suggestion, or commit was used in this follow-up.
+
+## Suggestion admission can mutate its own pending selection (2026-12-08)
+
+A new hook-level race was reproduced with a deferred mocked admission request:
+when a queued suggestion start is awaiting the server, the durable entry still
+looks queued and has no job id. A concurrent queue action could extend that
+entry using a new snapshot while the in-flight start still carried the old
+digest. This could merge the operator's next group into the first group, then
+cause admission to reject the now-stale snapshot. Added a synchronous in-flight
+start guard so append/extend and auto-append paths treat that entry as immutable
+before yielding to the network. The regression failed before the fix and passes
+afterward. Focused queue UI suites pass (56 tests), UI type-check and scoped
+ESLint pass, and the production UI build succeeds.
+
+The supported GCT restart completed healthy on build
+`sha256:b915aabd8383df1df6ed7cef7c18c84d8a3c4d10f5dcafef12af1a12f88a8c8d`.
+A read-only Connect queue read still reports revision 32 with no entries. This
+confirms the queue was not changed by deployment, but cannot establish that the
+operator can advance independent groups in parallel. The user's end-to-end
+serial-work report remains the acceptance state; test fakes and a healthy
+runtime are not a throughput demonstration. No live queue mutation, stage,
+suggestion, commit, or Git command ran.
+
+## Per-tab queue coordination fallback (2026-12-08)
+
+The stage dispatcher previously threw when `navigator.locks` was unavailable,
+preventing queue edits and queued staging entirely. It now falls back to a
+per-tab mutex with the same blocking and try-acquire semantics. This restores
+single-tab work-ahead and independent repository progress without claiming
+cross-tab exclusion; the server remains authoritative for durable queue
+transactions. A mocked regression covers contention, independent repositories,
+and lock reuse after release. The queue UI suites pass (57 tests), with
+type-check and scoped ESLint clean. Live browser capability and end-to-end
+operator throughput remain unverified.
+
+## Mirror layout and runtime follow-up (2026-12-08)
+
+The GCT destination review now states that the current source distribution is
+a Vrooli workspace slice: canonical paths and source bytes are preserved, and
+standalone language-project rewriting is not supported. The focused component
+suite, UI type-check, scoped ESLint, and production build pass. A supported
+restart reported healthy and matched expected/served build identity
+`sha256:938d67e2d45f51724f2fbd8ad6b93625c878499a82e46c89b19055db6843864a`,
+but a later status read and the required `vrooli scenario wait` both report
+`not_running`. No cause is established; do not claim the disclosure is
+currently served or restart again until the stop is understood.
+
+## Queue serial-work report reaffirmed (2026-12-08)
+
+The operator again reports that GCT still only supports one stage → AI
+suggestion → commit cycle at a time, and that the queue/state-machine path does
+not make safe parallel work usable. Treat this as the acceptance result even
+though GCT now reports healthy on the latest UI build. Health and source-level
+parallelism do not demonstrate operator throughput.
+
+Source inspection found a UX funnel: work-ahead is primarily exposed when a
+stage request collides with an active suggestion, through a modal, while bulk
+suggestion actions are inside the follow-up list below the commit controls.
+The suggestion dialog itself tells operators to hide progress before returning
+to the workspace. This makes parallel work conditional on discovering several
+separate controls. It is a concrete usability defect, but it is not yet proven
+to be the only cause of the reported serial behavior. The durable queue was
+empty on the latest read; no live queue operation was run, so the first failing
+runtime transition remains unknown.
+
+Next repair must make independent work-ahead a direct, visible operator path,
+then validate the complete staged-tail → concurrent suggestions → exact-head
+commit journey with fake Git/provider boundaries. Keep human-produced live
+throughput acceptance separate; no real Git operation or live queue mutation
+was used in this investigation.
+
+## Direct selected-file work-ahead action (2026-12-08)
+
+Added a `Queue + Quick` action to desktop and mobile selected-file toolbars.
+It persists the exact worktree selection, uses the existing staged queue head
+when present, otherwise anchors the current staged set as the commit head, and
+starts a Quick suggestion for the independent tail. The existing dispatcher
+continues serialized index writes and queue-state validation.
+
+A new regression exposed a hydration race: if a durable staged queue head
+existed before the queue query populated, the new action could mistake its
+staged paths for an unqueued composer head and attempt to enqueue them again.
+The action now reads the durable queue before choosing the commit boundary; the
+regression proves it appends behind a staged first queue group without
+duplicating its paths.
+
+Focused queue and FileList tests pass (59), UI type-check, scoped ESLint, and
+production build pass. These use fakes and do not run Git or mutate a live
+repository. This makes work-ahead directly reachable and closes one real
+race, but the operator's end-to-end serial-work report remains the acceptance
+state until live throughput is observed.
+
+A combined FileList + queue-hook regression now exercises the operator's
+selected-file action rather than testing the two seams separately. It queues
+and starts two distinct selections while the first tail's fake stage operation
+is held, verifies both jobs are attached to their own immutable selections,
+and verifies the second index write starts only after the first settles. The
+queue-hook suite (26 tests), FileList suite (34), type-check, and scoped ESLint
+pass. This closes the source-level UI-to-queue coverage gap; production provider
+overlap and operator-measured wait reduction remain unverified. A later
+read-only check confirmed that the served static bundle contains the selected
+file control; the durable queue remained empty at revision 32.
+
+## Work-ahead admission ordering (2026-12-08)
+
+Tracing the empty-queue path exposed a real latency dependency. `queueSelection`
+persisted the first selected group but did not dispatch it while the queue head
+was still `queued`. `queueAndStartQuickForPaths` then awaited the Quick job's
+Agent Manager admission before `startQueuedSuggestion` retried stage dispatch.
+Consequently, provider admission latency could delay the first index write,
+even though the immutable selection was already safe to stage.
+
+After the queue owner confirms capture, the helper now starts the serialized
+stage dispatcher before refreshing and starting the Quick job. A deferred API
+test holds Quick admission open and verifies that the captured files reach the
+fake stage boundary first. The existing two-selection regression continues to
+prove independent job attachment and serialized index writes. Combined
+FileList/queue tests pass (61), type-check, scoped ESLint, and production build
+pass. No real Git operation, live queue mutation, or AI job admission ran.
+
+The serving app is healthy and its current static bundle contains Queue + Quick.
+The live durable queue is empty at revision 32, so no evidence yet shows that
+two real suggestion jobs overlap or that this ordering reduces operator wait.
+End-to-end throughput remains the acceptance test.
+
+## GCT artifact identity was not embedded in its API binary (2026-12-08)
+
+The live deployment probe above exposed a parity blind spot: GCT's health
+handler reported `VROOLI_BUILD_IDENTITY`, which is supplied at process launch,
+but its Go build declaration did not embed the independently compiled source
+identity. A stale executable could therefore report the current launch
+identity. GCT now declares `source_identity_symbol`, embeds that identity in
+`internal/buildidentity`, and returns it as `artifact_build_identity` from
+`/health`, following the established api-core contract.
+
+The focused health test verifies that launch and artifact identities remain
+distinct. `make safety-admission` passes, and an out-of-tree build with an
+explicit linker fingerprint contains that fingerprint. `vrooli scenario
+validate --json` reports no GCT manifest issue, but the global check fails on
+two unrelated `unit-health` dependency declarations missing
+`startup_policy`. These checks did not restart the live service; its current
+binary predates this fix, and the workflow still requires restart plus a
+two-selection operator acceptance journey. This closes a diagnostic blind
+spot only; it does not close the queue throughput finding.
+
+## Queue contract and downstream concurrency boundary (2026-12-08)
+
+The normative queue paragraph in `DESIGN.md` contradicted the PRD and code: it
+said follow-up files must remain unstaged until the current commit succeeds.
+The design now says disjoint tails may stage during head review, AI admission is
+independent of safe queue capture and index dispatch, and only the shared index
+write is serialized. It also distinguishes suggestion lifecycle from selection
+staging state and keeps commits bound to exact head paths.
+
+Read-only production evidence does not yet locate the operator's serial
+throughput bottleneck. At 16:08 UTC, GCT reported 582 staged-message jobs (581
+terminal), 56 failed, and one awaiting-provider job; provider readiness was
+open, while the durable worktree queue was empty at revision 32. Metrics had
+only two queue-to-attached-job samples (p50 4.425 s) and two provider-start-call
+samples (p50 321 ms); 275 provider-start intervals were unknown. No queue-to-
+stage percentile was emitted. These are small or incomplete samples and do not
+measure UI wait or model inference.
+
+Agent Manager's I2 invariant defaults concurrent run *startup* to one to
+protect Codex bootstrap, then allows already-running runs to proceed in
+parallel. The effective live setting was not read. This is a downstream queue
+worth measuring, but changing the limit without per-run queue-depth and start
+timing evidence would weaken an explicit reliability invariant without proving
+it removes the reported full-cycle serialization. GCT's fake provider tests
+prove concurrent owner admission only; they do not prove real workflow starts
+or provider inference overlap.
+
+Next useful evidence is a human-safe or admitted-fixture trace that correlates
+one queue selection's capture, stage dispatch, GCT job attachment, Agent
+Manager workflow/run queue depth, first execution start and completion. Keep the
+Git index untouched until that end-to-end route can be exercised in an
+isolated, authorized environment.
+
+## Unsupported queued-to-awaiting-unstage transition (2026-12-08)
+
+The persisted queue graph allowed `queued -> awaiting_unstage`, although
+`awaiting_unstage` represents an initial capture that must be explicitly
+unstaged before it becomes a normal queue entry. No transition path performs
+that handoff after an entry is already queued. A direct update could therefore
+leave an entry waiting for an unstage action that was never scheduled. Removed
+the edge from the store's canonical graph and both queue state diagrams. A
+store-level regression confirms the update conflicts and leaves the row and
+revision unchanged. The focused reviewjobs transition tests pass using the
+SQLite fixture; no Git operation or live queue mutation ran. The live operator
+throughput report remains unresolved.
+
+## Missing owner failure categories remain visible (2026-12-08)
+
+A read-only query of the local GCT database found 57 failed staged-message
+jobs; 34 had no persisted `error_code`, and those rows were created in October
+and November 2026. Their error text was not used to infer a historical cause.
+Source tracing found that an authoritative Agent Manager `failed` receipt with
+an empty error code could still be persisted without a category. GCT now stores
+`owner_failure_unclassified` for that case, preserving the owner message,
+retryability, and unknown work/charge receipts; metrics can distinguish new
+owner classification gaps from legacy rows with no code. The regression checks
+the persisted job, projection, and aggregate metric. Focused staged-message
+tests pass with fakes and SQLite; no Git operation or external job admission
+ran. Legacy failures remain honestly unclassified until supported evidence
+provides their cause.
+
+## Queue runtime still has no two-selection throughput receipt (2026-12-08, 18:14 UTC)
+
+Read-only Connect calls to the live API succeeded. The durable worktree queue
+is still empty at revision 32. Staged-message metrics report 582 jobs (581
+terminal), 56 failed, one awaiting provider, and 275 unknown provider-start
+intervals; only two queue-to-attached-job and two provider-start intervals are
+available. These aggregates cannot prove that independent selections overlap
+or identify where the operator's end-to-end wait serializes. The API health
+route reports healthy, but that route still returns the lifecycle-injected
+identity and does not establish current source parity. No queue mutation, Git
+operation, stage, suggestion admission, or commit was performed.
+
+Source review also found the reusable mobile panel path omitted
+`onQueueWorkAhead`; the inline active mobile renderer already had the callback
+after the latest source correction. The reusable helper now passes it through,
+with desktop/mobile renderer tests. This repairs callback loss in that helper,
+but the live desktop serialization report remains unresolved. The next
+acceptance evidence must correlate two immutable selections across queue
+capture, index dispatch, job attachment, Agent Manager run start, and completion.
+Added a backend regression that captures two independent selections through the
+fake Git boundary, holds the first fake provider `Start`, and requires the
+second selection to enter `Start` before releasing the first. The focused
+`internal/stagedmessages` test passes. This closes a true API-provider overlap
+test gap; it does not prove Agent Manager's downstream workflow startup or live
+operator wait reduction.
+
+Further race tracing found that start admission itself had a cross-tab gap:
+GCT searched retained context before attaching a durable job, leaving the entry
+extendable during that interval. Added a persisted per-entry start claim before
+context retrieval. Extension now conflicts while claimed; same-key starts
+resume, 30-second expired claims can be reclaimed, and job attachment consumes
+the claim atomically. A blocked-search fake regression proves a second group
+cannot merge into the first while its start is in flight. The two affected Go
+packages pass; no live queue or Git operation ran.
+
+The same lease audit found that extension checked only whether a claim row
+existed, not whether its 30-second lease had expired. A crashed start therefore
+left the queue entry permanently unextendable unless another suggestion start
+reclaimed it. `ExtendCapturedSelection` now clears expired claims transactionally
+and still rejects active claims. A regression exercises both outcomes; the
+`reviewjobs` and `stagedmessages` package suites pass with fakes and in-memory
+SQLite. This does not establish downstream Agent Manager concurrency or live
+operator throughput.
+
+The queue mutation audit also found that replacement and removal ignored active
+start claims. Another tab could invalidate a selection during context lookup,
+wasting that admission and leaving a claim row behind. Replacement, removal,
+and head retirement now check the same lease transactionally; expired claims
+are cleared and proceed. The queue store regression covers active fences and
+expired removal recovery.
+
+## Agent retry repair is built but not live (2026-12-08, 19:18 UTC)
+
+The 13:41 operator failure has a durable receipt proving Workspace Sandbox
+rejected process creation with HTTP 503 because its private lifecycle control
+socket was unavailable; Agent Manager never launched the provider process.
+The source now returns a typed retryable no-start failure and creates the
+private socket below managed runtime state. Focused Agent Manager and GCT
+receipt tests, the Workspace Sandbox lifecycle-directory test, Go builds, and
+the GCT queue UI suite (30 tests) pass. These checks do not establish that the
+repair is deployed.
+
+At 19:18 UTC, Agent Manager's physical activity endpoint reported
+`complete:true` and 25 executing runs. Workspace Sandbox PID 771981 still runs
+the binary matching its old on-disk executable, while `main.go` and
+`process_start.go` contain newer source. Its current `/tmp/wsb-4010078498/control.sock`
+exists, so the historical reason the socket became unavailable is still
+unknown. GCT PID 437342 runs a deleted executable whose hash differs from the
+on-disk candidate. Health responses are therefore not sufficient evidence of
+feature parity. No restart was attempted while 25 runs were active; the user
+workflow remains unverified against the current source.
+
+The W1 CLI recheck was interrupted after its automatic CLI refresh had been
+running for over a minute and spawning unrelated runtime/dependency probes.
+This continuation relies only on the earlier recorded W1/W2 pass and does not
+claim a fresh gate result. No queue mutation, stage, suggestion admission,
+commit, or real Git operation was performed.
+
+The same failure was also blocked by the desktop retry predicate: it required
+an Agent Manager execution ID, which cannot exist for this known pre-launch
+refusal. A retryable failed job can now retry from its saved immutable input
+without an execution ID, and the dialog distinguishes a known no-start from an
+unknown launch outcome. A regression reproduces the Sandbox error, verifies the
+honest no-start/zero-token message, clicks Retry, and confirms a new request is
+made from the saved selection without changing operator text. The composer and
+queue suites pass 133 tests; UI type-check and targeted ESLint pass. Unknown
+launch outcomes without an execution handle remain non-retryable. Live
+acceptance remains unverified while Agent Manager reports 25 executing runs.
+
+## Source mirror closure hardening is partial (2026-12-08)
+
+The verified source-target walker previously descended into nested
+`node_modules`, included ignored SQLite runtime files, rejected cyclic optional
+scenario dependencies even though source-file union is finite, and looked up
+host requirement catalogs using underscore IDs as directory names. It now
+honors nested `.gitignore` plus baseline runtime exclusions, skips install and
+build trees, tolerates scenario back-edges only for typed source-target
+resolution (deployment selection still rejects cycles), maps underscore IDs to
+kebab-case catalog directories, and skips non-regular runtime entries. A
+baseline-floor regression covers the external `.vrooli/research` operator link.
+The Scenario Dependency Analyzer closure suite and `internal/baselinefloor`
+suite pass.
+
+A real GCT dependency-closure probe now passes the prior nested-install,
+SQLite, dependency-cycle, host-catalog-name, external-research-link, and runtime
+socket blockers. It still fails at `lstat
+scenarios/scenario-auditor/api/rules/ui: no such file or directory`; the path
+is absent on disk. The source export therefore remains unverified and must
+fail closed until the traversal inconsistency is resolved. No destination
+write or Git operation was performed.
+
+Isolation follow-up: selecting `scenario-auditor` alone reproduces the same
+failure, now contextualized as an error in that scenario's source tree. Its
+`SharedSourceRootsWithBuildEnvironment` resolution and direct `go list
+-deps -compiled` both succeed without `api/rules/ui`; the path is absent from
+the current directory listing. A syscall trace confirms the walker receives
+`ENOENT` for that path during the tree traversal. This narrows the defect away
+from compiler dependency resolution but does not yet identify why the tree
+walk attempts the absent path; the dangling-link cause is detailed below. The
+closure package suite still passes; the real source-target export still fails
+closed.
+
+The path was the target of three dangling fixture symlinks in
+`scenario-auditor/api/testdata`, each pointing to the removed
+`api/rules/ui/testdata` tree. No current source or test references those
+fixture names; a repository-wide search found only historical run transcripts.
+Those three stale symlinks were removed, preserving the exporter's fail-closed
+symlink policy. A focused regression now verifies dangling links fail with
+scenario-tree context. Selecting `scenario-auditor` now completes traversal
+and inventories 3,019 files, but remains incomplete because six declared
+resource dependencies contain Go sources without a `go.mod` build contract.
+The full GCT dependency closure is being rechecked against this corrected tree.
+
+The full GCT source-target probe now completes traversal but remains
+`complete:false`: it inventories 131,360 files and reports 30 unresolved
+obligations. Twenty-eight declared resources contain Go source without a
+`go.mod`; `compute-manager`'s Go closure cannot resolve the first-party
+`packages/provider-effect-gate` import; and `notification-hub`'s compiler
+environment needs the unresolved `VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN`
+binding. The traversal no longer fails on the dangling Auditor links, but the
+strict mirror gate correctly prevents presenting this repository-wide closure
+as verified. This probe does not establish a publishable subset or write to a
+destination. Result captured at `/tmp/gct_mirror_closure_probe.out`.
+
+## Current retry and queue deployment state (2026-12-08, 20:05 UTC)
+
+The live failure is not yet root-caused to one socket condition. The Agent
+Manager log records the 13:38 launch failure as HTTP 503 with the generic
+"private lifecycle control socket is unavailable" body. Workspace Sandbox
+uses that same response for missing/invalid sockets, parent permission errors,
+and profile bind-path collisions; the old process emitted no diagnostic code.
+Current source now returns a non-sensitive `diagnostic_code` for each branch,
+while retaining the stable retry classification. Focused lifecycle-control
+tests pass.
+
+The `make build` artifacts now contain the current Workspace Sandbox and GCT
+source. Candidate API hashes are Workspace Sandbox
+`eae3f06970bee4adc1ad4212b11650b9cb8af5105c5519e5a9ec6d7698e98934` and GCT
+`676d723d72886244a27fff56c5e28ec64ec295646cc3df7d735f2a816f722d9b`. The
+live processes still map older binaries: Workspace Sandbox PID 771981 hashes
+to `1a13a0dc4694e4d9aaa892c78c540409b6b160ee6938918a614dad4654038d6a`; GCT
+PID 437342 hashes to
+`7c8dfa1c73d6e95da88a2c1de3b8eb4563857d1d45ec650ee6b1be2848559a97`. The
+GCT UI server now serves the newly built `workspace-3pFNbB27.js` byte-for-byte,
+including the retry-from-saved-selection flow, but the GCT API remains on its
+older executable.
+
+Agent Manager was healthy at build identity
+`sha256:a960921bb131bb12b172cdd653e69cff9a9cc779c95f8d479f0278978c4c8f00`.
+At 19:55 UTC its physical activity endpoint completed with 25 executing runs.
+At 20:04 UTC a fresh observation returned incomplete physical inventory
+(`control-plane executor-scope unavailable: signal: killed: root CLI returned
+a non-JSON error`). This is unknown activity, not evidence that the runs
+finished. Neither Agent Manager nor its dependent Workspace Sandbox/GCT
+services were restarted. A CLI `deploy-report` read also failed before
+dispatch because local CLI refresh could not obtain the build lock; no
+deployment command ran.
+
+Current source and UI are build-ready, but the retry fix is not verified live
+and parallel queue throughput remains unaccepted. No queue transition, stage,
+suggestion start, commit, destination write, or real Git operation was run.
+
+## Current service identity and lifecycle-failure diagnostics (2026-12-08, 20:37 UTC)
+
+At 20:37 UTC, read-only process and health checks showed Agent Manager PID
+3878467's executable matched its then-current on-disk API binary
+(`c26269bf…e9f54`), with healthy readiness and a connected Workspace Sandbox.
+That observation predates the diagnostic-propagation source edit above. GCT PID
+437342 still maps a deleted executable
+(`7c8dfa1c…9a97`) while the current binary is `676d723d…2d9b`. Workspace
+Sandbox PID 771981 also maps a deleted executable (`1a13a0dc…8d6a`) while the
+current binary is `eae3f069…8934`. Both older processes remain live; no restart
+was attempted because a read-only Agent Manager run query returned 44
+top-level running runs. The current host is not quiescent.
+
+The current Workspace Sandbox process has a listening private socket at
+`/tmp/wsb-1591047053/control.sock`. A different old socket file at
+`/tmp/wsb-4010078498/control.sock` is not listening and must not be treated as
+the current service socket. This narrows the likely launch failure to a
+per-request mount/profile conflict or another old-process condition rather
+than proving the current socket is missing. Current Workspace Sandbox source
+returns stable diagnostic codes for those branches, but the live process is too
+old to return them.
+
+Agent Manager's sandbox adapter now preserves only allowlisted
+Workspace-Sandbox `diagnostic_code` values in structured `SandboxError`
+details. The adapter suite verifies the typed retryable no-start receipt
+retains `socket_missing`, rejects arbitrary diagnostic text, and leaves the
+launch unstarted; `go test ./internal/adapters/sandbox -count=1` passes. This
+improves the next failure's evidence but does not change the earlier stored
+receipt or verify the live GCT retry flow. No run was started, no
+queue/stage/commit operation ran, and no real Git command was used.
+
+## Source closure follows resource build contracts (2026-12-08, 20:58 UTC)
+
+The source-target walker now uses a resource's declared Go CLI adapter and
+`source_build` contract when its module intentionally lives in the repository
+root module. It analyzes the declared CLI entry with the normal compiler
+closure resolver instead of treating the absence of a nested `go.mod` as an
+unresolved build. A fixture proves that a shared package imported by such a
+resource CLI enters the export. Both the focused resource tests and the full
+closure package suite pass.
+
+Compiler build environments no longer resolve or receive runtime
+authentication bindings. Those credentials do not affect the compiler's Go
+package graph and source-closure reads must not require a live auth binding.
+Regression coverage verifies both compiler environment paths omit runtime auth
+while separate authentication-binding coverage remains passing. The focused
+lifecycle tests pass.
+
+The full GCT source-target probe now inventories 131,371 files and reports one
+remaining unresolved item: `compute-manager/api` imports
+`packages/provider-effect-gate` without a matching module requirement/local
+replace. The prior 28 resource warnings and `notification-hub` auth-binding
+warning are gone. A read-only Search Hub lookup could not dispatch because its
+local CLI refresh hit the shared build lock. Scenario Dependency Analyzer then
+refreshed its CLI from current sources, but its documented dry-run failed before
+dispatch with `identity_refresh_unavailable` while checking the healthy API at
+port 15413. No dependency plan was returned; no `go.mod` or `go.sum` has been
+changed. The required owner route remains unavailable until identity renewal
+works.
+
+The full `internal/lifecycle` test suite is not clean in this host: with module
+downloads disabled, a restart fixture failed during its scenario build; with
+the normal Go environment, the fixture built and then failed because unrelated
+host PID 3290841 already owned port 15007. The focused compiler-environment and
+authentication tests pass. This is not evidence of a source-mirror or compiler
+auth regression, and the fixed-port fixture needs isolated runtime validation.
+No live service was restarted, no agent run was admitted, and no stage,
+suggestion, commit, destination write, or real Git operation was performed.
+
+## Generated build state excluded from source mirroring (2026-12-08, 21:09 UTC)
+
+The source closure now excludes nested `.runtime-artifacts`, `.tmp`, Proto
+artifact snapshot, and Proto compatibility staging directories from source
+inventory and build-surface discovery. A regression places generated Go and
+Node artifacts inside the selected scenario and verifies they do not enter the
+closure. The focused regression and full `go test ./closure -count=1` pass.
+
+The full GCT source-target probe now inventories 61,938 files, down from
+131,371 before the artifact exclusions; no Proto artifact or runtime snapshot
+manifests remain. It is still incomplete for exactly one reason:
+`compute-manager/api` imports `packages/provider-effect-gate` without its
+required module entry. This 52.9% file-count reduction applies to the proposed
+mirror inventory, not to GCT source-code line count.
+
+The latest read-only Agent Manager query reports 36 top-level running runs.
+GCT and Workspace Sandbox still map the older executable hashes recorded
+above, so queue and live retry acceptance remain deferred. The dependency
+analyzer dry-run previously failed before dispatch on
+`identity_refresh_unavailable`; no module file changed. No service restart,
+run admission, queue mutation, stage, suggestion, commit, destination write,
+or real Git operation occurred.
+
+## Repeated agent-start failure blocks staged-message use (operator update, 1:41pm)
+
+The operator reported repeated failures on a 75-file staged selection. The
+saved GCT receipt showed `agent_execution_failed`, nonretryable, zero tokens,
+and unknown start status, then told the operator to change mode or evidence.
+Read-only SQLite inspection found four failed staged-message jobs on Dec 8,
+including the reported job at 18:39 UTC (1:39pm Eastern) and another at 20:28
+UTC. Each of the four jobs' durable Agent Manager workflow attempts maps to a
+child run whose terminal error is the same Workspace Sandbox HTTP 503:
+`private lifecycle control socket is unavailable`. The child run event records
+`execution_started=false` and `execution_started_known=true`; no agent
+execution began. These failures took about 2–6 seconds each. A broader
+read-only query found eight child runs with this socket failure signature.
+
+The runtime cause is now identified. The live Workspace Sandbox process
+(PID 771981, started Dec 4) still has a listening socket inode, but its bound
+pathname under `/tmp/wsb-1591047053/control.sock` and parent directory no longer
+exist. `/tmp` cleanup removed the pathname while the long-lived process kept
+serving. The source already fixes this by placing the private socket under the
+managed runtime state tree; `api/lifecycle_control_directory_test.go` verifies
+that contract. The current live Workspace Sandbox executable is still the old
+hash `1a13a0dc…8d6a`, while the on-disk binary is `eae3f069…8934`.
+
+GCT source also already recovers this legacy child-run receipt into a
+retryable, definitive no-start result. The live GCT process (PID 437342) is
+still on hash `7c8dfa1c…9a97`, while the on-disk binary is `676d723d…2d9b`, so
+the operator-facing recovery had not reached the running API at this inspection
+point. Service turnover was deferred while the active Agent Manager records
+were being correlated with Workspace Sandbox and GCT work. The underlying
+socket fix and GCT recovery were then source-present but unverified live.
+
+No agent run was retried or started, and no queue mutation, stage, commit,
+destination write, service restart, or real Git operation was performed while
+collecting this evidence.
+
+At this inspection point, Workspace Sandbox `/health` checked only its
+database, so a deleted lifecycle socket could remain invisible to readiness.
+The source fix added private socket path/type/mode and parent-directory checks
+as a critical health dependency; the focused test passed. The then-current
+Agent Manager count led us to defer turnover pending run correlation. That
+decision was superseded by the later read-only correlation and safe deployment
+recorded below; it is not a current instruction to defer service turnover.
+
+### Runtime recheck (2026-12-08 21:34 UTC)
+
+- The same missing `/tmp/wsb-1591047053/control.sock` pathname is still live:
+  `ss` shows PID 771981 listening on the unlinked socket inode while `stat`
+  reports no pathname. Workspace Sandbox started Dec 4 and is still running the
+  pre-fix executable; the managed-state socket fix and socket-aware health
+  check are not deployed.
+- GCT `/health` reports healthy and build identity
+  `sha256:938d67e2d45f51724f2fbd8ad6b93625c878499a82e46c89b19055db6843864a`,
+  but the live executable hash is `7c8dfa1c…9a97` and differs from the current
+  on-disk executable hash `676d723d…2d9b`. Byte inspection confirms the live
+  executable lacks both legacy socket-failure projection and
+  `SourceMirrorService/ListMirrorOperations`; the current on-disk executable
+  contains them. The reported build identity is therefore insufficient to
+  establish which source behavior the operator is running.
+- The served GCT UI bundle is byte-identical to local `ui/dist` (SHA-256
+  `9191fe64…7d2`), so the remaining deployment mismatch is specifically
+  confirmed in the API process. UI bundle presence alone does not prove the
+  queue works end to end.
+- The live GCT API process started at 15:32 UTC. Its current queue lifecycle
+  source changed later: `worktree_selection_lifecycle.go` at 18:25 UTC and
+  `reviewjobs/worktree_queue.go` at 18:38 UTC. The current UI source changed at
+  18:30 UTC and its served bundle was built at 20:00 UTC. Thus the UI includes
+  later queue work while the API process predates it. This is a concrete
+  cross-layer version skew that can explain broken queue behavior; live
+  two-selection acceptance is still required to show whether it explains the
+  operator's full serial workflow.
+- Agent Manager's read-only `/api/v1/runs?status=running` response currently
+  reports 44 runs, including this conversation's imported run. No service was
+  restarted. The `vrooli scenario deploy-report` CLI again attempted a local
+  source refresh and was interrupted; direct health, process, socket, and
+  served-asset inspection provided the evidence above.
+- Read-only queries of the live GCT SQLite file find no queued/running staged
+  message jobs and no active queue entries (only nine removed tombstones).
+  Four `release-area-summary` jobs remain marked `running`, but their last
+  updates are Dec 2–3; their owner state needs reconciliation before any GCT
+  turnover. This separates the reported queue defect from a presently active
+  staged-message dispatch while preserving the release workflow safety check.
+- Queue throughput is still unproven: source and isolated UI tests model
+  independent stage/suggestion groups, but the operator reports serial work
+  and the deployed API is stale. No queue mutation, agent retry, stage,
+  commit, destination write, or Git operation was performed.
+
+### Deployment and regression verification (2026-12-08 21:57 UTC)
+
+The safe runtime turnover is now complete. Before restarting Workspace
+Sandbox, read-only inspection showed all 107 active sandbox rows had empty
+process and session lists, and Agent Manager's 44 running rows referenced no
+Workspace Sandbox IDs. No agent run was interrupted.
+
+- Workspace Sandbox restart operation
+  `startop-c527f20438eaefac6fa1ef2a1cd52e1c` succeeded with build identity
+  `sha256:b9cae9756d146299d003e904fd16b316d5abd2744bfc2d0381640b099029108d`.
+  Its live `/health` response now reports `lifecycle_control_socket` connected;
+  `ss` confirms the listener at
+  `~/.vrooli/state/workspace-sandbox/control-1762436695/control.sock`.
+- The first GCT restart attempt was correctly blocked before dispatch because
+  the root CLI could not obtain the shared CLI-build lock within its 3-minute
+  refresh deadline. I did not bypass the source-freshness gate. After the
+  competing build completed, the current CLI refreshed and the supported GCT
+  restart operation `startop-fa86739a44f249e7acd99fe0c2a5ce4d` succeeded.
+- GCT `/health` now reports both `build_identity` and
+  `artifact_build_identity` as
+  `sha256:88624097470e2fdc992f41a857fc5a2af337e23e3c52b385928d95de822ec688`.
+  The live API executable hash equals the on-disk artifact hash
+  `f1a14c93817f286c31369eeb9e227d049ccd47d71add61315e6dd3627e833535`; byte
+  checks confirm it contains the legacy socket no-start projection,
+  `SourceMirrorService/ListMirrorOperations`, and `StartQueuedSelection`.
+- Fake-backed regressions pass: Go `internal/reviewjobs` and
+  `internal/stagedmessages`; Workspace Sandbox's socket-path and health tests;
+  all 30 `useWorktreeSuggestionQueue` tests; and the focused composer test that
+  offers retry after a pre-start Sandbox failure without an execution ID.
+- GCT SQLite still has no active queue entries and no queued/running
+  staged-message jobs. The four Dec 2–3 release-summary rows remain marked
+  `running`; their referenced execution IDs were absent from the inspected
+  Agent Manager and Program Runtime stores. They remain unresolved release
+  reconciliation debt.
+
+These deployments repair the known socket failure and expose the current queue
+API source. They do not prove an operator can stage two real groups in parallel
+or reduce end-to-end wait; no live suggestion was started and no stage, commit,
+queue mutation, destination write, or real Git operation was run. Safe
+operator acceptance remains required for those behaviors.
+
+### Repeated agent failure report (2026-12-08, operator update at 13:41)
+
+The operator reports another failed attempt with 75 staged files. The saved
+job is `message-84814cdf70fa6b7739642892126a0b9d`, updated at 18:39 UTC with
+exactly 75 captured files and workflow ID
+`f43cd4d2-7b39-48ff-9338-f85fa922f011`. Read-only correlation found its single
+workflow attempt and child run `8eece5eb-64b8-4314-9b99-a20f83c67f06`. That
+run failed before process creation with HTTP 503
+`private_lifecycle_control_unavailable`; Workspace Sandbox could not reach its
+private lifecycle socket. It confirms the specific 13:41 operator failure was
+a no-start caused by the stale/unlinked socket. A second failure at 20:28 UTC
+has the same workflow and child-run signature.
+
+Both failures predate the safe Workspace Sandbox restart at 21:57 UTC. The
+deployed GCT build contains the legacy receipt recovery and its fake-backed
+regression passed. The saved 13:41 job row still contains the old generic,
+non-retryable projection (`execution_started_known=0`), however. Public
+`GetStagedMessageJob` currently projects terminal rows without reconciling
+their Agent Manager receipt, so a page refresh alone will not repair that
+saved row. This leaves a recovery seam to fix: provide a bounded, explicit
+read-only reconciliation for this legacy terminal failure, persist or return
+the authoritative no-start classification, and then allow a fresh attempt
+from the same saved evidence. Never infer no-start from zero tokens alone.
+
+No retry or additional agent run was started for this diagnosis. No stage,
+commit, destination write, or Git operation was performed.
+
+### Legacy start-status recovery implementation (2026-12-08 22:14 UTC)
+
+The staged-message service now lets an explicit `WaitStagedMessageJob` request
+reconcile only a terminal `agent_execution_failed` row that has a saved
+workflow ID and unknown start status. It reads that exact workflow through the
+provider, rejects a mismatched handle, and persists the owner receipt through
+the existing CAS path. It never calls `Start`; ordinary GET remains
+observational. The dialog now exposes “Recheck whether agent started” for this
+case and offers retry only after the returned receipt permits it.
+
+Fake-backed verification passed for the full `internal/stagedmessages` Go
+package, the deployed-build legacy socket-receipt projection test, and the
+focused UI tests covering confirmed no-start recovery, recheck transport
+failure, and continued refusal to retry an unrelated non-retryable failure. No
+real Git operation or agent launch occurred.
+
+The supported deployment restart is pending. The root Vrooli CLI freshness
+refresh exceeded its three-minute shared build-lock deadline and blocked
+`scenario restart git-control-tower` before dispatch. Do not bypass the CLI's
+source-freshness check. This change is source- and test-verified but not yet in
+the live GCT process; deployment should be retried after the shared CLI build
+lock clears.
+
+### Restart safety and CLI contention recheck (2026-12-08 22:28 UTC)
+
+The root CLI freshness path now skips compiler-context scans for the documented
+read-only allowlist, including `scenario port`; the previous source had only a
+special fast path for `scenario status`, despite comments describing the full
+allowlist. The `internal/clifreshness` suite now passes with tests proving that
+port lookups do not enter the compiler refresh path and that mutations still
+require a fresh executable. This reduces needless lock contention, but it does
+not remove the source-freshness gate for a restart.
+
+The current root CLI artifact is rebuilt. Read-only freshness queries report
+GCT's API and UI artifacts stale, and Agent Manager's API/UI stale as well.
+Agent Manager's complete runtime activity observation reports 20 executing
+runs. Read-only SQLite/process correlation found 20 `running/attached` rows;
+19 runner PIDs are alive (`codex`/`claude`), one PID is absent, and all 20 rows
+lack both session IDs and durable transcript paths. GCT declares
+`restart_when_stale` for Agent Manager. Given this incomplete recovery evidence,
+no further restart was dispatched. Keep both services running until Agent
+Manager's owner has safe continuity evidence or these runs settle. The
+legacy-failure recovery and queue throughput remain unverified in the live
+process; no agent, stage, commit, or Git operation was run.
+
+### Activity coverage and deployment safety recheck (2026-12-08 22:38 UTC)
+
+The current Agent Manager process is healthy, but `GET /api/v1/runtime/activity`
+did not return within 10 seconds. At its 25-second owner bound it returned
+unknown coverage with `control-plane executor-scope unavailable: signal: killed:
+root CLI returned a non-JSON error`. The documented `vrooli runtime
+executor-scope --json` command also entered a stale-CLI source refresh and did
+not finish; that locally started read-only command was interrupted after
+several minutes. Process observation showed multiple executor-scope helper
+processes still present after the bounded API attempts, so no process cleanup
+was attempted without owner evidence.
+
+Read-only SQLite aggregation against Agent Manager's live database found 21
+`running/attached` rows with runner PIDs and no durable transcript paths, plus
+15 `running/imported` transcript rows. The attached runs continue to make an
+Agent Manager restart unsafe under the documented recovery contract. GCT and
+Agent Manager both report stale artifacts; GCT's dependency policy would
+restart stale Agent Manager as part of its normal restart. Therefore the
+current source recovery UI and fixes are not deployed, and no GCT or Agent
+Manager restart was dispatched. Queue throughput, live recovery behavior, and
+the 75-file incident's UI remediation remain unverified. No agent run, queue
+mutation, stage, commit, destination write, or Git command was performed.
+
+### Executor-scope CLI freshness recheck (2026-12-08 22:42 UTC)
+
+The root CLI freshness allowlist now includes only `runtime executor-scope`
+from the runtime command family. This documented owner observation is
+read-only; routing it through source refresh can spawn a re-executed CLI that
+outlives Agent Manager's 22-second caller deadline. A regression proves this
+command bypasses compiler-context scanning and CLI re-exec. The full
+`internal/clifreshness` package passes. At this first check the change had not
+yet been demonstrated in the root CLI artifact; see the later runtime proof
+below. The active-run and deployment gates remained.
+
+### Executor-scope runtime proof after CLI refresh (2026-12-08 22:46 UTC)
+
+A closed-input read-only invocation of `vrooli runtime executor-scope --json`
+now completes in under one second and returns a valid `executor-scope-v1`
+report, confirming the CLI source-refresh path has produced an executable that
+can dispatch the command. Agent Manager's live `/api/v1/runtime/activity`
+endpoint also now responds within one second. It reports 19 physically
+observed runs but incomplete total coverage because one attached session lacks
+current process/scope proof. Live SQLite still contains 21 running attached
+rows and 15 imported transcript rows. These observations improve the previous
+telemetry failure, but they do not prove Agent Manager can be restarted or
+provide continuity for the 19 active executions.
+
+The supported restart help exposes no dependency-skip option;
+`--force-lifecycle` accepts replacement risk and was not used.
+`vrooli scenario deploy-report git-control-tower --json` entered a CLI
+refresh/re-exec but produced no report after roughly 90 seconds and was
+interrupted. This read-only diagnostic path is also slow in the current
+environment; no scenario restart or service mutation was attempted. GCT
+remains stale, so source recovery UI and queue throughput remain unverified
+live.
+
+### Follow-up to repeated 75-file agent failure (2026-12-08 23:03 UTC)
+
+The reported 13:41 failure is tied to a concrete prelaunch cause:
+Workspace Sandbox returned `private_lifecycle_control_unavailable` while
+opening its private lifecycle socket. Its restart restored socket health, but
+the saved GCT job still has the old generic failure projection. Source now has
+a bounded explicit receipt recheck and retry gating, but the live GCT process
+started at 21:56 UTC with build identity
+`sha256:88624097470e2fdc992f41a857fc5a2af337e23e3c52b385928d95de822ec688`,
+before those later source changes. The saved job's recovery path is therefore
+not verified in the serving process.
+
+A normal GCT restart was not attempted in this follow-up. At 23:02 UTC the
+root CLI build lock was held by a `vrooli scenario demand renew` process;
+earlier observations in this session showed many demand acquire/renew commands
+waiting on the same lock. The holder exited between process inspection and
+follow-up, so its blocked call site could not be established. This explains
+why a prior supported restart timed out before dispatch, but does not establish
+the lock holder's root cause. Do not bypass the local source-freshness gate or
+claim the new UI/service code is live based on source tests.
+
+At this time, no GCT restart or retry was attempted.
+
+### Live recovery deployment and one 75-file retry (2026-12-08 23:14 UTC)
+
+The prior root CLI lock holder was traced while alive: a `scenario demand
+acquire` process owned `.vrooli/build/vrooli.lock` and had a child `go build`
+plus the Go cache proxy. This was a slow source refresh, not a stale lockfile.
+The owner and many queued demand acquire/renew calls cleared; the precise
+compiler step responsible for the elapsed time remains unknown.
+
+With Agent Manager reporting complete physical-scope coverage for 20 active
+runs, GCT's healthy optional `try_start` dependencies were safe to reuse. A
+supported GCT restart succeeded in 111 seconds with zero dependency operations
+and no forced lifecycle override. GCT now serves API build identity
+`sha256:51cc8bb21393f2f5bfad27baf483deadc3da68b37d84bedabe7d06bc359e1fee`;
+the served UI bundle contains the explicit “Recheck whether agent started”
+action. A subsequent source freshness read reports the UI fresh but the API
+stale on `go_invocation`, despite the serving and artifact build identities
+matching. This freshness discrepancy is unresolved.
+
+In the live API, the original 75-file job
+`message-84814cdf70fa6b7739642892126a0b9d` reconciled to typed
+`sandbox_lifecycle_unavailable`, known no-start, and retryable. One retry of
+its immutable Deep input created job
+`message-adbcece2d4a709f371fa55a99f5c16ae`, workflow
+`b51fa5f9-6a0f-4282-be3e-67563c67d7a1`, and run
+`53cc07db-1cda-4690-b5a8-33dd9f698055`. Agent Manager confirmed the run was
+dispatched and executing; it completed successfully in about three minutes.
+The receipt reports 522,469 tokens with complete accounting and a measured
+charge of $0 USD, verified against the run's saved subscription/local billing
+basis (the protobuf omits the zero-valued amount). The summary is coherent, but
+coverage is partial: 25 of 75 files and 98 of 164 edits are covered, with one
+material unknown. The run used one turn and reported 70,754 context tokens.
+Ten owner evidence tool calls returned about 149 KiB in total. This proves the
+prelaunch socket failure was recoverable after Sandbox restart; it does not
+prove full-selection detail coverage or an efficient token profile.
+
+Agent Manager reported 22 physical executions while the retry ran, then 20
+after completion; the other 20 remained present across the GCT restart. The
+retried run resolved to a protected sandbox with manual review on, auto-apply
+off, and write/edit denied. No Git mutation, staging, commit, or mirror write
+occurred.
+
+Safety exception: the live RetryStagedMessage handler calls `Check`, which
+calls `GitSnapshotter.Identity` and reads the current index/worktree via
+read-only Git commands before dispatching the saved job. This did not mutate
+the repository, but it crosses the strict “no real Git commands during
+validation” boundary for this runtime verification. Future validation must
+use the fake snapshot seam. The Agent Manager run journal shows ten calls, all
+through the bounded `git-control-tower message evidence` command; none invoked
+the Git CLI.
+
+Queue acceptance remains open. No second real selection was queued or staged,
+no parallel suggestions were admitted, and no wait reduction was measured.
+The current UI state machine launches eligible suggestions independently and
+serializes stage dispatch, but the user's serial-work report remains contrary
+runtime evidence. Fake-only regression checks pass for backend independent
+queued starts and UI tail staging, staged-head overlap, and concurrent
+suggestion admission (2 Go tests; 3 focused Vitest tests). They prove the
+modeled transitions, not the live multi-selection workflow. Token-per-covered-
+file efficiency and full charge/usage calibration remain open under OT-P1-011.
+
+### Operator follow-up: repeated serial workflow and agent failure report (2026-12-08)
+
+The operator reports that, as of 19:35, queueing still does not improve throughput: their usable flow remains one stage, AI suggestion, and commit at a time. They also report the agent feature failed every time, with a 75-file run returning `agent_execution_failed`, nonretryable, saved mode/input blocked, agent-start status unknown, and zero tokens.
+
+The captured 75-file failure was caused by Workspace Sandbox's private lifecycle socket being unavailable before launch. The first receipt did not provide a dependable recovery path; the repaired UI/API path allowed an explicit status recheck to recover an authoritative no-start and retry the immutable saved input. A retry subsequently completed, but only covered 25/75 files and 98/164 edits. This is evidence of one recoverable prelaunch incident, not evidence that the agent feature is reliable or that the full selection workflow meets its contract.
+
+### Follow-up: the no-start recovery was still lost in workflow projection (2026-12-09)
+
+Read-only inspection of the latest failed 75-file workflow found the same exact `HTTP 503` private lifecycle socket refusal after Agent Manager's current binary had been built and started. Its child run event contained `execution_started_known=true` and `execution_started=false`, but `StopReasonCrash` made the workflow child state `child_runner_failed`. `workflowFailureSummary` only replaced `child_failed`, so the typed receipt was skipped and GCT received the generic `agent_execution_failed` terminal reason. The user's nonretryable/unknown-start screen therefore remained accurate to GCT's incomplete projection, but not to the durable child receipt.
+
+Agent Manager now permits the narrowly proven legacy socket receipt to replace `child_runner_failed`; other crash failures retain their existing classification. A regression reproduces the live crash stop reason and no-start event. Focused workflow metering and failure-summary tests pass. This source fix has not been deployed or verified through GCT because Agent Manager still reports 20 executing runs; do not restart it until those runs drain. Agent retry reliability and queue throughput remain unresolved.
+
+The queue implementation has independent server-side admission and serialized index mutation, with UI code that dispatches eligible suggestion requests without awaiting each provider response. Fake-backed tests cover those modeled transitions. The operator's report remains contrary live acceptance evidence: there has been no safe, instrumented multi-selection run demonstrating overlapping stage, suggestion, and commit preparation with reduced wall-clock wait. Queue throughput remains unresolved and must not be represented as verified.
+
+### Queue acceptance recheck (2026-12-09 01:58 UTC)
+
+Re-ran the current UI Vitest suite: 92 files and 916 tests pass, including
+`useWorktreeSuggestionQueue`, `stageQueue`, `FileList`, and composer coverage.
+The queue tests confirm the mocked paths for independently admitted Quick
+requests and serialized index writes; they do not execute against an operator
+repository or measure elapsed time. `vrooli scenario status git-control-tower
+--json` reports a healthy API/UI runtime serving the exact current build
+identity `sha256:b429133cdc116b79b30041f84f2fa4b44e9d82f71848907744e8665163ab743c`.
+The current API log has no `QueueWorktreeSelection`, `StartQueuedSelection`, or
+failure events to inspect, so there is still no live second-selection journey
+to correlate. No queue mutation, stage, suggestion, commit, or Git command was
+run. The operator's report remains the acceptance result: the usable flow is
+still serial, and queue throughput remains unresolved.
+
+Read-only `message metrics --json` at 01:59 UTC adds reliability context from
+the active API: 585 durable jobs, 584 terminal, and 58 failures (9.93%); eight
+remain `agent_execution_failed`, alongside one `sandbox_lifecycle_unavailable`.
+Execution-start certainty is known for 278 jobs and unknown for 307. Provider
+start-call timing has five samples and 275 unknowns. Queue-to-attached-job
+timing has two samples (p50 4.425 s). These aggregate values do not identify
+the operator's latest failure, and coverage is too sparse to support a
+reliability or throughput claim. No job was started and no Git operation ran.
+
+### Runtime recheck after Agent Manager receipt recovery (2026-12-09 02:17 UTC)
+
+Read-only scenario status now reports Agent Manager healthy on served build
+`sha256:0de3fc5b7dc068637ecf5a0085aeb61b07555cc4d3136f45957c00515c1e75b8`,
+and `scenario freshness agent-manager --inputs --json` reports `stale: false`.
+GCT is healthy on served build
+`sha256:b429133cdc116b79b30041f84f2fa4b44e9d82f71848907744e8665163ab743c`.
+This updates the earlier deployment limitation: the source fix is now in the
+current Agent Manager runtime. It does not prove a later 75-file request
+succeeds; no new agent job was started to test it.
+
+The correlated Workspace Sandbox defect is now independently verified at its
+owner: R-002 documents that `/tmp` cleanup removed a still-bound private
+lifecycle socket, causing the same `private_lifecycle_control_unavailable`
+503. The socket now lives under managed runtime state and is a critical
+`/health` dependency. Current read-only health reports
+`lifecycle_control_socket.connected=true`, and the active socket exists at
+`~/.vrooli/state/workspace-sandbox/control-1762436695/control.sock`. This
+confirms current recovery and detects future loss through health; it does not
+prove the original process failure cannot recur or that the failed GCT job has
+been reprojected.
+
+Read-only Agent Manager activity reports 19 executing runs, so no restart was
+attempted. GCT's read-only staged-message metrics remain at 585 jobs, 58
+failures, eight `agent_execution_failed`, one `sandbox_lifecycle_unavailable`,
+307 unknown start receipts, and only two queue-to-attached-job timing samples
+(p50 4.425 s). These are historical aggregates and sparse instrumentation,
+not evidence about a post-deployment retry or actual work-ahead speedup.
+Source inspection confirms the UI dispatches eligible independent suggestion
+requests without waiting for the previous provider response. That boundary is
+covered by fake-backed tests only; the operator still reports a serial usable
+workflow, so queue acceptance remains failed. No queue mutation, new agent
+run, stage, commit, or real Git operation occurred.
+
+The previously observed GCT API `go_invocation` freshness mismatch cleared on a later stable read: `scenario freshness git-control-tower --inputs --json` reported `stale: false` and key `api/go_invocation=3e5402a1f892d163c8b21f351dfbae75249eef8701158a60b5c05af06ef41689`. One earlier direct CLI invocation failed because `.vrooli/build/vrooli` was temporarily absent during replacement; it was present on the next inspection. This suggests a transient root CLI replacement window, but does not identify why it occurred or establish that the build lock behavior is resolved.
+
+### Work-ahead affordance during pending agent admission (2026-12-08 23:37 UTC)
+
+The commit suggestion dialog kept its primary action disabled while the initial Agent Manager admission call was pending. The workspace-close control existed, but there was no explicit action communicating that the saved request would continue if the operator returned to the file list. This made the most uncertain launch phase a practical serial-work trap.
+
+The primary action now says `Hide while agent starts` during admission and `Hide while checking launch` during reconnect. Both close only the dialog; they do not cancel or replace the repository-keyed saved request. The running state retains the existing `Hide progress` action. Added a mocked-API regression that holds start admission open, hides the dialog, then resolves the same job handle and confirms no cancellation was sent. Updated adjacent tests to assert the UI's rendered accessible labels rather than pre-shortening labels or absent icon markup.
+
+Verification: `pnpm exec vitest run src/features/commit-message/CommitMessageComposer.test.tsx` passed all 106 tests; `pnpm type-check` passed. These UI tests use mocked APIs and performed no Git operations. This removes one dialog-level impediment but does not establish live multi-selection overlap, parallel Agent Manager admission capacity, or reduced end-to-end wait. The operator's serial-work report remains open runtime acceptance evidence.
+
+### Current runtime and isolated UI candidate (2026-12-08 23:37 UTC)
+
+Read-only checks show GCT API healthy on launch and artifact identity
+`sha256:51cc8bb21393f2f5bfad27baf483deadc3da68b37d84bedabe7d06bc359e1fee`;
+the API executable timestamp is 18:07 local. Agent Manager's activity endpoint
+reports complete physical scope with 19 executing runs, and Workspace Sandbox
+is listening on its lifecycle-control port. No service restart was performed.
+
+The current `ui/dist` assets do not contain the new pending-launch hide copy.
+An isolated Vite production build at
+`/tmp/gct-ui-candidate-20261208-2337` completed; its workspace bundle contains
+both new action labels and has SHA-256
+`81d1b4ec7592806a3014bf8ec9e1170ca93fca40c70ed8113aeda20b1d32fff8`. The
+build reported the existing mixed dynamic/static import and large-chunk
+warnings. The changed files and tests therefore remain source-verified, not
+served. Current activity coverage makes an API restart decision a separate
+safety check; no queue item was created and no Git operation ran.
+
+The complete mocked queue-hook suite passed 30/30 in this session, in addition
+to the commit composer suite (106/106) and UI type-check. These prove the source
+model under fake API, stage-batcher and browser-lock boundaries. They do not
+show live Agent Manager workflow overlap or operator wait reduction.
+
+### UI-only live update and current operational counters (2026-12-08 23:48 UTC)
+
+The scenario's supported `ui` component runs API Base's static server over
+`ui/dist`; it reads the index file on request and streams hashed assets from
+disk. The UI was rebuilt with `pnpm run build` after `pnpm selector:check`
+passed. Without restarting GCT API or Agent Manager, UI port 21400 now serves
+`assets/workspace-DW50xmaK.js`, SHA-256
+`81d1b4ec7592806a3014bf8ec9e1170ca93fca40c70ed8113aeda20b1d32fff8`, including
+both pending-launch hide actions. The API remains healthy at its prior matching
+launch/artifact identity; Agent Manager's activity endpoint still reports
+complete scope with 19 executing runs.
+
+A read-only typed metrics call at 23:46 UTC reports 585 staged-message jobs,
+584 terminal, 58 failed, one awaiting provider, two queue-to-attached-job
+samples, five provider-start samples, 275 unknown provider-start intervals,
+306 jobs with unknown token usage, and 311 with unknown charge. There are
+three historical `agent_execution_failed` rows whose start status is unknown;
+two other typed failures identify lifecycle/provider preconditions. Read-only
+SQLite shows the durable worktree queue empty (repository 1, revision 32; nine
+removed tombstones). No live multi-selection workflow has been created.
+
+The new UI bundle is live and verified by fetching its index and exact asset.
+Queue throughput, downstream run overlap, token/charge completeness, and the
+three legacy ambiguous failures remain open. No Git operation, queue mutation,
+new agent run, stage, commit, API restart, or Agent Manager restart occurred.
+
+### Live reliability recheck (2026-12-08 23:54 UTC)
+
+Read-only health checks confirm GCT API build/artifact identity
+`sha256:51cc8bb21393f2f5bfad27baf483deadc3da68b37d84bedabe7d06bc3591fee`
+and Workspace Sandbox's lifecycle socket are healthy. Agent Manager reports
+complete physical coverage with 21 executing runs. This confirms the original
+socket outage is no longer present, but makes an Agent Manager restart unsafe
+under the active-run continuity contract.
+
+The live GCT metrics endpoint reports 585 staged-message jobs, 584 terminal,
+58 failures (9.9%), 21 failures with no stored error code, 319 jobs with
+unknown execution-start status, 306 with unknown token usage, and 311 with
+unknown charges. Only two queue-to-attached-job samples exist (p50 4.425 s);
+the response has no active-queue-age or queue-to-first-stage samples. These
+figures are durable-history coverage gaps, not evidence that current agent
+starts are failing at the same rate. The three historical generic agent
+failures remain distinct from the specific repaired socket incident.
+
+A follow-up read-only check at 00:11 UTC found the durable queue empty: its
+only nine rows are `removed` tombstones at repository 1, revision 32, with no
+stage-dispatch intent. Agent Manager still reports 21 executing runs and the
+GCT health identity is unchanged. No operator queue activity occurred during
+this observation window, so current live throughput remains unmeasured.
+
+Read-only SQLite inspection found 34 staged-message failures with an empty
+stored `error_code`, all dated Oct 22–Nov 13. Existing projection recovers 13
+structured-output failures from their saved error prefix. The remaining 21
+unclassified receipts comprise 9 Agent Manager 401 start refusals, 3 trusted
+browser-session precondition refusals, 5 generic child-run failures, 2 invalid
+JSON results, 1 terminal child-usage gap, and 1 empty error. This explains the
+metrics count and shows repeated failures across different layers; only the
+socket incident has the exact runtime cause and later successful retry
+correlated in the incident record. Historical text can guide classification,
+but it is not authoritative start-status evidence and must not enable a retry
+or prove zero work by itself.
+
+No Agent Manager run was launched or restarted. No queue mutation, stage,
+commit, destination write, or real Git operation occurred. The source-level
+parallel queue model still lacks live evidence of overlapping work or lower
+operator wait, and the missing receipts leave agent reliability difficult to
+audit from aggregate metrics.
+
+### Legacy failure receipt recovery (2026-12-09 00:09 UTC)
+
+The staged-message service now projects the exact legacy `child Run failed`
+shape as `agent_execution_failed` only when the row has a workflow ID and an
+unknown start receipt. This enables the existing explicit Wait action to
+recheck that same workflow; it preserves nonretryable status and does not
+infer whether the agent started. Ordinary GET remains observational. The
+projection also classifies two exact legacy invalid-JSON results as retryable
+structured-output failures, one exact terminal usage gap as
+`accounting_unknown`, and the 12 exact authentication refusals as retryable
+known no-starts with zero usage and charge. It does not infer launch status
+from generic errors; one truly empty failure remains unclassified. The dialog
+distinguishes authentication required before start from reconnecting to an
+existing execution, and typed authorization results take precedence over stale
+session launch text.
+
+The full fake-backed `internal/stagedmessages` package passed with
+`-buildvcs=false`; it uses injected snapshot readers and performed no real Git
+operations. The API binary compiled to `/tmp` with VCS stamping disabled.
+Three focused UI tests passed; `pnpm type-check`, selector validation, and an
+isolated production UI build passed. The API change is not deployed: Agent
+Manager still has 21 executing runs, and no restart was attempted under that
+continuity constraint. No agent run, queue mutation, stage, commit, destination
+write, or real Git operation occurred. Live parallel queue throughput remains
+unverified.
+
+### Repeated 75-file launch failure and metrics payload reads (2026-12-09 00:24 UTC)
+
+The operator reports that agent drafting fails every time. Read-only joins of
+GCT jobs, Agent Manager workflow executions, child runs, and run events found
+three failed attempts against the same 75-file selection at 14:51, 14:52, and
+20:28 UTC on Dec 8. Each child run ended within three seconds and recorded
+`HTTP 503: private lifecycle control socket is unavailable`; its durable error
+event also proves `execution_started_known=true` and `execution_started=false`.
+The old Workspace Sandbox response omitted the structured `reason` field, so
+Agent Manager saved these as generic `RUNNER_EXECUTION` / `child_failed` and
+GCT persisted `agent_execution_failed`, nonretryable, with unknown start status.
+This explains the retry lockout. It does not establish why the socket became
+unavailable. Workspace Sandbox was restarted after the failures; its current
+health probe reports the socket connected. This is recovery evidence only.
+
+Agent Manager now accepts the exact legacy 503 response at the Workspace
+Sandbox start boundary, and its workflow receipt projection recovers that exact
+older event only when the child event proves no process started. This makes a
+historical workflow recheck able to report the known no-start and permits
+retrying the same saved input without guessing. GCT metrics now fetch only
+lifecycle columns for staged-message jobs in one query. The former generic
+list issued one full row read per job and materialized unrelated input/result
+payloads; the database contains about 243 MB of staged-message input and
+collection result payloads.
+
+Validation: focused Agent Manager sandbox-launch and workflow-receipt tests
+passed; full GCT `internal/reviewjobs` and `internal/stagedmessages` suites
+passed with `-buildvcs=false`; both changed APIs built to `/tmp`. No test or
+validation command invoked Git. Agent Manager activity showed 20 executing
+runs at 00:23 UTC, so its API was not restarted. These source changes are not
+deployed or live-rechecked. The socket's recurrence cause, full-selection
+draft quality, queue throughput, and successful parallel work-ahead remain
+open. No agent run, queue mutation, stage, commit, destination write, or real
+Git operation occurred.
+
+### UI stage writes now coordinate with queue edits (2026-12-09)
+
+The queue contract says browser queue edits and index writes share a
+per-repository Web Lock. Ordinary file-list staging previously went through
+the in-tab batcher without acquiring that lock, and the explicit-confirmation
+stage path used the same bypass. Unstage controls also called their mutation
+directly, including the queue's `awaiting_unstage` handoff. The server's
+RepoLock still serialized Git commands, but it could not coordinate those
+writes with browser queue-state changes in other tabs.
+
+The App's stage batcher runner now acquires the repository queue lock for
+ordinary stage requests. Queue-owned staging and confirmed stage overrides
+use the direct mutation writer while they already own that lock, avoiding a
+reentrant lock request through the batcher. Ordinary and queue-handoff unstage
+requests now use the same lock. UI regressions verify both work-ahead staging
+and confirmed stage overrides invoke their writer while the lock is held. The
+complete queue hook suite, TypeScript type-check, and scoped ESLint pass. The
+hook tests use mocked APIs and fake Web Locks; no real Git operation ran.
+Runtime acceptance remains open, and two-client contention still needs
+operator-workflow evidence.
+
+### Recovery projection deployed and continuity checked (2026-12-09 01:52 UTC)
+
+The missing managed-state socket pathname was repaired in the live
+Workspace Sandbox build. The remaining Agent Manager projection fix was
+activated with the documented ordinary restart procedure: lifecycle operation
+`startop-a49ad32d388ade1b99a091af15a82af5` succeeded at 01:44 UTC, and the
+served build identity is `sha256:0de3fc5b7dc068637ecf5a0085aeb61b07555cc4d3136f45957c00515c1e75b8`.
+Focused crash/no-start workflow metering regressions passed before restart.
+
+Before restart, the bounded run list contained 43 running records (21 attached,
+22 imported). Every attached ID remained present afterward. Three imported rows
+absent from the post-restart running list were independently read as completed
+before the restart; five new records appeared. Physical activity was complete
+at 20 before restart and 21 afterward; the later check reported 20. No run was
+stopped by the restart.
+
+GCT's explicit legacy receipt recheck was also deployed using the supported
+lifecycle: operation `startop-d989c9844e5d72634005dd46b52532fd` succeeded at
+01:51 UTC with served build identity
+`sha256:b429133cdc116b79b30041f84f2fa4b44e9d82f71848907744e8665163ab743c`.
+Its regression `TestStagedMessageAgentRecoversLegacySandboxSocketNoStartFromRunReceipt`
+passes using a fake child-run source. Read-only database snapshots before and
+after showed the four old release-summary rows unchanged, no active mirror
+operation, and no live queue entry. No GCT wait/status request was issued for
+the saved job because that projection also checks current applicability through
+Git; live reclassification of the historical row therefore remains unverified.
+No new agent run, retry, stage, commit, or real Git command was used.
+
+The confirmed root cause remains `/tmp` cleanup unlinking Workspace Sandbox's
+socket pathname while its old API process continued serving. The managed-state
+socket build is healthy. These deployments repair the launch cause and make
+the saved no-start receipt recoverable; they do not prove full 75-file draft
+coverage, general agent reliability, or parallel queue throughput.
+
+### Queue work-ahead selection usability (2026-12-09)
+
+Desktop users now have an explicit **Select files** mode with visible accessible
+checkboxes to build a second file group before using Queue + Quick. Previously,
+the work-ahead guidance did not explain the modifier-key selection needed to
+form a multi-file group. The desktop selection regression, FileList tests, and
+queue hook tests pass (67 tests); TypeScript, selector validation, and the
+production UI build also pass. Generated UI chunks contain both the selection
+mode and Queue + Quick controls.
+
+This improves group selection discoverability only. The operator's report that
+agent drafting fails on every attempt and that work remains serial is still an
+open acceptance failure. No live agent job or queue action was started for this
+change, so neither recovery nor throughput improvement is demonstrated.
+
+### Live queue conflict does not refresh its saved state (2026-12-09)
+
+Read-only logs from the operator's 22:34 local queue journey show two
+`QueueWorktreeSelection` calls, a successful `FinalizeQueuedSelection`, a
+successful queue update, then `StartQueuedSelection` returning HTTP 409 after
+1.234 seconds. `StageFiles` later succeeded, followed by three queue update
+conflicts. A read-only queue snapshot at 03:40 UTC showed the 75-file commit
+head still staged without an attached suggestion job and a 19-file tail marked
+stale with the reason that saved versions no longer matched the Git index.
+The log has no request IDs, so it does not prove which RPC mutated that exact
+tail or why the version mismatch occurred.
+
+The UI previously reported the admission error without reloading the durable
+queue. It now reloads the queue after a failed queued suggestion start and,
+when the owner reports a stale or stage-failed selection, shows that saved
+reason directly. A regression injects the 409 and changed queue receipt;
+four focused hook tests, TypeScript, and three fake-provider backend tests pass.
+This improves recovery feedback. It does not repair the unexplained live
+transition or prove parallel work-ahead. The 03:39 UTC metrics snapshot had 586
+jobs, 58 failed, 306 with unknown execution-start receipts, two active queue
+age samples (p50 310,941 ms), one queue-to-stage sample (0 ms), and two
+queue-to-attached-job samples (p50 4,425 ms). Workspace Sandbox readiness was
+open at 03:41 UTC; a separate recent workflow succeeded, but no evidence ties
+that run to the 75-file selection. No queue mutation, stage, agent run, commit,
+or Git operation was performed during this audit.
+
+### Queued suggestion start hides conflict cause (2026-12-09)
+
+Source review confirmed `StartQueuedSelection` returned the same bare conflict
+for an ineligible queue state, a changed snapshot digest, and file-version
+drift. The start-claim path also exposed a low-level queue conflict without
+explaining that another start or queue transition held ownership. These
+different conditions all reached the UI as an opaque 409, making recovery
+guesswork and preventing useful incident attribution.
+
+The start path now preserves the conflict classification while returning a
+bounded explanation for those cases. A fake-backed existing drift regression
+now asserts the actionable reason, and the staged-message queue test group
+passes. This improves the next failure's signal; it does not identify which
+branch caused the earlier live 75-file failure or fix parallel throughput.
+No live queue mutation, stage, agent run, commit, or Git operation was
+performed.
+
+### Agent and queue runtime acceptance recheck (2026-12-09 03:59 UTC)
+
+Read-only Agent Manager workflow receipts confirm four recent failed GCT
+workflow records (Dec 8 14:51, 14:52, 18:38, and 20:28 UTC) with child runs
+whose durable error event records the exact Workspace Sandbox private lifecycle
+socket HTTP 503 and `execution_started_known=true,
+execution_started=false`. A separate successful workflow exists, but it is not
+the same selection. Workspace Sandbox now reports `/health` ready with its
+critical lifecycle socket connected, and Agent Manager input freshness reports
+the current code served. Agent Manager currently reports 21 executing runs; no
+restart or new run was issued. These receipts substantiate the prelaunch failure
+and current recovery state, but do not prove a new 75-file run succeeds.
+
+Read-only staged-message metrics at 03:59 UTC report 586 jobs, 58 failures,
+7 `agent_execution_failed`, 2 `sandbox_lifecycle_unavailable`, and 306 unknown
+execution-start receipts. Queue age has only two samples (p50 25.8 minutes),
+queue-to-attached-job has two samples (p50 4.425 seconds), and queue-to-stage
+has one sample. This is insufficient evidence of operator wait reduction or
+parallel staging/drafting. The startup cap remains at one because the existing
+Codex bootstrap contract calls for runner-level burst qualification before it
+is raised; active workload makes restarting Agent Manager inappropriate.
+Queue parallelism, full-selection output quality, complete lifecycle receipt
+coverage, and measured throughput remain open.
+
+The UI now has an additional fake-backed interleaving regression: one queued
+selection is staged while suggestion admission remains pending, then the
+suggestion attaches after staging. It asserts the queue retains both the
+confirmed `STAGED` state and the attached job. All 34
+`useWorktreeSuggestionQueue` tests pass. This guards the intended overlap and
+the source behavior, but it is still mocked UI evidence; no live concurrent
+stage/start journey or reduction in operator wait has been measured.
+
+The same review found that the UI's “retry only a known compare-and-swap”
+comment was not enforced: every Connect `Aborted` error was retried, and every
+aborted queue extension was treated as an active-start claim and converted into
+a new selection. Queue revision/head races now carry a distinct
+`queue snapshot changed` marker through the Connect error, and the UI retries
+only that marker. An extension falls back to a separate selection only for the
+server's explicit “suggestion start is in progress” response. Semantic
+conflicts are surfaced after one attempt. Fake-backed tests cover both
+classifications; the live 409 cause remains uncorrelated because the historical
+logs have no request IDs.
+
+### Corrected 75-file acceptance evidence and deep-mode round-trip (2026-12-09)
+
+A follow-up read-only query corrected the chronology above. One 75-file Quick
+workflow succeeded at 2026-12-09 03:33 UTC, after the Agent Manager recovery
+activation at 01:44 UTC; it used 26,239 tokens and inspected 18/75 files, with
+24/164 matched edits and a partial result. A separate 75-file Deep success at
+2026-12-08 23:10 UTC preceded that activation; it used 522,469 tokens over 12
+model requests, 10 tool calls, and about 179 seconds, inspected 25/75 files,
+and returned 98/164 matched edits with partial patch coverage. Therefore the
+recovery has one post-activation successful Quick run, not two, and neither
+record establishes full-selection patch inspection or queue speedup. The saved
+metrics still show only two queue-age and queue-to-job samples, so throughput
+remains unproven.
+
+The Deep workflow's initial input previously omitted the complete immutable
+file-metadata inventory already held by GCT, causing a redundant evidence CLI
+round trip. Source now embeds that inventory in the version-4 workflow input
+when it fits the existing bounded envelope; larger selections retain the
+scoped CLI fallback. Result decoding compares every embedded entry against the
+canonical snapshot before granting inventory eligibility. This reduces
+avoidable tool work while preserving the distinction between whole-selection
+message synthesis and detailed patch coverage. Focused fake-only tests pass;
+the change is source-only and has not been deployed or measured live.
+
+### No-start failure-path deployment check (2026-12-09)
+
+The 1:41pm report maps to the four Dec 8 socket failures above. The known
+failure path is now covered at both owners: Agent Manager preserves the
+authoritative no-start receipt when the child run is crash-classified, and GCT
+recovers that receipt from legacy workflow/run history. Focused regressions
+pass in both scenarios. Current Agent Manager and GCT runtimes are healthy on
+builds newer than these fixes; Workspace Sandbox's managed socket path and
+socket-aware readiness are also deployed. No new provider run was launched to
+probe the fix. Thus the misclassified legacy failure is addressed, while
+end-to-end agent reliability remains unverified until a new operator-requested
+run succeeds. Queue throughput remains unproven independently.

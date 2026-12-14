@@ -40,6 +40,13 @@ Phase 13 intentionally did not migrate additional consumers. Follow-up candidate
 - Freshness evidence: ordinary file changes are polled every five seconds, deduplicated against catalog size/modification metadata and then content hash, and atomically replace catalog plus FTS rows. The regression measurement completes below the 15-second budget and proves cache invalidation, stale suppression, and deletion. A five-minute revision-delta and path-inventory audit repairs clean committed changes, untracked deletions, and dirty-path reverts without re-reading the complete corpus; a missing checkpoint retains a full correctness fallback. Policy/model/schema changes retain isolated shadow promotion and rollback.
 - Measured: 2026-08-21
 
+### 2026-12-11 — Watcher refresh repeats whole-repository Git status
+
+- Rung: W3 (implementation performance defect; existing freshness contract retained).
+- Evidence: The Linux watcher already identified relevant paths, but every wake-up discarded them and ran `git status --untracked-files=all` over all governed roots. The host showed sustained Code Facts CPU and extreme cumulative file-read/syscall counts while the shared source tree had heavy write churn.
+- Change: Preserve and deduplicate inotify paths, reconcile file-level events directly, and retain the bounded dirty-path batch queue in memory. Full Git scans are reserved for startup, directory changes, overflow, and portable metadata events; batch continuation no longer repeats Git discovery.
+- Gate: Formatting and diff checks only; no tests, build, or live restart were run. Keep W3 verification open until the existing freshness and recovery evidence is re-exercised.
+
 ## 2026-09-15 — 3.9 GB heap and unhealthy for 32 days on minimouse
 
 - Rung: W3 (runtime environment defect, not a code-facts contract gap)

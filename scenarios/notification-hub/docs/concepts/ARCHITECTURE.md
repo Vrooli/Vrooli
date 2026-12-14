@@ -230,6 +230,7 @@ question, one canonical home.
 |---|---|
 | System map and extension rules | `docs/concepts/ARCHITECTURE.md` |
 | Product capabilities and bounded contexts | `docs/concepts/DOMAINS.md` |
+| Permission catalog and steward approval boundary | `docs/concepts/PERMISSIONS.md` |
 | Workflows and state transitions | `docs/concepts/FLOWS.md` |
 | Data ownership, retention, and migrations | `docs/concepts/DATA.md` |
 | Resources, scenarios, and external services | `docs/concepts/INTEGRATIONS.md` |
@@ -252,6 +253,7 @@ Every durable scenario document should be registered in
 - [`START-HERE.md`](../START-HERE.md) — first implementation workflow
 - [`QUICKSTART.md`](../QUICKSTART.md) — clone-to-running flow
 - [`DOMAINS.md`](DOMAINS.md) — bounded contexts and ownership
+- [`PERMISSIONS.md`](PERMISSIONS.md) — owner-managed permissions and steward approval boundary
 - [`FLOWS.md`](FLOWS.md) — workflow and state-transition map
 - [`DATA.md`](DATA.md) — data ownership and storage
 - [`INTEGRATIONS.md`](INTEGRATIONS.md) — dependency contracts

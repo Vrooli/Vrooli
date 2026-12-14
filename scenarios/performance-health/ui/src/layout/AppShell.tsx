@@ -5,12 +5,14 @@ import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation } from "../i18n";
 import { type ThemeChoice, THEME_CHOICE_LABEL_KEY, useTheme } from "../theme/themeContextValue";
 import { NAV_ITEMS } from "./navItems";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 
 function ShellUtility() {
   const { t } = useTranslation(); const currentLocale = getCurrentLocale(); const { choice, setTheme } = useTheme();
-  return <div className="flex items-center gap-3"><div role="group" aria-label={t(strings.locale.switcherLabel)} data-testid={selectors.locale.switcher}>{SUPPORTED_LOCALES.map((locale) => <button key={locale} type="button" data-testid={selectors.locale.toggle({ code: locale })} onClick={() => void setLocale(locale)} aria-pressed={currentLocale === locale}>{getLocaleConfig(locale).nativeLabel}</button>)}</div><label data-testid={selectors.theme.switcher}><span className="sr-only">{t(strings.theme.switcherLabel)}</span><select value={choice} onChange={(event) => setTheme(event.target.value as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)}>{THEME_CHOICES.map((theme) => <option key={theme} value={theme}>{t(THEME_CHOICE_LABEL_KEY[theme])}</option>)}</select></label></div>;
+  return <div className="flex items-center gap-3"><div role="group" aria-label={t(strings.locale.switcherLabel)} data-testid={selectors.locale.switcher}>{SUPPORTED_LOCALES.map((locale) => <RclButton key={locale} type="button" data-testid={selectors.locale.toggle({ code: locale })} onClick={() => void setLocale(locale)} aria-pressed={currentLocale === locale}>{getLocaleConfig(locale).nativeLabel}</RclButton>)}</div><label data-testid={selectors.theme.switcher}><span className="sr-only">{t(strings.theme.switcherLabel)}</span><RclSelect options={[...THEME_CHOICES.map((theme) => ({ value: String(theme), label: String(t(THEME_CHOICE_LABEL_KEY[theme])) }))]} value={choice} onValueChange={(selectedValue) => setTheme(selectedValue as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)}></RclSelect></label></div>;
 }
 
 const PHONE_TAB_KEYS = new Set(["dashboard", "audit", "trends", "fleet"]);

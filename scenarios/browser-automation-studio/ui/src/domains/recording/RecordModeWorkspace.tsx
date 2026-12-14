@@ -312,7 +312,7 @@ export function RecordModeWorkspace({
   const [executionFooter, setExecutionFooter] = useState<ReactNode>(null);
 
   // Confirmation dialog for unsaved actions
-  const { dialogState: confirmDialogState, confirm, close: closeConfirmDialog } = useConfirmDialog();
+  const { dialogState: confirmDialogState, requestConfirmation, close: closeConfirmDialog } = useConfirmDialog();
 
   // Error management state for enhanced error banner
   const [errorDetails, setErrorDetails] = useState<ErrorDetails | null>(null);
@@ -373,7 +373,7 @@ export function RecordModeWorkspace({
   const handleExecuteClick = useCallback(async () => {
     // If we have unsaved recorded actions, confirm before switching
     if (identifiedActions.length > 0 && !isRecording) {
-      const confirmed = await confirm({
+      const confirmed = await requestConfirmation({
         title: 'Unsaved Recording',
         message: 'You have recorded actions that have not been saved as a workflow. Switching to execution mode will not save these actions. Continue?',
         confirmLabel: 'Continue',
@@ -383,7 +383,7 @@ export function RecordModeWorkspace({
       if (!confirmed) return;
     }
     setShowWorkflowPicker(true);
-  }, [identifiedActions.length, isRecording, confirm]);
+  }, [identifiedActions.length, isRecording, requestConfirmation]);
 
   // Create session when we have a URL or when in recording mode with a profile
   // (profile may have saved tabs to restore, which provides the initial URL)

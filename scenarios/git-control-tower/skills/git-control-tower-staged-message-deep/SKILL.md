@@ -7,7 +7,7 @@ metadata:
   modes: ["contract"]
   tags: ["git-control-tower", "advisory", "commit-draft"]
   status: "active"
-  revision: 6
+  revision: 8
   requires:
     scenarios: ["git-control-tower"]
     commands: ["git-control-tower message evidence"]
@@ -19,12 +19,13 @@ metadata:
 An operator requested a useful commit message for this complete immutable staged
 selection. The `investigation_mode` is `deep` for an initial request or
 `continuation` when a successful partial draft is supplied. For an initial
-request, draft from the immutable collection and newly obtained evidence; there
-is no previous draft or previously covered file. For a continuation, improve the
-previous draft by understanding additional themes and preserve its verified
-coverage. Be selective about detailed reads: useful whole-selection synthesis
-does not require reading every file or complete patch. If evidence access fails,
-explain what prevented progress instead of claiming successful investigation.
+request, draft from the immutable collection and supplied evidence; there is no
+previous draft or previously covered file. For a continuation, improve the
+previous draft with additional themes and preserve its verified coverage.
+Captured complete patches in `draft_context.files` are usable evidence in either
+mode. If extra evidence access fails, still write the best supported message
+from supplied patches and prior evidence. Never return an empty body or
+blocker-only draft while useful captured patches are present.
 
 The input's `contract_version` selects the result meaning. Version 5 separates
 message scope from detailed inspection and uses a raw XML-tagged final result.
@@ -35,30 +36,49 @@ infer a new contract from the selection's size.
 
 ## Version 4: inventory, choose details, synthesize
 
-For both initial and continuation requests, first obtain the complete immutable
-metadata inventory using the supported command below. Take `evidence_job_id`,
-`repository_id`, and `snapshot_digest` from the *same returned deep draft job*:
-the job's ID, repository ID, and snapshot digest (also shown as
-`snapshot.digest`). Do not substitute the collection ID, continuation parent
-ID, workflow execution ID, a general change-subject digest, or a digest from a
-different job. Quote each supplied opaque value. Follow `nextCursor` with
-`--inventory` until the inventory is complete. These small pages list stable
-file IDs, paths and available change metadata; they do not read file bodies.
+Use the complete immutable metadata inventory supplied in
+`draft_context.inventory` when `inventory_complete=true`. Its stable IDs,
+paths and available change metadata are already bound to this workflow input;
+do not fetch the same inventory again. When the flag is false, obtain the
+complete inventory with the supported command below when it is needed to resolve
+a consequential theme. For an initial request, use the supplied patches and
+aggregate counts first; inventory retrieval is supplemental when those support
+a useful draft. Take `evidence_job_id`, `repository_id`, and
+`snapshot_digest` from the *same returned deep draft job*: the job's ID,
+repository ID, and snapshot digest (also shown as `snapshot.digest`). Do not
+substitute the collection ID, continuation parent ID, workflow execution ID, a
+general change-subject digest, or a digest from a different job. Quote each
+supplied opaque value. Follow `nextCursor` with `--inventory` until the
+inventory is complete. These small pages list stable file IDs, paths and
+available change metadata; they do not read file bodies.
 
 `git-control-tower message evidence <evidence_job_id> --repo-id <repository_id> --snapshot <snapshot_digest> --inventory --cursor 0 --max-bytes 16384 --json`
 
 Group the inventory into behavior or change themes. In continuation mode, use
 the previous draft and its covered IDs as context, but do not treat prior text
 as evidence for any new file. In initial mode, begin without assumed coverage.
-Choose important, representative, risky or high-change files across those
-themes, using the available metadata and, for continuations, the prior draft.
-Start with a small useful sample, often
-8–16 files; expand only where a consequential theme remains unclear. Give
+For an initial request, `draft_context.files` already contains complete
+representative immutable patches captured for this selection when available.
+Use those first; do not reread supplied IDs. The scoped evidence CLI is a
+supplement when the supplied patches leave a consequential theme unclear, not
+a prerequisite for drafting. For continuations, `draft_context.files` contains
+captured complete patches that were not already covered by the previous result.
+Use those first alongside the prior draft; do not repeat previously covered IDs
+or treat prior text as evidence for a new file. The scoped evidence CLI is
+optional when additional themes remain unclear. Choose additional important,
+representative, risky or high-change files across unresolved themes. Start with
+a small useful sample, often 8–16 files; expand only where a consequential
+theme remains unclear. Give
 handwritten source, contracts and relevant tests attention before repetitive
 generated or lockfile churn. Paths and counts identify areas to investigate;
 they do not prove the precise behavior of a change. A missing or zero default
 edit count can mean the quick sample did not measure that file; it is not proof
 of no changes. Use judgment when choosing details rather than a fixed ranking.
+
+If the scoped CLI is unavailable, still write the best supported suggestion
+from supplied patches and inventory. Name only consequential behavior that the
+available evidence supports, and describe the unresolved theme briefly. Do
+not return a blocker-only draft when useful captured patches are present.
 
 Request chosen immutable patches by stable ID, for example:
 
@@ -81,10 +101,11 @@ failure. Missing complete patches alone are not a message-scope limitation.
 
 For a continuation, if new evidence changes nothing in the earlier wording,
 explain what was newly learned and why that wording still describes the whole
-selection. If a continuation obtains no new evidence, keep the earlier draft
-available and explicitly report the blocker. For an initial request, if no
-useful evidence was obtained, explain the blocker and do not claim successful
-whole-selection investigation.
+selection. If no new evidence is available, preserve the useful prior message
+and explain the remaining uncertainty; do not replace it with an empty or
+blocker-only result. For an initial request, if no useful evidence was
+obtained, explain the blocker and do not claim successful whole-selection
+investigation.
 
 ## Legacy format 3
 
@@ -142,8 +163,8 @@ field contents. Use empty `trailers` when there are none.
 The workflow declaration owns field names, types and size limits; this skill
 owns investigation and coverage decisions. Keep the result below its 30,000
 character string bound and 48 KiB UTF-8 byte bound.
-Keep `title` to 1–200 UTF-8 bytes with no line breaks and `body` to at most
-6000 UTF-8 bytes. Return no trailers, at most 20 selected source IDs, and at
+Keep `title` to 1–200 UTF-8 bytes with no line breaks and return a non-empty
+`body` of at most 6000 UTF-8 bytes. Return no trailers, at most 20 selected source IDs, and at
 most 16 unknowns of 500 UTF-8 bytes each. These are output bounds, not targets:
 prefer a much shorter commit message.
 GCT binds the result to the immutable workflow input; do not echo

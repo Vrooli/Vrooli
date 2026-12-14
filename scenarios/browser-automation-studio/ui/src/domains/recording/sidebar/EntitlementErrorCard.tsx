@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import * as MonetizationAccount from '@components/MonetizationAccount';
+import * as MonetizationAccount from '@vrooli/react-component-library/MonetizationAccount/2';
 import type { SubscriptionTier } from '@stores/entitlementStore';
 import type { EntitlementErrorCode, EntitlementErrorDetails } from './types';
 

@@ -42,7 +42,7 @@ export function mergeThemes(themes: ThemeDraft[], from: string, into: string): T
 }
 
 const areaDragType = "application/x-release-desk-area";
-const menuItem = "block w-full truncate rounded px-2 py-1 text-left text-xs text-slate-200 hover:bg-slate-800 focus:bg-slate-800";
+const menuItem = "block w-full truncate rounded px-2 py-1 text-left text-xs text-slate-200 hover:bg-app-surface-muted focus:bg-app-surface-muted";
 
 function ActionMenu({ trigger, children, align = "left", ...button }: ButtonHTMLAttributes<HTMLButtonElement> & {
   trigger: ReactNode;
@@ -89,7 +89,7 @@ function ActionMenu({ trigger, children, align = "left", ...button }: ButtonHTML
         onClick={() => setOpen(!open)} onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); }
         }}>{trigger}</button>
-      {open && <span role="menu" aria-label={button["aria-label"]} style={position} className={`fixed z-20 w-56 max-w-[calc(100vw-8px)] overflow-auto rounded-md border border-slate-700 bg-slate-900 p-1 shadow-xl`}
+      {open && <span role="menu" aria-label={button["aria-label"]} style={position} className={`fixed z-20 w-56 max-w-[calc(100vw-8px)] overflow-auto rounded-md border border-app-border bg-app-surface p-1 shadow-xl`}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest('[role="menuitem"]')) { setOpen(false); toggle.current?.focus(); }
         }}
@@ -108,9 +108,9 @@ function AreaChip({ areaKey, label, star, onDragStart, onMove, themes, current, 
   return (
     <ActionMenu draggable={!disabled} disabled={disabled} onDragStart={(e) => onDragStart(e, areaKey)}
       title="Drag to another section, or click to move" aria-label={`Move ${label}`}
-      className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 min-w-0 font-mono text-[11px] text-slate-300 hover:border-slate-500"
+      className="inline-flex items-center gap-1 rounded border border-app-border bg-app-surface-muted/80 px-1.5 py-0.5 min-w-0 font-mono text-[11px] text-slate-300 hover:border-slate-500"
       data-testid={`theme-chip-${areaKey}`} trigger={<>{star && <Star className="h-2.5 w-2.5 text-amber-400" />}<span className="truncate">{label}</span></>}>
-      <span className="block px-2 py-1 text-[10px] uppercase tracking-wider text-slate-400">Move to</span>
+      <span className="block px-2 py-1 text-[10px] uppercase tracking-wider text-app-muted-foreground">Move to</span>
       {themes.filter((t) => t.id !== current).map((t) => (
         <button key={t.id} type="button" role="menuitem" tabIndex={-1} className={menuItem} onClick={() => onMove(areaKey, t.id)}>{t.name}</button>
       ))}
@@ -187,12 +187,12 @@ export function ThemesTab({ controller, compact }: { controller: DeskController;
   if (themes.length === 0) {
     return (
       <div className="mx-auto max-w-xl p-6 text-center" data-testid="release-themes-empty">
-        <WandSparkles className="mx-auto h-6 w-6 text-slate-400" />
+        <WandSparkles className="mx-auto h-6 w-6 text-app-muted-foreground" />
         <h2 className="mt-2 text-base font-semibold text-slate-200">{proposing ? "Grouping areas into sections…" : "No sections yet"}</h2>
-        <p className="mt-1 text-sm text-slate-400">{canPropose ? "Propose themes from the included areas or add a section yourself." : groupingHint + " You can also add a section yourself."}</p>
+        <p className="mt-1 text-sm text-app-muted-foreground">{canPropose ? "Propose themes from the included areas or add a section yourself." : groupingHint + " You can also add a section yourself."}</p>
         {!proposing && (
           <div className="mt-4 space-y-2 text-left">
-            <textarea className="min-h-16 w-full rounded-md border border-slate-700 bg-slate-950 p-2 text-sm text-slate-100" placeholder="Optional note, for example: put the business bundle first." value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note for grouping" />
+            <textarea className="min-h-16 w-full rounded-md border border-app-border bg-app-background p-2 text-sm text-slate-100" placeholder="Optional note, for example: put the business bundle first." value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note for grouping" />
             <button type="button" className={`${buttonClass.primary} w-full`} disabled={Boolean(busy) || !canPropose} onClick={() => void run("themes", () => proposeThemes(ref, note))}><WandSparkles className="h-3.5 w-3.5" />Propose themes</button>
             {addSection}
           </div>
@@ -205,20 +205,20 @@ export function ThemesTab({ controller, compact }: { controller: DeskController;
     <div className={compact ? "min-h-full" : "flex h-full min-h-0"} data-testid="release-themes">
       <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
         <input type="search" aria-label="Find an area" placeholder="Find an area by name or key" value={query}
-          onChange={(e) => setQuery(e.target.value)} className="mb-2 w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100" />
-        {search && <p role="status" className="mb-2 text-xs text-slate-400">{matchCount} matching {matchCount === 1 ? "area" : "areas"}</p>}
-        <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
+          onChange={(e) => setQuery(e.target.value)} className="mb-2 w-full rounded border border-app-border bg-app-background px-3 py-2 text-sm text-slate-100" />
+        {search && <p role="status" className="mb-2 text-xs text-app-muted-foreground">{matchCount} matching {matchCount === 1 ? "area" : "areas"}</p>}
+        <div className="mb-3 flex items-center justify-between text-xs text-app-muted-foreground">
           <span>{themes.length} sections · order is the order in the draft</span>
           {addSection}
         </div>
         <div className={`grid gap-3 ${compact ? "" : "xl:grid-cols-2"}`}>
           {groups.map(({ theme, i, keys }) => (
-            <div key={theme.id} {...dropOn(theme.id)} className={`min-w-0 rounded-lg border bg-slate-950/40 p-3 ${dragOver === theme.id ? "border-cyan-500 bg-cyan-950/20" : "border-slate-800"}`} data-testid={`theme-card-${theme.id}`}>
+            <div key={theme.id} {...dropOn(theme.id)} className={`min-w-0 rounded-lg border bg-app-background/40 p-3 ${dragOver === theme.id ? "border-cyan-500 bg-cyan-950/20" : "border-slate-800"}`} data-testid={`theme-card-${theme.id}`}>
               <div className="flex items-start gap-2">
                 {form?.id === theme.id ? (
                   <form className="min-w-0 flex-1 space-y-1.5" onSubmit={saveName}>
-                    <input disabled={locked} className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-100" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label="Section name" maxLength={80} autoFocus />
-                    <input disabled={locked} className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-300" value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} aria-label="Tagline" maxLength={160} placeholder="Tagline" />
+                    <input disabled={locked} className="w-full rounded border border-app-border bg-app-background px-2 py-1 text-sm text-slate-100" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label="Section name" maxLength={80} autoFocus />
+                    <input disabled={locked} className="w-full rounded border border-app-border bg-app-background px-2 py-1 text-sm text-slate-300" value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} aria-label="Tagline" maxLength={160} placeholder="Tagline" />
                     <div className="flex gap-2"><button type="submit" disabled={locked || !form.name.trim()} className={buttonClass.primary}>Save</button><button type="button" disabled={locked} className={buttonClass.ghost} onClick={() => setForm(null)}>Cancel</button></div>
                   </form>
                 ) : (
@@ -226,18 +226,18 @@ export function ThemesTab({ controller, compact }: { controller: DeskController;
                     <b className="break-all font-semibold text-slate-100">{theme.name}</b>{theme.tagline && <>: {theme.tagline}</>}
                   </button>
                 )}
-                <ActionMenu align="right" disabled={locked} className="grid h-7 w-7 place-items-center rounded text-slate-400 hover:bg-slate-800" aria-label={`${theme.name} options`} trigger={<MoreVertical className="h-3.5 w-3.5" />}>
+                <ActionMenu align="right" disabled={locked} className="grid h-7 w-7 place-items-center rounded text-app-muted-foreground hover:bg-app-surface-muted" aria-label={`${theme.name} options`} trigger={<MoreVertical className="h-3.5 w-3.5" />}>
                   <button type="button" role="menuitem" tabIndex={-1} className={menuItem} onClick={() => rename(theme)}>Rename</button>
                   {i > 0 && <button type="button" role="menuitem" tabIndex={-1} className={menuItem} onClick={() => { void save(reorder(themes, i, i - 1)); }}>Move up</button>}
                   {i < themes.length - 1 && <button type="button" role="menuitem" tabIndex={-1} className={menuItem} onClick={() => { void save(reorder(themes, i, i + 1)); }}>Move down</button>}
-                  {themes.length > 1 && <span className="block px-2 pb-0.5 pt-1.5 text-[10px] uppercase tracking-wider text-slate-400">Merge into</span>}
+                  {themes.length > 1 && <span className="block px-2 pb-0.5 pt-1.5 text-[10px] uppercase tracking-wider text-app-muted-foreground">Merge into</span>}
                   {themes.filter((t) => t.id !== theme.id).map((t) => <button key={t.id} type="button" role="menuitem" tabIndex={-1} className={menuItem} onClick={() => { void save(mergeThemes(themes, theme.id, t.id)); }}>{t.name}</button>)}
-                  <button type="button" role="menuitem" tabIndex={-1} className="mt-1 block w-full rounded border-t border-slate-800 px-2 py-1 text-left text-xs text-rose-300 hover:bg-slate-800" onClick={() => { void save(themes.filter((t) => t.id !== theme.id)); }}>Remove section (areas stay)</button>
+                  <button type="button" role="menuitem" tabIndex={-1} className="mt-1 block w-full rounded border-t border-slate-800 px-2 py-1 text-left text-xs text-rose-300 hover:bg-app-surface-muted" onClick={() => { void save(themes.filter((t) => t.id !== theme.id)); }}>Remove section (areas stay)</button>
                 </ActionMenu>
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <AreaList keys={keys} renderArea={(key) => <AreaChip disabled={locked} key={key} areaKey={key} label={label(key)} star={rows.get(key)?.highlighted} onDragStart={onDragStart} onMove={move} themes={themes} current={theme.id} />} />
-                {theme.areaKeys.length === 0 && <span className="text-[11px] text-slate-400">Drop areas here</span>}
+                {theme.areaKeys.length === 0 && <span className="text-[11px] text-app-muted-foreground">Drop areas here</span>}
               </div>
             </div>
           ))}
@@ -248,24 +248,24 @@ export function ThemesTab({ controller, compact }: { controller: DeskController;
           <SectionLabel>Not in a section · {unassigned.length}</SectionLabel>
           <div className="flex flex-wrap gap-1.5">
             <AreaList keys={remaining} renderArea={(key) => <AreaChip disabled={locked} key={key} areaKey={key} label={label(key)} star={rows.get(key)?.highlighted} onDragStart={onDragStart} onMove={move} themes={themes} current={UNASSIGNED} />} />
-            {unassigned.length === 0 && <span className="text-[11px] text-slate-400">Every included area is in a section.</span>}
+            {unassigned.length === 0 && <span className="text-[11px] text-app-muted-foreground">Every included area is in a section.</span>}
           </div>
         </div>
         {omitted.length > 0 && (
           <div>
             <SectionLabel>Excluded by you · {excluded.length}</SectionLabel>
-            <div className="flex flex-wrap gap-1.5"><AreaList keys={omitted} renderArea={(key) => <span key={key} className="rounded border border-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-slate-400 break-all line-through">{label(key)}</span>} /></div>
+            <div className="flex flex-wrap gap-1.5"><AreaList keys={omitted} renderArea={(key) => <span key={key} className="rounded border border-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-app-muted-foreground break-all line-through">{label(key)}</span>} /></div>
           </div>
         )}
         <div>
           <h3 className="text-sm font-semibold text-slate-200">Organize sections</h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate-400">Drag areas between sections, or click one to move it. Rename or merge from a section's menu. Starred areas are always mentioned.</p>
+          <p className="mt-1 text-xs leading-relaxed text-app-muted-foreground">Drag areas between sections, or click one to move it. Rename or merge from a section's menu. Starred areas are always mentioned.</p>
         </div>
         <div className="space-y-2">
           <label className="block text-sm text-slate-300" htmlFor="release-regroup-note">Regroup with a note</label>
-          <textarea id="release-regroup-note" className="min-h-20 w-full rounded-md border border-slate-700 bg-slate-950 p-2 text-sm text-slate-100" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Put the business bundle first. Fold quality gates into platform." />
+          <textarea id="release-regroup-note" className="min-h-20 w-full rounded-md border border-app-border bg-app-background p-2 text-sm text-slate-100" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Put the business bundle first. Fold quality gates into platform." />
           <button type="button" className={buttonClass.ai} disabled={locked || !canPropose} onClick={() => void run("themes", () => proposeThemes(ref, note))}><WandSparkles className="h-3.5 w-3.5" />{proposing ? "Regrouping…" : "Regroup"}</button>
-          <p className="text-[11px] text-slate-400">{canPropose ? "Regrouping replaces these sections. Your draft text is kept." : groupingHint}</p>
+          <p className="text-[11px] text-app-muted-foreground">{canPropose ? "Regrouping replaces these sections. Your draft text is kept." : groupingHint}</p>
         </div>
       </aside>
     </div>

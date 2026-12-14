@@ -68,6 +68,7 @@ export interface UsePreviewSettingsPanelReturn {
   isResizing: boolean;
   /** Handler to start resizing (attach to resize handle) */
   handleResizeStart: (e: React.MouseEvent) => void;
+  handleResizeKeyDown: (e: React.KeyboardEvent) => void;
 }
 
 // ============================================================================
@@ -91,6 +92,18 @@ export function usePreviewSettingsPanel(): UsePreviewSettingsPanelReturn {
     setIsResizing(true);
     resizeStartXRef.current = e.clientX;
     resizeStartWidthRef.current = width;
+  }, [width]);
+
+  const handleResizeKeyDown = useCallback((e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? 64 : 16;
+    const nextWidth = e.key === 'ArrowLeft' ? width - step
+      : e.key === 'ArrowRight' ? width + step
+      : e.key === 'Home' ? PANEL_MIN_WIDTH
+      : e.key === 'End' ? PANEL_MAX_WIDTH
+      : null;
+    if (nextWidth === null) return;
+    e.preventDefault();
+    setWidth(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, nextWidth)));
   }, [width]);
 
   // Mouse move handler for resize
@@ -133,5 +146,6 @@ export function usePreviewSettingsPanel(): UsePreviewSettingsPanelReturn {
     maxWidth: PANEL_MAX_WIDTH,
     isResizing,
     handleResizeStart,
+    handleResizeKeyDown,
   };
 }

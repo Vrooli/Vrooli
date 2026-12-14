@@ -3,7 +3,7 @@ import { RefreshCw, Smartphone } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { EmptyNotice, QueryError } from "../components/QueryNotice";
 import { ListGroup, ListItem, ListRow } from "../components/ListRow";
-import { SkeletonRows } from "../components/Skeleton";
+import { SkeletonRows } from "../components/SkeletonRows";
 import { strings } from "../consts/strings";
 import { selectors } from "../consts/selectors";
 import { useTranslation } from "../i18n";

@@ -3,7 +3,8 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Check, Pencil, ShieldOff } from "lucide-react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";
@@ -34,6 +35,7 @@ export function DeviceList() {
   const approve = useApprovePairingMutation();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
+  const [deviceToRevoke, setDeviceToRevoke] = useState<Device | null>(null);
 
   const startRename = (device: Device) => {
     setEditingId(device.id);
@@ -48,9 +50,7 @@ export function DeviceList() {
   };
 
   const handleRevoke = (device: Device) => {
-    if (window.confirm(t(strings.devices.revokeConfirm, { name: device.name }))) {
-      revoke.mutate(device.id);
-    }
+    setDeviceToRevoke(device);
   };
 
   if (devicesQuery.isLoading) {
@@ -73,6 +73,7 @@ export function DeviceList() {
   }
 
   return (
+    <>
     <ul data-testid={selectors.devices.list} className="flex flex-col gap-2">
       {devices.map((device) => (
         <li
@@ -151,5 +152,18 @@ export function DeviceList() {
         </li>
       ))}
     </ul>
+    <AlertDialog
+      open={deviceToRevoke !== null}
+      title="Revoke device?"
+      description={t(strings.devices.revokeConfirm, { name: deviceToRevoke?.name ?? "" })}
+      destructive
+      confirmLabel="Revoke device"
+      onCancel={() => setDeviceToRevoke(null)}
+      onConfirm={() => {
+        if (deviceToRevoke) revoke.mutate(deviceToRevoke.id);
+        setDeviceToRevoke(null);
+      }}
+    />
+    </>
   );
 }

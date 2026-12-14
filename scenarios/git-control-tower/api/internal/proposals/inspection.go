@@ -56,10 +56,14 @@ func (s *Service) views(ctx context.Context, repo Repo, proposals []Proposal) ([
 	views := make([]View, 0, len(proposals))
 	var shared *readContext
 	for _, proposal := range proposals {
-		view := View{Proposal: proposal}
+		view := View{Proposal: proposal, CurrentRevision: proposal.Revision}
 		view.Issues = trailers.Validate(proposal.Message.Subject, proposal.Message.Body, proposal.Message.Trailers, trailers.ValidateOptions{AgentAuthored: !proposal.CreatedBy.IsHuman() && !proposal.Message.OperatorEdited})
 		if proposal.State != StateOpen {
 			view.Freshness = Freshness{State: FreshnessNotApplicable, CheckedAt: s.now()}
+			view.Review = ProjectReview(EligibilityFacts{
+				State: proposal.State, SubjectRevision: proposal.Revision, CurrentRevision: proposal.Revision,
+				Captured: Captured(proposal),
+			})
 			views = append(views, view)
 			continue
 		}
@@ -72,9 +76,32 @@ func (s *Service) views(ctx context.Context, repo Repo, proposals []Proposal) ([
 		}
 		view.Freshness = s.freshness(ctx, repo, proposal, *shared)
 		view.Files = withDynamicFlags(proposal, *shared)
+		view.Review = ProjectReview(EligibilityFacts{
+			State: proposal.State, SubjectRevision: proposal.Revision, CurrentRevision: proposal.Revision,
+			Captured: Captured(proposal), PriorWorkPaths: UncertainPaths(proposal),
+			Branch: proposal.Branch, CurrentBranch: shared.branch,
+			StatusChecked: true, StatusError: errors.Join(shared.headErr, shared.stagedErr, shared.branchErr) != nil,
+			ContentDrift: view.Freshness.Drifted, KeepLaterChanges: true,
+			BaseChanged:          view.Freshness.BaseChanged,
+			StagedVersionDiffers: flaggedPaths(view.Files, FlagStagedVersionDiffers),
+			ForeignStaged:        view.Freshness.ForeignStaged,
+		})
 		views = append(views, view)
 	}
 	return views, nil
+}
+
+func flaggedPaths(files []File, code string) []string {
+	var paths []string
+	for _, file := range files {
+		for _, flag := range file.Flags {
+			if flag.Code == code {
+				paths = append(paths, file.Path)
+				break
+			}
+		}
+	}
+	return paths
 }
 
 type readContext struct {

@@ -203,15 +203,15 @@ function Dashboard({
     if (!error) return null;
 
     return (
-      <div className="px-4 sm:px-6 py-4 bg-red-900/20 border-b border-red-500/30">
+      <div className="px-4 sm:px-6 py-4 bg-[color:var(--color-danger-red-900)]/20 border-b border-[color:var(--color-danger-red-500)]/30">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <WifiOff size={20} className="text-red-400" />
+            <WifiOff size={20} className="text-[color:var(--color-danger-red-400)]" />
             <div>
-              <div className="text-red-400 font-medium">
+              <div className="text-[color:var(--color-danger-red-400)] font-medium">
                 API Connection Failed
               </div>
-              <div className="text-red-300/80 text-sm">{error}</div>
+              <div className="text-[color:var(--color-danger-red-300)]/80 text-sm">{error}</div>
             </div>
           </div>
           <button
@@ -219,7 +219,7 @@ function Dashboard({
               clearError();
               fetchProjects();
             }}
-            className="inline-flex items-center justify-center px-3 py-2 bg-red-500 text-white text-sm rounded-lg hover:bg-red-600 transition-colors"
+            className="inline-flex items-center justify-center px-3 py-2 bg-[color:var(--color-danger-red-500)] text-[color:var(--color-contrast-light)] text-sm rounded-lg hover:bg-[color:var(--color-danger-red-600)] transition-colors"
           >
             Retry
           </button>
@@ -327,13 +327,13 @@ function Dashboard({
       {/* Skip to content link for keyboard navigation */}
       <a
         href="#dashboard-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-flow-accent focus:text-white focus:rounded-md"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-flow-accent focus:text-[color:var(--color-contrast-light)] focus:rounded-md"
       >
         Skip to content
       </a>
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-gray-800 bg-flow-bg/95 backdrop-blur supports-[backdrop-filter]:bg-flow-bg/90">
+      <header className="sticky top-0 z-30 border-b border-[color:var(--color-neutral-gray-800)] bg-flow-bg/95 backdrop-blur supports-[backdrop-filter]:bg-flow-bg/90">
         <div className="px-4 py-4 sm:px-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3 sm:gap-4">
@@ -353,10 +353,10 @@ function Dashboard({
               {/* WebSocket Connection Indicator */}
               {!isWebSocketConnected && (
                 <div
-                  className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded text-xs text-amber-200 bg-amber-500/10 border border-amber-500/30"
+                  className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded text-xs text-[color:var(--color-warning-amber-200)] bg-[color:var(--color-warning-amber-500)]/10 border border-[color:var(--color-warning-amber-500)]/30"
                   title="Live updates temporarily unavailable"
                 >
-                  <WifiOff size={12} className="text-amber-300 animate-pulse" />
+                  <WifiOff size={12} className="text-[color:var(--color-warning-amber-300)] animate-pulse" />
                   <span className="hidden lg:inline">Live updates offline</span>
                 </div>
               )}
@@ -374,7 +374,7 @@ function Dashboard({
                   title="Start Record Mode"
                   aria-label="Start recording actions"
                 >
-                  <Circle size={12} className="text-red-400 fill-red-400" />
+                  <Circle size={12} className="text-[color:var(--color-danger-red-400)] fill-[color:var(--color-danger-red-400)]" />
                   <span className="text-sm">Record</span>
                 </button>
               )}
@@ -382,7 +382,7 @@ function Dashboard({
               {/* Global Search Button */}
               <button
                 onClick={() => setIsSearchModalOpen(true)}
-                className="hidden sm:flex items-center gap-2 px-3 py-1.5 text-subtle hover:text-surface bg-gray-800/50 hover:bg-gray-700 border border-gray-700 rounded-lg transition-colors"
+                className="hidden sm:flex items-center gap-2 px-3 py-1.5 text-subtle hover:text-surface bg-[color:var(--color-neutral-gray-800)]/50 hover:bg-[color:var(--color-neutral-gray-700)] border border-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
                 title={`Search (${getModifierKey()}+K)`}
                 aria-label="Search"
               >
@@ -390,7 +390,7 @@ function Dashboard({
                 <span className="text-sm hidden md:inline">Search</span>
                 <kbd
                   aria-hidden="true"
-                  className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs text-gray-500 bg-gray-800 border border-gray-700 rounded"
+                  className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs text-[color:var(--color-neutral-gray-500)] bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded"
                 >
                   <Command size={10} />K
                 </kbd>
@@ -399,7 +399,7 @@ function Dashboard({
               {/* Mobile search button */}
               <button
                 onClick={() => setIsSearchModalOpen(true)}
-                className="sm:hidden flex items-center justify-center min-h-[44px] min-w-[44px] p-2 text-subtle hover:text-surface hover:bg-gray-700 rounded-lg transition-colors"
+                className="sm:hidden flex items-center justify-center min-h-[44px] min-w-[44px] p-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
                 title="Search"
                 aria-label="Search"
               >
@@ -409,7 +409,7 @@ function Dashboard({
               {onOpenHelp && (
                 <button
                   onClick={onOpenHelp}
-                  className="hidden sm:flex items-center justify-center min-h-[44px] min-w-[44px] p-2 text-subtle hover:text-surface hover:bg-gray-700 rounded-lg transition-colors"
+                  className="hidden sm:flex items-center justify-center min-h-[44px] min-w-[44px] p-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
                   title="Help"
                   aria-label="Open help"
                   data-testid={selectors.dashboard.docsButton}
@@ -420,7 +420,7 @@ function Dashboard({
               {onOpenSettings && (
                 <button
                   onClick={() => onOpenSettings()}
-                  className="flex items-center justify-center min-h-[44px] min-w-[44px] p-2 text-subtle hover:text-surface hover:bg-gray-700 rounded-lg transition-colors"
+                  className="flex items-center justify-center min-h-[44px] min-w-[44px] p-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
                   title={`Settings (${getModifierKey()}+,)`}
                   aria-label="Open settings"
                   data-testid={selectors.dashboard.settingsButton}
@@ -475,7 +475,7 @@ function Dashboard({
       <button
         type="button"
         onClick={onCreateProject}
-        className="md:hidden fixed bottom-6 right-6 z-40 w-14 h-14 bg-flow-accent text-white rounded-full shadow-lg hover:bg-blue-600 transition-all hover:shadow-xl flex items-center justify-center"
+        className="md:hidden fixed bottom-6 right-6 z-40 w-14 h-14 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-full shadow-lg hover:bg-app-primary transition-all hover:shadow-xl flex items-center justify-center"
         aria-label="Create new project"
       >
         <Plus size={24} />

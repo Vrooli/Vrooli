@@ -76,7 +76,7 @@ describe("RunDetail", () => {
     );
     renderDetail("missing");
     await waitFor(() => {
-      expect(screen.getByTestId(selectors.runs.empty)).toBeInTheDocument();
+      expect(screen.getByRole("region")).toBeInTheDocument();
     });
   });
 

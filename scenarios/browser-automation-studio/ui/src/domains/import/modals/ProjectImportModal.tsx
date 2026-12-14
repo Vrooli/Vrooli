@@ -200,8 +200,8 @@ export function ProjectImportModal({
       onDismiss={onClose}
       ariaLabelledBy={titleId}
       size="wide"
-      overlayClassName="bg-black/70 backdrop-blur-sm"
-      className="bg-gray-900 border border-gray-700/50 shadow-2xl rounded-2xl overflow-hidden !p-0"
+      overlayClassName="bg-[color:var(--color-contrast-dark)]/70 backdrop-blur-sm"
+      className="bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)]/50 shadow-2xl rounded-2xl overflow-hidden !p-0"
     >
       <div data-testid={selectors.dialogs.projectImport.root} className="flex flex-col max-h-[inherit]">
         {/* Header - fixed at top, condensed on mobile */}
@@ -211,7 +211,7 @@ export function ProjectImportModal({
             type="button"
             data-testid={selectors.dialogs.base.closeButton}
             onClick={onClose}
-            className="absolute top-3 right-3 md:top-4 md:right-4 p-1.5 md:p-2 text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+            className="absolute top-3 right-3 md:top-4 md:right-4 p-1.5 md:p-2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
             aria-label="Close import modal"
             disabled={isImporting}
           >
@@ -220,18 +220,18 @@ export function ProjectImportModal({
 
           {/* Icon & Title - inline on mobile, stacked on desktop */}
           <div className="flex items-center gap-3 md:flex-col md:items-center md:text-center md:gap-0 mb-1 md:mb-2">
-            <div className="w-10 h-10 md:w-14 md:h-14 bg-gradient-to-br from-green-500/30 to-emerald-500/20 rounded-xl md:rounded-2xl flex items-center justify-center md:mb-4 shadow-lg shadow-green-500/10 flex-shrink-0">
-              <Upload size={20} className="md:hidden text-green-400" />
-              <Upload size={28} className="hidden md:block text-green-400" />
+            <div className="w-10 h-10 md:w-14 md:h-14 bg-gradient-to-br from-[color:var(--color-success-green-500)]/30 to-[color:var(--color-success-emerald-500)]/20 rounded-xl md:rounded-2xl flex items-center justify-center md:mb-4 shadow-lg shadow-[color:var(--color-success-green-500)]/10 flex-shrink-0">
+              <Upload size={20} className="md:hidden text-[color:var(--color-success-green-400)]" />
+              <Upload size={28} className="hidden md:block text-[color:var(--color-success-green-400)]" />
             </div>
             <div>
               <h2
                 id={titleId}
-                className="text-lg md:text-xl font-bold text-white tracking-tight"
+                className="text-lg md:text-xl font-bold text-[color:var(--color-contrast-light)] tracking-tight"
               >
                 Import Project
               </h2>
-              <p className="text-xs md:text-sm text-gray-400 md:mt-1">
+              <p className="text-xs md:text-sm text-[color:var(--color-neutral-gray-400)] md:mt-1">
                 {showPreview
                   ? 'Review and import the project'
                   : 'Drag a folder or browse to select'}
@@ -342,7 +342,7 @@ function SelectStep({
           type="button"
           data-testid={selectors.dialogs.projectImport.cancelButton}
           onClick={onClose}
-          className="px-5 py-2.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+          className="px-5 py-2.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors"
           disabled={isInspecting}
         >
           Cancel
@@ -352,7 +352,7 @@ function SelectStep({
           data-testid={selectors.dialogs.projectImport.validateButton}
           onClick={onValidate}
           disabled={isInspecting || !folderPath.trim()}
-          className="px-5 py-2.5 bg-gradient-to-r from-flow-accent to-blue-600 text-white font-medium rounded-xl hover:from-blue-500 hover:to-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-flow-accent/20 hover:shadow-flow-accent/30"
+          className="px-5 py-2.5 bg-gradient-to-r from-flow-accent to-app-primary text-[color:var(--color-contrast-light)] font-medium rounded-xl hover:from-[color:var(--color-primary-blue-500)] hover:to-[color:var(--color-primary-blue-700)] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-flow-accent/20 hover:shadow-flow-accent/30"
         >
           {isInspecting ? (
             <span className="flex items-center gap-2">
@@ -400,9 +400,9 @@ function PreviewStep({
   return (
     <>
       {/* Folder Path Display */}
-      <div className="mb-4 p-3 bg-gray-800/50 border border-gray-700 rounded-xl">
-        <p className="text-xs text-gray-500 mb-1">Importing from</p>
-        <p className="text-sm text-gray-300 font-mono break-all">
+      <div className="mb-4 p-3 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-xl">
+        <p className="text-xs text-[color:var(--color-neutral-gray-500)] mb-1">Importing from</p>
+        <p className="text-sm text-[color:var(--color-neutral-gray-300)] font-mono break-all">
           {inspectResult.folder_path}
         </p>
       </div>
@@ -433,7 +433,7 @@ function PreviewStep({
 
       {/* Name Input */}
       <div className="mb-4">
-        <label className="block text-sm font-medium text-gray-300 mb-2">
+        <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-300)] mb-2">
           Project Name
         </label>
         <input
@@ -441,25 +441,25 @@ function PreviewStep({
           data-testid={selectors.dialogs.projectImport.nameInput}
           value={name}
           onChange={(e) => onNameChange(e.target.value)}
-          className="w-full px-4 py-3 bg-gray-800/50 border-2 border-gray-700/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-flow-accent transition-colors"
+          className="w-full px-4 py-3 bg-[color:var(--color-neutral-gray-800)]/50 border-2 border-[color:var(--color-neutral-gray-700)]/50 rounded-xl text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent transition-colors"
           placeholder="Project name"
         />
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-[color:var(--color-neutral-gray-500)]">
           Leave empty to use name from metadata or folder name
         </p>
       </div>
 
       {/* Description Input */}
       <div className="mb-5">
-        <label className="block text-sm font-medium text-gray-400 mb-2">
-          Description <span className="text-gray-600 font-normal">(optional)</span>
+        <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-400)] mb-2">
+          Description <span className="text-[color:var(--color-neutral-gray-600)] font-normal">(optional)</span>
         </label>
         <textarea
           data-testid={selectors.dialogs.projectImport.descriptionInput}
           value={description}
           onChange={(e) => onDescriptionChange(e.target.value)}
           rows={2}
-          className="w-full px-4 py-3 bg-gray-800/50 border-2 border-gray-700/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-flow-accent resize-none transition-colors"
+          className="w-full px-4 py-3 bg-[color:var(--color-neutral-gray-800)]/50 border-2 border-[color:var(--color-neutral-gray-700)]/50 rounded-xl text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent resize-none transition-colors"
           placeholder="Describe what this project is for..."
         />
       </div>
@@ -479,7 +479,7 @@ function PreviewStep({
         <button
           type="button"
           onClick={onBack}
-          className="px-4 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+          className="px-4 py-2 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors"
           disabled={isImporting}
         >
           Back
@@ -489,7 +489,7 @@ function PreviewStep({
             type="button"
             data-testid={selectors.dialogs.projectImport.cancelButton}
             onClick={onClose}
-            className="px-5 py-2.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+            className="px-5 py-2.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors"
             disabled={isImporting}
           >
             Cancel
@@ -499,7 +499,7 @@ function PreviewStep({
             data-testid={selectors.dialogs.projectImport.importButton}
             onClick={onImport}
             disabled={isImporting}
-            className="px-5 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-medium rounded-xl hover:from-green-400 hover:to-emerald-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-green-500/20 hover:shadow-green-500/30"
+            className="px-5 py-2.5 bg-gradient-to-r from-[color:var(--color-success-green-500)] to-[color:var(--color-success-emerald-600)] text-[color:var(--color-contrast-light)] font-medium rounded-xl hover:from-[color:var(--color-success-green-400)] hover:to-[color:var(--color-success-emerald-500)] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-[color:var(--color-success-green-500)]/20 hover:shadow-[color:var(--color-success-green-500)]/30"
           >
             {isImporting ? (
               <span className="flex items-center gap-2">

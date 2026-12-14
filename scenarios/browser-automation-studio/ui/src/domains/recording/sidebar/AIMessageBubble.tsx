@@ -9,7 +9,7 @@
  * - Human intervention state
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AIMessage, AIMessageStatus, AINavigationStep } from './types';
 import type { BrowserAction } from '../ai-navigation/types';
 import { displayActionDetail, displayActionPreview, redactActionUrl } from '../utils/actionDisplay';
@@ -270,55 +270,55 @@ function getStatusConfig(status: AIMessageStatus): {
       return {
         icon: <LoaderIcon className="w-3 h-3 animate-spin" />,
         label: 'Starting',
-        className: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
+        className: 'bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]',
       };
     case 'running':
       return {
         icon: <LoaderIcon className="w-3 h-3 animate-spin" />,
         label: 'Navigating',
-        className: 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300',
+        className: 'bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/40 text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-300)]',
       };
     case 'aborting':
       return {
         icon: <StopIcon className="w-3 h-3 animate-pulse" />,
         label: 'Stopping',
-        className: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300',
+        className: 'bg-[color:var(--color-warning-orange-100)] dark:bg-[color:var(--color-warning-orange-900)]/40 text-[color:var(--color-warning-orange-700)] dark:text-[color:var(--color-warning-orange-300)]',
       };
     case 'observation_unavailable':
       return {
         icon: <XCircleIcon className="w-3 h-3" />,
         label: 'Connection lost',
-        className: 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300',
+        className: 'bg-[color:var(--color-warning-yellow-100)] dark:bg-[color:var(--color-warning-yellow-900)]/40 text-[color:var(--color-warning-yellow-700)] dark:text-[color:var(--color-warning-yellow-300)]',
       };
     case 'completed':
       return {
         icon: <CheckCircleIcon className="w-3 h-3" />,
         label: 'Completed',
-        className: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300',
+        className: 'bg-[color:var(--color-success-green-100)] dark:bg-[color:var(--color-success-green-900)]/40 text-[color:var(--color-success-green-700)] dark:text-[color:var(--color-success-green-300)]',
       };
     case 'failed':
       return {
         icon: <XCircleIcon className="w-3 h-3" />,
         label: 'Failed',
-        className: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300',
+        className: 'bg-[color:var(--color-danger-red-100)] dark:bg-[color:var(--color-danger-red-900)]/40 text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-300)]',
       };
     case 'aborted':
       return {
         icon: <StopIcon className="w-3 h-3" />,
         label: 'Stopped',
-        className: 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300',
+        className: 'bg-[color:var(--color-warning-yellow-100)] dark:bg-[color:var(--color-warning-yellow-900)]/40 text-[color:var(--color-warning-yellow-700)] dark:text-[color:var(--color-warning-yellow-300)]',
       };
     case 'awaiting_human':
       return {
         icon: <HandIcon className="w-3 h-3" />,
         label: 'Waiting for you',
-        className: 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300',
+        className: 'bg-[color:var(--color-accent-purple-100)] dark:bg-[color:var(--color-accent-purple-900)]/40 text-[color:var(--color-accent-purple-700)] dark:text-[color:var(--color-accent-purple-300)]',
       };
     default:
       return {
         icon: <LoaderIcon className="w-3 h-3" />,
         label: 'Unknown',
-        className: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
+        className: 'bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]',
       };
   }
 }
@@ -330,15 +330,15 @@ function getStatusConfig(status: AIMessageStatus): {
 function UserMessage({ message }: { message: AIMessage }) {
   return (
     <div className="flex items-start gap-3 mb-4">
-      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-purple-600 flex items-center justify-center">
-        <UserIcon className="w-4 h-4 text-white" />
+      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-[color:var(--color-accent-purple-600)] flex items-center justify-center">
+        <UserIcon className="w-4 h-4 text-[color:var(--color-contrast-light)]" />
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
-          <span className="text-sm font-medium text-gray-900 dark:text-white">You</span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">{formatTime(message.timestamp)}</span>
+          <span className="text-sm font-medium text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)]">You</span>
+          <span className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">{formatTime(message.timestamp)}</span>
         </div>
-        <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+        <p className="text-sm text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] whitespace-pre-wrap">
           {message.content}
         </p>
       </div>
@@ -360,7 +360,7 @@ function SystemMessage({ message }: { message: AIMessage }) {
   // Regular system message
   return (
     <div className="flex justify-center mb-4">
-      <div className="bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded-lg px-3 py-1.5 text-xs max-w-[90%]">
+      <div className="bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] rounded-lg px-3 py-1.5 text-xs max-w-[90%]">
         {message.content}
       </div>
     </div>
@@ -390,53 +390,53 @@ function TimelineStep({ step, isRunning, isAborting, isLatest }: TimelineStepPro
   // - Goal achieved: green border
   // - Default: gray border
   const nodeColorClass = hasError
-    ? 'border-red-500 dark:border-red-400 bg-red-50 dark:bg-red-900/20'
+    ? 'border-[color:var(--color-danger-red-500)] dark:border-[color:var(--color-danger-red-400)] bg-[color:var(--color-danger-red-50)] dark:bg-[color:var(--color-danger-red-900)]/20'
     : isCurrentlyAborting
-      ? 'border-orange-500 dark:border-orange-400 ring-4 ring-orange-500/30 bg-orange-50 dark:bg-orange-900/20'
+      ? 'border-[color:var(--color-warning-orange-500)] dark:border-[color:var(--color-warning-orange-400)] ring-4 ring-[color:var(--color-warning-orange-500)]/30 bg-[color:var(--color-warning-orange-50)] dark:bg-[color:var(--color-warning-orange-900)]/20'
     : isCurrentlyRunning
-      ? 'border-purple-500 dark:border-purple-400 ring-4 ring-purple-500/30 animate-pulse'
+      ? 'border-[color:var(--color-accent-purple-500)] dark:border-[color:var(--color-accent-purple-400)] ring-4 ring-[color:var(--color-accent-purple-500)]/30 animate-pulse'
       : step.goalAchieved
-        ? 'border-green-500 dark:border-green-400 bg-green-50 dark:bg-green-900/20 ring-2 ring-purple-500/40'
-        : 'border-purple-400 dark:border-purple-500 bg-white dark:bg-gray-900 ring-2 ring-purple-500/30';
+        ? 'border-[color:var(--color-success-green-500)] dark:border-[color:var(--color-success-green-400)] bg-[color:var(--color-success-green-50)] dark:bg-[color:var(--color-success-green-900)]/20 ring-2 ring-[color:var(--color-accent-purple-500)]/40'
+        : 'border-[color:var(--color-accent-purple-400)] dark:border-[color:var(--color-accent-purple-500)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] ring-2 ring-[color:var(--color-accent-purple-500)]/30';
 
   return (
-    <div className={`relative ml-8 mb-3 ${isCurrentlyRunning ? 'ring-2 ring-purple-500/20 rounded-lg' : ''}`}>
+    <div className={`relative ml-8 mb-3 ${isCurrentlyRunning ? 'ring-2 ring-[color:var(--color-accent-purple-500)]/20 rounded-lg' : ''}`}>
       {/* Timeline node */}
-      <div className={`absolute -left-10 top-3 w-6 h-6 rounded-full border-2 flex items-center justify-center text-gray-500 dark:text-gray-400 ${nodeColorClass}`}>
+      <div className={`absolute -left-10 top-3 w-6 h-6 rounded-full border-2 flex items-center justify-center text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] ${nodeColorClass}`}>
         {getActionIcon(step.action.type)}
       </div>
 
       {/* Step card */}
-      <div className="bg-gray-50 dark:bg-gray-800/60 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+      <div className="bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/60 rounded-lg border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] shadow-sm hover:shadow-md transition-shadow overflow-hidden">
         {/* Header - clickable to expand/collapse */}
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
           aria-expanded={isExpanded}
           aria-controls={detailsId}
-          className="w-full flex items-center gap-2 px-3 py-2 bg-white/50 dark:bg-gray-800/50 hover:bg-gray-100/50 dark:hover:bg-gray-700/50 transition-colors text-left"
+          className="w-full flex items-center gap-2 px-3 py-2 bg-app-surface/50 dark:bg-[color:var(--color-neutral-gray-800)]/50 hover:bg-[color:var(--color-neutral-gray-100)]/50 dark:hover:bg-[color:var(--color-neutral-gray-700)]/50 transition-colors text-left"
         >
-          <span className="flex-shrink-0 w-5 h-5 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 text-xs font-bold flex items-center justify-center">
+          <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[color:var(--color-accent-purple-100)] dark:bg-[color:var(--color-accent-purple-900)]/50 text-[color:var(--color-accent-purple-700)] dark:text-[color:var(--color-accent-purple-300)] text-xs font-bold flex items-center justify-center">
             {step.stepNumber}
           </span>
-          <span className="text-sm font-medium text-gray-900 dark:text-white flex-1 min-w-0 truncate">
+          <span className="text-sm font-medium text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)] flex-1 min-w-0 truncate">
             {getActionLabel(step.action)}
           </span>
           {step.durationMs > 0 && (
-            <span className="text-xs font-mono text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded flex-shrink-0">
+            <span className="text-xs font-mono text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-700)] px-1.5 py-0.5 rounded flex-shrink-0">
               {formatDuration(step.durationMs)}
             </span>
           )}
           {(hasReasoning || !!step.inferenceReceipt) && (
-            <ChevronDownIcon className={`w-4 h-4 text-gray-400 flex-shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+            <ChevronDownIcon className={`w-4 h-4 text-[color:var(--color-neutral-gray-400)] flex-shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
           )}
         </button>
 
         {/* URL - always visible */}
         {step.currentUrl && (
-          <div className="flex items-center gap-2 px-3 py-1.5 text-xs border-t border-gray-200 dark:border-gray-700">
-            <GlobeIcon className="w-3 h-3 flex-shrink-0 text-gray-400" />
-            <span className="font-mono text-gray-600 dark:text-gray-400 truncate" title={redactActionUrl(step.currentUrl)}>
+          <div className="flex items-center gap-2 px-3 py-1.5 text-xs border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
+            <GlobeIcon className="w-3 h-3 flex-shrink-0 text-[color:var(--color-neutral-gray-400)]" />
+            <span className="font-mono text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] truncate" title={redactActionUrl(step.currentUrl)}>
               {truncateUrl(redactActionUrl(step.currentUrl))}
             </span>
           </div>
@@ -447,46 +447,46 @@ function TimelineStep({ step, isRunning, isAborting, isLatest }: TimelineStepPro
           <div id={detailsId}>
             {/* Reasoning */}
             {hasReasoning && (
-              <div className="px-3 py-2 bg-purple-50/50 dark:bg-purple-900/10 border-l-2 border-purple-400 border-t border-gray-200 dark:border-gray-700">
-                <p className="text-xs font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-0.5">
+              <div className="px-3 py-2 bg-[color:var(--color-accent-purple-50)]/50 dark:bg-[color:var(--color-accent-purple-900)]/10 border-l-2 border-[color:var(--color-accent-purple-400)] border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
+                <p className="text-xs font-semibold text-[color:var(--color-accent-purple-600)] dark:text-[color:var(--color-accent-purple-400)] uppercase tracking-wider mb-0.5">
                   Reasoning
                 </p>
-                <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                <p className="text-sm text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] leading-relaxed">
                   {step.reasoning}
                 </p>
               </div>
             )}
 
             {step.inferenceReceipt && (
-              <div className="px-3 py-2 space-y-1 border-t border-gray-200 dark:border-gray-700 bg-blue-50/40 dark:bg-blue-900/10">
-                <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">Gateway receipt · driver reported</p>
-                <p className="text-xs text-gray-700 dark:text-gray-300">
+              <div className="px-3 py-2 space-y-1 border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-primary-blue-50)]/40 dark:bg-[color:var(--color-primary-blue-900)]/10">
+                <p className="text-xs font-semibold text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-300)]">Gateway receipt · driver reported</p>
+                <p className="text-xs text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">
                   Source: <span className="font-medium">{step.inferenceReceipt.source}</span>
                   {step.inferenceReceipt.provider && ` · ${step.inferenceReceipt.provider}`}
                   {step.inferenceReceipt.model && ` / ${step.inferenceReceipt.model}`}
                 </p>
-                <p className="text-xs text-gray-700 dark:text-gray-300">
+                <p className="text-xs text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">
                   Tokens: {step.inferenceReceipt.inputTokens} input · {step.inferenceReceipt.outputTokens} output
                 </p>
                 {step.inferenceReceipt.providerCallsMade > 0 && (
-                  <p className="text-xs text-gray-700 dark:text-gray-300">Provider calls: {step.inferenceReceipt.providerCallsMade}</p>
+                  <p className="text-xs text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">Provider calls: {step.inferenceReceipt.providerCallsMade}</p>
                 )}
                 {step.inferenceReceipt.costMicros && (
-                  <p className="text-xs text-gray-700 dark:text-gray-300">
+                  <p className="text-xs text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">
                     Cost (micros): {step.inferenceReceipt.costMicros}
                     {step.inferenceReceipt.costProvenance && ` · ${step.inferenceReceipt.costProvenance}`}
                   </p>
                 )}
                 {step.inferenceReceipt.creditsCharged && (
-                  <p className="text-xs text-gray-700 dark:text-gray-300">Credits charged: {step.inferenceReceipt.creditsCharged}</p>
+                  <p className="text-xs text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">Credits charged: {step.inferenceReceipt.creditsCharged}</p>
                 )}
                 {step.inferenceReceipt.accountingStatus && (
-                  <p className="text-xs text-gray-700 dark:text-gray-300">Gateway accounting: {step.inferenceReceipt.accountingStatus}</p>
+                  <p className="text-xs text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">Gateway accounting: {step.inferenceReceipt.accountingStatus}</p>
                 )}
-                <p className="text-[11px] font-mono text-gray-500 dark:text-gray-400 break-all">
+                <p className="text-[11px] font-mono text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] break-all">
                   Operation: {step.inferenceReceipt.rootOperationId}
                 </p>
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                <p className="text-[11px] text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
                   Callback evidence is shown for review; it does not authorize settlement.
                 </p>
               </div>
@@ -495,47 +495,47 @@ function TimelineStep({ step, isRunning, isAborting, isLatest }: TimelineStepPro
             {/* Action-specific details */}
             {(step.action.coordinates || step.action.selector || step.action.value !== undefined || step.action.text !== undefined ||
               step.action.result !== undefined || step.action.success !== undefined || (step.action.url && step.action.type === 'navigate')) && (
-              <div className="px-3 py-2 space-y-1.5 border-t border-gray-200 dark:border-gray-700">
+              <div className="px-3 py-2 space-y-1.5 border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
                 {step.action.selector && (
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
+                  <div className="text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]">
                     <span className="font-medium">Selector:</span>{' '}
                     <span className="font-mono break-all">{step.action.selector}</span>
                   </div>
                 )}
                 {step.action.value !== undefined && (
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
+                  <div className="text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]">
                     <span className="font-medium">Value:</span>{' '}
                     <span className="font-mono break-all">{formatActionDetail(step.action, 'value', step.action.value)}</span>
                   </div>
                 )}
                 {step.action.text !== undefined && (
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
+                  <div className="text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]">
                     <span className="font-medium">Text:</span>{' '}
                     <span className="break-words">{formatActionDetail(step.action, 'text', step.action.text)}</span>
                   </div>
                 )}
                 {step.action.result !== undefined && (
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
+                  <div className="text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]">
                     <span className="font-medium">Result:</span>{' '}
                     <span className="break-words">{formatActionDetail(step.action, 'result', step.action.result)}</span>
                   </div>
                 )}
                 {step.action.success !== undefined && (
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
+                  <div className="text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]">
                     <span className="font-medium">Outcome:</span>{' '}
-                    <span className={step.action.success ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
+                    <span className={step.action.success ? 'text-[color:var(--color-success-green-600)] dark:text-[color:var(--color-success-green-400)]' : 'text-[color:var(--color-danger-red-600)] dark:text-[color:var(--color-danger-red-400)]'}>
                       {step.action.success ? 'Success' : 'Failed'}
                     </span>
                   </div>
                 )}
                 {step.action.coordinates && (
-                  <div className="text-xs bg-gray-100 dark:bg-gray-700/50 rounded px-2 py-1 font-mono text-gray-600 dark:text-gray-400 inline-block">
+                  <div className="text-xs bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-700)]/50 rounded px-2 py-1 font-mono text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] inline-block">
                     ({step.action.coordinates.x}, {step.action.coordinates.y})
                   </div>
                 )}
 
                 {step.action.url && step.action.type === 'navigate' && (
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
+                  <div className="text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]">
                     <span className="font-medium">To:</span>{' '}
                     <span className="font-mono">{truncateUrl(redactActionUrl(step.action.url))}</span>
                   </div>
@@ -547,8 +547,8 @@ function TimelineStep({ step, isRunning, isAborting, isLatest }: TimelineStepPro
 
         {/* Error display - always visible if present */}
         {hasError && (
-          <div className="px-3 py-2 bg-red-50 dark:bg-red-900/20 border-t border-red-200 dark:border-red-800">
-            <p className="text-xs text-red-700 dark:text-red-300">{step.error}</p>
+          <div className="px-3 py-2 bg-[color:var(--color-danger-red-50)] dark:bg-[color:var(--color-danger-red-900)]/20 border-t border-[color:var(--color-danger-red-200)] dark:border-[color:var(--color-danger-red-800)]">
+            <p className="text-xs text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-300)]">{step.error}</p>
           </div>
         )}
       </div>
@@ -566,6 +566,9 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
   const [isCollapsed, setIsCollapsed] = useState(false);
   const latestStepRef = useRef<HTMLDivElement>(null);
   const steps = message.steps ?? [];
+  const progressStyle = {
+    '--navigation-progress-width': `${Math.min((steps.length / 20) * 100, 95)}%`,
+  } as CSSProperties;
   const status = message.status ?? 'pending';
   const lastStep = steps[steps.length - 1];
   const currentUrl = lastStep?.currentUrl ?? '';
@@ -596,7 +599,7 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
   return (
     <div className="mb-4">
       {/* Header card - clickable to collapse/expand */}
-      <div className={`bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 px-3 py-2 ${isCollapsed ? 'rounded-lg' : 'rounded-t-lg'}`}>
+      <div className={`bg-[color:var(--color-accent-purple-50)] dark:bg-[color:var(--color-accent-purple-900)]/20 border border-[color:var(--color-accent-purple-200)] dark:border-[color:var(--color-accent-purple-800)] px-3 py-2 ${isCollapsed ? 'rounded-lg' : 'rounded-t-lg'}`}>
         {/* Goal display */}
         <button
           type="button"
@@ -606,11 +609,11 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
           className="w-full text-left hover:opacity-80 transition-opacity"
         >
           <div className="flex items-start gap-2">
-            <SparklesIcon className="w-4 h-4 text-purple-500 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-purple-900 dark:text-purple-100 font-medium flex-1 min-w-0">
+            <SparklesIcon className="w-4 h-4 text-[color:var(--color-accent-purple-500)] flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-[color:var(--color-accent-purple-900)] dark:text-[color:var(--color-accent-purple-100)] font-medium flex-1 min-w-0">
               {message.content || 'AI Navigation'}
             </p>
-            <ChevronDownIcon className={`w-4 h-4 text-purple-500 flex-shrink-0 transition-transform ${isCollapsed ? '' : 'rotate-180'}`} />
+            <ChevronDownIcon className={`w-4 h-4 text-[color:var(--color-accent-purple-500)] flex-shrink-0 transition-transform ${isCollapsed ? '' : 'rotate-180'}`} />
           </div>
         </button>
 
@@ -625,7 +628,7 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
           </span>
 
           {currentUrl && (
-            <div className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400 min-w-0">
+            <div className="flex items-center gap-1.5 text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] min-w-0">
               <GlobeIcon className="w-3 h-3 flex-shrink-0" />
               <span className="font-mono truncate" title={currentUrl}>
                 {truncateUrl(currentUrl, 30)}
@@ -639,7 +642,7 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
               type="button"
               onClick={(e) => { e.stopPropagation(); onAbort(); }}
               aria-label="Stop navigation"
-              className="ml-auto p-1 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors"
+              className="ml-auto p-1 text-[color:var(--color-danger-red-600)] dark:text-[color:var(--color-danger-red-400)] hover:bg-[color:var(--color-danger-red-100)] dark:hover:bg-[color:var(--color-danger-red-900)]/30 rounded transition-colors"
               title="Stop Navigation"
             >
               <StopIcon className="w-4 h-4" />
@@ -650,20 +653,20 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
         {/* Progress bar (when in progress) */}
         {isInProgress && steps.length > 0 && (
           <div className="mt-2 flex items-center gap-2">
-            <div className="flex-1 h-1.5 bg-purple-200 dark:bg-purple-800 rounded-full overflow-hidden">
+            <div className="flex-1 h-1.5 bg-[color:var(--color-accent-purple-200)] dark:bg-[color:var(--color-accent-purple-800)] rounded-full overflow-hidden">
               <div
-                className="h-full bg-purple-500 transition-all duration-300 ease-out"
-                style={{ width: `${Math.min((steps.length / 20) * 100, 95)}%` }}
+                className="h-full w-[var(--navigation-progress-width)] bg-[color:var(--color-accent-purple-500)] transition-all duration-300 ease-out"
+                style={progressStyle}
               />
             </div>
-            <span className="text-xs text-purple-600 dark:text-purple-400 font-mono">
+            <span className="text-xs text-[color:var(--color-accent-purple-600)] dark:text-[color:var(--color-accent-purple-400)] font-mono">
               {steps.length}/20
             </span>
           </div>
         )}
 
         {/* Timestamp */}
-        <p className="text-xs text-purple-600/70 dark:text-purple-400/70 mt-2">
+        <p className="text-xs text-[color:var(--color-accent-purple-600)]/70 dark:text-[color:var(--color-accent-purple-400)]/70 mt-2">
           {formatTime(message.timestamp)}
         </p>
       </div>
@@ -673,10 +676,10 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
         <div id={timelineContentId}>
           {/* Timeline container */}
           {steps.length > 0 && (
-            <div className="relative border-l border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900/50 px-3 py-3">
+            <div className="relative border-l border-r border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)]/50 px-3 py-3">
               {/* Vertical timeline line - positioned to go through center of step nodes
                    Node position: px-3 (12px) + ml-8 (32px) - left-10 (40px) = 4px, center at 4 + 12 = 16px */}
-              <div className="absolute left-[15px] top-0 bottom-0 w-0.5 bg-gradient-to-b from-purple-500 via-purple-400 to-gray-300 dark:from-purple-600 dark:via-purple-500 dark:to-gray-700" />
+              <div className="absolute left-[15px] top-0 bottom-0 w-0.5 bg-gradient-to-b from-[color:var(--color-accent-purple-500)] via-[color:var(--color-accent-purple-400)] to-[color:var(--color-neutral-gray-300)] dark:from-[color:var(--color-accent-purple-600)] dark:via-[color:var(--color-accent-purple-500)] dark:to-[color:var(--color-neutral-gray-700)]" />
 
               {/* Steps */}
               {steps.map((step, index) => (
@@ -693,10 +696,10 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
               {/* Skeleton for next step (when running, not when aborting) */}
               {isRunning && !isAborting && (
                 <div className="relative ml-8 mb-3 animate-pulse">
-                  <div className="absolute -left-10 top-3 w-6 h-6 rounded-full bg-gray-200 dark:bg-gray-700" />
-                  <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-3 space-y-2">
-                    <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/3" />
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-2/3" />
+                  <div className="absolute -left-10 top-3 w-6 h-6 rounded-full bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)]" />
+                  <div className="bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] rounded-lg p-3 space-y-2">
+                    <div className="h-4 bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)] rounded w-1/3" />
+                    <div className="h-3 bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)] rounded w-2/3" />
                   </div>
                 </div>
               )}
@@ -705,8 +708,8 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
 
           {/* Pending state (no steps yet) */}
           {steps.length === 0 && isInProgress && (
-            <div className="border-l border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900/50 px-3 py-4">
-              <div className="flex items-center gap-3 text-gray-500 dark:text-gray-400">
+            <div className="border-l border-r border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)]/50 px-3 py-4">
+              <div className="flex items-center gap-3 text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
                 <LoaderIcon className="w-5 h-5 animate-spin" />
                 <span className="text-sm">Starting navigation...</span>
               </div>
@@ -714,28 +717,28 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
           )}
 
           {/* Footer card */}
-          <div className="rounded-b-lg border border-t-0 border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 px-3 py-2">
+          <div className="rounded-b-lg border border-t-0 border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/50 px-3 py-2">
             {/* Human intervention panel */}
             {isAwaitingHuman && message.humanIntervention && (
-              <div className="mb-3 p-2 bg-purple-50 dark:bg-purple-900/30 rounded-lg border border-purple-200 dark:border-purple-800">
+              <div className="mb-3 p-2 bg-[color:var(--color-accent-purple-50)] dark:bg-[color:var(--color-accent-purple-900)]/30 rounded-lg border border-[color:var(--color-accent-purple-200)] dark:border-[color:var(--color-accent-purple-800)]">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <HandIcon className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                  <span className="text-sm font-medium text-purple-800 dark:text-purple-200">
+                  <HandIcon className="w-4 h-4 text-[color:var(--color-accent-purple-600)] dark:text-[color:var(--color-accent-purple-400)]" />
+                  <span className="text-sm font-medium text-[color:var(--color-accent-purple-800)] dark:text-[color:var(--color-accent-purple-200)]">
                     Human Intervention Required
                   </span>
                 </div>
-                <p className="text-xs text-purple-700 dark:text-purple-300 mb-2">
+                <p className="text-xs text-[color:var(--color-accent-purple-700)] dark:text-[color:var(--color-accent-purple-300)] mb-2">
                   {message.humanIntervention.reason}
                 </p>
                 {message.humanIntervention.instructions && (
-                  <p className="text-xs text-purple-600 dark:text-purple-400 italic mb-2">
+                  <p className="text-xs text-[color:var(--color-accent-purple-600)] dark:text-[color:var(--color-accent-purple-400)] italic mb-2">
                     {message.humanIntervention.instructions}
                   </p>
                 )}
                 {onHumanDone && (
                   <button
                     onClick={(e) => { e.stopPropagation(); onHumanDone(); }}
-                    className="w-full px-3 py-1.5 text-xs font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-colors"
+                    className="w-full px-3 py-1.5 text-xs font-medium text-[color:var(--color-contrast-light)] bg-[color:var(--color-accent-purple-600)] rounded-lg hover:bg-[color:var(--color-accent-purple-700)] transition-colors"
                   >
                     I'm Done
                   </button>
@@ -745,35 +748,35 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
 
             {/* Completion summary */}
             {effectiveStatus === 'completed' && (goalAchieved || isDoneAction) && (
-              <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
+              <div className="flex items-center gap-2 text-[color:var(--color-success-green-700)] dark:text-[color:var(--color-success-green-300)]">
                 <CheckCircleIcon className="w-4 h-4" />
                 <span className="text-sm font-medium">Goal achieved in {steps.length} step{steps.length !== 1 ? 's' : ''}</span>
               </div>
             )}
 
             {effectiveStatus === 'completed' && !goalAchieved && !isDoneAction && (
-              <div className="flex items-center gap-2 text-yellow-700 dark:text-yellow-300">
+              <div className="flex items-center gap-2 text-[color:var(--color-warning-yellow-700)] dark:text-[color:var(--color-warning-yellow-300)]">
                 <CheckCircleIcon className="w-4 h-4" />
                 <span className="text-sm">Finished after {steps.length} step{steps.length !== 1 ? 's' : ''} (goal not confirmed)</span>
               </div>
             )}
 
             {effectiveStatus === 'failed' && message.error && (
-              <div className="flex items-start gap-2 text-red-700 dark:text-red-300">
+              <div className="flex items-start gap-2 text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-300)]">
                 <XCircleIcon className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">{message.error}</span>
               </div>
             )}
 
             {effectiveStatus === 'observation_unavailable' && message.error && (
-              <div className="flex items-start gap-2 text-yellow-700 dark:text-yellow-300">
+              <div className="flex items-start gap-2 text-[color:var(--color-warning-yellow-700)] dark:text-[color:var(--color-warning-yellow-300)]">
                 <XCircleIcon className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">{message.error}. The navigation may still be active; stop it before starting another request.</span>
               </div>
             )}
 
             {effectiveStatus === 'aborted' && (
-              <div className="flex items-center gap-2 text-yellow-700 dark:text-yellow-300">
+              <div className="flex items-center gap-2 text-[color:var(--color-warning-yellow-700)] dark:text-[color:var(--color-warning-yellow-300)]">
                 <XCircleIcon className="w-4 h-4" />
                 <span className="text-sm">Navigation aborted after {steps.length} step{steps.length !== 1 ? 's' : ''}</span>
               </div>
@@ -781,7 +784,7 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
 
             {/* Aborting message */}
             {isAborting && (
-              <div className="flex items-center gap-2 text-orange-700 dark:text-orange-300">
+              <div className="flex items-center gap-2 text-[color:var(--color-warning-orange-700)] dark:text-[color:var(--color-warning-orange-300)]">
                 <StopIcon className="w-4 h-4 animate-pulse" />
                 <span className="text-sm">Stopping after current step...</span>
               </div>
@@ -789,7 +792,7 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
 
             {/* Token usage (when not in progress) */}
             {!isInProgress && message.totalTokens && message.totalTokens > 0 && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1">
                 {message.totalTokens.toLocaleString()} tokens used
               </p>
             )}
@@ -799,7 +802,7 @@ function NavigationTimeline({ message, onAbort, onHumanDone }: NavigationTimelin
               <button
                 onClick={(e) => { e.stopPropagation(); onAbort(); }}
                 aria-label="Stop navigation"
-                className="mt-2 w-full px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-900/30 rounded-lg hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors border border-red-200 dark:border-red-800 flex items-center justify-center gap-1.5"
+                className="mt-2 w-full px-3 py-1.5 text-xs font-medium text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-300)] bg-[color:var(--color-danger-red-100)] dark:bg-[color:var(--color-danger-red-900)]/30 rounded-lg hover:bg-[color:var(--color-danger-red-200)] dark:hover:bg-[color:var(--color-danger-red-900)]/50 transition-colors border border-[color:var(--color-danger-red-200)] dark:border-[color:var(--color-danger-red-800)] flex items-center justify-center gap-1.5"
               >
                 <StopIcon className="w-3.5 h-3.5" />
                 Stop Navigation

@@ -7,6 +7,7 @@ import { useSession } from "../session/SessionProvider";
 import { OwnerLoginForm } from "./OwnerLoginForm";
 import { SetupDeviceStep } from "./SetupDeviceStep";
 import { JoinHubForm } from "./JoinHubForm";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type OnboardingMode = "choose" | "setup" | "join";
 
@@ -42,7 +43,7 @@ export function OnboardingScreen() {
 
         {mode === "choose" && (
           <div className="flex flex-col gap-4">
-            <button
+            <RclButton
               type="button"
               data-testid={selectors.onboarding.setupChoice}
               onClick={() => setMode("setup")}
@@ -52,8 +53,8 @@ export function OnboardingScreen() {
               <span className="mt-1 block text-sm text-app-muted-foreground">
                 {t(strings.onboarding.setupDescription)}
               </span>
-            </button>
-            <button
+            </RclButton>
+            <RclButton
               type="button"
               data-testid={selectors.onboarding.joinChoice}
               onClick={() => setMode("join")}
@@ -63,7 +64,7 @@ export function OnboardingScreen() {
               <span className="mt-1 block text-sm text-app-muted-foreground">
                 {t(strings.onboarding.joinDescription)}
               </span>
-            </button>
+            </RclButton>
           </div>
         )}
 

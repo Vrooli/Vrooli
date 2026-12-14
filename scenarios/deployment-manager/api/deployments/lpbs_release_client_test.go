@@ -218,7 +218,7 @@ func TestHTTPLPBSReleaseClientHandlesConfigurationAndResponses(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer server.Close()
-	client, err = NewHTTPLPBSReleaseClient(LPBSClientConfig{BaseURL: server.URL, ServiceSecret: "synthetic-test-token"})
+	client, err = NewHTTPLPBSReleaseClient(LPBSClientConfig{Tokens: unissuedReleaseTokens(), BaseURL: server.URL, ServiceSecret: "synthetic-test-token"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestNewHTTPLPBSReleaseClientDefersBaseURLResolutionUntilEachOperation(t *te
 	}))
 	defer serverB.Close()
 	resolutions := 0
-	client, err := NewHTTPLPBSReleaseClient(LPBSClientConfig{
+	client, err := NewHTTPLPBSReleaseClient(LPBSClientConfig{Tokens: unissuedReleaseTokens(),
 		ResolveBaseURL: func(context.Context) (string, error) {
 			resolutions++
 			if resolutions == 1 {
@@ -343,11 +343,10 @@ func TestLegacyServiceSecretEnvironmentIsIgnored(t *testing.T) {
 	}
 }
 
-func TestLegacyServiceSecretResolvedOnlyForConfirmedUnissuedPrincipal(t *testing.T) {
-	t.Setenv("LPBS_BASE_URL", "")
-	resolutions := 0
+// Keep HTTP fixture tests independent of credentials installed on the host.
+func unissuedReleaseTokens() *servicetoken.Tokens {
 	role := lpbsidentity.DeploymentManagerRelease
-	tokens := servicetoken.New(servicetoken.Config{
+	return servicetoken.New(servicetoken.Config{
 		Name:   "deployment-manager " + role.Label,
 		Expect: servicetoken.ExpectIdentity(role.Principal("deployment-manager"), role.Audience, role.Scope),
 		Credential: func(context.Context) (string, error) {
@@ -357,6 +356,12 @@ func TestLegacyServiceSecretResolvedOnlyForConfirmedUnissuedPrincipal(t *testing
 			return fmt.Errorf("%w: %w", kind, cause)
 		},
 	})
+}
+
+func TestLegacyServiceSecretResolvedOnlyForConfirmedUnissuedPrincipal(t *testing.T) {
+	t.Setenv("LPBS_BASE_URL", "")
+	resolutions := 0
+	tokens := unissuedReleaseTokens()
 	client, err := NewHTTPLPBSReleaseClient(LPBSClientConfig{
 		BaseURL: "http://lpbs.test",
 		Tokens:  tokens,
@@ -394,7 +399,7 @@ func TestLazyLPBSReleaseClientRetriesResolutionOnLaterUse(t *testing.T) {
 	defer server.Close()
 
 	attempts := 0
-	client := NewLazyLPBSReleaseClient(LPBSClientConfig{
+	client := NewLazyLPBSReleaseClient(LPBSClientConfig{Tokens: unissuedReleaseTokens(),
 		ResolveBaseURL: func(context.Context) (string, error) {
 			attempts++
 			if attempts == 1 {

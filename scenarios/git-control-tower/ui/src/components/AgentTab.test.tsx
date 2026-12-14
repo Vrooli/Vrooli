@@ -176,6 +176,22 @@ describe("AgentTab", () => {
     });
   });
 
+  it("shows a small count for other active agents beside run history", () => {
+    mocks.runs = {
+      total: 2,
+      runs: [
+        run({ id: "run-current", status: "running" }),
+        run({ id: "run-other", status: "starting" }),
+      ],
+    };
+    mocks.activeRun = run({ id: "run-current", status: "running" });
+
+    renderAgentTab({ activeRunId: "run-current" });
+
+    expect(screen.getByTestId("other-active-agent-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("other-active-agent-count")).toHaveAttribute("aria-label", "1 other agent running");
+  });
+
   it("renders review messages, diff, sandbox link, and approval actions", async () => {
     mocks.runs = {
       total: 1,

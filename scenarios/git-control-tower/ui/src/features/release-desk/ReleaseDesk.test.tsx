@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   AreaRunProgressSchema,
@@ -12,6 +13,7 @@ import {
 } from "@vrooli/proto-types/git-control-tower/v1/release/release_pb";
 import { renderWithProviders } from "../../test-utils/renderWithProviders";
 import * as api from "./api";
+import { copyText } from "../../lib/clipboard";
 import { CHOOSE_DESK, ReleaseDeskWorkspace } from "./ReleaseDeskWorkspace";
 import { renderHookWithQueryClient } from "../../test-utils/render";
 import { deskKey, useReleaseDesk } from "./useReleaseDesk";
@@ -23,6 +25,7 @@ vi.mock("./api", async (load) => {
   const mocked = Object.fromEntries(Object.entries(actual).map(([name, value]) => [name, typeof value === "function" && !["isConflict", "errorMessage", "requestKey"].includes(name) ? vi.fn() : value]));
   return mocked;
 });
+vi.mock("../../lib/clipboard", () => ({ copyText: vi.fn() }));
 vi.mock("../../lib/hooks", () => ({
   useBranches: () => ({ data: { current: "agi", locals: [{ name: "agi" }, { name: "master" }, { name: "feature" }], remotes: [], timestamp: "" } }),
 }));
@@ -451,7 +454,8 @@ describe("Release Desk workspace", () => {
     await screen.findByTestId("release-privacy");
     expect(screen.getByTestId("release-copy-body")).toBeDisabled();
     expect(screen.getByTestId("release-save")).toBeDisabled();
-    expect(screen.getByText("Connect GitHub first").closest("button")).toBeDisabled();
+    expect(screen.getByRole("link", { name: /Open GitHub comparison/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Connect GitHub first|Locked/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Review 1 finding to unlock copying" }));
     expect(screen.getByText("Remove")).toHaveFocus();
     fireEvent.click(screen.getByText("Remove"));
@@ -473,10 +477,98 @@ describe("Release Desk workspace", () => {
     expect(screen.getByTestId("release-handoff-body")).toBe(body);
     expect(screen.getByTestId("release-create-file")).toBeDisabled();
     expect(screen.getByTestId("release-copy-body")).toBeDisabled();
+    expect(screen.queryByRole("link", { name: "Open GitHub comparison" })).toBeNull();
     act(() => finish(handoff(true)));
     await screen.findByText("1 to resolve");
     expect(screen.getByTestId("release-copy-body")).toBeDisabled();
     expect(screen.queryByTestId("release-create-file")).toBeNull();
+  });
+
+  it("retains the checked body after a newer handoff check fails, with outgoing actions locked", async () => {
+    const data = drafted();
+    const reviewed = handoff(false);
+    vi.mocked(api.getDesk).mockResolvedValue(data);
+    vi.mocked(api.getHandoff).mockResolvedValue(reviewed);
+    const { queryClient } = renderDesk();
+    fireEvent.click(await screen.findByTestId("release-tab-handoff"));
+    const body = await screen.findByTestId("release-handoff-body");
+    expect(screen.getByTestId("release-copy-body")).toBeEnabled();
+
+    vi.mocked(api.getHandoff).mockRejectedValueOnce(new Error("Offline"));
+    act(() => { queryClient.setQueryData(deskKey(ref), { ...data, revision: data.revision + 1n }); });
+    expect(await screen.findByRole("alert")).toHaveTextContent("The last checked draft is still visible. Offline");
+    expect(screen.getByTestId("release-handoff-body")).toBe(body);
+    expect(screen.getByTestId("release-copy-body")).toBeDisabled();
+    expect(screen.getByTestId("release-save")).toBeDisabled();
+    expect(screen.queryByRole("link", { name: "Open GitHub comparison" })).toBeNull();
+
+    const newBody = "Checked text for the new revision";
+    vi.mocked(api.getHandoff).mockResolvedValue({ ...reviewed, bodyMarkdown: newBody, bodyDigest: "sha256:new" });
+    fireEvent.click(screen.getByRole("button", { name: "Retry check" }));
+    expect(await screen.findByText(newBody)).toBeVisible();
+    expect(screen.getByTestId("release-copy-body")).toBeEnabled();
+    expect(api.saveReleaseFile).not.toHaveBeenCalled();
+  });
+
+  it("ignores clipboard confirmation from an earlier reviewed draft", async () => {
+    const reviewed = handoff(false);
+    vi.mocked(api.getDesk).mockResolvedValue(drafted());
+    vi.mocked(api.getHandoff).mockResolvedValue(reviewed);
+    let settle!: (ok: boolean) => void;
+    vi.mocked(copyText).mockImplementationOnce(() => new Promise(resolve => { settle = resolve; }));
+    const { queryClient } = renderDesk();
+    fireEvent.click(await screen.findByTestId("release-tab-handoff"));
+    fireEvent.click(await screen.findByRole("button", { name: "Copy body" }));
+    expect(copyText).toHaveBeenCalledWith(reviewed.bodyMarkdown);
+
+    const next = { ...reviewed, bodyDigest: "sha256:updated", bodyMarkdown: "Updated reviewed draft." };
+    vi.mocked(api.getHandoff).mockResolvedValue(next);
+    await act(() => queryClient.invalidateQueries({ queryKey: ["release-handoff"] }));
+    expect(await screen.findByText(next.bodyMarkdown)).toBeVisible();
+    await act(async () => settle(true));
+    expect(screen.getByRole("button", { name: "Copy body" })).toBeEnabled();
+
+    vi.mocked(copyText).mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "Copy body" }));
+    expect(await screen.findByRole("button", { name: "Body copied" })).toBeVisible();
+    expect(copyText).toHaveBeenLastCalledWith(next.bodyMarkdown);
+  });
+
+  it("keeps pinned notes copyable and hides the named comparison when a branch moves", async () => {
+    const data = drafted();
+    vi.mocked(api.getDesk).mockResolvedValue(data);
+    vi.mocked(api.getHandoff).mockResolvedValue(handoff(false));
+    const { queryClient } = renderDesk(true);
+    fireEvent.click(await screen.findByTestId("release-nav-handoff"));
+    const actions = await screen.findByRole("group", { name: "Pull request actions" });
+    expect(within(actions).getByRole("link", { name: "Open GitHub comparison" })).toBeVisible();
+
+    act(() => {
+      queryClient.setQueryData(deskKey(ref), {
+        ...data,
+        movement: create(DeskMovementSchema, { moved: true, pinnedHead: data.head?.commit, currentHead: "cccccccccccc", newCommits: 1 }),
+      });
+    });
+    expect(await within(actions).findByTestId("release-comparison-unavailable")).toHaveTextContent("The draft still uses the pinned commits.");
+    expect(within(actions).queryByRole("link", { name: "Open GitHub comparison" })).toBeNull();
+    expect(within(actions).getByRole("button", { name: "Copy body" })).toBeEnabled();
+    expect(screen.getByText("Pinned aaaaaaaaaaaa ← bbbbbbbbbbbb")).toBeVisible();
+  });
+
+  it("opens the section with changed evidence while preserving access to the draft copy", async () => {
+    const data = drafted();
+    if (!data.draft?.sections[1]) throw new Error("The fixture must include a second section");
+    data.draft.sections[1].stale = true;
+    vi.mocked(api.getDesk).mockResolvedValue(data);
+    vi.mocked(api.getHandoff).mockResolvedValue({ ...handoff(false), compareUrl: "" });
+    renderDesk(true);
+    fireEvent.click(await screen.findByTestId("release-nav-handoff"));
+    const actions = await screen.findByRole("group", { name: "Pull request actions" });
+    expect(within(actions).queryByRole("link", { name: "Open GitHub comparison" })).toBeNull();
+    expect(within(actions).getByRole("button", { name: "Copy body" })).toBeEnabled();
+    fireEvent.click(within(actions).getByRole("button", { name: "Review changed section" }));
+    expect(await screen.findByRole("textbox", { name: "Text" })).toHaveValue("Steer research from a phone.");
+    expect(screen.getByRole("region", { name: "Research Desk: research you can steer" })).toHaveFocus();
   });
 
   it("recovers from a failed handoff check and shows the server's destination once", async () => {
@@ -501,6 +593,8 @@ describe("Release Desk workspace", () => {
     fireEvent.change(input, { target: { value: "next release" } });
     expect(screen.getByRole("button", { name: "Use" })).toBeDisabled();
     expect(input).toHaveAccessibleDescription(/v3.3.0/);
+    expect(screen.getByRole("button", { name: "Copy body" })).toBeDisabled();
+    expect(screen.getByText("Apply or cancel the version edit before copying.")).toBeVisible();
     expect(screen.queryByTestId("release-create-file")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(input).toHaveValue("v3.3.0");
@@ -523,6 +617,26 @@ describe("Release Desk workspace", () => {
     expect(screen.getByTestId("release-save")).toBeEnabled();
   });
 
+  it("offers the latest draft when the server refuses a stale file confirmation", async () => {
+    const reviewed = handoff(false);
+    vi.mocked(api.getDesk).mockResolvedValue(drafted());
+    vi.mocked(api.getHandoff).mockResolvedValue(reviewed);
+    vi.mocked(api.saveReleaseFile).mockRejectedValueOnce(new ConnectError("Review the body again", Code.FailedPrecondition));
+    renderDesk();
+    fireEvent.click(await screen.findByTestId("release-tab-handoff"));
+    fireEvent.click(await screen.findByTestId("release-save"));
+    fireEvent.click(screen.getByTestId("release-create-file"));
+
+    const review = await screen.findByRole("button", { name: "Review latest draft" });
+    expect(screen.queryByTestId("release-create-file")).toBeNull();
+    const next = { ...reviewed, bodyDigest: "sha256:new", bodyMarkdown: "Newest reviewed body" };
+    vi.mocked(api.getHandoff).mockResolvedValue(next);
+    fireEvent.click(review);
+    expect(await screen.findByText(next.bodyMarkdown)).toBeVisible();
+    expect(screen.getByTestId("release-save")).toBeEnabled();
+    expect(api.saveReleaseFile).toHaveBeenCalledTimes(1);
+  });
+
   it("saves the reviewed body only after confirmation, as an unstaged file", async () => {
     vi.mocked(api.getDesk).mockResolvedValue(drafted());
     vi.mocked(api.getHandoff).mockResolvedValue(handoff(false));
@@ -535,7 +649,10 @@ describe("Release Desk workspace", () => {
     fireEvent.click(screen.getByTestId("release-create-file"));
     await waitFor(() => expect(api.saveReleaseFile).toHaveBeenCalledWith(ref, "v3.3.0", "sha256:reviewed"));
     expect(await screen.findByText(/Created docs\/releases\/v3.3.0.md. It is not staged/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Open compare page/ })).toHaveAttribute("href", "https://github.com/example-org/example-repo/compare/master...agi?expand=1");
+    expect(screen.getByRole("link", { name: /Open GitHub comparison/ })).toHaveAttribute("href", "https://github.com/example-org/example-repo/compare/master...agi?expand=1");
+    expect(screen.getByText(/finish creating and merging the pull request on GitHub/i)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /connect github first|locked/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open compare page/ })).toBeNull();
   });
 
   it("uses the Areas, Themes, Draft and Handoff bar on a phone", async () => {
@@ -545,6 +662,18 @@ describe("Release Desk workspace", () => {
     for (const label of ["Areas", "Themes", "Draft", "Handoff"]) expect(within(nav).getByText(label)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("release-nav-draft"));
     expect(await screen.findByText("Regenerate section")).toBeInTheDocument();
+  });
+
+  it("keeps copy and GitHub comparison together in the phone handoff actions", async () => {
+    vi.mocked(api.getDesk).mockResolvedValue(drafted());
+    vi.mocked(api.getHandoff).mockResolvedValue(handoff(false));
+    renderDesk(true);
+    fireEvent.click(await screen.findByTestId("release-nav-handoff"));
+
+    const actions = await screen.findByRole("group", { name: "Pull request actions" });
+    expect(within(actions).getByRole("button", { name: "Copy body" })).toBeEnabled();
+    expect(within(actions).getByRole("link", { name: "Open GitHub comparison" })).toHaveAttribute("target", "_blank");
+    expect(within(actions).queryByTestId("release-save")).toBeNull();
   });
 });
 

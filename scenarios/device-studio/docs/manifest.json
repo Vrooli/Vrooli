@@ -1776,42 +1776,6 @@
           "completion": "required"
         },
         {
-          "path": "internal/goal/GOAL.md",
-          "docType": "reference",
-          "title": "Delivery GOAL",
-          "description": "Authorized delivery effort record; completion requires retained product evidence.",
-          "audience": [
-            "developers",
-            "agents"
-          ],
-          "canonicalFor": [
-            "device-studio-delivery-goal.md"
-          ],
-          "maturity": "active",
-          "requiredBy": [],
-          "completion": "conditional",
-          "condition": "Active delivery effort",
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/QUEUE.md",
-          "docType": "reference",
-          "title": "Delivery QUEUE",
-          "description": "Authorized delivery effort record; completion requires retained product evidence.",
-          "audience": [
-            "developers",
-            "agents"
-          ],
-          "canonicalFor": [
-            "device-studio-delivery-queue.md"
-          ],
-          "maturity": "active",
-          "requiredBy": [],
-          "completion": "conditional",
-          "condition": "Active delivery effort",
-          "validation": {}
-        },
-        {
           "path": "internal/goal/FEEDBACK.md",
           "docType": "reference",
           "title": "Delivery FEEDBACK",
@@ -1822,60 +1786,6 @@
           ],
           "canonicalFor": [
             "device-studio-delivery-feedback.md"
-          ],
-          "maturity": "active",
-          "requiredBy": [],
-          "completion": "conditional",
-          "condition": "Active delivery effort",
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/WORKAROUNDS.md",
-          "docType": "reference",
-          "title": "Delivery WORKAROUNDS",
-          "description": "Authorized delivery effort record; completion requires retained product evidence.",
-          "audience": [
-            "developers",
-            "agents"
-          ],
-          "canonicalFor": [
-            "device-studio-delivery-workarounds.md"
-          ],
-          "maturity": "active",
-          "requiredBy": [],
-          "completion": "conditional",
-          "condition": "Active delivery effort",
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/INSTALLS.md",
-          "docType": "reference",
-          "title": "Delivery INSTALLS",
-          "description": "Authorized delivery effort record; completion requires retained product evidence.",
-          "audience": [
-            "developers",
-            "agents"
-          ],
-          "canonicalFor": [
-            "device-studio-delivery-installs.md"
-          ],
-          "maturity": "active",
-          "requiredBy": [],
-          "completion": "conditional",
-          "condition": "Active delivery effort",
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/TARGETS.md",
-          "docType": "reference",
-          "title": "Delivery TARGETS",
-          "description": "Authorized delivery effort record; completion requires retained product evidence.",
-          "audience": [
-            "developers",
-            "agents"
-          ],
-          "canonicalFor": [
-            "device-studio-delivery-targets.md"
           ],
           "maturity": "active",
           "requiredBy": [],

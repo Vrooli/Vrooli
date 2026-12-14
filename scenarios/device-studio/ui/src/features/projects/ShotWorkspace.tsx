@@ -1,3 +1,8 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Form as RclForm } from "@vrooli/react-component-library/Form/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect, type SelectOption } from "@vrooli/react-component-library/Select/2";
 import { create } from "@bufbuild/protobuf";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -258,14 +263,16 @@ export function ShotWorkspace({ projectId }: { projectId: string }) {
     <details className="shot-management" open={shots.data !== undefined && records.length === 0}>
       <summary>{t(strings.shot.savedShots)} · {records.length}</summary>
       <div className="shot-management__content">
-        <form className="shot-create" onSubmit={(event) => { event.preventDefault(); const name = newName.trim(); if (name) createShot.mutate(name); }}>
+        <RclForm aria-label={t(strings.shot.create)} onSubmit={() => { const name = newName.trim(); if (name) createShot.mutate(name); }}>
+          <div className="shot-create">
           <label className="sr-only" htmlFor="new-shot-name">{t(strings.shot.nameLabel)}</label>
-          <input id="new-shot-name" data-testid="new-shot-name" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder={t(strings.shot.newNamePlaceholder)} maxLength={120} />
+          <RclInput id="new-shot-name" data-testid="new-shot-name" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder={t(strings.shot.newNamePlaceholder)} maxLength={120} />
           <Button type="submit" className="studio-primary min-h-11" disabled={!newName.trim() || createShot.isPending}>{t(strings.shot.create)}</Button>
           <Button type="button" variant="outline" className="min-h-11" onClick={() => setCreatingPhysical(true)}>{t(strings.physical.newButton)}</Button>
-        </form>
+          </div>
+        </RclForm>
         {records.length > 0 && <nav className="shot-list" aria-label={t(strings.shot.savedShots)}>{records.map((shot) =>
-          <button key={shot.id} type="button" aria-pressed={selectedShotId === shot.id} onClick={() => setSelectedShotId(shot.id)}>{shot.name}<span>{t(strings.shot.revision, { revision: shot.headRevision.toString() })}</span></button>
+          <RclButton key={shot.id} type="button" aria-pressed={selectedShotId === shot.id} onClick={() => setSelectedShotId(shot.id)}>{shot.name}<span>{t(strings.shot.revision, { revision: shot.headRevision.toString() })}</span></RclButton>
         )}</nav>}
         {shots.hasNextPage && <Button variant="outline" className="min-h-11" disabled={shots.isFetchingNextPage} onClick={() => void shots.fetchNextPage()}>{t(strings.projects.loadMore)}</Button>}
       </div>
@@ -501,7 +508,7 @@ function ShotEditor({ projectId, shotId, mediaQueryKey, draftCache, onDraftChang
   const selectedMediaPending = Boolean((displayDraft.plateMediaId && !plate && plateMetadata.isLoading) || (displayDraft.sourceMediaId && !screenSource && sourceMetadata.isLoading));
   const availableMedia = [...media.filter((item) => isPreviewableImage(item)), ...(plate && !media.some((item) => item.id === plate.id) ? [plate] : [])];
   const screenMediaOptions = [...media.filter((item) => isPreviewableImage(item) || isReadyInspectedVideo(item)), ...(screenSource && !media.some((item) => item.id === screenSource.id) ? [screenSource] : [])];
-  const select = (label: string, value: string, onChange: (value: string) => void, options: SourceMedia[], emptyLabel: string) => <label className="shot-field"><span>{label}</span><select value={value} onChange={(event) => onChange(event.target.value)}><option value="">{emptyLabel}</option>{options.map((item) => <option key={item.id} value={item.id}>{item.originalFilename}{item.width !== undefined && item.height !== undefined ? ` · ${item.width} × ${item.height}` : ` · ${item.mediaType}`}</option>)}</select></label>;
+  const select = (label: string, value: string, onChange: (value: string) => void, options: SourceMedia[], emptyLabel: string) => <label className="shot-field"><span>{label}</span><RclSelect value={value} onValueChange={onChange} options={[{ value: "", label: emptyLabel }, ...options.map((item) => ({ value: item.id, label: `${item.originalFilename}${item.width !== undefined && item.height !== undefined ? ` · ${item.width} × ${item.height}` : ` · ${item.mediaType}`}` }))]} /></label>;
   const chooseScreenSource = (id: string) => {
     const source = screenMediaOptions.find((item) => item.id === id);
     updateDraft((current) => current.sourceMediaId === id ? current : ({ ...current, sourceMediaId: id, videoTiming: source && isReadyInspectedVideo(source) ? videoTimingFromMedia(source) : undefined }));
@@ -518,8 +525,8 @@ function ShotEditor({ projectId, shotId, mediaQueryKey, draftCache, onDraftChang
       cameraMatteColor: motionMode === MotionMode.CROP_PUSH && !current.cameraMatteColor ? "#000000" : current.cameraMatteColor,
     };
   });
-  const numberField = (label: string, value: string, onChange: (value: string) => void, testId?: string) => <label className="shot-field"><span>{label}</span><input data-testid={testId} type="number" inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} /></label>;
-  const colorField = (label: string, value: string, onChange: (value: string) => void) => <label className="shot-field"><span>{label}</span><input type="text" inputMode="text" autoCapitalize="characters" maxLength={7} placeholder={t(strings.shot.hexPlaceholder)} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={value !== "" && !/^#?[\da-f]{6}$/i.test(value)} /></label>;
+  const numberField = (label: string, value: string, onChange: (value: string) => void, testId?: string) => <label className="shot-field"><span>{label}</span><RclInput data-testid={testId} type="number" inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} /></label>;
+  const colorField = (label: string, value: string, onChange: (value: string) => void) => <label className="shot-field"><span>{label}</span><RclInput type="text" inputMode="text" autoCapitalize="characters" maxLength={7} placeholder={t(strings.shot.hexPlaceholder)} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={value !== "" && !/^#?[\da-f]{6}$/i.test(value)} /></label>;
   const activeIssues = historical ? selectedRevision?.issues ?? [] : issues;
   const issuesFor = (path: string) => activeIssues.filter((issue) => !path || issue.fieldPath.toLowerCase().includes(path.toLowerCase()));
   const issueList = (path = "") => { const rows = path ? issuesFor(path) : activeIssues.filter((issue) => !issue.fieldPath.startsWith("scene.") && !issue.fieldPath.startsWith("presentation.")); return rows.length ? <ul className="shot-issues" aria-live="polite">{rows.map((issue, index) => <li key={`${issue.code}-${issue.fieldPath}-${index}`}><span>{issue.summary}</span>{issue.repair && <small>{issue.repair}</small>}<details><summary>{t(strings.shot.issueDetails)}</summary><code>{issue.fieldPath}</code><span>{ShotIssueCode[issue.code].replace(/_/g, " ")}</span></details></li>)}</ul> : null; };
@@ -529,9 +536,15 @@ function ShotEditor({ projectId, shotId, mediaQueryKey, draftCache, onDraftChang
     save.mutate({ expectedRevision: baseRevision, name: draft.name, snapshot: draftSnapshot, draft });
   };
 
+  const motionOptions: SelectOption[] = [
+    ...(displayDraft.motionMode !== MotionMode.FIXED && displayDraft.motionMode !== MotionMode.CROP_PUSH ? [{ value: String(displayDraft.motionMode), label: t(strings.shot.unsupportedMotion), disabled: true }] : []),
+    { value: String(MotionMode.FIXED), label: t(strings.shot.fixedMotion) },
+    { value: String(MotionMode.CROP_PUSH), label: t(strings.shot.screenEntry), disabled: !displayDraft.videoTiming && displayDraft.motionMode !== MotionMode.CROP_PUSH },
+  ];
+
   return <div className="shot-editor" data-testid="shot-editor">
-  <header className="shot-editor__title"><div><span className="studio-eyebrow">{t(strings.shot.workspaceEyebrow).toLocaleUpperCase()}</span><h2 id="shot-workspace-title"><label><span className="sr-only">{t(strings.shot.nameLabel)}</span><input className="shot-title-input" data-testid="shot-name-input" value={displayDraft.name} maxLength={120} onChange={(event) => change("name", event.target.value)} disabled={historical} /></label></h2><p>{t(strings.shot.revision, { revision: head.revision.toString() })}{historical ? ` · ${t(strings.shot.viewingRevision, { revision: selectedHistoricalRevision.toString() })}` : ""}</p></div>
-      <details className="shot-history"><summary>{t(strings.shot.pinnedRevision)} · {selectedHistoricalRevision === undefined ? head.revision.toString() : selectedHistoricalRevision.toString()}</summary><label className="shot-field"><span>{t(strings.shot.pinnedRevision)}</span><select aria-label={t(strings.shot.pinnedRevision)} value={selectedHistoricalRevision === undefined ? head.revision.toString() : selectedHistoricalRevision.toString()} onChange={(event) => chooseRevision(BigInt(event.target.value))}>{(revisions.data?.pages.flatMap((page) => page.revisions) ?? [head]).map((revision) => <option key={revision.revision.toString()} value={revision.revision.toString()}>{t(strings.shot.revision, { revision: revision.revision.toString() })} · {revision.name}</option>)}</select></label>{revisions.error && <ReadRecoveryNotice message={errorMessage(revisions.error, t)} retrying={revisions.isFetching} onRetry={() => { if (revisions.isFetchNextPageError) void revisions.fetchNextPage(); else void revisions.refetch(); }} />}</details>
+  <header className="shot-editor__title"><div><span className="studio-eyebrow">{t(strings.shot.workspaceEyebrow).toLocaleUpperCase()}</span><h2 id="shot-workspace-title"><label><span className="sr-only">{t(strings.shot.nameLabel)}</span><RclInput className="shot-title-input" data-testid="shot-name-input" value={displayDraft.name} maxLength={120} onChange={(event) => change("name", event.target.value)} disabled={historical} /></label></h2><p>{t(strings.shot.revision, { revision: head.revision.toString() })}{historical ? ` · ${t(strings.shot.viewingRevision, { revision: selectedHistoricalRevision.toString() })}` : ""}</p></div>
+      <details className="shot-history"><summary>{t(strings.shot.pinnedRevision)} · {selectedHistoricalRevision === undefined ? head.revision.toString() : selectedHistoricalRevision.toString()}</summary><label className="shot-field"><span>{t(strings.shot.pinnedRevision)}</span><RclSelect aria-label={t(strings.shot.pinnedRevision)} value={selectedHistoricalRevision === undefined ? head.revision.toString() : selectedHistoricalRevision.toString()} onValueChange={(value) => chooseRevision(BigInt(value))} options={(revisions.data?.pages.flatMap((page) => page.revisions) ?? [head]).map((revision) => ({ value: revision.revision.toString(), label: `${t(strings.shot.revision, { revision: revision.revision.toString() })} · ${revision.name}` }))} /></label>{revisions.error && <ReadRecoveryNotice message={errorMessage(revisions.error, t)} retrying={revisions.isFetching} onRetry={() => { if (revisions.isFetchNextPageError) void revisions.fetchNextPage(); else void revisions.refetch(); }} />}</details>
     </header>
     {!historical && pinnedRevisionQuery.error && <ReadRecoveryNotice message={errorMessage(pinnedRevisionQuery.error, t)} retrying={pinnedRevisionQuery.isFetching} onRetry={() => void pinnedRevisionQuery.refetch()} />}
     {historical && <p className="shot-readonly" role="status">{t(strings.shot.historicalReadonly)}</p>}
@@ -567,32 +580,28 @@ function ShotEditor({ projectId, shotId, mediaQueryKey, draftCache, onDraftChang
           {select(t(strings.shot.screenSource), displayDraft.sourceMediaId, chooseScreenSource, screenMediaOptions, t(strings.shot.chooseSource))}
           {screenVideo && displayDraft.videoTiming && <VideoTimingEditor projectId={projectId} source={screenVideo} timing={displayDraft.videoTiming} disabled={historical} onChange={(timing) => updateDraft((current) => ({ ...current, videoTiming: timing }))} />}
           <div className="shot-fields">
-            <label className="shot-field"><span>{t(strings.shot.motionMode)}</span><select value={displayDraft.motionMode} disabled={historical} onChange={(event) => chooseMotionMode(Number(event.target.value))}>
-              {displayDraft.motionMode !== MotionMode.FIXED && displayDraft.motionMode !== MotionMode.CROP_PUSH && <option value={displayDraft.motionMode} disabled>{t(strings.shot.unsupportedMotion)}</option>}
-              <option value={MotionMode.FIXED}>{t(strings.shot.fixedMotion)}</option>
-              <option value={MotionMode.CROP_PUSH} disabled={!displayDraft.videoTiming && displayDraft.motionMode !== MotionMode.CROP_PUSH}>{t(strings.shot.screenEntry)}</option>
-            </select></label>
+            <label className="shot-field"><span>{t(strings.shot.motionMode)}</span><RclSelect value={String(displayDraft.motionMode)} disabled={historical} onValueChange={(value) => chooseMotionMode(Number(value))} options={motionOptions} /></label>
             {displayDraft.motionMode === MotionMode.FIXED && <p className="shot-help">{t(strings.shot.fixedModeHelp)}</p>}
             {displayDraft.motionMode === MotionMode.CROP_PUSH && <>
               <p className="shot-help">{t(strings.shot.screenEntryContainHelp)}</p>
-              <label className="shot-field"><span>{t(strings.shot.cameraProfile)}</span><select value={displayDraft.cameraProfile} disabled={historical} onChange={(event) => change("cameraProfile", event.target.value)}><option value="screen-entry-stationary-scene-v1">{t(strings.shot.cameraStationary)}</option><option value="screen-entry-projective-contain-v1">{t(strings.shot.cameraProjective)}</option></select></label>
+              <label className="shot-field"><span>{t(strings.shot.cameraProfile)}</span><RclSelect value={displayDraft.cameraProfile} disabled={historical} onValueChange={(value) => change("cameraProfile", value)} options={[{ value: "screen-entry-stationary-scene-v1", label: t(strings.shot.cameraStationary) }, { value: "screen-entry-projective-contain-v1", label: t(strings.shot.cameraProjective) }]} /></label>
               <p className="shot-help">{t(strings.shot.cameraProfileHelp)}</p>
               {displayDraft.cameraProfile === "screen-entry-stationary-scene-v1" && <>
-                <label className="shot-field"><span><input type="checkbox" checked={displayDraft.cameraSceneEnabled} disabled={historical} onChange={(event) => change("cameraSceneEnabled", event.target.checked)} /> {t(strings.shot.cameraSceneEnabled)}</span></label>
-                {displayDraft.cameraSceneEnabled && <div className="shot-fields shot-fields--pair">{(["cameraSceneX", "cameraSceneY", "cameraSceneWidth", "cameraSceneHeight"] as const).map((key) => <label className="shot-field" key={key}><span>{t(strings.shot[key])}</span><input type="number" min={key === "cameraSceneWidth" || key === "cameraSceneHeight" ? 0.01 : 0} max={100} step={0.01} value={displayDraft[key]} disabled={historical} onChange={(event) => change(key, event.target.value)} /></label>)}</div>}
+                <label className="shot-field"><span><RclCheckbox checked={displayDraft.cameraSceneEnabled} disabled={historical} onChange={(event) => change("cameraSceneEnabled", event.target.checked)} /> {t(strings.shot.cameraSceneEnabled)}</span></label>
+                {displayDraft.cameraSceneEnabled && <div className="shot-fields shot-fields--pair">{(["cameraSceneX", "cameraSceneY", "cameraSceneWidth", "cameraSceneHeight"] as const).map((key) => <label className="shot-field" key={key}><span>{t(strings.shot[key])}</span><RclInput type="number" min={key === "cameraSceneWidth" || key === "cameraSceneHeight" ? 0.01 : 0} max={100} step={0.01} value={displayDraft[key]} disabled={historical} onChange={(event) => change(key, event.target.value)} /></label>)}</div>}
                 {cameraRectInvalid(displayDraft, "Scene") && <p role="alert">{t(strings.shot.cameraTargetInvalid)}</p>}
               </>}
               {!displayDraft.videoTiming && <p role="alert">{t(strings.shot.cameraTimingRequired)}</p>}
               {displayCameraClipInvalid && <p role="alert">{t(strings.shot.cameraClipTooLong)}</p>}
-              <label className="shot-field"><span>{t(strings.shot.cameraDurationFrames)}</span><input type="number" min={2} max={displayClipFrames === undefined || displayCameraLimitFrames === undefined ? 360 : Number(displayClipFrames > displayCameraLimitFrames ? displayCameraLimitFrames : displayClipFrames)} step={1} value={displayDraft.cameraDurationOutputFrames} disabled={historical} onChange={(event) => change("cameraDurationOutputFrames", event.target.value)} /></label>
+              <label className="shot-field"><span>{t(strings.shot.cameraDurationFrames)}</span><RclInput type="number" min={2} max={displayClipFrames === undefined || displayCameraLimitFrames === undefined ? 360 : Number(displayClipFrames > displayCameraLimitFrames ? displayCameraLimitFrames : displayClipFrames)} step={1} value={displayDraft.cameraDurationOutputFrames} disabled={historical} onChange={(event) => change("cameraDurationOutputFrames", event.target.value)} /></label>
               {displayCameraDurationStatus && <p role="status">{displayCameraDurationStatus}</p>}
               {displayCameraDurationInvalid && displayDraft.videoTiming && <p role="alert">{t(strings.shot.cameraDurationInvalid)}</p>}
               {colorField(t(strings.shot.cameraMatte), displayDraft.cameraMatteColor, (value) => change("cameraMatteColor", value))}
               {displayCameraMatteInvalid && <p role="alert">{t(strings.shot.cameraMatteInvalid)}</p>}
-              <label className="shot-field"><span><input type="checkbox" checked={displayDraft.cameraTargetEnabled} disabled={historical} onChange={(event) => change("cameraTargetEnabled", event.target.checked)} /> {t(strings.shot.cameraTargetEnabled)}</span></label>
+              <label className="shot-field"><span><RclCheckbox checked={displayDraft.cameraTargetEnabled} disabled={historical} onChange={(event) => change("cameraTargetEnabled", event.target.checked)} /> {t(strings.shot.cameraTargetEnabled)}</span></label>
               <p className="shot-help">{t(strings.shot.cameraTargetHelp)}</p>
               {displayDraft.cameraTargetEnabled && <div className="shot-fields shot-fields--pair">
-                {(["cameraTargetX", "cameraTargetY", "cameraTargetWidth", "cameraTargetHeight"] as const).map((key) => <label className="shot-field" key={key}><span>{t(strings.shot[key])}</span><input type="number" min={key === "cameraTargetWidth" || key === "cameraTargetHeight" ? 0.01 : 0} max={100} step={0.01} value={displayDraft[key]} disabled={historical} onChange={(event) => change(key, event.target.value)} /></label>)}
+                {(["cameraTargetX", "cameraTargetY", "cameraTargetWidth", "cameraTargetHeight"] as const).map((key) => <label className="shot-field" key={key}><span>{t(strings.shot[key])}</span><RclInput type="number" min={key === "cameraTargetWidth" || key === "cameraTargetHeight" ? 0.01 : 0} max={100} step={0.01} value={displayDraft[key]} disabled={historical} onChange={(event) => change(key, event.target.value)} /></label>)}
               </div>}
               {cameraRectInvalid(displayDraft, "Target") && <p role="alert">{t(strings.shot.cameraTargetInvalid)}</p>}
             </>}
@@ -600,9 +609,9 @@ function ShotEditor({ projectId, shotId, mediaQueryKey, draftCache, onDraftChang
           <details><summary>{t(strings.shot.masksAndGeometry)}</summary><div className="shot-fields">
             {select(t(strings.shot.activeMask), displayDraft.activeMaskMediaId, (value) => change("activeMaskMediaId", value), availableMedia, t(strings.shot.noMask))}
             {select(t(strings.shot.hardwareMask), displayDraft.hardwareMaskMediaId, (value) => change("hardwareMaskMediaId", value), availableMedia, t(strings.shot.noMask))}
-            <label className="shot-field"><span>{t(strings.shot.coordinateConvention)}</span><select value={displayDraft.coordinateConvention} onChange={(event) => change("coordinateConvention", Number(event.target.value))}><option value={CoordinateConvention.UNSPECIFIED}>{t(strings.shot.unspecified)}</option><option value={CoordinateConvention.PLATE_RASTER_EDGE_PIXELS_V1}>{t(strings.shot.plateRasterEdge)}</option></select></label>
+            <label className="shot-field"><span>{t(strings.shot.coordinateConvention)}</span><RclSelect value={String(displayDraft.coordinateConvention)} onValueChange={(value) => change("coordinateConvention", Number(value))} options={[{ value: String(CoordinateConvention.UNSPECIFIED), label: t(strings.shot.unspecified) }, { value: String(CoordinateConvention.PLATE_RASTER_EDGE_PIXELS_V1), label: t(strings.shot.plateRasterEdge) }]} /></label>
             {displayDraft.coordinateConvention === CoordinateConvention.UNSPECIFIED && <p role="status" className="shot-help">{t(strings.shot.coordinateWarning)}</p>}
-            <label className="shot-field"><span>{t(strings.shot.depictionLabel)}</span><input value={displayDraft.depictionLabel} onChange={(event) => change("depictionLabel", event.target.value)} /></label>
+            <label className="shot-field"><span>{t(strings.shot.depictionLabel)}</span><RclInput value={displayDraft.depictionLabel} onChange={(event) => change("depictionLabel", event.target.value)} /></label>
           <div className="shot-fields shot-fields--pair">{numberField(t(strings.shot.displayWidth), displayDraft.displayWidthPixels, (value) => change("displayWidthPixels", value))}{numberField(t(strings.shot.displayHeight), displayDraft.displayHeightPixels, (value) => change("displayHeightPixels", value))}</div>
             <p className="shot-help">{t(strings.shot.platePixelCoordinates)}</p>
             <div className="shot-quad-grid">{([ ["topLeft", t(strings.shot.topLeft)], ["topRight", t(strings.shot.topRight)], ["bottomRight", t(strings.shot.bottomRight)], ["bottomLeft", t(strings.shot.bottomLeft)] ] as ["topLeft" | "topRight" | "bottomRight" | "bottomLeft", string][]).map(pointFields)}</div>

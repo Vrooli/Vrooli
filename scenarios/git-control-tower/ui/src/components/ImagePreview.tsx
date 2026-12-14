@@ -6,7 +6,7 @@ interface ImagePreviewProps {
 export function ImagePreview({ src, alt }: ImagePreviewProps) {
   return (
     <div
-      className="flex items-center justify-center p-8 bg-slate-900/50 min-h-[200px]"
+      className="flex items-center justify-center p-8 bg-app-surface/50 min-h-[200px]"
       data-testid="image-preview"
     >
       <img

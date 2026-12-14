@@ -2,7 +2,6 @@ import { fireEvent, screen } from "@testing-library/react";
 import type { MouseEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { PanelDeps } from "./AppPanels";
-import { renderPanel } from "./AppPanels";
 import { renderMobilePanel } from "./AppMobilePanels";
 import { renderWithProviders } from "./test-utils/renderWithProviders";
 import type {
@@ -18,6 +17,7 @@ import { DEFAULT_STATE } from "./hooks/useScenarioReviewState";
 interface FileListMockProps {
   onSelectFile: (path: string, staged: boolean, event: MouseEvent<HTMLButtonElement>) => void;
   onOpenReview: (slug: string) => void;
+  onQueueWorkAhead?: (paths: string[]) => void;
 }
 
 interface RelatedFilesPanelMockProps {
@@ -43,7 +43,7 @@ interface ScenarioReviewPanelMockProps {
 }
 
 vi.mock("./components/FileList", () => ({
-  FileList: ({ onSelectFile, onOpenReview }: FileListMockProps) => (
+  FileList: ({ onSelectFile, onOpenReview, onQueueWorkAhead }: FileListMockProps) => (
     <section data-testid="file-list">
       <button type="button" onClick={(event) => onSelectFile("src/app.ts", false, event)}>
         Select change
@@ -51,6 +51,11 @@ vi.mock("./components/FileList", () => ({
       <button type="button" onClick={() => onOpenReview("workspace-sandbox")}>
         Open scenario review
       </button>
+      {onQueueWorkAhead ? (
+        <button type="button" onClick={() => onQueueWorkAhead(["src/next.ts"])}>
+          Queue work ahead
+        </button>
+      ) : null}
     </section>
   ),
 }));
@@ -300,51 +305,16 @@ function baseDeps(overrides: Partial<PanelDeps> = {}): PanelDeps {
   return { ...deps, ...overrides };
 }
 
-describe("renderPanel", () => {
-  it("returns from review to diff when a working-tree file is selected", () => {
-    const deps = baseDeps({ primaryPanel: "review" });
-
-    renderWithProviders(renderPanel(deps, "changes", "main"));
-    fireEvent.click(screen.getByRole("button", { name: "Select change" }));
-
-    expect(deps.onSelectFile).toHaveBeenCalledWith(
-      "src/app.ts",
-      false,
-      expect.objectContaining({ type: "click" }),
-    );
-    expect(deps.onSetPrimaryPanel).toHaveBeenCalledWith("diff");
-  });
-
-  it("opens review from file list and preserves per-scenario review state", () => {
-    const deps = baseDeps();
-
-    renderWithProviders(renderPanel(deps, "changes", "main"));
-    fireEvent.click(screen.getByRole("button", { name: "Open scenario review" }));
-
-    expect(deps.scenarioReview.switchScenario).toHaveBeenCalledWith(
-      "git-control-tower",
-      "workspace-sandbox",
-    );
-    expect(deps.onSetReviewScenarioSlug).toHaveBeenCalledWith("workspace-sandbox");
-    expect(deps.onSetPrimaryPanel).toHaveBeenCalledWith("review");
-  });
-
-  it("returns from review to diff when a history commit is selected", () => {
-    const deps = baseDeps({ primaryPanel: "review" });
-
-    renderWithProviders(renderPanel(deps, "history", "middle"));
-    fireEvent.click(screen.getByRole("button", { name: "Select commit" }));
-
-    expect(deps.onSelectCommit).toHaveBeenCalledWith({
-      hash: "abc123",
-      subject: "feat: test",
-      files: ["src/app.ts"],
-    });
-    expect(deps.onSetPrimaryPanel).toHaveBeenCalledWith("diff");
-  });
-});
-
 describe("renderMobilePanel", () => {
+  it("passes the work-ahead queue action to the mobile file list", () => {
+    const onQueueWorkAhead = vi.fn();
+
+    renderWithProviders(renderMobilePanel(baseDeps({ onQueueWorkAhead }), "changes"));
+    fireEvent.click(screen.getByRole("button", { name: "Queue work ahead" }));
+
+    expect(onQueueWorkAhead).toHaveBeenCalledWith(["src/next.ts"]);
+  });
+
   it("opens selected files in the mobile diff panel", () => {
     const deps = baseDeps();
 

@@ -22,6 +22,9 @@ import {
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 const panelClass = "rounded-panel border border-app-border bg-app-surface p-4";
 const buttonClass = "rounded-control bg-app-primary px-3 py-2 text-sm font-medium text-app-primary-foreground";
@@ -204,15 +207,15 @@ export function ResolverPolicyPage() {
           </h3>
           <label className="mt-3 flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.upstreams)}
-            <input
+            <RclInput
               className="rounded-control border border-app-border bg-app-background px-3 py-2"
               value={upstreams}
               onChange={(event) => setUpstreams(event.target.value)}
             />
           </label>
-          <button type="button" className={`${secondaryButtonClass} mt-3`} onClick={() => upstreamPreview.mutate()}>
+          <RclButton type="button" className={`${secondaryButtonClass} mt-3`} onClick={() => upstreamPreview.mutate()}>
             {t(strings.pages.resolver.previewUpstreams)}
-          </button>
+          </RclButton>
           {upstreamPreview.data && (
             <ul className="mt-3 list-disc space-y-1 ps-5 text-sm">
               {upstreamPreview.data.map((change) => <li key={change}>{change}</li>)}
@@ -228,43 +231,37 @@ export function ResolverPolicyPage() {
         <div className="mt-3 grid gap-3 lg:grid-cols-3">
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.policyTarget)}
-            <input className="rounded-control border border-app-border bg-app-background px-3 py-2" value={target} onChange={(event) => setTarget(event.target.value)} />
+            <RclInput className="rounded-control border border-app-border bg-app-background px-3 py-2" value={target} onChange={(event) => setTarget(event.target.value)} />
           </label>
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.policyAction)}
-            <select className="rounded-control border border-app-border bg-app-background px-3 py-2" value={action} onChange={(event) => setAction(event.target.value)}>
-              {POLICY_ACTIONS.map((policyAction) => (
-                <option key={policyAction.value} value={policyAction.value}>
-                  {t(policyAction.label)}
-                </option>
-              ))}
-            </select>
+            <RclSelect options={[...POLICY_ACTIONS.map((policyAction) => ({ value: String(policyAction.value), label: String(t(policyAction.label)) }))]} className="rounded-control border border-app-border bg-app-background px-3 py-2" value={action} onValueChange={(selectedValue) => setAction(selectedValue)}></RclSelect>
           </label>
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.policyValues)}
-            <input className="rounded-control border border-app-border bg-app-background px-3 py-2" value={values} onChange={(event) => setValues(event.target.value)} />
+            <RclInput className="rounded-control border border-app-border bg-app-background px-3 py-2" value={values} onChange={(event) => setValues(event.target.value)} />
           </label>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className={secondaryButtonClass} onClick={() => policyPreview.mutate()}>
+          <RclButton type="button" className={secondaryButtonClass} onClick={() => policyPreview.mutate()}>
             {t(strings.pages.resolver.previewPolicy)}
-          </button>
-          <button
+          </RclButton>
+          <RclButton
             type="button"
             className={buttonClass}
             disabled={!preview}
             onClick={() => preview && policyApply.mutate(preview.id)}
           >
             {t(strings.pages.resolver.approveApply)}
-          </button>
-          <button
+          </RclButton>
+          <RclButton
             type="button"
             className={secondaryButtonClass}
             disabled={!applied}
             onClick={() => applied && policyRollback.mutate(applied.id)}
           >
             {t(strings.pages.resolver.rollback)}
-          </button>
+          </RclButton>
         </div>
         {!preview && <p className="mt-3 text-sm text-app-muted-foreground">{t(strings.pages.resolver.previewRequired)}</p>}
         {preview && (
@@ -283,46 +280,37 @@ export function ResolverPolicyPage() {
         <div className="mt-3 grid gap-3 lg:grid-cols-5">
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.profileName)}
-            <input className="rounded-control border border-app-border bg-app-background px-3 py-2" value={profileName} onChange={(event) => setProfileName(event.target.value)} />
+            <RclInput className="rounded-control border border-app-border bg-app-background px-3 py-2" value={profileName} onChange={(event) => setProfileName(event.target.value)} />
           </label>
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.profileGroup)}
-            <input className="rounded-control border border-app-border bg-app-background px-3 py-2" value={profileGroup} onChange={(event) => setProfileGroup(event.target.value)} />
+            <RclInput className="rounded-control border border-app-border bg-app-background px-3 py-2" value={profileGroup} onChange={(event) => setProfileGroup(event.target.value)} />
           </label>
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.profileStrength)}
-            <select className="rounded-control border border-app-border bg-app-background px-3 py-2" value={profileStrength} onChange={(event) => setProfileStrength(event.target.value)}>
-              <option value="light">{t(strings.pages.resolver.strength.light)}</option>
-              <option value="standard">{t(strings.pages.resolver.strength.standard)}</option>
-              <option value="strict">{t(strings.pages.resolver.strength.strict)}</option>
-              <option value="off">{t(strings.pages.resolver.strength.off)}</option>
-            </select>
+            <RclSelect options={[{ value: "light", label: String(t(strings.pages.resolver.strength.light)) }, { value: "standard", label: String(t(strings.pages.resolver.strength.standard)) }, { value: "strict", label: String(t(strings.pages.resolver.strength.strict)) }, { value: "off", label: String(t(strings.pages.resolver.strength.off)) }]} className="rounded-control border border-app-border bg-app-background px-3 py-2" value={profileStrength} onValueChange={(selectedValue) => setProfileStrength(selectedValue)}></RclSelect>
           </label>
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.profileSchedule)}
-            <input className="rounded-control border border-app-border bg-app-background px-3 py-2" value={profileSchedule} onChange={(event) => setProfileSchedule(event.target.value)} />
+            <RclInput className="rounded-control border border-app-border bg-app-background px-3 py-2" value={profileSchedule} onChange={(event) => setProfileSchedule(event.target.value)} />
           </label>
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.profileOverride)}
-            <select className="rounded-control border border-app-border bg-app-background px-3 py-2" value={profileOverride} onChange={(event) => setProfileOverride(event.target.value)}>
-              <option value="manual_required">{t(strings.pages.resolver.override.manualRequired)}</option>
-              <option value="parent_override">{t(strings.pages.resolver.override.parentOverride)}</option>
-              <option value="temporary_pause">{t(strings.pages.resolver.override.temporaryPause)}</option>
-            </select>
+            <RclSelect options={[{ value: "manual_required", label: String(t(strings.pages.resolver.override.manualRequired)) }, { value: "parent_override", label: String(t(strings.pages.resolver.override.parentOverride)) }, { value: "temporary_pause", label: String(t(strings.pages.resolver.override.temporaryPause)) }]} className="rounded-control border border-app-border bg-app-background px-3 py-2" value={profileOverride} onValueChange={(selectedValue) => setProfileOverride(selectedValue)}></RclSelect>
           </label>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className={secondaryButtonClass} onClick={() => profileSave.mutate()}>
+          <RclButton type="button" className={secondaryButtonClass} onClick={() => profileSave.mutate()}>
             {t(strings.pages.resolver.saveProfile)}
-          </button>
-          <button
+          </RclButton>
+          <RclButton
             type="button"
             className={secondaryButtonClass}
             disabled={!savedProfile && !profiles.data?.[0]}
             onClick={() => scheduleCheck.mutate((savedProfile ?? profiles.data?.[0])?.id ?? "")}
           >
             {t(strings.pages.resolver.evaluateSchedule)}
-          </button>
+          </RclButton>
         </div>
         <ul className="mt-3 grid gap-2 text-sm md:grid-cols-2">
           {(profiles.data?.length ? profiles.data : savedProfile ? [savedProfile] : []).map((profile) => (
@@ -347,28 +335,28 @@ export function ResolverPolicyPage() {
         <div className="mt-3 grid gap-3 lg:grid-cols-4">
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.guidanceTarget)}
-            <input className="rounded-control border border-app-border bg-app-background px-3 py-2" value={guidanceTarget} onChange={(event) => setGuidanceTarget(event.target.value)} />
+            <RclInput className="rounded-control border border-app-border bg-app-background px-3 py-2" value={guidanceTarget} onChange={(event) => setGuidanceTarget(event.target.value)} />
           </label>
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.endpointPlatform)}
-            <input className="rounded-control border border-app-border bg-app-background px-3 py-2" value={endpointPlatform} onChange={(event) => setEndpointPlatform(event.target.value)} />
+            <RclInput className="rounded-control border border-app-border bg-app-background px-3 py-2" value={endpointPlatform} onChange={(event) => setEndpointPlatform(event.target.value)} />
           </label>
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.endpointBrowser)}
-            <input className="rounded-control border border-app-border bg-app-background px-3 py-2" value={endpointBrowser} onChange={(event) => setEndpointBrowser(event.target.value)} />
+            <RclInput className="rounded-control border border-app-border bg-app-background px-3 py-2" value={endpointBrowser} onChange={(event) => setEndpointBrowser(event.target.value)} />
           </label>
           <label className="flex flex-col gap-2 text-sm">
             {t(strings.pages.resolver.managementMode)}
-            <input className="rounded-control border border-app-border bg-app-background px-3 py-2" value={endpointManagement} onChange={(event) => setEndpointManagement(event.target.value)} />
+            <RclInput className="rounded-control border border-app-border bg-app-background px-3 py-2" value={endpointManagement} onChange={(event) => setEndpointManagement(event.target.value)} />
           </label>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className={secondaryButtonClass} onClick={() => bypassGuidance.mutate()}>
+          <RclButton type="button" className={secondaryButtonClass} onClick={() => bypassGuidance.mutate()}>
             {t(strings.pages.resolver.bypassGuidance)}
-          </button>
-          <button type="button" className={secondaryButtonClass} onClick={() => endpointGuidance.mutate()}>
+          </RclButton>
+          <RclButton type="button" className={secondaryButtonClass} onClick={() => endpointGuidance.mutate()}>
             {t(strings.pages.resolver.dohGuidance)}
-          </button>
+          </RclButton>
         </div>
         {guidanceReport && (
           <div className="mt-3 rounded-control bg-app-surface-muted p-3 text-sm">

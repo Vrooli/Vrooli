@@ -1,7 +1,7 @@
 import { PushSafetyNotice } from "./PushSafetyIndicators";
 import { useState, useRef, useEffect } from "react";
 import { ArrowUpDown, ArrowUp, ArrowDown, Loader2 } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 interface SyncButtonProps {
   ahead: number;
@@ -60,15 +60,15 @@ export function SyncButton({
   return (
     <div className="relative" ref={ref} data-testid="sync-button">
       <button
-        className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-slate-800 transition-colors text-sm"
+        className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-app-surface-muted transition-colors text-sm"
         onClick={() => setOpen((prev) => !prev)}
         title={isActive ? progressLabel ?? "Syncing with remote" : warning || "Sync with remote"}
         data-testid="sync-button-trigger"
       >
         {isActive ? (
-          <Loader2 className="h-4 w-4 text-slate-400 animate-spin" />
+          <Loader2 className="h-4 w-4 text-app-muted-foreground animate-spin" />
         ) : (
-          <ArrowUpDown className="h-4 w-4 text-slate-400" />
+          <ArrowUpDown className="h-4 w-4 text-app-muted-foreground" />
         )}
         {ahead > 0 && (
           <span className="flex items-center gap-0.5 text-xs text-emerald-400">
@@ -85,7 +85,7 @@ export function SyncButton({
       </button>
 
       {open && (
-        <div className="absolute left-0 mt-2 w-56 rounded-lg border border-slate-800 bg-slate-950/95 p-2 shadow-xl z-50">
+        <div className="absolute left-0 mt-2 w-56 rounded-lg border border-slate-800 bg-app-background/95 p-2 shadow-xl z-50">
           <PushSafetyNotice />
           <div className="space-y-1">
             {(ahead > 0 || isPushing) && (
@@ -94,9 +94,8 @@ export function SyncButton({
                 size="sm"
                 onClick={() => { onPush(); setOpen(false); }}
                 disabled={isActive || !canPush}
-                className="w-full justify-start gap-2 h-8 text-xs"
+                className="w-full justify-start gap-2 h-8 text-xs !bg-transparent"
                 data-testid="sync-push-button"
-                style={{ background: "transparent" }}
               >
                 {isPushing ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -112,9 +111,8 @@ export function SyncButton({
                 size="sm"
                 onClick={() => { onPull(); setOpen(false); }}
                 disabled={isActive || !canPull}
-                className="w-full justify-start gap-2 h-8 text-xs"
+                className="w-full justify-start gap-2 h-8 text-xs !bg-transparent"
                 data-testid="sync-pull-button"
-                style={{ background: "transparent" }}
               >
                 {isPulling ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

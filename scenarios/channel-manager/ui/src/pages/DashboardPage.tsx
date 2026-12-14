@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { selectors } from "../consts/selectors";
 import { assignAutomation, completeAction, configurePortfolio, createIdentity, dispatchBrowserAction, enqueueAction, overview, previewRelease, recordObservation, retireIdentity, startProgram, updateIdentity, type Action, type Overview, type ReleasePreview } from "../api/channelManager";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 /**
  * P0's operator surface is intentionally manual: it tells the operator what
@@ -144,7 +148,7 @@ export function DashboardPage() {
             <label className="block font-medium" htmlFor="identity-id">New identity ID</label>
             <Input id="identity-id" data-testid={selectors.operator.identityInput} value={identityID} onChange={(event) => setIdentityID(event.target.value)} placeholder="x-brand-01" />
             <label className="block font-medium" htmlFor="identity-platform">Platform</label>
-			<select id="identity-platform" aria-label="Identity platform" value={selectedIdentityPlatform} onChange={(event) => setIdentityPlatform(event.target.value)} className="min-h-11 w-full rounded-control border border-app-border bg-app-surface px-3 py-2 text-sm"><option value="">Select platform</option>{configuredPlatforms.map((platform) => <option key={platform.id} value={platform.id}>{platform.id}</option>)}</select>
+			<RclSelect options={[{ value: "", label: "Select platform" }, ...configuredPlatforms.map((platform) => ({ value: String(platform.id), label: String(platform.id) }))]} id="identity-platform" aria-label="Identity platform" value={selectedIdentityPlatform} onValueChange={(selectedValue) => setIdentityPlatform(selectedValue)} className="min-h-11 w-full rounded-control border border-app-border bg-app-surface px-3 py-2 text-sm"></RclSelect>
             <Input aria-label="Account handle" value={identityHandle} onChange={(event) => setIdentityHandle(event.target.value)} placeholder="Account handle (optional)" />
             <Input aria-label="Identity display label" value={identityLabel} onChange={(event) => setIdentityLabel(event.target.value)} placeholder="Operator display label" />
             <Textarea aria-label="Identity goals" value={identityGoals} onChange={(event) => setIdentityGoals(event.target.value)} placeholder="One goal per line" />
@@ -165,7 +169,7 @@ export function DashboardPage() {
           <CardHeader><CardTitle>Due action</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {dueActions.length === 0 && <p className="text-sm text-app-muted-foreground">No actions are due. The queue will remain quiet until an operator schedules permitted work.</p>}
-			{dueActions.map((due) => <button key={due.id} data-testid={selectors.operator.dueAction} type="button" className="w-full rounded-control border border-app-border p-2 text-left text-sm" onClick={() => { setAction(due); setIdentityID(due.identity_id); setCompleted(false); }}><strong>{due.identity_id}</strong> · {due.kind} · window {new Date(due.window).toLocaleString()} · rolled count {due.rolled_count}{due.deferred ? " · deferred by portfolio policy" : ""}{due.failure_class ? ` · ${due.failure_class}` : ""}{due.next_attempt_at ? ` · retry after ${new Date(due.next_attempt_at).toLocaleString()}` : ""}{due.execution_error ? <span className="block mt-1 text-app-muted-foreground">Execution note: {due.execution_error}</span> : null}</button>)}
+			{dueActions.map((due) => <RclButton key={due.id} data-testid={selectors.operator.dueAction} type="button" className="w-full rounded-control border border-app-border p-2 text-left text-sm" onClick={() => { setAction(due); setIdentityID(due.identity_id); setCompleted(false); }}><strong>{due.identity_id}</strong> · {due.kind} · window {new Date(due.window).toLocaleString()} · rolled count {due.rolled_count}{due.deferred ? " · deferred by portfolio policy" : ""}{due.failure_class ? ` · ${due.failure_class}` : ""}{due.next_attempt_at ? ` · retry after ${new Date(due.next_attempt_at).toLocaleString()}` : ""}{due.execution_error ? <span className="block mt-1 text-app-muted-foreground">Execution note: {due.execution_error}</span> : null}</RclButton>)}
             <p className="text-sm">When an action is due, complete it manually in the named platform, return here, and attach optional evidence (URL, number, or screenshot reference).</p>
             <label className="block text-sm font-medium" htmlFor="evidence">Completion evidence</label>
             <Textarea id="evidence" data-testid={selectors.operator.evidenceInput} value={evidence} onChange={(event) => setEvidence(event.target.value)} placeholder="https://… or a screenshot reference" />
@@ -215,12 +219,10 @@ export function DashboardPage() {
           <CardHeader><CardTitle>Release preview</CardTitle></CardHeader>
           <CardContent className="space-y-3">
 			<label className="block text-sm font-medium" htmlFor="preview-platform">Platform descriptor</label>
-			<select id="preview-platform" aria-label="Preview platform" value={selectedPreviewPlatform} onChange={(event) => setPreviewPlatform(event.target.value)} className="min-h-11 w-full rounded-control border border-app-border bg-app-surface px-3 py-2 text-sm">
-				<option value="">Select platform</option>{configuredPlatforms.map((platform) => <option key={platform.id} value={platform.id}>{platform.id}</option>)}
-			</select>
+			<RclSelect options={[{ value: "", label: "Select platform" }, ...configuredPlatforms.map((platform) => ({ value: String(platform.id), label: String(platform.id) }))]} id="preview-platform" aria-label="Preview platform" value={selectedPreviewPlatform} onValueChange={(selectedValue) => setPreviewPlatform(selectedValue)} className="min-h-11 w-full rounded-control border border-app-border bg-app-surface px-3 py-2 text-sm"></RclSelect>
             <label className="block text-sm font-medium" htmlFor="preview-caption">Caption</label>
             <Textarea id="preview-caption" value={previewCaption} onChange={(event) => setPreviewCaption(event.target.value)} placeholder="Caption to preview" />
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={previewDisclosure} onChange={(event) => setPreviewDisclosure(event.target.checked)} /> Disclosure visible in rendered media</label>
+            <RclCheckbox className="flex items-center gap-2 text-sm" label={<>Disclosure visible in rendered media</>} checked={previewDisclosure} onChange={(event) => setPreviewDisclosure(event.target.checked)} />
             <Button variant="secondary" onClick={() => void renderPreview()}>Render platform preview</Button>
             {preview ? <div aria-live="polite" className="rounded-control border border-app-border p-2 text-sm"><p>{preview.release_allowed ? "Ready for release" : "Release blocked"}{preview.caption_truncated ? " · caption truncated" : ""}{preview.title_truncated ? " · title truncated" : ""}{preview.media_presentation && preview.media_presentation !== "native" ? ` · ${preview.media_presentation}` : ""}</p>{preview.blocking_errors.length ? <ul className="list-disc pl-5">{preview.blocking_errors.map((error) => <li key={error}>{error}</li>)}</ul> : null}</div> : null}
           </CardContent>

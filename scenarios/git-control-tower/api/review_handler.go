@@ -6,70 +6,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/gorilla/mux"
 )
-
-// handleReviewSummary handles GET /api/v1/review/summary?scenarioName=X
-func (s *Server) handleReviewSummary(w http.ResponseWriter, r *http.Request) {
-	hctx := RepoRead(w, r, s.git, s.repos, 30*time.Second)
-	if hctx == nil {
-		return
-	}
-	defer hctx.Cancel()
-
-	scenarioName := strings.TrimSpace(r.URL.Query().Get("scenarioName"))
-	if scenarioName == "" {
-		hctx.Resp.BadRequest("scenarioName query parameter is required")
-		return
-	}
-	if !IsValidScenarioName(scenarioName) {
-		hctx.Resp.BadRequest("scenarioName contains invalid characters")
-		return
-	}
-
-	detailCount, _ := strconv.Atoi(r.URL.Query().Get("details"))
-	if detailCount < 0 {
-		detailCount = 0
-	}
-
-	summary := s.buildReviewSummary(hctx.Ctx, hctx.RepoID, hctx.RepoDir, scenarioName, detailCount, DefaultReadinessThresholds(), "", nil)
-	hctx.Resp.OK(summary)
-}
-
-// handleReviewRun handles POST /api/v1/review/run
-func (s *Server) handleReviewRun(w http.ResponseWriter, r *http.Request) {
-	hctx := RepoRead(w, r, s.git, s.repos, 10*time.Second)
-	if hctx == nil {
-		return
-	}
-	defer hctx.Cancel()
-
-	var req ReviewRunRequest
-	if !ParseJSONBody(w, r, &req) {
-		return
-	}
-
-	response, err := s.startReviewRun(hctx.Ctx, hctx.RepoID, hctx.RepoDir, req)
-	if err != nil {
-		if conflict, ok := err.(*reviewRunConflictError); ok {
-			hctx.Resp.JSON(http.StatusConflict, errorResponse{
-				Error: "a review run is already in progress for this scenario",
-				JobID: conflict.JobID,
-			})
-			return
-		}
-		hctx.Resp.BadRequest(err.Error())
-		return
-	}
-	hctx.Resp.OK(response)
-}
 
 type reviewRunConflictError struct{ JobID string }
 
@@ -141,29 +84,6 @@ func resolveThresholds(t *ReadinessThresholds) ReadinessThresholds {
 		return *t
 	}
 	return DefaultReadinessThresholds()
-}
-
-// handleReviewJobStatus handles GET /api/v1/review/run/{jobId}
-func (s *Server) handleReviewJobStatus(w http.ResponseWriter, r *http.Request) {
-	hctx := RepoRead(w, r, s.git, s.repos, 5*time.Second)
-	if hctx == nil {
-		return
-	}
-	defer hctx.Cancel()
-
-	jobID := strings.TrimSpace(mux.Vars(r)["jobId"])
-	if jobID == "" {
-		hctx.Resp.BadRequest("jobId is required")
-		return
-	}
-
-	job, ok := s.reviewJobStore.Get(jobID)
-	if !ok {
-		hctx.Resp.NotFound("review job not found")
-		return
-	}
-
-	hctx.Resp.OK(job)
 }
 
 // buildReviewSummary fans out concurrently to available downstream services and

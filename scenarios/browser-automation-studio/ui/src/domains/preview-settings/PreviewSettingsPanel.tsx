@@ -14,9 +14,8 @@
  * - Keyboard shortcuts (Escape to close)
  */
 
-import { useState, useCallback, useEffect, useId } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
-import ResponsiveDialog from '@shared/layout/ResponsiveDialog';
+import { useState, useCallback, useEffect, type CSSProperties } from 'react';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 import { PreviewSettingsSidebar } from './PreviewSettingsSidebar';
 import { PreviewSettingsHeader } from './PreviewSettingsHeader';
 import { usePreviewSettings } from './usePreviewSettings';
@@ -44,7 +43,6 @@ export function PreviewSettingsPanel({
   onClose,
   sessionId,
 }: PreviewSettingsPanelProps) {
-  const tabIdPrefix = useId();
   const [showSavePresetDialog, setShowSavePresetDialog] = useState(false);
   const [newPresetName, setNewPresetName] = useState('');
 
@@ -66,9 +64,13 @@ export function PreviewSettingsPanel({
 
   const {
     width,
+    minWidth,
+    maxWidth,
     isResizing,
     handleResizeStart,
+    handleResizeKeyDown,
   } = usePreviewSettingsPanel();
+  const panelSizeStyle = { '--preview-settings-width': `${width}px` } as CSSProperties;
 
   // Handle Escape key to close panel
   useEffect(() => {
@@ -173,21 +175,23 @@ export function PreviewSettingsPanel({
     <>
       {/* Side Panel */}
       <div
-        className="relative h-full border-l border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col shrink-0 animate-slide-in-right"
-        style={{ width: `${width}px`, minWidth: `${width}px` }}
+        className="relative h-full w-[var(--preview-settings-width)] min-w-[var(--preview-settings-width)] border-l border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-800)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] flex flex-col shrink-0 animate-slide-in-right"
+        style={panelSizeStyle}
         role="dialog"
         aria-label="Preview settings"
       >
         {/* Resize Handle - on left edge */}
         <div
-          className={`absolute top-0 left-0 w-1 h-full cursor-col-resize hover:bg-blue-500/50 active:bg-blue-500 transition-colors z-10 ${
-            isResizing ? 'bg-blue-500' : ''
-          }`}
           onMouseDown={handleResizeStart}
+          onKeyDown={handleResizeKeyDown}
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize panel"
+          aria-valuemin={minWidth}
+          aria-valuemax={maxWidth}
           aria-valuenow={width}
+          tabIndex={0}
+          className={`absolute top-0 left-0 w-1 h-full cursor-col-resize hover:bg-[color:var(--color-primary-blue-500)]/50 active:bg-[color:var(--color-primary-blue-500)] transition-colors z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flow-accent focus-visible:outline-offset-2 ${isResizing ? 'bg-[color:var(--color-primary-blue-500)]' : ''}`}
         />
 
         <PreviewSettingsHeader
@@ -196,53 +200,26 @@ export function PreviewSettingsPanel({
           onSavePreset={() => setShowSavePresetDialog(true)}
         />
 
-        {/* Horizontal Tab Navigation */}
         <PreviewSettingsSidebar
-          idPrefix={tabIdPrefix}
           activeSection={activeSection}
           onSectionChange={setActiveSection}
+          renderSection={renderSection}
         />
-
-        {/* Content Area */}
-        <div
-          className="flex-1 overflow-y-auto p-6"
-          role="tabpanel"
-          id={`${tabIdPrefix}-${activeSection}-panel`}
-          aria-labelledby={`${tabIdPrefix}-${activeSection}-tab`}
-        >
-          {renderSection(activeSection)}
-        </div>
       </div>
 
       {/* Save Preset Dialog - remains as modal */}
       <ResponsiveDialog
-        isOpen={showSavePresetDialog}
-        onDismiss={() => setShowSavePresetDialog(false)}
-        ariaLabel="Save replay preset"
-      >
-        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-6 w-full max-w-md">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
-              <SlidersHorizontal size={16} className="text-blue-500" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Save Preset</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Name this replay style for reuse.</p>
-            </div>
-          </div>
-          <input
-            type="text"
-            value={newPresetName}
-            onChange={(e) => setNewPresetName(e.target.value)}
-            placeholder="My replay preset"
-            className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/50 mb-4"
-            autoFocus
-          />
-          <div className="flex gap-3">
+        open={showSavePresetDialog}
+        onClose={() => setShowSavePresetDialog(false)}
+        title="Save preset"
+        closeLabel="Close save preset dialog"
+        size="sm"
+        footer={
+          <>
             <button
               type="button"
               onClick={() => setShowSavePresetDialog(false)}
-              className="flex-1 px-4 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              className="flex-1 px-4 py-2 text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
             >
               Cancel
             </button>
@@ -250,11 +227,29 @@ export function PreviewSettingsPanel({
               type="button"
               onClick={handleSavePreset}
               disabled={!newPresetName.trim()}
-              className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 px-4 py-2 bg-[color:var(--color-primary-blue-500)] text-[color:var(--color-contrast-light)] rounded-lg hover:bg-app-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Save Preset
             </button>
-          </div>
+          </>
+        }
+      >
+        <div className="p-6">
+          <p className="text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mb-4">
+            Name this replay style for reuse.
+          </p>
+          <input
+            type="text"
+            value={newPresetName}
+            onChange={(e) => setNewPresetName(e.target.value)}
+            placeholder="My replay preset"
+            className="w-full px-3 py-2 text-sm bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)]/50 mb-4"
+            autoFocus
+            aria-label="Preset name"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') handleSavePreset();
+            }}
+          />
         </div>
       </ResponsiveDialog>
     </>

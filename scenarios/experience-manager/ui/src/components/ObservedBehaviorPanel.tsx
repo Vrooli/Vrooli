@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import type { ChangeEvent } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { FileUpload } from "@vrooli/react-component-library/FileUpload/0";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 type SessionRef = { id: string; build: string | null; startedAt: string; endedAt: string; attribution?: "human" | "non-automated" | "automation" | "unknown" };
 type Report = {
@@ -107,11 +111,13 @@ export function ObservedBehaviorPanel({ scenario }: { scenario: string }) {
   const [dispositions, setDispositions] = useState<Record<string, { decision: ReviewDecision; reason: string }>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const onFile = (key: keyof typeof files) => (event: ChangeEvent<HTMLInputElement>) => {
+  const onFiles = (key: keyof typeof files) => (selected: FileList) => {
+    const file = selected[0];
+    if (!file) return;
     setLoaded(undefined);
     setError("");
     setDispositions({});
-    setFiles((current) => ({ ...current, [key]: event.target.files?.[0] }));
+    setFiles((current) => ({ ...current, [key]: file }));
   };
   const canLoad = useMemo(() => Boolean(expectedBuild.trim() && files.report && files.envelope && files.findings && files.candidates && files.packet), [expectedBuild, files]);
   const canExportDisposition = Boolean(loaded && loaded.candidates.length > 0 && loaded.candidates.every((candidate) => Boolean(dispositions[candidate.id]?.decision && dispositions[candidate.id]?.reason.trim())));
@@ -162,15 +168,15 @@ export function ObservedBehaviorPanel({ scenario }: { scenario: string }) {
         <h2 className="font-semibold">Observed behavior · advisory</h2>
         <p className="mt-1 text-sm text-app-muted-foreground">Import the five local `vrooli-experience report` outputs. Evidence is shown only when session, scenario, build, schema, and digest agree. It never changes a verdict or image fidelity label.</p>
       </div>
-      <label className="grid gap-1 text-sm">Build being reviewed<input aria-label="Expected build identity" value={expectedBuild} onChange={(event) => onExpectedBuildChange(event.target.value)} className="rounded-control border border-app-border bg-app-surface px-3 py-2" placeholder="sha256:…" /></label>
+      <label className="grid gap-1 text-sm">Build being reviewed<RclInput aria-label="Expected build identity" value={expectedBuild} onChange={(event) => onExpectedBuildChange(event.target.value)} className="rounded-control border border-app-border bg-app-surface px-3 py-2" placeholder="sha256:…" /></label>
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm">friction-report.json<input aria-label="Friction report file" type="file" accept="application/json,.json" onChange={onFile("report")} /></label>
-        <label className="grid gap-1 text-sm">observed-behavior.json<input aria-label="Observed behavior file" type="file" accept="application/json,.json" onChange={onFile("envelope")} /></label>
-        <label className="grid gap-1 text-sm">advisory-findings.json<input aria-label="Advisory findings file" type="file" accept="application/json,.json" onChange={onFile("findings")} /></label>
-        <label className="grid gap-1 text-sm">correction-candidates.json<input aria-label="Correction candidates file" type="file" accept="application/json,.json" onChange={onFile("candidates")} /></label>
-        <label className="grid gap-1 text-sm">packet-observed.json<input aria-label="Observed packet file" type="file" accept="application/json,.json" onChange={onFile("packet")} /></label>
+        <div className="grid gap-1 text-sm"><span>friction-report.json</span><FileUpload accept="application/json,.json" onFiles={onFiles("report")}>Friction report file</FileUpload></div>
+        <div className="grid gap-1 text-sm"><span>observed-behavior.json</span><FileUpload accept="application/json,.json" onFiles={onFiles("envelope")}>Observed behavior file</FileUpload></div>
+        <div className="grid gap-1 text-sm"><span>advisory-findings.json</span><FileUpload accept="application/json,.json" onFiles={onFiles("findings")}>Advisory findings file</FileUpload></div>
+        <div className="grid gap-1 text-sm"><span>correction-candidates.json</span><FileUpload accept="application/json,.json" onFiles={onFiles("candidates")}>Correction candidates file</FileUpload></div>
+        <div className="grid gap-1 text-sm"><span>packet-observed.json</span><FileUpload accept="application/json,.json" onFiles={onFiles("packet")}>Observed packet file</FileUpload></div>
       </div>
-      <button type="button" disabled={!canLoad || busy} onClick={() => void load()} className="w-fit rounded-control border border-app-border px-3 py-2 text-sm disabled:opacity-50">{busy ? "Checking evidence…" : "Evaluate observed evidence"}</button>
+      <RclButton type="button" disabled={!canLoad || busy} onClick={() => void load()} className="w-fit rounded-control border border-app-border px-3 py-2 text-sm disabled:opacity-50">{busy ? "Checking evidence…" : "Evaluate observed evidence"}</RclButton>
       {error ? <p role="status" className="text-sm text-app-warning">Not evaluated: {error}</p> : null}
       {loaded ? <div role="region" aria-label="Evaluated advisory evidence" className="grid gap-3 border-t border-app-border pt-3">
         <p className="text-sm">Advisory evidence for build <code>{loaded.envelope.build}</code>, {loaded.envelope.window.sessions} session(s), digest <code className="break-all">{loaded.envelope.reportDigest}</code>. Not a verdict.</p>
@@ -178,8 +184,8 @@ export function ObservedBehaviorPanel({ scenario }: { scenario: string }) {
         <p className="text-xs text-app-muted-foreground">Bound sessions: {loaded.envelope.sessions.map((session) => `${session.id} (${attributionLabel(session.attribution)})`).join(", ")}</p>
         {loaded.findings.length === 0 ? <p className="text-sm text-app-muted-foreground">No advisory findings in this report.</p> : <ul className="grid gap-2">{loaded.findings.map((finding) => <li key={finding.id} className="rounded-control border border-app-border p-3"><span className="text-xs font-semibold uppercase">{finding.severity} · advisory only</span><h3 className="mt-1 font-medium">{finding.title}</h3><p className="mt-1 text-sm">{finding.evidence}</p><p className="mt-1 text-sm text-app-muted-foreground">{finding.suggestion}</p><p className="mt-1 text-xs text-app-muted-foreground">{finding.route ?? "route not bound"} · {finding.element?.testId ?? finding.element?.name ?? "element not bound"}</p><p className="mt-1 text-xs text-app-muted-foreground">Build <code>{loaded.envelope.build}</code> · session reference(s): <code>{loaded.envelope.sessions.map((session) => session.id).join(", ")}</code> · report <code>{loaded.envelope.reportDigest}</code></p></li>)}</ul>}
         <section aria-label="EX1 correction candidate review" className="grid gap-3 rounded-panel border border-app-border p-3"><div><h3 className="font-semibold">Correction candidates · review required</h3><p className="text-sm text-app-muted-foreground">These are questions, not corrections. A recorded review downloads a separate disposition file and never edits the private corpus.</p></div>
-          {loaded.candidates.length === 0 ? <p className="text-sm text-app-muted-foreground">No correction candidates in this report.</p> : loaded.candidates.map((candidate) => <article key={candidate.id} className="grid gap-2 border-t border-app-border pt-3"><p className="text-xs">{candidate.severity} · candidate · {candidate.kind} · <code>{candidate.id}</code></p><p className="text-sm">{candidate.evidence}</p><p className="text-xs text-app-muted-foreground">{candidate.route ?? "route not bound"} · {candidate.element?.testId ?? candidate.element?.name ?? "element not bound"}</p><label className="grid gap-1 text-sm">Review decision<select aria-label={`Review decision ${candidate.id}`} value={dispositions[candidate.id]?.decision ?? ""} onChange={(event) => setDispositions((current) => ({ ...current, [candidate.id]: { decision: event.target.value as ReviewDecision, reason: current[candidate.id]?.reason ?? "" } }))} className="rounded-control border border-app-border bg-app-surface px-3 py-2"><option value="">Needs human review</option><option value="promote">Recommend promote to gold correction</option><option value="decline">Decline as gold correction</option></select></label><label className="grid gap-1 text-sm">Reason<textarea aria-label={`Review reason ${candidate.id}`} value={dispositions[candidate.id]?.reason ?? ""} onChange={(event) => setDispositions((current) => ({ ...current, [candidate.id]: { decision: current[candidate.id]?.decision ?? "", reason: event.target.value } }))} rows={2} className="rounded-control border border-app-border bg-app-surface px-3 py-2" /></label></article>)}
-          {loaded.candidates.length > 0 ? <button type="button" disabled={!canExportDisposition} onClick={downloadDispositions} className="w-fit rounded-control border border-app-border px-3 py-2 text-sm disabled:opacity-50">Download review disposition (no corpus write)</button> : null}
+          {loaded.candidates.length === 0 ? <p className="text-sm text-app-muted-foreground">No correction candidates in this report.</p> : loaded.candidates.map((candidate) => <article key={candidate.id} className="grid gap-2 border-t border-app-border pt-3"><p className="text-xs">{candidate.severity} · candidate · {candidate.kind} · <code>{candidate.id}</code></p><p className="text-sm">{candidate.evidence}</p><p className="text-xs text-app-muted-foreground">{candidate.route ?? "route not bound"} · {candidate.element?.testId ?? candidate.element?.name ?? "element not bound"}</p><label className="grid gap-1 text-sm">Review decision<RclSelect options={[{ value: "", label: "Needs human review" }, { value: "promote", label: "Recommend promote to gold correction" }, { value: "decline", label: "Decline as gold correction" }]} aria-label={`Review decision ${candidate.id}`} value={dispositions[candidate.id]?.decision ?? ""} onValueChange={(selectedValue) => setDispositions((current) => ({ ...current, [candidate.id]: { decision: selectedValue as ReviewDecision, reason: current[candidate.id]?.reason ?? "" } }))} className="rounded-control border border-app-border bg-app-surface px-3 py-2"></RclSelect></label><label className="grid gap-1 text-sm">Reason<RclTextarea aria-label={`Review reason ${candidate.id}`} value={dispositions[candidate.id]?.reason ?? ""} onChange={(event) => setDispositions((current) => ({ ...current, [candidate.id]: { decision: current[candidate.id]?.decision ?? "", reason: event.target.value } }))} rows={2} className="rounded-control border border-app-border bg-app-surface px-3 py-2" /></label></article>)}
+          {loaded.candidates.length > 0 ? <RclButton type="button" disabled={!canExportDisposition} onClick={downloadDispositions} className="w-fit rounded-control border border-app-border px-3 py-2 text-sm disabled:opacity-50">Download review disposition (no corpus write)</RclButton> : null}
         </section>
         <aside role="region" aria-label="Optional observed packet block" className="rounded-control bg-app-surface-muted p-3"><h3 className="font-medium">Optional packet context</h3><p className="mt-1 text-sm">{loaded.packet.headline}</p><p className="mt-1 text-sm">Time cost: {Math.round(loaded.packet.timeCostMs / 1000)}s · friction: {loaded.packet.topFriction ? `${loaded.packet.topFriction.kind} (${loaded.packet.topFriction.count})` : "none"}</p><p className="mt-1 text-xs text-app-muted-foreground">{loaded.packet.caveat}</p></aside>
       </div> : null}

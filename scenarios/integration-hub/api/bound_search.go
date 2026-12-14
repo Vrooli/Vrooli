@@ -14,7 +14,9 @@ import (
 
 func searchBound(record ConnectionRecord) bool {
 	spec, ok := keycatalog.Lookup(record.ConnectorID)
-	if !ok || !hasGrantedScope(record, spec.Scope) {
+	// Catalog membership alone does not implement a hosted-search adapter.
+	_, hasSearchAdapter := hostedsearch.KeyEnv(record.ConnectorID)
+	if !ok || !hasSearchAdapter || !hasGrantedScope(record, spec.Scope) {
 		return false
 	}
 	for _, b := range record.Bindings {
@@ -31,52 +33,70 @@ func (v providerVerifier) boundSearch(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
-		http.Error(w, "POST required", 405)
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
 		return
 	}
 	owner, err := v.hub.identity(r.Context())
 	if err != nil {
-		http.Error(w, "verified owner required", 401)
+		http.Error(w, "verified owner required", http.StatusUnauthorized)
 		return
 	}
+	in, ok := decodeBoundSearchRequest(w, r)
+	if !ok {
+		http.Error(w, "invalid search request", http.StatusBadRequest)
+		return
+	}
+	v.executeBoundSearch(w, r, owner, in)
+}
+
+func decodeBoundSearchRequest(w http.ResponseWriter, r *http.Request) (hostedsearch.BoundRequest, bool) {
 	var in hostedsearch.BoundRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
 	dec.DisallowUnknownFields()
 	if !strings.EqualFold(strings.TrimSpace(strings.SplitN(r.Header.Get("Content-Type"), ";", 2)[0]), "application/json") || dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !in.Valid() {
-		http.Error(w, "invalid search request", 400)
-		return
+		return hostedsearch.BoundRequest{}, false
 	}
+	return in, true
+}
+
+func (v providerVerifier) executeBoundSearch(w http.ResponseWriter, r *http.Request, owner string, in hostedsearch.BoundRequest) {
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	_, _, key, ok := v.connectionKey(ctx, w, owner, in.ID, in.Connector, true)
 	if !ok {
 		return
 	}
-	client := &http.Client{Transport: v.transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: v.transport, Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	p, err := hostedsearch.Keyed(in.Connector, key, client)
 	if err != nil {
-		http.Error(w, "stored key unavailable", 503)
+		http.Error(w, "stored key unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	page, err := p.Search(ctx, in.Query, in.Limit)
 	if err != nil {
-		http.Error(w, "provider search failed", 502)
+		http.Error(w, "provider search failed", http.StatusBadGateway)
 		return
 	}
 	// A provider must never be able to reflect the credential in a result.
 	for _, hit := range page.Results {
 		if strings.Contains(hit.URL, key) || strings.Contains(hit.Content, key) || strings.Contains(hit.Title, key) {
-			http.Error(w, "provider returned invalid results", 502)
+			http.Error(w, "provider returned invalid results", http.StatusBadGateway)
 			return
 		}
 	}
-	data, err := json.Marshal(page)
-	if err != nil || len(data) > 2<<20 {
-		http.Error(w, "provider returned invalid results", 502)
+	data, ok := marshalBoundSearchPage(page)
+	if !ok {
+		http.Error(w, "provider returned invalid results", http.StatusBadGateway)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	if _, err := w.Write(data); err != nil {
-		return
+	_, _ = w.Write(data)
+}
+
+func marshalBoundSearchPage(page hostedsearch.SearchPage) ([]byte, bool) {
+	data, err := json.Marshal(page)
+	if err != nil || len(data) > 2<<20 {
+		return nil, false
 	}
+	return data, true
 }

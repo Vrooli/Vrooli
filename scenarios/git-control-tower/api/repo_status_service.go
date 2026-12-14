@@ -39,6 +39,7 @@ func GetRepoStatus(ctx context.Context, deps RepoStatusDeps) (*RepoStatus, error
 			key += "\x00fast"
 		}
 		return deps.StatusCache.Get(ctx, key, func(ctx context.Context) (*RepoStatus, error) {
+			deps.statusMetrics = &deps.StatusCache.metrics
 			deps.StatusCache = nil
 			return getRepoStatus(ctx, deps)
 		})
@@ -82,9 +83,17 @@ func getRepoStatus(ctx context.Context, deps RepoStatusDeps) (*RepoStatus, error
 	}
 
 	// Phase 1: git status (must complete before anything else).
+	statusStarted := time.Now()
 	statusPorcelain, err := deps.Git.StatusPorcelainV2(ctx, repoDir)
+	if deps.statusMetrics != nil {
+		deps.statusMetrics.recordStatusCommandDuration(time.Since(statusStarted))
+	}
 	if err != nil {
 		return nil, err
+	}
+	postStatusStarted := time.Now()
+	if deps.statusMetrics != nil {
+		defer func() { deps.statusMetrics.recordPostStatusDuration(time.Since(postStatusStarted)) }()
 	}
 	parsed, err := ParsePorcelainV2Status(statusPorcelain)
 	if err != nil {

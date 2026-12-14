@@ -38,7 +38,20 @@ func (*scenarioCaptureFixture) CaptureHTMLFile(context.Context, *driver.FileCapt
 }
 func (f *scenarioCaptureFixture) CaptureScenarioPage(_ context.Context, request *driver.ScenarioCaptureRequest) (json.RawMessage, error) {
 	f.request = request
-	return json.RawMessage(`{"schema_version":"ux-capture.v1","id":"00000000-0000-4000-8000-000000000004","captured_at":"2026-11-14T05:00:00Z","source":{"kind":"scenario","scenario":"git-control-tower","route":"/"},"session":{"id":"session-test","browser":"chromium"},"viewport":{"width":1280,"height":720},"lenses":{"L0":{"status":"absent","reason":"fixture"},"L1":{"status":"absent","reason":"fixture"},"L2":{"status":"absent","reason":"fixture"},"L3":{"status":"absent","reason":"fixture"},"L4":{"status":"absent","reason":"fixture"},"L5":{"status":"absent","reason":"fixture"},"L6":{"status":"absent","reason":"fixture"}},"privacy":{"redaction_status":"complete"},"artifacts":{}}`), nil
+	manifest, err := json.Marshal(map[string]any{
+		"schema_version": "ux-capture.v1", "id": "00000000-0000-4000-8000-000000000004", "captured_at": "2026-11-14T05:00:00Z",
+		"source":   map[string]string{"kind": "scenario", "scenario": request.Scenario, "route": request.Route},
+		"session":  map[string]string{"id": "session-test", "browser": "chromium"},
+		"viewport": map[string]int{"width": 1280, "height": 720},
+		"lenses": map[string]any{
+			"L0": map[string]string{"status": "absent", "reason": "fixture"}, "L1": map[string]string{"status": "absent", "reason": "fixture"},
+			"L2": map[string]string{"status": "absent", "reason": "fixture"}, "L3": map[string]string{"status": "absent", "reason": "fixture"},
+			"L4": map[string]string{"status": "absent", "reason": "fixture"}, "L5": map[string]string{"status": "absent", "reason": "fixture"},
+			"L6": map[string]string{"status": "absent", "reason": "fixture"},
+		},
+		"privacy": map[string]string{"redaction_status": "complete"}, "artifacts": map[string]any{},
+	})
+	return manifest, err
 }
 
 func TestScenarioCaptureResolvesRunningAppRootWithoutRoute(t *testing.T) {
@@ -59,6 +72,56 @@ func TestScenarioCaptureResolvesRunningAppRootWithoutRoute(t *testing.T) {
 	}
 	if len(client.request.AllowedOrigins) != 2 || client.request.AllowedOrigins[1] != "http://localhost:4322" {
 		t.Fatalf("expected UI and API origins to be allowlisted, got %+v", client.request.AllowedOrigins)
+	}
+}
+
+type scenarioVariantResolverFixture struct{ calls []string }
+
+func (f *scenarioVariantResolverFixture) ResolveScenarioURLDefault(context.Context, string) (string, error) {
+	return "http://unexpected-ui.test", nil
+}
+func (f *scenarioVariantResolverFixture) ResolveScenarioURL(_ context.Context, target, port string) (string, error) {
+	f.calls = append(f.calls, target+":"+port)
+	return "http://127.0.0.1:17144", nil
+}
+
+func TestScenarioCaptureTargetsCurrentRCLAuthoringAPIRuntime(t *testing.T) {
+	client := &scenarioCaptureFixture{}
+	resolver := &scenarioVariantResolverFixture{}
+	router := chi.NewRouter()
+	MountScenarioHTTP(router, client, resolver, filepath.Join(t.TempDir(), "captures"))
+	request := httptest.NewRequest("POST", "/ux-capture/scenario", strings.NewReader(`{"scenario":"react-component-library","scenario_variant":"authoring-api","route":"/preview/react-component-library%3ADiffViewer/harness.html?version=1.0.9-draft.1&story=default"}`))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("status = %d; body=%s", response.Code, response.Body.String())
+	}
+	if len(resolver.calls) < 1 || resolver.calls[0] != "react-component-library@authoring-api:API_PORT" {
+		t.Fatalf("selected runtime resolution calls = %v; want exact RCL authoring API first", resolver.calls)
+	}
+	if client.request == nil || client.request.URL != "http://127.0.0.1:17144/preview/react-component-library%3ADiffViewer/harness.html?version=1.0.9-draft.1&story=default" {
+		t.Fatalf("capture did not use the exact authoring API origin: %+v", client.request)
+	}
+	if client.request.Scenario != "react-component-library" {
+		t.Fatalf("source scenario changed when selecting a runtime variant: %q", client.request.Scenario)
+	}
+	if len(client.request.AllowedOrigins) != 1 || client.request.AllowedOrigins[0] != "http://127.0.0.1:17144" {
+		t.Fatalf("authoring API origin allowlist = %+v", client.request.AllowedOrigins)
+	}
+}
+
+func TestScenarioCaptureRejectsUnscopedRuntimeVariant(t *testing.T) {
+	for _, body := range []string{
+		`{"scenario":"git-control-tower","scenario_variant":"authoring-api"}`,
+		`{"scenario":"react-component-library","scenario_variant":"other"}`,
+	} {
+		router := chi.NewRouter()
+		MountScenarioHTTP(router, &scenarioCaptureFixture{}, scenarioResolverFixture{ui: "http://localhost:4321", api: "http://localhost:4322"}, t.TempDir())
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/ux-capture/scenario", strings.NewReader(body)))
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("body %s: status=%d body=%s", body, response.Code, response.Body.String())
+		}
 	}
 }
 

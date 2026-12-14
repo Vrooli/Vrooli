@@ -1,0 +1,819 @@
+{
+  "schemaVersion": 6,
+  "flowId": "git-control-tower.review-job-lifecycle.dispatch.api",
+  "source": {
+    "contractPath": "api/internal/reviewjobs/lifecycleflow/dispatch/flow/flow.json",
+    "contractSha256": "4dc2eeba4578f75c17dc16dc06df4bde46e62204ad2a3abfabc00e61211b0e70",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/reviewjobs/lifecycleflow/dispatch/flow/generated/model.qnt",
+    "modelSha256": "d5eaf4b276b445454f3597378e0b953c560a1c32eba892737215562b4199a194",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/reviewjobs/lifecycleflow/dispatch/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121001",
+      "--max-samples",
+      "8",
+      "--n-traces",
+      "8",
+      "--max-steps",
+      "4",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/reviewjobs/lifecycleflow/dispatch/flow/generated/model.qnt",
+      "--seed",
+      "2026121001"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/reviewjobs/lifecycleflow/dispatch/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/reviewjobs/lifecycleflow/dispatch/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "TerminalClosure",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "4"
+    ]
+  },
+  "states": [
+    "queued",
+    "dispatching",
+    "running",
+    "awaiting_input",
+    "awaiting_provider",
+    "partial",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "interrupted",
+    "cancelling",
+    "stale"
+  ],
+  "events": [
+    "to_queued",
+    "to_dispatching",
+    "to_running",
+    "to_awaiting_input"
+  ],
+  "transitions": [
+    {
+      "from": "queued",
+      "event": "to_queued",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "queued",
+      "event": "to_dispatching",
+      "to": "dispatching",
+      "wantError": false
+    },
+    {
+      "from": "queued",
+      "event": "to_running",
+      "to": "running",
+      "wantError": false
+    },
+    {
+      "from": "queued",
+      "event": "to_awaiting_input",
+      "to": "queued",
+      "wantError": true
+    },
+    {
+      "from": "dispatching",
+      "event": "to_queued",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "dispatching",
+      "event": "to_dispatching",
+      "to": "dispatching",
+      "wantError": false
+    },
+    {
+      "from": "dispatching",
+      "event": "to_running",
+      "to": "running",
+      "wantError": false
+    },
+    {
+      "from": "dispatching",
+      "event": "to_awaiting_input",
+      "to": "awaiting_input",
+      "wantError": false
+    },
+    {
+      "from": "running",
+      "event": "to_queued",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "running",
+      "event": "to_dispatching",
+      "to": "running",
+      "wantError": true
+    },
+    {
+      "from": "running",
+      "event": "to_running",
+      "to": "running",
+      "wantError": false
+    },
+    {
+      "from": "running",
+      "event": "to_awaiting_input",
+      "to": "awaiting_input",
+      "wantError": false
+    },
+    {
+      "from": "awaiting_input",
+      "event": "to_queued",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "awaiting_input",
+      "event": "to_dispatching",
+      "to": "awaiting_input",
+      "wantError": true
+    },
+    {
+      "from": "awaiting_input",
+      "event": "to_running",
+      "to": "running",
+      "wantError": false
+    },
+    {
+      "from": "awaiting_input",
+      "event": "to_awaiting_input",
+      "to": "awaiting_input",
+      "wantError": false
+    },
+    {
+      "from": "awaiting_provider",
+      "event": "to_queued",
+      "to": "awaiting_provider",
+      "wantError": true
+    },
+    {
+      "from": "awaiting_provider",
+      "event": "to_dispatching",
+      "to": "awaiting_provider",
+      "wantError": true
+    },
+    {
+      "from": "awaiting_provider",
+      "event": "to_running",
+      "to": "awaiting_provider",
+      "wantError": true
+    },
+    {
+      "from": "awaiting_provider",
+      "event": "to_awaiting_input",
+      "to": "awaiting_provider",
+      "wantError": true
+    },
+    {
+      "from": "partial",
+      "event": "to_queued",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "partial",
+      "event": "to_dispatching",
+      "to": "partial",
+      "wantError": true
+    },
+    {
+      "from": "partial",
+      "event": "to_running",
+      "to": "running",
+      "wantError": false
+    },
+    {
+      "from": "partial",
+      "event": "to_awaiting_input",
+      "to": "partial",
+      "wantError": true
+    },
+    {
+      "from": "succeeded",
+      "event": "to_queued",
+      "to": "succeeded",
+      "wantError": true
+    },
+    {
+      "from": "succeeded",
+      "event": "to_dispatching",
+      "to": "succeeded",
+      "wantError": true
+    },
+    {
+      "from": "succeeded",
+      "event": "to_running",
+      "to": "succeeded",
+      "wantError": true
+    },
+    {
+      "from": "succeeded",
+      "event": "to_awaiting_input",
+      "to": "succeeded",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "to_queued",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "to_dispatching",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "to_running",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "to_awaiting_input",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "cancelled",
+      "event": "to_queued",
+      "to": "cancelled",
+      "wantError": true
+    },
+    {
+      "from": "cancelled",
+      "event": "to_dispatching",
+      "to": "cancelled",
+      "wantError": true
+    },
+    {
+      "from": "cancelled",
+      "event": "to_running",
+      "to": "cancelled",
+      "wantError": true
+    },
+    {
+      "from": "cancelled",
+      "event": "to_awaiting_input",
+      "to": "cancelled",
+      "wantError": true
+    },
+    {
+      "from": "interrupted",
+      "event": "to_queued",
+      "to": "interrupted",
+      "wantError": true
+    },
+    {
+      "from": "interrupted",
+      "event": "to_dispatching",
+      "to": "interrupted",
+      "wantError": true
+    },
+    {
+      "from": "interrupted",
+      "event": "to_running",
+      "to": "interrupted",
+      "wantError": true
+    },
+    {
+      "from": "interrupted",
+      "event": "to_awaiting_input",
+      "to": "interrupted",
+      "wantError": true
+    },
+    {
+      "from": "cancelling",
+      "event": "to_queued",
+      "to": "cancelling",
+      "wantError": true
+    },
+    {
+      "from": "cancelling",
+      "event": "to_dispatching",
+      "to": "cancelling",
+      "wantError": true
+    },
+    {
+      "from": "cancelling",
+      "event": "to_running",
+      "to": "cancelling",
+      "wantError": true
+    },
+    {
+      "from": "cancelling",
+      "event": "to_awaiting_input",
+      "to": "cancelling",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "to_queued",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "to_dispatching",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "to_running",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "to_awaiting_input",
+      "to": "stale",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "matrix_queued",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_dispatching",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "to_dispatching",
+          "want": "dispatching",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_running",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_awaiting_input",
+      "initial": "awaiting_input",
+      "steps": [
+        {
+          "event": "to_awaiting_input",
+          "want": "awaiting_input",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_awaiting_provider",
+      "initial": "awaiting_provider",
+      "steps": [
+        {
+          "event": "to_queued",
+          "want": "awaiting_provider",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "matrix_partial",
+      "initial": "partial",
+      "steps": [
+        {
+          "event": "to_dispatching",
+          "want": "partial",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "matrix_succeeded",
+      "initial": "succeeded",
+      "steps": [
+        {
+          "event": "to_running",
+          "want": "succeeded",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "matrix_failed",
+      "initial": "failed",
+      "steps": [
+        {
+          "event": "to_awaiting_input",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "matrix_cancelled",
+      "initial": "cancelled",
+      "steps": [
+        {
+          "event": "to_queued",
+          "want": "cancelled",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "matrix_interrupted",
+      "initial": "interrupted",
+      "steps": [
+        {
+          "event": "to_dispatching",
+          "want": "interrupted",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "matrix_cancelling",
+      "initial": "cancelling",
+      "steps": [
+        {
+          "event": "to_running",
+          "want": "cancelling",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "matrix_stale",
+      "initial": "stale",
+      "steps": [
+        {
+          "event": "to_awaiting_input",
+          "want": "stale",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "queued_dispatch_execution",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_dispatching",
+          "want": "dispatching",
+          "wantError": false
+        },
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        },
+        {
+          "event": "to_awaiting_input",
+          "want": "awaiting_input",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "retry_partial_work",
+      "initial": "partial",
+      "steps": [
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_dispatching",
+          "want": "dispatching",
+          "wantError": false
+        },
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_dispatching",
+          "want": "dispatching",
+          "wantError": false
+        },
+        {
+          "event": "to_dispatching",
+          "want": "dispatching",
+          "wantError": false
+        },
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_awaiting_input",
+          "want": "queued",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_dispatching",
+          "want": "dispatching",
+          "wantError": false
+        },
+        {
+          "event": "to_dispatching",
+          "want": "dispatching",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        },
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        },
+        {
+          "event": "to_awaiting_input",
+          "want": "awaiting_input",
+          "wantError": false
+        },
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_awaiting_input",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "to_dispatching",
+          "want": "dispatching",
+          "wantError": false
+        },
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_awaiting_input",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        },
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_007",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        },
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_awaiting_input",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "to_awaiting_input",
+          "want": "queued",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_008",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_awaiting_input",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_queued",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "to_running",
+          "want": "running",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "TerminalClosure",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "queued",
+        "dispatching",
+        "running",
+        "awaiting_input",
+        "awaiting_provider",
+        "partial",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "interrupted",
+        "cancelling",
+        "stale"
+      ],
+      "coveredEvents": [
+        "to_queued",
+        "to_dispatching",
+        "to_running",
+        "to_awaiting_input"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": false,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "queued",
+        "dispatching",
+        "running",
+        "awaiting_input"
+      ],
+      "coveredEvents": [
+        "to_queued",
+        "to_dispatching",
+        "to_running",
+        "to_awaiting_input"
+      ],
+      "coveredPairs": [
+        "queued/to_queued",
+        "queued/to_dispatching",
+        "queued/to_running",
+        "queued/to_awaiting_input",
+        "dispatching/to_queued",
+        "dispatching/to_dispatching",
+        "running/to_queued",
+        "running/to_running",
+        "running/to_awaiting_input",
+        "awaiting_input/to_running"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

@@ -22,6 +22,10 @@ type Repository interface {
 	// the single terminal-write the worker and startup reconciliation share
 	// (reconciliation passes empty checksum / zero verified-at).
 	FinishRestore(ctx context.Context, id string, event RestoreEvent, checksum string, lastVerifiedAt, finishedAt time.Time, errMsg string) error
+	// RequestVerifyCancellation persists idempotent cancellation intent without
+	// changing the restore lifecycle status. It is restricted to the matching,
+	// still-active verification request.
+	RequestVerifyCancellation(ctx context.Context, id string, expectedRequestedAt, requestedAt time.Time, reason string) (Restore, error)
 
 	// ListNonTerminalRestores returns records left in a non-terminal status
 	// (requested/restoring/verifying) — the orphans startup reconciliation closes.

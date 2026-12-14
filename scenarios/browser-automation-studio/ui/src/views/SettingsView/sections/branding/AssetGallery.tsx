@@ -109,7 +109,7 @@ export function AssetGallery({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 size={24} className="text-gray-400 animate-spin" />
+        <Loader2 size={24} className="text-[color:var(--color-neutral-gray-400)] animate-spin" />
       </div>
     );
   }
@@ -118,7 +118,7 @@ export function AssetGallery({
     <div className="space-y-4">
       {/* Filter Tabs - only show if no prop filter */}
       {!propFilterType && (
-        <div className="flex gap-1 p-1 bg-gray-800/50 rounded-lg">
+        <div className="flex gap-1 p-1 bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg">
           {TYPE_OPTIONS.map((option) => (
             <button
               key={option.id}
@@ -126,8 +126,8 @@ export function AssetGallery({
               onClick={() => setActiveFilter(option.id)}
               className={`flex-1 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
                 activeFilter === option.id
-                  ? 'bg-gray-700 text-surface'
-                  : 'text-gray-400 hover:text-surface'
+                  ? 'bg-[color:var(--color-neutral-gray-700)] text-surface'
+                  : 'text-[color:var(--color-neutral-gray-400)] hover:text-surface'
               }`}
             >
               {option.label}
@@ -139,11 +139,11 @@ export function AssetGallery({
       {/* Empty State */}
       {filteredAssets.length === 0 && (
         <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="p-4 bg-gray-800 rounded-full mb-4">
-            <FolderOpen size={32} className="text-gray-500" />
+          <div className="p-4 bg-[color:var(--color-neutral-gray-800)] rounded-full mb-4">
+            <FolderOpen size={32} className="text-[color:var(--color-neutral-gray-500)]" />
           </div>
           <h3 className="text-lg font-medium text-surface mb-1">No assets yet</h3>
-          <p className="text-sm text-gray-500 max-w-xs">
+          <p className="text-sm text-[color:var(--color-neutral-gray-500)] max-w-xs">
             Upload logos and background images to use in your replays.
           </p>
         </div>
@@ -161,15 +161,15 @@ export function AssetGallery({
             return (
               <div
                 key={asset.id}
-                className={`group relative bg-gray-800 rounded-lg overflow-hidden border transition-all ${
+                className={`group relative bg-[color:var(--color-neutral-gray-800)] rounded-lg overflow-hidden border transition-all ${
                   isSelected
                     ? 'border-flow-accent ring-2 ring-flow-accent/50'
-                    : 'border-gray-700 hover:border-gray-600'
+                    : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)]'
                 } ${selectable ? 'cursor-pointer' : ''}`}
                 onClick={() => selectable && onAssetSelect?.(asset)}
               >
                 {/* Thumbnail */}
-                <div className="aspect-square bg-gray-900 flex items-center justify-center overflow-hidden">
+                <div className="aspect-square bg-[color:var(--color-neutral-gray-900)] flex items-center justify-center overflow-hidden">
                   {asset.thumbnail ? (
                     <img
                       src={asset.thumbnail}
@@ -177,14 +177,14 @@ export function AssetGallery({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <ImageIcon size={32} className="text-gray-600" />
+                    <ImageIcon size={32} className="text-[color:var(--color-neutral-gray-600)]" />
                   )}
                 </div>
 
                 {/* Selection Check */}
                 {isSelected && (
                   <div className="absolute top-2 right-2 p-1 bg-flow-accent rounded-full">
-                    <Check size={14} className="text-white" />
+                    <Check size={14} className="text-[color:var(--color-contrast-light)]" />
                   </div>
                 )}
 
@@ -200,7 +200,7 @@ export function AssetGallery({
                           if (e.key === 'Enter') saveEdit();
                           if (e.key === 'Escape') cancelEdit();
                         }}
-                        className="flex-1 px-2 py-1 text-sm bg-gray-900 border border-gray-600 rounded text-surface"
+                        className="flex-1 px-2 py-1 text-sm bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-600)] rounded text-surface"
                         autoFocus
                         onClick={(e) => e.stopPropagation()}
                       />
@@ -210,7 +210,7 @@ export function AssetGallery({
                           e.stopPropagation();
                           saveEdit();
                         }}
-                        className="p-1 text-green-400 hover:bg-green-900/30 rounded"
+                        className="p-1 text-[color:var(--color-success-green-400)] hover:bg-[color:var(--color-success-green-900)]/30 rounded"
                       >
                         <Check size={14} />
                       </button>
@@ -220,7 +220,7 @@ export function AssetGallery({
                           e.stopPropagation();
                           cancelEdit();
                         }}
-                        className="p-1 text-gray-400 hover:bg-gray-700 rounded"
+                        className="p-1 text-[color:var(--color-neutral-gray-400)] hover:bg-[color:var(--color-neutral-gray-700)] rounded"
                       >
                         <X size={14} />
                       </button>
@@ -231,8 +231,8 @@ export function AssetGallery({
                         {asset.name}
                       </h4>
                       <div className="flex items-center gap-2 mt-1">
-                        <span className="text-xs text-gray-500">{formatSize(asset.sizeBytes)}</span>
-                        <span className="text-xs px-1.5 py-0.5 bg-gray-700 text-gray-400 rounded">
+                        <span className="text-xs text-[color:var(--color-neutral-gray-500)]">{formatSize(asset.sizeBytes)}</span>
+                        <span className="text-xs px-1.5 py-0.5 bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-400)] rounded">
                           {asset.type}
                         </span>
                       </div>
@@ -242,7 +242,7 @@ export function AssetGallery({
 
                 {/* Hover Actions */}
                 {!isEditing && !selectable && (
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                  <div className="absolute inset-0 bg-[color:var(--color-contrast-dark)]/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                     {/* Rename */}
                     <button
                       type="button"
@@ -250,7 +250,7 @@ export function AssetGallery({
                         e.stopPropagation();
                         startEdit(asset);
                       }}
-                      className="p-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-surface transition-colors"
+                      className="p-2 bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg text-surface transition-colors"
                       title="Rename"
                     >
                       <Edit2 size={16} />
@@ -263,7 +263,7 @@ export function AssetGallery({
                         e.stopPropagation();
                         setChangingTypeId(asset.id);
                       }}
-                      className="p-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-surface transition-colors"
+                      className="p-2 bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg text-surface transition-colors"
                       title="Change type"
                     >
                       <Tag size={16} />
@@ -276,7 +276,7 @@ export function AssetGallery({
                         e.stopPropagation();
                         setDeletingId(asset.id);
                       }}
-                      className="p-2 bg-gray-800 hover:bg-red-900/50 rounded-lg text-red-400 transition-colors"
+                      className="p-2 bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-danger-red-900)]/50 rounded-lg text-[color:var(--color-danger-red-400)] transition-colors"
                       title="Delete"
                     >
                       <Trash2 size={16} />
@@ -287,10 +287,10 @@ export function AssetGallery({
                 {/* Type Change Popup */}
                 {isChangingType && (
                   <div
-                    className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-2 p-4"
+                    className="absolute inset-0 bg-[color:var(--color-contrast-dark)]/80 flex flex-col items-center justify-center gap-2 p-4"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <span className="text-xs text-gray-400 mb-1">Change type to:</span>
+                    <span className="text-xs text-[color:var(--color-neutral-gray-400)] mb-1">Change type to:</span>
                     {(['logo', 'background', 'other'] as AssetType[]).map((type) => (
                       <button
                         key={type}
@@ -298,8 +298,8 @@ export function AssetGallery({
                         onClick={() => handleTypeChange(asset.id, type)}
                         className={`w-full px-3 py-2 text-sm rounded-lg transition-colors ${
                           asset.type === type
-                            ? 'bg-flow-accent text-white'
-                            : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                            ? 'bg-flow-accent text-[color:var(--color-contrast-light)]'
+                            : 'bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-600)]'
                         }`}
                       >
                         {type.charAt(0).toUpperCase() + type.slice(1)}
@@ -308,7 +308,7 @@ export function AssetGallery({
                     <button
                       type="button"
                       onClick={() => setChangingTypeId(null)}
-                      className="mt-2 text-xs text-gray-500 hover:text-surface"
+                      className="mt-2 text-xs text-[color:var(--color-neutral-gray-500)] hover:text-surface"
                     >
                       Cancel
                     </button>
@@ -318,7 +318,7 @@ export function AssetGallery({
                 {/* Delete Confirmation */}
                 {isDeleting && (
                   <div
-                    className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-3 p-4"
+                    className="absolute inset-0 bg-[color:var(--color-contrast-dark)]/80 flex flex-col items-center justify-center gap-3 p-4"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <span className="text-sm text-surface text-center">Delete this asset?</span>
@@ -326,14 +326,14 @@ export function AssetGallery({
                       <button
                         type="button"
                         onClick={() => setDeletingId(null)}
-                        className="px-3 py-1.5 text-sm bg-gray-700 text-surface rounded-lg hover:bg-gray-600"
+                        className="px-3 py-1.5 text-sm bg-[color:var(--color-neutral-gray-700)] text-surface rounded-lg hover:bg-[color:var(--color-neutral-gray-600)]"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(asset.id)}
-                        className="px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700"
+                        className="px-3 py-1.5 text-sm bg-[color:var(--color-danger-red-600)] text-[color:var(--color-contrast-light)] rounded-lg hover:bg-[color:var(--color-danger-red-700)]"
                       >
                         Delete
                       </button>

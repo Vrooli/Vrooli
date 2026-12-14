@@ -9,7 +9,7 @@ import type { RepoStatus, HealthResponse, SyncStatusResponse } from "../lib/api"
 import type { ViewingCommit } from "./HistoryModeHeader";
 import type { ViewingFileBlame } from "./BlameModeHeader";
 import { BranchSelector, type BranchActions, type RepoActions } from "./BranchSelector";
-import { HealthIndicator } from "./HealthIndicator";
+import { HealthIndicator } from "@vrooli/react-component-library/HealthIndicator/1";
 import { FileStatsBadges } from "./FileStatsBadges";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { HistoryModeHeader } from "./HistoryModeHeader";
@@ -106,7 +106,7 @@ export function StatusHeader({
 
   return (
     <header
-      className="relative z-30 flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900"
+      className="relative z-30 flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-app-surface"
       data-testid="status-header"
     >
       <div className="flex items-center gap-4">
@@ -150,7 +150,12 @@ export function StatusHeader({
           variant="compact"
         />
 
-        <HealthIndicator health={currentHealth} isHealthy={isHealthy} />
+        <div
+          data-testid="health-status"
+          title={isHealthy ? "All systems healthy" : "System issues detected"}
+        >
+          <HealthIndicator state={isHealthy ? "healthy" : currentHealth ? "degraded" : "unknown"} />
+        </div>
 
         <IconButton
           onClick={onOpenReview}
@@ -160,7 +165,7 @@ export function StatusHeader({
           title="Scenario review"
           data-testid="review-button"
         >
-          <ClipboardCheck className="h-4 w-4 text-slate-400" />
+          <ClipboardCheck className="h-4 w-4 text-app-muted-foreground" />
         </IconButton>
 
         {onOpenReleaseDesk && (
@@ -173,16 +178,16 @@ export function StatusHeader({
               aria-describedby="release-desk-entry-hint"
               data-testid="release-desk-button"
             >
-              <GitCompareArrows className="h-4 w-4 text-sky-400" />
+              <GitCompareArrows className="h-4 w-4 text-app-info" />
             </IconButton>
-            <div id="release-desk-entry-hint" role="tooltip" className="pointer-events-none invisible absolute right-0 top-full z-40 mt-2 w-64 rounded-lg border border-slate-700 bg-slate-900 p-3 text-xs leading-relaxed text-slate-300 shadow-lg group-hover:visible group-focus-within:visible">
+            <div id="release-desk-entry-hint" role="tooltip" className="pointer-events-none invisible absolute right-0 top-full z-40 mt-2 w-64 rounded-lg border border-app-border bg-app-surface p-3 text-xs leading-relaxed text-slate-300 shadow-lg group-hover:visible group-focus-within:visible">
               <strong className="block text-sm text-sky-300">Release Desk</strong>
               Compare branches and draft the pull request and release notes. You review the draft before sharing.
             </div>
           </div>
         )}
 
-        {onOpenSourceDistributions && <IconButton onClick={onOpenSourceDistributions} aria-label="Source distributions" size="xs" surface="ghost" title="Source distributions" data-testid="source-distributions-button"><Share2 className="h-4 w-4 text-cyan-400" /></IconButton>}
+        {onOpenSourceDistributions && <IconButton onClick={onOpenSourceDistributions} aria-label="Source distributions" size="xs" surface="ghost" title="Source distributions" data-testid="source-distributions-button"><Share2 className="h-4 w-4 text-app-primary" /></IconButton>}
 
         <IconButton
           onClick={onOpenFileSearch}
@@ -192,7 +197,7 @@ export function StatusHeader({
           title="Search files (Ctrl+K)"
           data-testid="file-search-button"
         >
-          <Search className="h-4 w-4 text-slate-400" />
+          <Search className="h-4 w-4 text-app-muted-foreground" />
         </IconButton>
 
         {onTogglePaneDrag && (
@@ -203,7 +208,7 @@ export function StatusHeader({
             title={paneDragEnabled ? "Finish rearranging panes (Esc)" : "Rearrange panes"}
             data-testid="pane-rearrange-button"
           >
-            <Move className={`h-4 w-4 ${paneDragEnabled ? "text-cyan-300" : "text-slate-400"}`} />
+            <Move className={`h-4 w-4 ${paneDragEnabled ? "text-cyan-300" : "text-app-muted-foreground"}`} />
           </IconButton>
         )}
 
@@ -218,7 +223,7 @@ export function StatusHeader({
           data-testid="settings-button"
         >
           <span className="relative inline-flex">
-            <Settings className="h-4 w-4 text-slate-400" />
+            <Settings className="h-4 w-4 text-app-muted-foreground" />
             {/* Actionable findings only, so a lit dot always means something to do. */}
             {displayedHealthIssueCount > 0 && (
               <span
@@ -237,7 +242,7 @@ export function StatusHeader({
           surface="ghost"
           data-testid="refresh-button"
         >
-          <RefreshCw className={`h-4 w-4 text-slate-400 ${headerLoading ? "animate-spin" : ""}`} />
+          <RefreshCw className={`h-4 w-4 text-app-muted-foreground ${headerLoading ? "animate-spin" : ""}`} />
         </IconButton>
       </div>
     </header>

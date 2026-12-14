@@ -1,6 +1,10 @@
 package proposals
 
-import "fmt"
+import (
+	"fmt"
+
+	"git-control-tower/internal/proposals/lifecycleflow/flow"
+)
 
 // transitionState is the only owner of Proposal.State changes. Revisions are
 // content-review revisions, so activity and terminal transitions deliberately
@@ -17,23 +21,12 @@ func transitionState(proposal *Proposal, next State) error {
 }
 
 func validateStateTransition(current, next State) error {
-	if !validState(current) || !validState(next) {
+	if _, err := flow.TransitionProposalLifecycle(flow.State(current), flow.EventForTarget(flow.State(next))); err != nil {
 		return fmt.Errorf("%w: unknown proposal state transition %q -> %q", ErrInvalid, current, next)
-	}
-	if current == next {
-		return nil
-	}
-	if current != StateOpen {
-		return fmt.Errorf("%w: terminal proposal state %q cannot transition to %q", ErrInvalid, current, next)
 	}
 	return nil
 }
 
 func validState(state State) bool {
-	switch state {
-	case StateOpen, StateCommitted, StateWithdrawn, StateSuperseded:
-		return true
-	default:
-		return false
-	}
+	return flow.IsValidProposalLifecycleState(flow.State(state))
 }

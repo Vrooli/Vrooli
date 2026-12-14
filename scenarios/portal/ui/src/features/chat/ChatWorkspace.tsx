@@ -1,3 +1,6 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useChatAccess } from "./ChatAccount";
 import { useContextRetention } from "../companion/ContextRetention";
 import { useAgentTask } from "./useAgentTask";
@@ -36,7 +39,12 @@ import {
   type Message,
 } from "../../api/chat";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Form as RclForm } from "@vrooli/react-component-library/Form/1";
+import { createFormStore, useFormStore } from "@vrooli/react-component-library/FormStore/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -137,24 +145,28 @@ function ChatWorkspaceBody() {
   const attachedContextDocumentId=access?.account&&contextMarkerActor&&JSON.stringify([contextMarkerActor.realm,contextMarkerActor.id])===access.actor
     ? contextRetention.state?.attachedDocumentId : undefined;
   const { t } = useTranslation();
+  const composerStore = useMemo(() => createFormStore({ initialValues: { draft: "", skillDraft: "" } }), []);
+  const draftField = useFormStore(composerStore, "draft");
+  const skillField = useFormStore(composerStore, "skillDraft");
   const appendVoiceTranscript = useCallback((text: string) => {
-    setDraft((current) => current.trim().length > 0 ? `${current.trim()} ${text}` : text);
-  }, []);
+    const current = composerStore.getField("draft").value;
+    composerStore.setValue("draft", current.trim().length > 0 ? `${current.trim()} ${text}` : text);
+  }, [composerStore]);
   const [chats, setChats] = useState<Chat[]>([]);
   const [groups, setGroups] = useState<ChatGroup[]>([]);
   const [selectedChatId, setSelectedChatId] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [activeLeafMessageId, setActiveLeafMessageId] = useState("");
-  const [draft, setDraft] = useState("");
   const [model, setModel] = useState(defaultModel);
   const [mode, setMode] = useState<ChatMode>(ChatMode.LLM);
   const [webSearchEnabled, setWebSearchEnabled] = useState(true);
-  const [skillDraft, setSkillDraft] = useState("");
   const [streamText, setStreamText] = useState("");
   const [activityText, setActivityText] = useState("");
   const [loading, setLoading] = useState(false);
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState("");
+  const [messageToEdit, setMessageToEdit] = useState<Message | null>(null);
+  const [editDraft, setEditDraft] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const { recovering: agentRecovering, recoveryFailed: agentRecoveryFailed, recover: recoverAgents, task: agentTask, current: agentCurrent, uncertain: agentUncertain, busy: agentBusy, begin: beginAgent, inspect: inspectAgent, stop: stopAgent } = useAgentTask();
 
@@ -314,8 +326,8 @@ function ChatWorkspaceBody() {
     }
   }, [access, refreshChats, t]);
 
-  const handleSubmit = useCallback(async () => {
-    const content = draft.trim();
+  const handleSubmit = useCallback(async (values: { draft: string; skillDraft: string }) => {
+    const content = values.draft.trim();
     if (agentRecovering || !content || !selectedChatId || streaming || abortRef.current || agentCurrent.current) {
       return;
     }
@@ -323,7 +335,7 @@ function ChatWorkspaceBody() {
     const startedAt = Date.now();
     abortRef.current = controller;
     setStreaming(true);
-    setDraft("");
+    composerStore.setValue("draft", "");
     setError("");
     setStreamText("");
     setActivityText("");
@@ -333,7 +345,7 @@ function ChatWorkspaceBody() {
       topology: "local",
       targetClass: "chat",
     });
-    const selectedSkillIds = parseSkillIds(skillDraft);
+    const selectedSkillIds = parseSkillIds(values.skillDraft);
     try {
       const userMessage = await sendPortalMessage({
         chatId: selectedChatId,
@@ -401,12 +413,11 @@ function ChatWorkspaceBody() {
   }, [
     access, attachedContextDocumentId, agentRecovering, agentCurrent, beginAgent, inspectAgent,
     activeLeafMessageId,
-    draft,
+    composerStore,
     mode,
     model,
     refreshTree,
     selectedChatId,
-    skillDraft,
     streaming,
     t,
     webSearchEnabled,
@@ -420,19 +431,26 @@ function ChatWorkspaceBody() {
 
   useCompanionStop("chat", "chat", streaming && !agentTask, handleStop, agentUncertain);
 
-  const handleEdit = useCallback(async (message: Message) => {
-    const next = window.prompt(t(strings.chat.message.editPrompt), message.content);
-    if (next === null || next.trim().length === 0) {
+  const handleEdit = useCallback((message: Message) => {
+    setEditDraft(message.content);
+    setMessageToEdit(message);
+  }, []);
+
+  const saveEdit = useCallback(async () => {
+    if (!messageToEdit) return;
+    if (editDraft.trim().length === 0) {
+      setMessageToEdit(null);
       return;
     }
     setError("");
     try {
-      await editPortalMessage(message.id, next.trim(),access);
-      await refreshTree(message.chatId);
+      await editPortalMessage(messageToEdit.id, editDraft.trim(),access);
+      await refreshTree(messageToEdit.chatId);
+      setMessageToEdit(null);
     } catch (err: unknown) {
       setError(errorMessage(err, t));
     }
-  }, [access, refreshTree, t]);
+  }, [access, editDraft, messageToEdit, refreshTree, t]);
 
   const handleRegenerate = useCallback(async (message: Message) => {
     setError("");
@@ -450,6 +468,20 @@ function ChatWorkspaceBody() {
       aria-labelledby="portal-chat-heading"
       className="companion-chat grid min-h-[42rem] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]"
     >
+      <AlertDialog
+        open={messageToEdit !== null}
+        title={t(strings.chat.message.editPrompt)}
+        description="Update the message text."
+        confirmLabel="Save"
+        onCancel={() => setMessageToEdit(null)}
+        onConfirm={saveEdit}
+      >
+        <Input
+          aria-label={t(strings.chat.message.editPrompt)}
+          value={editDraft}
+          onChange={(event) => setEditDraft(event.target.value)}
+        />
+      </AlertDialog>
       <div
         data-testid={selectors.chat.sidebar}
         aria-label={t(strings.chat.sidebar.label)}
@@ -498,7 +530,7 @@ function ChatWorkspaceBody() {
         <div className="min-h-0 flex-1 space-y-3 overflow-auto pr-1">
           {groupedChats.map((group) => (
             <div key={group.id} data-testid={selectors.chat.group({ id: group.id })} className="space-y-1">
-              <button
+              <RclButton
                 type="button"
                 onClick={() => {
                   const sourceGroup = groups.find((candidate) => candidate.id === group.id);
@@ -515,10 +547,10 @@ function ChatWorkspaceBody() {
                 />
                 <span className="min-w-0 flex-1 truncate">{group.name}</span>
                 {group.id !== fallbackGroupId ? <ChevronDown aria-hidden className="h-3 w-3" /> : null}
-              </button>
+              </RclButton>
               {!group.collapsed
                 ? group.chats.map((chat) => (
-                    <button
+                    <RclButton
                       key={chat.id}
                       type="button"
                       data-testid={selectors.chat.chat({ id: chat.id })}
@@ -534,7 +566,7 @@ function ChatWorkspaceBody() {
                         <GitBranch aria-hidden className="h-4 w-4 shrink-0" />
                       )}
                       <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-                    </button>
+                    </RclButton>
                   ))
                 : null}
             </div>
@@ -552,32 +584,29 @@ function ChatWorkspaceBody() {
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             <label className="flex flex-col gap-1 text-xs font-medium text-app-muted-foreground">
               <span>{t(strings.chat.controls.mode)}</span>
-              <select
+              <RclSelect
                 data-testid={selectors.chat.modeSelect}
                 value={String(mode)}
-                onChange={(event) => setMode(Number(event.target.value))}
+                onValueChange={(value) => setMode(Number(value))}
                 className="rounded-control border border-app-border bg-app-background px-3 py-2 text-sm text-app-foreground"
-              >
-                <option value={String(ChatMode.LLM)}>{t(strings.chat.controls.modeLlm)}</option>
-                <option value={String(ChatMode.AGENT)}>{t(strings.chat.controls.modeAgent)}</option>
-              </select>
+                aria-label={t(strings.chat.controls.mode)}
+                options={[{ value: String(ChatMode.LLM), label: t(strings.chat.controls.modeLlm) }, { value: String(ChatMode.AGENT), label: t(strings.chat.controls.modeAgent) }]}
+              />
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium text-app-muted-foreground">
               <span>{t(strings.chat.controls.model)}</span>
-              <select
+              <RclSelect
                 data-testid={selectors.chat.modelSelect}
                 value={model}
-                onChange={(event) => setModel(event.target.value)}
+                onValueChange={setModel}
                 className="rounded-control border border-app-border bg-app-background px-3 py-2 text-sm text-app-foreground"
-              >
-                <option value="openai/gpt-4.1-mini">{t(strings.chat.controls.modelFast)}</option>
-                <option value="anthropic/claude-3.5-sonnet">{t(strings.chat.controls.modelReasoning)}</option>
-              </select>
+                aria-label={t(strings.chat.controls.model)}
+                options={[{ value: "openai/gpt-4.1-mini", label: t(strings.chat.controls.modelFast) }, { value: "anthropic/claude-3.5-sonnet", label: t(strings.chat.controls.modelReasoning) }]}
+              />
             </label>
             <label className="flex items-center gap-2 self-end rounded-control border border-app-border bg-app-background px-3 py-2 text-sm">
-              <input
+              <RclCheckbox
                 data-testid={selectors.chat.webSearchToggle}
-                type="checkbox"
                 checked={webSearchEnabled}
                 onChange={(event) => setWebSearchEnabled(event.target.checked)}
               />
@@ -708,21 +737,19 @@ function ChatWorkspaceBody() {
           )}
         </div>
 
-        <form
+        <RclForm
+          store={composerStore}
           data-testid={selectors.chat.composer}
           className="rounded-panel border border-app-border bg-app-surface p-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleSubmit();
-          }}
+          onSubmit={handleSubmit}
         >
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]">
             <label className="flex flex-col gap-2 text-sm font-medium">
               <span>{t(strings.chat.composer.label)}</span>
               <Textarea
                 data-testid={selectors.chat.composerInput}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
+                value={draftField.value}
+                onChange={(event) => draftField.setValue(event.target.value)}
                 placeholder={t(strings.chat.composer.placeholder)}
                 rows={4}
                 className="border-app-border bg-app-background text-app-foreground placeholder:text-app-muted-foreground focus:ring-app-primary"
@@ -732,10 +759,10 @@ function ChatWorkspaceBody() {
             <div className="flex flex-col gap-3">
               <label className="flex flex-col gap-2 text-sm font-medium">
                 <span>{t(strings.chat.composer.skills)}</span>
-                <input
+                <RclInput
                   data-testid={selectors.chat.skillInput}
-                  value={skillDraft}
-                  onChange={(event) => setSkillDraft(event.target.value)}
+                  value={skillField.value}
+                  onChange={(event) => skillField.setValue(event.target.value)}
                   placeholder={t(strings.chat.composer.skillsPlaceholder)}
                   className="rounded-control border border-app-border bg-app-background px-3 py-2 text-sm text-app-foreground"
                 />
@@ -759,7 +786,7 @@ function ChatWorkspaceBody() {
                   <Button variant="primary" size="lg" shape="square"
                     type="submit"
                     data-testid={selectors.chat.sendButton}
-                    disabled={agentRecovering || !selectedChatId || draft.trim().length === 0}
+                    disabled={agentRecovering || !selectedChatId || draftField.value.trim().length === 0}
                   >
                     <Send aria-hidden className="mr-2 h-4 w-4" />
                     {t(strings.chat.composer.send)}
@@ -768,7 +795,7 @@ function ChatWorkspaceBody() {
               </div>
             </div>
           </div>
-        </form>
+        </RclForm>
       </div>
     </section>
   );

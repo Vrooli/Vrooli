@@ -21,9 +21,9 @@ const categoryColorMap: Record<FileCategory, string> = {
   code: "text-blue-400",
   markdown: "text-purple-400",
   image: "text-pink-400",
-  pdf: "text-red-400",
+  pdf: "text-app-danger",
   binary: "text-gray-400",
-  text: "text-slate-400",
+  text: "text-app-muted-foreground",
 };
 
 interface ProjectTreeViewProps {
@@ -50,8 +50,8 @@ interface LazyTreeNode {
 type StatusCode = "D" | "M" | "A" | "R" | "U" | "?";
 
 const statusStyleMap: Record<StatusCode, string> = {
-  D: "text-red-400 border-red-500/40 bg-red-500/10",
-  M: "text-amber-300 border-amber-500/40 bg-amber-500/10",
+  D: "text-app-danger border-red-500/40 bg-red-500/10",
+  M: "text-amber-300 border-app-warning/40 bg-app-warning/10",
   A: "text-emerald-300 border-emerald-500/40 bg-emerald-500/10",
   R: "text-cyan-300 border-cyan-500/40 bg-cyan-500/10",
   U: "text-red-300 border-red-500/40 bg-red-500/10",
@@ -168,7 +168,7 @@ const TreeNodeComponent = memo(function TreeNodeComponent({
         className={`flex items-center gap-1.5 py-1 px-2 cursor-pointer transition-colors rounded select-none ${
           isSelected
             ? "bg-slate-700/50 text-slate-100"
-            : "hover:bg-slate-800/50 text-slate-300"
+            : "hover:bg-app-surface-muted/50 text-slate-300"
         }`}
         style={{ paddingLeft }}
         onClick={handleClick}
@@ -558,7 +558,7 @@ export const ProjectTreeView = memo(function ProjectTreeView({
 
   if (rootQuery.error) {
     return (
-      <div className="flex items-center justify-center py-8 text-red-400 text-sm">
+      <div className="flex items-center justify-center py-8 text-app-danger text-sm">
         Failed to load file tree
       </div>
     );

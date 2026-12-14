@@ -47,12 +47,11 @@ full-page capture defect and the limited viewport-only control.
 
 ## Rehabilitation
 
-BAS rehabilitation runs as orchestrated epochs. Everything it needs lives in the
-[goal home](internal/goal/): [goal](internal/goal/GOAL.md),
-[queue](internal/goal/QUEUE.md), [epochs](internal/goal/epochs/),
-[targets](internal/goal/TARGETS.md) and [feedback](internal/goal/FEEDBACK.md).
-Verification is in [TESTING.md](internal/TESTING.md); open defects are in
-[PROBLEMS.md](PROBLEMS.md). No Plan Manager plan.
+The former finite-delivery goal home and its epoch records were retired with the
+delivery model. Current preservation obligations are listed in
+[`requirements/08-rehabilitation`](../requirements/08-rehabilitation/module.json),
+verification guidance is in [TESTING.md](internal/TESTING.md), and open defects
+are tracked in [PROBLEMS.md](PROBLEMS.md).
 
 ## Initialization Protocol
 

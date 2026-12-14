@@ -8,8 +8,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
-import { DiffViewer } from "../DiffViewer";
-import { EmptyState } from "../EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { ErrorBoundary, ErrorBoundaryFallback } from "../ErrorBoundary";
 import { LoadingSkeleton } from "../LoadingSkeleton";
 import { MetadataList } from "../MetadataList";
@@ -35,17 +34,15 @@ describe("PanelHeader", () => {
 });
 
 describe("EmptyState", () => {
-  it("renders title and description", () => {
+  it("renders an accessible compact empty region", () => {
     render(
       <EmptyState
-        title={<span data-testid="es-title">t</span>}
-        description={<span data-testid="es-desc">d</span>}
-        testId="es"
+        title="No results"
+        description="Try again"
+        density="compact"
       />,
     );
-    expect(screen.getByTestId("es")).toBeInTheDocument();
-    expect(screen.getByTestId("es-title")).toBeInTheDocument();
-    expect(screen.getByTestId("es-desc")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "No results" })).toHaveTextContent("Try again");
   });
 });
 
@@ -91,9 +88,9 @@ describe("MetadataList", () => {
 });
 
 describe("StaleBadge", () => {
-  it("renders the verdict-stale variant", () => {
+  it("renders a warning tone", () => {
     render(<StaleBadge label="stale" reason="why" testId="sb" />);
-    expect(screen.getByTestId("sb")).toHaveAttribute("data-variant", "verdict-stale");
+    expect(screen.getByTestId("sb")).toHaveAttribute("data-tone", "warning");
   });
 
   it("renders directly when no reason is provided", () => {
@@ -130,9 +127,8 @@ describe("VerdictGrid", () => {
         onRowClick={onRowClick}
       />,
     );
-    expect(screen.getByTestId("vg-row-r1")).toBeInTheDocument();
-    expect(screen.getByTestId("vg-row-r2")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("vg-row-r1"));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button")[0]!);
     expect(onRowClick).toHaveBeenCalledWith("r1");
   });
 
@@ -149,7 +145,7 @@ describe("VerdictGrid", () => {
 
   it("renders the default empty state when no empty state is provided", () => {
     render(<VerdictGrid testId="vg-default-empty" caption="No verdicts" rows={[]} />);
-    expect(screen.getByTestId("vg-default-empty-empty")).toHaveTextContent("No verdicts");
+    expect(screen.getByRole("region", { name: "No verdicts" })).toBeInTheDocument();
   });
 
   it("renders optional row sub-labels and metrics without row click behavior", () => {
@@ -169,23 +165,8 @@ describe("VerdictGrid", () => {
     );
     expect(screen.getByText("generated root")).toBeInTheDocument();
     expect(screen.getByText("12ms")).toBeInTheDocument();
-    expect(screen.getByTestId("vg-static-row-r1").tagName.toLowerCase()).toBe("div");
-  });
-});
-
-describe("DiffViewer", () => {
-  it("classifies added and removed lines", () => {
-    const diff = `--- a/foo.txt\n+++ b/foo.txt\n@@ -1,1 +1,1 @@\n-old\n+new`;
-    const { container } = render(<DiffViewer diff={diff} testId="dv" />);
-    const added = container.querySelectorAll('[data-kind="added"]');
-    const removed = container.querySelectorAll('[data-kind="removed"]');
-    expect(added.length).toBe(1);
-    expect(removed.length).toBe(1);
-  });
-
-  it("renders an empty state when diff is empty", () => {
-    render(<DiffViewer diff="" testId="dv-empty" />);
-    expect(screen.getByTestId("dv-empty")).toBeInTheDocument();
+    expect(screen.getByRole("listitem")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
 

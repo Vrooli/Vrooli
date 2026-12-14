@@ -9,6 +9,7 @@ import { Home, Heart, Activity, Settings, RefreshCw, Sun } from "lucide-react";
 import { AppShell as LibraryAppShell, type AppShellNavItem } from "@vrooli/react-component-library/AppShell/2";
 
 import { fetchHealth } from "../lib/api";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const NAV_ITEMS = [
   { id: "dashboard", path: "/", label: "Dashboard", icon: <Home aria-hidden="true" /> },
@@ -59,7 +60,7 @@ export function Layout() {
         </div>
       )}
       utility={(
-        <button
+        <RclButton
           type="button"
           onClick={() => void healthQuery.refetch()}
           className="flex min-h-10 items-center gap-2 rounded-control px-2 text-sm text-slate-400 hover:bg-white/5 hover:text-white"
@@ -67,7 +68,7 @@ export function Layout() {
         >
           <RefreshCw className={`h-4 w-4 ${healthQuery.isFetching ? "animate-spin" : ""}`} />
           <span>Refresh</span>
-        </button>
+        </RclButton>
       )}
       onNavigate={(item) => { void navigate(item.href); }}
       sidebarStorageKey="lifestyle-dashboard.sidebar-width"

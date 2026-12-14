@@ -116,6 +116,7 @@ func (s *Service) settleAreas(ctx context.Context, desk *Desk) (map[string]AreaJ
 			continue
 		}
 		aj.State = areaJobState(job.State)
+		aj.Error, aj.ErrorCode, aj.Retryable = job.Error, job.ErrorCode, job.Retryable
 		if job.State.Terminal() {
 			if err := s.settleArea(ctx, desk.RepositoryID, key, &aj, job); err != nil {
 				return nil, 0, err

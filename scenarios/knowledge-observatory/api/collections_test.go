@@ -115,6 +115,53 @@ func TestScrollCollectionPointsReportsTruncation(t *testing.T) {
 	})
 }
 
+func TestScrollCollectionPointsRejectsMalformedAndContradictoryEmptyPages(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+	}{
+		{name: "missing result envelope", body: `{}`},
+		{name: "missing points field", body: `{"result":{}}`},
+		{name: "null points field", body: `{"result":{"points":null,"next_page_offset":null}}`},
+		{name: "empty page with continuation", body: `{"result":{"points":[],"next_page_offset":2}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			qdrant := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			defer qdrant.Close()
+
+			srv := newTestServer()
+			srv.config.QdrantURL = qdrant.URL
+			points, truncated, err := srv.scrollCollectionPoints(context.Background(), "alpha", 10, false, nil)
+			if err == nil {
+				t.Fatalf("expected malformed scroll response error, got points=%d truncated=%t", len(points), truncated)
+			}
+			if len(points) != 0 || truncated {
+				t.Fatalf("malformed response must not yield a collection projection: points=%d truncated=%t", len(points), truncated)
+			}
+		})
+	}
+}
+
+func TestScrollCollectionPointsAcceptsExplicitEmptyCollection(t *testing.T) {
+	qdrant := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"result":{"points":[],"next_page_offset":null}}`))
+	}))
+	defer qdrant.Close()
+
+	srv := newTestServer()
+	srv.config.QdrantURL = qdrant.URL
+	points, truncated, err := srv.scrollCollectionPoints(context.Background(), "alpha", 10, false, nil)
+	if err != nil {
+		t.Fatalf("explicit empty collection should be complete: %v", err)
+	}
+	if len(points) != 0 || truncated {
+		t.Fatalf("points=%d truncated=%t, want explicit complete empty collection", len(points), truncated)
+	}
+}
+
 func TestHandleDedupeContentRejectsTruncatedCollectionBeforeDeleting(t *testing.T) {
 	scrollCalls := 0
 	deleteCalls := 0

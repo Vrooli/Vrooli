@@ -41,6 +41,24 @@ produces `feature_card_incomplete`. These are packet advice, consistent with the
 existing non-blocking check policy. Producers should treat either warning as a failed card
 readiness check before sending it for an answer.
 
+## Check a card before review
+
+Place the screen name, tap sequence, both enabled choices and all captioned images inside
+one card root. The checker ignores comments, scripts, templates and explicitly hidden or
+inert elements. It checks the structure and image data. Use a phone preview to assess
+legibility, stylesheet visibility, touch targets and whether the pictures show the change.
+
+Use PNG, JPEG or WebP. Each image can be up to 1 MiB. The UI Health producer budgets
+1.35 MB of combined image data to leave room for base64 and markup in the 2 MiB page.
+The producer and Hub limit decoded images to 16 megapixels combined so highly compressed
+files cannot require unbounded image memory.
+
+From the repository root, run
+`python3 -IB scenarios/ui-health/scripts/check-feature-decision-packet.py` with Pillow
+and the local Go module cache available. This sends a synthetic navigation loss through
+the producer and the Hub's isolated test store, including an unreadable card, a hidden
+image and a disabled answer. It creates no live request.
+
 ## Disposition closure
 
 An answer is not proof that the code change is complete. `keep` closes only after a later

@@ -64,6 +64,20 @@
         "regenerable": true,
         "rationale": "SQLite shared-memory sidecar for the durable notification database."
       },
+      "permission-policy": {
+        "class": "config",
+        "kind": "file",
+        "subpath": "permission-policy.json",
+        "format": "json",
+        "rung": "owned",
+        "regenerable": false,
+        "sensitive": false,
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "The policy catalog is code-owned and compact; the file stores current operator grants, steward proposals, and a bounded audit trail."
+        },
+        "rationale": "Durable owner-managed permission grants and approval evidence, kept separate from per-recipient notification delivery preferences."
+      },
       "deployment-report": {
         "class": "data",
         "kind": "file",
@@ -118,7 +132,7 @@
         "rationale": "The storage manager records retention enforcement receipts under the scenario-owned state namespace."
       }
     },
-    "rationale": "The scenario owns one SQLite database and its WAL/SHM sidecars through the api-core storage resolver."
+    "rationale": "The scenario owns its SQLite database, atomic permission-policy config, and their sidecars through api-core storage routing."
   },
   "service": {
     "parent": "vrooli",

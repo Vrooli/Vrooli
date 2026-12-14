@@ -43,8 +43,9 @@ function normalizeAttempt(value: unknown): AskAttempt | undefined {
   const responses = Array.isArray(value.responses) ? (value.responses as ResponsePayload[]) : [];
   const attachmentNotes = Array.isArray(value.attachmentNotes) ? (value.attachmentNotes as AttachmentNoteDraft[]) : [];
   const images = Array.isArray(value.images) ? value.images.flatMap((item) => isRecord(item) && typeof item.name === "string" && typeof item.sha256 === "string" && typeof item.mediaType === "string" && typeof item.sizeBytes === "number" ? [{ name: item.name, sha256: item.sha256, mediaType: item.mediaType, sizeBytes: item.sizeBytes }] : []) : [];
+  const attachments = Array.isArray(value.attachments) ? value.attachments.flatMap((item) => isRecord(item) && typeof item.name === "string" && typeof item.sha256 === "string" && typeof item.mediaType === "string" && typeof item.sizeBytes === "number" ? [{ name: item.name, sha256: item.sha256, mediaType: item.mediaType, sizeBytes: item.sizeBytes }] : []) : [];
   const changes = isRecord(value.changes) ? value.changes as JsonObject : {};
-  return { answer: value.answer, note: value.note, subject: value.subject, responses, attachmentNotes, changes, images };
+  return { answer: value.answer, note: value.note, subject: value.subject, responses, attachmentNotes, changes, images, ...(attachments.length ? { attachments } : {}) };
 }
 
 function normalizeState(value: unknown): AskState | null {

@@ -124,7 +124,7 @@ export function TemplateModal({ isOpen, onClose, template }: TemplateModalProps)
         {/* Close button */}
         <button
           onClick={handleClose}
-          className="absolute top-0 right-0 p-1 text-gray-400 hover:text-gray-200 transition-colors"
+          className="absolute top-0 right-0 p-1 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-200)] transition-colors"
         >
           <X size={20} />
         </button>
@@ -138,7 +138,7 @@ export function TemplateModal({ isOpen, onClose, template }: TemplateModalProps)
             <h2 className="text-lg font-semibold text-surface">
               {template.name}
             </h2>
-            <p className="text-sm text-gray-400">
+            <p className="text-sm text-[color:var(--color-neutral-gray-400)]">
               {template.description}
             </p>
           </div>
@@ -146,11 +146,11 @@ export function TemplateModal({ isOpen, onClose, template }: TemplateModalProps)
 
         {/* URL Input Section - extra padding-bottom for dropdown space */}
         <div className="mb-4 pb-2">
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-300)] mb-2">
             <Globe size={14} className="inline mr-1.5" />
-            Website URL <span className="text-red-400">*</span>
+            Website URL <span className="text-[color:var(--color-danger-red-400)]">*</span>
           </label>
-          <div className="rounded-lg border border-gray-700 bg-gray-800 relative z-10">
+          <div className="rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)] relative z-10">
             <BrowserUrlBar
               value={url}
               onChange={setUrl}
@@ -158,7 +158,7 @@ export function TemplateModal({ isOpen, onClose, template }: TemplateModalProps)
               placeholder="Enter website URL (e.g., example.com)"
             />
           </div>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
             The AI will navigate to this URL and perform the template actions
           </p>
         </div>
@@ -168,9 +168,9 @@ export function TemplateModal({ isOpen, onClose, template }: TemplateModalProps)
           <div className="space-y-4 mb-6">
             {template.fields.map((field) => (
               <div key={field.key}>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-300)] mb-2">
                   {field.label}
-                  {field.required && <span className="text-red-400 ml-1">*</span>}
+                  {field.required && <span className="text-[color:var(--color-danger-red-400)] ml-1">*</span>}
                 </label>
                 {field.type === 'textarea' ? (
                   <textarea
@@ -180,8 +180,8 @@ export function TemplateModal({ isOpen, onClose, template }: TemplateModalProps)
                     rows={3}
                     className="
                       w-full px-3 py-2 rounded-lg
-                      bg-gray-800 border border-gray-700
-                      text-surface placeholder-gray-500
+                      bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)]
+                      text-surface placeholder-[color:var(--color-neutral-gray-500)]
                       focus:outline-none focus:ring-2 focus:ring-flow-accent focus:border-transparent
                       resize-none
                     "
@@ -194,14 +194,14 @@ export function TemplateModal({ isOpen, onClose, template }: TemplateModalProps)
                     placeholder={field.placeholder}
                     className="
                       w-full px-3 py-2 rounded-lg
-                      bg-gray-800 border border-gray-700
-                      text-surface placeholder-gray-500
+                      bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)]
+                      text-surface placeholder-[color:var(--color-neutral-gray-500)]
                       focus:outline-none focus:ring-2 focus:ring-flow-accent focus:border-transparent
                     "
                   />
                 )}
                 {!field.required && (
-                  <p className="text-xs text-gray-500 mt-1">Optional</p>
+                  <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-1">Optional</p>
                 )}
               </div>
             ))}
@@ -210,8 +210,8 @@ export function TemplateModal({ isOpen, onClose, template }: TemplateModalProps)
 
         {/* Validation Message */}
         {!isValid && validationMessage && (
-          <div className="mb-4 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
-            <p className="text-sm text-amber-400">{validationMessage}</p>
+          <div className="mb-4 px-3 py-2 rounded-lg bg-[color:var(--color-warning-amber-500)]/10 border border-[color:var(--color-warning-amber-500)]/20">
+            <p className="text-sm text-[color:var(--color-warning-amber-400)]">{validationMessage}</p>
           </div>
         )}
 
@@ -221,8 +221,8 @@ export function TemplateModal({ isOpen, onClose, template }: TemplateModalProps)
             onClick={handleClose}
             className="
               flex-1 px-4 py-3 rounded-lg
-              bg-gray-700 hover:bg-gray-600
-              text-gray-300 font-medium
+              bg-[color:var(--color-neutral-gray-700)] hover:bg-[color:var(--color-neutral-gray-600)]
+              text-[color:var(--color-neutral-gray-300)] font-medium
               transition-colors
             "
           >
@@ -234,8 +234,8 @@ export function TemplateModal({ isOpen, onClose, template }: TemplateModalProps)
             className="
               flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg
               bg-flow-accent hover:bg-flow-accent/80
-              disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed
-              text-white font-medium
+              disabled:bg-[color:var(--color-neutral-gray-700)] disabled:text-[color:var(--color-neutral-gray-500)] disabled:cursor-not-allowed
+              text-[color:var(--color-contrast-light)] font-medium
               transition-colors
             "
           >

@@ -55,7 +55,7 @@ const queryClient = createQueryClient();
 
 async function bootstrap() {
   const [{ ErrorBoundary }, { onProfilerRender }] = await Promise.all([
-    import("./components/ErrorBoundary"),
+    import("./components/AppErrorBoundary"),
     import("./lib/profiler"),
   ]);
 

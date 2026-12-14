@@ -19,7 +19,7 @@ describe("MarkdownPreview", () => {
     renderWithProviders(<MarkdownPreview content={content} />);
 
     expect(screen.getByRole("table")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Name Resize column 1" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Status" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Ready" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "In Progress" })).toBeInTheDocument();
@@ -34,8 +34,19 @@ const value: number = 42;
 
     renderWithProviders(<MarkdownPreview content={content} />);
 
-    expect(screen.getByText("typescript")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy code" })).toBeInTheDocument();
+    expect(screen.getByText("TYPESCRIPT")).toBeInTheDocument();
+    expect(screen.getByTestId("data-display.code-block.copy")).toBeInTheDocument();
+  });
+
+  it("opens ordinary markdown links in a new tab", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    renderWithProviders(
+      <MarkdownPreview content="[release notes](https://example.com/notes)" />,
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: "release notes" }));
+
+    expect(open).toHaveBeenCalledWith("https://example.com/notes", "_blank", "noopener,noreferrer");
   });
 
   it("uses the shared Mermaid asset and preserves its source toggle", async () => {

@@ -31,6 +31,19 @@ scenario starts a separate listener process.
 | `DEVICE_CONTROL_SEMANTIC_OPTION_POLICY_FILE` | `<OS user config dir>/vrooli/device-control/semantic-option-policy.json` | Optional path override for the strict version 1 JSON policy for Device Control semantic decisions. When unset, Device Control reads that per-user config file if it exists, otherwise it uses compiled defaults. The policy sets warm, cold-start and fallback deadlines, warm-model TTL, default confidence threshold, and exact resolved-model overrides. Invalid policy prevents API startup. Restart Device Control to load changes. Each decision records `policy_revision` as the SHA-256 of the loaded file. |
 | `DEVICE_CONTROL_AGENT_OBSERVATION_POLICY_FILE` | `<OS user config dir>/vrooli/device-control/agent-observation-policy.json` | Optional path override for the strict version 1 agent observation-selection policy. JSON accepts `{"version":1,"mode":"available"}` with modes `available`, `accessibility-first`, `accessibility-only`, `image-only`, or `text-only`. The policy constrains capture as well as model input: excluded images or semantic snapshots are not collected, and an incompatible strict request preference is refused. Strict accessibility/image modes fail closed when the required live observation is unavailable. The default `available` mode preserves existing capture behavior. Agent stage metrics and each inference receipt record the selected modalities, policy mode, file revision, and selection reason. Invalid policy prevents API startup. Restart Device Control to load changes. |
 
+### Agent physical-device availability policy
+
+The Connect/Defer question is governed at the agent boundary, not by a device
+API operation. The operator policy is stored in
+`.vrooli/device-test-access-policy.json` and documented in
+[`agent-skill.md`](../agent-skill.md#device-access-decisions). It is keyed by
+the stable Device Control ID and defaults to requiring an explicit decision.
+An exact device entry may skip that question for listed reversible tests.
+This does not grant pairing, OS consent, destructive, or high-load authority.
+Consumers must fail closed on a missing or invalid policy and must not match by
+model, serial, or endpoint. Validate it against the
+[version 1 schema](../../.vrooli/schemas/device-test-access-policy.schema.json).
+
 Example semantic decision policy:
 
 ```json

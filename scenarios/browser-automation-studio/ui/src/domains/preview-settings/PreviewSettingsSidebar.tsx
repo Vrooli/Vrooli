@@ -1,4 +1,6 @@
 import { Zap, Eye, MousePointer2, Play, Sparkles } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Tabs, type TabsItem } from '@vrooli/react-component-library/Tabs/1';
 import type { SectionId, SectionGroup } from './types';
 
 /** Section groups with their configurations */
@@ -24,47 +26,40 @@ const SECTION_GROUPS: SectionGroup[] = [
 
 /** Flat list of all sections for the horizontal tabs */
 const ALL_SECTIONS = SECTION_GROUPS.flatMap((group) => group.sections);
+const isSectionId = (value: string): value is SectionId =>
+  ALL_SECTIONS.some(({ id }) => id === value);
 
 interface PreviewSettingsSidebarProps {
-  idPrefix: string;
   activeSection: SectionId;
   onSectionChange: (section: SectionId) => void;
+  renderSection: (section: SectionId) => ReactNode;
 }
 
 export function PreviewSettingsSidebar({
-  idPrefix,
   activeSection,
   onSectionChange,
+  renderSection,
 }: PreviewSettingsSidebarProps) {
-  return (
-    <nav
-      className="flex items-center border-b border-gray-200 dark:border-gray-700 overflow-x-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600"
-      role="tablist"
-    >
-      {ALL_SECTIONS.map((section) => {
-        const isActive = activeSection === section.id;
+  const items: TabsItem[] = ALL_SECTIONS.map((section) => ({
+    id: section.id,
+    label: section.label,
+    icon: section.icon,
+  }));
 
-        return (
-          <button
-            key={section.id}
-            onClick={() => onSectionChange(section.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors shrink-0 ${
-              isActive
-                ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 border-b-2 border-blue-500'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
-            }`}
-            role="tab"
-            id={`${idPrefix}-${section.id}-tab`}
-            aria-selected={isActive}
-            aria-controls={`${idPrefix}-${section.id}-panel`}
-          >
-            <span className={isActive ? 'text-blue-600 dark:text-blue-400' : ''}>
-              {section.icon}
-            </span>
-            <span>{section.label}</span>
-          </button>
-        );
-      })}
-    </nav>
+  return (
+    <Tabs
+      items={items}
+      active={activeSection}
+      onChange={(section) => {
+        if (isSectionId(section)) onSectionChange(section);
+      }}
+      panels={Object.fromEntries(ALL_SECTIONS.map(({ id }) => [id, (
+        <div className="min-h-0 flex-1 overflow-y-auto p-6">{renderSection(id)}</div>
+      )]))}
+      className="flex min-h-0 flex-1 flex-col"
+      ariaLabel="Preview settings sections"
+      density="compact"
+      testId="preview-settings-tabs"
+    />
   );
 }

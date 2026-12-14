@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/use-unknown-in-catch-callback-variable, @typescript-eslint/no-misused-promises */
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { acquireSession, killSession, listDevices, listStrategies, releaseSession, runFlow, validateFlow, type Device, type FlowEvidence, type FlowResult, type Session, type Strategy } from "../api/deviceControl";
 import { API_BASE } from "../api/client";
@@ -8,6 +8,8 @@ import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { selectors } from "../consts/selectors";
 import { buildApiUrl } from "@vrooli/api-base";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const starter = JSON.stringify({ id: "smoke-flow", name: "Smoke flow", steps: [{ id: "observe", kind: "observe", required_capabilities: ["screenshot"], timeout_ms: 1000 }] }, null, 2);
 
@@ -68,13 +70,11 @@ export function FlowsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card><CardHeader><CardTitle>{t(strings.pages.flows.flowDefinition)}</CardTitle></CardHeader><CardContent className="flex flex-col gap-3">
           <label htmlFor="flow-strategy">{t(strings.pages.flows.strategy)}</label>
-          <select id="flow-strategy" data-testid={selectors.pages.flowStrategy} value={strategy} onChange={(e) => setStrategy(e.target.value)} className="rounded-md border bg-transparent p-2">
-            {strategies.map((item) => <option key={item.id} value={item.id}>{t(strings.pages.flows.strategyOption, { id: item.id, status: item.status })}</option>)}
-          </select>
+          <RclSelect options={[...strategies.map((item) => ({ value: String(item.id), label: String(t(strings.pages.flows.strategyOption, { id: item.id, status: item.status })) }))]} id="flow-strategy" data-testid={selectors.pages.flowStrategy} value={strategy} onValueChange={(selectedValue) => setStrategy(selectedValue)} className="rounded-md border bg-transparent p-2"></RclSelect>
           <label htmlFor="flow-device">{t(strings.pages.flows.device)}</label>
-          <select id="flow-device" data-testid={selectors.pages.flowDevice} value={device} onChange={(e) => setDevice(e.target.value)} className="rounded-md border bg-transparent p-2">{devices.filter((item) => item.status === "available").map((item) => <option key={item.id} value={item.id}>{t(strings.pages.flows.deviceOption, { name: item.model || item.name, id: item.serial || item.id })}</option>)}</select>
+          <RclSelect options={[...devices.filter((item) => item.status === "available").map((item) => ({ value: String(item.id), label: String(t(strings.pages.flows.deviceOption, { name: item.model || item.name, id: item.serial || item.id })) }))]} id="flow-device" data-testid={selectors.pages.flowDevice} value={device} onValueChange={(selectedValue) => setDevice(selectedValue)} className="rounded-md border bg-transparent p-2"></RclSelect>
           <label htmlFor="flow-json">{t(strings.pages.flows.json)}</label>
-          <textarea id="flow-json" data-testid={selectors.pages.flowDefinition} value={flow} onChange={(e) => setFlow(e.target.value)} rows={14} className="rounded-md border bg-transparent p-3 font-mono text-base" />
+          <RclTextarea id="flow-json" data-testid={selectors.pages.flowDefinition} value={flow} onChange={(e) => setFlow(e.target.value)} rows={14} className="rounded-md border bg-transparent p-3 font-mono text-base" />
           <div className="flex gap-2"><Button data-testid={selectors.pages.flowValidate} onClick={validate}>{t(strings.pages.flows.validate)}</Button>{!devicesLoading && <Button data-testid={selectors.pages.flowRun} onClick={() => void execute()} disabled={running || !device}>{running ? t(strings.pages.flows.running) : t(strings.pages.flows.acquireAndRun)}</Button>}</div>
           {activeSession && <div data-testid={selectors.pages.flowActiveSession} className="rounded-md border border-app-destructive/40 p-3" role="status"><p className="font-medium">{t(strings.pages.flows.liveSession, { id: activeSession.id })}</p><p className="text-sm text-app-muted-foreground">{t(strings.pages.flows.killAvailable)}</p><Button data-testid={selectors.pages.flowKillSession} className="mt-2" onClick={() => void killActiveSession()} aria-label={t(strings.pages.flows.killActiveSession)}>{t(strings.pages.flows.killActiveSession)}</Button></div>}
           {error && <p data-testid={selectors.pages.flowError} role="alert" className="text-red-600">{error}</p>}

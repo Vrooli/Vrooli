@@ -3,11 +3,12 @@ import { useMutation } from "@tanstack/react-query";
 
 import { searchClient } from "../../api/clients";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { Mode, type SearchResponse } from "@vrooli/proto-types/cli-health/v1/search/search_pb";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const modeLabel = (mode: Mode): string => {
   switch (mode) {
@@ -53,7 +54,7 @@ export function SearchPanel() {
         />
         <div className="flex items-center gap-2 text-sm">
           <span className="text-app-muted-foreground">{t(strings.search.modeLabel)}:</span>
-          <button
+          <RclButton
             type="button"
             data-testid={selectors.search.modeAi}
             aria-pressed={mode === Mode.AI || mode === Mode.UNSPECIFIED}
@@ -65,8 +66,8 @@ export function SearchPanel() {
             }
           >
             {t(strings.search.modeAi)}
-          </button>
-          <button
+          </RclButton>
+          <RclButton
             type="button"
             data-testid={selectors.search.modeText}
             aria-pressed={mode === Mode.TEXT}
@@ -78,7 +79,7 @@ export function SearchPanel() {
             }
           >
             {t(strings.search.modeText)}
-          </button>
+          </RclButton>
           <Button data-testid={selectors.search.submit} type="submit" className="ms-auto">
             {t(strings.search.submit)}
           </Button>

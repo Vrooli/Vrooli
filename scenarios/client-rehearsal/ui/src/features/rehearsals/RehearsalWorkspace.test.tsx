@@ -48,7 +48,9 @@ describe("RehearsalWorkspace", () => {
       ],
     };
     const file = workflowFile(JSON.stringify(workflow), "leads.json");
-    await user.upload(screen.getByTestId(selectors.rehearsals.fileInput), file);
+    expect(screen.getByRole("button", { name: strings.rehearsals.workflowFile })).toBeInTheDocument();
+    await user.upload(workflowFileInput(), file);
+    expect(screen.getByText("leads.json")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId(selectors.rehearsals.triggerSelect)).toBeInTheDocument());
     await user.selectOptions(screen.getByTestId(selectors.rehearsals.triggerSelect), "webhook-1");
     await user.type(screen.getByLabelText(strings.rehearsals.titleLabel), " CRM handoff ");
@@ -72,7 +74,7 @@ describe("RehearsalWorkspace", () => {
   it("requests a server-owned Workspace Sandbox task scope when selected", async () => {
     const user = userEvent.setup();
     renderWithProviders(<RehearsalWorkspace />);
-    await user.upload(screen.getByTestId(selectors.rehearsals.fileInput), workflowFile(JSON.stringify({ nodes: [{ id: "start", type: "n8n-nodes-base.manualTrigger" }] })));
+    await user.upload(workflowFileInput(), workflowFile(JSON.stringify({ nodes: [{ id: "start", type: "n8n-nodes-base.manualTrigger" }] })));
     await user.click(screen.getByLabelText(strings.rehearsals.taskScopeLabel));
     await user.click(screen.getByTestId(selectors.rehearsals.runButton));
 
@@ -84,7 +86,7 @@ describe("RehearsalWorkspace", () => {
     const user = userEvent.setup();
     renderWithProviders(<RehearsalWorkspace />);
     const file = workflowFile(JSON.stringify({ nodes: [{ id: "start", type: "n8n-nodes-base.manualTrigger" }] }));
-    await user.upload(screen.getByTestId(selectors.rehearsals.fileInput), file);
+    await user.upload(workflowFileInput(), file);
     await user.click(screen.getByText(strings.rehearsals.simulatorAdvanced));
     fireEvent.change(screen.getByTestId(selectors.rehearsals.simulatorSource), { target: { value: "{broken json" } });
     await user.click(screen.getByTestId(selectors.rehearsals.runButton));
@@ -123,8 +125,14 @@ describe("RehearsalWorkspace", () => {
     mocks.client.createAndRunRehearsal.mockRejectedValue(new Error("run failed"));
     const user = userEvent.setup();
     renderWithProviders(<RehearsalWorkspace />);
-    await user.upload(screen.getByTestId(selectors.rehearsals.fileInput), workflowFile("{}", "empty.json"));
+    await user.upload(workflowFileInput(), workflowFile("{}", "empty.json"));
     await user.click(screen.getByTestId(selectors.rehearsals.runButton));
     expect(await screen.findByRole("alert")).toHaveTextContent("run failed");
   });
 });
+
+function workflowFileInput() {
+  const input = document.querySelector<HTMLInputElement>('[data-rcl-file-upload] input[type="file"]');
+  if (!input) throw new Error("FileUpload input was not rendered");
+  return input;
+}

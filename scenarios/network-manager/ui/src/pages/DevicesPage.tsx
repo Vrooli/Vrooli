@@ -5,6 +5,9 @@ import { fetchDevices, refreshInventory, updateDeviceGroup } from "../api/networ
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const panelClass = "rounded-panel border border-app-border bg-app-surface p-4";
 const buttonClass = "rounded-control bg-app-primary px-3 py-2 text-sm font-medium text-app-primary-foreground";
@@ -38,9 +41,9 @@ export function DevicesPage() {
         <p className="text-app-muted-foreground">{t(strings.pages.devices.description)}</p>
       </div>
 
-      <button type="button" className={`${buttonClass} w-fit`} onClick={() => refresh.mutate()}>
+      <RclButton type="button" className={`${buttonClass} w-fit`} onClick={() => refresh.mutate()}>
         {t(strings.pages.devices.refresh)}
-      </button>
+      </RclButton>
 
       {isLoading && <p data-testid={selectors.network.loading}>{t(strings.network.loading)}</p>}
       {error && <p data-testid={selectors.network.error}>{t(strings.network.error)}</p>}
@@ -57,7 +60,7 @@ export function DevicesPage() {
           </p>
         ) : (
           <div data-testid={selectors.network.deviceTable} className="overflow-x-auto">
-            <table className="w-full min-w-[48rem] text-left text-sm">
+            <Table mode="semantic" className="w-full min-w-[48rem] text-left text-sm">
               <thead className="text-app-muted-foreground">
                 <tr>
                   <th className="py-2 pe-3 font-medium">{t(strings.pages.devices.hostname)}</th>
@@ -76,7 +79,7 @@ export function DevicesPage() {
                       <div className="text-app-muted-foreground">{device.macAddress || t(strings.network.none)}</div>
                     </td>
                     <td className="py-3 pe-3">
-                      <input
+                      <RclInput
                         aria-label={`${t(strings.pages.devices.group)} ${device.hostname || device.id}`}
                         className="w-36 rounded-control border border-app-border bg-app-background px-2 py-1"
                         defaultValue={device.group}
@@ -92,7 +95,7 @@ export function DevicesPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </section>

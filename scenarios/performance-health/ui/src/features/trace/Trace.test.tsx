@@ -1,5 +1,6 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 
 import { renderWithProviders } from "../../test-utils";
 import { selectors } from "../../consts/selectors";
@@ -22,10 +23,14 @@ vi.mock("../../api/perf", async (importOriginal) => {
 
 const renderTrace = (entries: string[] = ["/trace"]) =>
   renderWithProviders(
-    <ScenarioProvider>
-      <TraceAnalyzer />
-    </ScenarioProvider>,
-    { routerEntries: entries },
+    <MemoryRouter
+      initialEntries={entries}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
+      <ScenarioProvider>
+        <TraceAnalyzer />
+      </ScenarioProvider>
+    </MemoryRouter>,
   );
 
 beforeEach(() => {
@@ -39,6 +44,7 @@ beforeEach(() => {
     regressedCount: 0,
   });
 });
+afterEach(cleanup);
 
 describe("TraceAnalyzer (cimode — copy-independent)", () => {
   it("shows the empty state before any trace is analyzed", () => {

@@ -142,6 +142,7 @@ func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 		NeedsAPI:    true,
 		Subcommands: []cliapp.Command{
 			{Name: "status", NeedsAPI: true, Description: "Show repository status (branch + changed files)", Run: func(args []string) error { return runStatus(core, args) }},
+			{Name: "cache-metrics", NeedsAPI: true, Description: "Show repository status-cache hits, freshness, and load latency ([--json])", Run: func(args []string) error { return runStatusCacheMetrics(core, args) }},
 			{Name: "groups", NeedsAPI: true, Description: "Show resolved repository change groups", Run: func(args []string) error { return runGroups(core, args) }},
 			{Name: "diff", NeedsAPI: true, Description: "Show a working-tree diff or exact-commit source (--path=FILE [--staged] | --path=FILE --commit=OID --mode=source [--json])", Run: func(args []string) error { return runDiff(core, args) }},
 			{Name: "blame", NeedsAPI: true, Description: "Show bounded native line attribution (--path=FILE [--revision=REV] [--start=N --end=N])", Run: func(args []string) error { return runBlame(core, args) }},
@@ -156,6 +157,68 @@ func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			{Name: "sync-status", NeedsAPI: true, Description: "Check push/pull status ([--fetch] [--remote=NAME])", Run: func(args []string) error { return runSyncStatus(core, args) }},
 		},
 	}
+}
+
+func runStatusCacheMetrics(core *cliapp.ScenarioApp, args []string) error {
+	jsonOutput := false
+	for _, arg := range args {
+		if arg == "--json" {
+			jsonOutput = true
+			continue
+		}
+		return fmt.Errorf("unknown repo cache-metrics argument %q", arg)
+	}
+	response, err := repoClientFactory(core).GetRepoStatusCacheMetrics(context.Background(), connect.NewRequest(&repov1.GetRepoStatusCacheMetricsRequest{}))
+	if err != nil {
+		return err
+	}
+	if jsonOutput {
+		body, err := (protojson.MarshalOptions{Multiline: true, UseProtoNames: true}).Marshal(response.Msg)
+		if err != nil {
+			return err
+		}
+		cliutil.PrintJSON(body)
+		return nil
+	}
+	metrics := response.Msg
+	report := cliapp.OperationalReport{Status: []string{
+		"Started: " + metrics.GetStartedAt(),
+		fmt.Sprintf("Requests: %d · fresh hits: %d · misses: %d · shared-load requests: %d", metrics.GetRequests(), metrics.GetFreshHits(), metrics.GetMisses(), metrics.GetSharedLoadRequests()),
+		fmt.Sprintf("Loads: %d · errors: %d · invalidated: %d", metrics.GetLoads(), metrics.GetLoadErrors(), metrics.GetInvalidatedLoads()),
+	}}
+	report.Triage = append(report.Triage,
+		cacheDistributionReport("Fresh-hit age", metrics.GetFreshHitAge()),
+		cacheDistributionReport("Status load duration", metrics.GetLoadDuration()),
+		cacheDistributionReport("Git status command duration", metrics.GetStatusCommandDuration()),
+		cacheDistributionReport("Post-status parse/enrichment duration", metrics.GetPostStatusDuration()),
+	)
+	if paged := metrics.GetPagedSnapshotCache(); paged != nil {
+		report.Triage = append(report.Triage, cliapp.TriageGroup{Heading: "Paged snapshot cache", Items: []string{
+			fmt.Sprintf("Created: %d · reused: %d · store errors: %d", paged.GetSnapshotsCreated(), paged.GetSnapshotsReused(), paged.GetStoreErrors()),
+			fmt.Sprintf("Continuations: %d / hits: %d / expired: %d · cursor failures: %d", paged.GetContinuationRequests(), paged.GetContinuationHits(), paged.GetContinuationExpired(), paged.GetCursorFailures()),
+			fmt.Sprintf("File snapshots: %d / hits: %d / misses: %d", paged.GetFileSnapshotRequests(), paged.GetFileSnapshotHits(), paged.GetFileSnapshotMisses()),
+			fmt.Sprintf("Invalidated: %d · evicted: %d · resident: %d entries / %d bytes", paged.GetInvalidated(), paged.GetEvictions(), paged.GetCurrentEntries(), paged.GetCurrentBytes()),
+		}})
+		report.Triage = append(report.Triage, cacheDistributionReport("Paged snapshot age", paged.GetSnapshotAge()))
+	}
+	return cliapp.RenderOperationalReport(os.Stdout, report)
+}
+
+func cacheDistributionReport(label string, distribution *repov1.MillisecondDistribution) cliapp.TriageGroup {
+	if distribution == nil {
+		return cliapp.TriageGroup{Heading: label, Items: []string{"unavailable"}}
+	}
+	items := []string{fmt.Sprintf("Samples: %d · unknown: %d · capped: %t", distribution.GetSampleCount(), distribution.GetUnknownCount(), distribution.GetSamplesCapped())}
+	if distribution.P50Millis != nil {
+		items = append(items, fmt.Sprintf("p50: %d ms", distribution.GetP50Millis()))
+	}
+	if distribution.P95Millis != nil {
+		items = append(items, fmt.Sprintf("p95: %d ms", distribution.GetP95Millis()))
+	}
+	if distribution.P99Millis != nil {
+		items = append(items, fmt.Sprintf("p99: %d ms", distribution.GetP99Millis()))
+	}
+	return cliapp.TriageGroup{Heading: label, Items: items}
 }
 
 func runBlame(core *cliapp.ScenarioApp, args []string) error {

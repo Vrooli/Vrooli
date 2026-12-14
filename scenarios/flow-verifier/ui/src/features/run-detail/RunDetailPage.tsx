@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
@@ -6,9 +6,10 @@ import { fetchRun, type RunRow } from "../../api/inventory";
 import { ArtifactStatusPill } from "../artifacts/ArtifactStatusPill";
 import { errorMessage } from "../../lib/errorMessage";
 import { useTranslation } from "../../i18n";
-import { TabList, TabPanel } from "../../components/ui/Tabs";
+import { Tabs, type TabsItem } from "@vrooli/react-component-library/Tabs/1";
 import { ROUTES } from "../../routes.generated";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 const RUN_KEY = (runId: string) => ["run", runId] as const;
 
 type TabKey = "result" | "counterexample" | "raw";
@@ -108,6 +109,12 @@ function RunDetailLoaded({ run }: { run: RunRow }) {
       : run.status === "failed"
         ? "text-app-danger"
         : "text-app-warning";
+  const tabItems: Array<string | TabsItem> = [
+    { id: "result", label: tabLabel("result", t) },
+    { id: "counterexample", label: tabLabel("counterexample", t) },
+    { id: "raw", label: tabLabel("raw", t) },
+  ];
+  const panel = (content: ReactNode) => <div className="mt-4">{content}</div>;
 
   return (
     <section
@@ -158,29 +165,20 @@ function RunDetailLoaded({ run }: { run: RunRow }) {
         </Link>
       </header>
 
-      <TabList
-        idPrefix="run-detail"
-        value={tab}
-        onChange={setTab}
-        aria-label={t("runDetail.tabsAria", { defaultValue: "Run detail sections" })}
-        className="mt-4"
-        items={[
-          { value: "result", label: tabLabel("result", t) },
-          { value: "counterexample", label: tabLabel("counterexample", t) },
-          { value: "raw", label: tabLabel("raw", t) },
-        ]}
-      />
-
       <div className="mt-4">
-        <TabPanel idPrefix="run-detail" value="result" active={tab}>
-          <ResultTab run={run} />
-        </TabPanel>
-        <TabPanel idPrefix="run-detail" value="counterexample" active={tab}>
-          <CounterexampleTab parsed={parsed} />
-        </TabPanel>
-        <TabPanel idPrefix="run-detail" value="raw" active={tab}>
-          <RawOutputTab output={run.output ?? ""} />
-        </TabPanel>
+        <Tabs
+          items={tabItems}
+          active={tab}
+          onChange={(next) => setTab(next as TabKey)}
+          panels={{
+            result: panel(<ResultTab run={run} />),
+            counterexample: panel(<CounterexampleTab parsed={parsed} />),
+            raw: panel(<RawOutputTab output={run.output ?? ""} />),
+          }}
+          ariaLabel={t("runDetail.tabsAria", { defaultValue: "Run detail sections" })}
+          testId="run-detail-tabs"
+          itemTestId={(id) => `run-detail-tab-${id}`}
+        />
       </div>
     </section>
   );
@@ -330,7 +328,7 @@ function RawOutputTab({ output }: { output: string }) {
         <span className="text-xs uppercase text-app-muted-foreground">
           {t("runDetail.rawLabel", { defaultValue: "Quint output" })}
         </span>
-        <button
+        <Button
           type="button"
           data-testid="run-detail-raw-copy"
           onClick={() => void onCopy()}
@@ -339,7 +337,7 @@ function RawOutputTab({ output }: { output: string }) {
           {copied
             ? t("runDetail.rawCopied", { defaultValue: "Copied" })
             : t("runDetail.rawCopy", { defaultValue: "Copy" })}
-        </button>
+        </Button>
       </div>
       <pre
         data-testid="run-detail-raw-pre"

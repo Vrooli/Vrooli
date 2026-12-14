@@ -44,6 +44,7 @@ Use the Vrooli lifecycle. Do not run binaries directly.
 ```bash
 make setup
 make start
+vrooli scenario wait portal
 vrooli scenario status portal
 ```
 

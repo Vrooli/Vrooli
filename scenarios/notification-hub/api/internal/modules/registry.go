@@ -24,6 +24,7 @@ import (
 	conversationH "notification-hub/handlers/conversations"
 	deliveryH "notification-hub/handlers/delivery"
 	notificationH "notification-hub/handlers/notifications"
+	permissionsH "notification-hub/handlers/permissions"
 	recipientsH "notification-hub/handlers/recipients"
 	routingH "notification-hub/handlers/routing"
 
@@ -46,6 +47,7 @@ import (
 	deliveryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/delivery"
 	identityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/identity"
 	notificationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/notifications"
+	permissionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/permissions"
 	recipientsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/recipients"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/routing"
 )
@@ -63,6 +65,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, deliveryH.Endpoints...)
 	out = append(out, identityH.Endpoints...)
 	out = append(out, notificationH.Endpoints...)
+	out = append(out, permissionsH.Endpoints...)
 	out = append(out, recipientsH.Endpoints...)
 	out = append(out, routingH.Endpoints...)
 	return out
@@ -98,6 +101,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "notifications", File: notificationv1.File_notification_hub_v1_notifications_notifications_proto},
 		{Module: "recipients", File: recipientsv1.File_notification_hub_v1_recipients_recipients_proto},
 		{Module: "routing", File: routingv1.File_notification_hub_v1_routing_routing_proto},
+		{Module: "permissions", File: permissionsv1.File_notification_hub_v1_permissions_permissions_proto},
 	}
 }
 

@@ -4,6 +4,13 @@ import type { BackgroundDecor, ChromeDecor, DeviceFrameDecor } from '../catalog'
 import type { ReplayLayoutModel, ReplayRect } from '@/domains/replay-layout';
 import { OverlayRegistry, OverlayRegistryContext } from '@/domains/replay-positioning';
 
+const rectStyle = ({ x, y, width, height }: ReplayRect): CSSProperties => ({
+  left: `${x}px`,
+  top: `${y}px`,
+  width: `${width}px`,
+  height: `${height}px`,
+});
+
 interface ReplayStyleFrameProps {
   backgroundDecor: BackgroundDecor;
   chromeDecor: ChromeDecor;
@@ -45,10 +52,6 @@ export function ReplayStyleFrame({
 }: ReplayStyleFrameProps) {
   const chromeHeaderHeight = chromeDecor.header ? chromeDecor.headerHeight : 0;
   const contentInset = layout.contentInset ?? { x: 0, y: 0 };
-  const contentStyle =
-    contentInset.x > 0 || contentInset.y > 0
-      ? { padding: `${contentInset.y}px ${contentInset.x}px` }
-      : undefined;
   const registryRef = useRef<OverlayRegistry | null>(null);
   if (!registryRef.current) {
     registryRef.current = new OverlayRegistry();
@@ -86,6 +89,34 @@ export function ReplayStyleFrame({
   ]);
 
   const bezel = deviceFrameDecor?.bezelWidth ?? 0;
+  const resolvedContainerStyle: CSSProperties = { ...backgroundDecor.containerStyle, ...containerStyle };
+  const contentStyle = contentInset.x || contentInset.y
+    ? { padding: `${contentInset.y}px ${contentInset.x}px` }
+    : undefined;
+  const resolvedPresentationStyle: CSSProperties = {
+    width: `${layout.display.width}px`,
+    height: `${layout.display.height}px`,
+    ...presentationStyle,
+  };
+  const frameStyle: CSSProperties = rectStyle(layout.frameRect);
+  const bezelStyle: CSSProperties | undefined = deviceFrameDecor ? {
+    ...deviceFrameDecor.wrapperStyle,
+    position: 'absolute',
+    left: -bezel,
+    top: -bezel,
+    width: layout.frameRect.width + 2 * bezel,
+    height: layout.frameRect.height + 2 * bezel,
+    padding: 0,
+    borderRadius: deviceFrameDecor.innerRadius + bezel,
+    pointerEvents: 'none',
+  } : undefined;
+  const deviceFrameStyle = deviceFrameDecor ? { borderRadius: deviceFrameDecor.innerRadius } : undefined;
+  const chromeHeaderStyle = { height: `${chromeHeaderHeight}px` };
+  const viewportStyle: CSSProperties = {
+    width: `${layout.viewportRect.width}px`,
+    height: `${layout.viewportRect.height}px`,
+  };
+  const overlayStyle: CSSProperties = rectStyle(layout.viewportRect);
 
   const backgroundContent = (
     <div
@@ -94,7 +125,7 @@ export function ReplayStyleFrame({
         backgroundDecor.containerClass,
         containerClassName,
       )}
-      style={{ ...backgroundDecor.containerStyle, ...containerStyle }}
+      style={resolvedContainerStyle}
     >
       {backgroundDecor.baseLayer}
       {backgroundDecor.overlay}
@@ -110,33 +141,22 @@ export function ReplayStyleFrame({
             ref={presentationRef}
             data-testid="replay-presentation"
             className={clsx('relative', presentationClassName)}
-            style={{
-              width: `${layout.display.width}px`,
-              height: `${layout.display.height}px`,
-              ...(presentationStyle ?? {}),
-            }}
+            style={resolvedPresentationStyle}
           >
             <div
               ref={browserFrameRef}
               data-testid="replay-frame"
               className="absolute"
-              style={{
-                left: `${layout.frameRect.x}px`,
-                top: `${layout.frameRect.y}px`,
-                width: `${layout.frameRect.width}px`,
-                height: `${layout.frameRect.height}px`,
-              }}
+              style={frameStyle}
             >
               {deviceFrameDecor && <div
                 data-testid="replay-device-bezel"
                 className={deviceFrameDecor.wrapperClass}
-                style={{ ...deviceFrameDecor.wrapperStyle, position: 'absolute', left: -bezel, top: -bezel,
-                  width: layout.frameRect.width + 2 * bezel, height: layout.frameRect.height + 2 * bezel,
-                  padding: 0, borderRadius: deviceFrameDecor.innerRadius + bezel, pointerEvents: 'none' }}
+                style={bezelStyle}
               />}
-              <div className={clsx('relative flex h-full w-full flex-col overflow-hidden rounded-2xl', chromeDecor.frameClass)} style={deviceFrameDecor ? { borderRadius: deviceFrameDecor.innerRadius } : undefined}>
+              <div className={clsx('relative flex h-full w-full flex-col overflow-hidden rounded-2xl', chromeDecor.frameClass)} style={deviceFrameStyle}>
                 {chromeDecor.header && (
-                  <div className="flex-shrink-0" style={{ height: `${chromeHeaderHeight}px` }}>
+                  <div className="flex-shrink-0" style={chromeHeaderStyle}>
                     {chromeDecor.header}
                   </div>
                 )}
@@ -144,10 +164,7 @@ export function ReplayStyleFrame({
                   ref={viewportRef}
                   data-testid="replay-viewport"
                   className={clsx('relative overflow-hidden', chromeDecor.contentClass)}
-                  style={{
-                    width: `${layout.viewportRect.width}px`,
-                    height: `${layout.viewportRect.height}px`,
-                  }}
+                  style={viewportStyle}
                 >
                   {children}
                   {deviceFrameDecor?.overlay && !deviceFrameDecor.wrapperStyle && deviceFrameDecor.overlay}
@@ -159,19 +176,11 @@ export function ReplayStyleFrame({
               <OverlayRegistryContext.Provider value={registryRef.current}>
                 <div
                   className="pointer-events-none absolute z-[5]"
-                  style={{
-                    left: `${layout.viewportRect.x}px`,
-                    top: `${layout.viewportRect.y}px`,
-                    width: `${layout.viewportRect.width}px`,
-                    height: `${layout.viewportRect.height}px`,
-                  }}
+                  style={overlayStyle}
                 >
                   <div
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      ...(overlayTransformStyle ?? {}),
-                    }}
+                    className="absolute inset-0"
+                    style={overlayTransformStyle}
                   >
                     {overlayNode}
                   </div>

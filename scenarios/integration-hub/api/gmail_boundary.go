@@ -17,8 +17,7 @@ func authorizeGmailOperation(w http.ResponseWriter, r *http.Request, subject, sc
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return false
 	}
-	p, ok := identity.PrincipalFromContext(r.Context())
-	if !ok || !p.IsVerified() || p.Kind != identity.ActorService || p.Subject != subject || p.Source != identity.SourceScenarioAuthenticator || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
+	if !mailOperationPrincipal(r, subject) {
 		http.Error(w, authError, http.StatusForbidden)
 		return false
 	}
@@ -31,4 +30,10 @@ func authorizeGmailOperation(w http.ResponseWriter, r *http.Request, subject, sc
 		return false
 	}
 	return true
+}
+
+func mailOperationPrincipal(r *http.Request, subject string) bool {
+	p, ok := identity.PrincipalFromContext(r.Context())
+	return ok && p.IsVerified() && p.Kind == identity.ActorService && p.Subject == subject &&
+		p.Source == identity.SourceScenarioAuthenticator && (p.ExpiresAt.IsZero() || time.Now().Before(p.ExpiresAt))
 }

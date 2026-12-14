@@ -145,14 +145,18 @@ func (s *wirePairingSession) Close() error {
 }
 
 type wireClient struct {
-	endpoint    string
-	bundle      certificateBundle
-	mu          sync.Mutex
-	readMu      sync.Mutex
-	conn        net.Conn
-	inputReady  time.Time
-	volume      *remoteVolumeStatus
-	volumeStale bool
+	endpoint      string
+	bundle        certificateBundle
+	mu            sync.Mutex
+	writeMu       sync.Mutex
+	conn          net.Conn
+	inputReady    time.Time
+	readerDone    chan struct{}
+	disconnect    error
+	volumeMu      sync.Mutex
+	volume        *remoteVolumeStatus
+	volumeChanged chan struct{}
+	volumeStale   bool
 }
 
 type remoteVolumeStatus struct {
@@ -172,7 +176,7 @@ func newWireClient(endpoint string, bundle certificateBundle) (Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &wireClient{endpoint: net.JoinHostPort(host, strconv.Itoa(port)), bundle: bundle}, nil
+	return &wireClient{endpoint: net.JoinHostPort(host, strconv.Itoa(port)), bundle: bundle, volumeChanged: make(chan struct{})}, nil
 }
 
 func (c *wireClient) Key(ctx context.Context, key string) error {
@@ -248,7 +252,10 @@ func (c *wireClient) send(ctx context.Context, payload []byte, usesVirtualInput 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := writeFrame(ctx, c.conn, payload); err != nil {
+	c.writeMu.Lock()
+	err := writeFrame(ctx, c.conn, payload)
+	c.writeMu.Unlock()
+	if err != nil {
 		_ = c.conn.Close()
 		c.conn = nil
 		return fmt.Errorf("send Android TV Remote command: %w", err)
@@ -256,58 +263,81 @@ func (c *wireClient) send(ctx context.Context, payload []byte, usesVirtualInput 
 	return nil
 }
 
-// WaitDisconnect consumes remote notifications while a key is held and
-// returns when the socket closes or reports a protocol read failure. The
-// caller cancels ctx on normal completion; the read deadline is moved forward
-// then so the watcher cannot delay the neutral release operation.
+// WaitDisconnect observes the owned reader while a key is held. Canceling the
+// wait leaves the reader running so it can keep the persistent session alive.
 func (c *wireClient) WaitDisconnect(ctx context.Context) error {
 	c.mu.Lock()
-	conn := c.conn
-	if conn == nil {
-		c.mu.Unlock()
-		return fmt.Errorf("Android TV Remote is not connected")
-	}
-	c.readMu.Lock()
-	cancelReadDone := make(chan struct{})
-	stop := context.AfterFunc(ctx, func() { _ = conn.SetReadDeadline(time.Now()); close(cancelReadDone) })
-	var disconnected error
-	for {
-		frame, err := readFrame(ctx, conn)
-		if err != nil {
-			if ctx.Err() != nil {
-				break
-			}
-			disconnected = fmt.Errorf("Android TV Remote connection lost while controller state was held: %w", err)
-			if c.conn == conn {
-				c.conn = nil
-				_ = conn.Close()
-			}
-			break
+	done := c.readerDone
+	if c.conn == nil || done == nil {
+		if c.conn != nil && done == nil {
+			c.startReaderLocked(c.conn)
+			done = c.readerDone
+		} else {
+			c.mu.Unlock()
+			return fmt.Errorf("Android TV Remote is not connected")
 		}
-		if response, ok := remotePingResponse(frame); ok {
-			if err := writeFrame(ctx, conn, response); err != nil {
-				disconnected = fmt.Errorf("Android TV Remote ping response failed while controller state was held: %w", err)
+	}
+	c.mu.Unlock()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-done:
+		c.mu.Lock()
+		err := c.disconnect
+		c.mu.Unlock()
+		if err != nil {
+			return fmt.Errorf("Android TV Remote connection lost while controller state was held: %w", err)
+		}
+		return fmt.Errorf("Android TV Remote connection closed while controller state was held")
+	}
+}
+
+func (c *wireClient) startReaderLocked(conn net.Conn) {
+	done := make(chan struct{})
+	c.readerDone = done
+	go func() {
+		defer close(done)
+		for {
+			frame, err := readFrame(context.Background(), conn)
+			if err != nil {
+				c.mu.Lock()
 				if c.conn == conn {
 					c.conn = nil
-					_ = conn.Close()
+					c.disconnect = err
 				}
-				break
+				c.mu.Unlock()
+				_ = conn.Close()
+				return
+			}
+			if response, ok := remotePingResponse(frame); ok {
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				c.writeMu.Lock()
+				err = writeFrame(ctx, conn, response)
+				c.writeMu.Unlock()
+				cancel()
+				if err != nil {
+					c.mu.Lock()
+					if c.conn == conn {
+						c.conn = nil
+						c.disconnect = err
+					}
+					c.mu.Unlock()
+					_ = conn.Close()
+					return
+				}
+			}
+			if volume, ok := parseRemoteVolumeStatus(frame); ok {
+				c.volumeMu.Lock()
+				if c.volumeChanged == nil {
+					c.volumeChanged = make(chan struct{})
+				}
+				c.volume = &volume
+				close(c.volumeChanged)
+				c.volumeChanged = make(chan struct{})
+				c.volumeMu.Unlock()
 			}
 		}
-		if volume, ok := parseRemoteVolumeStatus(frame); ok {
-			c.volume = &volume
-		}
-	}
-	if !stop() {
-		<-cancelReadDone
-	}
-	_ = conn.SetReadDeadline(time.Time{})
-	c.readMu.Unlock()
-	c.mu.Unlock()
-	if disconnected != nil {
-		return disconnected
-	}
-	return ctx.Err()
+	}()
 }
 
 func isVolumeAction(action string) bool {
@@ -327,13 +357,21 @@ func (c *wireClient) markVolumeStateStale() {
 
 func (c *wireClient) close() error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	conn := c.conn
-	c.conn, c.volume = nil, nil
-	if conn == nil {
-		return nil
+	done := c.readerDone
+	c.conn = nil
+	c.mu.Unlock()
+	var err error
+	if conn != nil {
+		err = conn.Close()
 	}
-	return conn.Close()
+	if done != nil {
+		<-done
+	}
+	c.volumeMu.Lock()
+	c.volume = nil
+	c.volumeMu.Unlock()
+	return err
 }
 
 func (c *wireClient) ensureConnected(ctx context.Context) error {
@@ -348,8 +386,6 @@ func (c *wireClient) ensureConnected(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("connect Android TV Remote endpoint: %w", err)
 	}
-	c.readMu.Lock()
-	defer c.readMu.Unlock()
 	configure, err := expectFrame(ctx, conn, 1)
 	if err != nil {
 		_ = conn.Close()
@@ -370,7 +406,9 @@ func (c *wireClient) ensureConnected(ctx context.Context) error {
 			return fmt.Errorf("receive Android TV Remote session state: %w", err)
 		}
 		if volume, ok := parseRemoteVolumeStatus(frame); ok {
+			c.volumeMu.Lock()
 			c.volume = &volume
+			c.volumeMu.Unlock()
 		}
 		switch {
 		case hasBytesField(frame, 2):
@@ -381,6 +419,8 @@ func (c *wireClient) ensureConnected(ctx context.Context) error {
 		case hasBytesField(frame, 40):
 			c.conn = conn
 			c.inputReady = time.Now().Add(androidTVInputRegistrationDelay)
+			c.disconnect = nil
+			c.startReaderLocked(conn)
 			return nil
 		case hasBytesField(frame, 8):
 			if response, ok := remotePingResponse(frame); ok {
@@ -400,58 +440,72 @@ func (c *wireClient) ensureConnected(ctx context.Context) error {
 // that the command worked.
 func (c *wireClient) ReadRemoteVolumeState(ctx context.Context) (strategy.DeviceState, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.volumeStale {
-		if c.conn != nil {
-			_ = c.conn.Close()
-		}
+	stale := c.volumeStale
+	c.volumeStale = false
+	oldConn, oldDone := c.conn, c.readerDone
+	if stale {
 		c.conn = nil
+	}
+	if !stale {
+		if err := c.ensureConnected(ctx); err != nil {
+			c.mu.Unlock()
+			return strategy.DeviceState{}, err
+		}
+	}
+	c.mu.Unlock()
+	if stale {
+		if oldConn != nil {
+			_ = oldConn.Close()
+		}
+		if oldDone != nil {
+			<-oldDone
+		}
+		c.volumeMu.Lock()
 		c.volume = nil
-		c.volumeStale = false
-	}
-	if err := c.ensureConnected(ctx); err != nil {
-		return strategy.DeviceState{}, err
-	}
-	c.readMu.Lock()
-	defer c.readMu.Unlock()
-	for c.volume == nil {
-		frame, err := readFrame(ctx, c.conn)
+		c.volumeMu.Unlock()
+		c.mu.Lock()
+		err := c.ensureConnected(ctx)
+		c.mu.Unlock()
 		if err != nil {
-			_ = c.conn.Close()
-			c.conn = nil
-			return strategy.DeviceState{}, fmt.Errorf("receive Android TV Remote volume state: %w", err)
-		}
-		if volume, ok := parseRemoteVolumeStatus(frame); ok {
-			c.volume = &volume
-			break
-		}
-		if response, ok := remotePingResponse(frame); ok {
-			if err := writeFrame(ctx, c.conn, response); err != nil {
-				_ = c.conn.Close()
-				c.conn = nil
-				return strategy.DeviceState{}, fmt.Errorf("respond to Android TV Remote ping: %w", err)
-			}
+			return strategy.DeviceState{}, err
 		}
 	}
+	for {
+		c.volumeMu.Lock()
+		volume := c.volume
+		changed := c.volumeChanged
+		c.volumeMu.Unlock()
+		if volume != nil {
+			return remoteVolumeDeviceState(volume), nil
+		}
+		select {
+		case <-ctx.Done():
+			return strategy.DeviceState{}, ctx.Err()
+		case <-changed:
+		}
+	}
+}
+
+func remoteVolumeDeviceState(volume *remoteVolumeStatus) strategy.DeviceState {
 	state := strategy.DeviceState{Properties: map[string]strategy.PropertyValue{}, Unavailable: map[string]string{}}
-	if c.volume.levelPresent {
-		source := c.volume.source
+	if volume.levelPresent {
+		source := volume.source
 		if source == "" {
 			source = "unknown"
 		}
-		state.Properties["volume"] = strategy.PropertyValue{Value: c.volume.level, Status: strategy.StatusAvailable, Reason: "Android TV Remote volume source: " + source, Transport: "android-tv-remote", SourceTransport: "android-tv-remote", StateDomain: "physical_output", ObservedAt: time.Now().UTC(), Confidence: 0.8}
+		state.Properties["volume"] = strategy.PropertyValue{Value: volume.level, Status: strategy.StatusAvailable, Reason: "Android TV Remote volume source: " + source, Transport: "android-tv-remote", SourceTransport: "android-tv-remote", StateDomain: "physical_output", ObservedAt: time.Now().UTC(), Confidence: 0.8}
 	} else {
 		state.Unavailable["volume"] = "Android TV Remote volume status omitted the level"
 	}
-	if c.volume.mutedPresent {
-		state.Properties["muted"] = strategy.PropertyValue{Value: c.volume.muted, Status: strategy.StatusAvailable, Transport: "android-tv-remote", SourceTransport: "android-tv-remote", StateDomain: "physical_output_mute", ObservedAt: time.Now().UTC(), Confidence: 0.8}
+	if volume.mutedPresent {
+		state.Properties["muted"] = strategy.PropertyValue{Value: volume.muted, Status: strategy.StatusAvailable, Transport: "android-tv-remote", SourceTransport: "android-tv-remote", StateDomain: "physical_output_mute", ObservedAt: time.Now().UTC(), Confidence: 0.8}
 	} else {
 		state.Unavailable["muted"] = "Android TV Remote volume status omitted the mute state"
 	}
 	if len(state.Unavailable) == 0 {
 		state.Unavailable = nil
 	}
-	return state, nil
+	return state
 }
 
 func newCertificateBundle() (certificateBundle, tls.Certificate, error) {

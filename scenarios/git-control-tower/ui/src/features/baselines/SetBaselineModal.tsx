@@ -1,14 +1,13 @@
-import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 // SetBaselineModal (Plan B §4.2) — the capture flow.
 //
 // Every capture is one comprehensive baseline-profile Test Genie run. The
 // current branch is auto-detected and a dirty tree remains explicit.
 
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Anchor, Loader2, X } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Anchor, Loader2 } from "lucide-react";
 import { MutationErrorBanner } from "../../components/ScenarioReviewPanelShared";
-import { useIsMobile } from "../../hooks";
 import { useRepoStatus } from "../../lib/hooks-core";
 import { useSnapshotBaseline } from "../../lib/hooks-baselines";
 import { dirtyStateFromStatus } from "./model";
@@ -28,7 +27,6 @@ export function SetBaselineModal({
   onClose,
   onCreated,
 }: SetBaselineModalProps) {
-  const isMobile = useIsMobile();
   const repoStatus = useRepoStatus(repoId);
   const create = useSnapshotBaseline(repoId);
 
@@ -36,6 +34,7 @@ export function SetBaselineModal({
   const dirty = useMemo(() => dirtyStateFromStatus(repoStatus.data), [repoStatus.data]);
 
   const [name, setName] = useState("");
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   // Reset form each time the modal opens.
   useEffect(() => {
@@ -71,21 +70,22 @@ export function SetBaselineModal({
   const body = (
     <div className="space-y-4">
       <div className="space-y-1">
-        <label htmlFor="baseline-name" className="text-xs font-medium text-slate-400">
+        <label htmlFor="baseline-name" className="text-xs font-medium text-app-muted-foreground">
           Name
         </label>
         <input
+          ref={nameInputRef}
           id="baseline-name"
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="pre-launch-1.3"
           autoFocus
-          className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-blue-500 focus:outline-none"
+          className="w-full rounded-lg border border-app-border bg-app-surface px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-blue-500 focus:outline-none"
         />
       </div>
 
-      <div className="text-xs text-slate-400">
+      <div className="text-xs text-app-muted-foreground">
         Branch:{" "}
         <span className="font-mono text-slate-200">
           {branch || (repoStatus.isLoading ? "detecting…" : "unknown")}
@@ -103,7 +103,7 @@ export function SetBaselineModal({
         </div>
       )}
 
-      <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-xs text-slate-400">
+      <div className="rounded-lg border border-slate-800 bg-app-surface/50 p-3 text-xs text-app-muted-foreground">
         Captures one comprehensive run with full descriptor and typed evidence catalogs.
       </div>
 
@@ -117,73 +117,33 @@ export function SetBaselineModal({
     </div>
   );
 
-  const footer = (
-    <>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={onClose}
-        disabled={create.isPending}
-        className="h-8 px-3"
-        style={{ background: "transparent" }}
-      >
-        Cancel
-      </Button>
-      <Button size="sm" onClick={handleCapture} disabled={!canSubmit} className="h-8 px-3 gap-1.5">
-        {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Anchor className="h-3.5 w-3.5" />}
-        Capture
-      </Button>
-    </>
-  );
-
-  if (isMobile) {
-    return (
-      <FullPageDrawer
-        open={isOpen}
-        onClose={() => {
-          if (!create.isPending) onClose();
-        }}
-        title="Set baseline"
-        closeLabel="Close"
-        dismissAffordance="close"
-        contentClassName="px-3 py-4"
-        footer={
-          <div className="flex w-full gap-3 [&>button]:flex-1 [&>button]:h-12">
-            {footer}
-          </div>
-        }
-      >
-        {body}
-      </FullPageDrawer>
-    );
-  }
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Set baseline"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !create.isPending) onClose();
-      }}
+    <ResponsiveDialog
+      open={isOpen}
+      onClose={() => { if (!create.isPending) onClose(); }}
+      title={`Set baseline for ${scenario}`}
+      ariaLabel="Set baseline"
+      closeLabel="Close baseline dialog"
+      initialFocusRef={nameInputRef}
+      size="md"
+      contentPadding="comfortable"
+      footer={
+        <OverlayActionBar actions={[
+          {
+            id: "capture",
+            label: "Capture",
+            onSelect: handleCapture,
+            primary: true,
+            disabled: !canSubmit,
+            pending: create.isPending,
+            pendingLabel: "Capturing…",
+            icon: create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Anchor className="h-3.5 w-3.5" />,
+          },
+          { id: "cancel", label: "Cancel", onSelect: onClose, disabled: create.isPending },
+        ]} />
+      }
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-950 shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-100">Set baseline for {scenario}</h2>
-          <button
-            type="button"
-            className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-slate-700 text-slate-300 hover:bg-slate-800/60"
-            onClick={onClose}
-            disabled={create.isPending}
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="px-4 py-4 max-h-[70vh] overflow-y-auto">{body}</div>
-        <div className="flex items-center justify-end gap-2 border-t border-slate-800 px-4 py-3">{footer}</div>
-      </div>
-    </div>
+      {body}
+    </ResponsiveDialog>
   );
 }

@@ -18,7 +18,7 @@ export interface UseDeleteProjectDialogReturn {
   /** Current dialog state - pass to DeleteProjectDialog component */
   dialogState: DeleteProjectDialogState | null;
   /** Request deletion confirmation - returns promise with result */
-  confirm: (options: DeleteProjectDialogOptions) => Promise<DeleteProjectResult>;
+  requestConfirmation: (options: DeleteProjectDialogOptions) => Promise<DeleteProjectResult>;
   /** Update the deleteFiles checkbox state */
   setDeleteFiles: (value: boolean) => void;
   /** Close the dialog with a result */
@@ -30,10 +30,10 @@ export interface UseDeleteProjectDialogReturn {
  *
  * @example
  * ```tsx
- * const { dialogState, confirm, setDeleteFiles, close } = useDeleteProjectDialog();
+ * const { dialogState, requestConfirmation, setDeleteFiles, close } = useDeleteProjectDialog();
  *
  * const handleDelete = async () => {
- *   const result = await confirm({ projectName: project.name });
+ *   const result = await requestConfirmation({ projectName: project.name });
  *   if (result.confirmed) {
  *     await deleteProject(project.id, result.deleteFiles);
  *   }
@@ -55,7 +55,7 @@ export function useDeleteProjectDialog(): UseDeleteProjectDialogReturn {
   const [dialogState, setDialogState] = useState<DeleteProjectDialogState | null>(null);
   const resolveRef = useRef<((value: DeleteProjectResult) => void) | null>(null);
 
-  const confirm = useCallback(
+  const requestConfirmation = useCallback(
     async (options: DeleteProjectDialogOptions): Promise<DeleteProjectResult> => {
       // If there's a pending dialog, resolve it as cancelled
       if (resolveRef.current) {
@@ -83,7 +83,7 @@ export function useDeleteProjectDialog(): UseDeleteProjectDialogReturn {
     resolve?.({ confirmed, deleteFiles });
   }, [dialogState?.deleteFiles]);
 
-  return { dialogState, confirm, setDeleteFiles, close };
+  return { dialogState, requestConfirmation, setDeleteFiles, close };
 }
 
 export default useDeleteProjectDialog;

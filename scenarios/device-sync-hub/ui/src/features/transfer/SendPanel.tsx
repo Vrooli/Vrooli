@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Send, Upload, X } from "lucide-react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Textarea } from "../../components/ui/textarea";
+import { FileUpload } from "@vrooli/react-component-library/FileUpload/0";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -18,6 +19,7 @@ import {
   stageText,
   type StagedItem,
 } from "./staging";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const RETENTION_CHOICES: readonly Retention[] = [Retention.LIVE, Retention.HELD, Retention.PINNED];
 const RETENTION_LABEL = {
@@ -39,7 +41,6 @@ export function SendPanel() {
   const queryClient = useQueryClient();
   const { isOwner } = useSession();
   const devicesQuery = useDevicesQuery(isOwner);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [staged, setStaged] = useState<StagedItem[]>([]);
   const [draftText, setDraftText] = useState("");
@@ -60,9 +61,8 @@ export function SendPanel() {
     if (next.length > 0) setStaged((prev) => [...prev, ...next]);
   };
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files) addFiles(event.target.files);
-    event.target.value = "";
+  const handleFileChange = (files: FileList) => {
+    addFiles(files);
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
@@ -167,18 +167,9 @@ export function SendPanel() {
           >
             <Upload aria-hidden="true" className="h-6 w-6 text-app-muted-foreground" />
             <p className="text-app-muted-foreground">{t(strings.transfer.send.dropHint)}</p>
-            <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-              {t(strings.transfer.send.browse)}
-            </Button>
-            <input
-              ref={fileInputRef}
-              data-testid={selectors.send.fileInput}
-              type="file"
-              multiple
-              className="sr-only"
-              aria-label={t(strings.transfer.send.fileInputLabel)}
-              onChange={handleFileChange}
-            />
+            <span data-testid={selectors.send.fileInput}>
+              <FileUpload multiple onFiles={handleFileChange}>{t(strings.transfer.send.browse)}</FileUpload>
+            </span>
           </div>
 
           <div className="flex flex-col gap-2">
@@ -259,33 +250,20 @@ export function SendPanel() {
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="flex items-center gap-1 text-xs text-app-muted-foreground">
                       {t(strings.transfer.send.retentionLabel)}
-                      <select
+                      <RclSelect options={[...RETENTION_CHOICES.map((r) => ({ value: String(r), label: String(t(RETENTION_LABEL[r])) }))]}
                         value={item.retention}
-                        onChange={(e) => updateStaged(item.id, { retention: Number(e.target.value) })}
+                        onValueChange={(selectedValue) => updateStaged(item.id, { retention: Number(selectedValue) })}
                         className="rounded-control border border-app-border bg-app-surface px-1.5 py-1 text-app-foreground"
-                      >
-                        {RETENTION_CHOICES.map((r) => (
-                          <option key={r} value={r}>
-                            {t(RETENTION_LABEL[r])}
-                          </option>
-                        ))}
-                      </select>
+                      ></RclSelect>
                     </label>
                     <label className="flex items-center gap-1 text-xs text-app-muted-foreground">
                       {t(strings.transfer.send.targetLabel)}
-                      <select
+                      <RclSelect options={[{ value: "", label: String(t(strings.transfer.send.targetBroadcast)) }, ...trustedDevices.map((d) => ({ value: String(d.id), label: String(d.name) }))]}
                         value={item.targetDeviceId}
-                        onChange={(e) => updateStaged(item.id, { targetDeviceId: e.target.value })}
+                        onValueChange={(selectedValue) => updateStaged(item.id, { targetDeviceId: selectedValue })}
                         disabled={trustedDevices.length === 0}
                         className="rounded-control border border-app-border bg-app-surface px-1.5 py-1 text-app-foreground"
-                      >
-                        <option value="">{t(strings.transfer.send.targetBroadcast)}</option>
-                        {trustedDevices.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name}
-                          </option>
-                        ))}
-                      </select>
+                      ></RclSelect>
                     </label>
                   </div>
                 </li>

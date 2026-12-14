@@ -9,7 +9,7 @@ import { goldenClient } from "../../api/golden";
 import { reportClient } from "../../api/report";
 import { stalenessClient } from "../../api/staleness";
 import { summarizeVerdicts } from "../../lib/verdict";
-import { Badge, type BadgeProps } from "../ui/primitives/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { cn } from "../lib/utils";
 
 interface TopHeaderProps {
@@ -80,9 +80,9 @@ export function TopHeader({ onMenuToggle }: TopHeaderProps): ReactNode {
           converged: convergedCount,
           total: totalGoldens,
         });
-  const convergenceVariant: BadgeProps["variant"] =
+  const convergenceTone =
     totalGoldens > 0 && convergedCount === totalGoldens
-      ? "verdict-pass"
+      ? "success"
       : "neutral";
 
   const staleCount = stalenessQuery.data?.entries.length ?? 0;
@@ -91,8 +91,7 @@ export function TopHeader({ onMenuToggle }: TopHeaderProps): ReactNode {
     : staleCount === 0
       ? t(strings.nav.stalePlaceholder)
       : String(staleCount);
-  const staleVariant: BadgeProps["variant"] =
-    staleCount > 0 ? "verdict-stale" : "neutral";
+  const staleTone = staleCount > 0 ? "warning" : "neutral";
 
   const healthLabel = healthQuery.isLoading
     ? "…"
@@ -132,7 +131,7 @@ export function TopHeader({ onMenuToggle }: TopHeaderProps): ReactNode {
       <div className="flex shrink-0 items-center gap-2">
         <Badge
           data-testid={selectors.nav.topHeaderConvergence}
-          variant={convergenceVariant}
+          tone={convergenceTone}
           className="hidden sm:inline-flex"
         >
           <span className="text-app-muted-foreground">{t(strings.nav.convergenceLabel)}:</span>
@@ -140,7 +139,7 @@ export function TopHeader({ onMenuToggle }: TopHeaderProps): ReactNode {
         </Badge>
         <Badge
           data-testid={selectors.nav.topHeaderStale}
-          variant={staleVariant}
+          tone={staleTone}
           className="hidden sm:inline-flex"
         >
           <span className="text-app-muted-foreground">{t(strings.nav.staleLabel)}:</span>

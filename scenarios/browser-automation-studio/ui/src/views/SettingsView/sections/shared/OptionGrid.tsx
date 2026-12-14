@@ -28,7 +28,7 @@ export function OptionGrid<T extends string>({ options, value, onChange, columns
           className={`flex flex-col items-center p-3 rounded-lg border transition-all text-center ${
             value === option.id
               ? 'border-flow-accent bg-flow-accent/10 ring-1 ring-flow-accent/50'
-              : 'border-gray-700 hover:border-gray-600 bg-gray-800/30'
+              : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-800)]/30'
           }`}
         >
           {option.preview && <div className="mb-2">{option.preview}</div>}
@@ -38,7 +38,7 @@ export function OptionGrid<T extends string>({ options, value, onChange, columns
           )}
           <span className="text-sm font-medium text-surface">{option.label}</span>
           {(option.subtitle || option.description) && (
-            <span className="text-xs text-gray-500 mt-0.5">{option.subtitle || option.description}</span>
+            <span className="text-xs text-[color:var(--color-neutral-gray-500)] mt-0.5">{option.subtitle || option.description}</span>
           )}
         </button>
       ))}

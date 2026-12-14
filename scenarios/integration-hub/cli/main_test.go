@@ -23,7 +23,7 @@ func TestCommandsSendOnlySelectedInputs(t *testing.T) {
 					t.Error("missing assertion")
 				}
 				if op == "verify" {
-					if r.URL.Path != "/provider-checks" {
+					if r.URL.Path != "/api/v1/integrations/provider-checks" {
 						t.Error(r.URL.Path)
 					}
 					w.Header().Set("Content-Type", "application/json")

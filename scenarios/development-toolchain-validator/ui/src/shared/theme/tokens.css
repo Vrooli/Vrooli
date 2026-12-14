@@ -38,11 +38,6 @@
   /* motion */
   --motion-duration-fast: 120ms;
   --motion-duration-default: 200ms;
-  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
-
-  /* density */
-  --density-row-height: 2.5rem;
-  --density-row-padding-x: 0.75rem;
 }
 
 :root[data-theme="light"] {
@@ -62,9 +57,4 @@
   --color-border-subtle: 226 232 240;
   --color-accent-default: 8 145 178;      /* cyan-600 */
   --color-accent-hover: 14 116 144;       /* cyan-700 */
-}
-
-[data-density="compact"] {
-  --density-row-height: 2rem;
-  --density-row-padding-x: 0.5rem;
 }

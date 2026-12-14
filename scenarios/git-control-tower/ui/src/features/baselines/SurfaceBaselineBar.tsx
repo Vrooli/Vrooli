@@ -10,7 +10,7 @@
 
 import type { ReactNode } from "react";
 import { Anchor, GitCompare, X } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { BaselineSelector } from "./BaselineSelector";
 import type { CompareOnDemand } from "../../lib/hooks-baselines";
 
@@ -34,8 +34,8 @@ export function SurfaceBaselineBar({
   const { comparing, baselineName, start, exit } = compare;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/40 px-3 py-2">
-      <div className="min-w-0 text-xs text-slate-400">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-app-surface/40 px-3 py-2">
+      <div className="min-w-0 text-xs text-app-muted-foreground">
         {comparing && baselineName ? (
           <span>
             Comparing vs. baseline{" "}
@@ -52,8 +52,7 @@ export function SurfaceBaselineBar({
             variant="secondary"
             size="sm"
             onClick={exit}
-            className="h-7 px-3 gap-1.5"
-            style={{ background: "transparent" }}
+            className="h-7 px-3 gap-1.5 !bg-transparent"
           >
             <X className="h-3.5 w-3.5" />
             Exit compare
@@ -64,9 +63,8 @@ export function SurfaceBaselineBar({
             size="sm"
             onClick={start}
             disabled={!baselineName}
-            className="h-7 px-3 gap-1.5"
+            className="h-7 px-3 gap-1.5 !bg-transparent"
             title={baselineName ? "Compare what's shown against the selected baseline" : "Select a baseline first"}
-            style={{ background: "transparent" }}
           >
             <GitCompare className="h-3.5 w-3.5" />
             Compare

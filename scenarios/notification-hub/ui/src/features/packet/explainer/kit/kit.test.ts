@@ -296,3 +296,10 @@ describe("explainer kit: stylesheet contract", () => {
     }
   });
 });
+
+it("preserves theme accents and the chart shares supplied by explainer authors", () => {
+  for (const theme of kitCss.matchAll(/--hub-on-primary:[^}]+/g)) {
+    expect(theme[0]).toContain("--hub-accent:");
+  }
+  expect(kitCss).toMatch(/\.hub-proportion__bar > span\s*\{[^}]*flex:\s*0 0 var\(--share,/);
+});

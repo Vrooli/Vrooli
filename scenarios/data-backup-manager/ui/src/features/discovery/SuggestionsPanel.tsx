@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, FolderTree, HardDrive, ShieldCheck } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Dialog } from "../../components/ui/dialog";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { StatusChip } from "../../components/ui/status-chip";
 import {
   useDestinationSuggestions,
@@ -331,7 +331,7 @@ function DestinationReviewDialog({
       open={Boolean(suggestion)}
       onClose={onClose}
       title={t(strings.discovery.reviewTitle)}
-      data-testid={selectors.discovery.destinationReview}
+      testId={selectors.discovery.destinationReview}
       footer={
         <>
           <Button
@@ -355,7 +355,7 @@ function DestinationReviewDialog({
           </Button>
         </>
       }
-    >
+     closeLabel={t(strings.common.close)}>
       {suggestion && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">

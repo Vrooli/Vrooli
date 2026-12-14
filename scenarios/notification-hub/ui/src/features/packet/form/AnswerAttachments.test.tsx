@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { conversationsClient } from "../../../api/notifications";
@@ -31,7 +31,21 @@ describe("AnswerAttachments", () => {
     await user.upload(screen.getByLabelText(strings.packet.responseFiles.attach), new File(["decision evidence"], "decision notes.txt", { type: "text/plain" }));
 
     expect(await screen.findByText("decision-notes.txt")).toBeInTheDocument();
-    await waitFor(() => expect(conversationsClient.putAttachmentBlob).toHaveBeenCalledWith(expect.objectContaining({ mediaType: "text/plain" })));
+    await waitFor(() => expect(conversationsClient.putAttachmentBlob).toHaveBeenCalledWith(expect.objectContaining({ mediaType: "application/octet-stream" })));
     expect(screen.getByLabelText(strings.packet.responseFiles.listLabel)).toBeInTheDocument();
   });
+
+  it("gives colliding names distinct downloads and removes only the selected file", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />);
+    const input = screen.getByLabelText(strings.packet.responseFiles.attach);
+    await user.upload(input, new File(["one"], "notes.csv", { type: "text/csv" }));
+    await screen.findByText("notes.csv");
+    await user.upload(input, new File(["two"], "notes.csv", { type: "text/csv" }));
+    await screen.findByText("notes-2.csv");
+    await user.click(within(screen.getByText("notes.csv").closest("li")!).getByRole("button"));
+    expect(screen.queryByText("notes.csv")).not.toBeInTheDocument();
+    expect(screen.getByText("notes-2.csv")).toBeInTheDocument();
+  });
+
 });

@@ -25,7 +25,10 @@ func TestAnonymousQueueReadinessContainsOnlyCounts(t *testing.T) {
 	require.NoError(t, err)
 	read := func() string {
 		t.Helper()
-		resp, err := (&http.Client{Transport: &http.Transport{}}).Get(f.url + "/api/v1/conversations/queue-readiness")
+		request, err := http.NewRequest(http.MethodGet, f.url+"/api/v1/conversations/queue-readiness", nil)
+		require.NoError(t, err)
+		request.Header.Set("X-Vrooli-Identity-Subject", "alice")
+		resp, err := (&http.Client{Transport: &http.Transport{}}).Do(request)
 		require.NoError(t, err)
 		defer resp.Body.Close()
 		require.Equal(t, http.StatusOK, resp.StatusCode)
@@ -65,7 +68,10 @@ func TestAnonymousDecisionFamilyListsOnlyOpenReferences(t *testing.T) {
 	settled := f.ask(t, "run:valid-run-1", "earlier-check", group)
 	_, err := f.client.Answer(ctx, reading("owner", &v1.AnswerRequest{AskId: settled, Answer: "yes"}))
 	require.NoError(t, err)
-	resp, err := (&http.Client{Transport: &http.Transport{}}).Get(f.url + "/api/v1/conversations/decision-family?family=release-guard")
+	request, err := http.NewRequest(http.MethodGet, f.url+"/api/v1/conversations/decision-family?family=release-guard", nil)
+	require.NoError(t, err)
+	request.Header.Set("X-Vrooli-Identity-Subject", "alice")
+	resp, err := (&http.Client{Transport: &http.Transport{}}).Do(request)
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
@@ -189,7 +195,10 @@ func TestClassifyOpenDecisionWithoutProducerIdentity(t *testing.T) {
 	path = strings.TrimSuffix(path, "/classification") + "/presentation"
 	readRevision := func(status int, body string) {
 		t.Helper()
-		resp, err := (&http.Client{Transport: &http.Transport{}}).Get(path)
+		request, err := http.NewRequest(http.MethodGet, path, nil)
+		require.NoError(t, err)
+		request.Header.Set("X-Vrooli-Identity-Subject", "alice")
+		resp, err := (&http.Client{Transport: &http.Transport{}}).Do(request)
 		require.NoError(t, err)
 		defer resp.Body.Close()
 		require.Equal(t, status, resp.StatusCode)
@@ -202,7 +211,10 @@ func TestClassifyOpenDecisionWithoutProducerIdentity(t *testing.T) {
 	}
 	readRevision(http.StatusOK, `{"revision":1}`)
 	referenceURL := f.url + "/api/v1/conversations/presentation-reference?subject_key=film-review"
-	ref, err := (&http.Client{Transport: &http.Transport{}}).Get(referenceURL)
+	referenceRequest, err := http.NewRequest(http.MethodGet, referenceURL, nil)
+	require.NoError(t, err)
+	referenceRequest.Header.Set("X-Vrooli-Identity-Subject", "alice")
+	ref, err := (&http.Client{Transport: &http.Transport{}}).Do(referenceRequest)
 	require.NoError(t, err)
 	defer ref.Body.Close()
 	require.Equal(t, http.StatusOK, ref.StatusCode)

@@ -13,7 +13,7 @@ export async function fetchSourceDistributions(repoId?: string, scenario?: strin
     source_of_truth: response.sourceOfTruth,
     freshness: response.freshness,
     distributions: response.distributions.map((d) => ({
-      distribution_id: d.distributionId, scenario: d.scenario, source_digest: d.sourceDigest,
+      distribution_id: d.distributionId, scenario: d.scenario, target_kind: d.targetKind, target_id: d.targetId, layout_profile: d.layoutProfile, source_digest: d.sourceDigest,
       closure_digest: d.closureDigest, recipe_digest: d.recipeDigest, policy_digest: d.policyDigest,
       artifact_id: d.artifactId, artifact_digest: d.artifactDigest, verification_status: d.verificationStatus,
       verification_receipt: d.verificationReceipt, deployment_manager_decision: d.deploymentManagerDecision,
@@ -30,7 +30,7 @@ export async function fetchSourceDistribution(id: string): Promise<SourceDistrib
     available: d.available,
     unavailable_reason: d.unavailableReason,
     distribution: {
-      distribution_id: d.distribution?.distributionId ?? "", scenario: d.distribution?.scenario ?? "",
+      distribution_id: d.distribution?.distributionId ?? "", scenario: d.distribution?.scenario ?? "", target_kind: d.distribution?.targetKind ?? "", target_id: d.distribution?.targetId ?? "", layout_profile: d.distribution?.layoutProfile ?? "",
       source_digest: d.distribution?.sourceDigest ?? "", closure_digest: d.distribution?.closureDigest ?? "",
       recipe_digest: d.distribution?.recipeDigest ?? "", policy_digest: d.distribution?.policyDigest ?? "",
       artifact_id: d.distribution?.artifactId ?? "", artifact_digest: d.distribution?.artifactDigest ?? "",

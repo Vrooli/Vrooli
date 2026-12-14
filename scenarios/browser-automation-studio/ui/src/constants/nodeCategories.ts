@@ -61,7 +61,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Navigate',
     description: 'Navigate to URL or scenario',
     icon: Globe,
-    color: 'text-blue-400',
+    color: 'text-[color:var(--color-primary-blue-400)]',
     keywords: ['url', 'scenario', 'open page', 'load'],
   },
   click: {
@@ -69,7 +69,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Click',
     description: 'Click an element',
     icon: MousePointer,
-    color: 'text-green-400',
+    color: 'text-[color:var(--color-success-green-400)]',
     keywords: ['button', 'tap', 'interaction'],
   },
   hover: {
@@ -77,7 +77,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Hover',
     description: 'Move cursor without clicking',
     icon: MousePointer2,
-    color: 'text-cyan-300',
+    color: 'text-[color:var(--color-info-cyan-300)]',
     keywords: ['tooltip', 'dropdown', 'pointer'],
   },
   dragDrop: {
@@ -85,7 +85,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Drag & Drop',
     description: 'Reorder cards or move files',
     icon: Hand,
-    color: 'text-pink-300',
+    color: 'text-[color:var(--color-accent-pink-300)]',
     keywords: ['kanban', 'drag', 'drop', 'reorder'],
   },
   focus: {
@@ -93,7 +93,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Focus',
     description: 'Focus fields before typing',
     icon: Crosshair,
-    color: 'text-emerald-300',
+    color: 'text-[color:var(--color-success-emerald-300)]',
     keywords: ['input', 'field', 'form'],
   },
   blur: {
@@ -101,7 +101,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Blur',
     description: 'Trigger blur/onChange handlers',
     icon: EyeOff,
-    color: 'text-amber-300',
+    color: 'text-[color:var(--color-warning-amber-300)]',
     keywords: ['validation', 'form'],
   },
   tabSwitch: {
@@ -109,7 +109,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Tab Switch',
     description: 'Switch between tabs or popups',
     icon: PanelsTopLeft,
-    color: 'text-violet-300',
+    color: 'text-[color:var(--color-accent-violet-300)]',
     keywords: ['window', 'popup', 'oauth'],
   },
   frameSwitch: {
@@ -117,7 +117,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Frame Switch',
     description: 'Enter/exit iframe contexts',
     icon: LayoutPanelTop,
-    color: 'text-lime-300',
+    color: 'text-[color:var(--color-success-lime-300)]',
     keywords: ['iframe', 'frame', 'embedded'],
   },
   scroll: {
@@ -125,7 +125,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Scroll',
     description: 'Scroll page, elements, or until visible',
     icon: ScrollText,
-    color: 'text-amber-300',
+    color: 'text-[color:var(--color-warning-amber-300)]',
     keywords: ['scroll', 'lazy load', 'viewport'],
   },
   rotate: {
@@ -133,7 +133,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Rotate',
     description: 'Flip viewport orientation mid-run',
     icon: Smartphone,
-    color: 'text-sky-300',
+    color: 'text-[color:var(--color-primary-sky-300)]',
     keywords: ['mobile', 'landscape', 'portrait'],
   },
   gesture: {
@@ -141,7 +141,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Gesture',
     description: 'Swipe, pinch, tap, or long-press',
     icon: Touchpad,
-    color: 'text-rose-300',
+    color: 'text-[color:var(--color-danger-rose-300)]',
     keywords: ['mobile', 'touch', 'pinch'],
   },
   select: {
@@ -149,7 +149,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Select',
     description: 'Choose option(s) in dropdowns',
     icon: ListFilter,
-    color: 'text-teal-300',
+    color: 'text-[color:var(--color-info-teal-300)]',
     keywords: ['dropdown', 'option', 'form'],
   },
   uploadFile: {
@@ -157,7 +157,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Upload File',
     description: 'Attach files to inputs',
     icon: UploadCloud,
-    color: 'text-pink-300',
+    color: 'text-[color:var(--color-accent-pink-300)]',
     keywords: ['file', 'attachment'],
   },
   type: {
@@ -165,7 +165,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Type',
     description: 'Type text in input',
     icon: Keyboard,
-    color: 'text-yellow-400',
+    color: 'text-[color:var(--color-warning-yellow-400)]',
     keywords: ['text', 'input', 'form'],
   },
   shortcut: {
@@ -173,7 +173,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Shortcut',
     description: 'Trigger keyboard shortcut(s)',
     icon: Command,
-    color: 'text-indigo-400',
+    color: 'text-[color:var(--color-accent-indigo-400)]',
     keywords: ['keyboard', 'accelerator'],
   },
   keyboard: {
@@ -181,7 +181,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Keyboard',
     description: 'Dispatch keydown/keyup events',
     icon: KeySquare,
-    color: 'text-lime-300',
+    color: 'text-[color:var(--color-success-lime-300)]',
     keywords: ['keypress', 'keydown', 'keyup'],
   },
   setVariable: {
@@ -189,7 +189,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Set Variable',
     description: 'Store values for reuse',
     icon: Variable,
-    color: 'text-emerald-300',
+    color: 'text-[color:var(--color-success-emerald-300)]',
     keywords: ['variable', 'state', 'store'],
   },
   useVariable: {
@@ -197,7 +197,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Use Variable',
     description: 'Transform or require variables',
     icon: Recycle,
-    color: 'text-sky-300',
+    color: 'text-[color:var(--color-primary-sky-300)]',
     keywords: ['variable', 'interpolate', 'assert'],
   },
   evaluate: {
@@ -205,7 +205,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Script',
     description: 'Run custom JavaScript',
     icon: TerminalSquare,
-    color: 'text-teal-400',
+    color: 'text-[color:var(--color-info-teal-400)]',
     keywords: ['script', 'js', 'evaluate'],
   },
   screenshot: {
@@ -213,7 +213,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Screenshot',
     description: 'Capture screenshot',
     icon: Camera,
-    color: 'text-purple-400',
+    color: 'text-[color:var(--color-accent-purple-400)]',
     keywords: ['capture', 'image', 'report'],
   },
   wait: {
@@ -221,7 +221,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Wait',
     description: 'Wait for condition',
     icon: Clock,
-    color: 'text-gray-400',
+    color: 'text-[color:var(--color-neutral-gray-400)]',
     keywords: ['delay', 'pause', 'condition'],
   },
   extract: {
@@ -229,7 +229,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Extract',
     description: 'Extract data',
     icon: Database,
-    color: 'text-pink-400',
+    color: 'text-[color:var(--color-accent-pink-400)]',
     keywords: ['data', 'text', 'attribute'],
   },
   assert: {
@@ -237,7 +237,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Assert',
     description: 'Verify page conditions',
     icon: CheckCircle,
-    color: 'text-orange-400',
+    color: 'text-[color:var(--color-warning-orange-400)]',
     keywords: ['validate', 'expect', 'test'],
   },
   conditional: {
@@ -245,7 +245,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Conditional',
     description: 'Branch workflow on true/false',
     icon: GitBranch,
-    color: 'text-rose-300',
+    color: 'text-[color:var(--color-danger-rose-300)]',
     keywords: ['if', 'condition', 'branch'],
   },
   loop: {
@@ -253,7 +253,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Loop',
     description: 'Repeat a body with datasets or conditions',
     icon: RefreshCcw,
-    color: 'text-blue-300',
+    color: 'text-[color:var(--color-primary-blue-300)]',
     keywords: ['repeat', 'for each', 'iteration'],
   },
   subflow: {
@@ -261,7 +261,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Subflow',
     description: 'Execute another workflow',
     icon: Play,
-    color: 'text-violet-400',
+    color: 'text-[color:var(--color-accent-violet-400)]',
     keywords: ['subflow', 'reusable', 'replay'],
   },
   setCookie: {
@@ -269,7 +269,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Set Cookie',
     description: 'Create or update browser cookies',
     icon: Cookie,
-    color: 'text-amber-300',
+    color: 'text-[color:var(--color-warning-amber-300)]',
     keywords: ['cookie', 'session', 'auth'],
   },
   getCookie: {
@@ -277,7 +277,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Get Cookie',
     description: 'Read cookies into variables',
     icon: Cookie,
-    color: 'text-lime-300',
+    color: 'text-[color:var(--color-success-lime-300)]',
     keywords: ['cookie', 'read', 'state'],
   },
   clearCookie: {
@@ -285,7 +285,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Clear Cookie',
     description: 'Delete individual cookies or flush all',
     icon: Cookie,
-    color: 'text-rose-300',
+    color: 'text-[color:var(--color-danger-rose-300)]',
     keywords: ['cookie', 'delete'],
   },
   setStorage: {
@@ -293,7 +293,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Set Storage',
     description: 'Write to local/session storage',
     icon: HardDriveUpload,
-    color: 'text-purple-300',
+    color: 'text-[color:var(--color-accent-purple-300)]',
     keywords: ['storage', 'localStorage', 'sessionStorage'],
   },
   getStorage: {
@@ -301,7 +301,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Get Storage',
     description: 'Read local/session storage values',
     icon: HardDriveDownload,
-    color: 'text-sky-300',
+    color: 'text-[color:var(--color-primary-sky-300)]',
     keywords: ['storage', 'read'],
   },
   clearStorage: {
@@ -309,7 +309,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Clear Storage',
     description: 'Remove keys or wipe storage',
     icon: Trash2,
-    color: 'text-red-300',
+    color: 'text-[color:var(--color-danger-red-300)]',
     keywords: ['storage', 'delete', 'reset'],
   },
   networkMock: {
@@ -317,7 +317,7 @@ export const WORKFLOW_NODE_DEFINITIONS: Record<string, WorkflowNodeDefinition> =
     label: 'Network Mock',
     description: 'Intercept, stub, or delay HTTP calls',
     icon: Network,
-    color: 'text-fuchsia-300',
+    color: 'text-[color:var(--color-accent-fuchsia-300)]',
     keywords: ['api', 'mock', 'intercept'],
   },
 };

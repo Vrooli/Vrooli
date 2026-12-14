@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"git-control-tower/internal/gitpaths"
 )
 
 // CandidateIndex is a private, byte-for-byte snapshot of a repository's
@@ -86,16 +88,11 @@ func (r *ExecGitRunner) resolveIndexPath(ctx context.Context, repoDir string) (s
 }
 
 func (r *ExecGitRunner) CaptureCandidateIndexPaths(ctx context.Context, repoDir string, paths []string, baseHead string) (CandidateIndex, error) {
-	if len(paths) == 0 {
-		return CandidateIndex{}, fmt.Errorf("candidate path selection is required")
+	if err := gitpaths.ValidateRepositoryRelativePaths(paths); err != nil {
+		return CandidateIndex{}, fmt.Errorf("invalid candidate path selection: %w", err)
 	}
 	paths = slices.Clone(paths)
 	slices.Sort(paths)
-	for i, path := range paths {
-		if strings.TrimSpace(path) == "" || strings.ContainsRune(path, '\x00') || (i > 0 && paths[i-1] == path) {
-			return CandidateIndex{}, fmt.Errorf("candidate path selection is invalid")
-		}
-	}
 	indexPath, err := r.resolveIndexPath(ctx, repoDir)
 	if err != nil {
 		return CandidateIndex{}, err
@@ -117,9 +114,7 @@ func (r *ExecGitRunner) CaptureCandidateIndexPaths(ctx context.Context, repoDir 
 	if _, err := candidateRunner.runIndexCommand(ctx, repoDir, nil, readTreeArgs...); err != nil {
 		return fail(fmt.Errorf("initialize private candidate index: %w", err))
 	}
-	args := []string{"--literal-pathspecs", "ls-files", "--stage", "-z", "--"}
-	args = append(args, paths...)
-	indexEntries, err := r.runIndexCommand(ctx, repoDir, nil, args...)
+	indexEntries, err := r.ReadStagedSelection(ctx, repoDir, paths)
 	if err != nil {
 		return fail(fmt.Errorf("read selected staged entries: %w", err))
 	}
@@ -144,28 +139,119 @@ func (r *ExecGitRunner) ReconcileCandidateIndexPaths(ctx context.Context, repoDi
 	if len(candidate.Paths) == 0 {
 		return fmt.Errorf("candidate path selection is required for index reconciliation")
 	}
-	args := []string{"--literal-pathspecs", "ls-files", "--stage", "-z", "--"}
-	args = append(args, candidate.Paths...)
-	currentEntries, err := r.runIndexCommand(ctx, repoDir, nil, args...)
+	indexPath, err := r.resolveIndexPath(ctx, repoDir)
 	if err != nil {
-		return fmt.Errorf("read shared index before reconciliation: %w", err)
+		return err
 	}
 	candidateRunner := r.withIndexFile(candidate.Path)
-	committedEntries, err := candidateRunner.runIndexCommand(ctx, repoDir, nil, args...)
+	committedEntries, err := candidateRunner.ReadStagedSelection(ctx, repoDir, candidate.Paths)
 	if err != nil {
 		return fmt.Errorf("read committed candidate index: %w", err)
 	}
-	updates, err := candidateIndexReconciliationUpdates(candidate.ExpectedEntries, currentEntries, committedEntries, candidate.Paths, r.objectIDWidth(ctx, repoDir))
-	if err != nil {
-		return fmt.Errorf("prepare shared index reconciliation: %w", err)
-	}
-	if len(updates) == 0 {
+	objectIDWidth := r.objectIDWidth(ctx, repoDir)
+	return editSharedIndex(ctx, indexPath, func(scratchPath string) error {
+		scratchRunner := r.withIndexFile(scratchPath)
+		currentEntries, err := scratchRunner.ReadStagedSelection(ctx, repoDir, candidate.Paths)
+		if err != nil {
+			return fmt.Errorf("read shared index before reconciliation: %w", err)
+		}
+		updates, err := candidateIndexReconciliationUpdates(candidate.ExpectedEntries, currentEntries, committedEntries, candidate.Paths, objectIDWidth)
+		if err != nil {
+			return fmt.Errorf("prepare shared index reconciliation: %w", err)
+		}
+		if _, err := scratchRunner.runIndexCommand(ctx, repoDir, bytes.NewReader(updates), "update-index", "-z", "--index-info"); err != nil {
+			return fmt.Errorf("reconcile committed paths in shared index: %w", err)
+		}
 		return nil
+	})
+}
+
+// editSharedIndex holds Git's lock from the original read through publication.
+// A failed edit remains private, and other Git writers cannot overwrite the
+// selected entries between their verification and the reconciled write.
+func editSharedIndex(ctx context.Context, indexPath string, edit func(string) error) error {
+	lockPath := indexPath + ".lock"
+	indexLockCleanupMu.Lock()
+	if _, active := activeIndexLocks[lockPath]; active {
+		indexLockCleanupMu.Unlock()
+		return fmt.Errorf("shared Git index already has an active edit")
 	}
-	if _, err := r.runIndexCommand(ctx, repoDir, bytes.NewReader(updates), "update-index", "-z", "--index-info"); err != nil {
-		return fmt.Errorf("reconcile committed paths in shared index: %w", err)
+	lock, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		indexLockCleanupMu.Unlock()
+		return fmt.Errorf("lock shared Git index: %w", err)
 	}
-	return nil
+	info, err := lock.Stat()
+	if err != nil {
+		_ = lock.Close()
+		_ = os.Remove(lockPath)
+		indexLockCleanupMu.Unlock()
+		return err
+	}
+	activeIndexLocks[lockPath] = struct{}{}
+	indexLockCleanupMu.Unlock()
+	ownLockPath := func() bool {
+		current, err := os.Lstat(lockPath)
+		return err == nil && os.SameFile(info, current)
+	}
+	defer func() {
+		_ = lock.Close()
+		indexLockCleanupMu.Lock()
+		defer indexLockCleanupMu.Unlock()
+		delete(activeIndexLocks, lockPath)
+		if ownLockPath() {
+			_ = os.Remove(lockPath)
+		}
+	}()
+	sourceInfo, err := os.Lstat(indexPath)
+	if err != nil {
+		return err
+	}
+	if !sourceInfo.Mode().IsRegular() {
+		return fmt.Errorf("shared Git index is not a regular file")
+	}
+	scratch, err := snapshotCandidateIndexFile(indexPath)
+	if err != nil {
+		return err
+	}
+	defer scratch.Close()
+	if err := edit(scratch.Path); err != nil {
+		return err
+	}
+	next, err := os.Open(scratch.Path)
+	if err != nil {
+		return err
+	}
+	defer next.Close()
+	if _, err := io.Copy(lock, next); err != nil {
+		return err
+	}
+	if err := lock.Chmod(sourceInfo.Mode().Perm()); err != nil {
+		return err
+	}
+	if err := lock.Sync(); err != nil {
+		return err
+	}
+	if err := lock.Close(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !ownLockPath() {
+		return fmt.Errorf("shared Git index lock changed before publication")
+	}
+	return os.Rename(lockPath, indexPath)
+}
+
+// ReadStagedSelection reads literal path names, full object IDs, modes and
+// index stages in one bounded command. Callers bind absent paths separately.
+func (r *ExecGitRunner) ReadStagedSelection(ctx context.Context, repoDir string, paths []string) ([]byte, error) {
+	if err := gitpaths.ValidateRepositoryRelativePaths(paths); err != nil {
+		return nil, err
+	}
+	args := append([]string{"--literal-pathspecs", "ls-files", "--stage", "-z", "--"}, paths...)
+	return r.runIndexCommand(ctx, repoDir, nil, args...)
 }
 
 func candidateIndexReconciliationUpdates(expectedEntries, currentEntries, committedEntries []byte, paths []string, objectIDWidth int) ([]byte, error) {

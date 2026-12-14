@@ -91,8 +91,8 @@ export function ImportWizard({
       onDismiss={onClose}
       ariaLabelledBy={titleId}
       size="default"
-      overlayClassName="bg-black/70 backdrop-blur-sm"
-      className={`bg-gray-900 border border-gray-700/50 shadow-2xl rounded-2xl overflow-hidden ${className}`}
+      overlayClassName="bg-[color:var(--color-contrast-dark)]/70 backdrop-blur-sm"
+      className={`bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)]/50 shadow-2xl rounded-2xl overflow-hidden ${className}`}
     >
       <div>
         {/* Header */}
@@ -101,7 +101,7 @@ export function ImportWizard({
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+            className="absolute top-4 right-4 p-2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
             aria-label="Close"
             disabled={isLoading}
           >
@@ -111,14 +111,14 @@ export function ImportWizard({
           {/* Icon & Title */}
           <div className="flex flex-col items-center text-center mb-2">
             {icon && (
-              <div className="w-14 h-14 bg-gradient-to-br from-flow-accent/30 to-blue-500/20 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-flow-accent/10">
+              <div className="w-14 h-14 bg-gradient-to-br from-flow-accent/30 to-[color:var(--color-primary-blue-500)]/20 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-flow-accent/10">
                 {icon}
               </div>
             )}
-            <h2 id={titleId} className="text-xl font-bold text-white tracking-tight">
+            <h2 id={titleId} className="text-xl font-bold text-[color:var(--color-contrast-light)] tracking-tight">
               {title}
             </h2>
-            {subtitle && <p className="text-sm text-gray-400 mt-1">{subtitle}</p>}
+            {subtitle && <p className="text-sm text-[color:var(--color-neutral-gray-400)] mt-1">{subtitle}</p>}
           </div>
 
           {/* Step Indicator */}
@@ -131,10 +131,10 @@ export function ImportWizard({
                       w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors
                       ${
                         index === currentStep
-                          ? 'bg-flow-accent text-white'
+                          ? 'bg-flow-accent text-[color:var(--color-contrast-light)]'
                           : index < currentStep
-                          ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                          : 'bg-gray-700/50 text-gray-500'
+                          ? 'bg-[color:var(--color-success-green-500)]/20 text-[color:var(--color-success-green-400)] border border-[color:var(--color-success-green-500)]/30'
+                          : 'bg-[color:var(--color-neutral-gray-700)]/50 text-[color:var(--color-neutral-gray-500)]'
                       }
                     `}
                     title={step.title}
@@ -144,7 +144,7 @@ export function ImportWizard({
                   {index < steps.length - 1 && (
                     <div
                       className={`w-8 h-0.5 mx-1 ${
-                        index < currentStep ? 'bg-green-500/30' : 'bg-gray-700/50'
+                        index < currentStep ? 'bg-[color:var(--color-success-green-500)]/30' : 'bg-[color:var(--color-neutral-gray-700)]/50'
                       }`}
                     />
                   )}
@@ -157,9 +157,9 @@ export function ImportWizard({
         {/* Step Title */}
         {currentStepData && (
           <div className="px-6 pb-2">
-            <h3 className="text-sm font-medium text-gray-300">{currentStepData.title}</h3>
+            <h3 className="text-sm font-medium text-[color:var(--color-neutral-gray-300)]">{currentStepData.title}</h3>
             {currentStepData.description && (
-              <p className="text-xs text-gray-500 mt-0.5">{currentStepData.description}</p>
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-0.5">{currentStepData.description}</p>
             )}
           </div>
         )}
@@ -177,7 +177,7 @@ export function ImportWizard({
                 type="button"
                 onClick={handleBack}
                 disabled={isLoading}
-                className="flex items-center gap-1 px-4 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors disabled:opacity-50"
+                className="flex items-center gap-1 px-4 py-2 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors disabled:opacity-50"
               >
                 <ChevronLeft size={16} />
                 Back
@@ -190,7 +190,7 @@ export function ImportWizard({
               type="button"
               onClick={onClose}
               disabled={isLoading}
-              className="px-5 py-2.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors disabled:opacity-50"
+              className="px-5 py-2.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
@@ -200,7 +200,7 @@ export function ImportWizard({
                 type="button"
                 onClick={handleComplete}
                 disabled={!canProceed || isLoading}
-                className="px-5 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-medium rounded-xl hover:from-green-400 hover:to-emerald-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-green-500/20 hover:shadow-green-500/30"
+                className="px-5 py-2.5 bg-gradient-to-r from-[color:var(--color-success-green-500)] to-[color:var(--color-success-emerald-600)] text-[color:var(--color-contrast-light)] font-medium rounded-xl hover:from-[color:var(--color-success-green-400)] hover:to-[color:var(--color-success-emerald-500)] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-[color:var(--color-success-green-500)]/20 hover:shadow-[color:var(--color-success-green-500)]/30"
               >
                 {isLoading ? (
                   <span className="flex items-center gap-2">
@@ -216,7 +216,7 @@ export function ImportWizard({
                 type="button"
                 onClick={handleNext}
                 disabled={!canProceed || isLoading}
-                className="flex items-center gap-1 px-5 py-2.5 bg-gradient-to-r from-flow-accent to-blue-600 text-white font-medium rounded-xl hover:from-blue-500 hover:to-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-flow-accent/20"
+                className="flex items-center gap-1 px-5 py-2.5 bg-gradient-to-r from-flow-accent to-app-primary text-[color:var(--color-contrast-light)] font-medium rounded-xl hover:from-[color:var(--color-primary-blue-500)] hover:to-[color:var(--color-primary-blue-700)] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-flow-accent/20"
               >
                 Next
                 <ChevronRight size={16} />

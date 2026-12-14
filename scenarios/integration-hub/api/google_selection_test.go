@@ -76,7 +76,7 @@ func TestCandidateSelectionRequiresCurrentCredentialAndVerifiedOwner(t *testing.
 		t.Fatal(err)
 	}
 	handler := googleCandidateHandler(stager)
-	request := httptest.NewRequest(http.MethodPost, "/google/oauth/candidate", strings.NewReader(`{"candidate_id":"`+id+`"}`))
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/google/oauth/candidate", strings.NewReader(`{"candidate_id":"`+id+`"}`))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != 403 {

@@ -5,10 +5,10 @@ import {
   GitPullRequestDraft,
   Loader2,
 } from "lucide-react";
-import { ProposalState } from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
-import { useIsMobile } from "../../hooks";
+import { ProposalReviewAction, ProposalState } from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { DiffViewer } from "../../components/DiffViewer";
-import { Badge } from "../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import {
   useProposal,
   useProposalDiff,
@@ -48,9 +48,9 @@ const allStates = [
 
 /** Owns proposal navigation and composition, keeping it out of App orchestration. */
 export function ProposalWorkspace(props: ProposalWorkspaceProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 639px), (max-width: 939px) and (max-height: 480px)");
   const [page, setPage] = useState<"overview" | "files" | "diff">("overview");
-  const [compareCurrent, setCompareCurrent] = useState(false);
+  const [comparison, setComparison] = useState<{ id: string; revision: number } | null>(null);
   const inbox = props.proposalId === "inbox";
   const list = useProposals(props.repoId, { states: allStates });
   const current = useProposal(inbox ? null : props.proposalId);
@@ -67,8 +67,15 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
   const selectedFile = proposal?.files.find(
     (file) => file.path === selectedPath,
   );
-  useEffect(() => setCompareCurrent(false), [proposal?.id, proposal?.revision]);
+  const compareCurrent = comparison !== null
+    && comparison.id === proposal?.id
+    && comparison.revision === proposal.revision;
+  useEffect(() => setComparison(null), [proposal?.id, proposal?.revision]);
   const diff = useProposalDiff(proposal, selectedPath, compareCurrent);
+  const compareWorkingFiles = () => {
+    if (proposal) setComparison({ id: proposal.id, revision: proposal.revision });
+  };
+  const showSavedDiff = () => setComparison(null);
   const related = useMemo(
     () =>
       list.data?.proposals.filter(
@@ -97,7 +104,9 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
       approveDisabledReason={props.approveDisabledReason}
       comparingCurrent={compareCurrent}
       diffDisabledReason={
-        diff.isPending
+        query.isRefetchError
+          ? "Check the current proposal before reviewing a commit."
+          : diff.isPending
           ? "Wait for the saved diff to load"
           : diff.isError
             ? "The saved diff could not be loaded"
@@ -105,11 +114,14 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
               ? "Select a file to review its saved diff"
               : undefined
       }
-      onCompareCurrent={() => setCompareCurrent(true)}
-      onReturnToProposal={() => setCompareCurrent(false)}
+      onCompareCurrent={compareWorkingFiles}
+      onReturnToProposal={showSavedDiff}
       onOpenWorkingChanges={props.onExit}
-      onRetryReview={() => {
+      reloadingReview={query.isFetching}
+      reloadReviewError={query.isRefetchError ? "Could not reload the proposal. Try reviewing the latest version again." : undefined}
+      onRetryReview={(action) => {
         void query.refetch();
+        if (action === ProposalReviewAction.RELOAD_PROPOSAL) return;
         void diff.refetch();
         void list.refetch();
       }}
@@ -131,15 +143,15 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
   );
   const change = proposal?.captured ? (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 pb-2 text-xs text-slate-400">
+      <div className="flex shrink-0 items-center justify-between gap-2 pb-2 text-xs text-app-muted-foreground">
         <span>
           {compareCurrent
             ? "Proposal version → latest working files (not part of this commit)"
             : "Changes included in this proposal"}
         </span>
         <button
-          className="min-h-10 rounded border border-slate-700 px-3 text-cyan-300"
-          onClick={() => setCompareCurrent(!compareCurrent)}
+          className="min-h-10 rounded border border-app-border px-3 text-cyan-300"
+          onClick={compareCurrent ? showSavedDiff : compareWorkingFiles}
         >
           {compareCurrent ? "Show proposal version" : "Compare later edits"}
         </button>
@@ -188,14 +200,14 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
       <h2 className="text-base font-medium text-slate-200">
         Choose files for this older proposal
       </h2>
-      <p className="max-w-md text-sm leading-relaxed text-slate-400">
+      <p className="max-w-md text-sm leading-relaxed text-app-muted-foreground">
         The original file contents were not saved. Use the latest working files
         to update this proposal, then review its changes. Your files stay
         untouched.
       </p>
       {isMobile && (
         <button
-          className="rounded-lg border border-slate-700 px-4 py-3 text-sm text-cyan-300"
+          className="rounded-lg border border-app-border px-4 py-3 text-sm text-cyan-300"
           onClick={() => setPage("overview")}
         >
           Review details
@@ -206,13 +218,13 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col bg-slate-950 text-slate-100"
+      className="flex h-full min-h-0 flex-col bg-app-background text-slate-100"
       data-testid="proposal-workspace"
     >
       <header className="shrink-0 border-b border-slate-800 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <button
-            className="inline-flex min-h-10 items-center gap-2 text-sm text-slate-400 hover:text-slate-100"
+            className="inline-flex min-h-10 items-center gap-2 text-sm text-app-muted-foreground hover:text-slate-100"
             onClick={inbox ? props.onExit : () => open("inbox")}
             data-testid="proposal-workspace-back"
           >
@@ -221,13 +233,13 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
           </button>
           {!inbox && (
             <button
-              className="min-h-10 text-xs text-slate-400 hover:text-slate-100"
+              className="min-h-10 text-xs text-app-muted-foreground hover:text-slate-100"
               onClick={props.onExit}
             >
               Back to working changes
             </button>
           )}
-          {inbox && <GitPullRequestDraft className="h-5 w-5 text-cyan-400" />}
+          {inbox && <GitPullRequestDraft className="h-5 w-5 text-app-primary" />}
         </div>
         <div className="mt-1 flex flex-wrap items-start justify-between gap-2">
           <h1 className="min-w-0 text-lg font-semibold leading-snug sm:text-xl">
@@ -252,7 +264,7 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
           )}
         </div>
         {proposal && (
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-app-muted-foreground">
             <span>
               {effortLabel(proposal.work?.effortRef ?? "") || "Combined work"}
             </span>
@@ -278,7 +290,7 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
                 Revision{" "}
                 <select
                   value={props.revision ?? 0}
-                  className="rounded bg-slate-900 px-2 py-1 text-slate-300"
+                  className="rounded bg-app-surface px-2 py-1 text-slate-300"
                   aria-label="Proposal revision"
                   onChange={(event) =>
                     open(proposal.id, Number(event.target.value) || undefined)
@@ -309,13 +321,13 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
           repoId={props.repoId}
           onOpen={open}
         />
-      ) : query.error ? (
+      ) : !proposal && query.error ? (
         <div className="p-6 text-sm text-red-300" role="alert">
           Proposal unavailable: {query.error.message}. Retained legacy revisions
           may not exist.
         </div>
       ) : !proposal ? (
-        <div className="flex flex-1 items-center justify-center text-slate-400">
+        <div className="flex flex-1 items-center justify-center text-app-muted-foreground">
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           Loading captured review…
         </div>
@@ -330,7 +342,7 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
                 key={item}
                 onClick={() => setPage(item)}
                 aria-current={page === item ? "page" : undefined}
-                className={`min-h-11 border-b-2 py-3 text-sm capitalize ${page === item ? "border-cyan-400 text-cyan-300" : "border-transparent text-slate-400"}`}
+                className={`min-h-11 border-b-2 py-3 text-sm capitalize ${page === item ? "border-app-primary text-cyan-300" : "border-transparent text-app-muted-foreground"}`}
                 data-testid={`proposal-tab-${item}`}
               >
                 {item === "files" ? `Files (${proposal.files.length})` : item}
@@ -358,14 +370,14 @@ export function ProposalWorkspace(props: ProposalWorkspaceProps) {
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(220px,260px)_minmax(260px,1fr)_minmax(280px,360px)] gap-3 p-3">
           <aside
-            className="min-h-0 overflow-hidden rounded-lg border border-slate-800 bg-slate-900/30"
+            className="min-h-0 overflow-hidden rounded-lg border border-slate-800 bg-app-surface/30"
             aria-label="Proposed files"
           >
             {files}
           </aside>
           <main className="min-h-0 min-w-0 overflow-hidden">{change}</main>
           <aside
-            className="min-h-0 overflow-hidden rounded-lg border border-slate-800 bg-slate-900/30"
+            className="min-h-0 overflow-hidden rounded-lg border border-slate-800 bg-app-surface/30"
             aria-label="Proposal inspector"
           >
             {inspector}

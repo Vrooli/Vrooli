@@ -90,7 +90,7 @@ func TestCompositionSearchRuntimeDispatchAndHelpContract(t *testing.T) {
 	if calls := compositionCalls.Load(); calls != 1 {
 		t.Fatalf("composition endpoint calls = %d, want 1", calls)
 	}
-	for _, want := range []string{"Found 1 static CLI composition result(s); runtime dispatch remains unverified.", "PARTIAL", "cli/domains/domains.go", "runtime_help_unverified"} {
+	for _, want := range []string{"found 1 result(s); runtime dispatch remains unverified.", "PARTIAL", "cli/domains/domains.go", "runtime_help_unverified"} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("human report omitted %q:\n%s", want, stdout.String())
 		}

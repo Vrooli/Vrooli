@@ -78,7 +78,7 @@ describe('AISettingsModal', () => {
       render(<AISettingsModal {...defaultProps} currentSettings={customSettings} />);
 
       const hostedButton = screen.getByRole('button', { name: /Hosted vision/i });
-      expect(hostedButton).toHaveClass('border-purple-500');
+      expect(hostedButton).toHaveClass('border-[color:var(--color-accent-purple-500)]');
 
       // Max steps should show 35
       expect(screen.getByText('35 steps')).toBeInTheDocument();
@@ -94,7 +94,7 @@ describe('AISettingsModal', () => {
       await user.click(hostedButton);
 
       // Should now have purple border (selected)
-      expect(hostedButton).toHaveClass('border-purple-500');
+      expect(hostedButton).toHaveClass('border-[color:var(--color-accent-purple-500)]');
     });
   });
 
@@ -160,7 +160,7 @@ describe('AISettingsModal', () => {
       const onClose = vi.fn();
       render(<AISettingsModal {...defaultProps} onClose={onClose} />);
 
-      const closeButton = screen.getByRole('button', { name: /Close/i });
+      const closeButton = screen.getByTestId('overlays.responsive-dialog.close');
       await user.click(closeButton);
 
       expect(onClose).toHaveBeenCalled();
@@ -171,7 +171,7 @@ describe('AISettingsModal', () => {
       const onClose = vi.fn();
       render(<AISettingsModal {...defaultProps} onClose={onClose} />);
 
-      const backdrop = screen.getByRole('dialog');
+      const backdrop = screen.getByTestId('overlays.responsive-dialog.backdrop');
       await user.click(backdrop);
 
       expect(onClose).toHaveBeenCalled();

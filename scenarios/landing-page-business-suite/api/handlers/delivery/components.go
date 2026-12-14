@@ -23,6 +23,15 @@ func Components(bundleKey func() string, catalog *internal.CatalogService, stora
 		}
 		entries := make([]component.SignedEntry, 0, len(rows))
 		id := r.URL.Query().Get("id")
+		osName, arch := r.URL.Query().Get("os"), r.URL.Query().Get("arch")
+		if id == "" && (osName != "" || arch != "") {
+			http.Error(w, "id is required with os and arch", http.StatusBadRequest)
+			return
+		}
+		matches := make([]struct {
+			asset internal.Asset
+			entry component.SignedEntry
+		}, 0, 1)
 		for _, row := range rows {
 			if row.RequiresEntitlement {
 				continue
@@ -36,15 +45,34 @@ func Components(bundleKey func() string, catalog *internal.CatalogService, stora
 				entries = append(entries, entry)
 				continue
 			}
-			if entry.Entry.ID != id {
+			if !matchesComponentSelector(entry, id, osName, arch) {
 				continue
 			}
-			if row.ArtifactID == nil {
+			matches = append(matches, struct {
+				asset internal.Asset
+				entry component.SignedEntry
+			}{asset: row, entry: entry})
+		}
+		if id != "" {
+			if (osName == "") != (arch == "") {
+				http.Error(w, "os and arch must be provided together", http.StatusBadRequest)
+				return
+			}
+			if len(matches) == 0 {
+				http.NotFound(w, r)
+				return
+			}
+			if len(matches) > 1 {
+				http.Error(w, "component selector is ambiguous; provide os and arch", http.StatusBadRequest)
+				return
+			}
+			match := matches[0]
+			if match.asset.ArtifactID == nil {
 				http.Error(w, "component artifact missing", http.StatusNotFound)
 				return
 			}
-			artifact, err := storage.GetArtifact(r.Context(), bundleKey(), *row.ArtifactID)
-			if err != nil || artifact == nil || artifact.SHA256 != entry.Entry.SHA256 || artifact.SizeBytes != entry.Entry.Size {
+			artifact, err := storage.GetArtifact(r.Context(), bundleKey(), *match.asset.ArtifactID)
+			if err != nil || artifact == nil || artifact.SHA256 != match.entry.Entry.SHA256 || artifact.SizeBytes != match.entry.Entry.Size {
 				http.Error(w, "component artifact verification failed", http.StatusServiceUnavailable)
 				return
 			}
@@ -56,11 +84,11 @@ func Components(bundleKey func() string, catalog *internal.CatalogService, stora
 			http.Redirect(w, r, target, http.StatusTemporaryRedirect)
 			return
 		}
-		if id != "" {
-			http.NotFound(w, r)
-			return
-		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(entries)
 	}
+}
+
+func matchesComponentSelector(entry component.SignedEntry, id, osName, arch string) bool {
+	return entry.Entry.ID == id && (osName == "" || entry.Entry.OS == osName) && (arch == "" || entry.Entry.Arch == arch)
 }

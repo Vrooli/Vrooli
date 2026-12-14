@@ -54,6 +54,35 @@ describe("core repo hooks", () => {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.repoStatus("repo-1") });
     });
   });
+
+  it("writes and projects a delayed queue stage only for its captured repository", async () => {
+    const { result, rerender, queryClient } = renderHookWithQueryClient((repoId: string) => ({
+      stage: useStageFiles(repoId),
+      visible: usePendingWorkspaceChanges(repoId),
+      queued: usePendingWorkspaceChanges("original"),
+    }), { initialProps: "original" });
+    const originalStatus = queryKeys.repoStatus("original");
+    const currentStatus = queryKeys.repoStatus("switched");
+    const files = () => ({ files: { staged: [], unstaged: ["shared.ts"], untracked: [], conflicts: [] }, summary: {} });
+    queryClient.setQueryData(originalStatus, files());
+    queryClient.setQueryData(currentStatus, files());
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const savedStage = result.current.stage.mutate;
+    rerender("switched");
+    let finish: (value: { success: boolean }) => void = () => { throw new Error("stage has not started"); };
+    mockStageFiles.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+
+    act(() => savedStage({ paths: ["shared.ts"], repositoryId: "original" }));
+    await waitFor(() => expect(mockStageFiles).toHaveBeenCalledWith(expect.objectContaining({ paths: ["shared.ts"] }), "original"));
+    expect(queryClient.getQueryData(originalStatus)).toMatchObject({ files: { staged: ["shared.ts"] } });
+    expect(queryClient.getQueryData(currentStatus)).toMatchObject({ files: { staged: [], unstaged: ["shared.ts"] } });
+    expect(result.current.visible.count).toBe(0);
+    await waitFor(() => expect(result.current.queued.paths.has("shared.ts")).toBe(true));
+
+    act(() => finish({ success: true }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: originalStatus }));
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: currentStatus });
+  });
 });
 
 it("queues index writes while preserving later optimistic changes when an earlier request fails", async () => {

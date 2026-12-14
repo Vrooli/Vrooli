@@ -50,7 +50,7 @@ def step_act():
         # If the bounded observation expires, stop that same owner execution
         # and require its durable terminal receipt before advancing.
         try:
-            wait_handle = browser_automation_studio.executions.wait_for_execution(
+            wait_handle = browser_automation_studio.executions.wait_for(
                 execution_id=execution_id, timeout_ms=50000
             )
             waited = wait_handle.head(1)

@@ -15,10 +15,10 @@ import { errorMessage } from "../../lib/errorMessage";
 import { runStatusLabelKey, runVerdictLabelKey } from "../../lib/runStatus";
 import { ROUTES } from "../../routes.generated";
 import { Button } from "../../shared/ui/primitives/Button";
-import { Badge } from "../../shared/ui/primitives/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { PanelHeader } from "../../shared/ui/composites/PanelHeader";
 import { LoadingSkeleton } from "../../shared/ui/composites/LoadingSkeleton";
-import { EmptyState } from "../../shared/ui/composites/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { MetadataList, type MetadataItem } from "../../shared/ui/composites/MetadataList";
 
 const DATE_OPTS: Intl.DateTimeFormatOptions = {
@@ -70,8 +70,7 @@ export function RunDetail() {
   const run = runQuery.data?.run;
   if (!run) {
     return (
-      <EmptyState
-        testId={selectors.runs.empty}
+      <EmptyState density="compact"
         title={t(strings.runs.notFound)}
         action={
           <Button
@@ -156,13 +155,13 @@ export function RunDetail() {
         <span className="text-xs text-app-muted-foreground">
           {t(strings.runs.statusLabel)}
         </span>
-        <Badge data-testid={selectors.runs.detailStatus} variant="neutral">
+        <Badge data-testid={selectors.runs.detailStatus}>
           {t(runStatusLabelKey(run.status))}
         </Badge>
         <span className="text-xs text-app-muted-foreground">
           {t(strings.runs.verdictLabel)}
         </span>
-        <Badge data-testid={selectors.runs.detailVerdict} variant="neutral">
+        <Badge data-testid={selectors.runs.detailVerdict}>
           {isTerminal
             ? t(runVerdictLabelKey(run.terminalVerdict))
             : t(strings.runs.verdict.pending)}

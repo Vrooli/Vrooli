@@ -2,6 +2,8 @@
 
 Platform identities, warming programs, account health, and the unified action queue that releases approved content
 
+For PP9's current schedule-source cross-owner assessment and unresolved row links, see the [PP9 schedule ownership map](../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/OWNER-MAP.md). The map is an integration reference; it does not change Channel Manager ownership or authorize a source read.
+
 This scenario provides
 the standard full-stack Vrooli scenario shape:
 

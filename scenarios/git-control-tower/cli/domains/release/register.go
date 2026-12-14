@@ -469,6 +469,8 @@ func handoffReport(_ cliapp.OperationContext, h *v1.ReleaseHandoff) cliapp.Opera
 	}}
 	if h.GetCompareUrl() != "" {
 		report.Status = append(report.Status, "Compare: "+h.GetCompareUrl())
+	} else {
+		report.Status = append(report.Status, "GitHub comparison unavailable. Check the remote, local branch pins, and draft evidence.")
 	}
 	if h.GetCopyUnlocked() {
 		report.Triage = append(report.Triage, cliapp.TriageGroup{Heading: "Body (Markdown)", Items: []string{h.GetBodyMarkdown()}})

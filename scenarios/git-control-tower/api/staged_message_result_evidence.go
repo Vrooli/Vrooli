@@ -116,12 +116,40 @@ func decodeStagedMessageSynthesisResult(execution *ampb.WorkflowExecution, canon
 	if err != nil || input.DraftInputDigest != expected || input.DraftContext.SnapshotDigest != canonical.Snapshot.Digest || input.DraftContext.RepositoryID != canonical.Snapshot.RepositoryId || input.DraftContext.FileCount != len(canonical.Snapshot.Files) {
 		return nil, errors.New("compact workflow subject differs from the canonical draft")
 	}
+	verifiedInventory := make(map[int]bool, len(inventory))
+	for id, supplied := range inventory {
+		if supplied {
+			verifiedInventory[id] = true
+		}
+	}
+	if canonical.FormatVersion == 4 {
+		if input.DraftContext.InventoryComplete {
+			want := stagedMessageInventory(canonical.Snapshot.Files)
+			if len(input.DraftContext.Inventory) != len(want) || len(want) != len(canonical.Snapshot.Files) {
+				return nil, errors.New("complete workflow inventory has the wrong file count")
+			}
+			for index, actual := range input.DraftContext.Inventory {
+				if actual != want[index] {
+					return nil, fmt.Errorf("workflow inventory differs from immutable file %d", index+1)
+				}
+				verifiedInventory[index+1] = true
+			}
+		} else if len(input.DraftContext.Inventory) != 0 {
+			return nil, errors.New("incomplete workflow inventory cannot be supplied as a complete receipt")
+		}
+	} else if input.DraftContext.InventoryComplete || len(input.DraftContext.Inventory) != 0 {
+		return nil, errors.New("legacy workflow cannot reinterpret inventory scope")
+	}
 	eligible := map[int]bool{}
 	if canonical.FormatVersion >= 3 {
-		if len(input.DraftContext.Files) != 0 || input.DraftContext.EvidenceJobID != canonical.JobID {
+		directDeep := canonical.FormatVersion == 4 && canonical.ContinuationOfJobID == "" && canonical.Mode == v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP && canonical.PriorResult == nil
+		// Format 4 binds immutable captured patches directly into the compact
+		// workflow input for both initial deep drafts and continuations. Older
+		// format 3 continuations must continue to prove patch delivery through
+		// durable evidence-page receipts.
+		if (len(input.DraftContext.Files) != 0 && canonical.FormatVersion != 4) || input.DraftContext.EvidenceJobID != canonical.JobID {
 			return nil, errors.New("deep workflow is not bound to its durable evidence job")
 		}
-		directDeep := canonical.FormatVersion == 4 && canonical.ContinuationOfJobID == "" && canonical.Mode == v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP && canonical.PriorResult == nil
 		if directDeep {
 			if input.DraftContext.InvestigationMode != "deep" || input.DraftContext.PreviousTitle != "" || input.DraftContext.PreviousBody != "" || len(input.DraftContext.PreviouslyCoveredIDs) != 0 {
 				return nil, errors.New("direct deep workflow contains unsupported parent draft evidence")
@@ -212,6 +240,31 @@ func decodeStagedMessageSynthesisResult(execution *ampb.WorkflowExecution, canon
 		}
 	} else if err := decodeStrictStagedMessageJSON(resultRaw, &result); err != nil {
 		return nil, err
+	}
+	if canonical.FormatVersion == 4 && strings.TrimSpace(result.Body) == "" {
+		if canonical.PriorResult == nil || strings.TrimSpace(canonical.PriorResult.Title) == "" || strings.TrimSpace(canonical.PriorResult.Body) == "" {
+			return nil, errors.New("deep message body is empty")
+		}
+		// A continuation is allowed to improve a useful prior draft, never erase
+		// it. Preserve that draft with an explicit limited result when the model
+		// returns no message, while claiming only its already verified coverage.
+		result.Title = canonical.PriorResult.Title
+		result.Body = canonical.PriorResult.Body
+		result.Trailers = []any{}
+		result.SourceIDs = []string{}
+		result.Unknowns = []string{"The continuation returned an empty message body; the previous draft was retained and no new themes are claimed."}
+		result.CoveredFileIDs = nil
+		priorPaths := map[string]bool{}
+		for _, path := range canonical.PriorResult.GetCoverage().GetCoveredPaths() {
+			priorPaths[path] = true
+		}
+		for index, file := range canonical.Snapshot.Files {
+			if file != nil && priorPaths[file.Path] {
+				result.CoveredFileIDs = append(result.CoveredFileIDs, index+1)
+			}
+		}
+		result.MessageScope = "limited"
+		result.MessageScopeExplanation = "The continuation produced no usable message, so the previous draft is retained while new themes remain unverified."
 	}
 	coverageLimit := stagedMessageDetailLimit
 	maxBody, maxUnknowns, maxUnknownBytes := 8000, 31, 1000
@@ -305,7 +358,7 @@ func decodeStagedMessageSynthesisResult(execution *ampb.WorkflowExecution, canon
 		unknowns = append(unknowns, fmt.Sprintf("Ignored %d unsupported or duplicate detailed-coverage claims; only files backed by complete supplied patches are counted as covered.", invalidCoverageClaims))
 	}
 	suggestion := &v1.StagedMessageSuggestion{MessageScope: scope, MessageScopeExplanation: result.MessageScopeExplanation, Id: execution.Id, Title: result.Title, Body: result.Body, Coverage: coverage, SourceIds: result.SourceIDs, Unknowns: unknowns}
-	canonical.InventoryEligibility = inventory
+	canonical.InventoryEligibility = verifiedInventory
 	stagedmessages.ConstrainSynthesisScope(canonical, suggestion)
 	return suggestion, nil
 }

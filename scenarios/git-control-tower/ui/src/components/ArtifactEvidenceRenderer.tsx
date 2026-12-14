@@ -76,9 +76,9 @@ export function ArtifactEvidenceRenderer({
   const provenance = artifact.provenance === ArtifactProvenance.LEGACY_DISCOVERY ? "Legacy discovery" : artifact.provenance === ArtifactProvenance.CATALOG ? "Catalog" : "Unspecified";
 
   return (
-    <article className="rounded border border-slate-800 bg-slate-950/50 p-3 space-y-2" data-renderer={renderer}>
+    <article className="rounded border border-slate-800 bg-app-background/50 p-3 space-y-2" data-renderer={renderer}>
       <div className="flex items-start gap-2">
-        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-app-muted-foreground" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs text-slate-200">{artifact.label || artifact.id}</p>
           <p className="truncate text-[10px] text-slate-500">{presentation.label} · {artifact.kind}</p>
@@ -103,7 +103,7 @@ export function ArtifactEvidenceRenderer({
       {!compact && (metadata.length > 0 || comparisonMetadata.length > 0) && (
         <dl className="grid gap-x-3 gap-y-1 text-[10px] sm:grid-cols-2">
           {[...metadata, ...comparisonMetadata.map(([key, value]) => [`comparison.${key}`, value] as const)].map(([key, value]) => (
-            <div key={key} className="flex min-w-0 gap-1"><dt className="shrink-0 text-slate-600">{key}:</dt><dd className="truncate text-slate-400" title={value}>{value}</dd></div>
+            <div key={key} className="flex min-w-0 gap-1"><dt className="shrink-0 text-slate-600">{key}:</dt><dd className="truncate text-app-muted-foreground" title={value}>{value}</dd></div>
           ))}
         </dl>
       )}
@@ -124,13 +124,13 @@ export function ArtifactEvidenceRenderer({
           </button>
         )}
         {canOpen && (
-          <a href={runArtifactUrl(scenario, run.runId, artifact.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+          <a href={runArtifactUrl(scenario, run.runId, artifact.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded border border-app-border px-2 py-1 text-[11px] text-slate-300 hover:bg-app-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
             <File className="h-3 w-3" />Open evidence
           </a>
         )}
         {!canOpen && <span className="inline-flex items-center gap-1 text-[10px] text-amber-400"><ShieldAlert className="h-3 w-3" />Artifact bytes unavailable</span>}
         {artifact.producingPhase && onOpenTests && (
-          <button type="button" onClick={() => onOpenTests(run.runId, artifact.producingPhase)} className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+          <button type="button" onClick={() => onOpenTests(run.runId, artifact.producingPhase)} className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] text-app-muted-foreground hover:bg-app-surface-muted/60 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
             <Route className="h-3 w-3" />Open exact test phase
           </button>
         )}

@@ -60,16 +60,16 @@ export function ReplayPresentationModeSettings({
               'flex flex-col items-start rounded-xl border text-left transition-all focus:outline-none focus:ring-2 focus:ring-flow-accent/60',
               isCompact ? 'px-3 py-2' : 'px-4 py-3',
               isActive
-                ? 'border-flow-accent bg-flow-accent/10 text-white shadow-[0_12px_35px_rgba(59,130,246,0.25)]'
+                ? 'border-flow-accent bg-flow-accent/10 text-[color:var(--color-contrast-light)] shadow-[0_12px_35px_rgba(59,130,246,0.25)]'
                 : isCompact
-                  ? 'border-white/10 bg-slate-900/60 text-slate-300 hover:border-white/20'
-                  : 'border-gray-800 bg-gray-900/60 text-gray-300 hover:border-gray-700',
+                  ? 'border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 text-[color:var(--color-neutral-slate-300)] hover:border-[color:var(--color-contrast-light)]/20'
+                  : 'border-[color:var(--color-neutral-gray-800)] bg-[color:var(--color-neutral-gray-900)]/60 text-[color:var(--color-neutral-gray-300)] hover:border-[color:var(--color-neutral-gray-700)]',
             )}
           >
             <span className={clsx(isCompact ? 'text-[11px] font-semibold' : 'text-sm font-medium')}>
               {option.label}
             </span>
-            <span className={clsx('mt-1', isCompact ? 'text-[10px] text-slate-400' : 'text-xs text-gray-500')}>
+            <span className={clsx('mt-1', isCompact ? 'text-[10px] text-[color:var(--color-neutral-slate-400)]' : 'text-xs text-[color:var(--color-neutral-gray-500)]')}>
               {option.description}
             </span>
           </button>

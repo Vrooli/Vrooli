@@ -17,18 +17,18 @@ const EXPORT_FORMATS: Omit<ExportFormatState, 'status' | 'progress'>[] = [
   {
     label: 'MP4 replay',
     icon: <Film size={14} />,
-    accentClass: 'text-blue-200 bg-blue-500/15 border-blue-500/30',
+    accentClass: 'text-[color:var(--color-primary-blue-200)] bg-[color:var(--color-primary-blue-500)]/15 border-[color:var(--color-primary-blue-500)]/30',
   },
   {
     label: 'GIF highlight',
     icon: <Image size={14} />,
-    accentClass: 'text-amber-200 bg-amber-500/15 border-amber-500/30',
+    accentClass: 'text-[color:var(--color-warning-amber-200)] bg-[color:var(--color-warning-amber-500)]/15 border-[color:var(--color-warning-amber-500)]/30',
   },
 ];
 
 const DESKTOP_BACKGROUNDS = [
-  'bg-gradient-to-br from-slate-950 via-slate-900 to-black',
-  'bg-gradient-to-br from-sky-900/70 via-teal-900/60 to-indigo-900/70',
+  'bg-gradient-to-br from-[color:var(--color-neutral-slate-950)] via-[color:var(--color-neutral-slate-900)] to-[color:var(--color-contrast-dark)]',
+  'bg-gradient-to-br from-[color:var(--color-primary-sky-900)]/70 via-[color:var(--color-info-teal-900)]/60 to-[color:var(--color-accent-indigo-900)]/70',
 ];
 
 export const ExportsPreview: React.FC<{ isActive: boolean }> = ({ isActive }) => {
@@ -127,12 +127,12 @@ export const ExportsPreview: React.FC<{ isActive: boolean }> = ({ isActive }) =>
   const renderStatusBadge = (status: ExportStatus) => {
     const statusStyles: Record<ExportStatus, { bg: string; text: string; label: string }> = {
       queued: { bg: 'bg-flow-surface', text: 'text-flow-text-muted', label: 'Queued' },
-      rendering: { bg: 'bg-amber-500/15', text: 'text-amber-200', label: 'Rendering' },
-      ready: { bg: 'bg-emerald-500/15', text: 'text-emerald-200', label: 'Ready' },
+      rendering: { bg: 'bg-[color:var(--color-warning-amber-500)]/15', text: 'text-[color:var(--color-warning-amber-200)]', label: 'Rendering' },
+      ready: { bg: 'bg-[color:var(--color-success-emerald-500)]/15', text: 'text-[color:var(--color-success-emerald-200)]', label: 'Ready' },
     };
     const styles = statusStyles[status];
     return (
-      <span className={`text-[11px] px-2 py-0.5 rounded-full border border-white/5 ${styles.bg} ${styles.text}`}>
+      <span className={`text-[11px] px-2 py-0.5 rounded-full border border-[color:var(--color-contrast-light)]/5 ${styles.bg} ${styles.text}`}>
         {styles.label}
       </span>
     );
@@ -143,15 +143,15 @@ export const ExportsPreview: React.FC<{ isActive: boolean }> = ({ isActive }) =>
       headerText="exports/replay-studio"
       footerContent={
         <>
-          <Share2 size={14} className="text-amber-300" />
+          <Share2 size={14} className="text-[color:var(--color-warning-amber-300)]" />
           <span className="text-xs text-flow-text-muted">Style, caption, and export in one pass</span>
         </>
       }
     >
       <div className="grid grid-cols-1 lg:grid-cols-[2fr_3fr] gap-3 items-stretch">
-        <div className="space-y-2.5 bg-flow-surface/70 rounded-2xl border border-flow-border/50 p-3 lg:max-w-[420px] w-full min-w-0 shadow-lg shadow-black/20">
+        <div className="space-y-2.5 bg-flow-surface/70 rounded-2xl border border-flow-border/50 p-3 lg:max-w-[420px] w-full min-w-0 shadow-lg shadow-[color:var(--color-contrast-dark)]/20">
           <div className="flex items-center gap-2 text-xs font-medium text-flow-text-secondary">
-            <Palette size={14} className="text-amber-300" />
+            <Palette size={14} className="text-[color:var(--color-warning-amber-300)]" />
             <span>Marketing-ready styling</span>
           </div>
           {[
@@ -163,14 +163,9 @@ export const ExportsPreview: React.FC<{ isActive: boolean }> = ({ isActive }) =>
             return (
               <div
                 key={item.title}
-                className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg border transition-all shadow-sm ${
-                  isActiveStep
-                    ? 'border-amber-400/60 bg-amber-500/15 text-surface shadow-amber-500/10'
-                    : 'border-flow-border/60 bg-flow-surface/60 text-flow-text-secondary'
-                }`}
-                style={{ animation: 'fade-in-up 0.4s ease-out both', animationDelay: `${index * 180}ms` }}
+                className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg border transition-all shadow-sm ${isActiveStep ? 'border-[color:var(--color-warning-amber-400)]/60 bg-[color:var(--color-warning-amber-500)]/15 text-surface shadow-[color:var(--color-warning-amber-500)]/10' : 'border-flow-border/60 bg-flow-surface/60 text-flow-text-secondary'} animate-[fade-in-up_0.4s_ease-out_both]`}
               >
-                <div className="w-8 h-8 rounded-md bg-black/30 border border-flow-border/50 flex items-center justify-center text-amber-200">
+                <div className="w-8 h-8 rounded-md bg-[color:var(--color-contrast-dark)]/30 border border-flow-border/50 flex items-center justify-center text-[color:var(--color-warning-amber-200)]">
                   {item.icon}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -184,7 +179,7 @@ export const ExportsPreview: React.FC<{ isActive: boolean }> = ({ isActive }) =>
         </div>
 
         <div className="relative space-y-3">
-          <div className="relative rounded-2xl border border-flow-border/50 bg-flow-surface/80 overflow-hidden shadow-xl shadow-black/30 min-w-0">
+          <div className="relative rounded-2xl border border-flow-border/50 bg-flow-surface/80 overflow-hidden shadow-xl shadow-[color:var(--color-contrast-dark)]/30 min-w-0">
             <div className="absolute inset-0 pointer-events-none">
               {DESKTOP_BACKGROUNDS.map((bg, index) => {
                 const isActive = index === activeFrameIndex;
@@ -198,35 +193,35 @@ export const ExportsPreview: React.FC<{ isActive: boolean }> = ({ isActive }) =>
                 );
               })}
             </div>
-            <div className="relative m-3 rounded-xl overflow-hidden border border-white/10 bg-black/40 shadow-lg shadow-black/30">
-              <div className="flex items-center px-3 py-2 text-[11px] text-flow-text-muted bg-black/60 justify-between">
+            <div className="relative m-3 rounded-xl overflow-hidden border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-contrast-dark)]/40 shadow-lg shadow-[color:var(--color-contrast-dark)]/30">
+              <div className="flex items-center px-3 py-2 text-[11px] text-flow-text-muted bg-[color:var(--color-contrast-dark)]/60 justify-between">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-green-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[color:var(--color-danger-red-500)]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[color:var(--color-warning-amber-400)]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[color:var(--color-success-green-400)]" />
                 </div>
               </div>
-              <div className="relative h-36 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 flex items-center justify-center px-4 overflow-hidden">
+              <div className="relative h-36 bg-gradient-to-br from-[color:var(--color-neutral-slate-950)] via-[color:var(--color-neutral-slate-900)] to-[color:var(--color-neutral-slate-800)] flex items-center justify-center px-4 overflow-hidden">
                 {brandingVisible && (
-                  <div className="absolute bottom-2 right-2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/35 border border-white/15 backdrop-blur-sm text-[10px] font-semibold text-white/80 shadow-lg shadow-black/30">
-                    <div className="h-5 w-5 rounded-full bg-gradient-to-br from-amber-300/50 via-white/30 to-purple-400/50 border border-white/30" />
+                  <div className="absolute bottom-2 right-2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[color:var(--color-contrast-dark)]/35 border border-[color:var(--color-contrast-light)]/15 backdrop-blur-sm text-[10px] font-semibold text-[color:var(--color-contrast-light)]/80 shadow-lg shadow-[color:var(--color-contrast-dark)]/30">
+                    <div className="h-5 w-5 rounded-full bg-gradient-to-br from-[color:var(--color-warning-amber-300)]/50 via-[color:var(--color-contrast-light)]/30 to-[color:var(--color-accent-purple-400)]/50 border border-[color:var(--color-contrast-light)]/30" />
                     <span className="tracking-tight">Orbit Studio</span>
                   </div>
                 )}
-                <div className="rounded-xl bg-black/60 border border-white/10 px-3 py-2 text-left w-full max-w-xs shadow-lg shadow-black/40 space-y-2">
+                <div className="rounded-xl bg-[color:var(--color-contrast-dark)]/60 border border-[color:var(--color-contrast-light)]/10 px-3 py-2 text-left w-full max-w-xs shadow-lg shadow-[color:var(--color-contrast-dark)]/40 space-y-2">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 text-[11px] text-flow-text-muted">
                       <span className="w-12 text-flow-text-secondary">Email</span>
-                      <div className="flex-1 h-6 rounded bg-slate-800/60 border border-white/10 px-2 flex items-center overflow-hidden">
-                        <span className={`text-[11px] font-medium text-amber-50/90 tracking-tight transition-opacity duration-200 ${emailValue ? 'opacity-100' : 'opacity-50'}`}>
+                      <div className="flex-1 h-6 rounded bg-[color:var(--color-neutral-slate-800)]/60 border border-[color:var(--color-contrast-light)]/10 px-2 flex items-center overflow-hidden">
+                        <span className={`text-[11px] font-medium text-[color:var(--color-warning-amber-50)]/90 tracking-tight transition-opacity duration-200 ${emailValue ? 'opacity-100' : 'opacity-50'}`}>
                           {emailValue || 'typing...'}
                         </span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 text-[11px] text-flow-text-muted">
                       <span className="w-12 text-flow-text-secondary">Company</span>
-                      <div className="flex-1 h-6 rounded bg-slate-800/60 border border-white/10 px-2 flex items-center overflow-hidden">
-                        <span className={`text-[11px] font-medium text-amber-50/90 tracking-tight transition-opacity duration-200 ${companyValue ? 'opacity-100' : 'opacity-50'}`}>
+                      <div className="flex-1 h-6 rounded bg-[color:var(--color-neutral-slate-800)]/60 border border-[color:var(--color-contrast-light)]/10 px-2 flex items-center overflow-hidden">
+                        <span className={`text-[11px] font-medium text-[color:var(--color-warning-amber-50)]/90 tracking-tight transition-opacity duration-200 ${companyValue ? 'opacity-100' : 'opacity-50'}`}>
                           {companyValue || 'waiting...'}
                         </span>
                       </div>
@@ -242,17 +237,16 @@ export const ExportsPreview: React.FC<{ isActive: boolean }> = ({ isActive }) =>
         </div>
       </div>
 
-      <div className="mt-3 rounded-2xl border border-flow-border/50 bg-flow-surface/80 p-3 shadow-lg shadow-black/20">
+      <div className="mt-3 rounded-2xl border border-flow-border/50 bg-flow-surface/80 p-3 shadow-lg shadow-[color:var(--color-contrast-dark)]/20">
         <div className="text-xs text-flow-text-muted flex items-center gap-2 mb-2">
-          <Sparkles size={12} className="text-amber-300" />
+          <Sparkles size={12} className="text-[color:var(--color-warning-amber-300)]" />
           <span>Render to share-ready formats</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {formatStates.map((format, index) => (
+          {formatStates.map((format) => (
             <div
               key={format.label}
-              className="flex items-center gap-3 rounded-lg border border-flow-border/60 bg-flow-surface/70 px-3 py-2"
-              style={{ animation: 'fade-in-up 0.35s ease-out both', animationDelay: `${index * 180}ms` }}
+              className="flex items-center gap-3 rounded-lg border border-flow-border/60 bg-flow-surface/70 px-3 py-2 animate-[fade-in-up_0.35s_ease-out_both]"
             >
               <div className={`flex items-center justify-center w-9 h-9 rounded-lg border ${format.accentClass}`}>
                 {format.icon}
@@ -263,13 +257,15 @@ export const ExportsPreview: React.FC<{ isActive: boolean }> = ({ isActive }) =>
                   {renderStatusBadge(format.status)}
                 </div>
                 <div className="mt-1 h-1 bg-flow-surface rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ease-out ${
+                  <progress
+                    className={`w-full ${
                       format.status === 'ready'
-                        ? 'bg-emerald-400'
-                        : 'bg-amber-400'
+                        ? 'accent-[color:var(--color-success-emerald-400)]'
+                        : 'accent-[color:var(--color-warning-amber-400)]'
                     }`}
-                    style={{ width: `${format.progress}%` }}
+                    value={format.progress}
+                    max={100}
+                    aria-label={`${format.label} progress`}
                   />
                 </div>
               </div>
@@ -277,7 +273,7 @@ export const ExportsPreview: React.FC<{ isActive: boolean }> = ({ isActive }) =>
           ))}
         </div>
         <div className="text-xs text-flow-text-secondary flex items-center gap-2 mt-2">
-          <CheckCircle2 size={12} className="text-emerald-300" />
+          <CheckCircle2 size={12} className="text-[color:var(--color-success-emerald-300)]" />
           <span>Logs, screenshots, and timeline stay embedded.</span>
         </div>
       </div>

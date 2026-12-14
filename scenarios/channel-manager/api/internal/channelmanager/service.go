@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/schedule"
+
 	"channel-manager/internal/channelmanager/flow/generated"
 )
 
@@ -328,28 +330,46 @@ type AutomationAssignment struct {
 // queue and is updated only by the executor that completes that queued action.
 // Content Desk receives this projection; it never receives identity state.
 type ReleaseReceipt struct {
-	ID                   string    `json:"id"`
-	DraftID              string    `json:"draft_id"`
-	ActionID             string    `json:"action_id"`
-	IdentityID           string    `json:"identity_id"`
-	Lane                 string    `json:"lane"`
-	IdempotencyKey       string    `json:"idempotency_key"`
-	Status               string    `json:"status"`
-	PlatformPostID       string    `json:"platform_post_id"`
-	PublishedURL         string    `json:"published_url"`
-	FirstCommentStatus   string    `json:"first_comment_status"`
-	FirstCommentEvidence string    `json:"first_comment_evidence"`
-	AssetIDs             []string  `json:"asset_ids"`
-	DisclosureVisible    bool      `json:"disclosure_visible"`
-	DeliveryStatus       string    `json:"delivery_status"`
-	DeliveryError        string    `json:"delivery_error"`
-	CreatedAt            time.Time `json:"created_at"`
-	CompletedAt          time.Time `json:"completed_at"`
+	ID                   string                 `json:"id"`
+	DraftID              string                 `json:"draft_id"`
+	DraftRevisionID      string                 `json:"draft_revision_id"`
+	ActionID             string                 `json:"action_id"`
+	IdentityID           string                 `json:"identity_id"`
+	Lane                 string                 `json:"lane"`
+	IdempotencyKey       string                 `json:"idempotency_key"`
+	Status               string                 `json:"status"`
+	OutcomeSource        string                 `json:"outcome_source"`
+	ProviderState        string                 `json:"provider_state"`
+	ProviderScheduleID   string                 `json:"provider_schedule_id"`
+	ProviderScheduledFor time.Time              `json:"provider_scheduled_for"`
+	ProviderObservedAt   time.Time              `json:"provider_observed_at"`
+	ProviderStateHistory []ProviderReleaseState `json:"provider_state_history"`
+	PlatformPostID       string                 `json:"platform_post_id"`
+	PublishedURL         string                 `json:"published_url"`
+	FirstCommentStatus   string                 `json:"first_comment_status"`
+	FirstCommentEvidence string                 `json:"first_comment_evidence"`
+	AssetIDs             []string               `json:"asset_ids"`
+	DisclosureVisible    bool                   `json:"disclosure_visible"`
+	DeliveryStatus       string                 `json:"delivery_status"`
+	DeliveryError        string                 `json:"delivery_error"`
+	CreatedAt            time.Time              `json:"created_at"`
+	CompletedAt          time.Time              `json:"completed_at"`
 }
 
 type ReleaseOptions struct {
 	AssetIDs          []string
 	DisclosureVisible bool
+	DraftRevisionID   string
+}
+
+// ProviderReleaseState is an append-only source-owned observation of a
+// provider's release lifecycle. The queue's Action status remains Channel
+// Manager dispatch state and is never rewritten by this record.
+type ProviderReleaseState struct {
+	State        string    `json:"state"`
+	Reference    string    `json:"reference,omitempty"`
+	ScheduledFor time.Time `json:"scheduled_for"`
+	ObservedAt   time.Time `json:"observed_at"`
 }
 
 // MetricSample is an append-only observation attributed to one release. The
@@ -398,6 +418,7 @@ type GateResult struct {
 }
 
 type Service struct {
+	clock             schedule.Clock
 	Platforms         map[string]Platform
 	Programs          map[string]Program
 	Identities        map[string]*Identity
@@ -489,7 +510,14 @@ func (s *Service) Restore(state State) {
 }
 
 func New(platforms []Platform, programs []Program) (*Service, error) {
-	s := &Service{Platforms: map[string]Platform{}, Programs: map[string]Program{}, Identities: map[string]*Identity{}, Actions: map[string]*Action{}, Observations: map[string][]Observation{}, Flags: map[string][]Flag{}, RunningPrograms: map[string]string{}, ProgramStartedAt: map[string]time.Time{}, GateResults: map[string]map[string]GateResult{}, Releases: map[string]*ReleaseReceipt{}, Automation: map[string]AutomationAssignment{}, BASProfiles: map[string]BASProfileDeclaration{}, MetricSamples: map[string]*MetricSample{}, ProgramOutcomes: []ProgramOutcome{}, EnvironmentChecks: map[string]EnvironmentLiveness{}, AssetPublications: map[string]string{}, ActivityEvents: []ActivityEvent{}}
+	return NewWithClock(platforms, programs, schedule.System())
+}
+
+func NewWithClock(platforms []Platform, programs []Program, clock schedule.Clock) (*Service, error) {
+	if clock == nil {
+		clock = schedule.System()
+	}
+	s := &Service{clock: clock, Platforms: map[string]Platform{}, Programs: map[string]Program{}, Identities: map[string]*Identity{}, Actions: map[string]*Action{}, Observations: map[string][]Observation{}, Flags: map[string][]Flag{}, RunningPrograms: map[string]string{}, ProgramStartedAt: map[string]time.Time{}, GateResults: map[string]map[string]GateResult{}, Releases: map[string]*ReleaseReceipt{}, Automation: map[string]AutomationAssignment{}, BASProfiles: map[string]BASProfileDeclaration{}, MetricSamples: map[string]*MetricSample{}, ProgramOutcomes: []ProgramOutcome{}, EnvironmentChecks: map[string]EnvironmentLiveness{}, AssetPublications: map[string]string{}, ActivityEvents: []ActivityEvent{}}
 	for _, p := range platforms {
 		if err := p.Valid(); err != nil {
 			return nil, err
@@ -536,7 +564,7 @@ func (s *Service) CreateIdentity(i Identity) error {
 		i.AutomationMode = "manual"
 	}
 	s.Identities[i.ID] = &i
-	s.appendActivity(ActivityEvent{EventType: "identity.created", OccurredAt: time.Now().UTC(), IdentityID: i.ID, ActorType: "operator", Details: map[string]string{"platform_id": i.PlatformID, "lifecycle": i.Lifecycle}})
+	s.appendActivity(ActivityEvent{EventType: "identity.created", OccurredAt: s.clock.Now().UTC(), IdentityID: i.ID, ActorType: "operator", Details: map[string]string{"platform_id": i.PlatformID, "lifecycle": i.Lifecycle}})
 	return nil
 }
 
@@ -567,7 +595,7 @@ func (s *Service) UpdateIdentity(id string, update Identity) error {
 		return err
 	}
 	*current = update
-	s.appendActivity(ActivityEvent{EventType: "identity.updated", OccurredAt: time.Now().UTC(), IdentityID: id, ActorType: "operator", Details: map[string]string{"lifecycle": update.Lifecycle, "automation_mode": update.AutomationMode}})
+	s.appendActivity(ActivityEvent{EventType: "identity.updated", OccurredAt: s.clock.Now().UTC(), IdentityID: id, ActorType: "operator", Details: map[string]string{"lifecycle": update.Lifecycle, "automation_mode": update.AutomationMode}})
 	return nil
 }
 
@@ -577,7 +605,7 @@ func (s *Service) RetireIdentity(id string) error {
 		return errors.New("identity not found")
 	}
 	identity.Status, identity.Lifecycle = "retired", "retired"
-	s.appendActivity(ActivityEvent{EventType: "identity.retired", OccurredAt: time.Now().UTC(), IdentityID: id, ActorType: "operator"})
+	s.appendActivity(ActivityEvent{EventType: "identity.retired", OccurredAt: s.clock.Now().UTC(), IdentityID: id, ActorType: "operator"})
 	return nil
 }
 
@@ -604,7 +632,7 @@ func (s *Service) StartProgram(identityID, programID string) error {
 	}
 	i.Status = "warming"
 	s.RunningPrograms[identityID] = programID
-	s.ProgramStartedAt[identityID] = time.Now().UTC()
+	s.ProgramStartedAt[identityID] = s.clock.Now().UTC()
 	s.appendActivity(ActivityEvent{EventType: "program.started", OccurredAt: s.ProgramStartedAt[identityID], IdentityID: identityID, ActorType: "operator", CorrelationID: programID})
 	return nil
 }
@@ -690,7 +718,7 @@ func (s *Service) Graduate(identityID string, criteria map[string]bool, lanes []
 	}
 	i.Status = "active"
 	i.LaneGrants = append([]string(nil), lanes...)
-	s.appendProgramOutcome(identityID, "graduated", time.Now().UTC())
+	s.appendProgramOutcome(identityID, "graduated", s.clock.Now().UTC())
 	return nil
 }
 
@@ -897,7 +925,7 @@ func (s *Service) AssignAutomation(identityID, profileKey, profileRef, workflowR
 		}
 	}
 	s.Automation[identityID] = AutomationAssignment{ProfileKey: profileKey, ProfileRef: profileRef, WorkflowRef: workflowRef, EnabledKinds: append([]string(nil), enabledKinds...), OperatorNote: note}
-	s.appendActivity(ActivityEvent{EventType: "automation.assigned", OccurredAt: time.Now().UTC(), IdentityID: identityID, ActorType: "operator", Details: map[string]string{"profile_key": profileKey, "workflow_ref": workflowRef, "enabled_kinds": strings.Join(enabledKinds, ",")}})
+	s.appendActivity(ActivityEvent{EventType: "automation.assigned", OccurredAt: s.clock.Now().UTC(), IdentityID: identityID, ActorType: "operator", Details: map[string]string{"profile_key": profileKey, "workflow_ref": workflowRef, "enabled_kinds": strings.Join(enabledKinds, ",")}})
 	return nil
 }
 
@@ -923,12 +951,12 @@ func (s *Service) DispatchBrowser(ctx context.Context, actionID string, dispatch
 	if err != nil {
 		a.ExecutionError = err.Error()
 		a.FailureClass = "manual_fallback"
-		s.appendActivity(ActivityEvent{EventType: "browser.dispatch_failed", OccurredAt: time.Now().UTC(), IdentityID: a.IdentityID, ActionID: a.ID, ActorType: "system", ExecutorType: "browser", CorrelationID: a.IdempotencyKey, Details: map[string]string{"failure_class": a.FailureClass}})
+		s.appendActivity(ActivityEvent{EventType: "browser.dispatch_failed", OccurredAt: s.clock.Now().UTC(), IdentityID: a.IdentityID, ActionID: a.ID, ActorType: "system", ExecutorType: "browser", CorrelationID: a.IdempotencyKey, Details: map[string]string{"failure_class": a.FailureClass}})
 		return "", err
 	}
 	a.ExecutionID = executionID
 	a.ExecutionError = ""
-	s.appendActivity(ActivityEvent{EventType: "browser.dispatched", OccurredAt: time.Now().UTC(), IdentityID: a.IdentityID, ActionID: a.ID, ExecutionID: executionID, ActorType: "operator", ExecutorType: "browser", CorrelationID: a.IdempotencyKey, ArtifactRefs: artifacts})
+	s.appendActivity(ActivityEvent{EventType: "browser.dispatched", OccurredAt: s.clock.Now().UTC(), IdentityID: a.IdentityID, ActionID: a.ID, ExecutionID: executionID, ActorType: "operator", ExecutorType: "browser", CorrelationID: a.IdempotencyKey, ArtifactRefs: artifacts})
 	return executionID, nil
 }
 
@@ -975,6 +1003,10 @@ func (s *Service) RecordExecutionFailure(actionID, code string, at time.Time) er
 // It is deliberately separate from Complete because a warming action has no
 // post receipt and a release must never be inferred from arbitrary evidence.
 func (s *Service) CompleteRelease(actionID, platformPostID, publishedURL, firstCommentStatus, firstCommentEvidence string, at time.Time) (*ReleaseReceipt, error) {
+	return s.completeRelease(actionID, platformPostID, publishedURL, firstCommentStatus, firstCommentEvidence, at, "manual_owner_report", "operator")
+}
+
+func (s *Service) completeRelease(actionID, platformPostID, publishedURL, firstCommentStatus, firstCommentEvidence string, at time.Time, source, actorType string) (*ReleaseReceipt, error) {
 	a := s.Actions[actionID]
 	if a == nil || a.Kind != "publish" {
 		return nil, errors.New("publish action not found")
@@ -1003,6 +1035,7 @@ func (s *Service) CompleteRelease(actionID, platformPostID, publishedURL, firstC
 	receipt.FirstCommentStatus = firstCommentStatus
 	receipt.FirstCommentEvidence = firstCommentEvidence
 	receipt.CompletedAt = at
+	receipt.OutcomeSource = source
 	if firstCommentStatus == "failed" {
 		receipt.Status = "partial"
 	} else {
@@ -1013,7 +1046,78 @@ func (s *Service) CompleteRelease(actionID, platformPostID, publishedURL, firstC
 	for _, assetID := range receipt.AssetIDs {
 		s.AssetPublications[assetID] = receipt.IdentityID
 	}
-	s.appendActivity(ActivityEvent{EventType: "release.completed", OccurredAt: at, IdentityID: a.IdentityID, ActionID: a.ID, ReleaseID: receipt.ID, ExecutionID: a.ExecutionID, ActorType: "operator", ExecutorType: a.Executor, CorrelationID: receipt.IdempotencyKey, ArtifactRefs: []string{publishedURL}, Details: map[string]string{"status": receipt.Status, "first_comment_status": firstCommentStatus}})
+	s.appendActivity(ActivityEvent{EventType: "release.completed", OccurredAt: at, IdentityID: a.IdentityID, ActionID: a.ID, ReleaseID: receipt.ID, ExecutionID: a.ExecutionID, ActorType: actorType, ExecutorType: a.Executor, CorrelationID: receipt.IdempotencyKey, ArtifactRefs: []string{publishedURL}, Details: map[string]string{"status": receipt.Status, "first_comment_status": firstCommentStatus, "outcome_source": source}})
+	return receipt, nil
+}
+
+// RecordProviderReleaseState records a provider-held/scheduled state reported
+// by an injected provider adapter or owner reconciliation. It makes no network
+// call and does not change the local action queue. A provider schedule requires
+// an exact approved draft revision so projections cannot imply a revision that
+// was never admitted.
+func (s *Service) RecordProviderReleaseState(releaseID, state, reference string, scheduledFor, at time.Time) (*ReleaseReceipt, error) {
+	if state != "provider_held" && state != "provider_scheduled" {
+		return nil, errors.New("provider release state must be provider_held or provider_scheduled")
+	}
+	if reference == "" || at.IsZero() {
+		return nil, errors.New("provider state requires reference and observation time")
+	}
+	if state == "provider_scheduled" && scheduledFor.IsZero() {
+		return nil, errors.New("provider_scheduled state requires provider-reported scheduled time")
+	}
+	if state == "provider_held" && !scheduledFor.IsZero() {
+		return nil, errors.New("provider_held state cannot carry a scheduled time")
+	}
+	var receipt *ReleaseReceipt
+	for _, candidate := range s.Releases {
+		if candidate.ID == releaseID {
+			receipt = candidate
+			break
+		}
+	}
+	if receipt == nil {
+		return nil, errors.New("release receipt not found")
+	}
+	if receipt.DraftRevisionID == "" {
+		return nil, errors.New("release has no approved draft revision binding")
+	}
+	if receipt.Complete() {
+		return nil, errors.New("completed release cannot accept a provider-held or provider-scheduled state")
+	}
+	if len(receipt.ProviderStateHistory) > 0 {
+		last := receipt.ProviderStateHistory[len(receipt.ProviderStateHistory)-1]
+		if at.Before(last.ObservedAt) {
+			return nil, errors.New("provider state observation predates the latest recorded observation")
+		}
+		if receipt.ProviderState == state && receipt.ProviderScheduleID == reference && receipt.ProviderScheduledFor.Equal(scheduledFor) && at.Equal(receipt.ProviderObservedAt) {
+			return receipt, nil
+		}
+	}
+	if receipt.ProviderState == "provider_scheduled" && state == "provider_held" {
+		return nil, errors.New("provider release state cannot move from scheduled back to held")
+	}
+	receipt.ProviderState = state
+	receipt.ProviderScheduleID = reference
+	receipt.ProviderScheduledFor = scheduledFor.UTC()
+	receipt.ProviderObservedAt = at.UTC()
+	receipt.ProviderStateHistory = append(receipt.ProviderStateHistory, ProviderReleaseState{State: state, Reference: reference, ScheduledFor: scheduledFor.UTC(), ObservedAt: at.UTC()})
+	s.appendActivity(ActivityEvent{EventType: "release.provider_state_observed", OccurredAt: at.UTC(), IdentityID: receipt.IdentityID, ReleaseID: receipt.ID, ActorType: "system", CorrelationID: receipt.IdempotencyKey, Details: map[string]string{"provider_state": state}})
+	return receipt, nil
+}
+
+// RecordVerifiedReleaseOutcome is the adapter/reconciliation seam for a
+// provider-originated receipt. The caller must provide the actual receipt
+// facts; this method does not contact a provider or infer success.
+func (s *Service) RecordVerifiedReleaseOutcome(actionID, platformPostID, publishedURL, firstCommentStatus, firstCommentEvidence string, at time.Time) (*ReleaseReceipt, error) {
+	receipt, err := s.completeRelease(actionID, platformPostID, publishedURL, firstCommentStatus, firstCommentEvidence, at, "verified_provider_receipt", "system")
+	if err != nil {
+		return nil, err
+	}
+	if receipt.OutcomeSource == "verified_provider_receipt" {
+		return receipt, nil
+	}
+	receipt.OutcomeSource = "verified_provider_receipt"
+	s.appendActivity(ActivityEvent{EventType: "release.provider_receipt_reconciled", OccurredAt: at.UTC(), IdentityID: receipt.IdentityID, ActionID: actionID, ReleaseID: receipt.ID, ActorType: "system", CorrelationID: receipt.IdempotencyKey})
 	return receipt, nil
 }
 
@@ -1125,7 +1229,7 @@ func (s *Service) AcknowledgeMetric(sampleID string) error {
 		return errors.New("metric sample not found")
 	}
 	sample.DeliveryStatus = "acknowledged"
-	s.appendActivity(ActivityEvent{EventType: "metric.acknowledged", OccurredAt: time.Now().UTC(), IdentityID: "", ReleaseID: sample.ReleaseID, ActorType: "system", CorrelationID: sampleID})
+	s.appendActivity(ActivityEvent{EventType: "metric.acknowledged", OccurredAt: s.clock.Now().UTC(), IdentityID: "", ReleaseID: sample.ReleaseID, ActorType: "system", CorrelationID: sampleID})
 	return nil
 }
 
@@ -1144,11 +1248,11 @@ func (s *Service) MarkReleaseDelivery(releaseID string, delivered bool, delivery
 	}
 	if delivered {
 		receipt.DeliveryStatus, receipt.DeliveryError = "delivered", ""
-		s.appendActivity(ActivityEvent{EventType: "release.delivery_acknowledged", OccurredAt: time.Now().UTC(), IdentityID: receipt.IdentityID, ReleaseID: receipt.ID, ActorType: "system", CorrelationID: receipt.IdempotencyKey})
+		s.appendActivity(ActivityEvent{EventType: "release.delivery_acknowledged", OccurredAt: s.clock.Now().UTC(), IdentityID: receipt.IdentityID, ReleaseID: receipt.ID, ActorType: "system", CorrelationID: receipt.IdempotencyKey})
 		return nil
 	}
 	receipt.DeliveryStatus, receipt.DeliveryError = "pending", deliveryErr
-	s.appendActivity(ActivityEvent{EventType: "release.delivery_pending", OccurredAt: time.Now().UTC(), IdentityID: receipt.IdentityID, ReleaseID: receipt.ID, ActorType: "system", CorrelationID: receipt.IdempotencyKey})
+	s.appendActivity(ActivityEvent{EventType: "release.delivery_pending", OccurredAt: s.clock.Now().UTC(), IdentityID: receipt.IdentityID, ReleaseID: receipt.ID, ActorType: "system", CorrelationID: receipt.IdempotencyKey})
 	return nil
 }
 
@@ -1175,6 +1279,10 @@ func (s *Service) ReleaseWithOptions(identityID, lane, draftID, key string, opti
 		return nil, errors.New("release requires draft id and idempotency key")
 	}
 	if prior := s.Releases[key]; prior != nil {
+		if prior.IdentityID != identityID || prior.Lane != lane || prior.DraftID != draftID || prior.DraftRevisionID != options.DraftRevisionID ||
+			prior.DisclosureVisible != options.DisclosureVisible || !slices.Equal(prior.AssetIDs, options.AssetIDs) {
+			return nil, errors.New("release idempotency key is already bound to different release details")
+		}
 		return prior, nil
 	}
 	if s.Eligibility(identityID, lane) != "eligible" {
@@ -1197,7 +1305,7 @@ func (s *Service) ReleaseWithOptions(identityID, lane, draftID, key string, opti
 	if err != nil {
 		return nil, err
 	}
-	receipt := &ReleaseReceipt{ID: "rel-" + a.ID, DraftID: draftID, ActionID: a.ID, IdentityID: identityID, Lane: lane, IdempotencyKey: key, Status: "queued", FirstCommentStatus: "not_requested", AssetIDs: append([]string(nil), options.AssetIDs...), DisclosureVisible: options.DisclosureVisible, CreatedAt: at}
+	receipt := &ReleaseReceipt{ID: "rel-" + a.ID, DraftID: draftID, DraftRevisionID: options.DraftRevisionID, ActionID: a.ID, IdentityID: identityID, Lane: lane, IdempotencyKey: key, Status: "queued", ProviderStateHistory: []ProviderReleaseState{}, FirstCommentStatus: "not_requested", AssetIDs: append([]string(nil), options.AssetIDs...), DisclosureVisible: options.DisclosureVisible, CreatedAt: at}
 	s.Releases[key] = receipt
 	s.appendActivity(ActivityEvent{EventType: "release.queued", OccurredAt: at, IdentityID: identityID, ActionID: a.ID, ReleaseID: receipt.ID, ActorType: "system", CorrelationID: key, Details: map[string]string{"draft_id": draftID, "lane": lane}})
 	return receipt, nil
@@ -1214,8 +1322,9 @@ func (s *Service) Quarantine(identityID string) error {
 			_ = s.transitionAction(a, ActionCancel)
 		}
 	}
-	s.appendProgramOutcome(identityID, "quarantined", time.Now().UTC())
-	s.appendActivity(ActivityEvent{EventType: "identity.quarantined", OccurredAt: time.Now().UTC(), IdentityID: identityID, ActorType: "system"})
+	now := s.clock.Now().UTC()
+	s.appendProgramOutcome(identityID, "quarantined", now)
+	s.appendActivity(ActivityEvent{EventType: "identity.quarantined", OccurredAt: now, IdentityID: identityID, ActorType: "system"})
 	return nil
 }
 

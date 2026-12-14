@@ -101,6 +101,13 @@ func viteProfileModePresent(ui string) bool {
 	if content == "" {
 		return false
 	}
+	// The shared Vrooli config supplies the profile-only React aliases and
+	// keepNames by default. Recognize that canonical contract instead of
+	// requiring every scenario to duplicate its implementation inline.
+	if strings.Contains(content, "scenarioViteConfig(") {
+		return !strings.Contains(content, "profileAliases: false") &&
+			!strings.Contains(content, "profileKeepNames: false")
+	}
 	hasAlias := strings.Contains(content, "react-dom/profiling")
 	hasKeepNames := strings.Contains(content, "keepNames")
 	// The alias + keepNames must be conditional on a profile mode/env so the

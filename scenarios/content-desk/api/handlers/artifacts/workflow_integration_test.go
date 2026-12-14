@@ -3,9 +3,12 @@ package artifacts
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
 
 	"content-desk/handlers/intents"
@@ -28,6 +31,7 @@ import (
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/databasetest"
+	"github.com/vrooli/api-core/storage"
 	artifactsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/artifacts"
 	artifactsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/artifacts/artifacts_v1connect"
 	intentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/intents"
@@ -38,19 +42,40 @@ import (
 	reviewconnect "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/review/review_v1connect"
 )
 
-type localQueue struct{ calls int }
+type localQueue struct {
+	calls     int
+	submitted []channelmanager.Submission
+	err       error
+}
 
 func (*localQueue) CheckEligibility(context.Context, string, string) (string, error) {
 	return "eligible", nil
 }
-func (q *localQueue) SubmitRelease(context.Context, channelmanager.Submission) (channelmanager.Receipt, error) {
+func (q *localQueue) SubmitRelease(_ context.Context, submission channelmanager.Submission) (channelmanager.Receipt, error) {
 	q.calls++
+	q.submitted = append(q.submitted, submission)
+	if q.err != nil {
+		return channelmanager.Receipt{}, q.err
+	}
 	return channelmanager.Receipt{ID: "test-release", ActionID: "test-action", Status: "queued"}, nil
+}
+
+func openWorkflowDatabase(t *testing.T, path string) *database.RoutedDB {
+	t.Helper()
+	dsn, err := storage.SQLiteDSNAt(path, storage.SQLiteTuning{TxLock: "immediate"})
+	require.NoError(t, err)
+	primary, err := sql.Open("sqlite", dsn)
+	require.NoError(t, err)
+	primary.SetMaxOpenConns(1)
+	db := database.NewFromPrimary(primary)
+	t.Cleanup(func() { _ = db.Close() })
+	return db
 }
 
 func TestCampaignFreeDraftReviewApprovalPlanAndQueueWorkflowPersists(t *testing.T) {
 	ctx := context.Background()
-	db := database.NewFromPrimary(databasetest.NewSQLite(t))
+	dbPath := filepath.Join(t.TempDir(), "pp9-manual-recovery.db")
+	db := openWorkflowDatabase(t, dbPath)
 	require.NoError(t, database.EnsureSchemas(ctx, db,
 		database.SchemaProviderFunc(localdb.SystemSchema), database.SchemaProviderFunc(internalartifacts.Schema),
 		database.SchemaProviderFunc(internalcampaigns.Schema), database.SchemaProviderFunc(internalclaims.Schema),
@@ -117,10 +142,18 @@ func TestCampaignFreeDraftReviewApprovalPlanAndQueueWorkflowPersists(t *testing.
 	intent, err := intentClient.SetPublicationIntent(ctx, connect.NewRequest(&intentsv1.SetPublicationIntentRequest{DraftId: draft.Id, Destination: draft.Channel, DesiredLocalDate: "2026-12-01", TimeZone: "UTC", Daypart: "morning", ExpectedRevisionId: current.RevisionId, ExpectedBody: current.Body, IdempotencyKey: "synthetic-workflow-plan"}))
 	require.NoError(t, err)
 	require.Equal(t, "desired", intent.Msg.Intent.Status)
-	release, err := artifactClient.SubmitReleaseDraft(ctx, connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: draft.Id, IdempotencyKey: "synthetic-workflow-handoff", DisclosureVisible: true}))
+	releaseRequest := &artifactsv1.SubmitReleaseDraftRequest{Id: draft.Id, IdempotencyKey: "synthetic-workflow-handoff", DisclosureVisible: true}
+	queue.err = errors.New("synthetic Channel Manager outage")
+	_, err = artifactClient.SubmitReleaseDraft(ctx, connect.NewRequest(releaseRequest))
+	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
+	require.Equal(t, 1, queue.calls)
+	failedAttempt := queue.submitted[0]
+	require.Equal(t, draft.Id, failedAttempt.DraftID)
+	require.Equal(t, current.RevisionId, failedAttempt.DraftRevisionID, "even a failed handoff is bound to the exact approved revision")
+	stillApproved, err := artifactClient.GetDraftCurrentRevision(ctx, connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: draft.Id}))
 	require.NoError(t, err)
-	require.Equal(t, "queued", release.Msg.ReleaseStatus)
-	require.Equal(t, 1, queue.calls, "only the local fake queue receives the handoff")
+	require.Equal(t, current.RevisionId, stillApproved.Msg.CurrentRevision.RevisionId)
+	require.Equal(t, "approved", stillApproved.Msg.CurrentRevision.Status, "peer outage must not discard or unapprove local editorial work")
 
 	staleDraft, err := artifactClient.CreateDraft(ctx, connect.NewRequest(&artifactsv1.CreateDraftRequest{PostTypeId: "dev-log", Body: "Stale synthetic wording.", Channel: "linkedin", Format: "post"}))
 	require.NoError(t, err)
@@ -136,9 +169,20 @@ func TestCampaignFreeDraftReviewApprovalPlanAndQueueWorkflowPersists(t *testing.
 	require.Len(t, beforeRestart.Msg.ReviewRuns, 1, "a stale retry must not create a review receipt")
 	server.Close()
 
-	// Re-mount the scenario API over the same SQLite state to prove that the
-	// review basis, exact approval, plan intent and queue handoff survive a restart.
+	// Reopen the file-backed database with a new pool, then remount the API to
+	// prove the exact approval survives a producer restart and permits explicit
+	// manual retry.
+	require.NoError(t, db.Close())
+	db = openWorkflowDatabase(t, dbPath)
+	require.NoError(t, database.EnsureSchemas(ctx, db,
+		database.SchemaProviderFunc(localdb.SystemSchema), database.SchemaProviderFunc(internalartifacts.Schema),
+		database.SchemaProviderFunc(internalcampaigns.Schema), database.SchemaProviderFunc(internalclaims.Schema),
+		database.SchemaProviderFunc(internalintents.Schema), database.SchemaProviderFunc(internalledger.Schema),
+		database.SchemaProviderFunc(internalposttypes.Schema), database.SchemaProviderFunc(internalprojects.Schema),
+		database.SchemaProviderFunc(internalreview.Schema)))
+	repo = internalartifacts.NewSQLiteRepository(db)
 	router = mux.NewRouter()
+	queue.err = nil
 	artifactPath, artifactHandler = artifactsconnect.NewArtifactsServiceHandler(handler{repo: repo, submitter: queue, eligibility: queue})
 	connectx.RegisterServices(router, connectx.ServiceMount{Path: artifactPath, Handler: artifactHandler})
 	review.Module(db).Mount(router)
@@ -148,6 +192,17 @@ func TestCampaignFreeDraftReviewApprovalPlanAndQueueWorkflowPersists(t *testing.
 	artifactClient = artifactsconnect.NewArtifactsServiceClient(http.DefaultClient, server.URL)
 	reviewClient = reviewconnect.NewReviewServiceClient(http.DefaultClient, server.URL)
 	intentClient = intentsconnect.NewPublicationIntentServiceClient(http.DefaultClient, server.URL)
+	require.Equal(t, 1, queue.calls, "database reopen and API mount must not trigger an automatic retry")
+	persistedBeforeRetry, err := artifactClient.GetDraftCurrentRevision(ctx, connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: draft.Id}))
+	require.NoError(t, err)
+	require.Equal(t, current.RevisionId, persistedBeforeRetry.Msg.CurrentRevision.RevisionId)
+	require.Equal(t, "approved", persistedBeforeRetry.Msg.CurrentRevision.Status)
+	release, err := artifactClient.SubmitReleaseDraft(ctx, connect.NewRequest(releaseRequest))
+	require.NoError(t, err)
+	require.Equal(t, "queued", release.Msg.ReleaseStatus)
+	require.Equal(t, 2, queue.calls, "the caller explicitly retries after the peer recovers")
+	require.Len(t, queue.submitted, 2)
+	require.Equal(t, failedAttempt, queue.submitted[1], "manual retry retains the same idempotency key and approved revision")
 	replayedAfterRestart, err := artifactClient.CreateDraft(ctx, connect.NewRequest(createRequest))
 	require.NoError(t, err)
 	require.Equal(t, draft.Id, replayedAfterRestart.Msg.Draft.Id, "durable create operation key must recover the existing draft after API remount")
@@ -166,6 +221,12 @@ func TestCampaignFreeDraftReviewApprovalPlanAndQueueWorkflowPersists(t *testing.
 	require.NoError(t, err)
 	require.Len(t, planned.Msg.Intents, 1)
 	require.Equal(t, intent.Msg.Intent.Id, planned.Msg.Intents[0].Id)
+	changed, err := artifactClient.UpdateDraftBody(ctx, connect.NewRequest(&artifactsv1.UpdateDraftBodyRequest{Id: draft.Id, Body: current.Body + " revised after approval"}))
+	require.NoError(t, err)
+	_, err = artifactClient.SubmitReleaseDraft(ctx, connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: changed.Msg.Draft.Id, IdempotencyKey: "must-not-handoff-revised"}))
+	require.Error(t, err, "a revision change withdraws approval before another handoff")
+	require.Equal(t, 2, queue.calls)
+	require.Len(t, queue.submitted, 2)
 }
 
 // This local fixture proves the source-to-current-revision binding and the

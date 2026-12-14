@@ -1,5 +1,5 @@
 import type { LayoutPreset, LayoutSection } from "./LayoutSettingsModal";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 interface SettingsTabLayoutProps {
   preset: LayoutPreset;
@@ -49,7 +49,7 @@ export function SettingsTabLayout({
                 className={`rounded-xl border px-4 py-4 text-sm text-left transition touch-target ${
                   preset === key
                     ? "border-blue-400/60 bg-blue-500/10 text-blue-100"
-                    : "border-slate-800 bg-slate-900/40 text-slate-300 hover:bg-slate-800/60 active:bg-slate-700/60"
+                    : "border-slate-800 bg-app-surface/40 text-slate-300 hover:bg-app-surface-muted/60 active:bg-slate-700/60"
                 }`}
               >
                 {presetLabels[key]}
@@ -72,7 +72,7 @@ export function SettingsTabLayout({
                 className={`rounded-xl border px-4 py-4 text-sm text-left transition touch-target ${
                   primaryPanel === panel
                     ? "border-emerald-400/60 bg-emerald-500/10 text-emerald-100"
-                    : "border-slate-800 bg-slate-900/40 text-slate-300 hover:bg-slate-800/60 active:bg-slate-700/60"
+                    : "border-slate-800 bg-app-surface/40 text-slate-300 hover:bg-app-surface-muted/60 active:bg-slate-700/60"
                 }`}
               >
                 {panelLabels[panel]}
@@ -89,8 +89,7 @@ export function SettingsTabLayout({
             variant="secondary"
             size="sm"
             onClick={onReset}
-            className="w-full h-11 text-sm"
-            style={{ background: "transparent" }}
+            className="w-full h-11 text-sm !bg-transparent"
           >
             Reset to Default
           </Button>
@@ -113,7 +112,7 @@ export function SettingsTabLayout({
               className={`rounded-lg border px-3 py-2 text-xs text-left transition ${
                 preset === key
                   ? "border-blue-400/60 bg-blue-500/10 text-blue-100"
-                  : "border-slate-800 bg-slate-950/60 text-slate-300 hover:bg-slate-900/60"
+                  : "border-slate-800 bg-app-background/60 text-slate-300 hover:bg-app-surface/60"
               }`}
             >
               {presetLabels[key]}
@@ -136,7 +135,7 @@ export function SettingsTabLayout({
               className={`rounded-lg border px-3 py-2 text-xs text-left transition ${
                 primaryPanel === panel
                   ? "border-emerald-400/60 bg-emerald-500/10 text-emerald-100"
-                  : "border-slate-800 bg-slate-950/60 text-slate-300 hover:bg-slate-900/60"
+                  : "border-slate-800 bg-app-background/60 text-slate-300 hover:bg-app-surface/60"
               }`}
             >
               {panelLabels[panel]}
@@ -153,8 +152,7 @@ export function SettingsTabLayout({
           variant="secondary"
           size="sm"
           onClick={onReset}
-          className="h-8 px-3"
-          style={{ background: "transparent" }}
+          className="h-8 px-3 !bg-transparent"
         >
           Reset to default
         </Button>

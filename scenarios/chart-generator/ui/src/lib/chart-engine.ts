@@ -413,13 +413,13 @@ export class ChartEngine {
     this.addGridLines(g, xScale, yScale, width, height, style);
   }
 
-  private addXAxis(
+  private addXAxis<Domain extends d3.AxisDomain>(
     g: d3.Selection<SVGGElement, unknown, null, undefined>,
-    xScale: d3.AxisScale<d3.AxisDomain>,
+    xScale: d3.AxisScale<Domain>,
     height: number,
     style: ChartStyle,
   ) {
-    const axis = d3.axisBottom(xScale as d3.AxisScale<d3.AxisDomain>);
+    const axis = d3.axisBottom(xScale);
 
     g.append('g')
       .attr('class', 'x-axis')
@@ -434,12 +434,12 @@ export class ChartEngine {
     g.selectAll('.x-axis .tick line').style('stroke', style.gridColor);
   }
 
-  private addYAxis(
+  private addYAxis<Domain extends d3.AxisDomain>(
     g: d3.Selection<SVGGElement, unknown, null, undefined>,
-    yScale: d3.AxisScale<d3.AxisDomain>,
+    yScale: d3.AxisScale<Domain>,
     style: ChartStyle,
   ) {
-    const axis = d3.axisLeft(yScale as d3.AxisScale<d3.AxisDomain>);
+    const axis = d3.axisLeft(yScale);
 
     g.append('g')
       .attr('class', 'y-axis')
@@ -455,23 +455,21 @@ export class ChartEngine {
 
   private addGridLines(
     g: d3.Selection<SVGGElement, unknown, null, undefined>,
-    xScale: d3.AxisScale<d3.AxisDomain>,
-    yScale: d3.AxisScale<d3.AxisDomain>,
+    xScale: d3.ScaleBand<string> | d3.ScaleLinear<number, number>,
+    yScale: d3.ScaleLinear<number, number>,
     width: number,
     height: number,
     style: ChartStyle,
   ) {
-    const hasTicks = typeof (xScale as d3.ScaleLinear<number, number>).ticks === 'function';
-
-    if (hasTicks) {
-      const ticks = (xScale as d3.ScaleLinear<number, number>).ticks();
+    if ('ticks' in xScale) {
+      const ticks = xScale.ticks();
       g.selectAll('.grid-line-vertical')
         .data(ticks)
         .enter()
         .append('line')
         .attr('class', 'grid-line-vertical')
-        .attr('x1', (d) => Number((xScale as d3.ScaleLinear<number, number>)(d)))
-        .attr('x2', (d) => Number((xScale as d3.ScaleLinear<number, number>)(d)))
+        .attr('x1', (d) => xScale(d))
+        .attr('x2', (d) => xScale(d))
         .attr('y1', 0)
         .attr('y2', height)
         .style('stroke', style.gridColor)
@@ -479,7 +477,7 @@ export class ChartEngine {
         .style('stroke-dasharray', '2,2');
     }
 
-    const yTicks = (yScale as d3.ScaleLinear<number, number>).ticks?.() ?? [];
+    const yTicks = yScale.ticks();
     g.selectAll('.grid-line-horizontal')
       .data(yTicks)
       .enter()
@@ -487,8 +485,8 @@ export class ChartEngine {
       .attr('class', 'grid-line-horizontal')
       .attr('x1', 0)
       .attr('x2', width)
-      .attr('y1', (d) => Number((yScale as d3.ScaleLinear<number, number>)(d)))
-      .attr('y2', (d) => Number((yScale as d3.ScaleLinear<number, number>)(d)))
+      .attr('y1', (d) => yScale(d))
+      .attr('y2', (d) => yScale(d))
       .style('stroke', style.gridColor)
       .style('stroke-opacity', 0.3)
       .style('stroke-dasharray', '2,2');

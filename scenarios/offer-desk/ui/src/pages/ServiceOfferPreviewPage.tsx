@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vroo
 import { fetchServiceOfferPreview, serviceOfferSampleUrl } from "../api/serviceoffer";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const money = (minor: number, currency: string) => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(minor / 100);
 
@@ -35,7 +36,7 @@ export function ServiceOfferPreviewPage() {
       <CardContent className="grid gap-3 text-sm leading-relaxed">
         <p>{t(strings.pages.serviceOfferPreview.checkoutMode, { mode: surfaces.checkout.mode, paymentMode: surfaces.checkout.payment_mode, captureWhen: surfaces.checkout.capture_when })}</p>
         <p><strong>{t(strings.pages.serviceOfferPreview.refundRule)}:</strong> {offer.refund_rule}</p>
-        <button type="button" disabled aria-disabled="true" className="min-h-11 w-full rounded-lg bg-app-muted px-4 font-semibold text-app-muted-foreground">{t(strings.pages.serviceOfferPreview.purchaseDisabled)}</button>
+        <RclButton type="button" disabled aria-disabled="true" className="min-h-11 w-full rounded-lg bg-app-muted px-4 font-semibold text-app-muted-foreground">{t(strings.pages.serviceOfferPreview.purchaseDisabled)}</RclButton>
       </CardContent>
     </Card>
 

@@ -26,47 +26,67 @@ func googleCandidateListHandler(stager googleCandidateStager) http.Handler {
 			http.Error(w, "candidate list unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		query := r.URL.Query()
-		if len(query["after"]) > 1 || len(query["limit"]) > 1 {
+		after, limit, valid := candidatePagination(r)
+		if !valid {
 			http.Error(w, "invalid pagination", http.StatusBadRequest)
 			return
 		}
-		after := query.Get("after")
-		limit := 50
-		if query.Has("limit") {
-			limit, err = strconv.Atoi(query.Get("limit"))
-			if err != nil {
-				http.Error(w, "invalid pagination", http.StatusBadRequest)
-				return
-			}
-		}
-		if limit < 1 || limit > 100 || (after != "" && !validAttemptID(after)) {
-			http.Error(w, "invalid pagination", http.StatusBadRequest)
-			return
-		}
-		stager.store.mu.Lock()
-		items := make([]googleCandidateResponse, 0)
-		for key, c := range stager.store.data.GoogleCandidates {
-			if c.Owner != owner || !validAttemptID(c.ID) || c.ID <= after || key != googleCandidateKey(owner, c.ID) || c.CredentialRef != googleCandidateCredential(owner, c.ID) || (c.Status != "provisioning" && c.Status != "pending_selection" && c.Status != "selected") {
-				continue
-			}
-			item := googleCandidateResponse{ID: c.ID, Email: c.Email, Scopes: append([]string(nil), c.Scopes...), Status: c.Status}
-			if c.Status == "selected" {
-				item.ConnectionID = googleConnectionID(c.ID)
-			}
-			items = append(items, item)
-		}
-		stager.store.mu.Unlock()
-		sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
-		next := ""
-		if len(items) > limit {
-			items = items[:limit]
-			next = items[len(items)-1].ID
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(struct {
-			Candidates []googleCandidateResponse `json:"candidates"`
-			Next       string                    `json:"next_after,omitempty"`
-		}{items, next})
+		writeGoogleCandidatePage(w, stager.store, owner, after, limit)
 	})
+}
+
+func candidatePagination(r *http.Request) (after string, limit int, ok bool) {
+	query := r.URL.Query()
+	if len(query["after"]) > 1 || len(query["limit"]) > 1 {
+		return "", 0, false
+	}
+	after, limit = query.Get("after"), 50
+	if query.Has("limit") {
+		parsed, err := strconv.Atoi(query.Get("limit"))
+		if err != nil {
+			return "", 0, false
+		}
+		limit = parsed
+	}
+	return after, limit, limit >= 1 && limit <= 100 && (after == "" || validAttemptID(after))
+}
+
+func writeGoogleCandidatePage(w http.ResponseWriter, store *Store, owner, after string, limit int) {
+	store.mu.Lock()
+	items := ownerCandidateItems(store.data.GoogleCandidates, owner, after)
+	store.mu.Unlock()
+	page, next := paginateGoogleCandidates(items, limit)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(struct {
+		Candidates []googleCandidateResponse `json:"candidates"`
+		Next       string                    `json:"next_after,omitempty"`
+	}{page, next})
+}
+
+func ownerCandidateItems(candidates map[string]googleCandidate, owner, after string) []googleCandidateResponse {
+	items := make([]googleCandidateResponse, 0)
+	for key, candidate := range candidates {
+		if !candidateListable(key, candidate, owner, after) {
+			continue
+		}
+		item := googleCandidateResponse{ID: candidate.ID, Email: candidate.Email, Scopes: append([]string(nil), candidate.Scopes...), Status: candidate.Status}
+		if candidate.Status == "selected" {
+			item.ConnectionID = googleConnectionID(candidate.ID)
+		}
+		items = append(items, item)
+	}
+	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
+	return items
+}
+
+func candidateListable(key string, candidate googleCandidate, owner, after string) bool {
+	return candidate.Owner == owner && validAttemptID(candidate.ID) && candidate.ID > after && key == googleCandidateKey(owner, candidate.ID) && candidate.CredentialRef == googleCandidateCredential(owner, candidate.ID) && (candidate.Status == "provisioning" || candidate.Status == "pending_selection" || candidate.Status == "selected")
+}
+
+func paginateGoogleCandidates(items []googleCandidateResponse, limit int) ([]googleCandidateResponse, string) {
+	if len(items) <= limit {
+		return items, ""
+	}
+	page := items[:limit]
+	return page, page[len(page)-1].ID
 }

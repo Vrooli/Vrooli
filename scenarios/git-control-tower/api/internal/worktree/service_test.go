@@ -345,16 +345,3 @@ func TestErrorCodeForUnknown(t *testing.T) {
 		t.Fatalf("expected Internal, got %v", c)
 	}
 }
-
-func TestToConnectError(t *testing.T) {
-	if worktree.ToConnectError(nil) != nil {
-		t.Fatalf("nil should pass through")
-	}
-	err := worktree.ToConnectError(errors.New("kaboom"))
-	if err == nil {
-		t.Fatalf("expected wrapped error")
-	}
-	if connect.CodeOf(err) != connect.CodeInternal {
-		t.Fatalf("expected Internal, got %v", connect.CodeOf(err))
-	}
-}

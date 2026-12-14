@@ -1,9 +1,14 @@
 import { useMemo, useState } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { intakeClient } from "../api/intake";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 type IntakeForm = { artifactId: string; revisionId: string; producer: string; intent: string; rawItems: string };
 type StoredArticle = { batch_id: string; item: { external_id: string; variants?: Array<{ id: string; name: string; channel: string; body: string }> }; assessment: { status: string }; receipt: { id: string } };
@@ -129,11 +134,11 @@ export function IntakePage() {
       <CardContent className="grid gap-4 sm:grid-cols-2">
         {(["artifactId", "revisionId", "producer", "intent"] as const).map((field) => {
           const label = field === "artifactId" ? LABEL.artifact : field === "revisionId" ? LABEL.revision : field === "producer" ? LABEL.producer : LABEL.intent;
-          return <label key={field} className="grid gap-1 text-sm">{t(label)}<input className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={form[field]} onChange={(event) => update({ [field]: event.target.value })} /></label>;
+          return <label key={field} className="grid gap-1 text-sm">{t(label)}<RclInput className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={form[field]} onChange={(event) => update({ [field]: event.target.value })} /></label>;
         })}
-        <label className="grid gap-1 text-sm sm:col-span-2">{t(LABEL.items)}<textarea className="min-h-48 rounded-control border border-app-border bg-app-background p-3 font-mono text-xs" value={form.rawItems} onChange={(event) => update({ rawItems: event.target.value })} aria-describedby="intake-items-hint" /></label>
+        <label className="grid gap-1 text-sm sm:col-span-2">{t(LABEL.items)}<RclTextarea className="min-h-48 rounded-control border border-app-border bg-app-background p-3 font-mono text-xs" value={form.rawItems} onChange={(event) => update({ rawItems: event.target.value })} aria-describedby="intake-items-hint" /></label>
         <p id="intake-items-hint" className="text-xs text-app-muted-foreground sm:col-span-2">{t(LABEL.itemsHint)}</p>
-        <label className="flex gap-3 rounded-control border border-app-border p-3 text-sm sm:col-span-2"><input className="mt-1 size-4 shrink-0" type="checkbox" checked={approved} onChange={(event) => setApproved(event.target.checked)} /><span>{t(LABEL.approval)}<span className="mt-1 block text-xs text-app-muted-foreground">{t(LABEL.approvalHint)}</span></span></label>
+        <RclCheckbox className="flex gap-3 rounded-control border border-app-border p-3 text-sm sm:col-span-2" label={<><span>{t(LABEL.approval)}<span className="mt-1 block text-xs text-app-muted-foreground">{t(LABEL.approvalHint)}</span></span></>} checked={approved} onChange={(event) => setApproved(event.target.checked)} />
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button variant="secondary" disabled={busy} onClick={() => void run("preview")}>{busy ? t(LABEL.working) : t(LABEL.preview)}</Button>
           <Button disabled={!canAdmit} onClick={() => void run("admit")}>{t(LABEL.admit)}</Button>
@@ -145,7 +150,7 @@ export function IntakePage() {
       <CardContent className="space-y-3">
         <p className="text-sm text-app-muted-foreground">{previewKey === formKey ? t(LABEL.previewReady) : t(LABEL.empty)}</p>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="grid flex-1 gap-1 text-sm">{t(LABEL.batch)}<input className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={batchId} onChange={(event) => setBatchId(event.target.value)} /></label>
+          <label className="grid flex-1 gap-1 text-sm">{t(LABEL.batch)}<RclInput className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={batchId} onChange={(event) => setBatchId(event.target.value)} /></label>
           <Button variant="secondary" disabled={busy || !batchId} onClick={() => void run("list")}>{t(LABEL.load)}</Button>
           <Button variant="secondary" disabled={!canReconcile} onClick={() => void run("reconcile")}>{t(LABEL.reconcile)}</Button>
         </div>
@@ -157,15 +162,13 @@ export function IntakePage() {
       <CardHeader><CardTitle>{t(LABEL.promoteTitle)}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm text-app-muted-foreground">{t(LABEL.promoteHint)}</p>
-        <label className="grid gap-1 text-sm">{t(LABEL.selectItem)}<select className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={selectedExternalId} onChange={(event) => { setSelectedExternalId(event.target.value); setSelectedVariantIds([]); }}>
-          {storedItems.map((entry) => <option key={entry.item.external_id} value={entry.item.external_id}>{entry.item.external_id} · {entry.assessment.status}</option>)}
-        </select></label>
-        {selectedVariants.length ? <fieldset className="rounded-control border border-app-border p-3"><legend className="px-1 text-sm">{t(LABEL.variants)}</legend><div className="space-y-2">{selectedVariants.map((variant) => <label key={variant.id} className="flex gap-2 text-sm"><input type="checkbox" checked={selectedVariantIds.includes(variant.id)} onChange={(event) => setSelectedVariantIds((current) => event.target.checked ? [...current, variant.id] : current.filter((id) => id !== variant.id))} /><span>{variant.name} · {variant.channel}<span className="mt-1 block whitespace-pre-wrap text-xs text-app-muted-foreground">{variant.body}</span></span></label>)}</div></fieldset> : <label className="grid gap-1 text-sm">{t(LABEL.channel)}<input className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={sourceChannel} onChange={(event) => setSourceChannel(event.target.value)} /></label>}
+        <label className="grid gap-1 text-sm">{t(LABEL.selectItem)}<RclSelect options={[...storedItems.map((entry) => ({ value: String(entry.item.external_id), label: String(entry.item.external_id) + "·" + String(entry.assessment.status) }))]} className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={selectedExternalId} onValueChange={(selectedValue) => { setSelectedExternalId(selectedValue); setSelectedVariantIds([]); }}></RclSelect></label>
+        {selectedVariants.length ? <fieldset className="rounded-control border border-app-border p-3"><legend className="px-1 text-sm">{t(LABEL.variants)}</legend><div className="space-y-2">{selectedVariants.map((variant) => <RclCheckbox key={variant.id} className="flex gap-2 text-sm" label={<><span>{variant.name} · {variant.channel}<span className="mt-1 block whitespace-pre-wrap text-xs text-app-muted-foreground">{variant.body}</span></span></>} checked={selectedVariantIds.includes(variant.id)} onChange={(event) => setSelectedVariantIds((current) => event.target.checked ? [...current, variant.id] : current.filter((id) => id !== variant.id))} />)}</div></fieldset> : <label className="grid gap-1 text-sm">{t(LABEL.channel)}<RclInput className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={sourceChannel} onChange={(event) => setSourceChannel(event.target.value)} /></label>}
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm">{t(LABEL.format)}<input className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={format} onChange={(event) => setFormat(event.target.value)} /></label>
-          <label className="grid gap-1 text-sm">{t(LABEL.postType)}<input className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={postTypeId} onChange={(event) => setPostTypeId(event.target.value)} /></label>
+          <label className="grid gap-1 text-sm">{t(LABEL.format)}<RclInput className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={format} onChange={(event) => setFormat(event.target.value)} /></label>
+          <label className="grid gap-1 text-sm">{t(LABEL.postType)}<RclInput className="min-h-11 rounded-control border border-app-border bg-app-background px-3" value={postTypeId} onChange={(event) => setPostTypeId(event.target.value)} /></label>
         </div>
-        <label className="flex gap-3 rounded-control border border-app-border p-3 text-sm"><input className="mt-1 size-4 shrink-0" type="checkbox" checked={promotionAckKey === promotionBasis} onChange={(event) => setPromotionAckKey(event.target.checked ? promotionBasis : "")} /><span>{t(LABEL.promoteApproval)}<span className="mt-1 block text-xs text-app-muted-foreground">{t(LABEL.promoteApprovalHint)}</span></span></label>
+        <RclCheckbox className="flex gap-3 rounded-control border border-app-border p-3 text-sm" label={<><span>{t(LABEL.promoteApproval)}<span className="mt-1 block text-xs text-app-muted-foreground">{t(LABEL.promoteApprovalHint)}</span></span></>} checked={promotionAckKey === promotionBasis} onChange={(event) => setPromotionAckKey(event.target.checked ? promotionBasis : "")} />
         <Button disabled={!canPromote} onClick={() => void promoteSelected()}>{t(LABEL.promote)}</Button>
       </CardContent>
     </Card> : null}

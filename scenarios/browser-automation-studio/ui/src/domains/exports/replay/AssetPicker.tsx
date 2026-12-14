@@ -4,10 +4,11 @@
  */
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { X, Image as ImageIcon, Check, Upload, ExternalLink, Loader2, Sparkles } from 'lucide-react';
+import { Image as ImageIcon, Check, Upload, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import { useAssetStore } from '@stores/assetStore';
 import type { AssetType } from '@lib/storage';
 import { getBuiltInAssetsByType, getAllBuiltInAssets } from '@lib/builtInAssets';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 
 interface AssetPickerProps {
   isOpen: boolean;
@@ -81,39 +82,57 @@ export function AssetPicker({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div
-        className="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-2xl mx-4 shadow-2xl animate-fade-in flex flex-col max-h-[80vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-700">
-          <div className="flex items-center gap-3">
-            <ImageIcon size={20} className="text-flow-accent" />
-            <h3 className="text-lg font-semibold text-white">{title}</h3>
-          </div>
+    <ResponsiveDialog
+      open={isOpen}
+      title={<span className="flex items-center gap-3"><ImageIcon size={20} className="text-flow-accent" />{title}</span>}
+      ariaLabel={title}
+      onClose={onClose}
+      closeLabel={`Close ${title}`}
+      size="lg"
+      contentPadding="none"
+      footer={(
+        <div className="flex items-center justify-between">
           <button
             type="button"
-            onClick={onClose}
-            className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+            onClick={handleClear}
+            className="text-sm text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] transition-colors"
+            disabled={!selectedId}
           >
-            <X size={20} />
+            Clear Selection
           </button>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              className="px-4 py-2 text-sm bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-app-primary transition-colors flex items-center gap-2"
+            >
+              <Check size={16} />
+              Confirm
+            </button>
+          </div>
         </div>
-
+      )}
+    >
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="p-6">
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
-              <Loader2 size={24} className="text-gray-400 animate-spin" />
+              <Loader2 size={24} className="text-[color:var(--color-neutral-gray-400)] animate-spin" />
             </div>
           ) : allAssets.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="p-4 bg-gray-800 rounded-full mb-4">
-                <Upload size={32} className="text-gray-500" />
+              <div className="p-4 bg-[color:var(--color-neutral-gray-800)] rounded-full mb-4">
+                <Upload size={32} className="text-[color:var(--color-neutral-gray-500)]" />
               </div>
-              <h4 className="text-lg font-medium text-white mb-1">No assets available</h4>
-              <p className="text-sm text-gray-500 max-w-xs mb-4">
+              <h4 className="text-lg font-medium text-[color:var(--color-contrast-light)] mb-1">No assets available</h4>
+              <p className="text-sm text-[color:var(--color-neutral-gray-500)] max-w-xs mb-4">
                 {filterType
                   ? `Upload ${filterType} assets in the Branding tab to use them here.`
                   : 'Upload assets in the Branding tab to use them here.'}
@@ -133,8 +152,8 @@ export function AssetPicker({
               {builtInAssets.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <Sparkles size={14} className="text-amber-400" />
-                    <span className="text-xs font-medium text-gray-400 uppercase tracking-wide">
+                    <Sparkles size={14} className="text-[color:var(--color-warning-amber-400)]" />
+                    <span className="text-xs font-medium text-[color:var(--color-neutral-gray-400)] uppercase tracking-wide">
                       Built-in Assets
                     </span>
                   </div>
@@ -153,8 +172,8 @@ export function AssetPicker({
                               isSelected
                                 ? 'border-flow-accent ring-2 ring-flow-accent/50'
                                 : isRecommended
-                                  ? 'border-amber-500/50 ring-1 ring-amber-500/30'
-                                  : 'border-gray-700 hover:border-gray-600'
+                                  ? 'border-[color:var(--color-warning-amber-500)]/50 ring-1 ring-[color:var(--color-warning-amber-500)]/30'
+                                  : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)]'
                             }
                           `}
                         >
@@ -162,31 +181,31 @@ export function AssetPicker({
                             <img
                               src={asset.url}
                               alt={asset.name}
-                              className="w-full h-full object-contain bg-gray-800 p-2"
+                              className="w-full h-full object-contain bg-[color:var(--color-neutral-gray-800)] p-2"
                             />
                           ) : (
-                            <div className="w-full h-full bg-gray-800 flex items-center justify-center">
-                              <ImageIcon size={24} className="text-gray-600" />
+                            <div className="w-full h-full bg-[color:var(--color-neutral-gray-800)] flex items-center justify-center">
+                              <ImageIcon size={24} className="text-[color:var(--color-neutral-gray-600)]" />
                             </div>
                           )}
                           {isSelected && (
                             <div className="absolute inset-0 bg-flow-accent/20 flex items-center justify-center">
                               <div className="p-2 bg-flow-accent rounded-full">
-                                <Check size={16} className="text-white" />
+                                <Check size={16} className="text-[color:var(--color-contrast-light)]" />
                               </div>
                             </div>
                           )}
                           {isRecommended && !isSelected && (
                             <div className="absolute top-1 right-1">
-                              <span className="px-1.5 py-0.5 text-[10px] font-medium bg-amber-500 text-amber-950 rounded">
+                              <span className="px-1.5 py-0.5 text-[10px] font-medium bg-[color:var(--color-warning-amber-500)] text-[color:var(--color-warning-amber-950)] rounded">
                                 Default
                               </span>
                             </div>
                           )}
-                          <div className="absolute bottom-0 left-0 right-0 p-1.5 bg-gradient-to-t from-black/80 to-transparent">
-                            <span className="text-xs text-white truncate block">{asset.name}</span>
+                          <div className="absolute bottom-0 left-0 right-0 p-1.5 bg-gradient-to-t from-[color:var(--color-contrast-dark)]/80 to-transparent">
+                            <span className="text-xs text-[color:var(--color-contrast-light)] truncate block">{asset.name}</span>
                             {asset.description && (
-                              <span className="text-[10px] text-gray-400 truncate block">
+                              <span className="text-[10px] text-[color:var(--color-neutral-gray-400)] truncate block">
                                 {asset.description}
                               </span>
                             )}
@@ -202,8 +221,8 @@ export function AssetPicker({
               {userAssets.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <Upload size={14} className="text-gray-500" />
-                    <span className="text-xs font-medium text-gray-400 uppercase tracking-wide">
+                    <Upload size={14} className="text-[color:var(--color-neutral-gray-500)]" />
+                    <span className="text-xs font-medium text-[color:var(--color-neutral-gray-400)] uppercase tracking-wide">
                       Your Assets
                     </span>
                   </div>
@@ -220,7 +239,7 @@ export function AssetPicker({
                             ${
                               isSelected
                                 ? 'border-flow-accent ring-2 ring-flow-accent/50'
-                                : 'border-gray-700 hover:border-gray-600'
+                                : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)]'
                             }
                           `}
                         >
@@ -231,19 +250,19 @@ export function AssetPicker({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <div className="w-full h-full bg-gray-800 flex items-center justify-center">
-                              <ImageIcon size={24} className="text-gray-600" />
+                            <div className="w-full h-full bg-[color:var(--color-neutral-gray-800)] flex items-center justify-center">
+                              <ImageIcon size={24} className="text-[color:var(--color-neutral-gray-600)]" />
                             </div>
                           )}
                           {isSelected && (
                             <div className="absolute inset-0 bg-flow-accent/20 flex items-center justify-center">
                               <div className="p-2 bg-flow-accent rounded-full">
-                                <Check size={16} className="text-white" />
+                                <Check size={16} className="text-[color:var(--color-contrast-light)]" />
                               </div>
                             </div>
                           )}
-                          <div className="absolute bottom-0 left-0 right-0 p-1.5 bg-gradient-to-t from-black/80 to-transparent">
-                            <span className="text-xs text-white truncate block">{asset.name}</span>
+                          <div className="absolute bottom-0 left-0 right-0 p-1.5 bg-gradient-to-t from-[color:var(--color-contrast-dark)]/80 to-transparent">
+                            <span className="text-xs text-[color:var(--color-contrast-light)] truncate block">{asset.name}</span>
                           </div>
                         </button>
                       );
@@ -254,8 +273,8 @@ export function AssetPicker({
 
               {/* Hint for built-in only mode */}
               {builtInOnly && (
-                <div className="p-3 rounded-lg bg-amber-950/20 border border-amber-500/20 text-center">
-                  <p className="text-xs text-amber-200/80">
+                <div className="p-3 rounded-lg bg-[color:var(--color-warning-amber-950)]/20 border border-[color:var(--color-warning-amber-500)]/20 text-center">
+                  <p className="text-xs text-[color:var(--color-warning-amber-200)]/80">
                     Upgrade your plan to use custom logos
                   </p>
                 </div>
@@ -263,37 +282,8 @@ export function AssetPicker({
             </div>
           )}
         </div>
+    </ResponsiveDialog>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-700 bg-gray-800/50">
-          <button
-            type="button"
-            onClick={handleClear}
-            className="px-4 py-2 text-sm text-gray-400 hover:text-white transition-colors"
-            disabled={!selectedId}
-          >
-            Clear Selection
-          </button>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              className="px-4 py-2 text-sm bg-flow-accent text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2"
-            >
-              <Check size={16} />
-              Confirm
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }
 

@@ -62,32 +62,32 @@ export function AIPrivacyConsentSection() {
 
   const activeGrants = grants.filter((grant) => !grant.revoked_at && Date.parse(grant.expires_at) > Date.now());
   return (
-    <section data-testid="ai-privacy-consent" aria-labelledby="ai-privacy-consent-title" className="rounded-lg border border-gray-700 bg-gray-800/60 p-4">
+    <section data-testid="ai-privacy-consent" aria-labelledby="ai-privacy-consent-title" className="rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/60 p-4">
       <div className="flex items-start gap-3">
-        <ShieldCheck size={21} className="mt-0.5 shrink-0 text-purple-300" aria-hidden />
+        <ShieldCheck size={21} className="mt-0.5 shrink-0 text-[color:var(--color-accent-purple-300)]" aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 id="ai-privacy-consent-title" className="text-sm font-semibold text-surface">Confidential data sharing</h3>
-          <p className="mt-1 text-xs leading-5 text-gray-300">
+          <p className="mt-1 text-xs leading-5 text-[color:var(--color-neutral-gray-300)]">
             Choosing a provider or saving a key does not grant permission. If allowed, workflow prompts and relevant browser or session context may be sent to the selected remote source and follow its data policies. Secret material is always blocked from remote providers.
           </p>
           <label htmlFor="ai-privacy-consent-source" className="mt-3 block text-xs font-medium text-surface">Remote source</label>
-          <select id="ai-privacy-consent-source" data-testid="ai-privacy-consent-source" value={source} onChange={(event) => setSource(event.target.value as RemoteAISource)} className="mt-1 min-h-10 w-full rounded border border-gray-600 bg-gray-900 px-2 text-sm text-surface">
+          <select id="ai-privacy-consent-source" data-testid="ai-privacy-consent-source" value={source} onChange={(event) => setSource(event.target.value as RemoteAISource)} className="mt-1 min-h-10 w-full rounded border border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-900)] px-2 text-sm text-surface">
             <option value="own-key">{sourceName('own-key')}</option>
             <option value="vrooli-credits">{sourceName('vrooli-credits')}</option>
           </select>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <button type="button" data-testid="ai-privacy-consent-allow" disabled={busy} onClick={() => void allow()} className="min-h-10 rounded bg-purple-600 px-3 text-sm font-semibold text-white disabled:opacity-60">
+            <button type="button" data-testid="ai-privacy-consent-allow" disabled={busy} onClick={() => void allow()} className="min-h-10 rounded bg-[color:var(--color-accent-purple-600)] px-3 text-sm font-semibold text-[color:var(--color-contrast-light)] disabled:opacity-60">
               {busy ? 'Saving…' : `Allow confidential context for ${sourceName(source)}`}
             </button>
-            <span role="status" className="text-xs text-gray-300">{activeReceipt ? 'A consent receipt is active for this browser tab.' : 'No consent receipt is active in this browser tab.'}</span>
+            <span role="status" className="text-xs text-[color:var(--color-neutral-gray-300)]">{activeReceipt ? 'A consent receipt is active for this browser tab.' : 'No consent receipt is active in this browser tab.'}</span>
           </div>
-          {activeGrants.length > 0 && <ul className="mt-3 space-y-2 border-t border-gray-700 pt-3" aria-label="Active consent grants">
-            {activeGrants.map((grant) => <li key={grant.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-300">
+          {activeGrants.length > 0 && <ul className="mt-3 space-y-2 border-t border-[color:var(--color-neutral-gray-700)] pt-3" aria-label="Active consent grants">
+            {activeGrants.map((grant) => <li key={grant.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-[color:var(--color-neutral-gray-300)]">
               <span>Allowed for {sourceName(grant.source)} until {new Date(grant.expires_at).toLocaleDateString()}.</span>
-              <button type="button" data-testid={`ai-privacy-consent-revoke-${grant.id}`} disabled={busy} onClick={() => void revoke(grant)} className="min-h-10 rounded border border-gray-600 px-3 font-medium text-surface disabled:opacity-60">Revoke</button>
+              <button type="button" data-testid={`ai-privacy-consent-revoke-${grant.id}`} disabled={busy} onClick={() => void revoke(grant)} className="min-h-10 rounded border border-[color:var(--color-neutral-gray-600)] px-3 font-medium text-surface disabled:opacity-60">Revoke</button>
             </li>)}
           </ul>}
-          {error && <p role="alert" className="mt-2 text-xs text-red-300">{error}</p>}
+          {error && <p role="alert" className="mt-2 text-xs text-[color:var(--color-danger-red-300)]">{error}</p>}
         </div>
       </div>
     </section>

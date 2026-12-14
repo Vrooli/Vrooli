@@ -69,7 +69,7 @@
       "note": "Verify the exact workflow ID, immutable revision, and terminal execution receipt before desktop replay."
     },
     {
-      "id": "browser-automation-studio/executions/wait-for-execution",
+      "id": "browser-automation-studio/executions/wait-for",
       "effect": "read",
       "optional": true,
       "note": "Join the exact async execution once, bounded to 50 seconds to reserve the 120-second program wall budget for stop and receipt handling."

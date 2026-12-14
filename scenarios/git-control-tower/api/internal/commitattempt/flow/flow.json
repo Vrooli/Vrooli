@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "gct.commit-attempt.lifecycle.api",
+  "domain": "gct",
+  "description": "A durable commit attempt starts before Git mutation and can settle once as committed, definitely failed, or outcome unknown. Terminal settlement is immutable; exact terminal receipt replay is handled idempotently by SQLite.",
+  "model": {"module":"CommitAttemptLifecycle","seed":"2026121001","maxSteps":5,"traceCount":8,"verify":{"invariants":["TypeOK","TerminalClosure","IllegalTransitionsPreserveState"]}},
+  "states": [
+    {"id":"running","quint":"Running","initial":true},
+    {"id":"committed","quint":"Committed","terminal":true},
+    {"id":"failed","quint":"Failed","terminal":true},
+    {"id":"unknown","quint":"Unknown","terminal":true}
+  ],
+  "events": [
+    {"id":"settle_committed","quint":"SettleCommitted"},
+    {"id":"settle_failed","quint":"SettleFailed"},
+    {"id":"settle_unknown","quint":"SettleUnknown"}
+  ],
+  "transitionDefaults": {"invalid":{"to":"self","wantError":true},"terminal":{"to":"self","wantError":true}},
+  "transitions": [
+    {"from":"running","event":"settle_committed","to":"committed"},
+    {"from":"running","event":"settle_failed","to":"failed"},
+    {"from":"running","event":"settle_unknown","to":"unknown"}
+  ],
+  "invariants": [
+    {"id":"type_ok","quint":"TypeOK","description":"Persisted states and settlement events remain declared."},
+    {"id":"terminal_closure","quint":"TerminalClosure","description":"Committed, failed, and unknown attempts cannot transition again."},
+    {"id":"illegal_transitions_preserve_state","quint":"IllegalTransitionsPreserveState","description":"Rejected settlement events leave the state unchanged."}
+  ],
+  "traces": [
+    {"name":"confirmed_commit","initial":"running","steps":[{"event":"settle_committed","want":"committed","wantError":false}]},
+    {"name":"definite_failure","initial":"running","steps":[{"event":"settle_failed","want":"failed","wantError":false}]},
+    {"name":"uncertain_git_outcome","initial":"running","steps":[{"event":"settle_unknown","want":"unknown","wantError":false}]},
+    {"name":"terminal_replay_rejected_by_transition_owner","initial":"running","steps":[{"event":"settle_committed","want":"committed","wantError":false},{"event":"settle_unknown","want":"committed","wantError":true}]}
+  ],
+  "runtime":{"go":{"package":"flow","statusType":"Status","eventType":"Event","constantPrefix":"CommitAttemptLifecycle"}},
+  "replay":{"transition":{"function":"TransitionCommitAttemptLifecycle","stateType":"State","statusField":"Status"}}
+}

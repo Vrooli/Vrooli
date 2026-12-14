@@ -687,6 +687,56 @@ func TestControlFloorSizeParityUsesDeclaredSizeRung(t *testing.T) {
 	}
 }
 
+func TestInlineControlAlignmentUsesRenderedRCLSlotBounds(t *testing.T) {
+	claim := spec.Claim{ID: "alignment", Type: "inline-control-alignment", Tier: "machine"}
+	control := &AXNode{Role: "button", DOM: DOMNode{TestID: "save", Attributes: map[string]string{"data-rcl-button-layout": ""}}, Bounds: &Bounds{X: 0, Y: 0, Width: 120, Height: 40}, Children: []AXNode{
+		{Role: "img", DOM: DOMNode{TestID: "save-icon", Attributes: map[string]string{"data-control-slot": "icon"}}, Bounds: &Bounds{X: 8, Y: 12, Width: 16, Height: 16}},
+		{Role: "text", DOM: DOMNode{TestID: "save-label", Attributes: map[string]string{"data-control-slot": "label"}}, Bounds: &Bounds{X: 32, Y: 10, Width: 56, Height: 20}},
+	}}
+	if result := claimEvaluator("inline-control-alignment")(spec.PageDocument{}, claim, CaptureTarget{}, []*AXNode{control}); !result.Pass {
+		t.Fatalf("aligned rendered slots should pass: %+v", result)
+	}
+	banner := &AXNode{Role: "region", DOM: DOMNode{TestID: "banner", Attributes: map[string]string{"data-rcl-inline-alignment": ""}}, Bounds: &Bounds{Width: 400, Height: 48}, Children: []AXNode{
+		{Role: "img", DOM: DOMNode{Attributes: map[string]string{"data-control-slot": "icon"}}, Bounds: &Bounds{X: 12, Y: 16, Width: 16, Height: 16}},
+		{Role: "text", DOM: DOMNode{Attributes: map[string]string{"data-control-slot": "label"}}, Bounds: &Bounds{X: 36, Y: 14, Width: 90, Height: 20}},
+	}}
+	if result := claimEvaluator("inline-control-alignment")(spec.PageDocument{}, claim, CaptureTarget{}, []*AXNode{banner}); !result.Pass {
+		t.Fatalf("aligned noninteractive Banner content should pass: %+v", result)
+	}
+	control.Children[0].Bounds.Y = 19
+	if result := claimEvaluator("inline-control-alignment")(spec.PageDocument{}, claim, CaptureTarget{}, []*AXNode{control}); result.Pass || !strings.Contains(result.Failure, "centers differ") || result.Measurement == nil {
+		t.Fatalf("misaligned rendered slots should fail with measured geometry: %+v", result)
+	}
+}
+
+func TestInlineControlAlignmentSkipsUnmarkedOrIconOnlyControls(t *testing.T) {
+	claim := spec.Claim{Type: "inline-control-alignment"}
+	unmarked := &AXNode{Role: "button", Bounds: &Bounds{Width: 40, Height: 40}, Children: []AXNode{{DOM: DOMNode{Attributes: map[string]string{"data-control-slot": "icon"}}, Bounds: &Bounds{Width: 16, Height: 16}}, {DOM: DOMNode{Attributes: map[string]string{"data-control-slot": "label"}}, Bounds: &Bounds{Width: 10, Height: 10}}}}
+	iconOnly := &AXNode{Role: "button", DOM: DOMNode{Attributes: map[string]string{"data-rcl-button-layout": ""}}, Bounds: &Bounds{Width: 40, Height: 40}, Children: []AXNode{{DOM: DOMNode{Attributes: map[string]string{"data-control-slot": "icon"}}, Bounds: &Bounds{Width: 16, Height: 16}}}}
+	if result := claimEvaluator("inline-control-alignment")(spec.PageDocument{}, claim, CaptureTarget{}, []*AXNode{unmarked, iconOnly}); !result.Pass {
+		t.Fatalf("unmarked and icon-only controls should not be judged: %+v", result)
+	}
+}
+
+func TestInlineControlAlignmentMarksLegacyButtonCaptureUnverifiable(t *testing.T) {
+	claim := spec.Claim{Type: "inline-control-alignment"}
+	target := CaptureTarget{Scenario: "react-component-library", PageID: "button"}
+	if result := claimEvaluator("inline-control-alignment")(spec.PageDocument{}, claim, target, []*AXNode{{Role: "button", Name: "Save"}}); result.Unverifiable == "" {
+		t.Fatalf("legacy Button capture without layout markers should be unverifiable: %+v", result)
+	}
+}
+
+func TestComponentFloorAddsInlineControlAlignment(t *testing.T) {
+	component := componentWithBaselineClaims(spec.ComponentDocument{Archetype: "primitive"})
+	if !componentHasClaimType(component, "inline-control-alignment") {
+		t.Fatal("component implicit floor omitted inline-control-alignment")
+	}
+	optedOut := componentWithBaselineClaims(spec.ComponentDocument{Archetype: "primitive", FloorOptOuts: []spec.FloorOptOut{{Floor: "inline-control-alignment"}}})
+	if componentHasClaimType(optedOut, "inline-control-alignment") {
+		t.Fatal("explicit floor opt-out was ignored")
+	}
+}
+
 func TestDifferentialClaimRequiresExpectedChange(t *testing.T) {
 	page := spec.PageDocument{
 		Page:     spec.PageIdentity{ID: "card", Routes: []string{"/"}},
@@ -1645,7 +1695,11 @@ func componentButtonSnapshot(x, y, width, height float64) Snapshot {
 			Name:   "Save changes",
 			States: []string{"focusable"},
 			Bounds: &Bounds{X: x, Y: y, Width: width, Height: height},
-			DOM:    DOMNode{Tag: "button"},
+			DOM:    DOMNode{Tag: "button", Attributes: map[string]string{"data-rcl-button-layout": ""}},
+			Children: []AXNode{
+				{Role: "img", Bounds: &Bounds{X: x + 8, Y: y + (height-16)/2, Width: 16, Height: 16}, DOM: DOMNode{Attributes: map[string]string{"data-control-slot": "icon"}}},
+				{Role: "text", Name: "Save changes", Bounds: &Bounds{X: x + 32, Y: y + (height-20)/2, Width: 88, Height: 20}, DOM: DOMNode{Attributes: map[string]string{"data-control-slot": "label"}}},
+			},
 			ComputedStyle: map[string]string{
 				"clientWidth":  fmt.Sprintf("%g", width),
 				"scrollWidth":  fmt.Sprintf("%g", width),

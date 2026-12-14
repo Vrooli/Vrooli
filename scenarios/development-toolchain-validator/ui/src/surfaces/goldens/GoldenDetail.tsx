@@ -19,28 +19,22 @@ import {
 } from "../../lib/verdict";
 import { ROUTES } from "../../routes.generated";
 import { Button } from "../../shared/ui/primitives/Button";
-import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
-import { Badge, type BadgeProps } from "../../shared/ui/primitives/Badge";
-import {
-  Dialog,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "../../shared/ui/primitives/Dialog";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { PanelHeader } from "../../shared/ui/composites/PanelHeader";
 import { LoadingSkeleton } from "../../shared/ui/composites/LoadingSkeleton";
-import { EmptyState } from "../../shared/ui/composites/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { MetadataList } from "../../shared/ui/composites/MetadataList";
 import { VerdictGrid, type VerdictGridRow } from "../../shared/ui/composites/VerdictGrid";
 import { usePreferencesStore } from "../../shared/stores/preferencesStore";
 
 const GOLDENS_QUERY_KEY = ["goldens"] as const;
 
-const KIND_TO_BADGE_VARIANT: Record<string, BadgeProps["variant"]> = {
-  pass: "verdict-pass",
-  stale: "verdict-stale",
-  unexpected: "verdict-unexpected",
-  failure: "verdict-failure",
+const KIND_TO_BADGE_TONE: Record<string, "neutral" | "info" | "success" | "warning" | "danger"> = {
+  pass: "success",
+  stale: "warning",
+  unexpected: "warning",
+  failure: "danger",
   neutral: "neutral",
 };
 
@@ -122,8 +116,7 @@ export function GoldenDetail() {
 
   if (!golden) {
     return (
-      <EmptyState
-        testId={selectors.goldens.empty}
+      <EmptyState density="compact"
         title={t(strings.goldens.empty)}
         description={t(strings.goldens.emptyDescription)}
         action={
@@ -144,8 +137,7 @@ export function GoldenDetail() {
   const allTuples = [...skillTuples, ...toolTuples];
   const summaryCounts = summarizeVerdicts(allTuples);
   const summaryKind = summaryToVariant(summaryCounts);
-  const summaryBadgeVariant: BadgeProps["variant"] =
-    KIND_TO_BADGE_VARIANT[summaryKind] ?? "neutral";
+  const summaryBadgeTone = KIND_TO_BADGE_TONE[summaryKind] ?? "neutral";
   const summaryChipText =
     summaryCounts.total === 0
       ? t(strings.goldens.verdictSummaryPending)
@@ -175,7 +167,7 @@ export function GoldenDetail() {
         badge={
           <Badge
             data-testid={selectors.goldens.rowVerdictSummary}
-            variant={summaryBadgeVariant}
+            tone={summaryBadgeTone}
           >
             {summaryQuery.isLoading ? "…" : summaryChipText}
           </Badge>
@@ -234,24 +226,22 @@ export function GoldenDetail() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <VerdictGrid
-          testId={selectors.goldens.skillsGrid}
           caption={t(strings.goldens.skillsGridCaption)}
           rows={skillsRows}
           onRowClick={(id) => handleTupleClick(TupleKind.SKILL, id)}
           emptyState={
-            <EmptyState
+            <EmptyState density="compact"
               title={t(strings.goldens.skillsGridCaption)}
               description={t(strings.goldens.noSkillVerdicts)}
             />
           }
         />
         <VerdictGrid
-          testId={selectors.goldens.toolsGrid}
           caption={t(strings.goldens.toolsGridCaption)}
           rows={toolsRows}
           onRowClick={(id) => handleTupleClick(TupleKind.TOOL, id)}
           emptyState={
-            <EmptyState
+            <EmptyState density="compact"
               title={t(strings.goldens.toolsGridCaption)}
               description={t(strings.goldens.noToolVerdicts)}
             />
@@ -267,38 +257,36 @@ export function GoldenDetail() {
 
       <Dialog
         open={confirmRegenerate}
-        onOpenChange={setConfirmRegenerate}
-        ariaLabel={t(strings.goldens.confirmRegenerate, { slug: golden.slug })}
-      >
-        <DialogTitle>{t(strings.goldens.regenerate)}</DialogTitle>
-        <DialogDescription>{t(strings.goldens.confirmRegenerate, { slug: golden.slug })}</DialogDescription>
-        <DialogFooter>
-          <OverlayActionBar actions={[
+        title={t(strings.goldens.regenerate)}
+        description={t(strings.goldens.confirmRegenerate, { slug: golden.slug })}
+        closeLabel={t(strings.goldens.close)}
+        onClose={() => setConfirmRegenerate(false)}
+        actions={[
             { id: "regenerate", label: t(strings.goldens.regenerate), onSelect: () => {
               setConfirmRegenerate(false);
               regenerateMutation.mutate(golden.slug);
             }, primary: true },
             { id: "close", label: t(strings.goldens.close), onSelect: () => setConfirmRegenerate(false) },
-          ]} />
-        </DialogFooter>
+        ]}
+      >
+        {null}
       </Dialog>
 
       <Dialog
         open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        ariaLabel={t(strings.goldens.confirmDelete, { slug: golden.slug })}
-      >
-        <DialogTitle>{t(strings.goldens.delete)}</DialogTitle>
-        <DialogDescription>{t(strings.goldens.confirmDelete, { slug: golden.slug })}</DialogDescription>
-        <DialogFooter>
-          <OverlayActionBar actions={[
+        title={t(strings.goldens.delete)}
+        description={t(strings.goldens.confirmDelete, { slug: golden.slug })}
+        closeLabel={t(strings.goldens.close)}
+        onClose={() => setConfirmDelete(false)}
+        actions={[
             { id: "delete", label: t(strings.goldens.delete), onSelect: () => {
               setConfirmDelete(false);
               deleteMutation.mutate(golden.slug);
             }, primary: true, tone: "destructive" },
             { id: "close", label: t(strings.goldens.close), onSelect: () => setConfirmDelete(false) },
-          ]} />
-        </DialogFooter>
+        ]}
+      >
+        {null}
       </Dialog>
     </section>
   );

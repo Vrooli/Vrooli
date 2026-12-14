@@ -227,6 +227,24 @@ func (s *Service) AnswerFile(ctx context.Context, askID, recipient, name string)
 	return readAnswerBlob(s, ctx, askID, recipient, name, func(ask AskRecord) []AnswerAttachment { return ask.AnswerAttachments })
 }
 
+// AnswerImageFor reads an answer image only when the audience may read the ask.
+func (s *Service) AnswerImageFor(ctx context.Context, askID, recipient, name string, audience AskAudience) (AnswerImage, []byte, error) {
+	ask, err := s.GetAskFor(ctx, askID, recipient, audience)
+	if err != nil {
+		return AnswerImage{}, nil, err
+	}
+	return readAnswerBlobFromAsk(s, ctx, ask, name, ask.AnswerImages)
+}
+
+// AnswerFileFor reads an answer file only when the audience may read the ask.
+func (s *Service) AnswerFileFor(ctx context.Context, askID, recipient, name string, audience AskAudience) (AnswerAttachment, []byte, error) {
+	ask, err := s.GetAskFor(ctx, askID, recipient, audience)
+	if err != nil {
+		return AnswerAttachment{}, nil, err
+	}
+	return readAnswerBlobFromAsk(s, ctx, ask, name, ask.AnswerAttachments)
+}
+
 type answerBlobReference interface {
 	answerBlobFields() (name, hash string, size int64)
 }
@@ -245,7 +263,12 @@ func readAnswerBlob[T answerBlobReference](s *Service, ctx context.Context, askI
 	if err != nil {
 		return zero, nil, err
 	}
-	for _, attachment := range selectAttachments(ask) {
+	return readAnswerBlobFromAsk(s, ctx, ask, name, selectAttachments(ask))
+}
+
+func readAnswerBlobFromAsk[T answerBlobReference](s *Service, ctx context.Context, ask AskRecord, name string, attachments []T) (T, []byte, error) {
+	var zero T
+	for _, attachment := range attachments {
 		attachmentName, hash, size := attachment.answerBlobFields()
 		if attachmentName != name {
 			continue

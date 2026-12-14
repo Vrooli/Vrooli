@@ -1,3 +1,5 @@
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 import { useEffect, useRef, useState } from "react";
 import { create } from "@bufbuild/protobuf";
 import type { SessionRef } from "@vrooli/proto-types/common/v1/surface_pb";
@@ -73,10 +75,10 @@ export function DesktopFlowPanel(props: Props) {
   {failed && <p role="alert">{t(strings.desktopFlows.failed)}</p>}
   {steps.map((step, index) => <fieldset key={step.id} className="space-y-2 rounded border border-app-border p-2" disabled={props.busy || uncertain}>
    <legend>{index + 1}. {t(step.kind === "desktop-text" ? strings.desktopFlows.insert : strings.desktopFlows.assert)}</legend>
-   <label>{t(strings.desktopFlows.window)}<input className={inputClass} value={step.window} maxLength={4096} onChange={event => edit(index, { window: event.target.value })} /></label>
-   <label>{t(strings.desktopFlows.field)}<input className={inputClass} value={step.field} maxLength={4096} onChange={event => edit(index, { field: event.target.value })} /></label>
-   <label>{t(step.kind === "desktop-text" ? strings.desktopFlows.text : strings.desktopFlows.expected)}<textarea className={inputClass} value={step.text} maxLength={4096} onChange={event => edit(index, { text: event.target.value })} /></label>
-   {step.kind === "desktop-text" && <label>{t(strings.desktopFlows.position)}<input className={inputClass} type="number" min={0} max={2147483647} value={step.position} onChange={event => edit(index, { position: Number(event.target.value) })} /></label>}
+   <label>{t(strings.desktopFlows.window)}<RclInput className={inputClass} value={step.window} maxLength={4096} onChange={event => edit(index, { window: event.target.value })} /></label>
+   <label>{t(strings.desktopFlows.field)}<RclInput className={inputClass} value={step.field} maxLength={4096} onChange={event => edit(index, { field: event.target.value })} /></label>
+   <label>{t(step.kind === "desktop-text" ? strings.desktopFlows.text : strings.desktopFlows.expected)}<RclTextarea className={inputClass} value={step.text} maxLength={4096} onChange={event => edit(index, { text: event.target.value })} /></label>
+   {step.kind === "desktop-text" && <label>{t(strings.desktopFlows.position)}<RclInput className={inputClass} type="number" min={0} max={2147483647} value={step.position} onChange={event => edit(index, { position: Number(event.target.value) })} /></label>}
    <Button size="lg" shape="square" type="button" variant="outline" onClick={() => change(steps.filter((_, i) => i !== index))}>{t(strings.desktopFlows.remove)}</Button>
   </fieldset>)}
   <div className="flex flex-wrap gap-2">
@@ -86,10 +88,10 @@ export function DesktopFlowPanel(props: Props) {
    {uncertain && <Button variant="primary" size="lg" shape="square" type="button" disabled={props.busy || !admitted} onClick={() => void execute(pending)}>{t(strings.desktopFlows.check)}</Button>}
   </div>
   {pending && <p role="status">{t(result?.disposition === "passed" ? strings.desktopFlows.passed : strings.desktopFlows.uncertain, { count: result?.confirmed ?? 0 })}</p>}
-  <label>{t(strings.desktopFlows.context)}<input className={inputClass} value={contextKey} maxLength={256} disabled={props.busy} onChange={event => { setContextKey(event.target.value); setSaved(undefined); }} /></label>
+  <label>{t(strings.desktopFlows.context)}<RclInput className={inputClass} value={contextKey} maxLength={256} disabled={props.busy} onChange={event => { setContextKey(event.target.value); setSaved(undefined); }} /></label>
   <Button variant="primary" size="lg" shape="square" type="button" disabled={props.busy || !admitted || !verified || !contextKey.trim()} onClick={() => void library(true)}>{t(strings.desktopFlows.save)}</Button>
-  <label>{t(strings.desktopFlows.savedId)}<input className={inputClass} value={savedId} disabled={props.busy} onChange={event => { setSavedId(event.target.value); setSaved(undefined); }} /></label>
-  <label>{t(strings.desktopFlows.version)}<input className={inputClass} type="number" min={1} value={version} disabled={props.busy} onChange={event => { setVersion(Number(event.target.value)); setSaved(undefined); }} /></label>
+  <label>{t(strings.desktopFlows.savedId)}<RclInput className={inputClass} value={savedId} disabled={props.busy} onChange={event => { setSavedId(event.target.value); setSaved(undefined); }} /></label>
+  <label>{t(strings.desktopFlows.version)}<RclInput className={inputClass} type="number" min={1} value={version} disabled={props.busy} onChange={event => { setVersion(Number(event.target.value)); setSaved(undefined); }} /></label>
   <Button variant="primary" size="lg" shape="square" type="button" disabled={props.busy || !props.session || !savedId || !Number.isInteger(version) || version < 1 || !contextKey.trim()} onClick={() => void library(false)}>{t(strings.desktopFlows.load)}</Button>
   {saved && <>
    <p>{t(strings.desktopFlows.loaded, { id: saved.id, version: saved.version })}</p>

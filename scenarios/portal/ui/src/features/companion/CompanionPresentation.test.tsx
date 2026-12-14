@@ -1,6 +1,7 @@
 // provider-free-exception: The test uses a provider-free or feature-specific harness to isolate its boundary.
 import { useEffect, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { contextImagePoint, contextImageSource, CompanionPresentation, CompanionToolbar, useCompanionStop, type PresentationMode } from "./CompanionPresentation";
 import { strings } from "../../consts/strings";
@@ -165,7 +166,8 @@ it("keeps keyboard focus in the Quit decision and restores the draft on Escape",
  await waitFor(()=>expect(draft).toHaveFocus());
 });
 
-it("reconciles a lost shortcut reply without repeating registration", async () => {
+it("validates shortcut input and submits by Enter without repeating registration", async () => {
+ const user = userEvent.setup();
  let registered = false;
  const setShortcut = vi.fn(() => { registered = true; return Promise.reject(new Error("lost reply")); });
  window.desktopPresentation = {
@@ -175,8 +177,13 @@ it("reconciles a lost shortcut reply without repeating registration", async () =
  };
  render(<CompanionPresentation><CompanionToolbar /></CompanionPresentation>);
  const input = await screen.findByLabelText(strings.companion.shortcutSetting);
- fireEvent.change(input, { target: { value: "Control+Alt+P" } });
- fireEvent.submit(input.closest("form")!);
+ await user.clear(input);
+ await user.keyboard("{Enter}");
+ expect(setShortcut).not.toHaveBeenCalled();
+ await user.type(input, "not-a-shortcut{Enter}");
+ expect(setShortcut).not.toHaveBeenCalled();
+ await user.clear(input);
+ await user.type(input, "Control+Alt+P{Enter}");
  await waitFor(() => expect(screen.getByRole("option", { name: strings.companion.hidden })).toBeInTheDocument());
  expect(setShortcut).toHaveBeenCalledOnce();
  expect(setShortcut).toHaveBeenCalledWith("Control+Alt+P");

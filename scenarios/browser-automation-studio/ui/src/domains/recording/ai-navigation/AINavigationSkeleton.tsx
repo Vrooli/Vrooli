@@ -13,7 +13,7 @@ interface SkeletonProps {
 function Skeleton({ className = '' }: SkeletonProps) {
   return (
     <div
-      className={`animate-pulse bg-gray-200 dark:bg-gray-700 rounded ${className}`}
+      className={`animate-pulse bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)] rounded ${className}`}
     />
   );
 }
@@ -23,7 +23,7 @@ function Skeleton({ className = '' }: SkeletonProps) {
  */
 export function AINavigationStepSkeleton() {
   return (
-    <div className="py-2 px-3 border-b border-gray-200 dark:border-gray-700">
+    <div className="py-2 px-3 border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
       <div className="flex items-center gap-3">
         <Skeleton className="w-6 h-6 rounded" />
         <Skeleton className="w-4 h-4 rounded" />
@@ -41,7 +41,7 @@ export function AINavigationStepSkeleton() {
  */
 export function AINavigationTimelineSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="divide-y divide-gray-200 dark:divide-gray-700">
+    <div className="divide-y divide-[color:var(--color-neutral-gray-200)] dark:divide-[color:var(--color-neutral-gray-700)]">
       {Array.from({ length: count }).map((_, i) => (
         <AINavigationStepSkeleton key={i} />
       ))}
@@ -54,14 +54,14 @@ export function AINavigationTimelineSkeleton({ count = 3 }: { count?: number }) 
  */
 export function AIProcessingIndicator({ message = 'AI is processing...' }: { message?: string }) {
   return (
-    <div className="flex items-center gap-3 p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+    <div className="flex items-center gap-3 p-4 bg-[color:var(--color-accent-purple-50)] dark:bg-[color:var(--color-accent-purple-900)]/20 rounded-lg border border-[color:var(--color-accent-purple-200)] dark:border-[color:var(--color-accent-purple-800)]">
       <div className="relative">
-        <div className="w-8 h-8 border-2 border-purple-200 dark:border-purple-800 rounded-full" />
+        <div className="w-8 h-8 border-2 border-[color:var(--color-accent-purple-200)] dark:border-[color:var(--color-accent-purple-800)] rounded-full" />
         <div className="absolute top-0 left-0 w-8 h-8 border-2 border-transparent border-t-purple-500 rounded-full animate-spin" />
       </div>
       <div>
-        <p className="text-sm font-medium text-purple-700 dark:text-purple-300">{message}</p>
-        <p className="text-xs text-purple-500 dark:text-purple-400">This may take a moment...</p>
+        <p className="text-sm font-medium text-[color:var(--color-accent-purple-700)] dark:text-[color:var(--color-accent-purple-300)]">{message}</p>
+        <p className="text-xs text-[color:var(--color-accent-purple-500)] dark:text-[color:var(--color-accent-purple-400)]">This may take a moment...</p>
       </div>
     </div>
   );
@@ -72,13 +72,13 @@ export function AIProcessingIndicator({ message = 'AI is processing...' }: { mes
  */
 export function WebSocketConnectingIndicator() {
   return (
-    <div className="flex items-center gap-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+    <div className="flex items-center gap-2 p-3 bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/20 rounded-lg border border-[color:var(--color-primary-blue-200)] dark:border-[color:var(--color-primary-blue-800)]">
       <div className="flex space-x-1">
-        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+        <div className="w-2 h-2 bg-[color:var(--color-primary-blue-500)] rounded-full animate-bounce" />
+        <div className="w-2 h-2 bg-[color:var(--color-primary-blue-500)] rounded-full animate-bounce [animation-delay:150ms]" />
+        <div className="w-2 h-2 bg-[color:var(--color-primary-blue-500)] rounded-full animate-bounce [animation-delay:300ms]" />
       </div>
-      <span className="text-sm text-blue-700 dark:text-blue-300">
+      <span className="text-sm text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-300)]">
         Connecting to server...
       </span>
     </div>

@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/vrooli/cli-core/keycatalog"
 	"github.com/vrooli/cli-core/mcpcatalog"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	"github.com/vrooli/vrooli/scenarios/integration-hub/cli/internal/testutil"
@@ -53,6 +55,31 @@ func TestOfflineStatus(t *testing.T) {
 	}
 	if strings.Contains(buf.String(), "private") || !strings.Contains(buf.String(), "revoked") {
 		t.Fatal(buf.String())
+	}
+}
+
+func TestFailedProbeOffersRecoveryInsteadOfRepeatingTheSameProbe(t *testing.T) {
+	catalog, err := mcpcatalog.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, ok := catalog.Lookup("github")
+	if !ok {
+		t.Fatal("missing GitHub MCP server")
+	}
+	failed := mcpcatalog.ProbeStatus{State: "probe_failed"}
+	entry := mcpcatalog.EntryStatus{Availability: "configured_unchecked", AuthState: "host_managed_unverified"}
+	got := mcpNextAction(server, mcpcatalog.EntryStatus{Availability: "configured_unchecked"}, failed, "")
+	if strings.Contains(got, "vrooli mcp probe") || !strings.Contains(got, "Review server configuration and connectivity") {
+		t.Fatalf("failed probe should point to recovery, got %q", got)
+	}
+	hostAuth := mcpNextAction(server, entry, failed, "")
+	if hostAuth != server.Auth.NextStep || !strings.Contains(hostAuth, "Authenticate GitHub in the selected MCP host") {
+		t.Fatalf("host-managed OAuth failure should use its declared recovery step, got %q", hostAuth)
+	}
+	notProbed := mcpNextAction(server, entry, mcpcatalog.ProbeStatus{State: "not_probed"}, "")
+	if notProbed != "Run vrooli mcp probe github" {
+		t.Fatalf("unprobed server should retain its probe action, got %q", notProbed)
 	}
 }
 
@@ -166,6 +193,7 @@ func TestStatusCommand(t *testing.T) {
 }
 
 func TestStatusSeparatesStorageFromProvider(t *testing.T) {
+	checkedAt := "2026-12-14T15:04:05Z"
 	for _, tc := range []struct {
 		reason, freshness string
 		attention         int
@@ -173,10 +201,102 @@ func TestStatusSeparatesStorageFromProvider(t *testing.T) {
 		{"provider_accepted", "fresh", 0}, {"provider_accepted", "stale", 1}, {"provider_rejected", "fresh", 1}, {"", "fresh", 1}, {"provider_stale", "fresh", 1},
 	} {
 		var r healthReport
-		r.addConnections([]*commonv1.Connection{{Id: "research", ConnectorId: "firecrawl", ConnectorName: "Firecrawl", CredentialAuthorityRef: "private-store", AccountIdentity: "private-owner", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, ReasonCode: tc.reason, Freshness: tc.freshness}}, true)
+		r.addConnections([]*commonv1.Connection{{Id: "research", ConnectorId: "firecrawl", ConnectorName: "Firecrawl", CredentialAuthorityRef: "private-store", AccountIdentity: "private-owner", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, ReasonCode: tc.reason, Freshness: tc.freshness, ProviderCheckedAt: checkedAt}}, true)
 		var buf bytes.Buffer
-		if err := r.render(&buf, true); err != nil || r.Attention != tc.attention || r.Matched != 1 || len(r.Connections) != tc.attention || strings.Contains(buf.String(), "private-") {
+		if err := r.render(&buf, true); err != nil || r.Attention != tc.attention || r.Matched != 1 || len(r.Connections) != tc.attention || strings.Contains(buf.String(), "private-") || tc.attention == 1 && !strings.Contains(buf.String(), checkedAt) {
 			t.Fatal(tc, buf.String())
 		}
+	}
+	var report healthReport
+	report.addConnections([]*commonv1.Connection{{Id: "research", ConnectorId: "firecrawl", ConnectorName: "Firecrawl", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, ReasonCode: "provider_accepted", Freshness: "fresh", ProviderCheckedAt: checkedAt}}, false)
+	var human bytes.Buffer
+	if err := report.render(&human, false); err != nil || !strings.Contains(human.String(), "PROVIDER CHECKED (UTC)") || !strings.Contains(human.String(), checkedAt) {
+		t.Fatalf("human status omitted provider check time: %v %s", err, human.String())
+	}
+}
+
+func TestOAuthConnectionDoesNotUseAPIKeyStorageFreshness(t *testing.T) {
+	var report healthReport
+	report.addConnections([]*commonv1.Connection{{
+		Id: "gmail-account", ConnectorId: "gmail", ConnectorName: "Gmail",
+		Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, Freshness: "never",
+	}}, true)
+	if report.Attention != 0 || len(report.Connections) != 0 {
+		t.Fatalf("Gmail connection incorrectly requires API-key freshness: %#v", report)
+	}
+}
+
+func TestManagedConnectorInventoryIsHonestAndComplete(t *testing.T) {
+	unknown := managedConnectorInventory("unavailable", nil, "firecrawl")
+	if len(unknown) != 1 || unknown[0].ID != "firecrawl" || unknown[0].State != "unknown" || !unknown[0].ProviderCheck || unknown[0].Connections != 0 {
+		t.Fatalf("unexpected unavailable inventory: %#v", unknown)
+	}
+	all := managedConnectorInventory("available", nil, "")
+	ids := map[string]bool{}
+	for _, row := range all {
+		ids[row.ID] = true
+		if row.State != "unconfigured" || row.Next == "" {
+			t.Fatalf("unconfigured connector has misleading state: %#v", row)
+		}
+	}
+	expected := append(keycatalog.All(), keycatalog.Connector{ID: "gmail", Name: "Gmail"})
+	if len(all) != len(expected) || !ids["gmail"] || !ids["firecrawl"] {
+		t.Fatalf("inventory omitted managed connectors: count=%d want=%d gmail=%v firecrawl=%v", len(all), len(expected), ids["gmail"], ids["firecrawl"])
+	}
+	for _, connector := range expected {
+		if !ids[connector.ID] {
+			t.Errorf("inventory omitted catalog connector %s", connector.ID)
+		}
+		if connector.ID == "jina" {
+			for _, row := range all {
+				if row.ID == "jina" && row.ProviderCheckNote != connector.ProviderCheckNote {
+					t.Errorf("Jina health limitation not propagated: %+v", row)
+				}
+			}
+		}
+	}
+	configured := managedConnectorInventory("available", []*commonv1.Connection{{ConnectorId: "firecrawl", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, Freshness: "fresh", ReasonCode: "provider_accepted"}}, "firecrawl")
+	if len(configured) != 1 || configured[0].State != "configured" || configured[0].Connections != 1 || configured[0].Next != "" {
+		t.Fatalf("connected account not reflected: %#v", configured)
+	}
+	stale := managedConnectorInventory("available", []*commonv1.Connection{{ConnectorId: "firecrawl", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, Freshness: "stale", ReasonCode: "provider_stale", NextAction: "Probe stored key"}}, "firecrawl")
+	if len(stale) != 1 || stale[0].State != "needs_attention" || stale[0].Next != "Probe stored key" {
+		t.Fatalf("stale account not surfaced: %#v", stale)
+	}
+	mixed := managedConnectorInventory("available", []*commonv1.Connection{
+		{ConnectorId: "firecrawl", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, Freshness: "fresh", ReasonCode: "provider_accepted"},
+		{ConnectorId: "firecrawl", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_REVOKED, NextAction: "Rotate or remove"},
+	}, "firecrawl")
+	if len(mixed) != 1 || mixed[0].State != "needs_attention" || mixed[0].Connections != 2 {
+		t.Fatalf("one healthy account hid another broken account: %#v", mixed)
+	}
+}
+
+func TestStatusSurfacesUnreadableToolReceiptWhenToolFilterDoesNotMatch(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "catalog.json")
+	catalog, err := mcpcatalog.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, ok := catalog.PublicToolServer("firecrawl")
+	if !ok {
+		t.Fatal("missing Firecrawl public server")
+	}
+	at := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	session := &mcpcatalog.PublicSession{Observation: mcpcatalog.ProbeResult{ProtocolVersion: "2025-11-25"}, Tools: []mcpcatalog.PublicTool{{Name: server.ExpectedTools[0], InputSchema: json.RawMessage(`{"type":"object"}`)}}}
+	if err := mcpcatalog.SavePublicDiscovery(path, server, session, at); err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(filepath.Dir(path), "tool-health", "*.json"))
+	if err != nil || len(files) != 1 {
+		t.Fatal(files, err)
+	}
+	if err := os.WriteFile(files[0], []byte(`{"invalid":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var report healthReport
+	err = report.inspectMCP(path, "firecrawl", "firecrawl_search", at, catalog, false)
+	if err == nil || report.MCPSource != "partial" || report.Matched != 1 || len(report.Servers) != 1 || report.Servers[0].Next != "Review unreadable MCP health receipts" {
+		t.Fatalf("unreadable receipt was hidden: err=%v report=%+v", err, report)
 	}
 }

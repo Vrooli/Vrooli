@@ -78,6 +78,7 @@ var remoteProfileProxyAllowlist = []string{
 	"/admin/download-storage",
 	"/admin/download-artifacts",
 	"/admin/download-assets",
+	"/admin/download-components",
 	"/admin/download-apps",
 	// Channel head/promote/halt/recover ride the same download domain as the
 	// artifact and asset routes above; scenario-to-desktop promotes a release

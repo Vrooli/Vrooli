@@ -4,7 +4,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { Select } from "@vrooli/react-component-library/Select/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 
 import { selectors } from "../consts/selectors";
@@ -19,6 +19,12 @@ import { BackendState, ColorSchema, type BackendStatus } from "@vrooli/proto-typ
 import { PolicyConfigSchema, type PolicyConfig } from "@vrooli/proto-types/lighting-control/v1/policy/policy_pb";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 // Literal references so the strings lint can see every catalog key in use.
@@ -64,9 +70,9 @@ export function SettingsPage() {
       <AccountSession />
       <NativeLightingSetup />
       <section className="lightdesk-panel" aria-labelledby="backend-observation-heading">
-        <div className="lightdesk-panel-heading"><h2 id="backend-observation-heading">{t(copy.backendObservation)}</h2><button className="lightdesk-button lightdesk-button--small" onClick={() => void refresh()}><RefreshCw size={15} aria-hidden="true"/>{t(copy.refresh)}</button></div>
-        {desk.isLoading ? <p role="status">{t(copy.checking)}</p> : desk.isError ? <div role="alert" className="lightdesk-alert"><AlertTriangle aria-hidden="true"/>{t(copy.statusUnavailable, { message: desk.error.message })}<button className="lightdesk-button" onClick={() => void refresh()}>{t(copy.retry)}</button></div> : <BackendSetup backend={desk.data?.backend}/>}
-        <button className="lightdesk-button" disabled={busy || desk.data?.backend?.state !== BackendState.READY} onClick={() => void run(() => lightingApi.reconcile())}>{t(copy.reconcile)}</button>
+        <div className="lightdesk-panel-heading"><h2 id="backend-observation-heading">{t(copy.backendObservation)}</h2><RclButton type="submit" className="lightdesk-button lightdesk-button--small" onClick={() => void refresh()}><RefreshCw size={15} aria-hidden="true"/>{t(copy.refresh)}</RclButton></div>
+        {desk.isLoading ? <p role="status">{t(copy.checking)}</p> : desk.isError ? <div role="alert" className="lightdesk-alert"><AlertTriangle aria-hidden="true"/>{t(copy.statusUnavailable, { message: desk.error.message })}<RclButton type="submit" className="lightdesk-button" onClick={() => void refresh()}>{t(copy.retry)}</RclButton></div> : <BackendSetup backend={desk.data?.backend}/>}
+        <RclButton type="submit" className="lightdesk-button" disabled={busy || desk.data?.backend?.state !== BackendState.READY} onClick={() => void run(() => lightingApi.reconcile())}>{t(copy.reconcile)}</RclButton>
       </section>
       <SettingsList variant="auto">
         <SettingsList.Group label={t(strings.pages.settings.preferences)}>
@@ -94,14 +100,14 @@ export function SettingsPage() {
       <section className="lightdesk-panel" aria-labelledby="policy-settings-heading">
         <div className="lightdesk-panel-heading"><h2 id="policy-settings-heading">{t(copy.policyTitle)}</h2></div>
         {!draftConfig ? <p className="lightdesk-muted">{t(copy.notAvailable)}</p> : <div className="lightdesk-settings-form">
-          <label className="lightdesk-field">{t(copy.staleAfter)} <strong>{t(copy.secondsValue, { count: draftConfig.sourceMaxAgeSeconds })}</strong><input type="range" min="10" max="600" step="10" value={draftConfig.sourceMaxAgeSeconds} onChange={(event) => updateConfig({ sourceMaxAgeSeconds: Number(event.target.value) })}/></label>
-          <label className="lightdesk-field">{t(copy.maximumBrightness)} <strong>{draftConfig.brightnessCapPercent}%</strong><input type="range" min="0" max="100" value={draftConfig.brightnessCapPercent} onChange={(event) => updateConfig({ brightnessCapPercent: Number(event.target.value), staleFallbackBrightnessPercent: Math.min(draftConfig.staleFallbackBrightnessPercent, Number(event.target.value)) })}/></label>
-          <label className="lightdesk-field">{t(copy.loadEnters)} <strong>{draftConfig.loadEnterPercent}%</strong><input type="range" min="10" max="100" value={draftConfig.loadEnterPercent} onChange={(event) => updateConfig({ loadEnterPercent: Number(event.target.value), loadExitPercent: Math.min(draftConfig.loadExitPercent, Number(event.target.value) - 1) })}/></label>
-          <label className="lightdesk-field">{t(copy.loadExits)} <strong>{draftConfig.loadExitPercent}%</strong><input type="range" min="0" max={Math.max(0, draftConfig.loadEnterPercent - 1)} value={Math.min(draftConfig.loadExitPercent, draftConfig.loadEnterPercent - 1)} onChange={(event) => updateConfig({ loadExitPercent: Number(event.target.value) })}/></label>
-          <label className="lightdesk-field">{t(copy.debounce)} <strong>{t(copy.secondsValue, { count: draftConfig.debounceSeconds })}</strong><input type="range" min="0" max="60" value={draftConfig.debounceSeconds} onChange={(event) => updateConfig({ debounceSeconds: Number(event.target.value) })}/></label>
-          <label className="lightdesk-field">{t(copy.fallbackColor)}<input type="color" value={colorHex(draftConfig.staleFallbackColor)} onChange={(event) => updateConfig({ staleFallbackColor: create(ColorSchema, fromHex(event.target.value)) })}/></label>
-          <label className="lightdesk-field">{t(copy.fallbackBrightness)} <strong>{draftConfig.staleFallbackBrightnessPercent}%</strong><input type="range" min="0" max={draftConfig.brightnessCapPercent} value={Math.min(draftConfig.staleFallbackBrightnessPercent, draftConfig.brightnessCapPercent)} onChange={(event) => updateConfig({ staleFallbackBrightnessPercent: Number(event.target.value) })}/></label>
-          <button className="lightdesk-button lightdesk-button--primary" disabled={busy || !dirtyConfig} onClick={() => void saveConfig()}>{t(copy.savePolicy)}</button>
+          <RclSlider className="lightdesk-field" label={<>{t(copy.staleAfter)} <strong>{t(copy.secondsValue, { count: draftConfig.sourceMaxAgeSeconds })}</strong></>} min={10} max={600} step={10} value={draftConfig.sourceMaxAgeSeconds} onChange={(value) => updateConfig({ sourceMaxAgeSeconds: value })}/>
+          <RclSlider className="lightdesk-field" label={<>{t(copy.maximumBrightness)} <strong>{draftConfig.brightnessCapPercent}%</strong></>} min={0} max={100} value={draftConfig.brightnessCapPercent} onChange={(value) => updateConfig({ brightnessCapPercent: value, staleFallbackBrightnessPercent: Math.min(draftConfig.staleFallbackBrightnessPercent, value) })}/>
+          <RclSlider className="lightdesk-field" label={<>{t(copy.loadEnters)} <strong>{draftConfig.loadEnterPercent}%</strong></>} min={10} max={100} value={draftConfig.loadEnterPercent} onChange={(value) => updateConfig({ loadEnterPercent: value, loadExitPercent: Math.min(draftConfig.loadExitPercent, value - 1) })}/>
+          <RclSlider className="lightdesk-field" label={<>{t(copy.loadExits)} <strong>{draftConfig.loadExitPercent}%</strong></>} min={0} max={Math.max(0, draftConfig.loadEnterPercent - 1)} value={Math.min(draftConfig.loadExitPercent, draftConfig.loadEnterPercent - 1)} onChange={(value) => updateConfig({ loadExitPercent: value })}/>
+          <RclSlider className="lightdesk-field" label={<>{t(copy.debounce)} <strong>{t(copy.secondsValue, { count: draftConfig.debounceSeconds })}</strong></>} min={0} max={60} value={draftConfig.debounceSeconds} onChange={(value) => updateConfig({ debounceSeconds: value })}/>
+          <label className="lightdesk-field">{t(copy.fallbackColor)}<RclInput type="color" value={colorHex(draftConfig.staleFallbackColor)} onChange={(event) => updateConfig({ staleFallbackColor: create(ColorSchema, fromHex(event.target.value)) })}/></label>
+          <RclSlider className="lightdesk-field" label={<>{t(copy.fallbackBrightness)} <strong>{draftConfig.staleFallbackBrightnessPercent}%</strong></>} min={0} max={draftConfig.brightnessCapPercent} value={Math.min(draftConfig.staleFallbackBrightnessPercent, draftConfig.brightnessCapPercent)} onChange={(value) => updateConfig({ staleFallbackBrightnessPercent: value })}/>
+          <RclButton type="submit" className="lightdesk-button lightdesk-button--primary" disabled={busy || !dirtyConfig} onClick={() => void saveConfig()}>{t(copy.savePolicy)}</RclButton>
           {saved ? <p role="status" className="lightdesk-notice">{saved}</p> : null}{saveError ? <p role="alert" className="lightdesk-alert">{saveError}</p> : null}
         </div>}
         <p className="lightdesk-muted">{t(copy.recoveryNote)}</p>
@@ -202,9 +208,9 @@ function NativeLightingSetup() {
   const actionsBlocked = pending || devicePending || status.isFetching || status.isError || uncertain;
   const setupBlocked = actionsBlocked || deviceRecovery || Boolean(observed?.deviceAccessPending);
   return <section className="lightdesk-panel" aria-labelledby="setup-heading" aria-busy={pending || status.isFetching}>
-    <div className="lightdesk-panel-heading"><h2 id="setup-heading">{t(copy.setupTitle)}</h2><button className="lightdesk-button lightdesk-button--small" disabled={pending || status.isFetching} onClick={() => void refreshStatus()}><RefreshCw size={15} aria-hidden="true"/>{t(copy.ownerRefresh)}</button></div>
+    <div className="lightdesk-panel-heading"><h2 id="setup-heading">{t(copy.setupTitle)}</h2><RclButton type="submit" className="lightdesk-button lightdesk-button--small" disabled={pending || status.isFetching} onClick={() => void refreshStatus()}><RefreshCw size={15} aria-hidden="true"/>{t(copy.ownerRefresh)}</RclButton></div>
     <p className="lightdesk-muted">{t(copy.ownerIntro)}</p>
-    {status.isLoading ? <p role="status">{t(copy.ownerLoading)}</p> : status.isError ? <div role="alert" className="lightdesk-alert">{setupIdentityError(status.error) ? <><p>{t(strings.errors.permission_denied)}</p><p>{t(strings.lightDesk.account.intro)}</p><Link className="lightdesk-link" to={{ pathname, search, hash: "#account-heading" }} onClick={revealAccount}>{t(strings.lightDesk.account.signIn)}</Link></> : t(copy.ownerStatusFailed, { message: status.error.message })}<button className="lightdesk-button" onClick={() => void refreshStatus()}>{t(copy.ownerRetry)}</button></div> : observed && <>
+    {status.isLoading ? <p role="status">{t(copy.ownerLoading)}</p> : status.isError ? <div role="alert" className="lightdesk-alert">{setupIdentityError(status.error) ? <><p>{t(strings.errors.permission_denied)}</p><p>{t(strings.lightDesk.account.intro)}</p><Link className="lightdesk-link" to={{ pathname, search, hash: "#account-heading" }} onClick={revealAccount}>{t(strings.lightDesk.account.signIn)}</Link></> : t(copy.ownerStatusFailed, { message: status.error.message })}<RclButton type="submit" className="lightdesk-button" onClick={() => void refreshStatus()}>{t(copy.ownerRetry)}</RclButton></div> : observed && <>
       <dl className="lightdesk-inspector-list">
         <div><dt>{t(copy.intentPhase)}</dt><dd>{observed.phase || t(copy.notReported)}</dd></div>
         <div><dt>{t(copy.ownerState)}</dt><dd>{observed.state || t(copy.notReported)}</dd></div>
@@ -218,11 +224,9 @@ function NativeLightingSetup() {
       {observed.ready && <p className="lightdesk-muted">{t(copy.physicalUnverified)}</p>}
       {selection && <fieldset className="lightdesk-settings-form" disabled={setupBlocked || !disabled}>
         <legend>{t(copy.selectionTitle)}</legend>
-        <label className="lightdesk-select-label">{t(copy.installationSource)}<select value={selection.source} onChange={(event) => chooseSource(event.target.value === String(InstallationSource.MANAGED) ? InstallationSource.MANAGED : InstallationSource.EXISTING)}>
-          <option value={InstallationSource.MANAGED}>{t(copy.managedSource)}</option><option value={InstallationSource.EXISTING}>{t(copy.existingSource)}</option>
-        </select></label>
-        <label className="lightdesk-field">{t(copy.selectedVersion)}<input maxLength={64} readOnly={selection.source === InstallationSource.MANAGED} value={selection.version} onChange={(event) => changeSelection({ version: event.target.value })}/></label>
-        <label className="lightdesk-field">{t(copy.selectedHash)}<input maxLength={64} readOnly={selection.source === InstallationSource.MANAGED} spellCheck={false} autoComplete="off" value={selection.sha256} onChange={(event) => changeSelection({ sha256: event.target.value })}/></label>
+        <label className="lightdesk-select-label">{t(copy.installationSource)}<RclSelect options={[{ value: String(InstallationSource.MANAGED), label: String(t(copy.managedSource)) }, { value: String(InstallationSource.EXISTING), label: String(t(copy.existingSource)) }]} value={selection.source} onValueChange={(selectedValue) => chooseSource(selectedValue === String(InstallationSource.MANAGED) ? InstallationSource.MANAGED : InstallationSource.EXISTING)}></RclSelect></label>
+        <label className="lightdesk-field">{t(copy.selectedVersion)}<RclInput maxLength={64} readOnly={selection.source === InstallationSource.MANAGED} value={selection.version} onChange={(event) => changeSelection({ version: event.target.value })}/></label>
+        <label className="lightdesk-field">{t(copy.selectedHash)}<RclInput maxLength={64} readOnly={selection.source === InstallationSource.MANAGED} spellCheck={false} autoComplete="off" value={selection.sha256} onChange={(event) => changeSelection({ sha256: event.target.value })}/></label>
         <div><span>{t(copy.devicePolicy)}</span><p className="lightdesk-muted">{selection.devicePolicyId || t(copy.policyNotEnrolled)}</p></div>
         <p className="lightdesk-muted">{t(selection.source === InstallationSource.EXISTING ? copy.existingHint : copy.managedHint)}</p>
       </fieldset>}
@@ -235,14 +239,14 @@ function NativeLightingSetup() {
         onPolicyChange={(policyId) => { changeSelection({ devicePolicyId: policyId }); void refreshStatus(); }}
       />
       <div className="lightdesk-editor-actions">
-        <button className="lightdesk-button" disabled={setupBlocked || !disabled || !validSelection} onClick={() => selection && void execute(() => lightingSetupApi.setup(selection))}>{t(copy.prepareSetup)}</button>
-        <button className="lightdesk-button lightdesk-button--primary" disabled={setupBlocked || !disabled || !observed.setupVerified || !validSelection || !selection.devicePolicyId.trim() || edited || !observed.selection} onClick={() => { const selected = observed.selection; if (selected) void execute(() => lightingSetupApi.enable(selected)); }}>{t(copy.enableLighting)}</button>
-        <button className="lightdesk-button" disabled={actionsBlocked || !(observed.phase === "enabled" || observed.phase === "disabling")} onClick={() => void execute(() => lightingSetupApi.disable())}>{t(copy.disableLighting)}</button>
+        <RclButton type="submit" className="lightdesk-button" disabled={setupBlocked || !disabled || !validSelection} onClick={() => selection && void execute(() => lightingSetupApi.setup(selection))}>{t(copy.prepareSetup)}</RclButton>
+        <RclButton type="submit" className="lightdesk-button lightdesk-button--primary" disabled={setupBlocked || !disabled || !observed.setupVerified || !validSelection || !selection.devicePolicyId.trim() || edited || !observed.selection} onClick={() => { const selected = observed.selection; if (selected) void execute(() => lightingSetupApi.enable(selected)); }}>{t(copy.enableLighting)}</RclButton>
+        <RclButton type="submit" className="lightdesk-button" disabled={actionsBlocked || !(observed.phase === "enabled" || observed.phase === "disabling")} onClick={() => void execute(() => lightingSetupApi.disable())}>{t(copy.disableLighting)}</RclButton>
       </div>
       <p className="lightdesk-muted">{t(copy.setupDoesNotEnable)}</p>
     </>}
     {pending && <p role="status">{t(copy.ownerWorking)}</p>}
-    {actionError && <div role="alert" className="lightdesk-alert">{actionError}<p>{t(copy.refreshAfterError)}</p><button className="lightdesk-button" disabled={pending || status.isFetching} onClick={() => void refreshStatus()}>{t(copy.ownerRetry)}</button></div>}
+    {actionError && <div role="alert" className="lightdesk-alert">{actionError}<p>{t(copy.refreshAfterError)}</p><RclButton type="submit" className="lightdesk-button" disabled={pending || status.isFetching} onClick={() => void refreshStatus()}>{t(copy.ownerRetry)}</RclButton></div>}
   </section>;
 }
 
@@ -344,17 +348,14 @@ function LightingDeviceAccess({ disabled, currentPlanId, currentPlanPending, onB
   return <section aria-labelledby="lighting-device-access-heading" aria-busy={busy}>
     <h3 id="lighting-device-access-heading">{t(copy.deviceAccessTitle)}</h3>
     <p className="lightdesk-muted">{t(copy.deviceDiscoveryHint)}</p>
-    <button className="lightdesk-button" disabled={blocked} onClick={() => void discover()}>{t(copy.discoverDevices)}</button>
+    <RclButton type="submit" className="lightdesk-button" disabled={blocked} onClick={() => void discover()}>{t(copy.discoverDevices)}</RclButton>
     {discovery && <>
       {discovery.message && <p role="status">{discovery.message}</p>}
       {discovery.candidates.length === 0 ? <p>{t(copy.deviceListEmpty)}</p> : <fieldset disabled={blocked || uncertain || recoveryPlanId !== ""}>
         <legend>{t(copy.deviceSelectionTitle)}</legend>
-        {discovery.candidates.map((candidate) => <label key={candidate.id} className="lightdesk-check">
-          <input type="checkbox" checked={selectedIds.includes(candidate.id)} onChange={(event) => selectDevice(candidate.id, event.target.checked)}/>
-          <span>{candidate.label}<small className="lightdesk-muted"> {candidate.kind} {candidate.detail}</small></span>
-        </label>)}
+        {discovery.candidates.map((candidate) => <RclCheckbox key={candidate.id} className="lightdesk-check" label={<><span>{candidate.label}<small className="lightdesk-muted"> {candidate.kind} {candidate.detail}</small></span></>} checked={selectedIds.includes(candidate.id)} onChange={(event) => selectDevice(candidate.id, event.target.checked)} />)}
       </fieldset>}
-      <button className="lightdesk-button" disabled={blocked || uncertain || recoveryPlanId !== "" || selectedIds.length === 0 || selectedIds.length > 32} onClick={() => void planDevices()}>{t(copy.reviewDevicePlan)}</button>
+      <RclButton type="submit" className="lightdesk-button" disabled={blocked || uncertain || recoveryPlanId !== "" || selectedIds.length === 0 || selectedIds.length > 32} onClick={() => void planDevices()}>{t(copy.reviewDevicePlan)}</RclButton>
     </>}
     {plan && <div className="lightdesk-setup-guide">
       <h4>{t(copy.devicePlanTitle)}</h4>
@@ -363,15 +364,15 @@ function LightingDeviceAccess({ disabled, currentPlanId, currentPlanPending, onB
       <ul>{plan.changes.map((change, index) => <li key={index}>{change}</li>)}</ul>
       {plan.warnings.length > 0 && <div className="lightdesk-alert"><ul>{plan.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}
       {plan.requiresPrivilege && <p>{t(copy.devicePrivilegeRequired)}</p>}
-      <button className="lightdesk-button" disabled={blocked || uncertain || appliedPlanId === plan.id} onClick={() => void apply()}>{t(copy.applyDevicePlan)}</button>
+      <RclButton type="submit" className="lightdesk-button" disabled={blocked || uncertain || appliedPlanId === plan.id} onClick={() => void apply()}>{t(copy.applyDevicePlan)}</RclButton>
     </div>}
     {result && <div role="status" className={result.needsSudo ? "lightdesk-alert" : "lightdesk-operation"}>
       <p>{t(copy.deviceOutcome, { state: result.state })}</p>
       <p>{result.message}</p>
       {result.needsSudo && <p>{t(copy.deviceNeedsSudo)}</p>}
     </div>}
-    {(recoveryPlanId || appliedPlanId) && <button className="lightdesk-button" disabled={blocked || uncertain} onClick={() => void rollback()}>{t(copy.rollbackDevicePlan)}</button>}
+    {(recoveryPlanId || appliedPlanId) && <RclButton type="submit" className="lightdesk-button" disabled={blocked || uncertain} onClick={() => void rollback()}>{t(copy.rollbackDevicePlan)}</RclButton>}
     {busy && <p role="status">{t(copy.deviceWorking)}</p>}
-    {error && <div role="alert" className="lightdesk-alert">{error}<p>{t(copy.deviceRefreshAfterError)}</p><button className="lightdesk-button" disabled={blocked} onClick={() => void discover()}>{t(copy.retryDevices)}</button></div>}
+    {error && <div role="alert" className="lightdesk-alert">{error}<p>{t(copy.deviceRefreshAfterError)}</p><RclButton type="submit" className="lightdesk-button" disabled={blocked} onClick={() => void discover()}>{t(copy.retryDevices)}</RclButton></div>}
   </section>;
 }

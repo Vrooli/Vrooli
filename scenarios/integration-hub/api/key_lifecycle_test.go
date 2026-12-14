@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -61,7 +60,7 @@ func TestKeyLifecycle(t *testing.T) {
 
 func TestFailedCreateCannotReplaySuccess(t *testing.T) {
 	hub, authority := testHub(t)
-	hub.store.path = filepath.Dir(hub.store.path)
+	hub.store.filename = "."
 	for i := 0; i < 2; i++ {
 		_, err := hub.CreateConnection(humanContext("operator"), authed(&commonv1.ConnectionMutationRequest{ConnectorId: "firecrawl", CredentialValue: "fixture", RequestId: "one"}))
 		if err == nil || authority.provisions != 0 || len(hub.store.data.Connections) != 0 || len(hub.store.data.Requests) != 0 {
@@ -106,7 +105,7 @@ func TestUncertainKeyChangesSurviveRestart(t *testing.T) {
 				}
 				r, _ := h.authorizedRecord("owner", "study")
 				r.ProviderCheck = &providerCheck{State: "accepted", CheckedAt: h.now()}
-				if err := h.persistLocked(r, false, "", ""); err != nil {
+				if err := h.persistLocked(ctx, r, false, "", ""); err != nil {
 					t.Fatal(err)
 				}
 			}

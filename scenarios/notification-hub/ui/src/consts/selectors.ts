@@ -256,7 +256,7 @@ const dynamicSelectorDefinitions = {
     row: defineDynamicSelector({
       description: "Row for one settings screen, in the settings list",
       testIdPattern: "settings-row-${key}",
-      params: { key: { type: "enum", values: ["reach", "quietHours", "escalation", "appearance", "session", "sources"] as const } },
+      params: { key: { type: "enum", values: ["reach", "quietHours", "escalation", "appearance", "session", "sources", "permissions"] as const } },
     }),
     source: defineDynamicSelector({
       description: "Event source group by source scenario id",

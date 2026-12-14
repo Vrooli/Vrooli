@@ -1,6 +1,6 @@
 import type { Reading } from "../lib/api";
 import type { JSX } from "react";
-import { resolveInk } from "@vrooli/react-component-library/ProvenanceInk/0.1.3";
+import { resolveInk } from "@vrooli/react-component-library/ProvenanceInk/0";
 import { ReadingTrustLine } from "./ReadingTrustLine";
 
 type Posture = {

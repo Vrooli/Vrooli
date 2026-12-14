@@ -133,7 +133,7 @@ export function AntiDetectionSection({ antiDetection, onChange }: AntiDetectionS
       <FormFieldGroup
         title="Browser Signal Options"
         description="Requests adjustments to selected browser signals. Support varies by browser mode and version; these controls do not guarantee site access or a detection outcome."
-        className="pt-4 border-t border-gray-200 dark:border-gray-700"
+        className="pt-4 border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]"
       >
         <div className="space-y-3">
           {TOGGLES.map((toggle) => (

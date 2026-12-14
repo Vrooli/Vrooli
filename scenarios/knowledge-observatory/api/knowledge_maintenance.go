@@ -92,14 +92,21 @@ type qdrantScrollRequest struct {
 }
 
 type qdrantScrollResponse struct {
-	Result struct {
-		Points []struct {
-			ID      interface{}            `json:"id"`
-			Vector  []float64              `json:"vector"`
-			Payload map[string]interface{} `json:"payload"`
-		} `json:"points"`
-		NextPageOffset interface{} `json:"next_page_offset"`
-	} `json:"result"`
+	Result *qdrantScrollResult `json:"result"`
+}
+
+type qdrantScrollResult struct {
+	// A pointer distinguishes an explicit empty page from a missing/null
+	// points field. Qdrant's result envelope must include points even when the
+	// collection is empty.
+	Points         *[]qdrantScrollPoint `json:"points"`
+	NextPageOffset interface{}          `json:"next_page_offset"`
+}
+
+type qdrantScrollPoint struct {
+	ID      interface{}            `json:"id"`
+	Vector  []float64              `json:"vector"`
+	Payload map[string]interface{} `json:"payload"`
 }
 
 type qdrantPoint struct {
@@ -547,11 +554,20 @@ func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, 
 		if err := json.NewDecoder(resp.Body).Decode(&decoded); err != nil {
 			return nil, false, fmt.Errorf("failed to decode scroll response: %w", err)
 		}
-
-		if len(decoded.Result.Points) == 0 {
-			break
+		if decoded.Result == nil {
+			return nil, false, fmt.Errorf("qdrant scroll response is missing result")
 		}
-		for _, point := range decoded.Result.Points {
+		if decoded.Result.Points == nil {
+			return nil, false, fmt.Errorf("qdrant scroll response is missing result.points")
+		}
+
+		if len(*decoded.Result.Points) == 0 {
+			if decoded.Result.NextPageOffset != nil {
+				return nil, false, fmt.Errorf("qdrant scroll returned an empty page with a continuation offset")
+			}
+			return points, false, nil
+		}
+		for _, point := range *decoded.Result.Points {
 			points = append(points, qdrantPoint{
 				ID:      stringifyPointID(point.ID),
 				Vector:  point.Vector,

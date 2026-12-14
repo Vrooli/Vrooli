@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -102,24 +103,9 @@ func googleStartHandler(oauth googleOAuthOperations) http.Handler {
 			http.Error(w, "verified owner required", 403)
 			return
 		}
-		var request struct {
-			ProfileID           string `json:"profile_id"`
-			RequestSendAccess   bool   `json:"request_send_access"`
-			RequestModifyAccess bool   `json:"request_modify_access"`
-			Reauthorize         bool   `json:"reauthorize"`
-		}
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF || !validProfileID(request.ProfileID) {
-			http.Error(w, "invalid request", 400)
+		request, ok := decodeGoogleStartRequest(w, r)
+		if !ok {
 			return
-		}
-		if request.RequestSendAccess || request.RequestModifyAccess || request.Reauthorize {
-			contentType, _, contentErr := mime.ParseMediaType(r.Header.Get("Content-Type"))
-			if contentErr != nil || contentType != "application/json" {
-				http.Error(w, "authorization requires a JSON request", http.StatusUnsupportedMediaType)
-				return
-			}
 		}
 		if oauth == nil {
 			http.Error(w, "Google authorization unavailable", 503)
@@ -139,6 +125,37 @@ func googleStartHandler(oauth googleOAuthOperations) http.Handler {
 	})
 }
 
+type googleStartRequest struct {
+	ProfileID           string `json:"profile_id"`
+	RequestSendAccess   bool   `json:"request_send_access"`
+	RequestModifyAccess bool   `json:"request_modify_access"`
+	Reauthorize         bool   `json:"reauthorize"`
+}
+
+func decodeGoogleStartRequest(w http.ResponseWriter, r *http.Request) (googleStartRequest, bool) {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder.DisallowUnknownFields()
+	var request googleStartRequest
+	if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF || !validProfileID(request.ProfileID) {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return googleStartRequest{}, false
+	}
+	if requestsExpandedGoogleScope(request) && !jsonContentType(r) {
+		http.Error(w, "authorization requires a JSON request", http.StatusUnsupportedMediaType)
+		return googleStartRequest{}, false
+	}
+	return request, true
+}
+
+func requestsExpandedGoogleScope(request googleStartRequest) bool {
+	return request.RequestSendAccess || request.RequestModifyAccess || request.Reauthorize
+}
+
+func jsonContentType(r *http.Request) bool {
+	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return err == nil && contentType == "application/json"
+}
+
 func googleCallbackHandler(oauth googleOAuthOperations) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		googleOAuthHeaders(w)
@@ -153,7 +170,7 @@ func googleCallbackHandler(oauth googleOAuthOperations) http.Handler {
 			return
 		}
 		q := r.URL.Query()
-		if len(q["state"]) != 1 || (len(q["code"]) == 1) == (len(q["error"]) == 1) || len(q["code"]) > 1 || len(q["error"]) > 1 || strings.TrimSpace(q.Get("state")) == "" {
+		if !validGoogleCallbackQuery(q) {
 			http.Error(w, "invalid callback", 400)
 			return
 		}
@@ -183,4 +200,9 @@ func googleCallbackHandler(oauth googleOAuthOperations) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"candidate_id": result.CandidateID, "selection_required": true})
 	})
+}
+
+func validGoogleCallbackQuery(query url.Values) bool {
+	return len(query["state"]) == 1 && (len(query["code"]) == 1) != (len(query["error"]) == 1) &&
+		len(query["code"]) <= 1 && len(query["error"]) <= 1 && strings.TrimSpace(query.Get("state")) != ""
 }

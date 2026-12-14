@@ -64,7 +64,10 @@ async function bundleWithoutSessions() {
 async function selectBundle(files: Awaited<ReturnType<typeof fixtureFiles>>) {
   await userEvent.type(screen.getByLabelText("Expected build identity"), files.build);
   for (const [label, key] of [["Friction report file", "report"], ["Observed behavior file", "envelope"], ["Advisory findings file", "findings"], ["Correction candidates file", "candidates"], ["Observed packet file", "packet"]] as const) {
-    const input = screen.getByLabelText(label) as HTMLInputElement;
+    const button = screen.getByRole("button", { name: label });
+    const input = button.closest("[data-rcl-file-upload]")?.querySelector("input[type=file]");
+    if (!(input instanceof HTMLInputElement)) throw new Error(`${label} picker was not rendered`);
+    expect(input).toHaveAttribute("accept", "application/json,.json");
     const file = Object.assign(new File([files[key]], `${key}.json`, { type: "application/json" }), { text: async () => files[key] });
     fireEvent.change(input, { target: { files: [file] } });
   }

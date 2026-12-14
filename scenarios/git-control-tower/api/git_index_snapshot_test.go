@@ -3,10 +3,101 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
+
+func TestSharedIndexEditHoldsGitLockThroughPublication(t *testing.T) {
+	repo := t.TempDir()
+	indexPath := filepath.Join(repo, ".git", "index")
+	if err := os.Mkdir(filepath.Dir(indexPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(indexPath, []byte("head and staged tail"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	lockPath := indexPath + ".lock"
+	err := editSharedIndex(t.Context(), indexPath, func(scratch string) error {
+		old := time.Now().Add(-time.Minute)
+		if err := os.Chtimes(lockPath, old, old); err != nil {
+			return err
+		}
+		if cleanStaleLock(repo) {
+			t.Fatal("stale recovery removed an active reconciliation lock")
+		}
+		other, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err == nil {
+			_ = other.Close()
+			t.Fatal("competing Git writer acquired the index lock")
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return err
+		}
+		original, err := os.ReadFile(scratch)
+		if err != nil || string(original) != "head and staged tail" {
+			t.Fatalf("scratch index = %q, %v", original, err)
+		}
+		return os.WriteFile(scratch, []byte("reconciled head and staged tail"), 0o600)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	installed, err := os.ReadFile(indexPath)
+	if err != nil || string(installed) != "reconciled head and staged tail" {
+		t.Fatalf("published index = %q, %v", installed, err)
+	}
+	if _, err := os.Stat(lockPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("publication left a lock: %v", err)
+	}
+}
+
+func TestSharedIndexEditPreservesOriginalOnConflictAndCancellation(t *testing.T) {
+	for _, test := range []string{"preexisting lock", "failed edit", "cancelled edit"} {
+		t.Run(test, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			indexPath := filepath.Join(t.TempDir(), "index")
+			lockPath := indexPath + ".lock"
+			if err := os.WriteFile(indexPath, []byte("original"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if test == "preexisting lock" {
+				if err := os.WriteFile(lockPath, []byte("other writer"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := editSharedIndex(ctx, indexPath, func(scratch string) error {
+				switch test {
+				case "preexisting lock":
+					t.Fatal("edited behind another writer's lock")
+				case "failed edit":
+					return errors.New("index comparison failed")
+				case "cancelled edit":
+					cancel()
+				}
+				return os.WriteFile(scratch, []byte("replacement"), 0o600)
+			})
+			if err == nil {
+				t.Fatal("edit unexpectedly published")
+			}
+			contents, err := os.ReadFile(indexPath)
+			if err != nil || string(contents) != "original" {
+				t.Fatalf("original index = %q, %v", contents, err)
+			}
+			lock, err := os.ReadFile(lockPath)
+			if test == "preexisting lock" {
+				if err != nil || string(lock) != "other writer" {
+					t.Fatalf("other writer's lock = %q, %v", lock, err)
+				}
+			} else if !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("failed edit left a lock: %v", err)
+			}
+		})
+	}
+}
 
 func TestSnapshotCandidateIndexIsPrivateAndPreservesSourceBytes(t *testing.T) {
 	dir := t.TempDir()

@@ -92,6 +92,31 @@ func (s *Service) AttachNetworkTransport(ctx context.Context, adbID, targetID st
 	if _, ok := s.devices.Get(targetID); !ok {
 		return RelationConfirmation{}, fmt.Errorf("unknown device %q to attach to", targetID)
 	}
+	if adbID == targetID {
+		// OnboardNetworkADB may resolve an already-known, serial-claimed TV to
+		// its canonical ID and coalesce the ADB transport directly into that
+		// record. In that case there is no second identity or correlation
+		// candidate to confirm; verify the just-onboarded route against the
+		// canonical ADB serial and report the already-completed attachment.
+		record, ok := s.devices.Get(targetID)
+		if !ok {
+			return RelationConfirmation{}, fmt.Errorf("unknown device %q to attach to", targetID)
+		}
+		serial := adbSerialClaim(record)
+		s.mu.Lock()
+		state, hasState := s.transportStates[adbID]
+		s.mu.Unlock()
+		if serial == "" || !hasState || state.StrategyID != "android-adb" || state.Serial != serial || strings.TrimSpace(state.Endpoint) == "" {
+			return RelationConfirmation{}, fmt.Errorf("device %q is already canonical, but no verified ADB transport matches its serial claim", targetID)
+		}
+		return RelationConfirmation{
+			CanonicalID: targetID,
+			MemberID:    adbID,
+			Claim:       fmt.Sprintf("adb-serial=%s", serial),
+			Device:      deviceFromRecord(record),
+			Confirmed:   true,
+		}, nil
+	}
 	for _, candidate := range s.CorrelationCandidates(ctx) {
 		if (candidate.LeftID == adbID && candidate.RightID == targetID) || (candidate.LeftID == targetID && candidate.RightID == adbID) {
 			return s.ConfirmRelation(ctx, candidate.ID, false)

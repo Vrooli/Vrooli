@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 
-import { Dialog } from "../../components/ui/dialog";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { Field } from "../../components/ui/field";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Select } from "../../components/ui/select";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { SnapshotBrowser } from "../snapshot/SnapshotBrowser";
 import { AuditReport } from "../audits/AuditReport";
 import { useRuns } from "../../hooks/useRuns";
@@ -133,7 +133,7 @@ export function RestoreFlowDialog({ open, onClose }: { open: boolean; onClose: (
           {t(strings.common.close)}
         </Button>
       }
-    >
+     closeLabel={t(strings.common.close)}>
       {confirming && selected ? (
         <div data-testid={selectors.restores.restoreConfirm} className="flex flex-col gap-3">
           <p className="text-sm text-app-foreground">
@@ -176,21 +176,17 @@ export function RestoreFlowDialog({ open, onClose }: { open: boolean; onClose: (
               ) : (
                 <Select
                   {...p}
+                  options={choices.map((c) => ({
+                    value: c.key,
+                    label: `${c.targetId} · ${c.snapshotId.slice(0, 12)} · ${formatAge(c.startedAt, t(strings.common.never))}`,
+                  }))}
+                  placeholder={t(strings.restores.chooseSnapshot)}
                   value={selectedKey}
                   onChange={(e) => {
                     setSelectedKey(e.target.value);
                     setShowBrowse(false);
                   }}
-                >
-                  <option value="" disabled>
-                    {t(strings.restores.chooseSnapshot)}
-                  </option>
-                  {choices.map((c) => (
-                    <option key={c.key} value={c.key}>
-                      {`${c.targetId} · ${c.snapshotId.slice(0, 12)} · ${formatAge(c.startedAt, t(strings.common.never))}`}
-                    </option>
-                  ))}
-                </Select>
+                />
               )
             }
           </Field>

@@ -32,7 +32,13 @@ export class WaitHandler extends BaseHandler {
       if (params.selector) {
         // Wait for selector
         // Prefer config timeout, fallback to param, then constant default
-        const timeout = params.timeoutMs || context.config.execution.waitTimeoutMs || DEFAULT_WAIT_TIMEOUT_MS;
+        const requestedTimeout = params.timeoutMs ?? context.config.execution.waitTimeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS;
+        // Playwright interprets timeout 0 as unbounded. BAS's 0 is an
+        // immediate observation, so retain a finite one-millisecond budget.
+        const timeout = Math.max(1, requestedTimeout);
+        const state = ['attached', 'detached', 'visible', 'hidden'].includes(params.state ?? '')
+          ? params.state as 'attached' | 'detached' | 'visible' | 'hidden'
+          : 'visible';
 
         logger.debug('Waiting for selector', {
           selector: params.selector,
@@ -41,7 +47,7 @@ export class WaitHandler extends BaseHandler {
 
         await page.waitForSelector(params.selector, {
           timeout,
-          state: (params.state || 'visible') as 'attached' | 'detached' | 'visible' | 'hidden',
+          state: state as 'attached' | 'detached' | 'visible' | 'hidden',
         });
 
         logger.info('Wait for selector successful', {
@@ -75,7 +81,7 @@ export class WaitHandler extends BaseHandler {
         };
       } else {
         // Wait for timeout using durationMs from typed params
-        const timeout = params.durationMs || 1000;
+        const timeout = params.durationMs ?? 1000;
 
         logger.debug('Waiting for timeout', {
           timeout,

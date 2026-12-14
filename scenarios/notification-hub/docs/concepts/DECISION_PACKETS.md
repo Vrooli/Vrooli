@@ -198,7 +198,10 @@ remains verified because it reveals which content hashes the Hub already holds;
 an identityless CLI skips that lookup and uploads each file directly by hash.
 The Hub accepts attachment metadata but strips `source_path` and `source_host`
 for an identityless sender, so it never probes a caller-selected host path.
-Owner-only attachment viewing and owner-only answers remain protected.
+Attachment reads follow the ask reader's configured permission and audience.
+Answers require the configured write permission; a read-only grant cannot
+answer, while an enabled answer grant also supplies decision-read access. See
+the canonical [Permission Policy](PERMISSIONS.md).
 
 **An event carries no files.** A `*.decision_requested.v1` event cannot say who
 published it (the webhook proves only that vrooli-events delivered it), so the
@@ -277,13 +280,12 @@ claim `preview_kind` or `source_status`. Invalid attachments are dropped before 
 `GET /api/v1/asks/{ask_id}/attachments/{name}` (REST exception
 `browser_surface`), with `?path=<entry>` for a file inside a folder.
 
-- Owner-only, the same authorization as `Answer` (`identity.Subject`: a Cloudflare
-  Access login, the loopback owner in `personal_local`, or the owner's bearer or
-  cookie), then the ask is read for that owner. This is stricter than `GetAsk`,
-  which also admits the run that sent the ask and the service that raised it
-  (`../reference/api-endpoints.md`, "Who reads an ask"): attachment
-  bytes are the larger and more private payload. No verified owner is `401`.
-  With an owner, every refusal (unknown ask, another owner's ask, unknown
+- The same reader resolution and permission policy as `GetAsk`, then the ask is
+  read only within that reader's audience. Agent reads use the configured
+  decision-read permission; an enabled answer permission also supplies read.
+  See the canonical [Permission Policy](PERMISSIONS.md) and the reader scopes in
+  [`api-endpoints.md`](../reference/api-endpoints.md#who-reads-an-ask). Outside
+  the reader's scope, an unknown ask, another owner's ask, unknown
   attachment, unknown or outside `?path=`, `?path=` on a file, a folder without
   `?path=`) is the same `404`, so the route reveals nothing about what exists.
 - `http.ServeContent`, so byte ranges, `HEAD` and `If-None-Match` work (the `ETag`
@@ -648,7 +650,7 @@ place.
 
 **Packet.** `AskRequest.packet` (`operatordecision.Facts.Packet`, CLI
 `--packet`) is the absolute path of the ready-to-run brief, normally
-`work/<ID>/BRIEF.md` (`docs/agent-system/LEVELS.md`). It is shown by `get`,
+`work/<ID>/BRIEF.md` (`scenarios/research-desk/skills/research-coordination/references/operator-attention.md`). It is shown by `get`,
 returned by `wait` with the executor's start message, and carried in the
 resolution event as `packet`. The CLI attaches the brief as evidence.
 

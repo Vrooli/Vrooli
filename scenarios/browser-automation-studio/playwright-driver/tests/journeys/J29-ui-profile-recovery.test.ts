@@ -17,6 +17,9 @@ import {
   trackJourneySocketTraffic,
   waitForCanvasFrameChange,
   withJourneyResources,
+  monitorJourney,
+  finishJourneyDiagnostics,
+  waitForJourneyState,
 } from './support';
 
 jest.setTimeout(120000);
@@ -24,18 +27,13 @@ jest.setTimeout(120000);
 type RecordingPages = { pages: Array<{ id: string; url: string }> };
 
 async function waitFor<T>(
+  metric: 'setup_to_ready_ms' | 'click_to_paint_ms',
   read: () => Promise<T>,
   ready: (value: T) => boolean,
-  description: string
+  description: string,
+  diagnostics: import('./diagnostics').JourneyDiagnostics
 ): Promise<T> {
-  const deadline = Date.now() + 30000;
-  let latest: T | undefined;
-  while (Date.now() < deadline) {
-    latest = await read();
-    if (ready(latest)) return latest;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error(`Timed out waiting for ${description}; last value: ${JSON.stringify(latest)}`);
+  return waitForJourneyState('J29', metric, read, ready, description, diagnostics);
 }
 
 async function clickRemotePoint(page: Page, x: number, y: number): Promise<void> {
@@ -76,6 +74,10 @@ describe('[REQ:BAS-RH-J01] BAS UI profile persistence and restoration', () => {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       resources.add('close J29 UI context', () => context.close());
       const page = await context.newPage();
+      const diagnostics = monitorJourney('J29', context);
+      resources.add('check J29 browser diagnostics', () =>
+        Promise.resolve(finishJourneyDiagnostics(diagnostics))
+      );
       const socketTraffic = trackJourneySocketTraffic(page);
 
       let sessionId = '';
@@ -137,9 +139,11 @@ describe('[REQ:BAS-RH-J01] BAS UI profile persistence and restoration', () => {
       );
       await page.getByRole('button', { name: 'New session', exact: true }).click();
       const createdProfile = await waitFor(
+        'click_to_paint_ms',
         () => rpc(SessionProfilesService.method.list, {}),
         ({ profiles }) => profiles.some(({ id }) => !existingProfileIds.has(id)),
-        'session profile created from BAS Settings UI'
+        'session profile created from BAS Settings UI',
+        diagnostics
       );
       await profileReceipt;
       const selectedProfile = createdProfile.profiles.find(({ id }) => !existingProfileIds.has(id));
@@ -192,9 +196,11 @@ describe('[REQ:BAS-RH-J01] BAS UI profile persistence and restoration', () => {
       await page.getByTestId('browser-url-input').press('Enter');
       await fixtureAfter('challenge-visit', beforeChallenge.challengeVisits.length);
       await waitFor(
+        'click_to_paint_ms',
         () => apiRoute<RecordingPages>(`/recordings/live/${sessionId}/pages`),
         (result) => result.pages.some(({ url }) => url === challengeUrl),
-        'challenge page in BAS session registry'
+        'challenge page in BAS session registry',
+        diagnostics
       );
       const beforeChallengePaint = await canvasFrameSignature(page);
       const socketBeforeChallenge = socketTraffic.snapshot(sessionId);
@@ -342,9 +348,11 @@ describe('[REQ:BAS-RH-J01] BAS UI profile persistence and restoration', () => {
             throw new Error('BAS did not create a fresh session for J29 restoration');
           sessionId = restoredSessionId;
           const restoredPages = await waitFor(
+            'setup_to_ready_ms',
             () => apiRoute<RecordingPages>(`/recordings/live/${restored.session_id}/pages`),
             (result) => result.pages.some(({ url }) => url === challengeUrl),
-            'profile tab restored into a fresh BAS UI session'
+            'profile tab restored into a fresh BAS UI session',
+            diagnostics
           );
           expect(restoredPages.pages.some(({ url }) => url === challengeUrl)).toBe(true);
           return { session_id: restoredSessionId, page_count: restoredPages.pages.length };

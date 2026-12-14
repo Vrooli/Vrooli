@@ -26,7 +26,7 @@ export function HistoryTab({
 }: HistoryTabProps) {
   if (!workflowId) {
     return (
-      <div className={`flex items-center justify-center h-full text-gray-400 text-sm ${className}`}>
+      <div className={`flex items-center justify-center h-full text-[color:var(--color-neutral-gray-400)] text-sm ${className}`}>
         <p>Select a workflow to view execution history</p>
       </div>
     );

@@ -66,6 +66,43 @@ describe("saved shot rendering controls", () => {
   });
   afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
+  it("submits readability proof fields on Enter with the existing form values", async () => {
+    const user = userEvent.setup();
+    const saveProof = vi.fn(async () => undefined);
+    renderWithProviders(<RenderControlsHarness projectId="project-1" shotId="shot-1" revision={savedRevision()} historical={false} hasUnsavedChanges={false} onDeclareReadabilityProof={saveProof} />);
+    const form = screen.getByRole("form", { name: i18n.t(strings.shot.readabilityTitle) });
+    const numberField = (name: string) => within(form).getByRole("spinbutton", { name: i18n.t(name as never) });
+    await user.clear(numberField(strings.shot.readabilityX));
+    await user.type(numberField(strings.shot.readabilityX), "0.1");
+    await user.clear(numberField(strings.shot.readabilityY));
+    await user.type(numberField(strings.shot.readabilityY), "0.2");
+    await user.clear(numberField(strings.shot.readabilityWidth));
+    await user.type(numberField(strings.shot.readabilityWidth), "0.5");
+    await user.clear(numberField(strings.shot.readabilityHeight));
+    await user.type(numberField(strings.shot.readabilityHeight), "0.4");
+    await user.clear(numberField(strings.shot.readabilityMinOutputWidth));
+    await user.type(numberField(strings.shot.readabilityMinOutputWidth), "1200");
+    await user.clear(numberField(strings.shot.readabilityMinOutputHeight));
+    await user.type(numberField(strings.shot.readabilityMinOutputHeight), "800");
+    await user.clear(numberField(strings.shot.readabilityMinRegionWidth));
+    await user.type(numberField(strings.shot.readabilityMinRegionWidth), "50");
+    await user.clear(numberField(strings.shot.readabilityMinRegionHeight));
+    await user.type(numberField(strings.shot.readabilityMinRegionHeight), "40");
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(saveProof).toHaveBeenCalledWith(expect.objectContaining({
+      regionName: "Required screen text",
+      regionX: 0.1,
+      regionY: 0.2,
+      regionWidth: 0.5,
+      regionHeight: 0.4,
+      minimumOutputWidthPixels: 1200,
+      minimumOutputHeightPixels: 800,
+      minimumRegionWidthPixels: 50,
+      minimumRegionHeightPixels: 40,
+    })));
+  });
+
   it("submits only the saved revision and reuses an uncertain request identity", async () => {
     const user = userEvent.setup();
     vi.mocked(rendersClient.submitRender)

@@ -120,7 +120,7 @@ export function useStartWorkflow(hookOptions: UseStartWorkflowOptions = {}) {
 
   const {
     dialogState,
-    prompt,
+    requestText,
     setValue,
     close,
     submit,
@@ -159,7 +159,7 @@ export function useStartWorkflow(hookOptions: UseStartWorkflowOptions = {}) {
 
       // If no navigate step and no startUrl provided, prompt for one
       if (!hasNavigateStep && nodes.length > 0 && !startUrl) {
-        const url = await prompt(
+        const url = await requestText(
           {
             title: 'Start URL Required',
             message: "This workflow doesn't begin with a Navigate step. Please enter the URL where the workflow should start.",
@@ -230,7 +230,7 @@ export function useStartWorkflow(hookOptions: UseStartWorkflowOptions = {}) {
       }
       throw err;
     }
-  }, [startExecution, prompt, hookOptions]);
+  }, [startExecution, requestText, hookOptions]);
 
   return {
     startWorkflow,

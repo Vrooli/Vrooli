@@ -95,6 +95,31 @@ describe("ReviewPage", () => {
     expect(screen.queryByText(strings.pages.review.packageContextTitle)).not.toBeInTheDocument();
   });
 
+  it("shows safe defaults for optional editorial context and legacy package revisions", async () => {
+    mocks.createEditorialPackage.mockResolvedValueOnce({ editorialPackage: {
+      id: "package-minimal-context",
+      draftId: "draft-needs-review",
+      scope: "destination_unbound_wording",
+      body: "Evidence-backed note",
+      bodySha256: "body-hash",
+      packageSha256: "package-hash",
+      manifestJson: JSON.stringify({ context: { attachments: [] } }),
+      createdAt: "2026-11-21T00:00:00Z",
+    } });
+    renderReview("/review?draft=draft-needs-review");
+    await screen.findByText("draft-needs-review");
+
+    fireEvent.click(screen.getByRole("button", { name: strings.pages.review.packageCreate }));
+
+    expect(await screen.findByText(strings.pages.review.packageLimit)).toBeInTheDocument();
+    expect(screen.getByText(strings.pages.review.packageReceipt)).toBeInTheDocument();
+    expect(screen.getByText(strings.pages.review.packageNoMedia)).toBeInTheDocument();
+    expect(screen.getByText(strings.pages.review.packageChannelFormat)).toBeInTheDocument();
+    expect(screen.getByText(strings.pages.review.packageProjectCampaign)).toBeInTheDocument();
+    expect(screen.getByText(strings.pages.review.packageNativeContext)).toBeInTheDocument();
+    expect(screen.queryByText(strings.pages.review.packageRevisionProvenance)).not.toBeInTheDocument();
+  });
+
   it("records explicit body-bound evidence for a campaign-free draft without a stored revision", async () => {
     mocks.listDrafts.mockResolvedValue({ drafts: [{ id: "draft-needs-review", status: "checking", body: "Evidence-backed note", postTypeId: "dev-log" }] });
     mocks.getDraftCurrentRevision.mockResolvedValueOnce({ currentRevision: { body: "Evidence-backed note" } });
@@ -116,6 +141,26 @@ describe("ReviewPage", () => {
       { mode: "fabricated_testimonial", passed: true, evidence: "No testimonial appears in this copy.", finding: "" },
     ] });
     expect(mocks.transitionDraft).toHaveBeenCalledWith({ id: "draft-needs-review", event: "review_pass" });
+  });
+
+  it("requires a finding for failed checks and keeps the draft blocked after review", async () => {
+    mocks.listDrafts.mockResolvedValue({ drafts: [{ id: "draft-needs-review", status: "checking", body: "Evidence-backed note", postTypeId: "dev-log" }] });
+    mocks.recordReviewRun.mockResolvedValueOnce({ reviewRun: { outcome: "blocked", sourceRevisionId: "rev-current" } });
+    renderReview("/review?draft=draft-needs-review");
+    await screen.findByRole("button", { name: strings.pages.review.recordReview });
+
+    fireEvent.change(screen.getByLabelText(`evidence_grounding ${strings.pages.review.reviewResult}`), { target: { value: "fail" } });
+    fireEvent.change(screen.getByLabelText(`evidence_grounding ${strings.pages.review.reviewEvidence}`), { target: { value: "The cited line does not support the claim." } });
+    fireEvent.change(screen.getByLabelText(`fabricated_testimonial ${strings.pages.review.reviewResult}`), { target: { value: "pass" } });
+    fireEvent.change(screen.getByLabelText(`fabricated_testimonial ${strings.pages.review.reviewEvidence}`), { target: { value: "No testimonial appears in this copy." } });
+    fireEvent.click(screen.getByRole("button", { name: strings.pages.review.recordReview }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(strings.pages.review.reviewIncomplete);
+    expect(mocks.recordReviewRun).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(`evidence_grounding ${strings.pages.review.reviewFinding}`), { target: { value: "Rewrite the unsupported claim." } });
+    fireEvent.click(screen.getByRole("button", { name: strings.pages.review.recordReview }));
+    expect(await screen.findByText(strings.pages.review.reviewedReceipt)).toBeInTheDocument();
+    expect(mocks.transitionDraft).toHaveBeenCalledWith({ id: "draft-needs-review", event: "block" });
   });
 
   it("shows a review receipt loaded from the exact current server basis", async () => {

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"sync"
@@ -108,7 +107,7 @@ func (c *IsolationCache) Invalidate(scenario string) {
 func (s *Server) handleScenarioIsolation(w http.ResponseWriter, r *http.Request) {
 	slug := strings.TrimSpace(mux.Vars(r)["slug"])
 	if slug == "" {
-		http.Error(w, "scenario slug is required", http.StatusBadRequest)
+		NewResponse(w).BadRequest("scenario slug is required")
 		return
 	}
 
@@ -170,7 +169,5 @@ func resolveIsolation(ctx context.Context, client eligibilityChecker, slug strin
 }
 
 func writeIsolationJSON(w http.ResponseWriter, resp IsolationResponse) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_ = json.NewEncoder(w).Encode(resp)
+	NewResponse(w).OK(resp)
 }

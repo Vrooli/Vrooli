@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, BarChart3, DownloadIcon } from 'lucide-react';
 
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child';
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { Button } from '@vrooli/react-component-library/Button/2';
+import { useToastActions } from '@vrooli/react-component-library/ToastManager/1';
+import { Tabs } from '@vrooli/react-component-library/Tabs/1';
 
 import type { ChartDatum, ChartStyleId, ChartType } from './lib/chart-engine';
 import { ChartEngine } from './lib/chart-engine';
@@ -12,10 +14,8 @@ import { ChartPreview } from './components/chart/chart-preview';
 import { ChartTypeSelector } from './components/chart/chart-type-selector';
 import { DataPanel } from './components/chart/data-panel';
 import { StyleSelector } from './components/chart/style-selector';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@vrooli/react-component-library/Card/1';
 import { ScrollArea } from './components/ui/scroll-area';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
-import { useToast } from './components/ui/use-toast';
 
 type ExportFormat = 'png' | 'svg';
 
@@ -82,7 +82,7 @@ const formatJson = (value: ChartDatum[]) => JSON.stringify(value, null, 2);
 export default function App() {
   const engine = useMemo(() => new ChartEngine(), []);
   const previewRef = useRef<HTMLDivElement | null>(null);
-  const { toast } = useToast();
+  const { push } = useToastActions();
 
   const [chartType, setChartType] = useState<ChartType>('bar');
   const [styleId, setStyleId] = useState<ChartStyleId>('professional');
@@ -106,23 +106,23 @@ export default function App() {
       setErrorMessage(null);
       setLastValidated(new Date());
       if (parsed.length === 0) {
-        toast({
+        push({
           title: 'Data cleared',
-          description: 'Provide at least one item to render a chart.',
-          variant: 'warning',
+          message: 'Provide at least one item to render a chart.',
+          tone: 'warning',
         });
       } else {
-        toast({
+        push({
           title: 'Data ready',
-          description: `Loaded ${parsed.length} data points.`,
-          variant: 'success',
+          message: `Loaded ${parsed.length} data points.`,
+          tone: 'success',
         });
       }
     } catch (error) {
       if (error instanceof Error) {
         setIsValid(false);
         setErrorMessage(error.message);
-        toast({ title: 'Invalid data', description: error.message, variant: 'destructive' });
+        push({ title: 'Invalid data', message: error.message, tone: 'error' });
       }
     }
   };
@@ -140,23 +140,23 @@ export default function App() {
     setDataInput(text);
     setActiveTab('data');
     validateAndUpdate(text);
-    toast({ title: 'Data imported', description: `Loaded ${file.name}`, variant: 'success' });
+    push({ title: 'Data imported', message: `Loaded ${file.name}`, tone: 'success' });
   };
 
   const handleExport = async (format: ExportFormat) => {
     if (!previewRef.current) {
-      toast({ title: 'Preview not ready', description: 'Render a chart before exporting.', variant: 'warning' });
+      push({ title: 'Preview not ready', message: 'Render a chart before exporting.', tone: 'warning' });
       return;
     }
 
     if (!data || data.length === 0) {
-      toast({ title: 'No data to export', description: 'Add data points before exporting.', variant: 'warning' });
+      push({ title: 'No data to export', message: 'Add data points before exporting.', tone: 'warning' });
       return;
     }
 
     const result = await engine.exportChart(previewRef.current, format);
     if (!result) {
-      toast({ title: 'Export failed', description: 'Unable to export chart. Try again.', variant: 'destructive' });
+      push({ title: 'Export failed', message: 'Unable to export chart. Try again.', tone: 'error' });
       return;
     }
 
@@ -165,7 +165,7 @@ export default function App() {
     } else {
       downloadDataUrl(result, `chart-generator.${format}`);
     }
-    toast({ title: 'Export complete', description: `${formatLabel[format]} downloaded.` });
+    push({ title: 'Export complete', message: `${formatLabel[format]} downloaded.`, tone: 'success' });
   };
 
   const handleClear = () => {
@@ -226,37 +226,45 @@ export default function App() {
         </div>
       </header>
 
-      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)}>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <TabsList>
-            <TabsTrigger value="charts" data-testid="tab-charts">Chart library</TabsTrigger>
-            <TabsTrigger value="styles" data-testid="tab-styles">Styles</TabsTrigger>
-            <TabsTrigger value="data" data-testid="tab-data">Data</TabsTrigger>
-          </TabsList>
-          <Button variant="ghost" className="text-sm text-muted-foreground" onClick={() => setActiveTab('data')}>
-            Data contracts <ArrowUpRight className="ml-1 h-4 w-4" />
-          </Button>
-        </div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+        <Button variant="ghost" className="text-sm text-muted-foreground" onClick={() => setActiveTab('data')}>
+          Data contracts <ArrowUpRight className="ml-1 h-4 w-4" />
+        </Button>
+      </div>
 
-        <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <ScrollArea className="h-[520px] rounded-2xl border border-border bg-white/80 p-5">
-            <TabsContent value="charts" className="m-0">
+      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <Tabs
+          className="min-w-0"
+          items={[
+            { id: 'charts', label: 'Chart library' },
+            { id: 'styles', label: 'Styles' },
+            { id: 'data', label: 'Data' },
+          ]}
+          active={activeTab}
+          onChange={(value) => setActiveTab(value as typeof activeTab)}
+          ariaLabel="Chart configuration"
+          itemTestId={(item) => `tab-${item}`}
+          panels={{
+            charts: (
+              <ScrollArea className="h-[520px] rounded-2xl border border-border bg-white/80 p-5">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Chart types</h2>
               <p className="mt-1 mb-4 text-sm text-muted-foreground">
                 Switch between high-impact visualisations optimised for investor decks and executive dashboards.
               </p>
               <ChartTypeSelector value={chartType} onChange={handleChartTypeChange} />
-            </TabsContent>
-
-            <TabsContent value="styles" className="m-0">
+              </ScrollArea>
+            ),
+            styles: (
+              <ScrollArea className="h-[520px] rounded-2xl border border-border bg-white/80 p-5">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Visual style</h2>
               <p className="mt-1 mb-4 text-sm text-muted-foreground">
                 lucide-driven affordances and shadcn primitives keep your storytelling consistent across chart types.
               </p>
               <StyleSelector value={styleId} onChange={setStyleId} />
-            </TabsContent>
-
-            <TabsContent value="data" className="m-0">
+              </ScrollArea>
+            ),
+            data: (
+              <ScrollArea className="h-[520px] rounded-2xl border border-border bg-white/80 p-5">
               <DataPanel
                 value={dataInput}
                 onChange={(value) => {
@@ -274,9 +282,10 @@ export default function App() {
                 isValid={isValid}
                 errors={errorMessage}
               />
-            </TabsContent>
-          </ScrollArea>
-
+              </ScrollArea>
+            ),
+          }}
+        />
           <div className="space-y-4">
             <Card className="bg-white/95">
               <CardHeader className="pb-3">
@@ -312,8 +321,7 @@ export default function App() {
               </CardContent>
             </Card>
           </div>
-        </div>
-      </Tabs>
+      </div>
     </div>
   );
 }

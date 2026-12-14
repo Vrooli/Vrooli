@@ -29,10 +29,12 @@ For agent and CLI use:
 
 ```bash
 vrooli scenario start go-code-graph
+vrooli scenario wait go-code-graph   # run once after each start or restart
 vrooli scenario status go-code-graph
 vrooli scenario port go-code-graph API_PORT
 vrooli scenario logs go-code-graph
 vrooli scenario restart go-code-graph   # preferred over stop+start
+# After a restart, run `vrooli scenario wait go-code-graph` once.
 ```
 
 ## Common Incidents

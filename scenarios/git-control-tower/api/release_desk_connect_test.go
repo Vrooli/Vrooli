@@ -94,10 +94,10 @@ func (r *releaseRecordReader) Read(_ context.Context, _ string, stdin []byte, _ 
 	joined := strings.Join(args, " ")
 	switch args[0] {
 	case "rev-parse":
-		if strings.Contains(joined, "master") {
+		if strings.Contains(joined, "master") && r.baseOID != "" {
 			return []byte(r.baseOID + "\n"), nil
 		}
-		if strings.Contains(joined, "agi") {
+		if strings.Contains(joined, "agi") && r.headOID != "" {
 			return []byte(r.headOID + "\n"), nil
 		}
 	case "merge-base":
@@ -395,6 +395,88 @@ func TestReleaseDeskAgentsCanDraftButNeverSave(t *testing.T) {
 	}
 }
 
+func TestReleaseDeskHandoffRequiresLocalBranchesToMatchPins(t *testing.T) {
+	r := newReleaseTransport(t)
+	ctx := context.Background()
+	opened, err := r.client.OpenDesk(ctx, as(&pb.OpenDeskRequest{RepositoryId: r.repoID, BaseRef: "master", HeadRef: "agi"}, "human"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	deskID := opened.Msg.GetId()
+	r.reviewedDraft(deskID, "Reviewed draft of the pinned branches.")
+	read := func() *pb.ReleaseHandoff {
+		t.Helper()
+		resp, err := r.client.GetHandoff(ctx, as(&pb.GetDeskRequest{RepositoryId: r.repoID, DeskId: deskID}, "human"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.Msg
+	}
+	pinned := read()
+	if pinned.GetCompareUrl() == "" || !pinned.GetCopyUnlocked() {
+		t.Fatalf("pinned handoff = %+v", pinned)
+	}
+	base, head := r.reader.baseOID, r.reader.headOID
+	for _, test := range []struct{ name, base, head string }{
+		{"head moved", base, strings.Repeat("3", 40)},
+		{"base moved", strings.Repeat("4", 40), head},
+		{"head missing", base, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r.reader.baseOID, r.reader.headOID = test.base, test.head
+			changed := read()
+			if changed.GetCompareUrl() != "" || changed.GetBodyDigest() != pinned.GetBodyDigest() || !changed.GetCopyUnlocked() {
+				t.Fatalf("handoff after movement = %+v", changed)
+			}
+		})
+	}
+	r.reader.baseOID, r.reader.headOID = base, head
+	if again := read(); again.GetCompareUrl() != pinned.GetCompareUrl() {
+		t.Fatalf("matching refs did not restore comparison: %+v", again)
+	}
+}
+
+func TestReleaseDeskHandoffWithholdsComparisonForChangedDraftEvidence(t *testing.T) {
+	r := newReleaseTransport(t)
+	ctx := context.Background()
+	opened, err := r.client.OpenDesk(ctx, as(&pb.OpenDeskRequest{RepositoryId: r.repoID, BaseRef: "master", HeadRef: "agi"}, "human"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	deskID := opened.Msg.GetId()
+	r.reviewedDraft(deskID, "Release notes from the reviewed source.")
+	desk, snapshot, err := r.server.releaseDesk.LoadDesk(ctx, r.repoID, deskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	area, ok := snapshot.AreaByKey("scenarios/alpha")
+	if !ok {
+		t.Fatal("fixture is missing Alpha evidence")
+	}
+	section := &desk.Draft.Sections[0]
+	section.Basis = map[string]string{area.Key: "older-evidence"}
+	read := func() *pb.ReleaseHandoff {
+		t.Helper()
+		if err := r.server.releaseDesk.Store.SaveDesk(ctx, desk, time.Now().UTC()); err != nil {
+			t.Fatal(err)
+		}
+		handoff, err := r.client.GetHandoff(ctx, as(&pb.GetDeskRequest{RepositoryId: r.repoID, DeskId: deskID}, "human"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return handoff.Msg
+	}
+	old := read()
+	if old.GetCompareUrl() != "" || !old.GetCopyUnlocked() || old.GetBodyDigest() == "" {
+		t.Fatalf("handoff with outdated evidence = %+v", old)
+	}
+	section.Basis[area.Key] = area.Fingerprint
+	current := read()
+	if current.GetCompareUrl() == "" || current.GetBodyDigest() != old.GetBodyDigest() {
+		t.Fatalf("handoff with current evidence = %+v", current)
+	}
+}
+
 func TestReleaseDeskSaveNeedsItsOwnIntentAndArrivesUnstaged(t *testing.T) {
 	r := newReleaseTransport(t)
 	ctx := context.Background()
@@ -449,6 +531,48 @@ func TestReleaseDeskSaveNeedsItsOwnIntentAndArrivesUnstaged(t *testing.T) {
 	}
 	if again, _ := os.ReadFile(filepath.Join(r.dir, "docs", "releases", "v0.2.0.md")); string(again) != string(content) {
 		t.Fatal("the release file was overwritten")
+	}
+}
+
+type releaseIntentStore struct {
+	policygate.IntentStore
+	afterConsume func()
+}
+
+func (s releaseIntentStore) Consume(ctx context.Context, id, principal, repo, op, revision, digest string, now time.Time) (policygate.Intent, error) {
+	intent, err := s.IntentStore.Consume(ctx, id, principal, repo, op, revision, digest, now)
+	if err == nil {
+		s.afterConsume()
+	}
+	return intent, err
+}
+
+func TestReleaseDeskRejectsDraftChangedDuringWriteAdmission(t *testing.T) {
+	r := newReleaseTransport(t)
+	ctx := context.Background()
+	opened, err := r.client.OpenDesk(ctx, as(&pb.OpenDeskRequest{RepositoryId: r.repoID, BaseRef: "master", HeadRef: "agi"}, "human"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	deskID := opened.Msg.GetId()
+	r.reviewedDraft(deskID, "First reviewed draft.")
+	handoff, err := r.client.GetHandoff(ctx, as(&pb.GetDeskRequest{RepositoryId: r.repoID, DeskId: deskID}, "human"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.server.intentService = policygate.NewIntentService(releaseIntentStore{
+		IntentStore:  policygate.NewMemoryIntentStore(),
+		afterConsume: func() { r.reviewedDraft(deskID, "Changed during admission.") },
+	})
+	_, err = r.client.SaveReleaseFile(ctx, as(&pb.SaveReleaseFileRequest{
+		RepositoryId: r.repoID, DeskId: deskID, Version: "v0.2.0",
+		ExpectedBodyDigest: handoff.Msg.GetBodyDigest(), IntentId: r.intent(releaseSaveOperation),
+	}, "human"))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "review the body again") {
+		t.Fatalf("save after an intervening draft edit = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(r.dir, "docs", "releases", "v0.2.0.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale admission created a file: %v", err)
 	}
 }
 

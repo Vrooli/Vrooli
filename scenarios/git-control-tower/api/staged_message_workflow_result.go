@@ -39,6 +39,14 @@ func (p *stagedMessageAgent) project(ctx context.Context, client stagedMessageWo
 			out.ExecutionStartedKnown = true
 			out.TokensUsed, out.TokensKnown = 0, true
 		}
+		if reason.GetCode() == "sandbox_lifecycle_unavailable" {
+			// Agent Manager emits this only when Workspace Sandbox rejected
+			// process creation before a provider process existed.
+			out.Error = reason.GetMessage()
+			out.ExecutionStarted = false
+			out.ExecutionStartedKnown = true
+			out.TokensUsed, out.TokensKnown = 0, true
+		}
 	}
 	if e.GetStatus() == ampb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_BUDGET_EXHAUSTED {
 		out.ErrorCode = "budget_exhausted"
@@ -52,6 +60,11 @@ func (p *stagedMessageAgent) project(ctx context.Context, client stagedMessageWo
 		out.TokensUsed = int64(usage.GetTokens())
 		out.TokensKnown = usage.GetAccountingComplete()
 	}
+	if out.Status == "failed" && out.ErrorCode == "agent_execution_failed" && !out.ExecutionStartedKnown && p.childRun != nil {
+		if usage := e.GetBudgetUsage(); usage != nil && usage.GetChildren() == 1 && usage.GetAccountingComplete() && usage.GetTokens() == 0 {
+			p.projectLegacySandboxLifecycleFailure(ctx, client, e, &out)
+		}
+	}
 	if e.GetStatus() == ampb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_SUCCEEDED {
 		out.ExecutionStarted, out.ExecutionStartedKnown = true, true
 	}
@@ -62,6 +75,10 @@ func (p *stagedMessageAgent) project(ctx context.Context, client stagedMessageWo
 		out.ExecutionStarted = false
 		out.TokensUsed, out.TokensKnown = 0, true
 		out.ChargeMicroUSD, out.ChargeKnown = 0, true
+	}
+	if out.ErrorCode == "sandbox_lifecycle_unavailable" {
+		out.ExecutionStarted = false
+		out.TokensUsed, out.TokensKnown = 0, true
 	}
 	if out.Status != "succeeded" {
 		return out, nil
@@ -79,22 +96,26 @@ func (p *stagedMessageAgent) project(ctx context.Context, client stagedMessageWo
 	}
 	var eligible map[int]bool
 	if in.FormatVersion >= 3 {
-		if p.evidence == nil {
+		if p.evidence == nil && in.FormatVersion != 4 {
 			return out, stagedmessages.EvidenceReadError{Cause: errors.New("durable supplied evidence reader unavailable")}
 		}
-		eligible, err = p.evidence(ctx, in.JobID, in.Snapshot.RepositoryId, in.Snapshot.Digest, e.Id)
-		if err != nil {
-			return out, stagedmessages.EvidenceReadError{Cause: err}
+		if p.evidence != nil {
+			eligible, err = p.evidence(ctx, in.JobID, in.Snapshot.RepositoryId, in.Snapshot.Digest, e.Id)
+			if err != nil && in.FormatVersion != 4 {
+				return out, stagedmessages.EvidenceReadError{Cause: err}
+			}
+			if err != nil {
+				eligible = nil
+			}
 		}
 	}
 	var inventory map[int]bool
 	if in.FormatVersion == 4 {
-		if p.inventory == nil {
-			return out, stagedmessages.EvidenceReadError{Cause: errors.New("durable inventory reader unavailable")}
-		}
-		inventory, err = p.inventory(ctx, in.JobID, in.Snapshot.RepositoryId, in.Snapshot.Digest, e.Id)
-		if err != nil {
-			return out, stagedmessages.EvidenceReadError{Cause: err}
+		if p.inventory != nil {
+			inventory, err = p.inventory(ctx, in.JobID, in.Snapshot.RepositoryId, in.Snapshot.Digest, e.Id)
+			if err != nil {
+				inventory = nil
+			}
 		}
 	}
 	suggestion, err := decodeStagedMessageSynthesisResult(finished, in, eligible, inventory)
@@ -109,7 +130,91 @@ func (p *stagedMessageAgent) project(ctx context.Context, client stagedMessageWo
 		return out, nil
 	}
 	out.Result = suggestion
+	// Count only whole patches verified against this canonical immutable input
+	// and actually present in the finished workflow's compact prompt. Partial
+	// excerpts and patches dropped by the prompt byte bound are not evidence.
+	finishedInputJSON, err := json.Marshal(finished.GetInput().AsInterface())
+	if err != nil {
+		return stagedmessages.Execution{}, err
+	}
+	var finishedInput stagedMessageCompactInput
+	if err := json.Unmarshal(finishedInputJSON, &finishedInput); err != nil {
+		return stagedmessages.Execution{}, err
+	}
+	out.SuppliedEvidenceIDs, out.SuppliedInventoryIDs = stagedMessageSuppliedEvidence(in, finishedInput)
 	return out, nil
+}
+
+// Captured workflow evidence is a v4 settlement contract. Older durable
+// drafts may be resumed against a workflow revision that includes these
+// optional compact-input fields; do not reinterpret those fields as v4
+// receipts or make an otherwise successful legacy job impossible to settle.
+func stagedMessageSuppliedEvidence(in stagedmessages.DraftInput, finishedInput stagedMessageCompactInput) ([]int, []int) {
+	if in.FormatVersion != 4 {
+		return nil, nil
+	}
+	var patches, inventory []int
+	for _, detail := range finishedInput.DraftContext.Files {
+		if detail.CompletePatch {
+			patches = append(patches, detail.ID)
+		}
+	}
+	if finishedInput.DraftContext.InventoryComplete {
+		for _, detail := range finishedInput.DraftContext.Inventory {
+			inventory = append(inventory, detail.ID)
+		}
+	}
+	return patches, inventory
+}
+
+// Older Agent Manager receipts collapsed this exact pre-launch socket failure
+// into agent_execution_failed. Recover its authoritative no-start evidence
+// from the durable workflow attempt and run record; never infer it from a zero
+// token count or a child run's started_at timestamp.
+func (p *stagedMessageAgent) projectLegacySandboxLifecycleFailure(ctx context.Context, client stagedMessageWorkflowAPI, execution *ampb.WorkflowExecution, out *stagedmessages.Execution) {
+	if client == nil || execution == nil || out == nil {
+		return
+	}
+	trace, err := client.GetWorkflowExecutionTrace(ctx, stagedMessageRequest(ctx, &apipb.GetWorkflowExecutionTraceRequest{ExecutionId: execution.GetId(), Limit: 100}))
+	if err != nil || trace == nil || trace.Msg == nil || trace.Msg.GetExecution().GetId() != execution.GetId() {
+		return
+	}
+	var childRunID string
+	var latestOrdinal int32 = -1
+	for _, attempt := range trace.Msg.GetAttempts() {
+		if attempt == nil || attempt.GetExecutionId() != execution.GetId() || attempt.GetNodeId() != execution.GetCurrentNodeId() || attempt.GetRunId() == "" || attempt.GetOrdinal() < latestOrdinal {
+			continue
+		}
+		childRunID, latestOrdinal = attempt.GetRunId(), attempt.GetOrdinal()
+	}
+	if childRunID == "" {
+		return
+	}
+	run, err := p.childRun(ctx, childRunID)
+	if err != nil || run == nil || run.GetId() != childRunID || run.GetStatus() != ampb.RunStatus_RUN_STATUS_FAILED || !isLegacySandboxLifecycleSocketFailure(run.GetErrorMsg()) {
+		return
+	}
+	out.ErrorCode = "sandbox_lifecycle_unavailable"
+	out.Error = "Workspace Sandbox could not access its private lifecycle control socket. The agent did not start; check Workspace Sandbox health, then retry the saved input."
+	out.Retryable = true
+	out.ExecutionStarted, out.ExecutionStartedKnown = false, true
+	out.TokensUsed, out.TokensKnown = 0, true
+}
+
+func isLegacySandboxLifecycleSocketFailure(message string) bool {
+	const prefix = "start process: HTTP 503: "
+	index := strings.LastIndex(message, prefix)
+	if index < 0 {
+		return false
+	}
+	var response struct {
+		Error  string `json:"error"`
+		Reason string `json:"reason"`
+	}
+	if json.Unmarshal([]byte(message[index+len(prefix):]), &response) != nil {
+		return false
+	}
+	return response.Reason == "private_lifecycle_control_unavailable" || response.Error == "private lifecycle control socket is unavailable"
 }
 
 // Owner messages are authoritative. Some budget terminal records contain only

@@ -1,14 +1,17 @@
 # API Reference: git-control-tower
 
-num[sot]:15 REST routes across num[sot]:12 functional groups, including the two operational
-health probes. Integration capability/collaboration status, audit and staged-message metrics, review summary/job status, scenario list/envelope/isolation, source-distribution, tidiness-manager and Agent Manager profile/run reads moved to typed Connect. Source of truth:
-[CODE: api/routes.go].
+GCT retains HTTP for health probes, webhooks, browser-facing file and upload
+flows, and a few owner-specific compatibility paths. Repository and review
+operations use generated Connect contracts. Route ownership is registered in
+[api/routes.go](../../api/routes.go); this page records only the HTTP
+exceptions and RPCs that need caller guidance.
 
 REST endpoints are mounted under `http://localhost:<API_PORT>` (printed
 by `vrooli scenario port git-control-tower`) at `/api/v1`; Connect procedures
 are mounted on the same origin at their generated service paths. The API mounts
-num[sot]:18 GCT Connect services / num[sot]:155 RPCs plus ui-health's external
-VisualHealth service. Typed GCT mutations are audited via [CODE: api/audit_logger.go]; retained REST exceptions are listed below with owner-specific authority and audit behavior.
+GCT Connect services use typed mutation intents and audit records through
+[api/audit_logger.go](../../api/audit_logger.go). Retained HTTP exceptions are
+listed below with their owner-specific authority and audit behavior.
 
 ### Retained REST exception register
 
@@ -19,7 +22,7 @@ the next-step map, not a claim that every exception is permanently closed.
 
 | REST route group | Owner | Why REST remains / next step |
 | --- | --- | --- |
-| `GET /health`; `GET /api/v1/health` | Vrooli runtime / infrastructure probes | Load balancers and lifecycle probes require unauthenticated standard HTTP health. There are no current GCT runtime UI consumers (the exported `fetchHealth` helper has no caller); `/api/v1/health` is a compatibility alias. Retain as `RESTException`; no Connect caller should replace it. |
+| `GET /health`; `GET /api/v1/health` | Vrooli runtime / infrastructure probes | Load balancers and lifecycle probes require unauthenticated standard HTTP health; the runtime UI also polls it through `useHealth`. `/api/v1/health` is a compatibility alias. Retain as `RESTException`; no Connect caller should replace it. |
 | `POST /api/v1/advisory/mention` | Provider webhook ingress (`webhook_receiver`) | Provider delivery uses its signed/normalized webhook payload and durable dedupe. Keep HTTP ingress; next step is only a provider-supported typed downstream handoff, not a Connect webhook requirement. |
 | `POST /api/v1/repo/visual-capture`; `GET /api/v1/repo/visual-captures/{id}/screenshot/{filename}`; `GET /api/v1/repo/visual-captures/{id}/video/{filename}`; `DELETE /api/v1/repo/visual-captures/{id}`; `DELETE /api/v1/repo/visual-capture-storage` | GCT capture/storage with Browser Automation Studio (BAS) | Three UI hook callsites trigger/delete/clear capture storage; two components consume screenshot URLs and the video URL builder has no current caller. Capture trigger uses `RepoRead` then coordinates a long-running BAS request and writes snapshot files. The two deletes also use `RepoRead` and directly delete storage; no Connect mutation intent or audit call is currently wired for these handlers. Retain all three as route-specific `RESTException` entries until approved mutation authority/audit semantics are defined and tested; moving them unchanged would carry an unreviewed mutation contract. Screenshot/video return bytes and stay REST pending an owner streaming/download contract. Four metadata/path reads use `VisualCaptureService`; BAS remains capture owner. |
 | `GET /api/v1/repo/test-runs/{runId}/artifacts/{artifactId}` | Test Genie artifact owner; GCT opaque proxy | Three UI components use the same-origin `runArtifactUrl` helper. The endpoint forwards Range and streaming headers to Test Genie, whose artifact body is opaque. Keep HTTP until Test Genie provides a compatible authenticated streaming or signed-download contract; next step is owner-defined streaming/download binding. |
@@ -59,7 +62,8 @@ connection.
 | POST | `/vrooli.git_control_tower.v1.source_distributions.SourceDistributionService/GetDistributionDetails` | Projection of distribution, contents, handoff, and drift reads. Partial evidence retains its unavailable reason. |
 | POST | `/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/PrepareMirror` | Stages a verified source-ramp export and persists the exact destination plan without writing files. |
 | POST | `/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/GetMirrorOperation` | Reads durable state and reconciles an interrupted apply from destination read-back. |
-| POST | `/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/ConfirmMirror` | Issues a single-use human intent bound to the reviewed plan; unresolved obligations require explicit acknowledgement. |
+| POST | `/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/ListMirrorOperations` | Human-only history filtered by required distribution and optional destination repository; page size defaults to 25 and is capped at 100. Returns compact summaries and a filter-bound stable continuation token. |
+| POST | `/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/ConfirmMirror` | Issues a single-use human intent bound to the reviewed plan; unresolved dependency-closure obligations block confirmation and cannot be waived by the legacy acknowledgement field. |
 | POST | `/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/ApplyMirror` | Consumes the intent, applies only reviewed manifest paths, and persists a verified read-back receipt. |
 
 The source-distribution projection methods remain read-only. Mirror application
@@ -113,7 +117,7 @@ stored by GCT.
 | POST | `/vrooli.git_control_tower.v1.repo.RepoService/GetBlame` | Bounded typed native blame joined with historical sandbox evidence, work references, standings, and change bundles. |
 | POST | `/vrooli.git_control_tower.v1.repo.RepoService/SearchProvenance` | Typed bounded exact/lexical provenance search with explicit repository scope. |
 | POST | `/vrooli.git_control_tower.v1.advisory.AdvisoryService/Draft` | Typed evidence-bound summary/commit/PR/release draft envelope. |
-| POST | `/vrooli.git_control_tower.v1.advisory.AdvisoryService/GetStagedMessageMetrics` | Durable failure, duration, proven zero-work refusal, duplicate retry, and stuck lifecycle aggregates. |
+| POST | `/vrooli.git_control_tower.v1.advisory.AdvisoryService/GetStagedMessageMetrics` | Durable lifecycle and queue timing; GCT-to-Agent Manager `Start` call latency (not inference latency), including unknown and pending coverage; token/charge known-vs-unknown coverage; actual retry lineage/rate, idempotent duplicate counts, and unresolved owner-outcome count/rate. Retry rate is eligible failed/paused jobs with a recorded child retry divided by retry-eligible jobs. Token and charge totals sum only receipts marked known. Ambiguous outcomes count persisted `dispatch_unconfirmed`, `execution_status_unavailable`, and `unknown_owner_status` codes; their rate is explicitly coded outcomes divided by all observed jobs. Historical retry lineage remains unknown unless recorded. |
 | POST | `/api/v1/advisory/mention` | `webhook_receiver` exception: authenticated normalized provider mention admission with durable event deduplication; no provider transport or reply publication. |
 | POST | `/vrooli.git_control_tower.v1.repo.RepoService/SaveFileContent` | Typed file save with exact single-use intent and optimistic concurrency. |
 | POST | `/vrooli.git_control_tower.v1.repo.RepoService/DeletePath` | Typed path deletion with exact single-use intent. |
@@ -216,14 +220,8 @@ Commit-check runs are commit-scoped evidence captured by git-control-tower durin
 
 ## Visual & workflow capture
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| POST   | `/api/v1/repo/visual-capture`                              | Trigger a screenshot capture. |
-| GET    | `/api/v1/repo/visual-captures/{id}/screenshot/{filename}`  | Serve screenshot bytes. |
-| GET    | `/api/v1/repo/visual-captures/{id}/video/{filename}`       | Serve video bytes. |
-| DELETE | `/api/v1/repo/visual-captures/{id}`                        | Delete capture. |
-| DELETE | `/api/v1/repo/visual-capture-storage`                      | Clear all captures. |
-| GET    | `/api/v1/repo/test-runs/{runId}/artifacts/{artifactId}`    | Stream opaque typed run evidence; requires `scenario`. |
+The retained HTTP routes and their authority rationale are listed once in the
+[REST exception register](#retained-rest-exception-register).
 
 `VisualCaptureService` owns scoped read projections and the guarded local path
 lookup:
@@ -295,15 +293,8 @@ routes are separate owner contracts and remain REST for now.
 | POST | `/vrooli.git_control_tower.v1.agent_reads.AgentReadService/GetRunEvents` | Ordered events; default 100, maximum 500. |
 | POST | `/vrooli.git_control_tower.v1.agent_reads.AgentReadService/GetRunDiff` | Run-produced diff and per-file summaries. |
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| POST | `/api/v1/agent/run`                       | Start an agent run. |
-| POST | `/api/v1/agent/runs/{id}/approve`         | Approve a run. |
-| POST | `/api/v1/agent/runs/{id}/continue`        | Continue a paused run. |
-| POST | `/api/v1/agent/runs/{id}/reject`          | Reject a run. |
-| POST | `/api/v1/agent/runs/{id}/stop`            | Stop a run. |
-| POST | `/api/v1/agent/attachments/upload`        | Upload attachment for runs. |
-| DELETE | `/api/v1/agent/attachments/{id}`         | Delete an uploaded attachment owned by the authenticated human. |
+The retained Agent Manager HTTP facade and its human-authority requirements
+are listed in the [REST exception register](#retained-rest-exception-register).
 
 ## Review pipeline
 

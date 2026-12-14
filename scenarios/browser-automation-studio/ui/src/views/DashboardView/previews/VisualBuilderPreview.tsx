@@ -50,12 +50,12 @@ export const VisualBuilderPreview: React.FC<{ isActive: boolean }> = ({ isActive
 
   const getNodeColorClasses = (color: string) => {
     const colors: Record<string, { bg: string; border: string; text: string }> = {
-      green: { bg: 'bg-green-500/20', border: 'border-green-500/40', text: 'text-green-300' },
-      blue: { bg: 'bg-blue-500/20', border: 'border-blue-500/40', text: 'text-blue-300' },
-      purple: { bg: 'bg-purple-500/20', border: 'border-purple-500/40', text: 'text-purple-300' },
-      emerald: { bg: 'bg-emerald-500/20', border: 'border-emerald-500/40', text: 'text-emerald-300' },
+      green: { bg: 'bg-[color:var(--color-success-green-500)]/20', border: 'border-[color:var(--color-success-green-500)]/40', text: 'text-[color:var(--color-success-green-300)]' },
+      blue: { bg: 'bg-[color:var(--color-primary-blue-500)]/20', border: 'border-[color:var(--color-primary-blue-500)]/40', text: 'text-[color:var(--color-primary-blue-300)]' },
+      purple: { bg: 'bg-[color:var(--color-accent-purple-500)]/20', border: 'border-[color:var(--color-accent-purple-500)]/40', text: 'text-[color:var(--color-accent-purple-300)]' },
+      emerald: { bg: 'bg-[color:var(--color-success-emerald-500)]/20', border: 'border-[color:var(--color-success-emerald-500)]/40', text: 'text-[color:var(--color-success-emerald-300)]' },
     };
-    return colors[color] ?? { bg: 'bg-blue-500/20', border: 'border-blue-500/40', text: 'text-blue-300' };
+    return colors[color] ?? { bg: 'bg-[color:var(--color-primary-blue-500)]/20', border: 'border-[color:var(--color-primary-blue-500)]/40', text: 'text-[color:var(--color-primary-blue-300)]' };
   };
 
   return (
@@ -64,12 +64,12 @@ export const VisualBuilderPreview: React.FC<{ isActive: boolean }> = ({ isActive
       footerContent={
         visibleNodes >= WORKFLOW_NODES.length ? (
           <>
-            <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+            <div className="w-2 h-2 rounded-full bg-[color:var(--color-success-green-400)] animate-pulse" />
             <span className="text-xs text-flow-text-muted">Workflow executing...</span>
           </>
         ) : (
           <>
-            <LayoutGrid size={14} className="text-blue-400" />
+            <LayoutGrid size={14} className="text-[color:var(--color-primary-blue-400)]" />
             <span className="text-xs text-flow-text-muted">Drag and drop to build...</span>
           </>
         )

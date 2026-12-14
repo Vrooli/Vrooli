@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"git-control-tower/internal/policygate"
-
-	"github.com/vrooli/cli-core/cliutil"
 )
 
 type ApplyRequest struct {
@@ -86,30 +84,21 @@ func (s *Service) Apply(ctx context.Context, repo Repo, req ApplyRequest, commit
 	if proposal.RepositoryID != repo.ID {
 		return ApplyResult{}, fmt.Errorf("proposal %s: %w", req.ID, ErrNotFound)
 	}
-	if proposal.State != StateOpen {
-		return s.refuse(ctx, repo, proposal, req.Actor, Refusal{Code: RefuseState, Detail: fmt.Sprintf("proposal is %s; a proposal commits at most once", proposal.State)}, false)
+	facts := EligibilityFacts{
+		State: proposal.State, SubjectRevision: req.Revision, CurrentRevision: proposal.Revision,
+		Captured: Captured(proposal), PriorWorkPaths: UncertainPaths(proposal),
+		AcknowledgePriorWork: req.AcknowledgePriorWork, KeepLaterChanges: req.KeepLaterChanges,
+		Branch: proposal.Branch,
 	}
-	if proposal.Revision != req.Revision {
-		return s.refuse(ctx, repo, proposal, req.Actor, Refusal{Code: RefuseRevision, Detail: fmt.Sprintf("approved revision %d, current revision %d; review it again", req.Revision, proposal.Revision)}, true)
+	if blockers := EvaluateEligibility(facts); len(blockers) > 0 {
+		return s.refuse(ctx, repo, proposal, req.Actor, refusalForBlocker(blockers[0]), blockers[0].Code != ReviewBlockerClosed)
 	}
-	if !Captured(proposal) {
-		return s.refuse(ctx, repo, proposal, req.Actor, Refusal{Code: "capture_unavailable", Detail: "This legacy proposal has no retained content. Explicitly adopt and review current contents first."}, true)
-	}
-	if paths := UncertainPaths(proposal); len(paths) > 0 && !req.AcknowledgePriorWork {
-		return s.refuse(ctx, repo, proposal, req.Actor, Refusal{Code: "prior_work_acknowledgment", Paths: paths, Detail: "Explicitly acknowledge that these whole files may include prior or unattributed work."}, true)
-	}
+	paths := proposal.Paths()
+
 	branch, err := repo.Git.Branch(ctx)
 	if err != nil {
 		return ApplyResult{}, err
 	}
-	if proposal.Branch == "" {
-		return s.refuse(ctx, repo, proposal, req.Actor, Refusal{Code: "destination_branch_required", Detail: "Check out a named destination branch and adopt a new revision before approval."}, true)
-	}
-	if branch != proposal.Branch {
-		return s.refuse(ctx, repo, proposal, req.Actor, Refusal{Code: "branch_changed", Detail: "The destination branch changed; review a new revision."}, true)
-	}
-	paths := proposal.Paths()
-
 	if !req.KeepLaterChanges {
 		contents, err := repo.Git.Hash(ctx, paths)
 		if err != nil {
@@ -121,36 +110,55 @@ func (s *Service) Apply(ctx context.Context, repo Repo, req ApplyRequest, commit
 				drifted = append(drifted, file.Path)
 			}
 		}
-		if len(drifted) > 0 {
-			return s.refuse(ctx, repo, proposal, req.Actor, Refusal{Code: RefuseContentDrift, Paths: drifted, Detail: "content changed since the proposal; refresh it or remove the files"}, true)
-		}
+		facts.ContentDrift = drifted
 	}
 
 	head, err := repo.Git.Head(ctx)
 	if err != nil {
 		return ApplyResult{}, err
 	}
+	var baseChanged []string
 	if head != proposal.BaseHead {
 		changed, err := repo.Git.ChangedPaths(ctx, proposal.BaseHead, head, paths)
 		if err != nil {
 			return ApplyResult{}, err
 		}
-		if len(changed) > 0 {
-			return s.refuse(ctx, repo, proposal, req.Actor, Refusal{Code: RefuseBaseMoved, Paths: changed, Detail: "commits since the proposal base touch these paths; refresh the proposal"}, true)
-		}
+		baseChanged = changed
 	}
 	staged, err := repo.Git.StagedPaths(ctx)
 	if err != nil {
 		return ApplyResult{}, err
 	}
-	if foreign := subtract(uniqueSorted(staged), paths); len(foreign) > 0 {
-		return s.refuse(ctx, repo, proposal, req.Actor, Refusal{Code: RefuseForeignStaged, Paths: foreign, Detail: "other paths are staged; unstage them first so the commit holds only the proposal"}, true)
-	}
-
 	prior, err := repo.Git.IndexEntries(ctx, paths)
 	if err != nil {
 		return ApplyResult{}, err
 	}
+	var stagedVersionDiffers []string
+	if req.KeepLaterChanges {
+		stagedSet := map[string]bool{}
+		for _, path := range staged {
+			stagedSet[path] = true
+		}
+		for _, file := range proposal.Files {
+			if !stagedSet[file.Path] {
+				continue
+			}
+			entry, exists := prior[file.Path]
+			if (file.Deleted && exists) || (!file.Deleted && (!exists || entry.BlobID != file.BlobID || entry.Mode != file.Mode)) {
+				stagedVersionDiffers = append(stagedVersionDiffers, file.Path)
+			}
+		}
+	}
+	facts.StatusChecked = true
+	facts.CurrentBranch = branch
+	facts.StatusError = false
+	facts.BaseChanged = baseChanged
+	facts.StagedVersionDiffers = stagedVersionDiffers
+	facts.ForeignStaged = subtract(uniqueSorted(staged), paths)
+	if blockers := EvaluateEligibility(facts); len(blockers) > 0 {
+		return s.refuse(ctx, repo, proposal, req.Actor, refusalForBlocker(blockers[0]), true)
+	}
+
 	restore := func(cause string) []string {
 		restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 		defer cancel()
@@ -158,25 +166,6 @@ func (s *Service) Apply(ctx context.Context, repo Repo, req ApplyRequest, commit
 			return []string{cause, "index restore failed: " + restoreErr.Error()}
 		}
 		return []string{cause, "index was restored"}
-	}
-	if req.KeepLaterChanges {
-		stagedSet := map[string]bool{}
-		for _, path := range staged {
-			stagedSet[path] = true
-		}
-		var different []string
-		for _, file := range proposal.Files {
-			if !stagedSet[file.Path] {
-				continue
-			}
-			entry, exists := prior[file.Path]
-			if (file.Deleted && exists) || (!file.Deleted && (!exists || entry.BlobID != file.BlobID || entry.Mode != file.Mode)) {
-				different = append(different, file.Path)
-			}
-		}
-		if len(different) > 0 {
-			return s.refuse(ctx, repo, proposal, req.Actor, Refusal{Code: "staged_version_differs", Paths: different, Detail: "Different versions of these files are staged. Review or unstage them first; their staged contents were left unchanged."}, true)
-		}
 	}
 	stage := func() error {
 		if req.KeepLaterChanges {
@@ -274,7 +263,7 @@ func (s *Service) Apply(ctx context.Context, repo Repo, req ApplyRequest, commit
 // a consumed intent for OperationApply, independent of transport.
 func requireApplyAuthority(ctx context.Context) error {
 	principal, ok := policygate.PrincipalFromContext(ctx)
-	if !ok || principal.Kind != cliutil.CallerKindHuman {
+	if !ok || !IsVerifiedOperator(Actor{Kind: principal.Kind.String(), Verified: principal.Verified}) {
 		return ErrForbidden
 	}
 	intent, ok := policygate.ConsumedIntentFromContext(ctx)
@@ -392,7 +381,15 @@ func (s *Service) viewOrBare(ctx context.Context, repo Repo, proposal Proposal) 
 	}
 	views, err := s.views(ctx, repo, []Proposal{proposal})
 	if err != nil || len(views) == 0 {
-		return View{Proposal: proposal, Freshness: Freshness{State: FreshnessUnknown, CheckedAt: s.now()}}
+		return View{
+			Proposal: proposal, Freshness: Freshness{State: FreshnessUnknown, CheckedAt: s.now()},
+			CurrentRevision: proposal.Revision,
+			Review: ProjectReview(EligibilityFacts{
+				State: proposal.State, SubjectRevision: proposal.Revision, CurrentRevision: proposal.Revision,
+				Captured: Captured(proposal), PriorWorkPaths: UncertainPaths(proposal),
+				Branch: proposal.Branch, StatusChecked: true, StatusError: true,
+			}),
+		}
 	}
 	return views[0]
 }

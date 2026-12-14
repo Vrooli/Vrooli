@@ -15,9 +15,16 @@
 
 import { Profiler, forwardRef, memo, type ReactNode, type CSSProperties, type Ref } from 'react';
 import clsx from 'clsx';
-import type { ReplayLayoutModel } from '@/domains/replay-layout';
+import type { ReplayLayoutModel, ReplayRect } from '@/domains/replay-layout';
 import type { BackgroundDecor, ChromeDecor, DeviceFrameDecor } from '@/domains/replay-style';
 import { onProfilerRender } from '@/lib/profiler';
+
+const sizeStyle = (width: number | string, height: number | string): CSSProperties => ({ width, height });
+const rectStyle = ({ x, y, width, height }: ReplayRect): CSSProperties => ({
+  left: x,
+  top: y,
+  ...sizeStyle(width, height),
+});
 
 interface StablePreviewWrapperProps {
   /** Whether replay styling is enabled */
@@ -75,42 +82,31 @@ const StablePreviewWrapperInner = forwardRef<HTMLDivElement, StablePreviewWrappe
     const chromeHeaderHeight = showReplayStyle && chromeDecor?.header ? chromeDecor.headerHeight : 0;
 
     // Compute styles based on whether replay style is active
-    const outerContainerStyle: CSSProperties = showReplayStyle && layout
-      ? {
-          width: layout.display.width + (layout.contentInset?.x ?? 0) * 2,
-          height: layout.display.height + (layout.contentInset?.y ?? 0) * 2,
-        }
-      : {
-          width: '100%',
-          height: '100%',
-        };
-
-    const frameContainerStyle: CSSProperties = showReplayStyle && layout
-      ? {
-          position: 'absolute' as const,
-          left: layout.frameRect.x,
-          top: layout.frameRect.y,
-          width: layout.frameRect.width,
-          height: layout.frameRect.height,
-        }
-      : {
-          width: '100%',
-          height: '100%',
-        };
-
-    const viewportStyle: CSSProperties = showReplayStyle && layout
-      ? {
-          width: layout.viewportRect.width,
-          height: layout.viewportRect.height,
-        }
-      : {
-          width: '100%',
-          height: '100%',
-        };
-
+    const outerContainerStyle = showReplayStyle && layout
+      ? sizeStyle(
+          layout.display.width + (layout.contentInset?.x ?? 0) * 2,
+          layout.display.height + (layout.contentInset?.y ?? 0) * 2,
+        )
+      : sizeStyle('100%', '100%');
+    const containerStyle = {
+      ...outerContainerStyle,
+      ...(showReplayStyle ? backgroundDecor?.containerStyle : undefined),
+    } as CSSProperties;
+    const presentationSize = showReplayStyle && layout
+      ? sizeStyle(layout.display.width, layout.display.height)
+      : undefined;
+    const framePosition = showReplayStyle && layout
+      ? rectStyle(layout.frameRect)
+      : sizeStyle('100%', '100%');
+    const viewportSize = showReplayStyle && layout
+      ? sizeStyle(layout.viewportRect.width, layout.viewportRect.height)
+      : sizeStyle('100%', '100%');
     const contentInset = layout?.contentInset ?? { x: 0, y: 0 };
     const contentPadding = showReplayStyle && (contentInset.x > 0 || contentInset.y > 0)
       ? { padding: `${contentInset.y}px ${contentInset.x}px` }
+      : undefined;
+    const overlayPosition = showReplayStyle && overlayNode && layout
+      ? rectStyle(layout.viewportRect)
       : undefined;
 
     return (
@@ -123,10 +119,7 @@ const StablePreviewWrapperInner = forwardRef<HTMLDivElement, StablePreviewWrappe
           showReplayStyle && backgroundDecor?.containerClass,
           className
         )}
-        style={{
-          ...outerContainerStyle,
-          ...(showReplayStyle ? backgroundDecor?.containerStyle : undefined),
-        }}
+        style={containerStyle}
       >
         {/* Background layer - only visible when styled */}
         {showReplayStyle && backgroundDecor && (
@@ -147,7 +140,7 @@ const StablePreviewWrapperInner = forwardRef<HTMLDivElement, StablePreviewWrappe
             'relative z-[1]',
             showReplayStyle && backgroundDecor?.contentClass
           )}
-          style={contentPadding}
+            style={contentPadding}
         >
           {/* Presentation container */}
           <div
@@ -156,10 +149,7 @@ const StablePreviewWrapperInner = forwardRef<HTMLDivElement, StablePreviewWrappe
               'relative',
               showReplayStyle ? '' : 'h-full w-full'
             )}
-            style={showReplayStyle && layout ? {
-              width: layout.display.width,
-              height: layout.display.height,
-            } : undefined}
+            style={presentationSize}
           >
             {/* Frame container (chrome wrapper) */}
             <div
@@ -170,13 +160,15 @@ const StablePreviewWrapperInner = forwardRef<HTMLDivElement, StablePreviewWrappe
                 showReplayStyle && 'flex flex-col overflow-hidden rounded-2xl',
                 !showReplayStyle && 'h-full w-full'
               )}
-              style={frameContainerStyle}
+              style={framePosition}
             >
               {/* Chrome header - only when styled */}
               {showReplayStyle && chromeDecor?.header && (
                 <div
-                  className="flex-shrink-0 transition-all duration-200"
-                  style={{ height: chromeHeaderHeight }}
+                  className={clsx(
+                    'flex-shrink-0 transition-all duration-200',
+                    chromeHeaderHeight === 84 ? 'h-[84px]' : 'h-10'
+                  )}
                 >
                   {chromeDecor.header}
                 </div>
@@ -192,7 +184,7 @@ const StablePreviewWrapperInner = forwardRef<HTMLDivElement, StablePreviewWrappe
                   // Ensure full size when not styled
                   !showReplayStyle && 'h-full w-full'
                 )}
-                style={viewportStyle}
+                style={viewportSize}
               >
                 {children}
               </div>
@@ -202,12 +194,7 @@ const StablePreviewWrapperInner = forwardRef<HTMLDivElement, StablePreviewWrappe
             {showReplayStyle && overlayNode && layout && (
               <div
                 className="pointer-events-none absolute z-[5]"
-                style={{
-                  left: layout.viewportRect.x,
-                  top: layout.viewportRect.y,
-                  width: layout.viewportRect.width,
-                  height: layout.viewportRect.height,
-                }}
+                style={overlayPosition}
               >
                 <div className="absolute inset-0">
                   {overlayNode}

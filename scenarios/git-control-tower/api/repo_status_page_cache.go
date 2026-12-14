@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"connectrpc.com/connect"
 	repov1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/repo"
@@ -29,11 +30,12 @@ type signedRepoStatusCursor struct {
 }
 
 type repoStatusPageSnapshot struct {
-	id       string
-	repoPath string
-	response *repov1.GetRepoStatusResponse
-	bytes    int
-	lastUsed uint64
+	id        string
+	repoPath  string
+	response  *repov1.GetRepoStatusResponse
+	bytes     int
+	lastUsed  uint64
+	createdAt time.Time
 }
 
 // RepoStatusPageCache keeps one immutable materialized response for active page
@@ -48,10 +50,15 @@ type RepoStatusPageCache struct {
 	sequence   uint64
 	maxBytes   int
 	maxEntries int
+	now        func() time.Time
+	startedAt  time.Time
+	metrics    repoStatusPageCacheMetrics
 }
 
 func NewRepoStatusPageCache(maxBytes, maxEntries int) *RepoStatusPageCache {
-	cache := &RepoStatusPageCache{entries: map[string]*repoStatusPageSnapshot{}, maxBytes: maxBytes, maxEntries: maxEntries}
+	now := time.Now
+	startedAt := now()
+	cache := &RepoStatusPageCache{entries: map[string]*repoStatusPageSnapshot{}, maxBytes: maxBytes, maxEntries: maxEntries, now: now, startedAt: startedAt}
 	if cache.maxBytes <= 0 {
 		cache.maxBytes = repoStatusPageCacheMaxBytes
 	}
@@ -67,50 +74,80 @@ func NewRepoStatusPageCache(maxBytes, maxEntries int) *RepoStatusPageCache {
 var defaultRepoStatusPageCache = NewRepoStatusPageCache(repoStatusPageCacheMaxBytes, repoStatusPageCacheMaxEntries)
 
 func (c *RepoStatusPageCache) Store(ctx context.Context, repoPath string, response *repov1.GetRepoStatusResponse, pageSize uint32) (*repov1.GetRepoStatusResponse, error) {
+	c.mu.Lock()
+	c.metrics.storeCalls++
+	c.mu.Unlock()
 	id, err := repoStatusSnapshotID(response, repoPath)
 	if err != nil {
+		c.recordStoreError()
 		return nil, err
 	}
 	full := proto.Clone(response).(*repov1.GetRepoStatusResponse)
 	entryBytes := proto.Size(full) + len(repoPath) + 256
 	if entryBytes > c.maxBytes {
+		c.recordStoreError()
 		return nil, connect.NewError(connect.CodeResourceExhausted, fmt.Errorf("repository status snapshot (%d bytes) exceeds the %d-byte continuation cache budget; reduce repository scope and retry", entryBytes, c.maxBytes))
 	}
 	c.mu.Lock()
 	if prior := c.entries[id]; prior != nil {
 		c.sequence++
 		prior.lastUsed = c.sequence
+		c.metrics.snapshotsReused++
+		c.metrics.snapshotAges.add(c.now().Sub(prior.createdAt))
 		full = prior.response
 		entryBytes = prior.bytes
 	} else {
 		c.sequence++
-		entry := &repoStatusPageSnapshot{id: id, repoPath: repoPath, response: full, bytes: entryBytes, lastUsed: c.sequence}
+		entry := &repoStatusPageSnapshot{id: id, repoPath: repoPath, response: full, bytes: entryBytes, lastUsed: c.sequence, createdAt: c.now()}
 		c.entries[id] = entry
 		c.bytes += entryBytes
+		c.metrics.snapshotsCreated++
 	}
 	c.evictLocked(id)
 	c.mu.Unlock()
-	return c.page(full, repoPath, id, 0, pageSize)
+	page, err := c.page(full, repoPath, id, 0, pageSize)
+	if err != nil {
+		c.recordStoreError()
+	}
+	return page, err
 }
 
 func (c *RepoStatusPageCache) Continue(ctx context.Context, repoPath, token string, pageSize uint32) (*repov1.GetRepoStatusResponse, error) {
+	c.mu.Lock()
+	c.metrics.continuationRequests++
+	c.mu.Unlock()
 	cursor, err := c.decode(token)
 	if err != nil {
+		c.mu.Lock()
+		c.metrics.cursorFailures++
+		c.mu.Unlock()
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if cursor.RepoPath != repoPath {
+		c.mu.Lock()
+		c.metrics.cursorFailures++
+		c.mu.Unlock()
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("repo status page token is bound to a different repository"))
 	}
 	c.mu.Lock()
 	entry := c.entries[cursor.Snapshot]
 	if entry == nil {
+		c.metrics.continuationExpired++
 		c.mu.Unlock()
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("repository status continuation expired or was invalidated; restart from the first page"))
 	}
 	c.sequence++
 	entry.lastUsed = c.sequence
+	c.metrics.continuationHits++
+	c.metrics.snapshotAges.add(c.now().Sub(entry.createdAt))
 	c.mu.Unlock()
-	return c.page(entry.response, repoPath, cursor.Snapshot, cursor.Offset, pageSize)
+	page, err := c.page(entry.response, repoPath, cursor.Snapshot, cursor.Offset, pageSize)
+	if err != nil {
+		c.mu.Lock()
+		c.metrics.continuationErrors++
+		c.mu.Unlock()
+	}
+	return page, err
 }
 
 // FilesSnapshot returns the immutable file lists referenced by a status
@@ -122,13 +159,17 @@ func (c *RepoStatusPageCache) FilesSnapshot(repoPath, snapshotID string) (*repov
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("repository status snapshot cache is unavailable; refresh status and retry"))
 	}
 	c.mu.Lock()
+	c.metrics.fileSnapshotRequests++
 	entry := c.entries[snapshotID]
 	if entry == nil || entry.repoPath != repoPath {
+		c.metrics.fileSnapshotMisses++
 		c.mu.Unlock()
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("repository status snapshot expired; refresh status and retry"))
 	}
 	c.sequence++
 	entry.lastUsed = c.sequence
+	c.metrics.fileSnapshotHits++
+	c.metrics.snapshotAges.add(c.now().Sub(entry.createdAt))
 	files := entry.response.GetFiles()
 	if files != nil {
 		files = proto.Clone(files).(*repov1.FilesStatus)
@@ -210,6 +251,7 @@ func (c *RepoStatusPageCache) InvalidateRepo(repoPath string) {
 		if entry.repoPath == repoPath {
 			c.bytes -= entry.bytes
 			delete(c.entries, id)
+			c.metrics.invalidated++
 		}
 	}
 }
@@ -219,6 +261,7 @@ func (c *RepoStatusPageCache) InvalidateSnapshot(id string) {
 	if entry := c.entries[id]; entry != nil {
 		c.bytes -= entry.bytes
 		delete(c.entries, id)
+		c.metrics.invalidated++
 	}
 }
 func (c *RepoStatusPageCache) evictLocked(keep string) {
@@ -237,6 +280,7 @@ func (c *RepoStatusPageCache) evictLocked(keep string) {
 		}
 		delete(c.entries, oldest.id)
 		c.bytes -= oldest.bytes
+		c.metrics.evictions++
 	}
 }
 func (c *RepoStatusPageCache) EntryCount() int {
@@ -252,4 +296,56 @@ func (c *RepoStatusPageCache) Usage() (entries, bytes int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return len(c.entries), c.bytes
+}
+
+func (c *RepoStatusPageCache) recordStoreError() {
+	c.mu.Lock()
+	c.metrics.storeErrors++
+	c.mu.Unlock()
+}
+
+func (c *RepoStatusPageCache) MetricsSnapshot() RepoStatusPageCacheMetricsSnapshot {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return RepoStatusPageCacheMetricsSnapshot{
+		StartedAt: c.startedAt, StoreCalls: c.metrics.storeCalls,
+		SnapshotsCreated: c.metrics.snapshotsCreated, SnapshotsReused: c.metrics.snapshotsReused,
+		StoreErrors: c.metrics.storeErrors, ContinuationRequests: c.metrics.continuationRequests,
+		ContinuationHits: c.metrics.continuationHits, ContinuationExpired: c.metrics.continuationExpired,
+		ContinuationErrors: c.metrics.continuationErrors, CursorFailures: c.metrics.cursorFailures,
+		FileSnapshotRequests: c.metrics.fileSnapshotRequests, FileSnapshotHits: c.metrics.fileSnapshotHits,
+		FileSnapshotMisses: c.metrics.fileSnapshotMisses, Invalidated: c.metrics.invalidated,
+		Evictions: c.metrics.evictions, CurrentEntries: int64(len(c.entries)), CurrentBytes: int64(c.bytes),
+		SnapshotAges: c.metrics.snapshotAges.distribution(),
+	}
+}
+
+type repoStatusPageCacheMetrics struct {
+	storeCalls, snapshotsCreated, snapshotsReused, storeErrors  int64
+	continuationRequests, continuationHits, continuationExpired int64
+	continuationErrors, cursorFailures                          int64
+	fileSnapshotRequests, fileSnapshotHits, fileSnapshotMisses  int64
+	invalidated, evictions                                      int64
+	snapshotAges                                                boundedMillis
+}
+
+type RepoStatusPageCacheMetricsSnapshot struct {
+	StartedAt            time.Time
+	StoreCalls           int64
+	SnapshotsCreated     int64
+	SnapshotsReused      int64
+	StoreErrors          int64
+	ContinuationRequests int64
+	ContinuationHits     int64
+	ContinuationExpired  int64
+	ContinuationErrors   int64
+	CursorFailures       int64
+	FileSnapshotRequests int64
+	FileSnapshotHits     int64
+	FileSnapshotMisses   int64
+	Invalidated          int64
+	Evictions            int64
+	CurrentEntries       int64
+	CurrentBytes         int64
+	SnapshotAges         MillisecondDistribution
 }

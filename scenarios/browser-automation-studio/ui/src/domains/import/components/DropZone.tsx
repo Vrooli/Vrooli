@@ -110,7 +110,7 @@ export function DropZone({
             ${supportsFile ? 'cursor-pointer' : 'cursor-default'}
             ${isDragging
               ? 'border-flow-accent bg-flow-accent/10 scale-[1.02]'
-              : 'border-gray-700 hover:border-gray-600 hover:bg-gray-800/30'
+              : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)] hover:bg-[color:var(--color-neutral-gray-800)]/30'
             }
             ${isProcessing || disabled ? 'opacity-60 cursor-wait pointer-events-none' : ''}
             ${variant === 'folder' ? 'p-6' : 'p-8'}
@@ -121,28 +121,28 @@ export function DropZone({
           {isProcessing ? (
             <>
               <Loader2 size={32} className="text-flow-accent animate-spin" />
-              <span className="text-sm text-gray-400">Processing...</span>
+              <span className="text-sm text-[color:var(--color-neutral-gray-400)]">Processing...</span>
             </>
           ) : (
             <>
-              <div className={`p-3 rounded-full ${isDragging ? 'bg-flow-accent/20' : 'bg-gray-800'}`}>
+              <div className={`p-3 rounded-full ${isDragging ? 'bg-flow-accent/20' : 'bg-[color:var(--color-neutral-gray-800)]'}`}>
                 {variant === 'folder' ? (
-                  <FolderOpen size={24} className={isDragging ? 'text-flow-accent' : 'text-gray-400'} />
+                  <FolderOpen size={24} className={isDragging ? 'text-flow-accent' : 'text-[color:var(--color-neutral-gray-400)]'} />
                 ) : isDragging ? (
                   <ImageIcon size={24} className="text-flow-accent" />
                 ) : (
-                  <Upload size={24} className="text-gray-400" />
+                  <Upload size={24} className="text-[color:var(--color-neutral-gray-400)]" />
                 )}
               </div>
               <div className="text-center">
-                <span className="text-sm font-medium text-white block">
+                <span className="text-sm font-medium text-[color:var(--color-contrast-light)] block">
                   {isDragging ? 'Drop here' : displayLabel}
                 </span>
-                <span className="text-xs text-gray-500 mt-1 block">
+                <span className="text-xs text-[color:var(--color-neutral-gray-500)] mt-1 block">
                   {displayDescription}
                 </span>
                 {accept && accept.length > 0 && (
-                  <span className="text-xs text-gray-600 mt-2 block">
+                  <span className="text-xs text-[color:var(--color-neutral-gray-600)] mt-2 block">
                     Supported: {accept.join(', ')}
                   </span>
                 )}
@@ -156,7 +156,7 @@ export function DropZone({
                     e.stopPropagation();
                     openFolderPicker();
                   }}
-                  className="mt-2 px-4 py-2 text-sm text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors flex items-center gap-2"
+                  className="mt-2 px-4 py-2 text-sm text-[color:var(--color-neutral-gray-300)] bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors flex items-center gap-2"
                 >
                   <FolderOpen size={16} />
                   Browse Folders
@@ -204,15 +204,15 @@ export function DropZone({
 
       {/* Error Message */}
       {error && (
-        <div className="flex items-start gap-3 p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
-          <AlertCircle size={18} className="text-red-400 flex-shrink-0 mt-0.5" />
+        <div className="flex items-start gap-3 p-3 bg-[color:var(--color-danger-red-500)]/10 border border-[color:var(--color-danger-red-500)]/30 rounded-lg">
+          <AlertCircle size={18} className="text-[color:var(--color-danger-red-400)] flex-shrink-0 mt-0.5" />
           <div className="flex-1">
-            <p className="text-sm text-red-300">{error}</p>
+            <p className="text-sm text-[color:var(--color-danger-red-300)]">{error}</p>
           </div>
           <button
             type="button"
             onClick={clearError}
-            className="p-1 text-red-400 hover:text-red-300 transition-colors"
+            className="p-1 text-[color:var(--color-danger-red-400)] hover:text-[color:var(--color-danger-red-300)] transition-colors"
             aria-label="Dismiss error"
           >
             <X size={16} />
@@ -237,8 +237,8 @@ function FilePreviewCard({ selectedFile, onRemove }: FilePreviewCardProps) {
 
   return (
     <div
-      className={`p-4 bg-gray-800/50 border rounded-xl ${
-        isInvalid ? 'border-red-500/50' : 'border-gray-700/50'
+      className={`p-4 bg-[color:var(--color-neutral-gray-800)]/50 border rounded-xl ${
+        isInvalid ? 'border-[color:var(--color-danger-red-500)]/50' : 'border-[color:var(--color-neutral-gray-700)]/50'
       }`}
     >
       <div className="flex items-start gap-4">
@@ -247,11 +247,11 @@ function FilePreviewCard({ selectedFile, onRemove }: FilePreviewCardProps) {
           <img
             src={previewUrl}
             alt="Preview"
-            className="w-20 h-20 object-cover rounded-lg border border-gray-700"
+            className="w-20 h-20 object-cover rounded-lg border border-[color:var(--color-neutral-gray-700)]"
           />
         ) : (
           <div
-            className={`w-20 h-20 rounded-lg bg-gray-700/50 flex items-center justify-center ${fileInfo.color}`}
+            className={`w-20 h-20 rounded-lg bg-[color:var(--color-neutral-gray-700)]/50 flex items-center justify-center ${fileInfo.color}`}
           >
             <FileIcon size={32} />
           </div>
@@ -260,21 +260,21 @@ function FilePreviewCard({ selectedFile, onRemove }: FilePreviewCardProps) {
         {/* File Info */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-white font-medium truncate">{file.name}</span>
+            <span className="text-[color:var(--color-contrast-light)] font-medium truncate">{file.name}</span>
             <span
-              className={`text-xs px-2 py-0.5 rounded-full ${fileInfo.color} bg-gray-700/50`}
+              className={`text-xs px-2 py-0.5 rounded-full ${fileInfo.color} bg-[color:var(--color-neutral-gray-700)]/50`}
             >
               {fileInfo.label}
             </span>
           </div>
-          <p className="text-gray-500 text-sm">{formatFileSize(file.size)}</p>
+          <p className="text-[color:var(--color-neutral-gray-500)] text-sm">{formatFileSize(file.size)}</p>
           {validation?.dimensions && (
-            <p className="text-gray-500 text-xs mt-1">
+            <p className="text-[color:var(--color-neutral-gray-500)] text-xs mt-1">
               {validation.dimensions.width} x {validation.dimensions.height}
             </p>
           )}
           {isInvalid && (
-            <p className="text-red-400 text-sm mt-2 flex items-center gap-1">
+            <p className="text-[color:var(--color-danger-red-400)] text-sm mt-2 flex items-center gap-1">
               <AlertCircle size={12} />
               {validation.error}
             </p>
@@ -285,7 +285,7 @@ function FilePreviewCard({ selectedFile, onRemove }: FilePreviewCardProps) {
         <button
           type="button"
           onClick={onRemove}
-          className="p-2 text-gray-500 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
+          className="p-2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
           aria-label="Remove file"
         >
           <X size={16} />

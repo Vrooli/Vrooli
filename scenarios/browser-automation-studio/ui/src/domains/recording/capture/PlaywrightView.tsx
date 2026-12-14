@@ -211,7 +211,7 @@ export const PlaywrightView = memo(function PlaywrightView({
       onPointerUp={(e) => handlePointer('up', e)}
       onWheel={handleWheel}
       onKeyDown={handleKey}
-      className="relative h-full w-full overflow-hidden rounded-md border border-gray-200 dark:border-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+      className="relative h-full w-full overflow-hidden rounded-md border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-800)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)]"
     >
       {/* Canvas for frame rendering
           IMPORTANT: Do NOT set width/height as React props!
@@ -220,13 +220,13 @@ export const PlaywrightView = memo(function PlaywrightView({
           React re-renders would clear the canvas between frames, causing white flicker. */}
       <canvas
         ref={canvasRef}
-        className={`w-full h-full object-contain bg-white pointer-events-none ${hasFrame ? '' : 'hidden'}`}
+        className={`w-full h-full object-contain bg-app-surface pointer-events-none ${hasFrame ? '' : 'hidden'}`}
       />
 
       {/* Page switching transition overlay */}
       {isPageSwitching && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gray-100/80 dark:bg-gray-900/80 transition-opacity duration-200 z-10">
-          <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+        <div className="absolute inset-0 flex items-center justify-center bg-[color:var(--color-neutral-gray-100)]/80 dark:bg-[color:var(--color-neutral-gray-900)]/80 transition-opacity duration-200 z-10">
+          <div className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-300)]">
             <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
@@ -238,19 +238,19 @@ export const PlaywrightView = memo(function PlaywrightView({
 
       {/* Resize transition overlay */}
       {isResizing && hasFrame && (
-        <div className="absolute inset-0 bg-gray-100/30 dark:bg-gray-900/30 transition-opacity duration-150 z-5 pointer-events-none" />
+        <div className="absolute inset-0 bg-[color:var(--color-neutral-gray-100)]/30 dark:bg-[color:var(--color-neutral-gray-900)]/30 transition-opacity duration-150 z-5 pointer-events-none" />
       )}
 
       {/* Viewport sync indicator */}
       {isViewportSyncing && hasFrame && !isResizing && (
-        <div className="absolute top-2 right-2 px-2 py-1 text-[10px] text-gray-500 dark:text-gray-400 bg-white/80 dark:bg-gray-900/80 rounded shadow-sm z-5">
+        <div className="absolute top-2 right-2 px-2 py-1 text-[10px] text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] bg-app-surface/80 dark:bg-[color:var(--color-neutral-gray-900)]/80 rounded shadow-sm z-5">
           Syncing viewport…
         </div>
       )}
 
       {/* Loading state */}
       {!hasFrame && !isPageSwitching && (
-        <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+        <div className="absolute inset-0 flex items-center justify-center text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
           {isFetching ? 'Connecting to live session…' : 'Waiting for first frame…'}
         </div>
       )}
@@ -258,13 +258,13 @@ export const PlaywrightView = memo(function PlaywrightView({
       {/* Connection status indicator */}
       {!hideConnectionIndicator && (
         <div
-          className="absolute left-2 top-2 rounded-full bg-white/90 dark:bg-gray-900/80 px-3 py-1 text-[11px] text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 shadow-sm flex items-center gap-2 cursor-help group"
+          className="absolute left-2 top-2 rounded-full bg-app-surface/90 dark:bg-[color:var(--color-neutral-gray-900)]/80 px-3 py-1 text-[11px] text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-200)] border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] shadow-sm flex items-center gap-2 cursor-help group"
           title="Recording session is synced to this URL. Interactions are executed in the Playwright browser session."
         >
-          <span className={`w-2 h-2 rounded-full ${isWsFrameActive ? 'bg-green-500' : 'bg-yellow-500'}`} />
+          <span className={`w-2 h-2 rounded-full ${isWsFrameActive ? 'bg-[color:var(--color-success-green-500)]' : 'bg-[color:var(--color-warning-yellow-500)]'}`} />
           Live {isWsFrameActive ? '(WebSocket)' : '(polling)'}
           {displayedTimestamp && (
-            <span className="text-gray-500 dark:text-gray-400">
+            <span className="text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
               {new Date(displayedTimestamp).toLocaleTimeString()}
             </span>
           )}
@@ -273,7 +273,7 @@ export const PlaywrightView = memo(function PlaywrightView({
 
       {/* Error display */}
       {error && (
-        <div className="absolute inset-x-4 bottom-4 rounded-md bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-200 text-xs px-3 py-2 border border-red-100 dark:border-red-800 shadow-sm">
+        <div className="absolute inset-x-4 bottom-4 rounded-md bg-[color:var(--color-danger-red-50)] dark:bg-[color:var(--color-danger-red-900)]/30 text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-200)] text-xs px-3 py-2 border border-[color:var(--color-danger-red-100)] dark:border-[color:var(--color-danger-red-800)] shadow-sm">
           {error}. Streaming will retry automatically.
         </div>
       )}

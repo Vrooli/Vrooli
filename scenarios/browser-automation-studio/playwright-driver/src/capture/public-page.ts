@@ -337,13 +337,18 @@ export async function capturePublicPageInContext(
   const requests = new Map<Request, NetworkRecord>();
   const responses: Response[] = [];
   const failedResourceCounts = new Map<string, number>();
+  const failedHttpResponseCounts = new Map<string, number>();
   const removedFileScripts =
     source.kind === 'file' ? (options.html?.match(/<script\b/gi)?.length ?? 0) : 0;
   let consoleErrors = 0;
   let consoleWarnings = 0;
+  let pageErrors = 0;
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors++;
     else if (message.type() === 'warning') consoleWarnings++;
+  });
+  page.on('pageerror', () => {
+    pageErrors++;
   });
   let networkOverflow = false;
   const recordRequest = (request: Request): void => {
@@ -359,6 +364,17 @@ export async function capturePublicPageInContext(
   };
   const recordResponse = (response: Response): void => {
     responses.push(response);
+    try {
+      const status = response.status();
+      if (status < 400) return;
+      const request = response.request();
+      const resourceType = request.resourceType();
+      const type = safeCaptureResourceTypes.has(resourceType) ? resourceType : 'other';
+      const key = `${type}:${status}`;
+      failedHttpResponseCounts.set(key, (failedHttpResponseCounts.get(key) ?? 0) + 1);
+    } catch {
+      // A malformed response must not leak request details or fail capture.
+    }
   };
   page.on('request', recordRequest);
   page.on('response', recordResponse);
@@ -759,7 +775,20 @@ export async function capturePublicPageInContext(
     (sum, count) => sum + count,
     0
   );
-  const missingResources = failedResourceCount + removedFileScripts;
+  const failedHttpResponseCount = Array.from(failedHttpResponseCounts.values()).reduce(
+    (sum, count) => sum + count,
+    0
+  );
+  const failedStylesheetCount =
+    (failedResourceCounts.get('stylesheet') ?? 0) +
+    Array.from(failedHttpResponseCounts.entries())
+      .filter(([key]) => key.startsWith('stylesheet:'))
+      .reduce((sum, [, count]) => sum + count, 0);
+  const stylesheetFailurePhrase =
+    failedStylesheetCount === 1
+      ? 'failed, was blocked, or returned an error response'
+      : 'failed, were blocked, or returned error responses';
+  const missingResources = failedResourceCount + failedHttpResponseCount + removedFileScripts;
   const omissionReasons = [
     ...(removedFileScripts > 0
       ? [
@@ -773,10 +802,39 @@ export async function capturePublicPageInContext(
         const failure = count === 1 ? 'failed or was blocked' : 'failed or were blocked';
         return `${count} ${noun} ${failure}`;
       }),
+    ...Array.from(failedHttpResponseCounts.entries())
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, count]) => {
+        const [type, status] = key.split(':');
+        return `${count} ${type} request${count === 1 ? '' : 's'} returned HTTP ${status}`;
+      }),
   ];
   const missingResourceReason =
     `${omissionReasons.join('; ')} before pixels were captured; ` +
     'rendered content may be incomplete.';
+  const pixelQualityIssues = [
+    ...(source.kind === 'scenario' && (!paint?.content || !paint.settled)
+      ? [
+          paint?.settled === false
+            ? `The page did not settle after ${paint.waitedMs} ms; pixels may be transient.`
+            : 'Stable visible content could not be confirmed before capture.',
+        ]
+      : []),
+    ...(consoleErrors > 0
+      ? [
+          `${consoleErrors} browser console error${consoleErrors === 1 ? '' : 's'} occurred before capture.`,
+        ]
+      : []),
+    ...(pageErrors > 0
+      ? [
+          `${pageErrors} uncaught browser error${pageErrors === 1 ? '' : 's'} occurred before capture.`,
+        ]
+      : []),
+  ];
+  const pixelFidelityIssues = [
+    ...(missingResources > 0 ? [missingResourceReason] : []),
+    ...pixelQualityIssues,
+  ];
 
   const lenses: PublicPageCaptureResult['lenses'] = {
     L0:
@@ -794,11 +852,8 @@ export async function capturePublicPageInContext(
                   screenshotError ||
                   `Screenshot exceeded ${screenshotLimit} bytes or was unavailable.`,
               }
-            : missingResources > 0
-              ? {
-                  status: 'partial',
-                  reason: missingResourceReason,
-                }
+            : pixelFidelityIssues.length > 0
+              ? { status: 'partial', reason: pixelFidelityIssues.join(' ') }
               : { status: 'present' },
     L1:
       redaction.status !== 'safe' && !frameOnlyRedactionBlock
@@ -848,10 +903,10 @@ export async function capturePublicPageInContext(
             status: 'partial',
             reason: `Style census exceeded ${lensJsonLimit} bytes; output omitted.`,
           }
-        : (failedResourceCounts.get('stylesheet') ?? 0) > 0
+        : failedStylesheetCount > 0
           ? {
               status: 'partial',
-              reason: `${failedResourceCounts.get('stylesheet')} stylesheet request${failedResourceCounts.get('stylesheet') === 1 ? ' failed or was blocked' : 's failed or were blocked'}; measured styles may be incomplete.`,
+              reason: `${failedStylesheetCount} stylesheet request${failedStylesheetCount === 1 ? '' : 's'} ${stylesheetFailurePhrase}; measured styles may be incomplete.`,
             }
           : style.tokenCatalogStatus !== 'rcl'
             ? {

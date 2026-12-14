@@ -18,6 +18,13 @@ host.
 
 ## State contract
 
+The Commit panel keeps the editable draft and its staged scope together.
+Follow-up groups open from the header with the queue count, or with
+“Review commit outcome” when a receipt is unresolved. Queue review retains the
+draft and staged count. Returning to Commit reveals the same draft, and
+accepting a queued suggestion returns to the editor for review. Submit and
+push belong to the current commit view.
+
 Every advisory surface renders loading, empty, partial, unavailable, failed,
 and stale states. “No findings” means only that examined evidence produced no
 finding; it never means omitted or unavailable evidence passed. Host capability
@@ -108,32 +115,47 @@ a promise about production latency.
    the retained suggestion after its original staged snapshot verifies again.
    Queue admission MUST capture and persist the selected staged content before
    unstage begins. An interrupted unstage MUST leave an explicit recoverable
-   awaiting-unstage selection; retrying the handoff MUST be idempotent. Queueing
-   MUST NOT start an AI job. Each queued selection MUST capture its exact
-   index-to-worktree changes without writing the Git index, and MUST offer
-   quick or deep generation only after the operator chooses it from the queue.
-   Each job MUST retain its own immutable subject,
-   status and result. Queued files remain unstaged until the current commit
-   succeeds; then the next selection is staged for review only if its captured
-   content still matches. Changed queued content MUST remain queued and be
-   reported stale; it MUST NOT be staged under a suggestion for different
-   content. The queue MUST be visible, editable, repository-scoped and
-   recoverable after navigation or reload. The server owns the ordered queue in
-   durable scenario storage; selection admission MUST persist the immutable
-   capture and exclusive path ownership atomically, while suggestion creation
-   MUST attach a job to that saved selection only after explicit mode choice.
-   Every mutation MUST compare the repository queue revision, and
-   active selections MUST have exclusive path ownership across clients. Queue
-   admission accepts only canonical UTF-8 repository-relative Git paths; corrupt
-   persisted paths fail closed on reads and replays. Confirmation for immediate
-   staging is bound to the originating repository and the exact conflicting
-   queue selections shown to the operator. Queue
-   lifecycle states MUST distinguish queued, awaiting-unstage, staged, failed, stale and
-   commit-pending. A successful commit reserves its exact queue head before
-   execution, retires that head only after success, and restores it after a
-   confirmed failure. An interrupted commit-pending entry MUST offer explicit
-   operator resolution before the queue advances. Staging immediately remains
-   an explicit override and MUST disclose which queued suggestion it invalidates.
+   awaiting-unstage selection; retrying the handoff MUST be idempotent. Queue
+   capture alone MUST NOT start an AI job. Each queued selection MUST capture
+   its exact index-to-worktree changes without writing the Git index. Quick or
+   deep generation MUST start only after an explicit operator choice; the
+   combined Queue + Quick action counts as that choice. Each job MUST retain its
+   own immutable subject, status and result.
+
+   Once the current commit head is frozen, GCT SHOULD stage disjoint queued
+   selections while the head's suggestion or private-index checks run. If no
+   commit head exists, the first admitted work-ahead selection MAY become the
+   head and begin staging immediately after its immutable capture is confirmed.
+   Every stage write to the shared Git index MUST remain serialized. A queued
+   selection MUST be staged only when its captured content still matches;
+   changed content MUST remain queued and be reported stale, never staged under
+   a suggestion for different content. Suggestions for independent immutable
+   selections MAY run concurrently; waiting for AI admission or inference MUST
+   NOT gate safe queue capture or serialized stage dispatch.
+
+   A commit MUST remain bound to the exact current queue-head paths even when
+   disjoint tails are already staged. A successful commit reserves its exact
+   queue head before execution and retires it only after success. The next
+   unchanged staged selection then becomes the review head; any tail that is
+   still queued is eligible for serialized staging while that head is reviewed.
+   A confirmed commit failure MUST restore the reserved head. An interrupted
+   commit-pending entry MUST offer explicit operator resolution before the
+   queue advances. Queue lifecycle states MUST distinguish queued,
+   awaiting-unstage, staged, failed, stale and commit-pending; suggestion
+   lifecycle status remains independently attached to each selection.
+
+   The queue MUST be visible, editable, repository-scoped and recoverable after
+   navigation or reload. The server owns the ordered queue in durable scenario
+   storage; selection admission MUST persist the immutable capture and exclusive
+   path ownership atomically, while suggestion creation MUST attach a job to
+   that saved selection only after explicit mode choice. Every mutation MUST
+   compare the repository queue revision, and active selections MUST have
+   exclusive path ownership across clients. Queue admission accepts only
+   canonical UTF-8 repository-relative Git paths; corrupt persisted paths fail
+   closed on reads and replays. Confirmation for immediate staging is bound to
+   the originating repository and the exact conflicting queue selections shown
+   to the operator. Staging immediately remains an explicit override and MUST
+   disclose which queued suggestion it invalidates.
 10. Empty staging, partial/unavailable evidence, failed/cancelled agent jobs,
     binary/large-file omissions and source privacy MUST have truthful states.
 
@@ -838,3 +860,34 @@ positions. Source entries expose their pinned reference and excerpt when
 available. Return to claim restores focus to the originating citation.
 
 [Approved desktop and phone proposal](docs/mockups/release-desk-concept.html)
+
+### Inline authorization comparison
+
+**Proposed `inline-commit-review` (2026-12-09).** The cold UX review identified
+a narrower change within the Commit surface. Keep the composer present when a
+prepared commit reaches review. Replace its action footer with the message,
+repository and branch, and a single explicit authorization action. Keep the
+exact revision, digest, and complete file list available in a disclosure.
+Cancel returns to the commit control. Changing the draft retires the preview
+in the candidate.
+
+Run the existing commit fixture with `?review=dialog` and `?review=inline`.
+Both layouts operated with the same 96-file synthetic preview at 390 × 485,
+390 × 844, and 1200 × 800. The inline authorization control measured 44 px
+high and retained its full label. The compact dialog capture truncated the
+authorization label. Evidence lives in
+`/tmp/rigel-commit-review-comparison.json` and the corresponding
+`/tmp/rigel-commit-review-*.png` captures.
+
+The source candidate uses the existing prepare and confirm handlers on the
+phone Commit pane and the desktop primary Commit pane. The compact desktop
+rail and other panes continue to use the dialog. Live acceptance remains open
+for stale index recovery and switching panes during review.
+
+The built application passed an intercepted-RPC browser run at 390 × 485,
+390 × 844, and 1200 × 800. A changed digest refused authorization before
+creating an intent, focused the visible error, preserved the draft, and allowed
+one commit request with a fresh preview. Both phone sizes kept the prepared
+snapshot in the dialog when leaving Commit. See
+`/tmp/rigel-app-inline-browser.json`. Live index behavior remains outside this
+fixture's evidence.

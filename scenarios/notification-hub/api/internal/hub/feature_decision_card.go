@@ -1,15 +1,21 @@
 package hub
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"html"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"regexp"
 	"strings"
+
+	_ "golang.org/x/image/webp"
+	"golang.org/x/net/html"
 )
 
 const (
@@ -19,9 +25,10 @@ const (
 )
 
 var (
-	featureCardImage = regexp.MustCompile(`^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$`)
-	featureCardID    = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{0,127}$`)
-	featureBuildID   = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	featureHiddenStyle = regexp.MustCompile(`(?i)(^|;)\s*(display\s*:\s*none|visibility\s*:\s*(hidden|collapse))\s*(!important\s*)?(;|$)`)
+	featureCardImage   = regexp.MustCompile(`^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$`)
+	featureCardID      = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{0,127}$`)
+	featureBuildID     = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
 
 type featureCard struct {
@@ -70,6 +77,7 @@ type featureCard struct {
 // to the exact finding and served build pair; v2 carries that binding.
 func checkFeatureDecisionCards(ctx context.Context, spec AskSpec, explainer *PacketExplainer, read BlobReader) []PacketWarning {
 	var warnings []PacketWarning
+	foundCard := false
 	for index, attachment := range spec.Attachments {
 		if attachment.Kind != AttachmentFile || !(strings.HasSuffix(strings.ToLower(attachment.Name), ".json") || strings.EqualFold(attachment.MediaType, "application/json")) {
 			continue
@@ -87,6 +95,7 @@ func checkFeatureDecisionCards(ctx context.Context, spec AskSpec, explainer *Pac
 		if json.Unmarshal(data, &header) != nil || !strings.HasPrefix(header.Schema, "research-feature-decision/") {
 			continue
 		}
+		foundCard = true
 		field := fmt.Sprintf("attachments[%d]", index)
 		var card featureCard
 		if err := json.Unmarshal(data, &card); err != nil {
@@ -112,6 +121,9 @@ func checkFeatureDecisionCards(ctx context.Context, spec AskSpec, explainer *Pac
 				warnings = append(warnings, advice(WarnFeatureCardIncomplete, field, "the Hub answer is not bound to the feature finding: "+strings.Join(problems, "; ")+"."))
 			}
 		}
+	}
+	if !foundCard && strings.HasPrefix(spec.SubjectKey, "feature-loss:") {
+		warnings = append(warnings, advice(WarnFeatureCardIncomplete, "attachments", "Attach the readable feature decision JSON that binds this question to its before and after builds."))
 	}
 	return warnings
 }
@@ -164,22 +176,62 @@ func validateFeatureCardPage(card featureCard, explainer *PacketExplainer) []str
 	if explainer == nil || len(explainer.HTML) == 0 {
 		return []string{"attach the rendered decision page as the ask explainer"}
 	}
-	page := string(explainer.HTML)
+	doc, err := html.Parse(bytes.NewReader(explainer.HTML))
+	if err != nil {
+		return []string{"attach a readable HTML decision page"}
+	}
 	var root map[string]string
 	answers := map[string]bool{}
-	images := map[string]int{}
-	for _, match := range tagPattern.FindAllStringSubmatch(page, -1) {
-		attrs := attributes(match[2])
-		if _, ok := attrs["data-research-feature-card"]; ok {
-			root = attrs
+	type picture struct{ src, alt string }
+	images := map[picture]int{}
+	var text strings.Builder
+	// Inspect only the displayed card subtree. Comments and script contents
+	// are not evidence, and a control outside the card cannot answer it.
+	var visit func(*html.Node, bool)
+	visit = func(n *html.Node, inside bool) {
+		if n.Type == html.TextNode && inside {
+			text.WriteString(n.Data)
+			text.WriteByte(' ')
 		}
-		if strings.EqualFold(match[1], "button") && attrs["data-od-answer"] != "" {
-			answers[attrs["data-od-answer"]] = true
+		if n.Type == html.ElementNode {
+			switch n.Data {
+			case "script", "style", "template", "noscript", "head":
+				return
+			}
+			attrs := map[string]string{}
+			for _, a := range n.Attr {
+				attrs[a.Key] = a.Val
+			}
+			for _, key := range []string{"hidden", "inert", "disabled"} {
+				if _, present := attrs[key]; present {
+					return
+				}
+			}
+			if strings.EqualFold(attrs["aria-hidden"], "true") || strings.EqualFold(attrs["aria-disabled"], "true") || featureHiddenStyle.MatchString(attrs["style"]) {
+				return
+			}
+			if _, ok := attrs["data-research-feature-card"]; ok {
+				if root != nil {
+					out = append(out, "page must show a single decision card")
+					return
+				}
+				root = attrs
+				inside = true
+			}
+			if inside {
+				switch n.Data {
+				case "button":
+					answers[attrs["data-od-answer"]] = true
+				case "img":
+					images[picture{attrs["src"], attrs["alt"]}]++
+				}
+			}
 		}
-		if strings.EqualFold(match[1], "img") && attrs["src"] != "" {
-			images[attrs["src"]]++
+		for child := n.FirstChild; child != nil; child = child.NextSibling {
+			visit(child, inside)
 		}
 	}
+	visit(doc, false)
 	if root == nil {
 		return []string{"page needs a data-research-feature-card root with the card identity"}
 	}
@@ -196,25 +248,35 @@ func validateFeatureCardPage(card featureCard, explainer *PacketExplainer) []str
 		out = append(out, "page must offer both keep and drop buttons that prefill the Hub answer")
 	}
 	for _, evidence := range card.Evidence {
-		if images[evidence.Image] == 0 {
-			out = append(out, "page must show every image embedded in the checked card")
+		key := picture{evidence.Image, evidence.Alt}
+		if images[key] == 0 {
+			out = append(out, "page must show every checked image with its matching alternative text")
+		} else {
+			images[key]--
 		}
 	}
-	visible := strings.ToLower(html.UnescapeString(tagPattern.ReplaceAllString(page, " ")))
+	normalize := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
+	visible := normalize(text.String())
+	for _, location := range append([]string{card.Location.Screen}, card.Location.Taps...) {
+		if !strings.Contains(visible, normalize(location)) {
+			out = append(out, "show the screen and the steps to reach this feature")
+			break
+		}
+	}
 	for _, text := range []string{card.Title, card.Summary, card.Recommendation, card.RecommendationReason} {
-		if !strings.Contains(visible, strings.ToLower(text)) {
+		if !strings.Contains(visible, normalize(text)) {
 			out = append(out, "page must show the title, summary and recommendation reason")
 			break
 		}
 	}
 	for _, option := range card.Options {
-		if !strings.Contains(visible, strings.ToLower(option.Label)) || !strings.Contains(visible, strings.ToLower(option.Effect)) {
+		if !strings.Contains(visible, normalize(option.Label)) || !strings.Contains(visible, normalize(option.Effect)) {
 			out = append(out, "page must explain both choices and what each one does")
 			break
 		}
 	}
 	for _, term := range card.Terms {
-		if !strings.Contains(visible, strings.ToLower(term.Word)) || !strings.Contains(visible, strings.ToLower(term.Meaning)) {
+		if !strings.Contains(visible, normalize(term.Word)) || !strings.Contains(visible, normalize(term.Meaning)) {
 			out = append(out, "page must define each technical term in plain language")
 			break
 		}
@@ -247,6 +309,11 @@ func validateFeatureCard(card featureCard) []string {
 	if len(card.Evidence) == 0 {
 		out = append(out, "at least one embedded before/after or component/crawl image is required")
 	}
+	if card.Schema == "research-feature-decision/v2" && len(card.Evidence) == 1 {
+		out = append(out, "show both before and after or component and crawl evidence")
+	}
+	// Bound the decoded work independently of the compressed attachment size.
+	pixelsLeft := 16_000_000
 	for index, evidence := range card.Evidence {
 		add(strings.TrimSpace(evidence.Alt) != "", fmt.Sprintf("evidence %d needs plain-language alt text", index+1))
 		match := featureCardImage.FindStringSubmatch(evidence.Image)
@@ -259,10 +326,19 @@ func validateFeatureCard(card featureCard) []string {
 			out = append(out, fmt.Sprintf("evidence %d image must decode to 1 byte through 1 MiB", index+1))
 			continue
 		}
-		valid := (match[1] == "png" && len(decoded) >= 8 && string(decoded[:8]) == "\x89PNG\r\n\x1a\n") ||
-			(match[1] == "jpeg" && len(decoded) >= 3 && string(decoded[:3]) == "\xff\xd8\xff") ||
-			(match[1] == "webp" && len(decoded) >= 12 && string(decoded[:4]) == "RIFF" && string(decoded[8:12]) == "WEBP")
-		add(valid, fmt.Sprintf("evidence %d image bytes do not match its type", index+1))
+		config, format, err := image.DecodeConfig(bytes.NewReader(decoded))
+		if err != nil || format != match[1] || config.Width <= 0 || config.Height <= 0 {
+			out = append(out, fmt.Sprintf("evidence %d must be a readable %s image", index+1, match[1]))
+			continue
+		}
+		if config.Width > pixelsLeft/config.Height {
+			out = append(out, "crop the evidence to a combined 16 megapixels or less")
+			break
+		}
+		pixelsLeft -= config.Width * config.Height
+		if _, _, err := image.Decode(bytes.NewReader(decoded)); err != nil {
+			out = append(out, fmt.Sprintf("evidence %d cannot be decoded; attach a complete image", index+1))
+		}
 	}
 	keys := map[string]bool{}
 	for _, option := range card.Options {

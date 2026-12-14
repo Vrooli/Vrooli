@@ -30,7 +30,7 @@ function LoadingSpinner({
   if (variant === "minimal") {
     return (
       <div className={`flex items-center justify-center ${className}`}>
-        <Loader2 size={size} className="animate-spin text-gray-400" />
+        <Loader2 size={size} className="animate-spin text-[color:var(--color-neutral-gray-400)]" />
       </div>
     );
   }
@@ -42,17 +42,16 @@ function LoadingSpinner({
           {/* Outer glow */}
           <div className="absolute inset-0 bg-flow-accent/20 rounded-full blur-xl animate-pulse" />
           {/* Inner container */}
-          <div className="relative p-4 bg-flow-node border border-gray-700 rounded-full">
+          <div className="relative p-4 bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-full">
             <Zap size={size} className="text-flow-accent animate-pulse" />
           </div>
           {/* Spinning ring */}
           <div
-            className="absolute inset-[-4px] border-2 border-transparent border-t-flow-accent rounded-full animate-spin"
-            style={{ animationDuration: "1.5s" }}
+            className="absolute inset-[-4px] border-2 border-transparent border-t-flow-accent rounded-full animate-[spin_1.5s_linear_infinite]"
           />
         </div>
         {message && (
-          <p className="text-gray-400 text-sm animate-pulse">{message}</p>
+          <p className="text-[color:var(--color-neutral-gray-400)] text-sm animate-pulse">{message}</p>
         )}
       </div>
     );
@@ -65,7 +64,7 @@ function LoadingSpinner({
         <Loader2 size={size} className="animate-spin text-flow-accent" />
       </div>
       {message && (
-        <p className="text-gray-400 text-sm">{message}</p>
+        <p className="text-[color:var(--color-neutral-gray-400)] text-sm">{message}</p>
       )}
     </div>
   );
@@ -101,7 +100,7 @@ export function InlineLoading({
   className?: string;
 }) {
   return (
-    <div className={`flex items-center gap-2 text-gray-400 text-sm ${className}`}>
+    <div className={`flex items-center gap-2 text-[color:var(--color-neutral-gray-400)] text-sm ${className}`}>
       <Loader2 size={14} className="animate-spin" />
       {message && <span>{message}</span>}
     </div>
@@ -120,7 +119,7 @@ export function ContentLoading({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center py-12 px-6 bg-flow-node/50 border border-gray-800 rounded-lg ${className}`}
+      className={`flex flex-col items-center justify-center py-12 px-6 bg-flow-node/50 border border-[color:var(--color-neutral-gray-800)] rounded-lg ${className}`}
     >
       <LoadingSpinner variant="default" size={28} message={message} />
     </div>

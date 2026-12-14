@@ -1,0 +1,547 @@
+{
+  "schemaVersion": 6,
+  "flowId": "gct.baseline.collection-member.capture.api",
+  "source": {
+    "contractPath": "api/internal/baseline/collectionmember/flow/flow.json",
+    "contractSha256": "8545d9b264e4cddc79bca1bb85db91ad9acb1c97de5083b1da92d7fd3ede4b0b",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/baseline/collectionmember/flow/generated/model.qnt",
+    "modelSha256": "d0e6650ede680f6b4a2f7dda92e757fef9afd0bd4ea01372ef0e86202b8aa471",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/baseline/collectionmember/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121001",
+      "--max-samples",
+      "5",
+      "--n-traces",
+      "5",
+      "--max-steps",
+      "5",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/baseline/collectionmember/flow/generated/model.qnt",
+      "--seed",
+      "2026121001"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/baseline/collectionmember/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/baseline/collectionmember/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "TerminalClosure",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "5"
+    ]
+  },
+  "states": [
+    "pending",
+    "ready",
+    "failed",
+    "skipped",
+    "stale"
+  ],
+  "events": [
+    "capture_started",
+    "capture_deferred",
+    "capture_ready",
+    "capture_failed",
+    "mark_skipped",
+    "mark_stale"
+  ],
+  "transitions": [
+    {
+      "from": "pending",
+      "event": "capture_started",
+      "to": "pending",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "capture_deferred",
+      "to": "pending",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "capture_ready",
+      "to": "ready",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "capture_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "mark_skipped",
+      "to": "skipped",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "mark_stale",
+      "to": "stale",
+      "wantError": false
+    },
+    {
+      "from": "ready",
+      "event": "capture_started",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "capture_deferred",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "capture_ready",
+      "to": "ready",
+      "wantError": false
+    },
+    {
+      "from": "ready",
+      "event": "capture_failed",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "mark_skipped",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "mark_stale",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "capture_started",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "capture_deferred",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "capture_ready",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "capture_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "failed",
+      "event": "mark_skipped",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "mark_stale",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "skipped",
+      "event": "capture_started",
+      "to": "skipped",
+      "wantError": true
+    },
+    {
+      "from": "skipped",
+      "event": "capture_deferred",
+      "to": "skipped",
+      "wantError": true
+    },
+    {
+      "from": "skipped",
+      "event": "capture_ready",
+      "to": "skipped",
+      "wantError": true
+    },
+    {
+      "from": "skipped",
+      "event": "capture_failed",
+      "to": "skipped",
+      "wantError": true
+    },
+    {
+      "from": "skipped",
+      "event": "mark_skipped",
+      "to": "skipped",
+      "wantError": false
+    },
+    {
+      "from": "skipped",
+      "event": "mark_stale",
+      "to": "skipped",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "capture_started",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "capture_deferred",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "capture_ready",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "capture_failed",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "mark_skipped",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "mark_stale",
+      "to": "stale",
+      "wantError": false
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "deferred_capture_then_ready",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "capture_deferred",
+          "want": "pending",
+          "wantError": false
+        },
+        {
+          "event": "capture_started",
+          "want": "pending",
+          "wantError": false
+        },
+        {
+          "event": "capture_ready",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "capture_failed",
+          "want": "ready",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "admission_failure_settles_failed",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "capture_failed",
+          "want": "failed",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "legacy_skipped_coverage_is_terminal",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "mark_skipped",
+          "want": "skipped",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "legacy_stale_coverage_is_terminal",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "mark_stale",
+          "want": "stale",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "capture_deferred",
+          "want": "pending",
+          "wantError": false
+        },
+        {
+          "event": "capture_deferred",
+          "want": "pending",
+          "wantError": false
+        },
+        {
+          "event": "capture_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "capture_ready",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "capture_deferred",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "mark_stale",
+          "want": "stale",
+          "wantError": false
+        },
+        {
+          "event": "capture_ready",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "mark_stale",
+          "want": "stale",
+          "wantError": false
+        },
+        {
+          "event": "capture_failed",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "mark_skipped",
+          "want": "stale",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "capture_started",
+          "want": "pending",
+          "wantError": false
+        },
+        {
+          "event": "mark_stale",
+          "want": "stale",
+          "wantError": false
+        },
+        {
+          "event": "capture_ready",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "capture_deferred",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "mark_skipped",
+          "want": "stale",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "capture_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "mark_stale",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "capture_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "capture_ready",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "capture_started",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "capture_started",
+          "want": "pending",
+          "wantError": false
+        },
+        {
+          "event": "capture_started",
+          "want": "pending",
+          "wantError": false
+        },
+        {
+          "event": "capture_ready",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "mark_stale",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "capture_started",
+          "want": "ready",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "TerminalClosure",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "pending",
+        "ready",
+        "failed",
+        "skipped",
+        "stale"
+      ],
+      "coveredEvents": [
+        "capture_started",
+        "capture_deferred",
+        "capture_ready",
+        "capture_failed",
+        "mark_skipped",
+        "mark_stale"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": false,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "pending",
+        "ready",
+        "failed",
+        "stale"
+      ],
+      "coveredEvents": [
+        "capture_started",
+        "capture_deferred",
+        "capture_ready",
+        "capture_failed",
+        "mark_skipped",
+        "mark_stale"
+      ],
+      "coveredPairs": [
+        "pending/capture_started",
+        "pending/capture_deferred",
+        "pending/capture_ready",
+        "pending/capture_failed",
+        "pending/mark_stale",
+        "ready/capture_started",
+        "ready/mark_stale",
+        "failed/capture_started",
+        "failed/capture_deferred",
+        "failed/capture_ready",
+        "failed/capture_failed",
+        "failed/mark_stale",
+        "stale/capture_deferred",
+        "stale/capture_ready",
+        "stale/capture_failed",
+        "stale/mark_skipped",
+        "stale/mark_stale"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

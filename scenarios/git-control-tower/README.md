@@ -30,7 +30,7 @@ tree — the regression-diagnosis replacement for `git stash`.
 - **UI**: the **Baselines tab** captures, compares, and deletes immutable run
   anchors. Review panels render Test Genie's dynamic phase diffs and select
   typed evidence such as workflow videos by artifact kind.
-- **CLI** (agent surface): `git-control-tower baseline {snapshot,diff,list,show,delete}`.
+- **CLI** (agent surface): see the canonical [baseline command reference](docs/reference/cli-commands.md#baseline--one-run-review-baselines-replaces-git-stash-for-diagnosis), including durable collections and engagement lifecycle commands.
 
 A baseline owns no artifacts. Test Genie owns the anchored run, descriptors,
 comparison semantics, evidence catalog, and opaque artifact access. See

@@ -1,3 +1,5 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { ChatAccountProvider } from "../features/chat/ChatAccount";
 import { ContextRetentionProvider, ContextRetentionActions } from "../features/companion/ContextRetention";
 import { DesktopRecoveryPanel } from "../features/surfaces/DesktopSessionPanel";
@@ -23,13 +25,11 @@ function PortalUtility() {
   return <div className="flex flex-wrap items-center gap-3">
     <ModeIndicator />
     <div role="group" aria-label={t(strings.locale.switcherLabel)} data-testid={selectors.locale.switcher} className="flex items-center gap-1">
-      {SUPPORTED_LOCALES.map((code) => <button key={code} type="button" data-testid={selectors.locale.toggle({ code })} onClick={() => void setLocale(code)} aria-pressed={currentLocale === code}>{getLocaleConfig(code).nativeLabel}</button>)}
+      {SUPPORTED_LOCALES.map((code) => <RclButton key={code} type="button" data-testid={selectors.locale.toggle({ code })} onClick={() => void setLocale(code)} aria-pressed={currentLocale === code}>{getLocaleConfig(code).nativeLabel}</RclButton>)}
     </div>
     <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
       <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
-      <select value={choice} onChange={(event) => setTheme(event.target.value as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)}>
-        {THEME_CHOICES.map((theme) => <option key={theme} value={theme}>{t(strings.theme.choice[theme])}</option>)}
-      </select>
+      <RclSelect value={choice} onValueChange={(value) => setTheme(value as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} options={THEME_CHOICES.map((theme) => ({ value: theme, label: t(strings.theme.choice[theme]) }))} />
     </label>
   </div>;
 }

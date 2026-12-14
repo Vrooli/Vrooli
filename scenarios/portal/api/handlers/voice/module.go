@@ -31,7 +31,7 @@ const (
 )
 
 func Module(mode string, auth authn.Config) module.Module {
-	probe := registry.AudioToolsScenarioProbe()
+	probe := registry.ScenarioProbe{Slug: "audio-tools", EnvVar: "AUDIO_TOOLS_API_URL"}
 	return voiceModule(mode, auth, func(ctx context.Context) (string, error) {
 		base, err := probe.ResolveBaseURL(ctx)
 		if err != nil {

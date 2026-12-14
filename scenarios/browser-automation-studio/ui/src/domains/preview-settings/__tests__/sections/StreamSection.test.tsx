@@ -40,7 +40,7 @@ describe('StreamSection', () => {
       render(<StreamSection {...defaultProps} />);
 
       const balancedButton = screen.getByText('Balanced').closest('button');
-      expect(balancedButton).toHaveClass('border-blue-500');
+      expect(balancedButton).toHaveClass('border-[color:var(--color-primary-blue-500)]');
     });
 
     it('calls onPresetChange when selecting a different preset', async () => {

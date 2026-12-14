@@ -85,8 +85,8 @@ export function ProjectSelector({
 
   // Base button styles
   const baseStyles = variant === 'dropdown'
-    ? 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-gray-700 bg-gray-800/50 hover:bg-gray-800 transition-colors text-left'
-    : 'w-full flex items-center gap-3 px-3 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-left hover:bg-gray-50 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors';
+    ? 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/50 hover:bg-[color:var(--color-neutral-gray-800)] transition-colors text-left'
+    : 'w-full flex items-center gap-3 px-3 py-2.5 text-sm border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] rounded-lg bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] text-left hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-[color:var(--color-neutral-gray-800)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-transparent transition-colors';
 
   const disabledStyles = disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer';
 
@@ -103,12 +103,12 @@ export function ProjectSelector({
           // Dropdown variant (compact, for modals)
           <>
             <div className="flex items-center gap-2 min-w-0">
-              <FolderTree size={16} className="text-gray-400 flex-shrink-0" />
-              <span className="text-sm text-white truncate">
+              <FolderTree size={16} className="text-[color:var(--color-neutral-gray-400)] flex-shrink-0" />
+              <span className="text-sm text-[color:var(--color-contrast-light)] truncate">
                 {selectedProject?.name ?? placeholder}
               </span>
             </div>
-            <TrailingIcon size={16} className="text-gray-400 flex-shrink-0" />
+            <TrailingIcon size={16} className="text-[color:var(--color-neutral-gray-400)] flex-shrink-0" />
           </>
         ) : (
           // Button variant (more detail, for forms)
@@ -116,8 +116,8 @@ export function ProjectSelector({
             <div
               className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
                 selectedProject
-                  ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
-                  : 'bg-gray-100 dark:bg-gray-700 text-gray-400'
+                  ? 'bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/30 text-app-primary dark:text-[color:var(--color-primary-blue-400)]'
+                  : 'bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-400)]'
               }`}
             >
               <FolderTree size={16} />
@@ -125,20 +125,20 @@ export function ProjectSelector({
             <div className="flex-1 min-w-0">
               {selectedProject ? (
                 <>
-                  <div className="font-medium text-gray-900 dark:text-white truncate">
+                  <div className="font-medium text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)] truncate">
                     {selectedProject.name}
                   </div>
                   {selectedProject.description && (
-                    <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                    <div className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] truncate">
                       {selectedProject.description}
                     </div>
                   )}
                 </>
               ) : (
-                <div className="text-gray-400 dark:text-gray-500">{placeholder}</div>
+                <div className="text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)]">{placeholder}</div>
               )}
             </div>
-            <TrailingIcon size={16} className="text-gray-400 flex-shrink-0" />
+            <TrailingIcon size={16} className="text-[color:var(--color-neutral-gray-400)] flex-shrink-0" />
           </>
         )}
       </button>

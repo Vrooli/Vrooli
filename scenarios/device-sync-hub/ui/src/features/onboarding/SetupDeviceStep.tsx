@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Code, ConnectError } from "@connectrpc/connect";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -11,6 +11,7 @@ import { errorMessage } from "../../lib/errorMessage";
 import { devicesClient } from "../../api/devices";
 import { browserDeviceProfile } from "../session/deviceProfile";
 import { useSession } from "../session/SessionProvider";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 function setupDeviceErrorMessage(err: unknown, t: ReturnType<typeof useTranslation>["t"]): string {
   if (err instanceof ConnectError) {
@@ -105,22 +106,22 @@ export function SetupDeviceStep({
       )}
 
       <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-app-border pt-4 text-sm">
-        <button
+        <RclButton
           type="button"
           data-testid={selectors.setupDevice.joinInstead}
           className="font-medium text-app-muted-foreground hover:text-app-foreground"
           onClick={onJoinInstead}
         >
           {t(strings.setupDevice.joinInstead)}
-        </button>
-        <button
+        </RclButton>
+        <RclButton
           type="button"
           data-testid={selectors.setupDevice.signOut}
           className="font-medium text-app-muted-foreground hover:text-app-foreground"
           onClick={handleSignOut}
         >
           {t(strings.setupDevice.signOut)}
-        </button>
+        </RclButton>
       </div>
     </section>
   );

@@ -59,10 +59,10 @@ export function ExecutionLivePreview({
   }
 
   return (
-    <div className={clsx('relative group', isFullscreen && 'fixed inset-0 z-50 bg-black', className)}>
+    <div className={clsx('relative group', isFullscreen && 'fixed inset-0 z-50 bg-[color:var(--color-contrast-dark)]', className)}>
       {/* Frame display */}
       <div className={clsx(
-        'relative overflow-hidden rounded-lg border border-flow-border bg-black',
+        'relative overflow-hidden rounded-lg border border-flow-border bg-[color:var(--color-contrast-dark)]',
         isFullscreen && 'h-full flex items-center justify-center'
       )}>
         <canvas
@@ -80,9 +80,9 @@ export function ExecutionLivePreview({
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-flow-node/70">
             {error ? (
               <>
-                <AlertCircle className="w-8 h-8 text-rose-400 mb-3" />
-                <p className="text-sm text-rose-200">Failed to connect to live preview</p>
-                <p className="text-xs text-rose-100/70 mt-1">{error}</p>
+                <AlertCircle className="w-8 h-8 text-[color:var(--color-danger-rose-400)] mb-3" />
+                <p className="text-sm text-[color:var(--color-danger-rose-200)]">Failed to connect to live preview</p>
+                <p className="text-xs text-[color:var(--color-danger-rose-100)]/70 mt-1">{error}</p>
               </>
             ) : !isSubscribed ? (
               <>
@@ -100,25 +100,25 @@ export function ExecutionLivePreview({
         )}
 
         {hasFrame && error && (
-          <div role="alert" className="absolute inset-x-3 top-3 rounded-md bg-rose-950/90 px-3 py-2 text-xs text-rose-100">
+          <div role="alert" className="absolute inset-x-3 top-3 rounded-md bg-[color:var(--color-danger-rose-950)]/90 px-3 py-2 text-xs text-[color:var(--color-danger-rose-100)]">
             Live preview paused: {error}
           </div>
         )}
 
         {/* Streaming indicator */}
-        <div className="absolute top-2 left-2 flex items-center gap-2 px-2 py-1 rounded-md bg-black/70 text-xs">
+        <div className="absolute top-2 left-2 flex items-center gap-2 px-2 py-1 rounded-md bg-[color:var(--color-contrast-dark)]/70 text-xs">
           <span className={clsx(
             'w-2 h-2 rounded-full',
-            isStreaming ? 'bg-green-500 animate-pulse' : 'bg-gray-500'
+            isStreaming ? 'bg-[color:var(--color-success-green-500)] animate-pulse' : 'bg-[color:var(--color-neutral-gray-500)]'
           )} />
-          <span className="text-white/80">
+          <span className="text-[color:var(--color-contrast-light)]/80">
             {isStreaming ? 'LIVE' : 'Connecting...'}
           </span>
         </div>
 
         {/* Stats overlay (toggle with click) */}
         {showStats && (
-          <div className="absolute top-2 right-12 px-2 py-1 rounded-md bg-black/70 text-xs text-white/80">
+          <div className="absolute top-2 right-12 px-2 py-1 rounded-md bg-[color:var(--color-contrast-dark)]/70 text-xs text-[color:var(--color-contrast-light)]/80">
             <div>Frames: {frameCount}</div>
             <div>FPS: ~{fps}</div>
             {displayDimensions && (
@@ -133,14 +133,14 @@ export function ExecutionLivePreview({
         <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
           <button
             onClick={() => setShowStats(!showStats)}
-            className="p-1.5 rounded-md bg-black/70 text-white/80 hover:bg-black/90 hover:text-white transition-colors"
+            className="p-1.5 rounded-md bg-[color:var(--color-contrast-dark)]/70 text-[color:var(--color-contrast-light)]/80 hover:bg-[color:var(--color-contrast-dark)]/90 hover:text-[color:var(--color-contrast-light)] transition-colors"
             title={showStats ? 'Hide stats' : 'Show stats'}
           >
             <Video className="w-4 h-4" />
           </button>
           <button
             onClick={() => setIsFullscreen(!isFullscreen)}
-            className="p-1.5 rounded-md bg-black/70 text-white/80 hover:bg-black/90 hover:text-white transition-colors"
+            className="p-1.5 rounded-md bg-[color:var(--color-contrast-dark)]/70 text-[color:var(--color-contrast-light)]/80 hover:bg-[color:var(--color-contrast-dark)]/90 hover:text-[color:var(--color-contrast-light)] transition-colors"
             title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
           >
             {isFullscreen ? (

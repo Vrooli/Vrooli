@@ -6,6 +6,7 @@ import {
   type PortabilityRow,
   type ResourceClaim,
 } from "./model";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 /**
  * The portability matrix: capabilities down, operating systems across.
@@ -105,7 +106,7 @@ export function PortabilityMatrix({
   const { t } = useTranslation();
   return (
     <div className="scroller">
-      <table className="annunciator">
+      <Table mode="semantic" className="annunciator">
         <caption>{caption}</caption>
         <thead>
           <tr>
@@ -180,7 +181,7 @@ export function PortabilityMatrix({
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
@@ -227,7 +228,7 @@ export function ResourceClaims({ resources, skipBudget }: ResourceClaimsProps) {
   return (
     <div className="flex flex-col gap-space-md">
       <div className="scroller">
-        <table className="annunciator">
+        <Table mode="semantic" className="annunciator">
           <caption>{t(strings.pages.substrate.resourceClaimsCaption, { count: resources.length })}</caption>
           <thead>
             <tr>
@@ -262,7 +263,7 @@ export function ResourceClaims({ resources, skipBudget }: ResourceClaimsProps) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
       <section aria-labelledby="substrate-skip-budget" className="flex flex-col gap-space-2xs">
         <h3 id="substrate-skip-budget" className="font-mono text-body-sm uppercase tracking-[0.12em]">

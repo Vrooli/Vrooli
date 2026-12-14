@@ -9,6 +9,9 @@ import type { ReactNode } from "react";
 import { useTranslation } from "../../i18n";
 import { flipDir, type SortDir } from "./types";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 interface SortOption<TKey extends string> {
   value: TKey;
   label: string;
@@ -51,7 +54,7 @@ export function ListToolbar<TKey extends string>({
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-1 min-w-[220px] flex-col gap-1 text-xs text-app-muted-foreground">
           <span>{t("list.search", { defaultValue: "Search" })}</span>
-          <input
+          <Input
             data-testid={searchTestId ?? `${testId}-search`}
             type="search"
             value={searchValue}
@@ -65,21 +68,16 @@ export function ListToolbar<TKey extends string>({
           <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
             <span>{t("list.sort", { defaultValue: "Sort" })}</span>
             <div className="flex h-9 items-stretch overflow-hidden rounded-control border border-app-border">
-              <select
+              <Select
+                variant="toolbar"
                 data-testid={`${sort.testIdPrefix}-sort-key`}
                 value={sort.value.key}
                 onChange={(e) =>
                   sort.onChange({ ...sort.value, key: e.target.value as TKey })
                 }
-                className="bg-app-surface px-2 text-sm text-app-foreground"
-              >
-                {sort.options.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <button
+                options={sort.options.map((option) => ({ value: option.value, label: option.label }))}
+              />
+              <Button
                 type="button"
                 data-testid={`${sort.testIdPrefix}-sort-dir`}
                 aria-label={t("list.sortDir", { defaultValue: "Toggle sort direction" })}
@@ -87,7 +85,7 @@ export function ListToolbar<TKey extends string>({
                 className="border-l border-app-border bg-app-surface-muted px-2 text-sm text-app-foreground hover:bg-app-surface"
               >
                 {sort.value.dir === "asc" ? "↑" : "↓"}
-              </button>
+              </Button>
             </div>
           </label>
         )}

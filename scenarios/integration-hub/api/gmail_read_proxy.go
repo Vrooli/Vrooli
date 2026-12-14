@@ -49,92 +49,111 @@ func gmailReadURL(in gmailReadRequest) (string, error) {
 	if !validMailBindingInput(in.Owner, in.Connection, in.Binding, true) || len(in.PageToken) > 4096 || len(in.HistoryID) > 256 {
 		return "", errMailRead
 	}
-	if in.Operation != "sent_lookup" && in.RFCMessageID != "" {
-		return "", errMailRead
-	}
-	if in.Operation != "attachment" && in.AttachmentID != "" {
+	if !validGmailReadOptionalIDs(in) {
 		return "", errMailRead
 	}
 	const base = "https://gmail.googleapis.com/gmail/v1/users/me"
-	var path string
-	q := url.Values{}
-	switch in.Operation {
-	case "profile":
-		if in.MessageID != "" || in.PageToken != "" || in.HistoryID != "" || in.MaxResults != 0 {
-			return "", errMailRead
-		}
-		path = "/profile"
-	case "messages":
-		if in.MessageID != "" || in.HistoryID != "" || in.MaxResults < 1 || in.MaxResults > 500 {
-			return "", errMailRead
-		}
-		path = "/messages"
-		q.Set("includeSpamTrash", "true")
-		q.Set("maxResults", strconv.Itoa(in.MaxResults))
-		if in.PageToken != "" {
-			q.Set("pageToken", in.PageToken)
-		}
-	case "sent_lookup":
-		if in.MessageID != "" || in.HistoryID != "" || !validRFCMessageID(in.RFCMessageID) || in.MaxResults < 1 || in.MaxResults > 100 {
-			return "", errMailRead
-		}
-		path = "/messages"
-		q.Set("q", "rfc822msgid:"+in.RFCMessageID)
-		q.Set("labelIds", "SENT")
-		q.Set("maxResults", strconv.Itoa(in.MaxResults))
-		if in.PageToken != "" {
-			q.Set("pageToken", in.PageToken)
-		}
-	case "message_raw":
-		if !validGmailReadID(in.MessageID) || in.PageToken != "" || in.HistoryID != "" || in.MaxResults != 0 {
-			return "", errMailRead
-		}
-		path = "/messages/" + in.MessageID
-		q.Set("format", "raw")
-	case "message":
-		if !validGmailReadID(in.MessageID) || in.PageToken != "" || in.HistoryID != "" || in.MaxResults != 0 {
-			return "", errMailRead
-		}
-		path = "/messages/" + in.MessageID
-		q.Set("format", "full")
-	case "attachment":
-		if !validGmailReadID(in.MessageID) || !validGmailReadID(in.AttachmentID) || in.PageToken != "" || in.HistoryID != "" || in.MaxResults != 0 {
-			return "", errMailRead
-		}
-		path = "/messages/" + in.MessageID + "/attachments/" + in.AttachmentID
-	case "history":
-		if in.MessageID != "" || strings.TrimSpace(in.HistoryID) == "" || in.MaxResults < 1 || in.MaxResults > 500 {
-			return "", errMailRead
-		}
-		path = "/history"
-		q.Set("startHistoryId", in.HistoryID)
-		q.Set("maxResults", strconv.Itoa(in.MaxResults))
-		if in.PageToken != "" {
-			q.Set("pageToken", in.PageToken)
-		}
-	default:
-		return "", errMailRead
+	path, query, err := gmailReadTarget(in)
+	if err != nil {
+		return "", err
 	}
-	if encoded := q.Encode(); encoded != "" {
+	if encoded := query.Encode(); encoded != "" {
 		return base + path + "?" + encoded, nil
 	}
 	return base + path, nil
 }
 
-var rfcMessageIDPattern = regexp.MustCompile("^<[A-Za-z0-9.!#$%&'*+\\-/=?^_`{|}~]+@[A-Za-z0-9.-]+>$")
+func validGmailReadOptionalIDs(in gmailReadRequest) bool {
+	if in.Operation != "sent_lookup" && in.RFCMessageID != "" {
+		return false
+	}
+	return in.Operation == "attachment" || in.AttachmentID == ""
+}
+
+func gmailReadTarget(in gmailReadRequest) (string, url.Values, error) {
+	switch in.Operation {
+	case "profile":
+		return gmailProfileTarget(in)
+	case "messages":
+		return gmailMessagesTarget(in)
+	case "sent_lookup":
+		return gmailSentTarget(in)
+	case "message_raw":
+		return gmailMessageTarget(in, "raw")
+	case "message":
+		return gmailMessageTarget(in, "full")
+	case "attachment":
+		return gmailAttachmentTarget(in)
+	case "history":
+		return gmailHistoryTarget(in)
+	default:
+		return "", nil, errMailRead
+	}
+}
+
+func gmailProfileTarget(in gmailReadRequest) (string, url.Values, error) {
+	if in.MessageID != "" || in.PageToken != "" || in.HistoryID != "" || in.MaxResults != 0 {
+		return "", nil, errMailRead
+	}
+	return "/profile", url.Values{}, nil
+}
+
+func gmailMessagesTarget(in gmailReadRequest) (string, url.Values, error) {
+	if in.MessageID != "" || in.HistoryID != "" || in.MaxResults < 1 || in.MaxResults > 500 {
+		return "", nil, errMailRead
+	}
+	query := url.Values{"includeSpamTrash": {"true"}, "maxResults": {strconv.Itoa(in.MaxResults)}}
+	addPageToken(query, in.PageToken)
+	return "/messages", query, nil
+}
+
+func gmailSentTarget(in gmailReadRequest) (string, url.Values, error) {
+	if in.MessageID != "" || in.HistoryID != "" || !validRFCMessageID(in.RFCMessageID) || in.MaxResults < 1 || in.MaxResults > 100 {
+		return "", nil, errMailRead
+	}
+	query := url.Values{"q": {"rfc822msgid:" + in.RFCMessageID}, "labelIds": {"SENT"}, "maxResults": {strconv.Itoa(in.MaxResults)}}
+	addPageToken(query, in.PageToken)
+	return "/messages", query, nil
+}
+
+func gmailMessageTarget(in gmailReadRequest, format string) (string, url.Values, error) {
+	if !validGmailReadID(in.MessageID) || in.PageToken != "" || in.HistoryID != "" || in.MaxResults != 0 {
+		return "", nil, errMailRead
+	}
+	return "/messages/" + in.MessageID, url.Values{"format": {format}}, nil
+}
+
+func gmailAttachmentTarget(in gmailReadRequest) (string, url.Values, error) {
+	if !validGmailReadID(in.MessageID) || !validGmailReadID(in.AttachmentID) || in.PageToken != "" || in.HistoryID != "" || in.MaxResults != 0 {
+		return "", nil, errMailRead
+	}
+	return "/messages/" + in.MessageID + "/attachments/" + in.AttachmentID, url.Values{}, nil
+}
+
+func gmailHistoryTarget(in gmailReadRequest) (string, url.Values, error) {
+	if in.MessageID != "" || strings.TrimSpace(in.HistoryID) == "" || in.MaxResults < 1 || in.MaxResults > 500 {
+		return "", nil, errMailRead
+	}
+	query := url.Values{"startHistoryId": {in.HistoryID}, "maxResults": {strconv.Itoa(in.MaxResults)}}
+	addPageToken(query, in.PageToken)
+	return "/history", query, nil
+}
+
+func addPageToken(query url.Values, token string) {
+	if token != "" {
+		query.Set("pageToken", token)
+	}
+}
+
+var (
+	rfcMessageIDPattern = regexp.MustCompile("^<[A-Za-z0-9.!#$%&'*+\\-/=?^_`{|}~]+@[A-Za-z0-9.-]+>$")
+	gmailReadIDPattern  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,256}$`)
+)
 
 func validRFCMessageID(id string) bool { return len(id) <= 512 && rfcMessageIDPattern.MatchString(id) }
 
 func validGmailReadID(id string) bool {
-	if len(id) < 1 || len(id) > 256 {
-		return false
-	}
-	for _, c := range id {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
-			return false
-		}
-	}
-	return true
+	return gmailReadIDPattern.MatchString(id)
 }
 
 type googleMailReadBroker struct {
@@ -157,42 +176,58 @@ func sameMailReadRecord(a, b ConnectionRecord) bool {
 // authorizedToken resolves a version-bound token inside Integration Hub and
 // rechecks both binding and profile immediately before a provider operation.
 func (b googleMailReadBroker) authorizedToken(ctx context.Context, in gmailReadRequest, requiredScope func(ConnectionRecord) bool) (ConnectionRecord, googleauth.Profile, string, error) {
-	if b.oauth == nil || b.oauth.authority == nil || b.oauth.transport == nil || b.oauth.now == nil {
+	if !b.readReady() {
 		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
 	}
-	record, err := b.current(ctx, in)
-	if err != nil || (requiredScope != nil && !requiredScope(record)) {
-		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
-	}
-	profiles := googleProfiles{store: b.hub.store, credentials: b.hub.credentials}
-	profile, err := profiles.ResolveProfile(ctx, in.Owner, record.GoogleProfileID)
+	record, profile, err := b.resolveReadProfile(ctx, in, requiredScope)
 	if err != nil {
 		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
 	}
-	authority, err := b.oauth.authority()
-	if err != nil || authority == nil || authority.Availability() != nil {
-		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
-	}
-	vault := googleCredentials{authority: authority}
-	refresh, err := vault.RefreshToken(ctx, in.Owner, record.GoogleCandidateID, record.CredentialAuthorityRef, record.CredentialVersion)
-	if err != nil {
-		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
-	}
-	secret := ""
-	if profile.Kind == googleauth.WebClient {
-		secret, err = vault.ClientSecret(ctx, profile)
-		if err != nil {
-			return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
-		}
-	}
-	token, err := (googleauth.Refresher{Transport: b.oauth.transport, Now: b.oauth.now}).Refresh(ctx, profile, secret, refresh)
+	token, err := b.refreshReadAccessToken(ctx, in.Owner, record, profile)
 	if err != nil {
 		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
 	}
 	if !b.providerBindingCurrent(ctx, in, record, profile, requiredScope) {
 		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
 	}
-	return record, profile, token.AccessToken, nil
+	return record, profile, token, nil
+}
+
+func (b googleMailReadBroker) resolveReadProfile(ctx context.Context, in gmailReadRequest, requiredScope func(ConnectionRecord) bool) (ConnectionRecord, googleauth.Profile, error) {
+	record, err := b.current(ctx, in)
+	if err != nil || (requiredScope != nil && !requiredScope(record)) {
+		return ConnectionRecord{}, googleauth.Profile{}, errMailRead
+	}
+	profiles := googleProfiles{store: b.hub.store, credentials: b.hub.credentials}
+	profile, err := profiles.ResolveProfile(ctx, in.Owner, record.GoogleProfileID)
+	if err != nil {
+		return ConnectionRecord{}, googleauth.Profile{}, errMailRead
+	}
+	return record, profile, nil
+}
+
+func (b googleMailReadBroker) refreshReadAccessToken(ctx context.Context, owner string, record ConnectionRecord, profile googleauth.Profile) (string, error) {
+	authority, err := b.oauth.authority()
+	if err != nil || authority == nil || authority.Availability() != nil {
+		return "", errMailRead
+	}
+	vault := googleCredentials{authority: authority}
+	refresh, err := vault.RefreshToken(ctx, owner, record.GoogleCandidateID, record.CredentialAuthorityRef, record.CredentialVersion)
+	if err != nil {
+		return "", errMailRead
+	}
+	secret := ""
+	if profile.Kind == googleauth.WebClient {
+		secret, err = vault.ClientSecret(ctx, profile)
+		if err != nil {
+			return "", errMailRead
+		}
+	}
+	token, err := (googleauth.Refresher{Transport: b.oauth.transport, Now: b.oauth.now}).Refresh(ctx, profile, secret, refresh)
+	if err != nil {
+		return "", errMailRead
+	}
+	return token.AccessToken, nil
 }
 
 // providerBindingCurrent checks the binding and profile observed when the
@@ -213,7 +248,7 @@ func hasGmailSendScope(record ConnectionRecord) bool {
 
 func (b googleMailReadBroker) Read(ctx context.Context, in gmailReadRequest) (gmailReadResult, error) {
 	target, err := gmailReadURL(in)
-	if err != nil || b.oauth == nil || b.oauth.authority == nil || b.oauth.transport == nil || b.oauth.now == nil {
+	if err != nil || !b.readReady() {
 		return gmailReadResult{}, errMailRead
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -222,29 +257,60 @@ func (b googleMailReadBroker) Read(ctx context.Context, in gmailReadRequest) (gm
 	if err != nil {
 		return gmailReadResult{}, errMailRead
 	}
+	response, err := b.fetchGmailRead(ctx, in, target, token)
+	if err != nil {
+		return gmailReadResult{}, errMailRead
+	}
+	if err := b.validateGmailRead(ctx, in, record, response); err != nil {
+		return gmailReadResult{}, err
+	}
+	return response, nil
+}
+
+func (b googleMailReadBroker) fetchGmailRead(ctx context.Context, in gmailReadRequest, target, token string) (gmailReadResult, error) {
 	req, err := newGmailRequest(ctx, http.MethodGet, target, token, nil)
 	if err != nil {
 		return gmailReadResult{}, errMailRead
 	}
-	limit := int64(1 << 20)
-	if in.Operation == "message" || in.Operation == "message_raw" || in.Operation == "attachment" {
-		limit = 32 << 20
-	}
-	response, err := readGmailResponse(b.oauth.transport, req, limit)
+	response, err := readGmailResponse(b.oauth.transport, req, gmailReadResponseLimit(in.Operation))
 	if err != nil {
 		return gmailReadResult{}, errMailRead
 	}
-	if response.Status == http.StatusNotFound && (in.Operation == "message" || in.Operation == "message_raw" || in.Operation == "history" || in.Operation == "attachment") {
-		return response, nil
+	return response, nil
+}
+
+func (b googleMailReadBroker) validateGmailRead(ctx context.Context, in gmailReadRequest, record ConnectionRecord, response gmailReadResult) error {
+	if response.Status == http.StatusNotFound && gmailReadNotFoundAllowed(in.Operation) {
+		return nil
 	}
 	if response.Status != http.StatusOK || !json.Valid(response.Body) {
-		return gmailReadResult{}, errMailRead
+		return errMailRead
 	}
 	current, err := b.current(ctx, in)
 	if err != nil || !sameMailReadRecord(record, current) {
-		return gmailReadResult{}, errMailRead
+		return errMailRead
 	}
-	return response, nil
+	return nil
+}
+
+func (b googleMailReadBroker) readReady() bool {
+	return b.oauth != nil && b.oauth.authority != nil && b.oauth.transport != nil && b.oauth.now != nil
+}
+
+func gmailReadResponseLimit(operation string) int64 {
+	if operation == "message" || operation == "message_raw" || operation == "attachment" {
+		return 32 << 20
+	}
+	return 1 << 20
+}
+
+func gmailReadNotFoundAllowed(operation string) bool {
+	switch operation {
+	case "message", "message_raw", "history", "attachment":
+		return true
+	default:
+		return false
+	}
 }
 
 func newGmailRequest(ctx context.Context, method, target, token string, payload []byte) (*http.Request, error) {

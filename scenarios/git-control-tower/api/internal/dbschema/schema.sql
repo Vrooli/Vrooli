@@ -98,6 +98,14 @@ CREATE TABLE IF NOT EXISTS git_commit_attempts (
 );
 CREATE INDEX IF NOT EXISTS idx_commit_attempt_repo_updated ON git_commit_attempts(repository, updated_at DESC);
 
+-- A queued attempt keeps its retirement binding until the queue acknowledges it.
+CREATE TABLE IF NOT EXISTS git_commit_queue_completions (
+    intent_id TEXT PRIMARY KEY REFERENCES git_commit_attempts(intent_id),
+    repository_id TEXT NOT NULL,
+    entry_id TEXT NOT NULL,
+    snapshot_digest TEXT NOT NULL
+);
+
 -- Candidate checks are durable, candidate-bound work. A row in `running`
 -- state without a live owner is incomplete and must be restarted, never read
 -- as a passing result.
@@ -146,6 +154,8 @@ CREATE TABLE IF NOT EXISTS git_source_mirror_operations (
     runtime_json TEXT NOT NULL DEFAULT '[]',
     artifact_digest TEXT NOT NULL,
     source_scenario TEXT NOT NULL DEFAULT '',
+    source_target_kind TEXT NOT NULL DEFAULT '',
+    source_target_id TEXT NOT NULL DEFAULT '',
     source_digest TEXT NOT NULL DEFAULT '',
     closure_digest TEXT NOT NULL DEFAULT '',
     recipe_digest TEXT NOT NULL DEFAULT '',
@@ -158,6 +168,7 @@ CREATE TABLE IF NOT EXISTS git_source_mirror_operations (
     error_category TEXT NOT NULL DEFAULT '',
     safe_error TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    created_at_ns INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_source_mirror_repo_updated ON git_source_mirror_operations(repository_id, updated_at DESC);

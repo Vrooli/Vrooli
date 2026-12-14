@@ -1,13 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { StagedMessageMode, WorktreeSuggestionQueueEntrySchema, WorktreeSuggestionQueueState } from "@vrooli/proto-types/git-control-tower/v1/advisory/advisory_pb";
-import { appendStageSelection, isStageSelectionComplete, nextQueueStageSelection, queuedHeadIncludedInIndex, queuedSelectionAwaitingUnstage, reconcileStageQueueWithIndex, removeStageSelection, retireCommittedQueueHead, shouldAutoClearStaleSelection, SuccessfulCommitQueueGate, toQueuedStageSelection, updateStageSelection } from "./stageQueue";
+import { appendStageSelection, canStartQueuedSuggestion, inspectQueueCommitReadiness, isStageSelectionComplete, nextQueueStageSelection, queuedHeadIncludedInIndex, queuedSelectionAwaitingUnstage, reconcileStageQueueWithIndex, removeStageSelection, retireCommittedQueueHead, shouldAutoClearStaleSelection, stagedPathsNotOwnedByQueue, SuccessfulCommitQueueGate, toQueuedStageSelection, tryWithStageQueueDispatchLock, updateStageSelection, withStageQueueDispatchLock } from "./stageQueue";
 
 describe("queued stage selections", () => {
   it("keeps each path in one future commit group and removes only the selected group", () => {
     const queue = appendStageSelection(appendStageSelection([], ["a.go", "b.go"], "first"), ["b.go", "c.go"], "second");
     expect(queue.map(item => item.paths)).toEqual([["a.go", "b.go"], ["c.go"]]);
     expect(removeStageSelection(queue, "first")).toEqual([queue[1]]);
+  });
+
+  it("does not treat staged paths already captured by the queue as a new commit head", () => {
+    const queue = appendStageSelection([], ["first.go"], "first");
+    expect(stagedPathsNotOwnedByQueue(queue, ["first.go", "unrelated.go"])).toEqual(["unrelated.go"]);
   });
 
   it("projects server-owned stale and commit-pending states explicitly", () => {
@@ -25,6 +30,26 @@ describe("queued stage selections", () => {
     });
     expect(toQueuedStageSelection(entry)).toMatchObject({ id: "entry", snapshotDigest: "digest", state: "stale", suggestionMode: "deep" });
     expect(toQueuedStageSelection({ ...entry, state: WorktreeSuggestionQueueState.COMMIT_PENDING })).toMatchObject({ state: "commit_pending" });
+  });
+
+  it.each([
+    ["unspecified", WorktreeSuggestionQueueState.UNSPECIFIED],
+    ["future enum", 999 as WorktreeSuggestionQueueState],
+  ])("fails closed for an %s server queue state", (_label, state) => {
+    const entry = create(WorktreeSuggestionQueueEntrySchema, {
+      id: "unknown-entry",
+      repositoryId: "repo",
+      paths: ["unknown.go"],
+      snapshotDigest: "digest",
+      state,
+      createdAt: "now",
+    });
+    const selection = toQueuedStageSelection(entry);
+    expect(selection.state).toBe("unknown");
+    expect(canStartQueuedSuggestion(selection)).toBe(false);
+    expect(nextQueueStageSelection([selection])).toBeUndefined();
+    expect(reconcileStageQueueWithIndex([selection], ["unknown.go"])[0]?.state).toBe("unknown");
+    expect(inspectQueueCommitReadiness([selection], ["unknown.go"])).toMatchObject({ ready: false, reason: "unknown_state" });
   });
 
   it("represents saved selections without implying a suggestion job or mode", () => {
@@ -115,27 +140,48 @@ describe("queued stage selections", () => {
     expect(queuedHeadIncludedInIndex(queued, ["a.go", "b.go"])).toEqual({ entryId: "head", snapshotDigest: "digest" });
   });
 
-  it("allows a committing head to coexist with a complete staged follow-up", () => {
+  it("keeps the head as the sole commit target with two staged suggestion tails", () => {
     const [head] = appendStageSelection([], ["head.go"], "head");
     if (!head) throw new Error("fixture requires a head");
     const [_, followup] = appendStageSelection([head], ["next.go", "next_test.go"], "next");
     if (!followup) throw new Error("fixture requires a follow-up");
+    const [,, secondFollowup] = appendStageSelection([head, followup], ["later.go"], "later");
+    if (!secondFollowup) throw new Error("fixture requires a second follow-up");
     const queue = [
       { ...head, snapshotDigest: "head-digest", state: "commit_pending" as const },
-      { ...followup, snapshotDigest: "next-digest", state: "queued" as const },
+      { ...followup, snapshotDigest: "next-digest", state: "staged" as const, suggestionMode: "quick" as const, jobId: "job-next" },
+      { ...secondFollowup, snapshotDigest: "later-digest", state: "staged" as const, suggestionMode: "deep" as const, jobId: "job-later" },
     ];
-    expect(queuedHeadIncludedInIndex(queue, ["head.go", "next.go", "next_test.go"])).toEqual({ entryId: "head", snapshotDigest: "head-digest" });
+    expect(queuedHeadIncludedInIndex(queue, ["head.go", "next.go", "next_test.go", "later.go"])).toEqual({ entryId: "head", snapshotDigest: "head-digest" });
     expect(queuedHeadIncludedInIndex(queue, ["head.go", "next.go"])).toBeNull();
     expect(queuedHeadIncludedInIndex(queue, ["head.go", "next.go", "manual.go"])).toBeNull();
   });
 
-  it("stages a queued follow-up only while its head is commit-pending", () => {
+  it("stages a queued follow-up as soon as the head is staged", () => {
     const [head] = appendStageSelection([], ["head.go"], "head");
     if (!head) throw new Error("fixture requires a head");
     const [_, followup] = appendStageSelection([head], ["next.go"], "next");
     if (!followup) throw new Error("fixture requires a follow-up");
     expect(nextQueueStageSelection([head, followup])?.id).toBe("head");
+    expect(nextQueueStageSelection([{ ...head, state: "staged" }, followup])?.id).toBe("next");
     expect(nextQueueStageSelection([{ ...head, state: "commit_pending" }, followup])?.id).toBe("next");
     expect(nextQueueStageSelection([{ ...head, state: "commit_pending" }, { ...followup, state: "staged" }])).toBeUndefined();
+  });
+
+  it("serializes queue staging within a tab when Web Locks are unavailable", async () => {
+    vi.stubGlobal("navigator", {} as Navigator);
+    try {
+      let releaseFirst!: () => void;
+      const first = withStageQueueDispatchLock("repo", () => new Promise<void>(resolve => { releaseFirst = resolve; }));
+
+      expect(await tryWithStageQueueDispatchLock("repo", () => "must not run")).toBeUndefined();
+      await expect(withStageQueueDispatchLock("other-repo", () => "independent")).resolves.toBe("independent");
+
+      releaseFirst();
+      await first;
+      await expect(tryWithStageQueueDispatchLock("repo", () => "available again")).resolves.toBe("available again");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

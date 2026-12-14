@@ -13,6 +13,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { errorMessage } from "../../lib/errorMessage";
 import { useTranslation } from "../../i18n";
+import { Pressable } from "@vrooli/react-component-library/Pressable/1";
 
 const statusTone = (status: string) => {
   const normalized = status.toLowerCase();
@@ -199,26 +200,29 @@ export function MatrixPage() {
                             data-testid={selectors.matrix.requirementRow({ requirementId: row.requirementId })}
                             className={row.unproven ? "border-l-2 border-app-danger" : undefined}
                           >
-                            <button
+                            <Pressable
                               type="button"
                               data-testid={selectors.matrix.drillButton({ requirementId: row.requirementId })}
                               onClick={() => setSelectedId(row.requirementId)}
                               aria-expanded={selectedId === row.requirementId}
-                              className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-start hover:bg-app-surface-muted"
+                              tone="ghost"
+                              className="w-full justify-start"
                             >
-                              <span className="font-mono text-xs text-app-muted-foreground">{row.requirementId}</span>
-                              <span className="min-w-0 flex-1 truncate text-sm text-app-foreground">
-                                {row.requirementTitle}
+                              <span className="flex flex-wrap items-center gap-2 text-start">
+                                <span className="font-mono text-xs text-app-muted-foreground">{row.requirementId}</span>
+                                <span className="min-w-0 flex-1 truncate text-sm text-app-foreground">
+                                  {row.requirementTitle}
+                                </span>
+                                {row.unproven && (
+                                  <StatusChip tone="danger">{t(strings.matrix.unproven)}</StatusChip>
+                                )}
+                                <StatusChip tone={statusTone(row.requirementStatus)}>
+                                  {row.requirementStatus}
+                                </StatusChip>
+                                <EvidenceSummary evidence={row.evidence} />
+                                <ChevronRight aria-hidden="true" className="h-4 w-4 text-app-muted-foreground" />
                               </span>
-                              {row.unproven && (
-                                <StatusChip tone="danger">{t(strings.matrix.unproven)}</StatusChip>
-                              )}
-                              <StatusChip tone={statusTone(row.requirementStatus)}>
-                                {row.requirementStatus}
-                              </StatusChip>
-                              <EvidenceSummary evidence={row.evidence} />
-                              <ChevronRight aria-hidden="true" className="h-4 w-4 text-app-muted-foreground" />
-                            </button>
+                            </Pressable>
                           </li>
                         ))}
                       </ul>

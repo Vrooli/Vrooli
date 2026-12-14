@@ -1,4 +1,11 @@
 {
+  "routeParams": {
+    "mode": ["preview"],
+    "primary": ["changes", "diff", "commit", "history", "review"],
+    "reviewTab": ["summary", "workflows"],
+    "view": ["grouped", "flat"]
+  },
+  "taskOperations": ["staged-message", "queue-admission"],
   "capabilities": [
     {
       "id": "stage-queue",

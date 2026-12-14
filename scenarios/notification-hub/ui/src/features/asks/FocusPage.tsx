@@ -7,7 +7,7 @@ import { CheckCircle2 } from "lucide-react";
 
 import { conversationsClient } from "../../api/notifications";
 import { EmptyNotice, QueryError } from "../../components/QueryNotice";
-import { SkeletonRows } from "../../components/Skeleton";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { Time } from "../../components/Time";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";

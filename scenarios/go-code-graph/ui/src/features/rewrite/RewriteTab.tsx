@@ -5,10 +5,10 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { SeverityBadge } from "../../components/SeverityBadge";
-import { ErrorState } from "../../components/ErrorState";
-import { EmptyState } from "../../components/EmptyState";
+import { RequestErrorNotice as ErrorState } from "../../components/RequestErrorNotice";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import {
   makeFileMoveOp,
   makeImportRewriteOp,
@@ -263,7 +263,7 @@ export function RewriteTab({ modulePath }: RewriteTabProps) {
           </div>
         ) : (
           <div data-testid={selectors.features.rewrite.plan.empty}>
-            <EmptyState title={t(strings.rewrite.plan.empty)} />
+            <EmptyState title={t(strings.rewrite.plan.empty)} density="compact" />
           </div>
         )}
       </section>

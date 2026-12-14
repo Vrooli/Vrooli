@@ -1082,3 +1082,43 @@ func TestAsk_ASenderThatCappedAFolderCanSayItTruncatedIt(t *testing.T) {
 	require.True(t, list[0].Truncated, "the sender's own cap is persisted and returned")
 	require.Empty(t, attachmentWarnings(result.Warnings), "the Hub did not truncate anything itself")
 }
+
+func TestAnswerFileForScopesToRequesterAudience(t *testing.T) {
+	env := newAttachmentEnv(t)
+	ctx := context.Background()
+	content := "requester evidence"
+	hash := env.put(t, content)
+	ask := env.ask(t, "answer-file-requester")
+	_, err := env.db.ExecContext(ctx, `UPDATE asks SET created_by = ? WHERE id = ?`, "run:sender", ask.Ask.ID)
+	require.NoError(t, err)
+	_, err = env.service.AnswerAsk(ctx, hub.AnswerInput{AskID: ask.Ask.ID, Answer: "retry", Actor: "alice", Attachments: []hub.AnswerAttachment{{Name: "report.txt", SHA256: hash, MediaType: "text/plain", SizeBytes: int64(len(content))}}})
+	require.NoError(t, err)
+	file, bytes, err := env.service.AnswerFileFor(ctx, ask.Ask.ID, "alice", "report.txt", hub.AskAudience{CreatedBy: "run:sender"})
+	require.NoError(t, err)
+	require.Equal(t, hash, file.SHA256)
+	require.Equal(t, content, string(bytes))
+	_, _, err = env.service.AnswerFileFor(ctx, ask.Ask.ID, "alice", "report.txt", hub.AskAudience{CreatedBy: "run:other"})
+	require.ErrorIs(t, err, hub.ErrNotFound)
+	_, _, err = env.service.AnswerFileFor(ctx, ask.Ask.ID, "alice", "missing.txt", hub.AskAudience{CreatedBy: "run:sender"})
+	require.ErrorIs(t, err, hub.ErrNotFound)
+}
+
+func TestAnswerImageForScopesToRequesterAudience(t *testing.T) {
+	env := newAttachmentEnv(t)
+	ctx := context.Background()
+	content := string([]byte{0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0, 0, 0})
+	hash := env.put(t, content)
+	ask := env.ask(t, "answer-image-requester")
+	_, err := env.db.ExecContext(ctx, `UPDATE asks SET created_by = ? WHERE id = ?`, "run:sender", ask.Ask.ID)
+	require.NoError(t, err)
+	_, err = env.service.AnswerAsk(ctx, hub.AnswerInput{AskID: ask.Ask.ID, Answer: "retry", Actor: "alice", Images: []hub.AnswerImage{{Name: "plot.png", SHA256: hash, MediaType: "image/png", SizeBytes: int64(len(content))}}})
+	require.NoError(t, err)
+	image, bytes, err := env.service.AnswerImageFor(ctx, ask.Ask.ID, "alice", "plot.png", hub.AskAudience{CreatedBy: "run:sender"})
+	require.NoError(t, err)
+	require.Equal(t, hash, image.SHA256)
+	require.Equal(t, content, string(bytes))
+	_, _, err = env.service.AnswerImageFor(ctx, ask.Ask.ID, "alice", "plot.png", hub.AskAudience{CreatedBy: "run:other"})
+	require.ErrorIs(t, err, hub.ErrNotFound)
+	_, _, err = env.service.AnswerImageFor(ctx, ask.Ask.ID, "alice", "missing.png", hub.AskAudience{CreatedBy: "run:sender"})
+	require.ErrorIs(t, err, hub.ErrNotFound)
+}

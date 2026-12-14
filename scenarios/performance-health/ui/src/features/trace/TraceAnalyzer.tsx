@@ -15,6 +15,7 @@ import { severityChipClass } from "../fleet/severity";
 import { useScenario } from "../perf/scenarioContextValue";
 import { ScenarioPicker } from "../perf/ScenarioPicker";
 import { formatMs, formatMsFloat } from "../perf/format";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 /**
  * "Open a trace" workflow. Takes a trace artifact handle (a filesystem path to a
@@ -143,7 +144,7 @@ function TraceResult({ result }: { result: AnalyzeTraceResponse }) {
           <p className="mt-3 text-app-muted-foreground">{t(strings.trace.componentsEmpty)}</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <Table mode="semantic" className="w-full border-collapse text-sm">
               <thead>
                 <tr className="text-xs uppercase tracking-wide text-app-muted-foreground">
                   <th scope="col" className="px-2 py-1 text-start font-medium">
@@ -180,7 +181,7 @@ function TraceResult({ result }: { result: AnalyzeTraceResponse }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </section>

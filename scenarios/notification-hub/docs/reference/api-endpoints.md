@@ -24,6 +24,29 @@ Canonical REST codes used today: `invalid_request` (400),
 `not_found` (404), `internal` (500). Add to the proto enum when a new
 REST-exception failure mode appears.
 
+## Permission Policy
+
+`PermissionPolicyService` exposes the owner-managed catalog and revisioned
+updates. `GetPolicy` and `UpdatePolicy` require the verified owner. The
+Portfolio Steward sender can call `RequestChange` only while its proposal
+permission is explicitly enabled; every proposal creates a direct Hub ask for
+the configured owner. `ApplyApprovedChange` is limited to that same sender and
+requires the exact ask to be answered `approve` by the owner. See
+[`Permission Policy`](../concepts/PERMISSIONS.md) for defaults, durable storage,
+approval checks, and error metadata. The wire contract is
+[`permissions.proto`](../../../../packages/proto/schemas/notification-hub/v1/permissions/permissions.proto).
+
+`RequestChange` requires `expected_revision`, one or more catalog `changes`, a
+plain-language `reason`, and a UUID `request_id` that remains stable across
+retries. The Hub uses the request ID for idempotent ask creation. The response
+returns the approval `ask_id`; the steward later supplies that exact ID to
+`ApplyApprovedChange` after the owner answers.
+
+Permission Connect errors include `Hub-Permission-Error-Reason` for
+revision conflicts, disabled permissions, active cooldowns, approval
+requirements, and storage errors. The REST notification-preference write path
+uses the same header for `permission_disabled` and `policy_unavailable`.
+
 ---
 
 ## System
@@ -56,20 +79,28 @@ and mirrors `api-core/health.Response` field-for-field.
 
 Ordinary reads do not require an interactive owner login, with one exception:
 asks. Creating an ask does not require identity, scope, grant, or permission;
-`GetAsk`, `ListAsks` and `Wait` are separate read operations that need a verified
-identity and show an ask only to the owner, to the verified agent run (for its
-conversation lineage, or by the exact subject key of an ask of the same owner), or
-to the service that raised it (see "Who reads an ask" below). Recipient-scoped
+`GetAsk`, `ListAsks` and `Wait` use the configured decision-read permission for
+the owner and agent actors. Agent access covers verified runs and
+credential-free direct loopback CLI requests. They show an ask to the owner, a
+verified agent run (for its conversation lineage, or by
+the exact subject key of an ask of the same owner), the service that raised it,
+or a local CLI agent whose agent permission is enabled (see "Who reads an ask"
+below). A supplied but invalid credential never falls back to loopback access.
+Recipient-scoped
 procedures (notification `Get`/`List`, delivery
 timeline/analytics, routing channel status, recipient metadata, devices, quiet
 windows, escalation chain, and preference reads) use the recipient configured
-for this Hub instance and return only matching recipient data; an unset
+for this Hub instance, apply the matching owner or agent read grant, and return
+only matching recipient data; an unset
 recipient yields no recipient data. The client cannot choose a recipient.
 Recipient metadata lookup never creates a missing recipient row. The existing
 routing-status call also refreshes its bounded status snapshot, using configured target IDs or `local` for cache keys. Notification detail receipts omit push provider IDs for every caller on this public configured-recipient projection. Catalog reads
-expose source/category metadata only. Ask creation and answers,
-notification send/relay, subscription/credential operations, and
-recipient/device/preferences writes retain their existing identity checks.
+expose source/category metadata only. Ask creation and notification send/relay
+remain identityless producer operations. Decision answers require the
+configured owner or agent answer permission; a credential-free direct loopback
+CLI caller uses the same agent grant as a verified run. An answer grant also
+allows decision reads. Subscription/credential operations and
+recipient/device/preferences writes keep their existing authorization rules.
 Other endpoints are unchanged by this read rule. In particular, reading an ask
 never authorizes its answer.
 
@@ -92,13 +123,14 @@ and `DeleteQuietWindow` removes a row by id.
 ### Who reads an ask
 
 `GetAsk`, `ListAsks` and `Wait` resolve the caller first; a caller with no
-verified identity gets `Unauthenticated` (a loopback caller is not an identity
-except as the owner in `personal_local` mode). The caller is one of:
+verified identity outside direct loopback gets `Unauthenticated`. A supplied
+invalid credential is always refused. The caller is one of:
 
 | Reader | How it is verified | Sees |
 |---|---|---|
-| Owner | Cloudflare Access login, the loopback owner in `personal_local`, or the owner's scenario-authenticator bearer or cookie | Every ask of the configured recipient, with the source drift check on attachments |
+| Owner | Cloudflare Access login, the loopback owner in `personal_local`, or the owner's scenario-authenticator bearer or cookie, plus the active owner decision-read grant | Every ask of the configured recipient, with the source drift check on attachments |
 | Agent run | The verified agent identity token (`X-Agent-Identity-Token`). A request that presents one is that run and never the owner. | The asks of its verified conversation: those sent by the run (`asks.created_by = run:<run id>`) and by the runs that share its signed `conversation_id` (a recovered run, a child run, a re-attached harness session); a token with no conversation claim sees its own run only. Naming an exact `subject_key`, also the ask of that key sent by a run of the same owner account (`GetAsk`, `Wait`, `Withdraw`; never in a list). Attachments with `source_status: unknown` |
+| Local CLI agent | No credential, direct loopback connection, and the active agent decision-read permission. An enabled agent write grant also implies read access to decisions. | The configured owner's inbox. Answers require the active agent answer permission and are recorded as `local-agent` with unknown verified identity. |
 | Service | A scenario-authenticator service token with the exclusive audience `scenario-authenticator:notification-hub-ask-reader` and scope `notification-hub:ask-read`, from a principal named `<source>-ask-reader` | Only the event-sourced asks whose source is `<source>`, for example `vrooli-autoheal-ask-reader` reads the asks of `vrooli-autoheal`; attachments as for a run |
 | Sender | A scenario-authenticator service token with the exclusive audience `scenario-authenticator:notification-hub` and scope `notification-hub:send`, from a principal named `<source>-notification-hub` | The asks that sender sent (`created_by = service:<source>`); never another source's, and not the event-sourced asks of its own source (that is the service reader's) |
 
@@ -332,12 +364,25 @@ context" are specified in
 | Endpoint | Auth | Notes |
 |---|---|---|
 | `ConversationsService/Ask` | Direct producer | `deadline` and `sensitivity_label` are optional: the Hub applies 24 h and `private`, and a request with no deadline can be sent again without conflicting over it. A revision (a `subject_key` with an open ask) keeps the open ask's attachments and questions it does not mention: what it sends replaces the part of the same attachment name or question id, `clear_attachments` and `clear_questions` drop every current part first, `remove_attachments` drops the named attachments (a name the ask lacks is reported as `attachment_remove_unknown`), `remove_questions` drops the questions with the named ids (an id the ask lacks is `question_remove_unknown`), `context_response` (1-4,000 characters) answers the operator's open context questions and is stored with them (with no open question it is dropped and reported as `context_response_unused`), and a replacement ask carries the merged packet over. A direct request's `idempotency_key` is a retry only when it is the key of the latest request applied to that subject's ask; an event id, delivered in any order, keeps naming the ask for every revision it carried. A question of type `section_review` may set `sections_from` (an attachment name, or `name/path` inside a folder): the Hub derives its sections from that Markdown file's headings and derives them again whenever a revision replaces the file. The response carries `state`. `accepts_context_requests` declares that the requester answers the operator's questions by answering it (`context_response`) under the same `subject_key`; without a key it is dropped (`context_requests_need_subject_key`). `questions[]` is the answer form. A question that breaks a rule is left out (`question_invalid`, severity `dropped`, the message names the rule); one of an unknown type is kept as a free-text question (`question_type_unknown`, advice). `warnings[]` also carries the packet check's advice. Neither fails the ask. Questions are part of the ask's text: changing them on a subject ask updates it in place without a new push, and a retry of a plain ask with different questions is `AlreadyExists`. |
-| `ConversationsService/Answer` | Configured recipient | `responses[]` answer the ask's questions. An unknown `question_id`, a repeated question, or a response of the wrong shape (see below) is `InvalidArgument`, and the ask stays open. A required question must be answered unless `answer` is `other`. A response with no content is ignored. `attachment_notes[]` (`attachment`, `path`, `note`; at most 24) pin notes to the ask's attachments or a folder entry; a note naming something the ask does not have is `InvalidArgument`. If the requester revised the ask while the answer was being made, nothing is stored and the call fails `FailedPrecondition`, message prefix `ask_changed:`, error metadata `Hub-Error-Reason: ask_changed`; reload the ask and submit again. |
+| `ConversationsService/Answer` | Configured owner or agent answer permission (see [Permission Policy](../concepts/PERMISSIONS.md)) | `responses[]` answer the ask's questions. An unknown `question_id`, a repeated question, or a response of the wrong shape (see below) is `InvalidArgument`, and the ask stays open. A required question must be answered unless `answer` is `other`. A response with no content is ignored. `attachment_notes[]` (`attachment`, `path`, `note`; at most 24) pin notes to the ask's attachments or a folder entry; a note naming something the ask does not have is `InvalidArgument`. If the requester revised the ask while the answer was being made, nothing is stored and the call fails `FailedPrecondition`, message prefix `ask_changed:`, error metadata `Hub-Error-Reason: ask_changed`; reload the ask and submit again. To replace an existing answer, send `Hub-Answer-Replacement` with the exact `answered_at` returned by `GetAsk`. The prior answer is archived, the ask stays answered, and the requester receives a new resolution event. Provider-bound and password-authenticated decisions cannot be replaced. |
 | `ConversationsService/RequestContext` | Configured recipient (as `Answer`) | `ask_id`, `question` (1-2,000 characters). The ask must be open (`FailedPrecondition` otherwise), belong to the caller (`NotFound` otherwise), and its requester must have declared `accepts_context_requests` (`FailedPrecondition` with `Hub-Error-Reason: context_not_accepted` otherwise; `Ask.can_request_context` says which). Repeating a question that is still unaddressed returns the existing request. At most 5 unaddressed requests per ask: the sixth is `ResourceExhausted`. |
-| `ConversationsService/Wait` | Owner, sending run, or raising service (as `GetAsk`) | Returns `state`, `answer`, `reason`, `note`, `responses[]`, `attachment_notes[]` and `answer_summary` once the ask is resolved. With `return_on_context_request` it also returns while the ask is open and an unaddressed context request exists: `state` is still `pending`, `context_request` is the oldest unaddressed one, and `reason` says so. Without the flag a context request never ends the wait. One call lasts at most 10 minutes whatever the `deadline`: it then returns the open ask with a `reason` beginning `wait_slice`, and the caller waits again. The route has an operation budget, so a response written after the server's ordinary 30 s write deadline is not cut. |
+| `ConversationsService/Wait` | Owner, sending run, raising service, or permission-authorized local agent (as `GetAsk`) | Returns `state`, `answer`, `reason`, `note`, `responses[]`, `attachment_notes[]` and `answer_summary` once the ask is resolved. With `return_on_context_request` it also returns while the ask is open and an unaddressed context request exists: `state` is still `pending`, `context_request` is the oldest unaddressed one, and `reason` says so. Without the flag a context request never ends the wait. One call lasts at most 10 minutes whatever the `deadline`: it then returns the open ask with a `reason` beginning `wait_slice`, and the caller waits again. The route has an operation budget, so a response written after the server's ordinary 30 s write deadline is not cut. |
 | `ConversationsService/CheckAsk` | Direct producer (as `Ask`) | Dry run of `Ask`: validates, applies the revision merge, runs the packet check, and returns `warnings[]`, the notification `push_title` and `push_body`, `revises_ask_id` (the open ask a keyed request would revise), and the `sender` the operator would see with its `sender_source` (`declared`, `default`, `kept`, `service`, `agent_run` or `unnamed`), worked out by the rule a real send uses. Stores nothing and uploads nothing: the request's attachments are taken as stored at the `sha256` and size they state, and `file_contents` (sha256 to bytes) supplies the explainer page and the Markdown file a review follows, read from the request and kept nowhere. |
-| `ConversationsService/GetAsk` | Owner, sending run, or raising service | Adds `questions[]`, `responses[]`, `attachment_notes[]`, `context_requests[]` (oldest first, with `addressed_at`, `addressed_revision` and the requester's `response`), `answer_summary`, `question_count`, `open_context_request_count` and `can_request_context` (the ask is open and its requester declared it answers questions; the UI shows the question button only then). |
-| `ConversationsService/ListAsks` | Owner, sending run, or raising service (own asks only) | Rows carry `question_count`, `open_context_request_count` and `answer_summary`, not the form itself. |
+| `ConversationsService/GetAsk` | Owner, sending run, raising service, or permission-authorized local agent | Adds `questions[]`, `responses[]`, `attachment_notes[]`, `context_requests[]` (oldest first, with `addressed_at`, `addressed_revision` and the requester's `response`), `answer_summary`, `question_count`, `open_context_request_count` and `can_request_context` (the ask is open and its requester declared it answers questions; the UI shows the question button only then). |
+| `ConversationsService/ListAsks` | Owner, sending run, raising service, or permission-authorized local agent | Rows carry `question_count`, `open_context_request_count` and `answer_summary`, not the form itself. |
+
+Answer files are separate from files sent with the ask. Upload each file with
+`PutAttachmentBlob`, then include its `name`, `sha256`, `media_type` and
+`size_bytes` in `Answer.attachments[]`. An answer accepts up to eight files,
+12 MiB per file and 24 MiB in total. The Hub verifies the stored bytes before
+accepting the answer. `GetAsk` and `Wait` return the answer file metadata; the
+content route is `GET /api/v1/asks/{ask_id}/answer-files/{name}`. Use an
+authorized recipient or exact-ask requesting audience to retrieve it; subject-key-only
+recovery does not grant file access. The CLI command is `conversations
+answer-attachment <ask-id> <name> --output <path>`. Failed validation leaves the
+ask open. Images use `Answer.images[]` and the corresponding
+`/answer-images/{name}` route; `conversations answer-image` downloads them
+under the same access rules.
 
 ### Response shapes
 

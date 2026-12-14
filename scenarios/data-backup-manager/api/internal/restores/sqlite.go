@@ -46,18 +46,45 @@ func (s *sqliteRepository) CreateRestore(ctx context.Context, r Restore) (Restor
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO restores
 			(id, target_id, destination_id, snapshot_id, mode, status, location, checksum,
-			 last_verified_at, requested_at, finished_at, error, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			 last_verified_at, requested_at, finished_at, error, updated_at, cancel_requested_at, cancel_reason)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.ID, r.TargetID, r.DestinationID, r.SnapshotID,
 		string(r.Mode), string(r.Status),
 		r.Location, r.Checksum,
 		formatTime(r.LastVerifiedAt), r.RequestedAt.UTC().Format(restoreTimeFormat),
-		formatTime(r.FinishedAt), r.Error, formatTime(r.UpdatedAt),
+		formatTime(r.FinishedAt), r.Error, formatTime(r.UpdatedAt), formatTime(r.CancelRequestedAt), r.CancelReason,
 	)
 	if err != nil {
 		return Restore{}, fmt.Errorf("insert restore: %w", err)
 	}
 	return r, nil
+}
+
+func (s *sqliteRepository) RequestVerifyCancellation(ctx context.Context, id string, expectedRequestedAt, requestedAt time.Time, reason string) (Restore, error) {
+	if expectedRequestedAt.IsZero() || requestedAt.IsZero() || strings.TrimSpace(reason) == "" {
+		return Restore{}, fmt.Errorf("restore cancellation requires request identity, timestamp, and reason")
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE restores
+		SET cancel_requested_at = ?, cancel_reason = ?, updated_at = ?
+		WHERE id = ? AND mode = ? AND requested_at = ? AND status IN (?, ?, ?)
+		  AND cancel_requested_at = ''`,
+		formatTime(requestedAt), reason, formatTime(requestedAt), id, string(ModeVerify), formatTime(expectedRequestedAt),
+		string(RestoreRequested), string(RestoreRestoring), string(RestoreVerifying))
+	if err != nil {
+		return Restore{}, fmt.Errorf("persist cancellation request for restore %q: %w", id, err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return Restore{}, fmt.Errorf("check cancellation request for restore %q: %w", id, err)
+	}
+	current, getErr := s.GetRestore(ctx, id)
+	if getErr != nil {
+		return Restore{}, getErr
+	}
+	if rows == 1 || (!current.CancelRequestedAt.IsZero() && current.CancelReason == reason && current.RequestedAt.Equal(expectedRequestedAt)) {
+		return current, nil
+	}
+	return Restore{}, ErrRestoreCancellationPrecondition{ID: id, Reason: "restore changed or cancellation intent conflicts with stored state"}
 }
 
 func (s *sqliteRepository) UpdateRestoreStatus(ctx context.Context, id string, event RestoreEvent) error {
@@ -127,7 +154,7 @@ func requireRestoreTransitionWrite(result sql.Result, err error, id string, from
 func (s *sqliteRepository) ListNonTerminalRestores(ctx context.Context) ([]Restore, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, target_id, destination_id, snapshot_id, mode, status, location, checksum,
-		        last_verified_at, requested_at, finished_at, error, updated_at
+		        last_verified_at, requested_at, finished_at, error, updated_at, cancel_requested_at, cancel_reason
 		 FROM restores WHERE status IN (?, ?, ?) ORDER BY requested_at ASC, id ASC`,
 		string(RestoreRequested), string(RestoreRestoring), string(RestoreVerifying))
 	if err != nil {
@@ -151,7 +178,7 @@ func (s *sqliteRepository) ListNonTerminalRestores(ctx context.Context) ([]Resto
 func (s *sqliteRepository) GetRestore(ctx context.Context, id string) (Restore, error) {
 	row := s.db.QueryRowContext(ctx,
 		`SELECT id, target_id, destination_id, snapshot_id, mode, status, location, checksum,
-		        last_verified_at, requested_at, finished_at, error, updated_at
+		        last_verified_at, requested_at, finished_at, error, updated_at, cancel_requested_at, cancel_reason
 		 FROM restores WHERE id = ?`, id)
 	r, err := scanRestore(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -172,7 +199,7 @@ func (s *sqliteRepository) ListRestores(ctx context.Context, targetID string, li
 		err  error
 	)
 	cols := `id, target_id, destination_id, snapshot_id, mode, status, location, checksum,
-	         last_verified_at, requested_at, finished_at, error, updated_at`
+	         last_verified_at, requested_at, finished_at, error, updated_at, cancel_requested_at, cancel_reason`
 	if targetID != "" {
 		rows, err = s.db.QueryContext(ctx,
 			`SELECT `+cols+` FROM restores WHERE target_id = ? ORDER BY requested_at DESC, id DESC LIMIT ?`,
@@ -297,15 +324,15 @@ type rowScanner interface{ Scan(dest ...any) error }
 
 func scanRestore(sc rowScanner) (Restore, error) {
 	var (
-		r                                                      Restore
-		mode, status                                           string
-		lastVerifiedRaw, requestedRaw, finishedRaw, updatedRaw string
+		r                                                                          Restore
+		mode, status                                                               string
+		lastVerifiedRaw, requestedRaw, finishedRaw, updatedRaw, cancelRequestedRaw string
 	)
 	if err := sc.Scan(
 		&r.ID, &r.TargetID, &r.DestinationID, &r.SnapshotID,
 		&mode, &status,
 		&r.Location, &r.Checksum,
-		&lastVerifiedRaw, &requestedRaw, &finishedRaw, &r.Error, &updatedRaw,
+		&lastVerifiedRaw, &requestedRaw, &finishedRaw, &r.Error, &updatedRaw, &cancelRequestedRaw, &r.CancelReason,
 	); err != nil {
 		return Restore{}, err
 	}
@@ -315,6 +342,7 @@ func scanRestore(sc rowScanner) (Restore, error) {
 	r.RequestedAt = parseTime(requestedRaw)
 	r.FinishedAt = parseTime(finishedRaw)
 	r.UpdatedAt = parseTime(updatedRaw)
+	r.CancelRequestedAt = parseTime(cancelRequestedRaw)
 	return r, nil
 }
 

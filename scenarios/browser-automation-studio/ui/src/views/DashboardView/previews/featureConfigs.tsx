@@ -16,7 +16,7 @@ export const FEATURE_CONFIGS: FeatureConfig[] = [
     title: 'AI-Powered',
     label: 'AI generates your workflow',
     icon: <Sparkles size={16} />,
-    gradient: 'from-purple-500/20 to-pink-500/20',
+    gradient: 'from-[color:var(--color-accent-purple-500)]/20 to-[color:var(--color-accent-pink-500)]/20',
     accentColor: 'purple',
   },
   {
@@ -24,7 +24,7 @@ export const FEATURE_CONFIGS: FeatureConfig[] = [
     title: 'Record Mode',
     label: 'Record your browser actions',
     icon: <Video size={16} />,
-    gradient: 'from-red-500/20 to-orange-500/20',
+    gradient: 'from-[color:var(--color-danger-red-500)]/20 to-[color:var(--color-warning-orange-500)]/20',
     accentColor: 'red',
   },
   {
@@ -32,7 +32,7 @@ export const FEATURE_CONFIGS: FeatureConfig[] = [
     title: 'Visual Builder',
     label: 'Build with drag-and-drop',
     icon: <LayoutGrid size={16} />,
-    gradient: 'from-blue-500/20 to-cyan-500/20',
+    gradient: 'from-[color:var(--color-primary-blue-500)]/20 to-[color:var(--color-info-cyan-500)]/20',
     accentColor: 'blue',
   },
   {
@@ -40,7 +40,7 @@ export const FEATURE_CONFIGS: FeatureConfig[] = [
     title: 'Test & Monitor',
     label: 'Watch executions live',
     icon: <BarChart3 size={16} />,
-    gradient: 'from-green-500/20 to-emerald-500/20',
+    gradient: 'from-[color:var(--color-success-green-500)]/20 to-[color:var(--color-success-emerald-500)]/20',
     accentColor: 'green',
   },
   {
@@ -48,7 +48,7 @@ export const FEATURE_CONFIGS: FeatureConfig[] = [
     title: 'Exports',
     label: 'Style & share replays',
     icon: <ArrowDownToLine size={16} />,
-    gradient: 'from-amber-500/20 to-orange-500/20',
+    gradient: 'from-[color:var(--color-warning-amber-500)]/20 to-[color:var(--color-warning-orange-500)]/20',
     accentColor: 'amber',
   },
 ];

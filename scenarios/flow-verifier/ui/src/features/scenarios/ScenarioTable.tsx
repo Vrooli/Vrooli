@@ -1,9 +1,6 @@
-// ScenarioTable is the searchable list body used by /scenarios. The
-// grid card layout still lives on the page as a fallback for empty
-// states; this component owns the row-per-scenario table with
-// checkboxes for the bulk-action surface.
 import { Link } from "react-router-dom";
 import { AlertTriangle } from "lucide-react";
+import { DataTable, type DataTableColumn } from "@vrooli/react-component-library/DataTable/1";
 
 import type { ScenarioSummary } from "../../api/scenarios";
 import { useTranslation } from "../../i18n";
@@ -18,95 +15,65 @@ interface Props {
 
 export function ScenarioTable({ scenarios, selectedIds, onToggleOne, onToggleAll }: Props) {
   const { t } = useTranslation();
-  const allSelected = scenarios.length > 0 && scenarios.every((s) => selectedIds.has(s.id));
-  const someSelected = selectedIds.size > 0 && !allSelected;
+  const columns: DataTableColumn<ScenarioSummary>[] = [
+    {
+      id: "scenario",
+      header: t("scenarios.col.name", { defaultValue: "Scenario" }),
+      accessor: (scenario) => (
+        <div>
+          <Link
+            to={ROUTES.scenarioDetail(encodeURIComponent(scenario.id))}
+            data-testid={`scenario-link-${scenario.id}`}
+            className="font-medium text-app-primary hover:underline"
+          >
+            {scenario.displayName}
+          </Link>
+          <div className="font-mono text-xs text-app-muted-foreground">{scenario.id}</div>
+        </div>
+      ),
+    },
+    {
+      id: "flows",
+      header: t("scenarios.col.flows", { defaultValue: "Flows" }),
+      accessor: (scenario) => scenario.discoveryError ? (
+        <span data-testid={`scenario-row-error-${scenario.id}`} role="status" className="inline-flex items-center gap-1 text-app-danger">
+          <AlertTriangle className="h-3 w-3" />{scenario.discoveryError}
+        </span>
+      ) : <span data-testid={`scenario-row-flowcount-${scenario.id}`}>{scenario.flowCount}</span>,
+    },
+    {
+      id: "description",
+      header: t("scenarios.col.description", { defaultValue: "Description" }),
+      accessor: (scenario) => scenario.description ?? "—",
+      mobileHidden: true,
+    },
+    {
+      id: "path",
+      header: t("scenarios.col.path", { defaultValue: "Path" }),
+      accessor: (scenario) => <span className="font-mono text-xs">{scenario.path}</span>,
+      mobileHidden: true,
+    },
+  ];
 
   return (
-    <table data-testid="scenario-table" className="w-full border-collapse text-left text-sm">
-      <thead>
-        <tr className="border-b border-app-border text-xs uppercase tracking-wide text-app-muted-foreground">
-          <th className="w-8 py-2 pr-2">
-            <input
-              type="checkbox"
-              data-testid="scenario-toggle-all"
-              aria-label={t("scenarios.toggleAll", { defaultValue: "Select all scenarios" })}
-              checked={allSelected}
-              ref={(el) => {
-                if (el) el.indeterminate = someSelected;
-              }}
-              onChange={(e) => onToggleAll(e.target.checked)}
-            />
-          </th>
-          <th className="py-2 pr-3 font-medium">
-            {t("scenarios.col.name", { defaultValue: "Scenario" })}
-          </th>
-          <th className="py-2 pr-3 font-medium">
-            {t("scenarios.col.flows", { defaultValue: "Flows" })}
-          </th>
-          <th className="py-2 pr-3 font-medium">
-            {t("scenarios.col.description", { defaultValue: "Description" })}
-          </th>
-          <th className="py-2 font-medium">
-            {t("scenarios.col.path", { defaultValue: "Path" })}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {scenarios.map((s) => {
-          const checked = selectedIds.has(s.id);
-          return (
-            <tr
-              key={s.id}
-              data-testid={`scenario-row-${s.id}`}
-              className="border-b border-app-border last:border-b-0"
-            >
-              <td className="py-2 pr-2 align-top">
-                <input
-                  type="checkbox"
-                  data-testid={`scenario-select-${s.id}`}
-                  aria-label={t("scenarios.selectRow", {
-                    defaultValue: "Select {{name}}",
-                    name: s.displayName,
-                  })}
-                  checked={checked}
-                  onChange={() => onToggleOne(s.id)}
-                />
-              </td>
-              <td className="py-2 pr-3 align-top">
-                <Link
-                  to={ROUTES.scenarioDetail(encodeURIComponent(s.id))}
-                  data-testid={`scenario-link-${s.id}`}
-                  className="font-medium text-app-primary hover:underline"
-                >
-                  {s.displayName}
-                </Link>
-                <div className="font-mono text-xs text-app-muted-foreground">{s.id}</div>
-              </td>
-              <td className="py-2 pr-3 align-top text-xs">
-                {s.discoveryError ? (
-                  <span
-                    data-testid={`scenario-row-error-${s.id}`}
-                    className="inline-flex items-center gap-1 text-app-danger"
-                  >
-                    <AlertTriangle className="h-3 w-3" />
-                    {s.discoveryError}
-                  </span>
-                ) : (
-                  <span data-testid={`scenario-row-flowcount-${s.id}`} className="text-app-muted-foreground">
-                    {s.flowCount}
-                  </span>
-                )}
-              </td>
-              <td className="py-2 pr-3 align-top text-xs text-app-muted-foreground">
-                {s.description ?? "—"}
-              </td>
-              <td className="py-2 text-right text-xs">
-                <span className="font-mono text-app-muted-foreground">{s.path}</span>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <DataTable
+      rows={scenarios}
+      columns={columns}
+      getRowKey={(scenario) => scenario.id}
+      caption={t("scenarios.tableCaption", { defaultValue: "Scenarios" })}
+      tableTestId="scenario-table"
+      enableSelection
+      selectionLabel="scenarios"
+      selectedRowKeys={[...selectedIds]}
+      onSelectedRowKeysChange={(keys) => {
+        const next = new Set(keys);
+        const changed = scenarios.filter((scenario) => selectedIds.has(scenario.id) !== next.has(scenario.id));
+        if (changed.length > 1) onToggleAll(next.size > 0);
+        else if (changed[0]) onToggleOne(changed[0].id);
+      }}
+      emptyMessage={t("scenarios.noMatches", { defaultValue: "No scenarios found." })}
+      hideQueryControls
+      hideDensityControl
+    />
   );
 }

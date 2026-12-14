@@ -294,7 +294,7 @@ export default function ProjectDetailView() {
       {showAIModal && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--color-contrast-dark)]/50">
               <LoadingSpinner variant="branded" size={24} message="Loading AI assistant..." />
             </div>
           }
@@ -319,7 +319,7 @@ export default function ProjectDetailView() {
       {showAssetUploadModal && assetUploadConfig && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--color-contrast-dark)]/50">
               <LoadingSpinner variant="branded" size={24} message="Loading..." />
             </div>
           }
@@ -339,7 +339,7 @@ export default function ProjectDetailView() {
       {showRoutineImportModal && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--color-contrast-dark)]/50">
               <LoadingSpinner variant="branded" size={24} message="Loading..." />
             </div>
           }

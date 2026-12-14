@@ -23,10 +23,10 @@ function Step({ n, title, state, detail, action }: { n: number; title: string; s
       <StepDot state={state} n={n} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className={`text-sm font-semibold ${dim ? "text-slate-400" : "text-slate-200"}`}>{title}</span>
+          <span className={`text-sm font-semibold ${dim ? "text-app-muted-foreground" : "text-slate-200"}`}>{title}</span>
           {action}
         </div>
-        <div className="text-xs leading-relaxed text-slate-400">{detail}</div>
+        <div className="text-xs leading-relaxed text-app-muted-foreground">{detail}</div>
       </div>
     </li>
   );
@@ -75,13 +75,13 @@ export function ReleaseRunPanel(props: RunPanelProps) {
       {next.icon}{next.label}
     </button>
   );
-  const note = <p className="flex items-start gap-1.5 text-[11px] text-slate-400">{next.note}</p>;
+  const note = <p className="flex items-start gap-1.5 text-[11px] text-app-muted-foreground">{next.note}</p>;
 
   const cancel = running && <button type="button" className={buttonClass.ghost} onClick={() => run("cancel", () => cancelAreaSummaries(ref))} disabled={Boolean(busy) || progress.state === "cancelling"}>{progress.state === "cancelling" ? "Cancelling…" : "Cancel summaries"}</button>;
   const areaProgress = running && (
-    <div className="mt-1 space-y-1 text-xs text-slate-400">
-      <div className="h-1.5 overflow-hidden rounded bg-slate-800" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={done} aria-label="Area summaries">
-        <div className="h-full rounded bg-cyan-400 transition-all" style={{ width: `${progress.total ? (done / progress.total) * 100 : 0}%` }} />
+    <div className="mt-1 space-y-1 text-xs text-app-muted-foreground">
+      <div className="h-1.5 overflow-hidden rounded bg-app-surface-muted" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={done} aria-label="Area summaries">
+        <svg aria-hidden="true" className="h-full w-full text-app-primary" viewBox="0 0 100 1" preserveAspectRatio="none"><rect fill="currentColor" width={`${String(progress.total ? (done / progress.total) * 100 : 0)}%`} height="1" /></svg>
       </div>
       <span>{done} of {progress.total} finished · {progress.queued} queued · {progress.running} running{progress.failed > 0 && ` · ${progress.failed} failed`}{progress.cancelled > 0 && ` · ${progress.cancelled} cancelled`}{progress.etaSeconds > 0 && ` · about ${duration(progress.etaSeconds * 1000)} left`}</span>
     </div>
@@ -93,7 +93,7 @@ export function ReleaseRunPanel(props: RunPanelProps) {
     </button>
   );
   if (bar && running) {
-    return <div className="shrink-0 border-t border-slate-800 bg-slate-950 px-3 py-1">
+    return <div className="shrink-0 border-t border-slate-800 bg-app-background px-3 py-1">
       <details>
         <summary className="cursor-pointer rounded py-2 text-xs text-slate-300">
           {progress.state === "cancelling" ? "Cancelling summaries" : "Summary progress"} · {done} of {progress.total} finished
@@ -105,7 +105,7 @@ export function ReleaseRunPanel(props: RunPanelProps) {
     </div>;
   }
   if (bar) {
-    return <div className="space-y-1.5 border-t border-slate-800 bg-slate-950/95 px-3 py-2">{review}{actionButton}{note}</div>;
+    return <div className="space-y-1.5 border-t border-slate-800 bg-app-background/95 px-3 py-2">{review}{actionButton}{note}</div>;
   }
 
   const areaDetail = !progress?.state || progress.state === "idle"
@@ -116,7 +116,7 @@ export function ReleaseRunPanel(props: RunPanelProps) {
   return (
     <Panel
       testId="release-run-panel"
-      header={<PanelTitle icon={<Sparkles className="h-3.5 w-3.5 text-slate-400" />} title="Release run" collapsed={collapsed} onToggle={onToggle} />}
+      header={<PanelTitle icon={<Sparkles className="h-3.5 w-3.5 text-app-muted-foreground" />} title="Release run" collapsed={collapsed} onToggle={onToggle} />}
       bodyClassName={collapsed ? "hidden" : "flex min-h-0 flex-1 flex-col overflow-auto p-3"}
     >
       <ol className="space-y-3">

@@ -109,7 +109,7 @@ export function AnswerPanel(props: AnswerPanelProps) {
   if (!paged) {
     return (
       <>
-        <div data-testid={selectors.packet.form} className="flex flex-col gap-5">
+        <div data-testid={selectors.packet.form} className="flex flex-col gap-5 rounded-panel border border-app-border bg-app-surface p-4 sm:p-5">
           {acceptButton}
           {mainOptions}
           {questions.length > 0 && <div className="flex flex-col gap-6 border-t border-app-border pt-5">{questions}</div>}

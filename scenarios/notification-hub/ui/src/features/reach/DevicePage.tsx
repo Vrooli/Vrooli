@@ -8,7 +8,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { recipientsClient } from "../../api/notifications";
 import { EmptyNotice, QueryError } from "../../components/QueryNotice";
 import { ListGroup, ListItem, ListRow } from "../../components/ListRow";
-import { SkeletonRows } from "../../components/Skeleton";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { dialogPrefixes, selectors } from "../../consts/selectors";

@@ -273,20 +273,22 @@ type DiffIntent struct {
 // restart cannot lose the only in-memory goroutine that knew which run should
 // become which baseline.
 type SnapshotIntent struct {
-	Status       string           `json:"status"` // pending | ready | failed
-	Error        string           `json:"error,omitempty"`
-	RepoID       int64            `json:"repo_id"`
-	RepoDir      string           `json:"repo_dir"`
-	Scenario     string           `json:"scenario"`
-	Branch       string           `json:"branch"`
-	Name         string           `json:"name"`
-	CreatedBy    string           `json:"created_by,omitempty"`
-	Reason       string           `json:"reason,omitempty"`
-	Manifest     BaselineManifest `json:"manifest"`
-	Run          RunHandle        `json:"run"`
-	DirtyWarning string           `json:"dirty_warning,omitempty"`
-	CreatedAt    time.Time        `json:"created_at"`
-	UpdatedAt    time.Time        `json:"updated_at"`
+	Status                 string           `json:"status"` // pending | ready | failed
+	Error                  string           `json:"error,omitempty"`
+	RepoID                 int64            `json:"repo_id"`
+	RepoDir                string           `json:"repo_dir"`
+	Scenario               string           `json:"scenario"`
+	Branch                 string           `json:"branch"`
+	Name                   string           `json:"name"`
+	CreatedBy              string           `json:"created_by,omitempty"`
+	Reason                 string           `json:"reason,omitempty"`
+	Manifest               BaselineManifest `json:"manifest"`
+	Run                    RunHandle        `json:"run"`
+	DirtyWarning           string           `json:"dirty_warning,omitempty"`
+	LifecycleGeneration    int64            `json:"lifecycle_generation,omitempty"`
+	LifecyclePreviousRunID string           `json:"lifecycle_previous_run_id,omitempty"`
+	CreatedAt              time.Time        `json:"created_at"`
+	UpdatedAt              time.Time        `json:"updated_at"`
 }
 
 // PendingCapture reconstructs the finalize input from the durable intent.
@@ -302,8 +304,10 @@ func (i SnapshotIntent) PendingCapture() PendingCapture {
 			CreatedBy: i.CreatedBy,
 			Reason:    i.Reason,
 		},
-		Run:          i.Run,
-		DirtyWarning: i.DirtyWarning,
+		Run:                    i.Run,
+		LifecycleGeneration:    i.LifecycleGeneration,
+		LifecyclePreviousRunID: i.LifecyclePreviousRunID,
+		DirtyWarning:           i.DirtyWarning,
 	}
 }
 
@@ -322,9 +326,8 @@ func (i DiffIntent) PendingDiff() PendingDiff {
 	}
 }
 
-// SaveSnapshotIntent persists a snapshot intent. It overwrites the status for
-// the same (baseline name, run id), which lets finalize mark a pending intent
-// ready/failed without changing its identity.
+// SaveSnapshotIntent persists a snapshot intent after the generated lifecycle
+// owner accepts its status transition for the same (baseline name, run id).
 func (s *Storage) SaveSnapshotIntent(repoID int64, intent SnapshotIntent) error {
 	dir, err := s.branchDir(repoID, intent.Scenario, intent.Branch)
 	if err != nil {
@@ -335,6 +338,21 @@ func (s *Storage) SaveSnapshotIntent(repoID int64, intent SnapshotIntent) error 
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return fmt.Errorf("create snapshot intent dir: %w", err)
 		}
+		current := ""
+		if data, readErr := os.ReadFile(path); readErr == nil {
+			var stored SnapshotIntent
+			if err := json.Unmarshal(data, &stored); err != nil {
+				return fmt.Errorf("decode existing snapshot intent: %w", err)
+			}
+			current = stored.Status
+		} else if !os.IsNotExist(readErr) {
+			return fmt.Errorf("read existing snapshot intent: %w", readErr)
+		}
+		next, err := transitionSnapshotIntentStatus(current, intent.Status)
+		if err != nil {
+			return fmt.Errorf("transition snapshot intent: %w", err)
+		}
+		intent.Status = next
 		return s.writeRecord(path, intent)
 	})
 }
@@ -351,6 +369,50 @@ func (s *Storage) SaveLifecycle(repoID int64, record LifecycleRecord) error {
 	}
 	return s.withLock(dir, record.Name, func() error {
 		path := s.lifecyclePath(dir, record.Name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return fmt.Errorf("create baseline lifecycle dir: %w", err)
+		}
+		if s.writeLifecycle != nil {
+			return s.writeLifecycle(path, record)
+		}
+		return s.writeRecord(path, record)
+	})
+}
+
+// UpdateLifecycle serializes a pure lifecycle transition with the durable
+// identity record. Missing records start from generation zero, allowing the
+// transition owner to distinguish first capture from legacy tombstoning.
+func (s *Storage) UpdateLifecycle(repoID int64, scenario, branch, name string, update func(*LifecycleRecord) error) error {
+	if update == nil {
+		return fmt.Errorf("baseline lifecycle update is required")
+	}
+	dir, err := s.branchDir(repoID, scenario, branch)
+	if err != nil {
+		return err
+	}
+	return s.withLock(dir, name, func() error {
+		path := s.lifecyclePath(dir, name)
+		record := LifecycleRecord{Scenario: scenario, Branch: branch, Name: name}
+		data, readErr := os.ReadFile(path)
+		if readErr == nil {
+			if err := json.Unmarshal(data, &record); err != nil {
+				return fmt.Errorf("decode baseline lifecycle: %w", err)
+			}
+			if err := record.Validate(); err != nil {
+				return err
+			}
+		} else if !os.IsNotExist(readErr) {
+			return fmt.Errorf("read baseline lifecycle: %w", readErr)
+		}
+		if record.Scenario != scenario || record.Branch != branch || record.Name != name {
+			return fmt.Errorf("baseline lifecycle update identity does not match stored record")
+		}
+		if err := update(&record); err != nil {
+			return err
+		}
+		if err := record.Validate(); err != nil {
+			return err
+		}
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return fmt.Errorf("create baseline lifecycle dir: %w", err)
 		}
@@ -540,7 +602,8 @@ func (s *Storage) LoadDiffResult(repoID int64, scenario, branch, name, runID str
 	return cd, found, nil
 }
 
-// SaveDiffIntent persists the StartDiff handoff before the RPC returns.
+// SaveDiffIntent persists the StartDiff handoff before the RPC returns, after
+// the generated lifecycle owner accepts its status transition.
 func (s *Storage) SaveDiffIntent(repoID int64, intent DiffIntent) error {
 	dir, err := s.branchDir(repoID, intent.Scenario, intent.Branch)
 	if err != nil {
@@ -551,6 +614,21 @@ func (s *Storage) SaveDiffIntent(repoID int64, intent DiffIntent) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return fmt.Errorf("create diff intent dir: %w", err)
 		}
+		current := ""
+		if data, readErr := os.ReadFile(path); readErr == nil {
+			var stored DiffIntent
+			if err := json.Unmarshal(data, &stored); err != nil {
+				return fmt.Errorf("decode existing diff intent: %w", err)
+			}
+			current = stored.Status
+		} else if !os.IsNotExist(readErr) {
+			return fmt.Errorf("read existing diff intent: %w", readErr)
+		}
+		next, err := transitionDiffIntentStatus(current, intent.Status)
+		if err != nil {
+			return fmt.Errorf("transition diff intent: %w", err)
+		}
+		intent.Status = next
 		return s.writeRecord(path, intent)
 	})
 }
@@ -742,12 +820,38 @@ func (s *Storage) SaveCollection(repoID int64, collection CollectionManifest, mo
 			return fmt.Errorf("create collection dir: %w", err)
 		}
 		path := s.collectionPath(dir, collection.Name)
+		previousMembers := map[string]CollectionMemberStatus{}
 		if mode == CreateOnly {
 			if _, err := os.Stat(path); err == nil {
 				return ErrAlreadyExists
 			} else if !os.IsNotExist(err) {
 				return fmt.Errorf("stat collection: %w", err)
 			}
+		} else if data, readErr := os.ReadFile(path); readErr == nil {
+			var previous CollectionManifest
+			if err := json.Unmarshal(data, &previous); err != nil {
+				return fmt.Errorf("decode existing collection: %w", err)
+			}
+			for _, member := range previous.Members {
+				previousMembers[member.Scenario+"\x00"+member.BaselineName] = member.Status
+			}
+		} else if !os.IsNotExist(readErr) {
+			return fmt.Errorf("read existing collection: %w", readErr)
+		}
+		for i := range collection.Members {
+			member := &collection.Members[i]
+			previous, sameIdentity := previousMembers[member.Scenario+"\x00"+member.BaselineName]
+			if !sameIdentity {
+				// New collection members and re-anchored baselines are new immutable
+				// identities. Their initial status is established by collection
+				// admission; subsequent status writes use UpdateCollectionMember.
+				continue
+			}
+			status, err := transitionCollectionMemberStatus(previous, member.Status)
+			if err != nil {
+				return fmt.Errorf("transition collection member %q: %w", member.Scenario, err)
+			}
+			member.Status = status
 		}
 		return s.writeRecord(path, collection)
 	})
@@ -1205,9 +1309,15 @@ func (s *Storage) UpdateCollectionMember(repoID int64, branch, name, scenario st
 				continue
 			}
 			found = true
+			previousStatus := out.Members[i].Status
 			if err := update(&out.Members[i]); err != nil {
 				return err
 			}
+			status, err := transitionCollectionMemberStatus(previousStatus, out.Members[i].Status)
+			if err != nil {
+				return fmt.Errorf("transition collection member %q: %w", scenario, err)
+			}
+			out.Members[i].Status = status
 			break
 		}
 		if !found {

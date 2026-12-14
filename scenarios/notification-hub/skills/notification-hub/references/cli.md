@@ -183,9 +183,10 @@ photographs it with the Hub's kit at 390 px in light and dark.
 | Research needs-you item | A research supervisor (`### ID — question` in `STATE.md`) | `Explainer:` line naming an `.html` page | Written to the commission's `OPERATOR.md` |
 
 Information only: `notification-hub notifications send --title ... --body ...` (title
-says what happened; say "No action needed"). Each source has a push budget (about
-six, then one per minute); asks are stored even when pushes are suppressed, so do
-not resend.
+says what happened; say "No action needed"). It needs no identity or permission
+request, and every accepted send is stored. Each source has a push budget (default
+six, then one token refills per minute); asks and notifications remain stored when
+that bucket is empty, so do not resend.
 
 ## Troubleshooting
 

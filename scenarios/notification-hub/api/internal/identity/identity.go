@@ -94,8 +94,9 @@ func (p Producer) AskSource() string {
 func (p Producer) Anonymous() bool { return p.Key == anonymousSourceKey }
 
 // ProducerFor resolves an authenticated producer for an ask withdrawal.
-// It never grants owner authority: answers, dismissals and owner settings keep
-// using Subject.
+// It never grants owner authority. Decision answers are checked by the
+// configured permission policy in the handler; dismissals and owner settings
+// still require the owner identity.
 func ProducerFor(ctx context.Context, headers http.Header, verifier Verifier, recipient string) (Producer, error) {
 	if owner, ok := ownerFromContext(ctx); ok && owner.refused {
 		return Producer{}, owneridentity.ErrUnauthenticated
@@ -202,6 +203,47 @@ func Subject(ctx context.Context, headers http.Header, verifier Verifier) (strin
 		return "", err
 	}
 	return identity.Subject, nil
+}
+
+// ReadSubject resolves a verified recipient for read routes. A read-scoped
+// scenario-authenticator binding maps to the same canonical recipient as a
+// write binding, while Owner/Subject remain write-authority aware. This keeps
+// read-only credentials useful without letting them satisfy owner write paths.
+func ReadSubject(ctx context.Context, headers http.Header, verifier Verifier) (string, error) {
+	if owner, ok := ownerFromContext(ctx); ok {
+		if owner.refused {
+			return "", owneridentity.ErrUnauthenticated
+		}
+		return strings.TrimSpace(owner.identity.Subject), nil
+	}
+	token := Token(headers)
+	if token == "" || verifier == nil {
+		return Subject(ctx, headers, verifier)
+	}
+	verified, err := verifier.Validate(ctx, token)
+	if err != nil {
+		return "", err
+	}
+	subject := strings.TrimSpace(verified.Subject)
+	if subject == "" {
+		return "", owneridentity.ErrUnauthenticated
+	}
+	bindings, err := OwnerBindings()
+	if err != nil {
+		return "", owneridentity.ErrUnavailable
+	}
+	for _, binding := range bindings {
+		if binding.Source != apiidentity.SourceScenarioAuthenticator || binding.Subject != subject {
+			continue
+		}
+		if scopecatalog.MatchCapability(binding.Scopes, "notification-hub:read") || scopecatalog.MatchCapability(binding.Scopes, "notification-hub:write") {
+			canonical := strings.TrimSpace(binding.CanonicalSubject)
+			if canonical != "" {
+				return canonical, nil
+			}
+		}
+	}
+	return "", owneridentity.ErrUnauthenticated
 }
 
 // Owner is Subject with the verified identity's other claims. The request's

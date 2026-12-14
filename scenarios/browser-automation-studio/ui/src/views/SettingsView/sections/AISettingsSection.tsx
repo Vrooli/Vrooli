@@ -41,12 +41,12 @@ function AIAccessStatusCard() {
 
   if (!status?.entitlements_enabled) {
     return (
-      <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
+      <div className="bg-[color:var(--color-success-green-500)]/10 border border-[color:var(--color-success-green-500)]/30 rounded-lg p-4">
         <div className="flex items-start gap-3">
-          <CheckCircle size={20} className="text-green-400 flex-shrink-0 mt-0.5" />
+          <CheckCircle size={20} className="text-[color:var(--color-success-green-400)] flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm text-green-200 font-medium">AI Features Enabled (Development Mode)</p>
-            <p className="text-xs text-green-300/80 mt-1">
+            <p className="text-sm text-[color:var(--color-success-green-200)] font-medium">AI Features Enabled (Development Mode)</p>
+            <p className="text-xs text-[color:var(--color-success-green-300)]/80 mt-1">
               Entitlements are disabled. All AI features are available without restrictions.
             </p>
           </div>
@@ -57,12 +57,12 @@ function AIAccessStatusCard() {
 
   if (!aiCredits.hasAccess) {
     return (
-      <div className="bg-gray-700/50 border border-gray-600 rounded-lg p-4">
+      <div className="bg-[color:var(--color-neutral-gray-700)]/50 border border-[color:var(--color-neutral-gray-600)] rounded-lg p-4">
         <div className="flex items-start gap-3">
-          <XCircle size={20} className="text-gray-400 flex-shrink-0 mt-0.5" />
+          <XCircle size={20} className="text-[color:var(--color-neutral-gray-400)] flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm text-gray-200 font-medium">AI Features Not Available</p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-sm text-[color:var(--color-neutral-gray-200)] font-medium">AI Features Not Available</p>
+            <p className="text-xs text-[color:var(--color-neutral-gray-400)] mt-1">
               Your current plan ({tierConfig.label}) doesn't include AI features.
               Upgrade to Solo or higher to unlock AI-powered workflow generation.
             </p>
@@ -84,7 +84,7 @@ function AIAccessStatusCard() {
                 {tierConfig.label}
               </span>
             </div>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-[color:var(--color-neutral-gray-400)] mt-1">
               {aiCredits.isUnlimited
                 ? 'You have unlimited AI credits with your plan.'
                 : `You have ${aiCredits.remaining} of ${aiCredits.limit} credits remaining this month.`}
@@ -96,12 +96,12 @@ function AIAccessStatusCard() {
   }
 
   return (
-    <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4">
+    <div className="bg-[color:var(--color-warning-amber-500)]/10 border border-[color:var(--color-warning-amber-500)]/30 rounded-lg p-4">
       <div className="flex items-start gap-3">
-        <AlertTriangle size={20} className="text-amber-400 flex-shrink-0 mt-0.5" />
+        <AlertTriangle size={20} className="text-[color:var(--color-warning-amber-400)] flex-shrink-0 mt-0.5" />
         <div>
-          <p className="text-sm text-amber-200 font-medium">AI Credits Exhausted</p>
-          <p className="text-xs text-amber-300/80 mt-1">
+          <p className="text-sm text-[color:var(--color-warning-amber-200)] font-medium">AI Credits Exhausted</p>
+          <p className="text-xs text-[color:var(--color-warning-amber-300)]/80 mt-1">
             You've used all your AI credits for this month. Credits reset on {aiCredits.resetDate}.
           </p>
         </div>
@@ -119,9 +119,9 @@ function AIUsageMeter() {
   }
 
   const getProgressColor = () => {
-    if (aiCredits.percentUsed >= 90) return 'bg-red-500';
-    if (aiCredits.percentUsed >= 75) return 'bg-amber-500';
-    return 'bg-blue-500';
+    if (aiCredits.percentUsed >= 90) return 'accent-[color:var(--color-danger-red-500)]';
+    if (aiCredits.percentUsed >= 75) return 'accent-[color:var(--color-warning-amber-500)]';
+    return 'accent-[color:var(--color-primary-blue-500)]';
   };
 
   return (
@@ -130,29 +130,31 @@ function AIUsageMeter() {
         {/* Progress bar */}
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
-            <span className="text-gray-400">
+            <span className="text-[color:var(--color-neutral-gray-400)]">
               {aiCredits.used} / {aiCredits.limit} credits used
             </span>
-            <span className="text-gray-400">
+            <span className="text-[color:var(--color-neutral-gray-400)]">
               {aiCredits.remaining} remaining
             </span>
           </div>
-          <div className="h-3 bg-gray-700 rounded-full overflow-hidden">
-            <div
-              className={`h-full ${getProgressColor()} transition-all duration-300`}
-              style={{ width: `${aiCredits.percentUsed}%` }}
+          <div className="h-3 bg-[color:var(--color-neutral-gray-700)] rounded-full overflow-hidden">
+            <progress
+              className={`w-full ${getProgressColor()}`}
+              value={aiCredits.percentUsed}
+              max={100}
+              aria-label="AI credits used"
             />
           </div>
         </div>
 
         {/* Stats row */}
         <div className="grid grid-cols-2 gap-4">
-          <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-500 mb-1">Requests This Month</div>
+          <div className="bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg p-3">
+            <div className="text-xs text-[color:var(--color-neutral-gray-500)] mb-1">Requests This Month</div>
             <div className="text-lg font-semibold text-surface">{aiCredits.requestsCount}</div>
           </div>
-          <div className="bg-gray-800/50 rounded-lg p-3">
-            <div className="text-xs text-gray-500 mb-1">Credits Reset</div>
+          <div className="bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg p-3">
+            <div className="text-xs text-[color:var(--color-neutral-gray-500)] mb-1">Credits Reset</div>
             <div className="text-lg font-semibold text-surface">
               {aiCredits.resetDate ? new Date(aiCredits.resetDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'N/A'}
             </div>
@@ -161,15 +163,15 @@ function AIUsageMeter() {
 
         {/* Warning messages */}
         {aiCredits.percentUsed >= 90 && aiCredits.remaining > 0 && (
-          <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3">
-            <p className="text-xs text-red-300">
+          <div className="bg-[color:var(--color-danger-red-500)]/10 border border-[color:var(--color-danger-red-500)]/30 rounded-lg p-3">
+            <p className="text-xs text-[color:var(--color-danger-red-300)]">
               You're running low on AI credits. Consider upgrading your plan for more credits.
             </p>
           </div>
         )}
         {aiCredits.remaining === 0 && (
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">
-            <p className="text-xs text-amber-300">
+          <div className="bg-[color:var(--color-warning-amber-500)]/10 border border-[color:var(--color-warning-amber-500)]/30 rounded-lg p-3">
+            <p className="text-xs text-[color:var(--color-warning-amber-300)]">
               You've used all your AI credits for this month. Credits will reset on {aiCredits.resetDate}.
             </p>
           </div>
@@ -189,19 +191,19 @@ function OpenRouterKeySection() {
       tooltip="Override the default AI service with your own OpenRouter key."
     >
       <div className="space-y-4">
-        <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
+        <div className="bg-[color:var(--color-primary-blue-500)]/10 border border-[color:var(--color-primary-blue-500)]/30 rounded-lg p-4">
           <div className="flex items-start gap-3">
-            <Zap size={20} className="text-blue-400 flex-shrink-0 mt-0.5" />
+            <Zap size={20} className="text-[color:var(--color-primary-blue-400)] flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm text-blue-200 font-medium">Bring Your Own Key (BYOK)</p>
-              <p className="text-xs text-blue-300/80 mt-1">
+              <p className="text-sm text-[color:var(--color-primary-blue-200)] font-medium">Bring Your Own Key (BYOK)</p>
+              <p className="text-xs text-[color:var(--color-primary-blue-300)]/80 mt-1">
                 Optionally use your own OpenRouter key to access additional models or use your own credits.
                 Configure BYOK keys directly in your{' '}
                 <a
                   href="https://openrouter.ai/settings/keys"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-400 hover:text-blue-300 underline inline-flex items-center gap-1"
+                  className="text-[color:var(--color-primary-blue-400)] hover:text-[color:var(--color-primary-blue-300)] underline inline-flex items-center gap-1"
                 >
                   OpenRouter dashboard <ExternalLink size={12} />
                 </a>
@@ -211,35 +213,35 @@ function OpenRouterKeySection() {
         </div>
 
         <div>
-          <label className="text-sm text-gray-300 block mb-2">OpenRouter API Key</label>
+          <label className="text-sm text-[color:var(--color-neutral-gray-300)] block mb-2">OpenRouter API Key</label>
           <div className="relative">
             <input
               type={showKey ? 'text' : 'password'}
               value={apiKeys.openrouterApiKey}
               onChange={(e) => setApiKey('openrouterApiKey', e.target.value)}
               placeholder="sk-or-v1-..."
-              className="w-full px-4 py-3 pr-12 bg-gray-800 border border-gray-700 rounded-lg text-surface placeholder-gray-500 focus:outline-none focus:border-flow-accent"
+              className="w-full px-4 py-3 pr-12 bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg text-surface placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent"
             />
             <button
               type="button"
               onClick={() => setShowKey(!showKey)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-gray-300 transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] transition-colors"
               aria-label={showKey ? 'Hide API key' : 'Show API key'}
             >
               {showKey ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
-          <p className="text-xs text-gray-500 mt-2">
+          <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-2">
             Leave empty to use your plan's included AI credits.
           </p>
         </div>
 
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4">
+        <div className="bg-[color:var(--color-warning-amber-500)]/10 border border-[color:var(--color-warning-amber-500)]/30 rounded-lg p-4">
           <div className="flex items-start gap-3">
-            <AlertTriangle size={20} className="text-amber-400 flex-shrink-0 mt-0.5" />
+            <AlertTriangle size={20} className="text-[color:var(--color-warning-amber-400)] flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm text-amber-200 font-medium">Security Notice</p>
-              <p className="text-xs text-amber-300/80 mt-1">
+              <p className="text-sm text-[color:var(--color-warning-amber-200)] font-medium">Security Notice</p>
+              <p className="text-xs text-[color:var(--color-warning-amber-300)]/80 mt-1">
                 API keys are stored locally in your browser. Never share your API keys with others.
               </p>
             </div>
@@ -271,7 +273,7 @@ function AITierComparison() {
               className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
                 isCurrent
                   ? `${config.bgColor} ${config.borderColor}`
-                  : 'bg-gray-800/30 border-gray-700 hover:bg-gray-800/50'
+                  : 'bg-[color:var(--color-neutral-gray-800)]/30 border-[color:var(--color-neutral-gray-700)] hover:bg-[color:var(--color-neutral-gray-800)]/50'
               }`}
             >
               <div className="flex items-center gap-3">
@@ -282,18 +284,18 @@ function AITierComparison() {
                 ) : tier === 'pro' ? (
                   <TrendingUp size={18} className={config.color} />
                 ) : (
-                  <div className={`w-4 h-4 rounded-full ${isCurrent ? config.bgColor : 'bg-gray-600'} border ${config.borderColor}`} />
+                  <div className={`w-4 h-4 rounded-full ${isCurrent ? config.bgColor : 'bg-[color:var(--color-neutral-gray-600)]'} border ${config.borderColor}`} />
                 )}
-                <span className={`font-medium ${isCurrent ? config.color : 'text-gray-300'}`}>
+                <span className={`font-medium ${isCurrent ? config.color : 'text-[color:var(--color-neutral-gray-300)]'}`}>
                   {config.label}
                 </span>
                 {isCurrent && (
-                  <span className="px-2 py-0.5 text-xs rounded-full bg-gray-700 text-gray-300">
+                  <span className="px-2 py-0.5 text-xs rounded-full bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-300)]">
                     Current
                   </span>
                 )}
               </div>
-              <span className={`text-sm ${isCurrent ? config.color : 'text-gray-400'}`}>
+              <span className={`text-sm ${isCurrent ? config.color : 'text-[color:var(--color-neutral-gray-400)]'}`}>
                 {credits.label}
               </span>
             </div>
@@ -315,10 +317,10 @@ export function AISettingsSection() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 mb-6">
-        <Sparkles size={24} className="text-purple-400" />
+        <Sparkles size={24} className="text-[color:var(--color-accent-purple-400)]" />
         <div>
           <h2 className="text-lg font-semibold text-surface">AI Settings</h2>
-          <p className="text-sm text-gray-400">Manage AI features and credits</p>
+          <p className="text-sm text-[color:var(--color-neutral-gray-400)]">Manage AI features and credits</p>
         </div>
       </div>
 

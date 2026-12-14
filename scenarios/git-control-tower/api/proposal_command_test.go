@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -213,5 +214,229 @@ func TestProposalPublishAcknowledgmentRecoveryClassifiesRefState(t *testing.T) {
 				t.Fatalf("recovery error = %v, want %q", err, test.wantError)
 			}
 		})
+	}
+}
+
+func TestProposalPublishCandidateUsesPreparedRefTransactionThroughRunner(t *testing.T) {
+	const (
+		head   = "1111111111111111111111111111111111111111"
+		oid    = "2222222222222222222222222222222222222222"
+		blobID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	)
+	root := t.TempDir()
+	candidate := filepath.Join(t.TempDir(), "candidate")
+	if err := os.MkdirAll(candidate, 0700); err != nil {
+		t.Fatal(err)
+	}
+	worktreeBytes := []byte("reviewed\n")
+	if err := os.WriteFile(filepath.Join(root, "file.txt"), worktreeBytes, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var actualHead = head
+	var transaction []string
+	ackMode := "ack"
+	runner := recordingProposalCommandRunner{
+		output: func(_ context.Context, command proposalCommand) ([]byte, error) {
+			joined := strings.Join(command.Args, " ")
+			switch {
+			case strings.Contains(joined, "--git-path index"):
+				return []byte("index\n"), nil
+			case strings.Contains(joined, "symbolic-ref --short -q HEAD"):
+				return []byte("main\n"), nil
+			case strings.Contains(joined, "HEAD^{commit}") || strings.HasSuffix(joined, "refs/heads/main"):
+				return []byte(actualHead + "\n"), nil
+			case strings.Contains(joined, "--name-only"):
+				return []byte("file.txt\x00"), nil
+			case strings.Contains(joined, "ls-files -s -z"):
+				return []byte("100644 " + blobID + " 0\tfile.txt\x00"), nil
+			case strings.Contains(joined, "config --bool --get core.filemode"):
+				return []byte("true\n"), nil
+			case strings.Contains(joined, "hash-object --stdin-paths"):
+				return []byte(blobID + "\n"), nil
+			default:
+				t.Fatalf("unexpected publication read: %v", command.Args)
+				return nil, nil
+			}
+		},
+		combined: func(_ context.Context, command proposalCommand) ([]byte, error) {
+			if !strings.Contains(strings.Join(command.Args, " "), " fetch ") {
+				t.Fatalf("unexpected publication write: %v", command.Args)
+			}
+			return nil, nil
+		},
+		exchange: func(_ context.Context, command proposalCommand, exchange func(io.Reader, io.Writer) error) error {
+			if !strings.Contains(strings.Join(command.Args, " "), "update-ref") {
+				t.Fatalf("unexpected interactive command: %v", command.Args)
+			}
+			responseReader, responseWriter := io.Pipe()
+			inputReader, inputWriter := io.Pipe()
+			finished := make(chan error, 1)
+			go func() {
+				scanner := bufio.NewScanner(inputReader)
+				for scanner.Scan() {
+					line := scanner.Text()
+					transaction = append(transaction, line)
+					switch {
+					case line == "start":
+						_, _ = fmt.Fprintln(responseWriter, "start: ok")
+					case strings.HasPrefix(line, "update refs/heads/main "):
+					case line == "prepare":
+						_, _ = fmt.Fprintln(responseWriter, "prepare: ok")
+					case line == "commit":
+						if ackMode != "lost_before" {
+							actualHead = oid
+						}
+						if ackMode == "ack" {
+							_, _ = fmt.Fprintln(responseWriter, "commit: ok")
+						} else {
+							_ = responseWriter.Close()
+						}
+					}
+				}
+				_ = responseWriter.Close()
+				finished <- scanner.Err()
+			}()
+			callbackErr := exchange(responseReader, inputWriter)
+			_ = inputWriter.Close()
+			_ = responseReader.Close()
+			if scanErr := <-finished; scanErr != nil {
+				return scanErr
+			}
+			return callbackErr
+		},
+	}
+	git := &proposalGit{gitPath: "git", repoDir: root, commands: runner}
+	proposal := proposals.Proposal{
+		Branch: "main", Message: proposals.Message{Subject: "Reviewed change"},
+		Files: []proposals.File{{
+			Path: "file.txt", BlobID: blobID, SHA256: sha256Hex(worktreeBytes), Mode: "100644",
+		}},
+	}
+	got, err := git.publishCandidate(context.Background(), candidate, oid, head, "main", proposal)
+	if err != nil || got != oid || actualHead != oid {
+		t.Fatalf("publish = %q actual head=%q err=%v", got, actualHead, err)
+	}
+	ackMode = "lost_after"
+	actualHead = head
+	got, err = git.publishCandidate(context.Background(), candidate, oid, head, "main", proposal)
+	if err != nil || got != oid || actualHead != oid {
+		t.Fatalf("lost ack after publication = %q actual head=%q err=%v", got, actualHead, err)
+	}
+	ackMode = "lost_before"
+	actualHead = head
+	got, err = git.publishCandidate(context.Background(), candidate, oid, head, "main", proposal)
+	if got != "" || err == nil || !strings.Contains(err.Error(), "acknowledgment was lost") || actualHead != head {
+		t.Fatalf("lost ack before publication = %q actual head=%q err=%v", got, actualHead, err)
+	}
+	want := []string{
+		"start",
+		"update refs/heads/main " + oid + " " + head,
+		"prepare",
+		"commit",
+	}
+	if len(transaction) != 3*len(want) {
+		t.Fatalf("ref transaction count = %v", transaction)
+	}
+	for run := 0; run < 3; run++ {
+		gotRun := transaction[run*len(want) : (run+1)*len(want)]
+		if strings.Join(gotRun, "\n") != strings.Join(want, "\n") {
+			t.Fatalf("ref transaction %d = %v want %v", run, gotRun, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "index.lock")); !os.IsNotExist(err) {
+		t.Fatalf("manual index lock was not cleaned up: %v", err)
+	}
+}
+
+func TestProposalPrepareCommitUsesInjectedRunnerForCandidateAndHooks(t *testing.T) {
+	const (
+		head   = "1111111111111111111111111111111111111111"
+		oid    = "2222222222222222222222222222222222222222"
+		blobID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	)
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".git", "hooks"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	hookBody := []byte("#!/bin/sh\necho portable\n")
+	if err := os.WriteFile(filepath.Join(root, ".git", "hooks", "pre-commit"), hookBody, 0700); err != nil {
+		t.Fatal(err)
+	}
+	worktreeBytes := []byte("reviewed\n")
+	if err := os.WriteFile(filepath.Join(root, "file.txt"), worktreeBytes, 0600); err != nil {
+		t.Fatal(err)
+	}
+	candidateDir := ""
+	hookWasCopied := false
+	commitWasRequested := false
+	runner := recordingProposalCommandRunner{
+		output: func(_ context.Context, command proposalCommand) ([]byte, error) {
+			joined := strings.Join(command.Args, " ")
+			switch {
+			case strings.HasPrefix(joined, "clone "):
+				candidateDir = command.Args[len(command.Args)-1]
+				if err := os.MkdirAll(filepath.Join(candidateDir, ".git", "hooks"), 0700); err != nil {
+					t.Fatal(err)
+				}
+			case strings.Contains(joined, "hash-object -w --no-filters --stdin"):
+				if !bytes.Equal(command.Stdin, worktreeBytes) {
+					t.Fatalf("candidate blob input = %q", command.Stdin)
+				}
+				if !command.ReplaceEnv || len(command.Env) == 0 {
+					t.Fatal("candidate command did not use its isolated replacement environment")
+				}
+				return []byte(blobID + "\n"), nil
+			case strings.Contains(joined, "checkout-index --all --force"):
+				if err := os.WriteFile(filepath.Join(candidateDir, "file.txt"), worktreeBytes, 0600); err != nil {
+					t.Fatal(err)
+				}
+			case strings.Contains(joined, "config --get core.hooksPath"):
+				return nil, nil
+			case strings.Contains(joined, "var GIT_AUTHOR_IDENT"):
+				return []byte("Test Author <test@example.invalid> 0 +0000\n"), nil
+			case strings.Contains(joined, "commit --cleanup=verbatim"):
+				commitWasRequested = true
+				copied, err := os.ReadFile(filepath.Join(candidateDir, ".git", "hooks", "pre-commit"))
+				hookWasCopied = err == nil && bytes.Equal(copied, hookBody)
+			case strings.Contains(joined, "diff-tree -r"):
+				return []byte(":100644 100644 " + strings.Repeat("b", 40) + " " + blobID + " M\x00file.txt\x00"), nil
+			case strings.Contains(joined, "cat-file commit"):
+				return []byte("tree " + strings.Repeat("c", 40) + "\n\n" + "feat: reviewed\n"), nil
+			case strings.Contains(joined, "--name-only"):
+				return nil, nil
+			case strings.Contains(joined, "HEAD^{commit}"):
+				if candidateDir != "" && strings.Contains(joined, candidateDir) {
+					return []byte(oid + "\n"), nil
+				}
+				return []byte(head + "\n"), nil
+			case strings.Contains(joined, "symbolic-ref --short -q HEAD"):
+				return []byte("main\n"), nil
+			}
+			return nil, nil
+		},
+	}
+	git := &proposalGit{gitPath: "git", repoDir: root, commands: runner}
+	proposal := proposals.Proposal{
+		Branch: "main", Message: proposals.Message{Subject: "feat: reviewed", Rendered: "feat: reviewed"},
+		Files: []proposals.File{{Path: "file.txt", BlobID: blobID, SHA256: sha256Hex(worktreeBytes), Mode: "100644"}},
+	}
+	outcome, err := git.PrepareCommit(context.Background(), proposal, func(context.Context, string) ([]byte, error) {
+		return worktreeBytes, nil
+	}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.OID != oid || outcome.Facts == nil || outcome.Facts.Message != proposal.Message.Rendered {
+		t.Fatalf("candidate outcome = %+v", outcome)
+	}
+	if !commitWasRequested || !hookWasCopied {
+		t.Fatalf("candidate did not prepare commit with portable hook: commit=%t hook=%t", commitWasRequested, hookWasCopied)
+	}
+	if outcome.Cleanup != nil {
+		outcome.Cleanup()
+	}
+	after, err := os.ReadFile(filepath.Join(root, "file.txt"))
+	if err != nil || !bytes.Equal(after, worktreeBytes) {
+		t.Fatalf("original worktree changed: %q err=%v", after, err)
 	}
 }

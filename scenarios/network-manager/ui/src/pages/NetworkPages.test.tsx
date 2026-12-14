@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { selectors } from "../consts/selectors";
@@ -427,7 +427,7 @@ describe("Network Manager control pages", () => {
 
   it("renders devices and updates groups", async () => {
     // [REQ:NM-P0-009] Device workflows expose inventory confidence and group updates.
-    api.fetchDevices.mockResolvedValueOnce([
+    const devices = [
       {
         id: "device-1",
         hostname: "laptop",
@@ -437,7 +437,8 @@ describe("Network Manager control pages", () => {
         identityConfidence: "high",
         notes: ["resolver evidence"],
       },
-    ]);
+    ];
+    api.fetchDevices.mockResolvedValue(devices);
     api.refreshInventory.mockResolvedValueOnce({ devices: [], findings: ["Discovery unavailable"] });
     api.updateDeviceGroup.mockResolvedValueOnce({ id: "device-1", group: "trusted" });
 
@@ -450,12 +451,13 @@ describe("Network Manager control pages", () => {
     if (!(groupInput instanceof HTMLInputElement)) {
       throw new Error("device group input missing");
     }
-    await userEvent.clear(groupInput);
-    await userEvent.type(groupInput, "trusted");
-    groupInput.blur();
+    fireEvent.change(groupInput, { target: { value: "trusted" } });
+    fireEvent.blur(groupInput);
     await waitFor(() => expect(api.updateDeviceGroup).toHaveBeenCalledWith("device-1", "trusted"));
+    await waitFor(() => expect(api.fetchDevices).toHaveBeenCalledTimes(2));
     await userEvent.click(screen.getByRole("button", { name: "pages.devices.refresh" }));
     await waitFor(() => expect(api.refreshInventory).toHaveBeenCalled());
+    api.fetchDevices.mockReset();
   });
 
   it("renders an empty devices table state", async () => {

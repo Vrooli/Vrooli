@@ -38,7 +38,7 @@ export interface FormTextInputProps {
  * ```
  */
 const ERROR_INPUT_CLASSES =
-  'w-full rounded-md border border-red-300 dark:border-red-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-red-500 focus:border-transparent focus:outline-none';
+  'w-full rounded-md border border-[color:var(--color-danger-red-300)] dark:border-[color:var(--color-danger-red-600)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] px-3 py-2 text-sm text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] focus:ring-2 focus:ring-[color:var(--color-danger-red-500)] focus:border-transparent focus:outline-none';
 
 export const FormTextInput: FC<FormTextInputProps> = ({
   value,
@@ -75,7 +75,7 @@ export const FormTextInput: FC<FormTextInputProps> = ({
         aria-describedby={error ? `${id}-error` : undefined}
       />
       {error && (
-        <p id={`${id}-error`} className="text-xs text-red-600 dark:text-red-400 mt-1">
+        <p id={`${id}-error`} className="text-xs text-[color:var(--color-danger-red-600)] dark:text-[color:var(--color-danger-red-400)] mt-1">
           {error}
         </p>
       )}

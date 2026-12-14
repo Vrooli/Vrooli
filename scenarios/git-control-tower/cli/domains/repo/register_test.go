@@ -29,6 +29,17 @@ type statusClientStub struct {
 	responses []*repov1.GetRepoStatusResponse
 }
 
+type repoStatusCacheMetricsClientStub struct {
+	repoconnect.RepoServiceClient
+	request  *repov1.GetRepoStatusCacheMetricsRequest
+	response *repov1.GetRepoStatusCacheMetricsResponse
+}
+
+func (s *repoStatusCacheMetricsClientStub) GetRepoStatusCacheMetrics(_ context.Context, req *connect.Request[repov1.GetRepoStatusCacheMetricsRequest]) (*connect.Response[repov1.GetRepoStatusCacheMetricsResponse], error) {
+	s.request = req.Msg
+	return connect.NewResponse(s.response), nil
+}
+
 func (s *statusClientStub) GetRepoStatus(_ context.Context, req *connect.Request[repov1.GetRepoStatusRequest]) (*connect.Response[repov1.GetRepoStatusResponse], error) {
 	s.requests = append(s.requests, req.Msg)
 	if len(s.responses) == 0 {
@@ -58,6 +69,41 @@ func TestRunStatusFollowsCompleteSnapshotPages(t *testing.T) {
 	if !strings.Contains(output, "Staged: 2") {
 		t.Fatalf("summary disappeared from CLI status output: %s", output)
 	}
+}
+
+func TestRunStatusCacheMetricsUsesTypedOwnerAndShowsSampleCoverage(t *testing.T) {
+	client := &repoStatusCacheMetricsClientStub{response: &repov1.GetRepoStatusCacheMetricsResponse{
+		StartedAt: "2026-12-08T12:00:00Z", Requests: 25, FreshHits: 19, Misses: 6,
+		SharedLoadRequests: 3, Loads: 3, LoadErrors: 1,
+		FreshHitAge:           &repov1.MillisecondDistribution{SampleCount: 19, UnknownCount: 1, P50Millis: int64PtrRepoTest(4)},
+		LoadDuration:          &repov1.MillisecondDistribution{SampleCount: 3, P50Millis: int64PtrRepoTest(7)},
+		StatusCommandDuration: &repov1.MillisecondDistribution{SampleCount: 3, P50Millis: int64PtrRepoTest(2)},
+		PostStatusDuration:    &repov1.MillisecondDistribution{SampleCount: 3, P50Millis: int64PtrRepoTest(5)},
+		PagedSnapshotCache:    &repov1.RepoStatusPageCacheMetrics{SnapshotsCreated: 2, SnapshotsReused: 1, ContinuationRequests: 3, ContinuationHits: 2, SnapshotAge: &repov1.MillisecondDistribution{SampleCount: 2}},
+	}}
+	oldFactory := repoClientFactory
+	repoClientFactory = func(*cliapp.ScenarioApp) repoconnect.RepoServiceClient { return client }
+	t.Cleanup(func() { repoClientFactory = oldFactory })
+	output := captureStdout(t, func() {
+		if err := runStatusCacheMetrics(nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if client.request == nil || !strings.Contains(output, "fresh hits: 19") || !strings.Contains(output, "unknown: 1") || !strings.Contains(output, "p50: 4 ms") || !strings.Contains(output, "Git status command duration") || !strings.Contains(output, "Post-status parse/enrichment duration") || !strings.Contains(output, "Paged snapshot cache") || !strings.Contains(output, "reused: 1") {
+		t.Fatalf("cache metrics output/request = %q / %+v", output, client.request)
+	}
+}
+
+func int64PtrRepoTest(value int64) *int64 { return &value }
+
+func TestRepoCommandsExposeStatusCacheMetrics(t *testing.T) {
+	group := Register(nil)
+	for _, command := range group.Subcommands {
+		if command.Name == "cache-metrics" {
+			return
+		}
+	}
+	t.Fatal("repo cache-metrics command is not registered")
 }
 
 func (s *diffClientStub) GetRepoDiff(_ context.Context, req *connect.Request[repov1.GetRepoDiffRequest]) (*connect.Response[repov1.GetRepoDiffResponse], error) {

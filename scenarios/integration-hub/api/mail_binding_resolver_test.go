@@ -42,7 +42,7 @@ func TestMailBindingResolutionRequiresLiveBindingAndServiceIdentity(t *testing.T
 	}
 	service := identity.Principal{Kind: identity.ActorService, Subject: mailBindingResolverSubject, Source: identity.SourceScenarioAuthenticator, Verified: true, Scopes: []string{mailBindingResolverScope}}
 	invoke := func(p identity.Principal, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/internal/mail-binding/resolve", strings.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/internal/mail-binding/resolve", strings.NewReader(body))
 		req = req.WithContext(identity.WithPrincipal(req.Context(), p))
 		w := httptest.NewRecorder()
 		mailBindingResolutionHandler(hub).ServeHTTP(w, req)

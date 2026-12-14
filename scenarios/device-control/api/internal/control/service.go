@@ -60,6 +60,7 @@ type Service struct {
 	workspacePrepareOwners  map[string]string
 	deviceHistoryJobs       deviceHistoryJobs
 	transportStrategies     map[string]strategy.Strategy
+	leaseEffectAdapters     map[string]leasedEffectAdapter
 	transportStates         map[string]transportState
 	transportProfiles       map[string]transportState
 	anchors                 *internalflows.AnchorStore
@@ -90,6 +91,13 @@ type Service struct {
 	sessionQueryTimeout time.Duration
 	pendingPairings     map[string]pendingPairing
 	bridgeInventoryErr  string
+}
+
+type leasedEffectAdapter struct {
+	deviceID string
+	key      string
+	adapter  strategy.Strategy
+	timer    *time.Timer
 }
 
 // SetHostNodeID supplies the local host identity resolved by the application
@@ -178,7 +186,7 @@ func newService(registry *strategyregistry.Registry, anchors *internalflows.Anch
 		dir = filepath.Join(configDir, "vrooli", "device-control", "evidence")
 	}
 	authStore, _ := authdomain.NewStore(nil, nil)
-	return &Service{registry: registry, sessions: map[string]Session{}, audits: []Audit{}, agents: map[string]AgentRun{}, devices: devicedomain.NewStore(), artifacts: map[string]string{}, artifactKinds: map[string]string{}, webViewAttachments: map[string]ownedWebViewAttachment{}, webViewAttachLocks: map[string]*sync.Mutex{}, evidenceDir: dir, activeCancels: map[string]context.CancelFunc{}, observerCancels: map[string]*observerJob{}, actuationCauses: map[string]actuationCause{}, auditAliases: map[string]map[string]struct{}{}, transportStrategies: map[string]strategy.Strategy{}, transportStates: map[string]transportState{}, transportProfiles: map[string]transportState{}, anchors: anchors, runs: map[string]RunResult{}, flowRuns: map[string]Flow{}, runDevices: map[string]string{}, externalRecordings: map[string]externalRecording{}, auth: authStore, stateEvents: strategy.NewEventBus(), observedStates: map[string]any{}, inventoryTimeout: defaultInventoryTimeout, reconnects: &reconnectGate{}, sessionQueryTimeout: 750 * time.Millisecond, pendingPairings: map[string]pendingPairing{}}
+	return &Service{registry: registry, sessions: map[string]Session{}, audits: []Audit{}, agents: map[string]AgentRun{}, devices: devicedomain.NewStore(), artifacts: map[string]string{}, artifactKinds: map[string]string{}, webViewAttachments: map[string]ownedWebViewAttachment{}, webViewAttachLocks: map[string]*sync.Mutex{}, evidenceDir: dir, activeCancels: map[string]context.CancelFunc{}, observerCancels: map[string]*observerJob{}, actuationCauses: map[string]actuationCause{}, auditAliases: map[string]map[string]struct{}{}, transportStrategies: map[string]strategy.Strategy{}, leaseEffectAdapters: map[string]leasedEffectAdapter{}, transportStates: map[string]transportState{}, transportProfiles: map[string]transportState{}, anchors: anchors, runs: map[string]RunResult{}, flowRuns: map[string]Flow{}, runDevices: map[string]string{}, externalRecordings: map[string]externalRecording{}, auth: authStore, stateEvents: strategy.NewEventBus(), observedStates: map[string]any{}, inventoryTimeout: defaultInventoryTimeout, reconnects: &reconnectGate{}, sessionQueryTimeout: 750 * time.Millisecond, pendingPairings: map[string]pendingPairing{}}
 }
 
 func NewWithAttached(registry *strategyregistry.Registry, reader AttachedReader) *Service {

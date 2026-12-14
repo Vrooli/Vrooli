@@ -257,6 +257,17 @@ func (f *FakeGitRunner) Diff(ctx context.Context, repoDir string, path string, s
 	return []byte(strings.Join(diffs, "\n")), nil
 }
 
+func (f *FakeGitRunner) ReadStagedSelection(_ context.Context, repoDir string, paths []string) ([]byte, error) {
+	f.recordCall("ReadStagedSelection", append([]string{repoDir}, paths...)...)
+	var records strings.Builder
+	for _, path := range paths {
+		if content, ok := f.Staged[path]; ok {
+			fmt.Fprintf(&records, "%x\t%s\x00", []byte(content), path)
+		}
+	}
+	return []byte(records.String()), nil
+}
+
 func (f *FakeGitRunner) generateDiff(path, content string) string {
 	if content == "" {
 		content = "+added line"

@@ -672,6 +672,7 @@ type fakeModel struct {
 	byKey      map[string]string
 	execs      map[string]*fakeExec
 	respond    func(Task) string
+	getErr     error
 	starts     int
 	cancels    int
 	maxRunning int
@@ -742,6 +743,9 @@ func (f *fakeModel) release() {
 func (f *fakeModel) Get(_ context.Context, id string, _ Task) (Execution, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.getErr != nil {
+		return Execution{}, f.getErr
+	}
 	e, ok := f.execs[id]
 	if !ok {
 		return Execution{}, fmt.Errorf("unknown execution")

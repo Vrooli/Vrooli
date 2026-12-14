@@ -1,4 +1,4 @@
-import { X, Settings } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BrowserProfile } from '@/domains/recording/types/types';
 import { SessionSidebar } from './SessionSidebar';
@@ -16,6 +16,9 @@ import { TabsTable } from '../storage/TabsTable';
 import { ClearAllConfirmationModal, type ClearAllTarget } from './ClearAllConfirmationModal';
 import { StorageSectionWrapper } from './StorageSectionWrapper';
 import { SessionFooterStats } from './SessionFooterStats';
+import { useConfirmDialog } from '@hooks/useConfirmDialog';
+import { ConfirmDialog } from '@shared/ui/ConfirmDialog';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 
 /**
  * Maps storage sections to their corresponding resource key.
@@ -112,6 +115,7 @@ export function SessionManager({
 
   // History settings modal state
   const [showHistorySettings, setShowHistorySettings] = useState(false);
+  const { dialogState, requestConfirmation, close } = useConfirmDialog();
 
   // Get the deleting state for the current clear all target
   const clearAllDeleting = useMemo(() => {
@@ -136,9 +140,9 @@ export function SessionManager({
     setConfirmClearAll(null);
   };
 
-  const handleClose = () => {
+  const handleClose = async () => {
     if (persistence.isDirty) {
-      if (!window.confirm('You have unsaved changes. Discard them?')) {
+      if (!await requestConfirmation({ title: 'Discard unsaved changes?', message: 'Your changes will be lost.', confirmLabel: 'Discard', danger: true })) {
         return;
       }
     }
@@ -167,7 +171,7 @@ export function SessionManager({
   const historySettingsButton = (
     <button
       onClick={() => setShowHistorySettings(true)}
-      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] rounded-md hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-700)]"
     >
       <Settings size={14} />
       Settings
@@ -175,24 +179,17 @@ export function SessionManager({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={handleClose}>
-      <div
-        className="bg-white dark:bg-gray-900 rounded-lg shadow-xl w-full max-w-4xl h-[85vh] overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Session Settings</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">{profileName}</p>
-          </div>
-          <button
-            onClick={handleClose}
-            className="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
-          >
-            <X size={20} />
-          </button>
-        </div>
+    <ResponsiveDialog
+      open
+      onClose={() => void handleClose()}
+      title="Session Settings"
+      subheader={<p className="px-4 py-2 text-sm text-subtle">{profileName}</p>}
+      closeLabel="Close session settings"
+      size="lg"
+      panelClassName="h-[85vh]"
+    >
+      <ConfirmDialog state={dialogState} onClose={close} />
+      <div className="flex h-full flex-col overflow-hidden">
 
         {/* Body - Sidebar + Content */}
         <div className="flex-1 flex overflow-hidden">
@@ -211,7 +208,7 @@ export function SessionManager({
           <div className="flex-1 overflow-y-auto p-6">
             {/* Error display */}
             {persistence.error && (
-              <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/40 dark:text-red-200">
+              <div className="mb-4 rounded-md border border-[color:var(--color-danger-red-200)] bg-[color:var(--color-danger-red-50)] px-3 py-2 text-sm text-[color:var(--color-danger-red-700)] dark:border-[color:var(--color-danger-red-800)] dark:bg-[color:var(--color-danger-red-900)]/40 dark:text-[color:var(--color-danger-red-200)]">
                 {persistence.error}
               </div>
             )}
@@ -356,7 +353,7 @@ export function SessionManager({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between bg-gray-50 dark:bg-gray-800/50">
+        <div className="px-6 py-4 border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] flex items-center justify-between bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/50">
           {/* Storage stats when in storage view */}
           {!isSettingsView ? (
             <SessionFooterStats
@@ -375,7 +372,7 @@ export function SessionManager({
           <div className="flex items-center gap-3">
             <button
               onClick={handleClose}
-              className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
+              className="px-4 py-2 text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] rounded-lg hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-[color:var(--color-neutral-gray-700)]"
             >
               {isSettingsView ? 'Cancel' : 'Close'}
             </button>
@@ -383,7 +380,7 @@ export function SessionManager({
               <button
                 onClick={handleSaveAndClose}
                 disabled={persistence.saving || !persistence.isDirty}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 text-sm font-medium text-[color:var(--color-contrast-light)] bg-app-primary rounded-lg hover:bg-[color:var(--color-primary-blue-700)] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {persistence.saving ? 'Saving...' : 'Save Changes'}
               </button>
@@ -411,6 +408,6 @@ export function SessionManager({
           />
         )}
       </div>
-    </div>
+    </ResponsiveDialog>
   );
 }

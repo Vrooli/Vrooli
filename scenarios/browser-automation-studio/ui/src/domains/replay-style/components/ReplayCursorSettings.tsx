@@ -82,7 +82,7 @@ const buildSettingsCardClass = (isActive: boolean) =>
     'flex flex-col items-center p-3 rounded-lg border transition-all text-center',
     isActive
       ? 'border-flow-accent bg-flow-accent/10 ring-1 ring-flow-accent/50'
-      : 'border-gray-700 hover:border-gray-600 bg-gray-800/30',
+      : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-800)]/30',
   );
 
 export function ReplayCursorSettings({
@@ -177,8 +177,8 @@ export function ReplayCursorSettings({
               className={clsx(
                 'flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-flow-accent/70 focus:ring-offset-2 focus:ring-offset-slate-900',
                 isCursorMenuOpen
-                  ? 'border-flow-accent/70 bg-slate-900/80 text-white'
-                  : 'border-white/10 bg-slate-900/60 text-slate-200 hover:border-flow-accent/40 hover:text-white',
+                  ? 'border-flow-accent/70 bg-[color:var(--color-neutral-slate-900)]/80 text-[color:var(--color-contrast-light)]'
+                  : 'border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 text-[color:var(--color-neutral-slate-200)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]',
               )}
               onClick={() => {
                 setIsCursorMenuOpen(!isCursorMenuOpen);
@@ -189,14 +189,14 @@ export function ReplayCursorSettings({
               aria-expanded={isCursorMenuOpen}
             >
               <span className="flex items-center gap-3">
-                <span className="relative flex h-10 w-12 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-slate-900/60">
+                <span className="relative flex h-10 w-12 items-center justify-center overflow-hidden rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60">
                   {selectedCursorOption.preview}
                 </span>
-                <span className="flex flex-col text-xs leading-tight text-slate-300">
-                  <span className="text-sm font-medium text-white">
+                <span className="flex flex-col text-xs leading-tight text-[color:var(--color-neutral-slate-300)]">
+                  <span className="text-sm font-medium text-[color:var(--color-contrast-light)]">
                     {selectedCursorOption.label}
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-[color:var(--color-neutral-slate-400)]">
                     {selectedCursorOption.subtitle}
                   </span>
                 </span>
@@ -204,15 +204,15 @@ export function ReplayCursorSettings({
               <ChevronDown
                 size={14}
                 className={clsx(
-                  'ml-3 flex-shrink-0 text-slate-400 transition-transform duration-150',
-                  isCursorMenuOpen ? 'rotate-180 text-white' : '',
+                  'ml-3 flex-shrink-0 text-[color:var(--color-neutral-slate-400)] transition-transform duration-150',
+                  isCursorMenuOpen ? 'rotate-180 text-[color:var(--color-contrast-light)]' : '',
                 )}
               />
             </button>
             {isCursorMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 z-30 mt-2 w-full min-w-[240px] rounded-xl border border-white/10 bg-slate-950/95 p-2 shadow-[0_20px_50px_rgba(15,23,42,0.55)] backdrop-blur"
+                className="absolute right-0 z-30 mt-2 w-full min-w-[240px] rounded-xl border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-950)]/95 p-2 shadow-[0_20px_50px_rgba(15,23,42,0.55)] backdrop-blur"
               >
                 {CURSOR_GROUP_ORDER.map((group) => {
                   const options = cursorOptionsByGroup[group.id];
@@ -221,7 +221,7 @@ export function ReplayCursorSettings({
                   }
                   return (
                     <div key={group.id} className="mb-2 last:mb-0">
-                      <div className="px-2 pb-1 text-[10px] uppercase tracking-[0.24em] text-slate-500">
+                      <div className="px-2 pb-1 text-[10px] uppercase tracking-[0.24em] text-app-muted-foreground">
                         {group.label}
                       </div>
                       <div className="space-y-1">
@@ -234,17 +234,17 @@ export function ReplayCursorSettings({
                               className={clsx(
                                 'flex w-full items-center gap-3 rounded-lg border px-2 py-2 text-left text-xs transition-all',
                                 isActive
-                                  ? 'border-flow-accent/70 bg-flow-accent/10 text-white'
-                                  : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/5',
+                                  ? 'border-flow-accent/70 bg-flow-accent/10 text-[color:var(--color-contrast-light)]'
+                                  : 'border-transparent text-[color:var(--color-neutral-slate-300)] hover:border-[color:var(--color-contrast-light)]/10 hover:bg-app-surface/5',
                               )}
                               onClick={() => handleCursorThemeSelect(option.id)}
                             >
-                              <span className="flex h-8 w-10 items-center justify-center rounded-lg border border-white/10 bg-slate-900/60">
+                              <span className="flex h-8 w-10 items-center justify-center rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60">
                                 {option.preview}
                               </span>
                               <span className="flex flex-col">
-                                <span className="text-sm font-medium text-white">{option.label}</span>
-                                <span className="text-[11px] text-slate-400">{option.subtitle}</span>
+                                <span className="text-sm font-medium text-[color:var(--color-contrast-light)]">{option.label}</span>
+                                <span className="text-[11px] text-[color:var(--color-neutral-slate-400)]">{option.subtitle}</span>
                               </span>
                             </button>
                           );
@@ -263,8 +263,8 @@ export function ReplayCursorSettings({
               className={clsx(
                 'flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-flow-accent/70 focus:ring-offset-2 focus:ring-offset-slate-900',
                 isCursorPositionMenuOpen
-                  ? 'border-flow-accent/70 bg-slate-900/80 text-white'
-                  : 'border-white/10 bg-slate-900/60 text-slate-200 hover:border-flow-accent/40 hover:text-white',
+                  ? 'border-flow-accent/70 bg-[color:var(--color-neutral-slate-900)]/80 text-[color:var(--color-contrast-light)]'
+                  : 'border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 text-[color:var(--color-neutral-slate-200)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]',
               )}
               onClick={() => {
                 setIsCursorPositionMenuOpen(!isCursorPositionMenuOpen);
@@ -275,22 +275,22 @@ export function ReplayCursorSettings({
               aria-expanded={isCursorPositionMenuOpen}
             >
               <span className="flex flex-col gap-1">
-                <span className="text-[11px] uppercase tracking-[0.24em] text-slate-400">Start position</span>
-                <span className="text-sm font-medium text-white">{selectedCursorPositionOption.label}</span>
-                <span className="text-[11px] text-slate-400">{selectedCursorPositionOption.subtitle}</span>
+                <span className="text-[11px] uppercase tracking-[0.24em] text-[color:var(--color-neutral-slate-400)]">Start position</span>
+                <span className="text-sm font-medium text-[color:var(--color-contrast-light)]">{selectedCursorPositionOption.label}</span>
+                <span className="text-[11px] text-[color:var(--color-neutral-slate-400)]">{selectedCursorPositionOption.subtitle}</span>
               </span>
               <ChevronDown
                 size={14}
                 className={clsx(
-                  'ml-3 flex-shrink-0 text-slate-400 transition-transform duration-150',
-                  isCursorPositionMenuOpen ? 'rotate-180 text-white' : '',
+                  'ml-3 flex-shrink-0 text-[color:var(--color-neutral-slate-400)] transition-transform duration-150',
+                  isCursorPositionMenuOpen ? 'rotate-180 text-[color:var(--color-contrast-light)]' : '',
                 )}
               />
             </button>
             {isCursorPositionMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 z-30 mt-2 w-full rounded-xl border border-white/10 bg-slate-950/95 p-2 shadow-[0_20px_50px_rgba(15,23,42,0.55)] backdrop-blur"
+                className="absolute right-0 z-30 mt-2 w-full rounded-xl border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-950)]/95 p-2 shadow-[0_20px_50px_rgba(15,23,42,0.55)] backdrop-blur"
               >
                 {REPLAY_CURSOR_POSITIONS.map((option) => {
                   const isActive = cursorInitialPosition === option.id;
@@ -301,13 +301,13 @@ export function ReplayCursorSettings({
                       className={clsx(
                         'flex w-full flex-col gap-1 rounded-lg border px-2 py-2 text-left text-xs transition-all',
                         isActive
-                          ? 'border-flow-accent/70 bg-flow-accent/10 text-white'
-                          : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/5',
+                          ? 'border-flow-accent/70 bg-flow-accent/10 text-[color:var(--color-contrast-light)]'
+                          : 'border-transparent text-[color:var(--color-neutral-slate-300)] hover:border-[color:var(--color-contrast-light)]/10 hover:bg-app-surface/5',
                       )}
                       onClick={() => handleCursorPositionSelect(option.id)}
                     >
-                      <span className="text-sm font-medium text-white">{option.label}</span>
-                      <span className="text-[11px] text-slate-400">{option.subtitle}</span>
+                      <span className="text-sm font-medium text-[color:var(--color-contrast-light)]">{option.label}</span>
+                      <span className="text-[11px] text-[color:var(--color-neutral-slate-400)]">{option.subtitle}</span>
                     </button>
                   );
                 })}
@@ -321,8 +321,8 @@ export function ReplayCursorSettings({
               className={clsx(
                 'flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-flow-accent/70 focus:ring-offset-2 focus:ring-offset-slate-900',
                 isCursorClickAnimationMenuOpen
-                  ? 'border-flow-accent/70 bg-slate-900/80 text-white'
-                  : 'border-white/10 bg-slate-900/60 text-slate-200 hover:border-flow-accent/40 hover:text-white',
+                  ? 'border-flow-accent/70 bg-[color:var(--color-neutral-slate-900)]/80 text-[color:var(--color-contrast-light)]'
+                  : 'border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 text-[color:var(--color-neutral-slate-200)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]',
               )}
               onClick={() => {
                 setIsCursorClickAnimationMenuOpen(!isCursorClickAnimationMenuOpen);
@@ -333,22 +333,22 @@ export function ReplayCursorSettings({
               aria-expanded={isCursorClickAnimationMenuOpen}
             >
               <span className="flex flex-col gap-1">
-                <span className="text-[11px] uppercase tracking-[0.24em] text-slate-400">Click animation</span>
-                <span className="text-sm font-medium text-white">{selectedCursorClickAnimationOption.label}</span>
-                <span className="text-[11px] text-slate-400">{selectedCursorClickAnimationOption.subtitle}</span>
+                <span className="text-[11px] uppercase tracking-[0.24em] text-[color:var(--color-neutral-slate-400)]">Click animation</span>
+                <span className="text-sm font-medium text-[color:var(--color-contrast-light)]">{selectedCursorClickAnimationOption.label}</span>
+                <span className="text-[11px] text-[color:var(--color-neutral-slate-400)]">{selectedCursorClickAnimationOption.subtitle}</span>
               </span>
               <ChevronDown
                 size={14}
                 className={clsx(
-                  'ml-3 flex-shrink-0 text-slate-400 transition-transform duration-150',
-                  isCursorClickAnimationMenuOpen ? 'rotate-180 text-white' : '',
+                  'ml-3 flex-shrink-0 text-[color:var(--color-neutral-slate-400)] transition-transform duration-150',
+                  isCursorClickAnimationMenuOpen ? 'rotate-180 text-[color:var(--color-contrast-light)]' : '',
                 )}
               />
             </button>
             {isCursorClickAnimationMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 z-30 mt-2 w-full rounded-xl border border-white/10 bg-slate-950/95 p-2 shadow-[0_20px_50px_rgba(15,23,42,0.55)] backdrop-blur"
+                className="absolute right-0 z-30 mt-2 w-full rounded-xl border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-950)]/95 p-2 shadow-[0_20px_50px_rgba(15,23,42,0.55)] backdrop-blur"
               >
                 {REPLAY_CURSOR_CLICK_ANIMATION_OPTIONS.map((option) => {
                   const isActive = cursorClickAnimation === option.id;
@@ -359,17 +359,17 @@ export function ReplayCursorSettings({
                       className={clsx(
                         'flex w-full items-center gap-3 rounded-lg border px-2 py-2 text-left text-xs transition-all',
                         isActive
-                          ? 'border-flow-accent/70 bg-flow-accent/10 text-white'
-                          : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/5',
+                          ? 'border-flow-accent/70 bg-flow-accent/10 text-[color:var(--color-contrast-light)]'
+                          : 'border-transparent text-[color:var(--color-neutral-slate-300)] hover:border-[color:var(--color-contrast-light)]/10 hover:bg-app-surface/5',
                       )}
                       onClick={() => handleCursorClickAnimationSelect(option.id)}
                     >
-                      <span className="flex h-8 w-10 items-center justify-center rounded-lg border border-white/10 bg-slate-900/60">
+                      <span className="flex h-8 w-10 items-center justify-center rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60">
                         {option.preview}
                       </span>
                       <span className="flex flex-col">
-                        <span className="text-sm font-medium text-white">{option.label}</span>
-                        <span className="text-[11px] text-slate-400">{option.subtitle}</span>
+                        <span className="text-sm font-medium text-[color:var(--color-contrast-light)]">{option.label}</span>
+                        <span className="text-[11px] text-[color:var(--color-neutral-slate-400)]">{option.subtitle}</span>
                       </span>
                     </button>
                   );
@@ -379,8 +379,8 @@ export function ReplayCursorSettings({
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-slate-900/60 px-3 py-2">
-          <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.24em] text-slate-400">
+        <div className="rounded-xl border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 px-3 py-2">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.24em] text-[color:var(--color-neutral-slate-400)]">
             <span>Cursor scale</span>
             <span>{Math.round(cursorScale * 100)}%</span>
           </div>
@@ -393,7 +393,7 @@ export function ReplayCursorSettings({
           ariaLabel="Cursor scale"
           className="mt-2"
         />
-          <div className="mt-1 text-[11px] text-slate-500">
+          <div className="mt-1 text-[11px] text-app-muted-foreground">
             Scale how prominent the cursor appears.
           </div>
         </div>
@@ -404,7 +404,7 @@ export function ReplayCursorSettings({
   return (
     <div className="space-y-4">
       <div>
-        <div className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+        <div className="text-xs font-medium text-[color:var(--color-neutral-gray-500)] uppercase tracking-wide mb-2">
           Cursor style
         </div>
         <div className="space-y-4">
@@ -415,7 +415,7 @@ export function ReplayCursorSettings({
             }
             return (
               <div key={group.id}>
-                <div className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                <div className="text-xs font-medium text-[color:var(--color-neutral-gray-500)] uppercase tracking-wide mb-2">
                   {group.label}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -430,7 +430,7 @@ export function ReplayCursorSettings({
                       >
                         <div className="mb-2">{option.preview}</div>
                         <span className="text-sm font-medium text-surface">{option.label}</span>
-                        <span className="text-xs text-gray-500 mt-0.5">{option.subtitle}</span>
+                        <span className="text-xs text-[color:var(--color-neutral-gray-500)] mt-0.5">{option.subtitle}</span>
                       </button>
                     );
                   })}
@@ -443,8 +443,8 @@ export function ReplayCursorSettings({
 
       <div>
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm text-gray-300">Cursor size</span>
-          <span className="text-sm text-gray-400">{Math.round(cursorScale * 100)}%</span>
+          <span className="text-sm text-[color:var(--color-neutral-gray-300)]">Cursor size</span>
+          <span className="text-sm text-[color:var(--color-neutral-gray-400)]">{Math.round(cursorScale * 100)}%</span>
         </div>
         <RangeSlider
           min={MIN_CURSOR_SCALE}
@@ -457,7 +457,7 @@ export function ReplayCursorSettings({
       </div>
 
       <div>
-        <div className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+        <div className="text-xs font-medium text-[color:var(--color-neutral-gray-500)] uppercase tracking-wide mb-2">
           Click animation
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -472,7 +472,7 @@ export function ReplayCursorSettings({
               >
                 <div className="mb-2">{option.preview}</div>
                 <span className="text-sm font-medium text-surface">{option.label}</span>
-                <span className="text-xs text-gray-500 mt-0.5">{option.subtitle}</span>
+                <span className="text-xs text-[color:var(--color-neutral-gray-500)] mt-0.5">{option.subtitle}</span>
               </button>
             );
           })}
@@ -480,7 +480,7 @@ export function ReplayCursorSettings({
       </div>
 
       <div>
-        <div className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+        <div className="text-xs font-medium text-[color:var(--color-neutral-gray-500)] uppercase tracking-wide mb-2">
           Initial cursor position
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -494,7 +494,7 @@ export function ReplayCursorSettings({
                 className={buildSettingsCardClass(isActive)}
               >
                 <span className="text-sm font-medium text-surface">{option.label}</span>
-                <span className="text-xs text-gray-500 mt-0.5">{option.subtitle}</span>
+                <span className="text-xs text-[color:var(--color-neutral-gray-500)] mt-0.5">{option.subtitle}</span>
               </button>
             );
           })}

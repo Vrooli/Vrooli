@@ -17,7 +17,7 @@ import type { CheckboxProps } from './types';
  */
 export const NodeCheckbox: FC<CheckboxProps> = ({ field, label, className, disabled }) => (
   <label
-    className={`flex items-center gap-2 text-xs text-gray-400 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${className ?? ''}`}
+    className={`flex items-center gap-2 text-xs text-[color:var(--color-neutral-gray-400)] ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${className ?? ''}`}
   >
     <input
       type="checkbox"

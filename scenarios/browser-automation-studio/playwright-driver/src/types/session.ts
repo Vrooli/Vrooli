@@ -280,6 +280,16 @@ export type SessionPhase =
   | 'closing';
 
 export interface SessionState {
+  protectedConfirmedDocument?: import('../routes/record-mode/recording-navigation').BrowserDocumentBinding;
+  protectedDocumentBinding?: import('../routes/record-mode/recording-navigation').BrowserDocumentBinding;
+  protectedSubmission?: {
+    in_flight: boolean;
+    consumed: boolean;
+    pre_submit_document_id: string;
+    pre_submit_origin: string;
+    outcome?: 'submitted' | 'uncertain' | 'refused';
+  };
+  protectedExpiresAt?: number;
   id: string;
   /** An admitted instruction remains reserved until its promise settles, even
    * if reset/close changes the lifecycle phase in the meantime. */

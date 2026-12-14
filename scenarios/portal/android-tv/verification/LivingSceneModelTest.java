@@ -6,6 +6,7 @@ public final class LivingSceneModelTest {
         seasonalDaylightIsCoherent();
         solarPositionCrossesTheSky();
         paletteReflectsTimeAndWeather();
+        scrimFollowsDaylight();
         snowAndWeatherBandsAreOrdered();
         paletteWrapsAtMidnight();
         colourMathIsStable();
@@ -78,6 +79,14 @@ public final class LivingSceneModelTest {
         check(LivingSceneModel.storming("storm"), "storm should be recognised");
         check(LivingSceneModel.foggy("fog"), "fog should be recognised");
         check(LivingSceneModel.wind("storm") > LivingSceneModel.wind("clear"), "storm should be windier");
+    }
+
+    private static void scrimFollowsDaylight() {
+        equal(196, LivingSceneModel.scrimAlpha(0f, 196, 48));
+        equal(48, LivingSceneModel.scrimAlpha(1f, 196, 48));
+        equal(122, LivingSceneModel.scrimAlpha(0.5f, 196, 48));
+        equal(48, LivingSceneModel.scrimAlpha(2f, 196, 48));
+        equal(196, LivingSceneModel.scrimAlpha(-1f, 196, 48));
     }
 
     private static void paletteWrapsAtMidnight() {

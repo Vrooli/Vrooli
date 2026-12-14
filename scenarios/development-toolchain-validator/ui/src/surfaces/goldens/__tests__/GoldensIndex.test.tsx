@@ -62,7 +62,7 @@ describe("GoldensIndex", () => {
   it("renders the empty state when no goldens are registered", async () => {
     renderWithProviders(<GoldensIndex />);
     await waitFor(() => {
-      expect(screen.getByTestId(selectors.goldens.empty)).toBeInTheDocument();
+      expect(screen.getByRole("region")).toBeInTheDocument();
     });
   });
 

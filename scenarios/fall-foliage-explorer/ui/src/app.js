@@ -937,8 +937,17 @@ function saveTripPlan() {
     trips.push(trip);
     localStorage.setItem('foliageTrips', JSON.stringify(trips));
     
-    alert('Trip saved successfully!');
+    showFeedback('Trip saved successfully.');
     displaySavedTrips();
+}
+
+function showFeedback(message, kind = 'success') {
+    const feedback = document.getElementById('app-feedback');
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.dataset.kind = kind;
+    feedback.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    feedback.hidden = false;
 }
 
 // Display saved trips
@@ -1146,7 +1155,7 @@ async function handlePhotoSubmit(e) {
     const description = document.getElementById('upload-description').value;
 
     if (!regionId || !status || !photoUrl) {
-        alert('Please fill in all required fields');
+        showFeedback('Please fill in all required fields.', 'error');
         return;
     }
 
@@ -1165,17 +1174,17 @@ async function handlePhotoSubmit(e) {
         const result = await response.json();
 
         if (result.status === 'success') {
-            alert('Photo shared successfully!');
+            showFeedback('Photo shared successfully.');
             // Clear form
             e.target.reset();
             // Reload gallery
             loadGalleryPhotos();
         } else {
-            alert('Failed to share photo: ' + (result.error || 'Unknown error'));
+            showFeedback('Failed to share photo: ' + (result.error || 'Unknown error'), 'error');
         }
     } catch (error) {
         console.error('Failed to submit photo:', error);
-        alert('Failed to share photo. Please try again.');
+        showFeedback('Failed to share photo. Please try again.', 'error');
     }
 }
 
@@ -1237,7 +1246,7 @@ async function exportPredictionsCSV() {
 
     } catch (error) {
         console.error('Failed to export predictions:', error);
-        alert('Failed to export predictions. Please try again.');
+        showFeedback('Failed to export predictions. Please try again.', 'error');
     }
 }
 
@@ -1275,7 +1284,7 @@ async function exportPredictionsJSON() {
 
     } catch (error) {
         console.error('Failed to export predictions:', error);
-        alert('Failed to export predictions. Please try again.');
+        showFeedback('Failed to export predictions. Please try again.', 'error');
     }
 }
 
@@ -1286,7 +1295,7 @@ async function exportTripsCSV() {
         const tripsData = await tripsResponse.json();
 
         if (!tripsData.trips || tripsData.trips.length === 0) {
-            alert('No trip plans to export');
+            showFeedback('No trip plans to export.', 'error');
             return;
         }
 
@@ -1314,7 +1323,7 @@ async function exportTripsCSV() {
 
     } catch (error) {
         console.error('Failed to export trips:', error);
-        alert('Failed to export trips. Please try again.');
+        showFeedback('Failed to export trips. Please try again.', 'error');
     }
 }
 
@@ -1325,7 +1334,7 @@ async function exportTripsJSON() {
         const tripsData = await tripsResponse.json();
 
         if (!tripsData.trips || tripsData.trips.length === 0) {
-            alert('No trip plans to export');
+            showFeedback('No trip plans to export.', 'error');
             return;
         }
 
@@ -1355,7 +1364,7 @@ async function exportTripsJSON() {
 
     } catch (error) {
         console.error('Failed to export trips:', error);
-        alert('Failed to export trips. Please try again.');
+        showFeedback('Failed to export trips. Please try again.', 'error');
     }
 }
 

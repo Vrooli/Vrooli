@@ -95,15 +95,15 @@ export function HumanInterventionOverlay({
   return (
     <div className="absolute inset-x-0 bottom-0 z-50 animate-slide-up">
       {/* Semi-transparent backdrop */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[color:var(--color-contrast-dark)]/60 to-transparent pointer-events-none" />
 
       {/* Overlay content */}
-      <div className="relative bg-white dark:bg-gray-800 border-t border-purple-300 dark:border-purple-700 shadow-2xl">
+      <div className="relative bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] border-t border-[color:var(--color-accent-purple-300)] dark:border-[color:var(--color-accent-purple-700)] shadow-2xl">
         <div className="max-w-2xl mx-auto p-6">
           {/* Header */}
           <div className="flex items-start gap-4">
             {/* Icon */}
-            <div className="flex-shrink-0 p-3 bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400 rounded-xl">
+            <div className="flex-shrink-0 p-3 bg-[color:var(--color-accent-purple-100)] dark:bg-[color:var(--color-accent-purple-900)]/50 text-[color:var(--color-accent-purple-600)] dark:text-[color:var(--color-accent-purple-400)] rounded-xl">
               {getInterventionIcon(intervention.interventionType)}
             </div>
 
@@ -111,34 +111,34 @@ export function HumanInterventionOverlay({
             <div className="flex-1 min-w-0">
               {/* Title and badges */}
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                <h3 className="text-lg font-semibold text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)]">
                   {getInterventionTitle(intervention.interventionType)}
                 </h3>
                 <span
                   className={`px-2 py-0.5 text-xs font-medium rounded-full ${
                     intervention.trigger === 'programmatic'
-                      ? 'bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300'
-                      : 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300'
+                      ? 'bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/50 text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-300)]'
+                      : 'bg-[color:var(--color-accent-purple-100)] dark:bg-[color:var(--color-accent-purple-900)]/50 text-[color:var(--color-accent-purple-700)] dark:text-[color:var(--color-accent-purple-300)]'
                   }`}
                 >
                   {intervention.trigger === 'programmatic' ? 'Auto-detected' : 'AI requested'}
                 </span>
-                <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                <span className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] font-mono">
                   {elapsedTime}
                 </span>
               </div>
 
               {/* Reason */}
-              <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+              <p className="mt-2 text-sm text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-300)]">
                 {intervention.reason}
               </p>
 
               {/* Instructions */}
               {intervention.instructions && (
-                <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                <div className="mt-3 p-3 bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/20 border border-[color:var(--color-primary-blue-200)] dark:border-[color:var(--color-primary-blue-800)] rounded-lg">
                   <div className="flex items-start gap-2">
                     <svg
-                      className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5"
+                      className="w-5 h-5 text-[color:var(--color-primary-blue-500)] flex-shrink-0 mt-0.5"
                       fill="currentColor"
                       viewBox="0 0 20 20"
                     >
@@ -148,7 +148,7 @@ export function HumanInterventionOverlay({
                         clipRule="evenodd"
                       />
                     </svg>
-                    <p className="text-sm text-blue-800 dark:text-blue-200">
+                    <p className="text-sm text-[color:var(--color-primary-blue-800)] dark:text-[color:var(--color-primary-blue-200)]">
                       {intervention.instructions}
                     </p>
                   </div>
@@ -161,13 +161,13 @@ export function HumanInterventionOverlay({
           <div className="mt-6 flex items-center justify-end gap-3">
             <button
               onClick={onAbort}
-              className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition-colors"
+              className="px-4 py-2 text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-700)] hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-600)] rounded-lg transition-colors"
             >
               Cancel Navigation
             </button>
             <button
               onClick={onComplete}
-              className="px-6 py-2 text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 rounded-lg shadow-lg shadow-purple-500/30 transition-colors flex items-center gap-2"
+              className="px-6 py-2 text-sm font-medium text-[color:var(--color-contrast-light)] bg-[color:var(--color-accent-purple-600)] hover:bg-[color:var(--color-accent-purple-700)] rounded-lg shadow-lg shadow-[color:var(--color-accent-purple-500)]/30 transition-colors flex items-center gap-2"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />

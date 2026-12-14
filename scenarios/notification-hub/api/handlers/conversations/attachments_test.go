@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -267,7 +268,11 @@ func TestLinkedArtifactRoutesServeOnlyOwnerAuthorizedFilesInsideConfiguredRoots(
 	metadataStatus, metadata := fetch(t, server, "/api/v1/asks/"+ask.GetAskId()+"/linked-artifact/metadata?path="+path, map[string]string{"X-Vrooli-Identity-Subject": "alice"})
 	require.Equal(t, http.StatusOK, metadataStatus)
 	require.Contains(t, metadata, `"name":"decision.md"`)
-	contentStatus, content := fetch(t, server, "/api/v1/asks/"+ask.GetAskId()+"/linked-artifact/content?path="+path, map[string]string{"X-Vrooli-Identity-Subject": "alice"})
+	var resolved struct {
+		ContentURL string `json:"contentUrl"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(metadata), &resolved))
+	contentStatus, content := fetch(t, server, resolved.ContentURL, map[string]string{"X-Vrooli-Identity-Subject": "alice"})
 	require.Equal(t, http.StatusOK, contentStatus)
 	require.Equal(t, "# Decision context", content)
 
@@ -538,6 +543,7 @@ func TestAttachmentContentRoute_RefusesARequestWithoutAVerifiedOwner(t *testing.
 }
 
 func TestAttachmentContentRoute_AcceptsTheOwnersBearerAndRefusesOthers(t *testing.T) {
+	t.Setenv("VROOLI_AUTH_OWNER_BINDINGS", `[{"source":"scenario_authenticator","subject":"alice","canonical_subject":"alice","scopes":["notification-hub:write"]}]`)
 	server, path := identityRoute(t, nil, tokenVerifier{})
 
 	status, content := fetch(t, server, path, map[string]string{"Authorization": "Bearer owner-token"})

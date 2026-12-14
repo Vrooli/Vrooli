@@ -149,6 +149,21 @@ func TestWorktreeCaptureBindsSelectedIndexDiffAndUntrackedBytes(t *testing.T) {
 	if err != nil || second.Snapshot.Digest != captured.Snapshot.Digest {
 		t.Fatalf("stable capture digest changed: %v", err)
 	}
+	wantIdentity, err := queuedSnapshotDigest(captured.Snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preimages := reader.blobs
+	reader.blobs = nil
+	identityOnly, err := readWorktreeSnapshot(context.Background(), "repo", dir, paths, nil, reader, false)
+	if err != nil {
+		t.Fatalf("identity recheck needed preimages: %v", err)
+	}
+	gotIdentity, err := queuedSnapshotDigest(identityOnly.Snapshot)
+	if err != nil || gotIdentity != wantIdentity || identityOnly.Bytes != nil {
+		t.Fatalf("recheck did not verify the exact identity: %q, %v", gotIdentity, err)
+	}
+	reader.blobs = preimages
 	writeFixture(t, dir, "file.txt", "raced\n")
 	third, err := captureWorktreeSnapshotWithReader(context.Background(), "repo", dir, []string{"file.txt", "new.txt"}, time.Now, reader)
 	if err != nil || third.Snapshot.Digest == captured.Snapshot.Digest {

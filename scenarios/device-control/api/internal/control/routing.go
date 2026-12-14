@@ -1,6 +1,8 @@
 package control
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -50,6 +52,93 @@ func (s *Service) strategyForFlow(deviceID, requestedTransport string) (strategy
 // that execute under a Device Control lease.
 func (s *Service) strategyForEffect(deviceID, requestedTransport string) (strategy.Strategy, bool) {
 	return s.strategyForRoute(deviceID, requestedTransport, true)
+}
+
+// leasedEffectStrategy reuses the Android TV Remote connection only inside
+// one still-held lease. The route is resolved afresh before this method, and
+// the reuse key includes the currently loaded pairing credential and exact
+// observed endpoint. Other strategy types retain their existing lifetimes.
+func (s *Service) leasedEffectStrategy(ctx context.Context, session Session, deviceID, requestedTransport string) (strategy.Strategy, bool, error) {
+	adapter, ok := s.strategyForEffect(deviceID, requestedTransport)
+	if !ok {
+		return nil, false, nil
+	}
+	remote, isRemote := adapter.(*androidtvremote.Strategy)
+	if !isRemote {
+		return adapter, true, nil
+	}
+	key, supported, err := remote.LeaseReuseKey(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if !supported {
+		return adapter, true, nil
+	}
+
+	s.sessionMu.Lock()
+	current, held := s.sessions[session.ID]
+	if !held || current.State != "held" || current.DeviceID != deviceID || current.LeaseToken != session.LeaseToken || !time.Now().Before(current.ExpiresAt) {
+		s.sessionMu.Unlock()
+		return nil, false, fmt.Errorf("lease is no longer held")
+	}
+	if s.leaseEffectAdapters == nil {
+		s.leaseEffectAdapters = make(map[string]leasedEffectAdapter)
+	}
+	if cached, exists := s.leaseEffectAdapters[session.ID]; exists && cached.deviceID == deviceID && cached.key == key {
+		s.sessionMu.Unlock()
+		return cached.adapter, true, nil
+	}
+	previous := s.leaseEffectAdapters[session.ID]
+	if previous.timer != nil {
+		previous.timer.Stop()
+	}
+	entry := leasedEffectAdapter{deviceID: deviceID, key: key, adapter: adapter}
+	entry.timer = time.AfterFunc(time.Until(current.ExpiresAt), func() {
+		s.closeExpiredLeaseEffectAdapter(session.ID, key)
+	})
+	s.leaseEffectAdapters[session.ID] = entry
+	s.sessionMu.Unlock()
+	closeEffectAdapter(previous.adapter)
+	return adapter, true, nil
+}
+
+func closeEffectAdapter(adapter strategy.Strategy) {
+	if closer, ok := adapter.(interface{ Close() error }); ok {
+		_ = closer.Close()
+	}
+}
+
+// closeLeaseEffectAdapterLocked is called while sessionMu is held whenever a
+// lease becomes terminal or expires, so a negotiated input connection cannot
+// outlive the authority whose route established it.
+func (s *Service) closeLeaseEffectAdapterLocked(sessionID string) {
+	if adapter, ok := s.leaseEffectAdapters[sessionID]; ok {
+		delete(s.leaseEffectAdapters, sessionID)
+		if adapter.timer != nil {
+			adapter.timer.Stop()
+		}
+		closeEffectAdapter(adapter.adapter)
+	}
+}
+
+func (s *Service) closeExpiredLeaseEffectAdapter(sessionID, key string) {
+	s.sessionMu.Lock()
+	entry, exists := s.leaseEffectAdapters[sessionID]
+	if !exists || entry.key != key {
+		s.sessionMu.Unlock()
+		return
+	}
+	if session, held := s.sessions[sessionID]; held && session.State == "held" && time.Now().Before(session.ExpiresAt) {
+		entry.timer = time.AfterFunc(time.Until(session.ExpiresAt), func() {
+			s.closeExpiredLeaseEffectAdapter(sessionID, key)
+		})
+		s.leaseEffectAdapters[sessionID] = entry
+		s.sessionMu.Unlock()
+		return
+	}
+	delete(s.leaseEffectAdapters, sessionID)
+	s.sessionMu.Unlock()
+	closeEffectAdapter(entry.adapter)
 }
 
 func (s *Service) strategyForRoute(deviceID, requestedTransport string, bindObservedRemote bool) (strategy.Strategy, bool) {

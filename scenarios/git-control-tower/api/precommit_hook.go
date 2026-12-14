@@ -42,7 +42,11 @@ type HookInstallResult struct {
 // ReadInstalledHook inspects the repo's pre-commit hook (if any) and
 // classifies it. It resolves gitfiles and `core.hooksPath`.
 func ReadInstalledHook(ctx context.Context, repoDir string) (HookInfo, error) {
-	hooksDir, _, err := resolveHooksDir(ctx, repoDir)
+	return readInstalledHookWithReader(ctx, repoDir, readCoreHooksPath)
+}
+
+func readInstalledHookWithReader(ctx context.Context, repoDir string, readHooksPath func(context.Context, string) (string, error)) (HookInfo, error) {
+	hooksDir, _, err := resolveHooksDirWithReader(ctx, repoDir, readHooksPath)
 	if err != nil {
 		return HookInfo{}, err
 	}
@@ -72,6 +76,10 @@ func ReadInstalledHook(ctx context.Context, repoDir string) (HookInfo, error) {
 // given command. It refuses to clobber non-GCT hooks and falls back
 // gracefully when an external hooks manager is configured.
 func InstallHook(ctx context.Context, repoDir, command string) (HookInstallResult, error) {
+	return installHookWithReader(ctx, repoDir, command, readCoreHooksPath)
+}
+
+func installHookWithReader(ctx context.Context, repoDir, command string, readHooksPath func(context.Context, string) (string, error)) (HookInstallResult, error) {
 	if err := requireHumanMutation(ctx, "install precommit hook"); err != nil {
 		return HookInstallResult{}, err
 	}
@@ -79,7 +87,7 @@ func InstallHook(ctx context.Context, repoDir, command string) (HookInstallResul
 	if command == "" {
 		return HookInstallResult{Reason: "no command configured"}, fmt.Errorf("command is required")
 	}
-	hooksDir, external, err := resolveHooksDir(ctx, repoDir)
+	hooksDir, external, err := resolveHooksDirWithReader(ctx, repoDir, readHooksPath)
 	if err != nil {
 		return HookInstallResult{Reason: err.Error()}, err
 	}
@@ -121,10 +129,14 @@ func InstallHook(ctx context.Context, repoDir, command string) (HookInstallResul
 // UninstallHook removes the pre-commit hook ONLY if it carries the
 // GCT sentinel. Non-GCT hooks are left alone.
 func UninstallHook(ctx context.Context, repoDir string) (HookInstallResult, error) {
+	return uninstallHookWithReader(ctx, repoDir, readCoreHooksPath)
+}
+
+func uninstallHookWithReader(ctx context.Context, repoDir string, readHooksPath func(context.Context, string) (string, error)) (HookInstallResult, error) {
 	if err := requireHumanMutation(ctx, "uninstall precommit hook"); err != nil {
 		return HookInstallResult{}, err
 	}
-	hooksDir, external, err := resolveHooksDir(ctx, repoDir)
+	hooksDir, external, err := resolveHooksDirWithReader(ctx, repoDir, readHooksPath)
 	if err != nil {
 		return HookInstallResult{Reason: err.Error()}, err
 	}
@@ -160,13 +172,17 @@ func UninstallHook(ctx context.Context, repoDir string) (HookInstallResult, erro
 }
 
 func resolveHooksDir(ctx context.Context, repoDir string) (hooksDir, externalReason string, err error) {
+	return resolveHooksDirWithReader(ctx, repoDir, readCoreHooksPath)
+}
+
+func resolveHooksDirWithReader(ctx context.Context, repoDir string, readHooksPath func(context.Context, string) (string, error)) (hooksDir, externalReason string, err error) {
 	gitDir, err := resolveGitDir(repoDir)
 	if err != nil {
 		return "", "", err
 	}
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	path, runErr := readCoreHooksPath(cctx, repoDir)
+	path, runErr := readHooksPath(cctx, repoDir)
 	if runErr == nil {
 		path = strings.TrimSpace(path)
 		if path != "" {
@@ -184,7 +200,7 @@ func resolveHooksDir(ctx context.Context, repoDir string) (hooksDir, externalRea
 	return filepath.Join(gitDir, "hooks"), "", nil
 }
 
-var readCoreHooksPath = func(ctx context.Context, repoDir string) (string, error) {
+func readCoreHooksPath(ctx context.Context, repoDir string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", "config", "--get", "core.hooksPath")
 	cmd.Dir = repoDir
 	out, err := cmd.Output()

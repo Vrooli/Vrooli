@@ -45,7 +45,7 @@ export function SurfaceComparePanel({
 
       {compare.comparing &&
         (compare.isRunning ? (
-          <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/40 px-3 py-2 text-xs text-slate-500">
+          <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-app-surface/40 px-3 py-2 text-xs text-slate-500">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             Running comprehensive comparison for {contextLabel.toLowerCase()} — this can take a few minutes.
           </div>

@@ -14,17 +14,17 @@
 
 import { createClient, type Client } from "@connectrpc/connect";
 import { resolveApiBase, createScenarioConnectTransport } from "@vrooli/api-base";
-import { BaselinesService } from "@vrooli/proto-types/git-control-tower/v1/baselines/baselines_pb";
 import { AuthService } from "@vrooli/proto-types/git-control-tower/v1/auth/auth_pb";
 import { BranchService } from "@vrooli/proto-types/git-control-tower/v1/branch/branch_pb";
 import { AuditorService } from "@vrooli/proto-types/git-control-tower/v1/auditor/auditor_pb";
-import { EvidenceService } from "@vrooli/proto-types/git-control-tower/v1/evidence/evidence_pb";
 import { HumanControlService } from "@vrooli/proto-types/git-control-tower/v1/human_control/human_control_pb";
 import { ProposalService } from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
 import { RepoService } from "@vrooli/proto-types/git-control-tower/v1/repo/repo_pb";
 import { ReviewService } from "@vrooli/proto-types/git-control-tower/v1/review/review_pb";
 import { ScenarioService } from "@vrooli/proto-types/git-control-tower/v1/scenarios/scenarios_pb";
 import { AdvisoryService } from "@vrooli/proto-types/git-control-tower/v1/advisory/advisory_pb";
+import { BaselinesService } from "@vrooli/proto-types/git-control-tower/v1/baselines/baselines_pb";
+import { EvidenceService } from "@vrooli/proto-types/git-control-tower/v1/evidence/evidence_pb";
 import { SourceDistributionService } from "@vrooli/proto-types/git-control-tower/v1/source_distributions/source_distributions_pb";
 import { SourceMirrorService } from "@vrooli/proto-types/git-control-tower/v1/source_mirror/source_mirror_pb";
 import { TidinessService } from "@vrooli/proto-types/git-control-tower/v1/tidiness/tidiness_pb";
@@ -36,17 +36,6 @@ import { ReleaseDeskService } from "@vrooli/proto-types/git-control-tower/v1/rel
 // Bare origin (no "/api/v1" suffix): Connect appends the full procedure path.
 export const transport = createScenarioConnectTransport({ baseUrl: resolveApiBase() });
 
-/**
- * Connect client for GCT's cross-surface baseline substrate. Call methods
- * (`baselinesClient.listBaselines(...)`) through React Query hooks rather than
- * ad-hoc wrappers — the generated client owns proto encoding, error parsing,
- * and cancellation.
- */
-export const baselinesClient: Client<typeof BaselinesService> = createClient(
-  BaselinesService,
-  transport,
-);
-
 /** Same-origin sign-in facade; the API forwards credentials to the IdP. */
 export const authClient: Client<typeof AuthService> = createClient(AuthService, transport);
 
@@ -55,12 +44,6 @@ export const branchClient: Client<typeof BranchService> = createClient(BranchSer
 
 /** Typed auditor preview and exact-intent fix client. */
 export const auditorClient: Client<typeof AuditorService> = createClient(AuditorService, transport);
-
-/** Shared phase-agnostic run and evidence surface for every review tab. */
-export const evidenceClient: Client<typeof EvidenceService> = createClient(
-  EvidenceService,
-  transport,
-);
 
 /** Typed authority, preview, and single-use mutation-intent client. */
 export const humanControlClient: Client<typeof HumanControlService> = createClient(
@@ -82,6 +65,12 @@ export const scenarioClient: Client<typeof ScenarioService> = createClient(Scena
 
 /** Evidence collection and explicitly requested message-only drafting. */
 export const advisoryClient: Client<typeof AdvisoryService> = createClient(AdvisoryService, transport);
+
+/** Baseline snapshots, comparisons and collection reads. */
+export const baselinesClient: Client<typeof BaselinesService> = createClient(BaselinesService, transport);
+
+/** Same-origin Test Genie evidence and run lifecycle. */
+export const evidenceClient: Client<typeof EvidenceService> = createClient(EvidenceService, transport);
 
 /** Read-only projection of source-ramp distribution evidence. */
 export const sourceDistributionClient: Client<typeof SourceDistributionService> = createClient(SourceDistributionService, transport);

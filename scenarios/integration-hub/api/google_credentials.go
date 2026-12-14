@@ -41,13 +41,17 @@ func (c googleCredentials) Store(ctx context.Context, id, value string) (string,
 	if err != nil {
 		return "", errGoogleCredential
 	}
+	return activateVerifierCandidate(c.authority, identity, candidate)
+}
+
+func activateVerifierCandidate(authority googleAuthority, identity credentialauthority.Identity, candidate credentialauthority.CandidateRef) (string, error) {
 	ref := string(identity) + "#" + candidate.Version
 	if candidate.ExpectedVersion != "" || candidate.ExpectedLegacy {
-		_ = c.authority.RejectCandidate(candidate)
+		_ = authority.RejectCandidate(candidate)
 		return "", errGoogleCredential
 	}
-	if err = c.authority.ActivateCandidateIfVersion(candidate, ""); err != nil {
-		_ = c.authority.RejectCandidate(candidate)
+	if err := authority.ActivateCandidateIfVersion(candidate, ""); err != nil {
+		_ = authority.RejectCandidate(candidate)
 		if errors.Is(err, credentialauthority.ErrCandidateCleanupPending) {
 			return ref, errGoogleCredential
 		}
@@ -61,11 +65,15 @@ func validVerifier(value string) bool {
 		return false
 	}
 	for _, c := range value {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.' || c == '~') {
+		if !validVerifierCharacter(c) {
 			return false
 		}
 	}
 	return true
+}
+
+func validVerifierCharacter(c rune) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.' || c == '~'
 }
 
 func verifierAddress(ref string) (credentialauthority.Identity, string, error) {

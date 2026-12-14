@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export interface AmbientDisplayShellProps {
   theme: string; title: string; position: string; status?: ReactNode; legend?: ReactNode;
@@ -21,7 +22,7 @@ export function AmbientDisplayShell({ theme, title, position, status, legend, sa
       {beatCount > 0 ? Array.from({ length: beatCount }, (_, index) => {
         const fill = index < beatIndex ? 1 : index === beatIndex ? Math.max(0, Math.min(1, beatProgress)) : 0;
         const width = beatDurations[index] ?? 1;
-        return <button type="button" className="cc-cycle-rail-segment" data-testid={`beat-rail-${index}`} data-active={index === beatIndex || undefined} aria-label={`Show section ${index + 1}`} aria-current={index === beatIndex ? "step" : undefined} onClick={() => onBeatSelect?.(index)} style={{ flexGrow: width }} key={index}><span style={{ transform: `scaleX(${fill.toFixed(3)})` }} /></button>;
+        return <RclButton type="button" className="cc-cycle-rail-segment" data-testid={`beat-rail-${index}`} data-active={index === beatIndex || undefined} aria-label={`Show section ${index + 1}`} aria-current={index === beatIndex ? "step" : undefined} onClick={() => onBeatSelect?.(index)} style={{ flexGrow: width }} key={index}><span style={{ transform: `scaleX(${fill.toFixed(3)})` }} /></RclButton>;
       }) : <span data-testid="room-cycle-rail" style={{ transform: `scaleX(${bounded.toFixed(3)})` }} />}
     </div>
     {beatCount > 0 ? <span className="cc-visually-hidden" role="status" aria-live="polite">{paused ? "Cycle paused" : held ? "Reading the held section" : "Cycle running"}</span> : null}

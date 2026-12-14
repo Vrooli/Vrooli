@@ -168,20 +168,20 @@ export const ExecutionsTab: React.FC<ExecutionsTabProps> = ({
     <React.Profiler id="ExecutionsTab" onRender={onProfilerRender}>
     <div className="absolute inset-0 flex">
       {/* Left side: Execution list */}
-      <div className={`flex flex-col ${isViewerOpen ? 'w-1/2 border-r border-gray-800' : 'w-full'} transition-all duration-200`}>
+      <div className={`flex flex-col ${isViewerOpen ? 'w-1/2 border-r border-[color:var(--color-neutral-gray-800)]' : 'w-full'} transition-all duration-200`}>
         <div className="flex-1 overflow-y-auto p-4 space-y-6">
           {/* Pulse strip */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-gradient-to-r from-gray-900/80 via-gray-900 to-blue-900/10 border border-gray-800/80 rounded-2xl p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-gradient-to-r from-[color:var(--color-neutral-gray-900)]/80 via-[color:var(--color-neutral-gray-900)] to-[color:var(--color-primary-blue-900)]/10 border border-[color:var(--color-neutral-gray-800)]/80 rounded-2xl p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-green-500/10 border border-green-500/30 text-green-100">
-                <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[color:var(--color-success-green-500)]/10 border border-[color:var(--color-success-green-500)]/30 text-[color:var(--color-success-green-100)]">
+                <div className="w-2 h-2 rounded-full bg-[color:var(--color-success-green-400)] animate-pulse" />
                 {runningExecutions.length} running
               </div>
-              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-red-100">
+              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[color:var(--color-danger-red-500)]/10 border border-[color:var(--color-danger-red-500)]/30 text-[color:var(--color-danger-red-100)]">
                 <XCircle size={14} />
                 {failedCount} failed
               </div>
-              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-700/50 text-gray-100 border border-gray-700">
+              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[color:var(--color-neutral-gray-700)]/50 text-[color:var(--color-neutral-gray-100)] border border-[color:var(--color-neutral-gray-700)]">
                 <LineChart size={14} />
                 {allExecutions.length} total
               </div>
@@ -215,8 +215,8 @@ export const ExecutionsTab: React.FC<ExecutionsTabProps> = ({
           {/* Running Executions Section */}
           {runningExecutions.length > 0 && (statusFilter === 'all' || statusFilter === 'running') && (
             <div className="space-y-3">
-              <h3 className="text-sm font-medium text-gray-300 flex items-center gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+              <h3 className="text-sm font-medium text-[color:var(--color-neutral-gray-300)] flex items-center gap-2">
+                <div className="w-2 h-2 bg-[color:var(--color-success-green-500)] rounded-full animate-pulse" />
                 Running Now ({runningExecutions.length})
               </h3>
               <div className="space-y-2">
@@ -236,13 +236,13 @@ export const ExecutionsTab: React.FC<ExecutionsTabProps> = ({
 
           {/* Recent Executions Section */}
           <div className="space-y-3">
-            <h3 className="text-sm font-medium text-gray-300">
+            <h3 className="text-sm font-medium text-[color:var(--color-neutral-gray-300)]">
               {statusFilter === 'all' ? 'Recent Executions' : `${statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)} Executions`}
             </h3>
 
             {isLoadingExecutions ? (
               <div className="flex items-center justify-center py-12">
-                <Loader2 size={24} className="animate-spin text-gray-500" />
+                <Loader2 size={24} className="animate-spin text-[color:var(--color-neutral-gray-500)]" />
               </div>
             ) : filteredExecutions.length === 0 ? (
               <TabEmptyState
@@ -309,11 +309,11 @@ export const ExecutionsTab: React.FC<ExecutionsTabProps> = ({
 
       {/* Right side: Execution viewer */}
       {isViewerOpen && currentExecution && (
-        <div className="w-1/2 flex flex-col bg-gray-900 relative overflow-hidden">
+        <div className="w-1/2 flex flex-col bg-[color:var(--color-neutral-gray-900)] relative overflow-hidden">
           {/* Close button for mobile */}
           <button
             onClick={handleCloseViewer}
-            className="md:hidden absolute top-2 right-2 z-10 p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg"
+            className="md:hidden absolute top-2 right-2 z-10 p-2 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg"
           >
             <X size={20} />
           </button>

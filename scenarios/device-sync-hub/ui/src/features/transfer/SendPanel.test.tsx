@@ -62,7 +62,7 @@ describe("SendPanel", () => {
     renderWithProviders(<SendPanel />);
 
     const file = new File(["data"], "doc.txt", { type: "text/plain" });
-    await user.upload(screen.getByTestId(selectors.send.fileInput), file);
+    await user.upload(screen.getByTestId(selectors.send.fileInput).querySelector<HTMLInputElement>('input[type="file"]')!, file);
     expect(screen.getByTestId(selectors.send.staged)).toBeInTheDocument();
 
     await user.click(screen.getByTestId(selectors.send.sendButton));

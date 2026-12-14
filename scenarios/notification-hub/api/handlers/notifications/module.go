@@ -13,6 +13,7 @@ import (
 	"notification-hub/internal/hub"
 	identity "notification-hub/internal/identity"
 	"notification-hub/internal/module"
+	"notification-hub/internal/permissionpolicy"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -22,8 +23,11 @@ import (
 )
 
 type handler struct {
-	service  *hub.Service
-	verifier identity.Verifier
+	service     *hub.Service
+	verifier    identity.Verifier
+	permissions interface {
+		IsAllowed(context.Context, string, string, string) (bool, error)
+	}
 	// services verifies the service-principal roles; Senders admits a notification
 	// sender as its own scenario. A nil verifier turns its role off.
 	services identity.ServiceVerifiers
@@ -40,12 +44,58 @@ func ModuleWithVerifier(service *hub.Service, verifier identity.Verifier) module
 // ModuleWithIdentities is ModuleWithVerifier plus the verifiers of the service
 // roles (hubsender.NewVerifier admits a scenario sending as itself).
 func ModuleWithIdentities(service *hub.Service, verifier identity.Verifier, services identity.ServiceVerifiers) module.Module {
-	h := &handler{service: service, verifier: verifier, services: services}
+	return ModuleWithPolicy(service, verifier, services, nil)
+}
+
+func ModuleWithPolicy(service *hub.Service, verifier identity.Verifier, services identity.ServiceVerifiers, policy interface {
+	IsAllowed(context.Context, string, string, string) (bool, error)
+}) module.Module {
+	h := &handler{service: service, verifier: verifier, services: services, permissions: policy}
 	return module.Module{Name: "notifications", Mount: func(r *mux.Router) {
 		path, svc := connectv1.NewNotificationsServiceHandler(h)
 		r.PathPrefix(path).Handler(svc)
 		r.HandleFunc("/api/v1/notifications/{id}/attempts", h.readAttempts).Methods(http.MethodGet)
 	}, Endpoints: Endpoints}
+}
+
+func (h *handler) readPermission(ctx context.Context, headers http.Header, peerAddr string) error {
+	if h.permissions == nil {
+		return nil
+	}
+	audience, err := identity.ReaderForPeer(ctx, headers, h.verifier, h.services, peerAddr)
+	if err != nil {
+		return connect.NewError(connect.CodeUnauthenticated, errors.New("verified owner or agent identity, or a direct loopback request, is required to read notifications"))
+	}
+	actor := ""
+	switch {
+	case audience.Owner:
+		subject, subjectErr := identity.ReadSubject(ctx, headers, h.verifier)
+		recipient := strings.TrimSpace(h.service.ResolveRecipient(ctx))
+		if subjectErr != nil || recipient == "" || subject != recipient {
+			return connect.NewError(connect.CodePermissionDenied, errors.New("notification identity is not the configured recipient"))
+		}
+		actor = permissionpolicy.OwnerActor
+	case strings.HasPrefix(audience.CreatedBy, "run:"):
+		actor = permissionpolicy.AgentActor
+	case audience.All:
+		actor = permissionpolicy.AgentActor
+	default:
+		return connect.NewError(connect.CodePermissionDenied, errors.New("notification reads are limited to the configured owner and verified agent runs"))
+	}
+	allowed, err := h.permissions.IsAllowed(ctx, actor, "notifications", "read")
+	if err != nil {
+		failure := connect.NewError(connect.CodeUnavailable, errors.New("Notification Hub permission policy is unavailable; no notification data was returned"))
+		failure.Meta().Set("Hub-Permission-Error-Reason", "policy_unavailable")
+		return failure
+	}
+	if !allowed {
+		denied := connect.NewError(connect.CodePermissionDenied, errors.New("notification reads are disabled by the active permission policy"))
+		denied.Meta().Set("Hub-Permission-Error-Reason", "permission_disabled")
+		denied.Meta().Set("Hub-Permission-Resource", "notifications")
+		denied.Meta().Set("Hub-Permission-Action", "read")
+		return denied
+	}
+	return nil
 }
 
 type attemptsReadResponse struct {
@@ -54,6 +104,19 @@ type attemptsReadResponse struct {
 }
 
 func (h *handler) readAttempts(w http.ResponseWriter, r *http.Request) {
+	if err := h.readPermission(r.Context(), r.Header, r.RemoteAddr); err != nil {
+		status := http.StatusInternalServerError
+		switch connect.CodeOf(err) {
+		case connect.CodeUnauthenticated:
+			status = http.StatusUnauthorized
+		case connect.CodePermissionDenied:
+			status = http.StatusForbidden
+		case connect.CodeUnavailable:
+			status = http.StatusServiceUnavailable
+		}
+		http.Error(w, err.Error(), status)
+		return
+	}
 	limit := 100
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		parsed, err := strconv.Atoi(raw)
@@ -156,6 +219,9 @@ func SendError(err error) error {
 }
 
 func (h *handler) Get(ctx context.Context, req *connect.Request[v1.GetRequest]) (*connect.Response[v1.GetResponse], error) {
+	if err := h.readPermission(ctx, req.Header(), req.Peer().Addr); err != nil {
+		return nil, err
+	}
 	recipient := h.service.ResolveRecipient(ctx)
 	n, receipts, err := h.service.GetForRecipient(ctx, req.Msg.GetId(), recipient)
 	if err != nil {
@@ -169,6 +235,9 @@ func (h *handler) Get(ctx context.Context, req *connect.Request[v1.GetRequest]) 
 }
 
 func (h *handler) List(ctx context.Context, req *connect.Request[v1.ListRequest]) (*connect.Response[v1.ListResponse], error) {
+	if err := h.readPermission(ctx, req.Header(), req.Peer().Addr); err != nil {
+		return nil, err
+	}
 	recipient := h.service.ResolveRecipient(ctx)
 	items, err := h.service.ListForRecipient(ctx, recipient, int(req.Msg.GetLimit()))
 	if err != nil {

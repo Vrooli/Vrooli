@@ -3,6 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { sessionApi, type BrowserSession } from "../api/session";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 /** The browser retains only display state. Canonical HttpOnly cookies carry credentials. */
 export function AccountSession() {
@@ -55,19 +59,19 @@ export function AccountSession() {
     {session?.authenticated ? <>
       <p role="status">{t(copy.signedIn, { account: session.email || session.subject })}</p>
       {session.expiresAt && <p>{t(copy.expires, { time: new Date(session.expiresAt).toLocaleString() })}</p>}
-      <button className="lightdesk-button" disabled={busy} onClick={() => void perform(sessionApi.refresh)}>{t(copy.renew)}</button>
-      <button className="lightdesk-button" disabled={busy} onClick={() => void perform(sessionApi.logout, false)}>{t(copy.signOut)}</button>
+      <RclButton type="submit" className="lightdesk-button" disabled={busy} onClick={() => void perform(sessionApi.refresh)}>{t(copy.renew)}</RclButton>
+      <RclButton type="submit" className="lightdesk-button" disabled={busy} onClick={() => void perform(sessionApi.logout, false)}>{t(copy.signOut)}</RclButton>
     </> : <form className="lightdesk-settings-form" onSubmit={login}>
       <p role="status">{t(session ? copy.signedOut : copy.checking)}</p>
-      <label className="lightdesk-field">{t(copy.email)}<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy}/></label>
-      <label className="lightdesk-field">{t(copy.password)}<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy}/></label>
+      <label className="lightdesk-field">{t(copy.email)}<RclInput type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy}/></label>
+      <label className="lightdesk-field">{t(copy.password)}<RclInput type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy}/></label>
       {mfaRequired && <>
         <p role="status">{t(copy.mfaRequired)}</p>
-        <label className="lightdesk-check"><input type="checkbox" checked={recovery} onChange={(event) => { setRecovery(event.target.checked); setFactor(""); }}/>{t(copy.useRecovery)}</label>
-        <label className="lightdesk-field">{t(recovery ? copy.recoveryCode : copy.totpCode)}<input autoComplete="one-time-code" required value={factor} onChange={(event) => setFactor(event.target.value)} disabled={busy}/></label>
+        <RclCheckbox className="lightdesk-check" label={<>{t(copy.useRecovery)}</>} checked={recovery} onChange={(event) => { setRecovery(event.target.checked); setFactor(""); }} />
+        <label className="lightdesk-field">{t(recovery ? copy.recoveryCode : copy.totpCode)}<RclInput autoComplete="one-time-code" required value={factor} onChange={(event) => setFactor(event.target.value)} disabled={busy}/></label>
       </>}
-      <button type="submit" className="lightdesk-button lightdesk-button--primary" disabled={busy}>{t(copy.signIn)}</button>
-      <button type="button" className="lightdesk-button" disabled={busy} onClick={() => void perform(sessionApi.refresh)}>{t(copy.renew)}</button>
+      <RclButton type="submit" className="lightdesk-button lightdesk-button--primary" disabled={busy}>{t(copy.signIn)}</RclButton>
+      <RclButton type="button" className="lightdesk-button" disabled={busy} onClick={() => void perform(sessionApi.refresh)}>{t(copy.renew)}</RclButton>
     </form>}
     {error && <p role="alert" className="lightdesk-alert">{error}</p>}
   </section>;

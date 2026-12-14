@@ -11,6 +11,7 @@ import {
   setLocale,
   useTranslation,
 } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export type CliHealthTab = "search" | "validate" | "status" | "composition";
 
@@ -39,7 +40,7 @@ function Utility() {
       data-testid={selectors.locale.switcher}
     >
       {SUPPORTED_LOCALES.map((code) => (
-        <button
+        <RclButton
           key={code}
           type="button"
           data-testid={selectors.locale.toggle({ code })}
@@ -48,7 +49,7 @@ function Utility() {
           className="rounded-control px-2 py-1 text-xs text-app-muted-foreground hover:text-app-foreground"
         >
           {getLocaleConfig(code).nativeLabel}
-        </button>
+        </RclButton>
       ))}
     </div>
   );
@@ -79,19 +80,6 @@ export function AppShell({ children, activeTab, onTabChange }: Props) {
         current: selectedTab === id,
         testId,
       }))}
-      renderLink={(item, props) => (
-        <a
-          href={props.href}
-          aria-current={props["aria-current"]}
-          data-testid={props["data-testid"]}
-          onClick={(event) => {
-            event.preventDefault();
-            selectTab(item.id as CliHealthTab);
-          }}
-        >
-          {props.children}
-        </a>
-      )}
       onNavigate={(item) => selectTab(item.id as CliHealthTab)}
       header={
         <div className="min-w-0" data-testid={selectors.nav.root}>

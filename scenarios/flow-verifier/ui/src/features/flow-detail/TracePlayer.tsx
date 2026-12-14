@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from "react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import type { FlowTrace } from "../../api/inventory";
 import { useTranslation } from "../../i18n";
 
@@ -87,20 +88,15 @@ export function TracePlayer({ traces, graphProps }: TracePlayerProps) {
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
           <span>{t("tracePlayer.selectLabel", { defaultValue: "Trace" })}</span>
-          <select
+          <Select
+            variant="compact"
             data-testid="trace-player-select"
-            value={state.traceIdx}
+            value={String(state.traceIdx)}
             onChange={(e) =>
               dispatch({ type: "selectTrace", idx: Number(e.target.value) })
             }
-            className="rounded-control border border-app-border bg-app-surface-muted px-2 py-1 text-sm text-app-foreground"
-          >
-            {traces.map((tr, i) => (
-              <option key={tr.name} value={i}>
-                {tr.name}
-              </option>
-            ))}
-          </select>
+            options={traces.map((trace, index) => ({ value: String(index), label: trace.name }))}
+          />
         </label>
         <Button
           data-testid="trace-player-prev"

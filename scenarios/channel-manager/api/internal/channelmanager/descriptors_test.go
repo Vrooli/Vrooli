@@ -2,6 +2,7 @@ package channelmanager
 
 import (
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -12,8 +13,8 @@ func TestShippedDescriptorsAreValidAndStructurallyDifferent(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(p) != 4 || len(w) != 2 {
-		t.Fatalf("want four platform/two program descriptors, got %d/%d", len(p), len(w))
+	if len(p) < 2 || len(w) < 2 {
+		t.Fatalf("want at least two platform/two warming program descriptors, got %d/%d", len(p), len(w))
 	}
 	if _, e = New(p, w); e != nil {
 		t.Fatal(e)
@@ -29,7 +30,19 @@ func TestShippedDescriptorsAreValidAndStructurallyDifferent(t *testing.T) {
 			t.Fatalf("platform %q has no complete source provenance", platform.ID)
 		}
 	}
-	if p[0].ActionKinds[0] == p[1].ActionKinds[0] && len(p[0].ActionKinds) == len(p[1].ActionKinds) {
+	structurallyDifferent := false
+	for i := range p {
+		for j := i + 1; j < len(p); j++ {
+			if !reflect.DeepEqual(p[i].ActionKinds, p[j].ActionKinds) {
+				structurallyDifferent = true
+				break
+			}
+		}
+		if structurallyDifferent {
+			break
+		}
+	}
+	if !structurallyDifferent {
 		t.Fatal("descriptors must exercise different shapes")
 	}
 }

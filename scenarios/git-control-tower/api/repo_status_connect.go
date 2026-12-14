@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	repodomain "git-control-tower/internal/repo"
@@ -114,6 +115,52 @@ func (s *Server) getRepoChangeMetricsConnect(ctx context.Context, req *repov1.Ge
 		StatusSnapshotId: expected,
 		FileStats:        repoFileStatsProto(stats),
 	}, nil
+}
+
+func (s *Server) getRepoStatusCacheMetricsConnect(_ context.Context, _ *repov1.GetRepoStatusCacheMetricsRequest) (*repov1.GetRepoStatusCacheMetricsResponse, error) {
+	cache := s.statusCache
+	if cache == nil {
+		cache = defaultRepoStatusCache
+	}
+	metrics := cache.MetricsSnapshot()
+	pageCache := s.statusPageCache
+	if pageCache == nil {
+		pageCache = defaultRepoStatusPageCache
+	}
+	paged := pageCache.MetricsSnapshot()
+	return &repov1.GetRepoStatusCacheMetricsResponse{
+		StartedAt:             metrics.StartedAt.UTC().Format(time.RFC3339Nano),
+		Requests:              metrics.Requests,
+		FreshHits:             metrics.FreshHits,
+		Misses:                metrics.Misses,
+		SharedLoadRequests:    metrics.SharedLoadRequests,
+		Loads:                 metrics.Loads,
+		LoadErrors:            metrics.LoadErrors,
+		InvalidatedLoads:      metrics.InvalidatedLoads,
+		FreshHitAge:           millisecondDistributionProto(metrics.FreshHitAges),
+		LoadDuration:          millisecondDistributionProto(metrics.LoadDurations),
+		StatusCommandDuration: millisecondDistributionProto(metrics.StatusCommandTimes),
+		PostStatusDuration:    millisecondDistributionProto(metrics.PostStatusTimes),
+		PagedSnapshotCache: &repov1.RepoStatusPageCacheMetrics{
+			StartedAt: paged.StartedAt.UTC().Format(time.RFC3339Nano), StoreCalls: paged.StoreCalls,
+			SnapshotsCreated: paged.SnapshotsCreated, SnapshotsReused: paged.SnapshotsReused,
+			StoreErrors: paged.StoreErrors, ContinuationRequests: paged.ContinuationRequests,
+			ContinuationHits: paged.ContinuationHits, ContinuationExpired: paged.ContinuationExpired,
+			ContinuationErrors: paged.ContinuationErrors, CursorFailures: paged.CursorFailures,
+			FileSnapshotRequests: paged.FileSnapshotRequests, FileSnapshotHits: paged.FileSnapshotHits,
+			FileSnapshotMisses: paged.FileSnapshotMisses, Invalidated: paged.Invalidated,
+			Evictions: paged.Evictions, CurrentEntries: paged.CurrentEntries, CurrentBytes: paged.CurrentBytes,
+			SnapshotAge: millisecondDistributionProto(paged.SnapshotAges),
+		},
+	}, nil
+}
+
+func millisecondDistributionProto(value MillisecondDistribution) *repov1.MillisecondDistribution {
+	return &repov1.MillisecondDistribution{
+		SampleCount: value.Samples, UnknownCount: value.Unknown, SamplesCapped: value.Capped,
+		MinMillis: value.Min, P50Millis: value.P50, P95Millis: value.P95,
+		P99Millis: value.P99, MaxMillis: value.Max,
+	}
 }
 
 func repoFilesStatusFromProto(files *repov1.FilesStatus) RepoFilesStatus {

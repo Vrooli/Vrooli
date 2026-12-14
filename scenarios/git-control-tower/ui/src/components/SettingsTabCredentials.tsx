@@ -8,8 +8,8 @@ import {
   RefreshCw,
   Lock,
 } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Badge } from "./ui/badge";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import {
   useCredentials,
   useSaveCredential,
@@ -178,7 +178,7 @@ export function SettingsTabCredentials({
     return (
       <div className="text-center py-8">
         <AlertCircle className="h-8 w-8 text-slate-500 mx-auto mb-3" />
-        <p className="text-sm text-slate-400 mb-2">No remote configured</p>
+        <p className="text-sm text-app-muted-foreground mb-2">No remote configured</p>
         <p className="text-xs text-slate-500">
           Add an upstream remote to configure credentials.
         </p>
@@ -187,8 +187,8 @@ export function SettingsTabCredentials({
   }
 
   const inputClasses = isMobile
-    ? "w-full rounded-xl border border-slate-700 bg-slate-900/60 px-4 py-3 text-sm text-slate-100 placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-    : "w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500";
+    ? "w-full rounded-xl border border-app-border bg-app-surface/60 px-4 py-3 text-sm text-slate-100 placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+    : "w-full rounded-lg border border-app-border bg-app-surface/60 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500";
 
   const buttonHeight = isMobile ? "h-11" : "h-8";
 
@@ -201,7 +201,7 @@ export function SettingsTabCredentials({
         </h3>
         <div className={`flex items-center gap-2 ${isMobile ? "flex-col" : "flex-row"}`}>
           <div className={`flex-1 ${isMobile ? "w-full" : ""}`}>
-            <div className={`flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/40 ${isMobile ? "px-4 py-3" : "px-3 py-2"}`}>
+            <div className={`flex items-center gap-2 rounded-lg border border-app-border bg-app-surface/40 ${isMobile ? "px-4 py-3" : "px-3 py-2"}`}>
               <Badge variant={isSSH ? "info" : "staged"} className="text-[10px] shrink-0">
                 {isSSH ? "SSH" : "HTTPS"}
               </Badge>
@@ -215,8 +215,7 @@ export function SettingsTabCredentials({
             size="sm"
             onClick={handleSwitchProtocol}
             disabled={updateUrlMutation.isPending}
-            className={`${buttonHeight} ${isMobile ? "w-full" : "shrink-0"}`}
-            style={{ background: "transparent" }}
+            className={`${buttonHeight} ${isMobile ? "w-full" : "shrink-0"} !bg-transparent`}
           >
             {updateUrlMutation.isPending ? (
               <RefreshCw className="h-3 w-3 animate-spin mr-2" />
@@ -233,18 +232,18 @@ export function SettingsTabCredentials({
         </h3>
         <div className={`flex items-center gap-2 rounded-lg border ${
           authStatus.loading
-            ? "border-slate-700 bg-slate-900/40"
+            ? "border-app-border bg-app-surface/40"
             : authStatus.success
               ? "border-emerald-700/50 bg-emerald-950/20"
               : authStatus.tested && authStatus.reachable
                 ? "border-red-700/50 bg-red-950/20"
                 : authStatus.tested
                   ? "border-amber-700/50 bg-amber-950/20"
-                  : "border-slate-700 bg-slate-900/40"
+                  : "border-app-border bg-app-surface/40"
         } ${isMobile ? "px-4 py-3" : "px-3 py-2"}`}>
           {authStatus.loading ? (
             <>
-              <RefreshCw className="h-4 w-4 text-slate-400 animate-spin shrink-0" />
+              <RefreshCw className="h-4 w-4 text-app-muted-foreground animate-spin shrink-0" />
               <span className={`text-slate-300 ${isMobile ? "text-sm" : "text-xs"}`}>
                 Checking authentication...
               </span>
@@ -271,7 +270,7 @@ export function SettingsTabCredentials({
             </>
           ) : authStatus.tested && authStatus.reachable ? (
             <>
-              <AlertCircle className="h-4 w-4 text-red-400 shrink-0" />
+              <AlertCircle className="h-4 w-4 text-app-danger shrink-0" />
               <span className={`text-red-200 ${isMobile ? "text-sm" : "text-xs"}`}>
                 Authentication failed — check credentials
               </span>
@@ -286,7 +285,7 @@ export function SettingsTabCredentials({
           ) : (
             <>
               <AlertCircle className="h-4 w-4 text-slate-500 shrink-0" />
-              <span className={`text-slate-400 ${isMobile ? "text-sm" : "text-xs"}`}>
+              <span className={`text-app-muted-foreground ${isMobile ? "text-sm" : "text-xs"}`}>
                 Not tested yet
               </span>
             </>
@@ -303,7 +302,7 @@ export function SettingsTabCredentials({
 
           <div className={isMobile ? "space-y-4" : "space-y-3"}>
             <div className={isMobile ? "space-y-2" : "space-y-1"}>
-              <label className={`text-slate-400 ${isMobile ? "text-sm" : "text-[11px]"}`}>
+              <label className={`text-app-muted-foreground ${isMobile ? "text-sm" : "text-[11px]"}`}>
                 Username
               </label>
               <input
@@ -317,7 +316,7 @@ export function SettingsTabCredentials({
             </div>
 
             <div className={isMobile ? "space-y-2" : "space-y-1"}>
-              <label className={`text-slate-400 ${isMobile ? "text-sm" : "text-[11px]"}`}>
+              <label className={`text-app-muted-foreground ${isMobile ? "text-sm" : "text-[11px]"}`}>
                 Personal Access Token
               </label>
               <div className="relative">
@@ -374,8 +373,7 @@ export function SettingsTabCredentials({
                 size="sm"
                 onClick={handleTest}
                 disabled={testMutation.isPending}
-                className={`${buttonHeight} ${isMobile ? "w-full" : ""}`}
-                style={{ background: "transparent" }}
+                className={`${buttonHeight} ${isMobile ? "w-full" : ""} !bg-transparent`}
               >
                 {testMutation.isPending ? (
                   <RefreshCw className="h-3 w-3 animate-spin mr-2" />
@@ -395,7 +393,7 @@ export function SettingsTabCredentials({
             )}
 
             {saveMutation.error && (
-              <div className="flex items-center gap-2 text-red-400">
+              <div className="flex items-center gap-2 text-app-danger">
                 <AlertCircle className="h-4 w-4" />
                 <span className={isMobile ? "text-sm" : "text-xs"}>
                   {saveMutation.error.message || "Failed to save credentials"}
@@ -405,7 +403,7 @@ export function SettingsTabCredentials({
 
             {testResult && (
               <div className={`flex items-center gap-2 ${
-                testResult.success ? "text-emerald-400" : "text-red-400"
+                testResult.success ? "text-emerald-400" : "text-app-danger"
               }`}>
                 {testResult.success ? (
                   <CheckCircle className="h-4 w-4" />

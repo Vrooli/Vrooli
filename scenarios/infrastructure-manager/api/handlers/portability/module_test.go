@@ -205,3 +205,17 @@ func TestNarrowFleetRejectsAnUnknownView(t *testing.T) {
 		t.Fatal("expected an unknown view to be rejected")
 	}
 }
+
+func TestManifestOnlyGridIncludesDeclarationsWithoutHostObservations(t *testing.T) {
+	response, err := handlerFor(repoRoot(t)).GetGrid(context.Background(), connect.NewRequest(&portabilityv1.GetGridRequest{ManifestOnly: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	grid := response.Msg.GetGrid()
+	if len(grid.GetCapabilities()) == 0 || len(grid.GetResources()) == 0 || grid.GetSkipBudget() == nil {
+		t.Fatal("missing platform support inputs")
+	}
+	if len(grid.GetObservedSafeguards()) != 0 {
+		t.Fatal("manifest-only response contains live observations")
+	}
+}

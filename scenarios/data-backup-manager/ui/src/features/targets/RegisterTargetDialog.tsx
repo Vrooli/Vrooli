@@ -1,10 +1,10 @@
 import { useState } from "react";
 
-import { Dialog } from "../../components/ui/dialog";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { Field } from "../../components/ui/field";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Select } from "../../components/ui/select";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useRegisterTarget } from "../../hooks/useTargets";
 import { SourceKind } from "../../api/targets";
 import { SOURCE_KIND_OPTIONS, sourceKindSlug } from "../../lib/status";
@@ -70,7 +70,7 @@ export function RegisterTargetDialog({ open, onClose }: { open: boolean; onClose
       open={open}
       onClose={close}
       title={t(strings.targets.register)}
-      data-testid={selectors.targets.form}
+      testId={selectors.targets.form}
       footer={
         <>
           <Button
@@ -94,7 +94,7 @@ export function RegisterTargetDialog({ open, onClose }: { open: boolean; onClose
           </Button>
         </>
       }
-    >
+     closeLabel={t(strings.common.close)}>
       <div className="flex flex-col gap-4">
         <Field label={t(strings.targets.owner)} hint={t(strings.targets.ownerHint)} error={ownerError}>
           {(p) => (
@@ -120,16 +120,14 @@ export function RegisterTargetDialog({ open, onClose }: { open: boolean; onClose
           {(p) => (
             <Select
               {...p}
+              options={SOURCE_KIND_OPTIONS.map((opt) => ({
+                value: String(opt.kind),
+                label: t(SOURCE_KIND_STRINGS[sourceKindSlug(opt.kind)]),
+              }))}
               data-testid={selectors.targets.formKind}
               value={kind}
               onChange={(e) => setKind(Number(e.target.value))}
-            >
-              {SOURCE_KIND_OPTIONS.map((opt) => (
-                <option key={opt.slug} value={opt.kind}>
-                  {t(SOURCE_KIND_STRINGS[sourceKindSlug(opt.kind)])}
-                </option>
-              ))}
-            </Select>
+            />
           )}
         </Field>
         {kind === SourceKind.WORKSPACE_CHECKPOINT && <p role="note" className="text-sm text-app-muted-foreground">{t(strings.targets.checkpointHint)}</p>}

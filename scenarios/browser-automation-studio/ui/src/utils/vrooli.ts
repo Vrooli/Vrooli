@@ -42,8 +42,7 @@ export async function openScenario(scenarioName: string): Promise<void> {
   const portInfo = await getScenarioPort(scenarioName);
 
   if (!portInfo || !portInfo.url) {
-    alert(`Failed to get port information for ${scenarioName}. Make sure the scenario is running.`);
-    return;
+    throw new Error(`Failed to get port information for ${scenarioName}. Make sure the scenario is running.`);
   }
 
   // Open in new tab

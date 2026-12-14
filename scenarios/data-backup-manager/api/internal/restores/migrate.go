@@ -19,13 +19,15 @@ var addedColumns = []struct {
 	ddl  string
 }{
 	{name: "updated_at", ddl: "ALTER TABLE restores ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''"},
+	{name: "cancel_requested_at", ddl: "ALTER TABLE restores ADD COLUMN cancel_requested_at TEXT NOT NULL DEFAULT ''"},
+	{name: "cancel_reason", ddl: "ALTER TABLE restores ADD COLUMN cancel_reason TEXT NOT NULL DEFAULT ''"},
 }
 
 // EnsureColumns applies additive column migrations to an existing restores
 // table. It is safe to call on every boot and on a freshly created table. Call
 // it after EnsureSchemas has created the base table. This is what lets the
-// async-restore heartbeat column (updated_at) land on a database that predates
-// it without losing restore history.
+// async-restore heartbeat and cancellation intent columns land on a database
+// that predates them without losing restore history.
 func EnsureColumns(ctx context.Context, db database.SQLExecutor) error {
 	existing, err := dbschema.TableColumns(ctx, db, "restores")
 	if err != nil {

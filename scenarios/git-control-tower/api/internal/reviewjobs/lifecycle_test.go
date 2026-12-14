@@ -6,7 +6,7 @@ import (
 )
 
 func TestJobLifecycleTransitionMatrix(t *testing.T) {
-	states := []State{Queued, Dispatching, Running, AwaitingInput, Partial, Succeeded, Failed, Cancelled, Interrupted, Cancelling, Stale}
+	states := []State{Queued, Dispatching, Running, AwaitingInput, AwaitingProvider, Partial, Succeeded, Failed, Cancelled, Interrupted, Cancelling, Stale}
 	allowed := map[[2]State]bool{
 		{Queued, Dispatching}:        true,
 		{Queued, Running}:            true,
@@ -16,6 +16,7 @@ func TestJobLifecycleTransitionMatrix(t *testing.T) {
 		{Queued, Interrupted}:        true,
 		{Running, Queued}:            true,
 		{Running, AwaitingInput}:     true,
+		{Running, AwaitingProvider}:  true,
 		{Running, Partial}:           true,
 		{Running, Succeeded}:         true,
 		{Running, Failed}:            true,
@@ -26,6 +27,7 @@ func TestJobLifecycleTransitionMatrix(t *testing.T) {
 		{Dispatching, Queued}:        true,
 		{Dispatching, Running}:       true,
 		{Dispatching, AwaitingInput}: true,
+		{Dispatching, AwaitingProvider}: true,
 		{Dispatching, Succeeded}:     true,
 		{Dispatching, Failed}:        true,
 		{Dispatching, Cancelled}:     true,
@@ -40,6 +42,7 @@ func TestJobLifecycleTransitionMatrix(t *testing.T) {
 		{AwaitingInput, Cancelling}:  true,
 		{AwaitingInput, Stale}:       true,
 		{AwaitingInput, Interrupted}: true,
+		{AwaitingProvider, Cancelled}: true,
 		{Partial, Queued}:            true,
 		{Partial, Running}:           true,
 		{Partial, Succeeded}:         true,

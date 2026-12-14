@@ -6,8 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"time"
-
-	"github.com/vrooli/api-core/identity"
 )
 
 const (
@@ -48,10 +46,24 @@ func (b googleMailModifyBroker) Modify(ctx context.Context, in gmailModifyReques
 	}
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
+	req, err := b.modifyRequest(ctx, in)
+	if err != nil {
+		return gmailModifyReceipt{}, errMailModify
+	}
+	// RoundTrip does not follow redirects and the transport does not retry this
+	// provider mutation.
+	response, err := readGmailResponse(b.oauth.transport, req, 1<<20)
+	if err != nil || response.Status != http.StatusOK {
+		return gmailModifyReceipt{}, errMailModify
+	}
+	return decodeGmailModifyReceipt(response.Body, in.MessageID, in.Action)
+}
+
+func (b googleMailModifyBroker) modifyRequest(ctx context.Context, in gmailModifyRequest) (*http.Request, error) {
 	query := gmailReadRequest{Owner: in.Owner, Connection: in.Connection, Binding: in.Binding}
 	record, profile, token, err := b.authorizedToken(ctx, query, hasGmailModifyScope)
 	if err != nil {
-		return gmailModifyReceipt{}, errMailModify
+		return nil, errMailModify
 	}
 	add, remove := mailActionLabels(in.Action)
 	payload, err := json.Marshal(struct {
@@ -59,28 +71,26 @@ func (b googleMailModifyBroker) Modify(ctx context.Context, in gmailModifyReques
 		Remove []string `json:"removeLabelIds,omitempty"`
 	}{Add: add, Remove: remove})
 	if err != nil {
-		return gmailModifyReceipt{}, errMailModify
+		return nil, errMailModify
 	}
 	req, err := newGmailRequest(ctx, http.MethodPost, gmailModifyURL+in.MessageID+"/modify", token, payload)
 	if err != nil {
-		return gmailModifyReceipt{}, errMailModify
+		return nil, errMailModify
 	}
 	// Encoding a request takes time; fence the provider call against
 	// binding, scope, credential or client-profile changes during encoding.
 	if !b.providerBindingCurrent(ctx, query, record, profile, hasGmailModifyScope) {
-		return gmailModifyReceipt{}, errMailModify
+		return nil, errMailModify
 	}
-	// RoundTrip does not follow redirects. No idempotency header is supplied,
-	// so the transport must not retry this provider request.
-	response, err := readGmailResponse(b.oauth.transport, req, 1<<20)
-	if err != nil || response.Status != http.StatusOK {
-		return gmailModifyReceipt{}, errMailModify
-	}
+	return req, nil
+}
+
+func decodeGmailModifyReceipt(body []byte, messageID, action string) (gmailModifyReceipt, error) {
 	var result struct {
 		ID       string   `json:"id"`
 		LabelIDs []string `json:"labelIds"`
 	}
-	if json.Unmarshal(response.Body, &result) != nil || result.ID != in.MessageID || !validReturnedLabels(result.LabelIDs) || !actionReflected(in.Action, result.LabelIDs) {
+	if json.Unmarshal(body, &result) != nil || result.ID != messageID || !validReturnedLabels(result.LabelIDs) || !actionReflected(action, result.LabelIDs) {
 		return gmailModifyReceipt{}, errMailModify
 	}
 	return gmailModifyReceipt{MessageID: result.ID, LabelIDs: result.LabelIDs}, nil
@@ -94,11 +104,6 @@ func gmailModifyHandler(broker gmailModifyOperation) http.Handler {
 		}
 		if !input.valid() {
 			http.Error(w, "invalid request", http.StatusBadRequest)
-			return
-		}
-		p, _ := identity.PrincipalFromContext(r.Context())
-		if !p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt) {
-			http.Error(w, "verified Mail modifier required", http.StatusForbidden)
 			return
 		}
 		if broker == nil {

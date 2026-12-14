@@ -208,7 +208,9 @@ describe('WorkflowToolbar [REQ:BAS-WORKFLOW-BUILDER-ZOOM] [REQ:BAS-WORKFLOW-BUIL
       renderToolbar({ graphWidth: 500 });
 
       const canvasOptionsButton = screen.getByTitle(/Canvas options/i);
+      expect(canvasOptionsButton).toHaveAttribute('aria-expanded', 'false');
       await user.click(canvasOptionsButton);
+      expect(canvasOptionsButton).toHaveAttribute('aria-expanded', 'true');
 
       // Menu items should appear
       expect(screen.getByText('Fit to view')).toBeInTheDocument();
@@ -220,7 +222,9 @@ describe('WorkflowToolbar [REQ:BAS-WORKFLOW-BUILDER-ZOOM] [REQ:BAS-WORKFLOW-BUIL
       renderToolbar({ graphWidth: 500 });
 
       const selectionActionsButton = screen.getByTitle('Selection actions');
+      expect(selectionActionsButton).toHaveAttribute('aria-expanded', 'false');
       await user.click(selectionActionsButton);
+      expect(selectionActionsButton).toHaveAttribute('aria-expanded', 'true');
 
       // Menu items should appear
       expect(screen.getByText('Duplicate selected')).toBeInTheDocument();

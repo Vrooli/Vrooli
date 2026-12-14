@@ -3,6 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import type { SearchInvariantCandidatesResponse } from "@vrooli/proto-types/code-facts/v1/facts/facts_pb";
 
 import { matchInvariantCandidateReceipt, searchInvariantCandidates } from "../../api/invariantCandidates";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 const UNKNOWN_LAYERS = ["Type", "Database", "Test", "Runtime"] as const;
 
@@ -27,19 +29,19 @@ export function InvariantCandidatePanel() {
       <form className="mt-4 grid gap-3 lg:grid-cols-[180px_220px_1fr_auto]" onSubmit={submit}>
         <label className="flex flex-col gap-1 text-sm">
           Scenario slug
-          <input aria-label="Scenario slug" value={scenario} onChange={(event) => setScenario(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
+          <RclInput aria-label="Scenario slug" value={scenario} onChange={(event) => setScenario(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Relative source path
-          <input aria-label="Relative source path" value={path} onChange={(event) => setPath(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
+          <RclInput aria-label="Relative source path" value={path} onChange={(event) => setPath(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Candidate question
-          <input aria-label="Candidate question" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
+          <RclInput aria-label="Candidate question" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
         </label>
-        <button type="submit" disabled={search.isPending || !query.trim() || !scenario.trim() || !path.trim()} className="rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground lg:self-end">
+        <RclButton type="submit" disabled={search.isPending || !query.trim() || !scenario.trim() || !path.trim()} className="rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground lg:self-end">
           {search.isPending ? "Searching…" : "Search candidates"}
-        </button>
+        </RclButton>
       </form>
 
       {search.error && <p role="alert" className="mt-3 text-sm text-app-danger">Candidate search failed: {search.error.message}</p>}
@@ -88,11 +90,11 @@ function CandidateReceiptMatch({ candidate }: { candidate: SearchInvariantCandid
       <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
         <label className="flex min-w-64 flex-1 flex-col gap-1 text-xs text-app-muted-foreground">
           Test Genie receipt ID
-          <input aria-label={`Test Genie receipt ID for ${candidate.id}`} value={receiptId} onChange={(event) => setReceiptId(event.target.value)} maxLength={256} className="rounded-md border border-app-border bg-app-background px-3 py-2 font-mono text-xs" />
+          <RclInput aria-label={`Test Genie receipt ID for ${candidate.id}`} value={receiptId} onChange={(event) => setReceiptId(event.target.value)} maxLength={256} className="rounded-md border border-app-border bg-app-background px-3 py-2 font-mono text-xs" />
         </label>
-        <button type="submit" disabled={match.isPending || !receiptId.trim()} className="rounded-md border border-app-border px-3 py-2 text-xs font-semibold">
+        <RclButton type="submit" disabled={match.isPending || !receiptId.trim()} className="rounded-md border border-app-border px-3 py-2 text-xs font-semibold">
           {match.isPending ? "Checking receipt…" : "Check exact receipt"}
-        </button>
+        </RclButton>
       </form>
       {match.error && <p role="alert" className="text-xs text-app-danger">Receipt verification unavailable: {match.error.message}</p>}
       {match.data && <p role="status" className="text-xs text-app-muted-foreground">

@@ -21,6 +21,8 @@ import { selectors } from '@constants/selectors';
 import { TabEmptyState, ProjectsEmptyPreview } from '@/views/DashboardView/previews';
 import { ProjectImportModal } from '@/domains/import';
 import { ExperienceSurface, type ExperienceSurfaceState } from '@vrooli/react-component-library/ExperienceSurface/1';
+import { useConfirmDialog } from '@hooks/useConfirmDialog';
+import { ConfirmDialog } from '@shared/ui/ConfirmDialog';
 
 interface ProjectsTabProps {
   onProjectSelect: (project: Project) => void;
@@ -49,6 +51,7 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
   const [deletingProjectId, setDeletingProjectId] = useState<string | null>(null);
   const [showActionsFor, setShowActionsFor] = useState<string | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
+  const { dialogState, requestConfirmation, close } = useConfirmDialog();
 
   const handleImportSuccess = useCallback((project: Project) => {
     onProjectSelect(project);
@@ -79,9 +82,7 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
     e.stopPropagation();
     setShowActionsFor(null);
 
-    const confirmed = window.confirm(
-      `Delete "${projectName}" and all its workflows? This action cannot be undone.`
-    );
+    const confirmed = await requestConfirmation({ title: 'Delete project?', message: `Delete "${projectName}" and all its workflows? This action cannot be undone.`, confirmLabel: 'Delete', danger: true });
     if (!confirmed) return;
 
     setDeletingProjectId(projectId);
@@ -93,7 +94,7 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
     } finally {
       setDeletingProjectId(null);
     }
-  }, [deleteProject]);
+  }, [requestConfirmation, deleteProject]);
 
   const handleRunAllWorkflows = async (e: React.MouseEvent, projectId: string) => {
     e.stopPropagation();
@@ -114,14 +115,14 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
   };
 
   const renderHero = () => (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-gradient-to-r from-gray-900/80 via-gray-900 to-blue-900/20 border border-gray-800/80 rounded-2xl p-4">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-gradient-to-r from-[color:var(--color-neutral-gray-900)]/80 via-[color:var(--color-neutral-gray-900)] to-[color:var(--color-primary-blue-900)]/20 border border-[color:var(--color-neutral-gray-800)]/80 rounded-2xl p-4">
       <div className="space-y-2">
-        <div className="text-xs text-gray-400">Projects</div>
-        <div className="text-xl font-semibold text-white">
+        <div className="text-xs text-[color:var(--color-neutral-gray-400)]">Projects</div>
+        <div className="text-xl font-semibold text-[color:var(--color-contrast-light)]">
           Organize, launch, and share your automations
         </div>
-        <div className="flex flex-wrap gap-2 text-xs text-gray-300">
-          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-100">
+        <div className="flex flex-wrap gap-2 text-xs text-[color:var(--color-neutral-gray-300)]">
+          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[color:var(--color-primary-blue-500)]/15 border border-[color:var(--color-primary-blue-500)]/30 text-[color:var(--color-primary-blue-100)]">
             <FolderOpen size={12} /> {projects.length} project{projects.length !== 1 ? 's' : ''}
           </span>
         </div>
@@ -137,7 +138,7 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
         </button>
         <button
           onClick={() => setShowImportModal(true)}
-          className="flex items-center gap-2 px-4 py-2 min-h-[44px] bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-600 rounded-lg transition-colors w-full sm:w-auto justify-center"
+          className="flex items-center gap-2 px-4 py-2 min-h-[44px] bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-200)] border border-[color:var(--color-neutral-gray-600)] rounded-lg transition-colors w-full sm:w-auto justify-center"
         >
           <Upload size={16} />
           Import
@@ -147,17 +148,18 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
   );
   return (
     <div className="space-y-6">
+      <ConfirmDialog state={dialogState} onClose={close} />
       {renderHero()}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-white">Your Projects</h2>
-          <p className="text-sm text-gray-400">{projects.length} projects</p>
+          <h2 className="text-lg font-semibold text-[color:var(--color-contrast-light)]">Your Projects</h2>
+          <p className="text-sm text-[color:var(--color-neutral-gray-400)]">{projects.length} projects</p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowImportModal(true)}
-            className="flex items-center gap-2 px-4 py-2 min-h-[44px] bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-600 rounded-lg transition-colors"
+            className="flex items-center gap-2 px-4 py-2 min-h-[44px] bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-200)] border border-[color:var(--color-neutral-gray-600)] rounded-lg transition-colors"
           >
             <Upload size={16} />
             Import
@@ -165,7 +167,7 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
           <button
             onClick={onCreateProject}
             data-testid={selectors.dashboard.newProjectButton}
-            className="flex items-center gap-2 px-4 py-2 min-h-[44px] bg-flow-accent hover:bg-blue-600 text-white rounded-lg transition-colors"
+            className="flex items-center gap-2 px-4 py-2 min-h-[44px] bg-flow-accent hover:bg-app-primary text-[color:var(--color-contrast-light)] rounded-lg transition-colors"
           >
             <Plus size={16} />
             New Project
@@ -175,19 +177,19 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
 
       {/* Search */}
       <div className="relative">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)]" />
         <input
           type="text"
           placeholder="Search projects..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full pl-10 pr-10 py-2 min-h-[44px] bg-gray-800/50 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-flow-accent"
+          className="w-full pl-10 pr-10 py-2 min-h-[44px] bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent"
           data-testid={selectors.projects.search.input}
         />
         {searchTerm && (
           <button
             onClick={() => setSearchTerm('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)]"
             data-testid={selectors.projects.search.clearButton}
           >
             <X size={16} />
@@ -212,7 +214,7 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="animate-pulse bg-gray-800/50 border border-gray-700 rounded-xl p-5 h-40" />
+            <div key={i} className="animate-pulse bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-xl p-5 h-40" />
           ))}
         </div>
       ) : filteredProjects.length === 0 ? (
@@ -245,8 +247,8 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
           />
         ) : (
           <div className="text-center py-12">
-            <Search size={32} className="mx-auto mb-4 text-gray-600" />
-            <p className="text-gray-400">No projects match "{searchTerm}"</p>
+            <Search size={32} className="mx-auto mb-4 text-[color:var(--color-neutral-gray-600)]" />
+            <p className="text-[color:var(--color-neutral-gray-400)]">No projects match "{searchTerm}"</p>
           </div>
         )
       ) : (
@@ -264,7 +266,7 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
               <div
                 key={project.id}
                 onClick={() => !isDeleting && onProjectSelect(project)}
-                className={`group relative bg-gray-800/50 border border-gray-700 rounded-xl p-5 cursor-pointer hover:border-flow-accent/60 hover:shadow-lg hover:shadow-blue-500/10 transition-all ${
+                className={`group relative bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-xl p-5 cursor-pointer hover:border-flow-accent/60 hover:shadow-lg hover:shadow-[color:var(--color-primary-blue-500)]/10 transition-all ${
                   isDeleting ? 'opacity-50 pointer-events-none' : ''
                 }`}
                 data-testid={selectors.projects.card}
@@ -273,25 +275,25 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
               >
                 {/* Deleting Overlay */}
                 {isDeleting && (
-                  <div className="absolute inset-0 bg-gray-900/80 rounded-xl flex items-center justify-center z-10">
-                    <Loader size={24} className="animate-spin text-red-400" />
+                  <div className="absolute inset-0 bg-[color:var(--color-neutral-gray-900)]/80 rounded-xl flex items-center justify-center z-10">
+                    <Loader size={24} className="animate-spin text-[color:var(--color-danger-red-400)]" />
                   </div>
                 )}
 
                 {/* Project Header */}
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-flow-accent/20 to-blue-500/10 rounded-xl flex items-center justify-center border border-flow-accent/20">
+                    <div className="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-flow-accent/20 to-[color:var(--color-primary-blue-500)]/10 rounded-xl flex items-center justify-center border border-flow-accent/20">
                       <FolderOpen size={18} className="text-flow-accent" />
                     </div>
                     <div className="min-w-0">
                       <h3
-                        className="font-semibold text-white truncate"
+                        className="font-semibold text-[color:var(--color-contrast-light)] truncate"
                         data-testid={selectors.projects.cardTitle}
                       >
                         {project.name}
                       </h3>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-[color:var(--color-neutral-gray-500)]">
                         {workflowCount} workflow{workflowCount !== 1 ? 's' : ''}
                       </div>
                     </div>
@@ -304,7 +306,7 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
                         e.stopPropagation();
                         setShowActionsFor(isActionsOpen ? null : project.id);
                       }}
-                      className="flex items-center justify-center min-h-[44px] min-w-[44px] p-1.5 text-gray-500 hover:text-white hover:bg-gray-700 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                      className="flex items-center justify-center min-h-[44px] min-w-[44px] p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors opacity-0 group-hover:opacity-100"
                       aria-label={`Actions for ${project.name}`}
                     >
                       <MoreVertical size={16} />
@@ -319,19 +321,19 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
                             setShowActionsFor(null);
                           }}
                         />
-                        <div className="absolute right-0 top-full mt-1 z-30 w-48 bg-gray-800 border border-gray-700 rounded-lg shadow-xl overflow-hidden">
+                        <div className="absolute right-0 top-full mt-1 z-30 w-48 bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded-lg shadow-xl overflow-hidden">
                           <button
                             onClick={(e) => handleRunAllWorkflows(e, project.id)}
                             disabled={bulkExecutionInProgress[project.id]}
-                            className="w-full flex items-center gap-3 px-4 py-2.5 min-h-[44px] text-sm text-gray-300 hover:bg-gray-700 transition-colors"
+                            className="w-full flex items-center gap-3 px-4 py-2.5 min-h-[44px] text-sm text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] transition-colors"
                           >
                             <PlayCircle size={14} />
                             Run All Workflows
                           </button>
-                          <div className="border-t border-gray-700" />
+                          <div className="border-t border-[color:var(--color-neutral-gray-700)]" />
                           <button
                             onClick={(e) => handleDeleteProject(e, project.id, project.name)}
-                            className="w-full flex items-center gap-3 px-4 py-2.5 min-h-[44px] text-sm text-red-400 hover:bg-red-500/10 transition-colors"
+                            className="w-full flex items-center gap-3 px-4 py-2.5 min-h-[44px] text-sm text-[color:var(--color-danger-red-400)] hover:bg-[color:var(--color-danger-red-500)]/10 transition-colors"
                           >
                             <Trash2 size={14} />
                             Delete Project
@@ -344,13 +346,13 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
 
                 {/* Description */}
                 {project.description ? (
-                  <p className="text-sm text-gray-400 line-clamp-2 mb-3">{project.description}</p>
+                  <p className="text-sm text-[color:var(--color-neutral-gray-400)] line-clamp-2 mb-3">{project.description}</p>
                 ) : (
-                  <p className="text-sm text-gray-600 italic mb-3">No description</p>
+                  <p className="text-sm text-[color:var(--color-neutral-gray-600)] italic mb-3">No description</p>
                 )}
 
                 {/* Quick Actions - Always visible at bottom */}
-                <div className="flex items-center gap-2 pt-3 border-t border-gray-700/50">
+                <div className="flex items-center gap-2 pt-3 border-t border-[color:var(--color-neutral-gray-700)]/50">
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -360,7 +362,7 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
                         onProjectSelect(project);
                       }
                     }}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-medium text-blue-300 hover:text-blue-200 bg-blue-900/30 hover:bg-blue-900/50 border border-blue-500/30 hover:border-blue-500/50 rounded-lg transition-colors"
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-medium text-[color:var(--color-primary-blue-300)] hover:text-[color:var(--color-primary-blue-200)] bg-[color:var(--color-primary-blue-900)]/30 hover:bg-[color:var(--color-primary-blue-900)]/50 border border-[color:var(--color-primary-blue-500)]/30 hover:border-[color:var(--color-primary-blue-500)]/50 rounded-lg transition-colors"
                     title="Create new workflow in this project"
                   >
                     <Plus size={12} />
@@ -370,7 +372,7 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
                     <button
                       onClick={(e) => handleRunAllWorkflows(e, project.id)}
                       disabled={bulkExecutionInProgress[project.id]}
-                      className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-medium text-green-300 hover:text-green-200 bg-green-900/30 hover:bg-green-900/50 border border-green-500/30 hover:border-green-500/50 rounded-lg transition-colors disabled:opacity-50"
+                      className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-medium text-[color:var(--color-success-green-300)] hover:text-[color:var(--color-success-green-200)] bg-[color:var(--color-success-green-900)]/30 hover:bg-[color:var(--color-success-green-900)]/50 border border-[color:var(--color-success-green-500)]/30 hover:border-[color:var(--color-success-green-500)]/50 rounded-lg transition-colors disabled:opacity-50"
                       title="Run all workflows in this project"
                     >
                       {bulkExecutionInProgress[project.id] ? (
@@ -384,13 +386,13 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
                 </div>
 
                 {/* Stats Row */}
-                <div className="flex items-center justify-between text-xs text-gray-500 pt-2">
+                <div className="flex items-center justify-between text-xs text-[color:var(--color-neutral-gray-500)] pt-2">
                   <span className="flex items-center gap-1">
                     <Clock size={10} />
                     {formatDate(project.updated_at)}
                   </span>
                   {executionCount > 0 && (
-                    <span className="flex items-center gap-1 text-green-500/80">
+                    <span className="flex items-center gap-1 text-[color:var(--color-success-green-500)]/80">
                       <Play size={10} />
                       {executionCount} runs
                     </span>

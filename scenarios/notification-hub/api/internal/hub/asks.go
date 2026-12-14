@@ -424,6 +424,9 @@ type AnswerInput struct {
 	AskID, Answer, Actor, Note string
 	// ExpectedRevision binds an authenticated decision to the version reviewed.
 	ExpectedRevision *int
+	// ExpectedAnsweredAt turns an Answer request into an explicit replacement of
+	// the current answer. It is an optimistic-concurrency token from GetAsk.
+	ExpectedAnsweredAt string
 	// RootEnrollmentOwners is non-nil when a password proof relies on a Hub
 	// association. Rechecked inside the answer transaction against revocation.
 	RootEnrollmentOwners []RootEnrollmentGrant
@@ -1344,8 +1347,14 @@ func (s *Service) AnswerAsk(ctx context.Context, in AnswerInput) (AskRecord, err
 		return AskRecord{}, err
 	}
 	late := false
+	replacement := false
 	switch record.State {
 	case AskPending, AskEscalated:
+	case AskAnswered:
+		if in.ExpectedAnsweredAt == "" || in.ExpectedAnsweredAt != record.AnsweredAt || record.ProviderDecisionContext != nil {
+			return AskRecord{}, fmt.Errorf("%w: this answer cannot be replaced", ErrAskResolved)
+		}
+		replacement = true
 	case AskDefaulted, AskExpired:
 		if !record.AcceptsLateAnswer() {
 			return AskRecord{}, fmt.Errorf("%w: %s", ErrAskResolved, record.lateAnswerRefusal())
@@ -1403,18 +1412,101 @@ func (s *Service) AnswerAsk(ctx context.Context, in AnswerInput) (AskRecord, err
 	}
 	identityKind := strings.TrimSpace(in.AnsweredByIdentityKind)
 	identitySource := strings.TrimSpace(in.AnsweredByIdentitySource)
-	if identityKind != AnswerIdentityKindHuman || answeredBy == "" ||
+	if (identityKind != AnswerIdentityKindHuman && identityKind != AnswerIdentityKindAgent) || answeredBy == "" ||
 		(identitySource != AnswerIdentitySourceAccess && identitySource != AnswerIdentitySourceLocal && identitySource != AnswerIdentitySourcePassword) {
 		identityKind, identitySource = AnswerIdentityKindUnknown, ""
 	}
 	if hook := s.beforeAnswerCommit.Load(); hook != nil {
 		(*hook)()
 	}
-	return s.commitAnswer(ctx, record, answerPlan{
+	plan := answerPlan{
 		answer: answer, note: in.Note, late: late, responses: responses, notes: notes,
 		changes: in.Changes, images: images, attachments: attachments,
 		answeredBy: answeredBy, identityKind: identityKind, identitySource: identitySource, enrollmentOwners: in.RootEnrollmentOwners,
-	})
+	}
+	if replacement {
+		return s.commitAnswerReplacement(ctx, record, plan, in.ExpectedAnsweredAt)
+	}
+	return s.commitAnswer(ctx, record, plan)
+}
+
+// commitAnswerReplacement keeps the decision answered while replacing its
+// current response. The old response is archived in the same transaction and
+// the resolution outbox is reopened so the producer receives the correction.
+func (s *Service) commitAnswerReplacement(ctx context.Context, record AskRecord, plan answerPlan, expectedAnsweredAt string) (AskRecord, error) {
+	if plan.identitySource == AnswerIdentitySourcePassword || record.ProviderDecisionContext != nil {
+		return AskRecord{}, fmt.Errorf("%w: this answer cannot be replaced", ErrAskResolved)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return AskRecord{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var identityKind, identitySource string
+	err = tx.QueryRowContext(ctx, `SELECT identity_kind, identity_source FROM answer_identity WHERE ask_id=?`, record.ID).Scan(&identityKind, &identitySource)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return AskRecord{}, err
+	}
+	if identityKind == "" {
+		identityKind = AnswerIdentityKindUnknown
+	}
+	if identitySource == AnswerIdentitySourcePassword {
+		return AskRecord{}, fmt.Errorf("%w: password-authenticated answers cannot be replaced", ErrAskResolved)
+	}
+	var revision int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) + 1 FROM answer_history WHERE ask_id=?`, record.ID).Scan(&revision); err != nil {
+		return AskRecord{}, err
+	}
+	nowTime := s.clock.Now()
+	previousResolution, parseErr := time.Parse(time.RFC3339Nano, record.ResolvedAt)
+	if parseErr == nil && !nowTime.After(previousResolution) {
+		nowTime = previousResolution.Add(time.Nanosecond)
+	}
+	now := storedTime(nowTime)
+	_, err = tx.ExecContext(ctx, `INSERT INTO answer_history (id, ask_id, revision, answer, answered_by, answered_at, note, late, responses_json, attachment_notes_json, changes_json, images_json, attachments_json, answered_by_identity_kind, answered_by_identity_source, replaced_at)
+		SELECT ?, ask_id, ?, answer, answered_by, answered_at, note, late, responses_json, attachment_notes_json, changes_json, images_json, attachments_json, ?, ?, ? FROM answers WHERE ask_id=? AND answered_at=?`, uuid.NewString(), revision, identityKind, identitySource, now, record.ID, expectedAnsweredAt)
+	if err != nil {
+		return AskRecord{}, err
+	}
+	changesJSON, _ := json.Marshal(plan.changes)
+	imagesJSON, _ := json.Marshal(plan.images)
+	attachmentsJSON, _ := json.Marshal(plan.attachments)
+	result, err := tx.ExecContext(ctx, `UPDATE answers SET answer=?, answered_by=?, answered_at=?, note=?, late=late, responses_json=CASE WHEN ? THEN ? ELSE responses_json END, attachment_notes_json=CASE WHEN ? THEN ? ELSE attachment_notes_json END, changes_json=CASE WHEN ? THEN ? ELSE changes_json END, images_json=CASE WHEN ? THEN ? ELSE images_json END, attachments_json=CASE WHEN ? THEN ? ELSE attachments_json END WHERE ask_id=? AND answered_at=?`, plan.answer, plan.answeredBy, now, plan.note, len(plan.responses) > 0, encodeResponses(plan.responses), len(plan.notes) > 0, encodeAttachmentNotes(plan.notes), len(plan.changes) > 0, string(changesJSON), len(plan.images) > 0, string(imagesJSON), len(plan.attachments) > 0, string(attachmentsJSON), record.ID, expectedAnsweredAt)
+	if err != nil {
+		return AskRecord{}, err
+	}
+	if changed, _ := result.RowsAffected(); changed != 1 {
+		return AskRecord{}, ErrAskResolved
+	}
+	if len(plan.images) > 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM answer_image_refs WHERE ask_id=?`, record.ID); err != nil {
+			return AskRecord{}, err
+		}
+		for index, image := range plan.images {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO answer_image_refs (ask_id, name, position, sha256) VALUES (?, ?, ?, ?)`, record.ID, image.Name, index, image.SHA256); err != nil {
+				return AskRecord{}, err
+			}
+		}
+	}
+	storedSource := plan.identitySource
+	if storedSource == AnswerIdentitySourcePassword {
+		storedSource = ""
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO answer_identity (ask_id, identity_kind, identity_source) VALUES (?, ?, ?) ON CONFLICT(ask_id) DO UPDATE SET identity_kind=excluded.identity_kind, identity_source=excluded.identity_source`, record.ID, plan.identityKind, storedSource); err != nil {
+		return AskRecord{}, err
+	}
+	result, err = tx.ExecContext(ctx, `UPDATE asks SET reason='answer changed by the operator', resolved_at=?, resolution_published_at='', updated_at=? WHERE id=? AND state='answered' AND revision_count=? AND resolved_at=?`, now, now, record.ID, record.RevisionCount, record.ResolvedAt)
+	if err != nil {
+		return AskRecord{}, err
+	}
+	if changed, _ := result.RowsAffected(); changed != 1 {
+		return AskRecord{}, ErrAskResolved
+	}
+	if err := tx.Commit(); err != nil {
+		return AskRecord{}, err
+	}
+	s.kickResolutions(ctx)
+	return s.GetAsk(ctx, record.ID)
 }
 
 func validateAnswerChanges(changes map[string]any) error {

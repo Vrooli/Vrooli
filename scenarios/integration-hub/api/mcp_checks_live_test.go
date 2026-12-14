@@ -32,7 +32,7 @@ func TestPublicMCPDiscoveryLive(t *testing.T) {
 			}
 			payload = string(b)
 		}
-		r := httptest.NewRequest(method, "/mcp-checks", strings.NewReader(payload)).WithContext(humanContext("test-owner"))
+		r := httptest.NewRequest(method, "/api/v1/integrations/mcp-checks", strings.NewReader(payload)).WithContext(humanContext("test-owner"))
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		checks.ServeHTTP(w, r)

@@ -69,13 +69,13 @@ export const TestMonitorPreview: React.FC<{ isActive: boolean }> = ({ isActive }
   const getStatusIcon = (status: ExecutionStep['status'] | undefined) => {
     switch (status) {
       case 'passed':
-        return <CheckCircle size={12} className="text-green-400" />;
+        return <CheckCircle size={12} className="text-[color:var(--color-success-green-400)]" />;
       case 'running':
-        return <Loader2 size={12} className="text-blue-400 animate-spin" />;
+        return <Loader2 size={12} className="text-[color:var(--color-primary-blue-400)] animate-spin" />;
       case 'failed':
-        return <Circle size={12} className="text-red-400" />;
+        return <Circle size={12} className="text-[color:var(--color-danger-red-400)]" />;
       default:
-        return <Circle size={12} className="text-gray-500" />;
+        return <Circle size={12} className="text-[color:var(--color-neutral-gray-500)]" />;
     }
   };
 
@@ -87,8 +87,8 @@ export const TestMonitorPreview: React.FC<{ isActive: boolean }> = ({ isActive }
       footerContent={
         allPassed ? (
           <>
-            <CheckCircle size={14} className="text-green-400" />
-            <span className="text-xs text-green-400">All steps passed!</span>
+            <CheckCircle size={14} className="text-[color:var(--color-success-green-400)]" />
+            <span className="text-xs text-[color:var(--color-success-green-400)]">All steps passed!</span>
             <span className="text-xs text-flow-text-muted ml-2">Total: 999ms</span>
           </>
         ) : (
@@ -105,9 +105,11 @@ export const TestMonitorPreview: React.FC<{ isActive: boolean }> = ({ isActive }
           <span className="text-flow-text-secondary">{Math.round(progress)}%</span>
         </div>
         <div className="h-1.5 bg-flow-surface rounded-full overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-green-500 to-emerald-400 rounded-full transition-all duration-500 ease-out"
-            style={{ width: `${progress}%` }}
+          <progress
+            className="w-full accent-[color:var(--color-success-green-500)]"
+            value={progress}
+            max={100}
+            aria-label="Test run progress"
           />
         </div>
       </div>
@@ -117,14 +119,14 @@ export const TestMonitorPreview: React.FC<{ isActive: boolean }> = ({ isActive }
           <div
             key={step.name}
             className={`flex items-center justify-between px-2 py-1 rounded text-xs transition-colors ${
-              stepStatuses[index] === 'running' ? 'bg-blue-500/10' : ''
+              stepStatuses[index] === 'running' ? 'bg-[color:var(--color-primary-blue-500)]/10' : ''
             }`}
           >
             <div className="flex items-center gap-2">
               {getStatusIcon(stepStatuses[index])}
               <span className={`${
                 stepStatuses[index] === 'passed' ? 'text-flow-text-secondary' :
-                stepStatuses[index] === 'running' ? 'text-blue-300' :
+                stepStatuses[index] === 'running' ? 'text-[color:var(--color-primary-blue-300)]' :
                 'text-flow-text-muted'
               }`}>
                 {step.name}

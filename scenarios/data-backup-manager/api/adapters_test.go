@@ -284,6 +284,30 @@ func TestBackupPostureDetectsDisconnectedRepositoryForEnabledPlan(t *testing.T) 
 	require.NotContains(t, detail, "repository unavailable", "raw engine errors should not escape into health output")
 }
 
+func TestBackupPostureBoundsRepositoryProbe(t *testing.T) {
+	called := make(chan struct{})
+	destSvc := &destmocks.FakeService{GetOut: destinations.Destination{ID: "d1", Name: "elements-local"}}
+	planSvc := &planmocks.FakeService{ListOut: []plans.Plan{{ID: "p1", Enabled: true, DestinationIDs: []string{"d1"}}}}
+	engine := &backupmocks.FakeKopiaEngine{RepoStatusFn: func(ctx context.Context, _ string) (engine.RepoStatus, error) {
+		close(called)
+		<-ctx.Done()
+		return engine.RepoStatus{}, ctx.Err()
+	}}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	degraded, detail, err := (backupPosture{plans: planSvc, destinations: destSvc, engine: engine}).OverdueOrFailed(ctx)
+	require.NoError(t, err)
+	require.True(t, degraded)
+	require.Contains(t, detail, "repository elements-local unavailable")
+	require.Less(t, time.Since(started), time.Second)
+	select {
+	case <-called:
+	default:
+		t.Fatal("repository health probe was not called")
+	}
+}
+
 func TestBackupPostureDoesNotProbeStaleRepositoryWhenDestinationCannotResolve(t *testing.T) {
 	repoStatusCalls := 0
 	destSvc := &destmocks.FakeService{GetOut: destinations.Destination{ID: "d1", Name: "elements-local"}, ResolveErr: errors.New("filesystem readiness unknown")}

@@ -1350,6 +1350,12 @@ func TestIsAllowedRemoteProxyPath(t *testing.T) {
 			t.Fatalf("expected channel path %q to be allowlisted for release promotion", path)
 		}
 	}
+	if !administration.IsAllowedRemoteProxyRequest(http.MethodPost, "/admin/download-components/register") {
+		t.Fatalf("expected component catalog registration to be available to release deployment")
+	}
+	if administration.IsAllowedRemoteProxyRequest(http.MethodPost, "/admin/download-components-evil/register") {
+		t.Fatalf("expected component registration sibling path to remain disallowed")
+	}
 	for _, path := range []string{
 		"/admin/mfa/reset",
 		"/admin/admin-credentials/reset",

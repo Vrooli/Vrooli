@@ -33,7 +33,10 @@ func (r repositoryStub) GetStoredRevision(context.Context, string, string) (inte
 	return r.stored, nil
 }
 
-func (r *repositoryStub) ApproveExact(_ context.Context, _ string, revisionID, body string) (internalartifacts.Draft, error) {
+func (r *repositoryStub) ApproveExact(_ context.Context, _ string, revisionID, body string, target *internalartifacts.ReleaseTarget) (internalartifacts.Draft, error) {
+	if target != nil {
+		r.target = *target
+	}
 	r.approvedRevision, r.approvedBody = revisionID, body
 	r.draft.Status = internalartifacts.DraftApproved
 	return r.draft, nil
@@ -64,16 +67,16 @@ func (r repositoryStub) Get(context.Context, string) (internalartifacts.Draft, e
 	return r.draft, nil
 }
 
-func (r repositoryStub) RevalidateForRelease(context.Context, string) (internalartifacts.Draft, error) {
+func (r repositoryStub) RevalidateForRelease(ctx context.Context, id string) (internalartifacts.ReleaseSnapshot, error) {
 	if r.draft.Status != internalartifacts.DraftApproved {
-		return internalartifacts.Draft{}, context.Canceled
+		return internalartifacts.ReleaseSnapshot{}, context.Canceled
 	}
-	return r.draft, nil
-}
-
-func (r *repositoryStub) RecordEligibility(_ context.Context, _ string, target internalartifacts.ReleaseTarget) error {
-	r.target = target
-	return nil
+	attachments, err := r.ListAttachments(ctx, id)
+	snapshot := internalartifacts.ReleaseSnapshot{Draft: r.draft, DraftRevisionID: r.current.RevisionID, Attachments: attachments}
+	if r.target.Eligibility != "" {
+		snapshot.Target = &r.target
+	}
+	return snapshot, err
 }
 
 func (r repositoryStub) GetReleaseTarget(_ context.Context, _ string) (internalartifacts.ReleaseTarget, bool, error) {
@@ -143,12 +146,17 @@ func (s *submitterStub) SubmitRelease(_ context.Context, request channelmanager.
 // [REQ:CONTENTD-P1-006]
 func TestSubmitReleaseDraftDelegatesOnlyApprovedDrafts(t *testing.T) {
 	submitter := &submitterStub{receipt: channelmanager.Receipt{ID: "release-1", ActionID: "action-1", Status: "scheduled"}}
-	repo := &repositoryStub{draft: internalartifacts.Draft{ID: "draft-1", Status: internalartifacts.DraftApproved}, attachment: internalartifacts.Attachment{ID: "attachment-1", DraftID: "draft-1", AssetID: "asset-1"}}
+	repo := &repositoryStub{draft: internalartifacts.Draft{ID: "draft-1", Status: internalartifacts.DraftApproved}, current: internalartifacts.CurrentRevision{DraftID: "draft-1", RevisionID: "human-approved-rev-1"}, attachment: internalartifacts.Attachment{ID: "attachment-1", DraftID: "draft-1", AssetID: "asset-1"}}
 	h := handler{repo: repo, submitter: submitter}
-	response, err := h.SubmitReleaseDraft(context.Background(), connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: "draft-1", IdentityId: "identity-1", Lane: "main", IdempotencyKey: "release-key", DisclosureVisible: true}))
+	request := connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: "draft-1", IdentityId: "identity-1", Lane: "main", IdempotencyKey: "release-key", DisclosureVisible: true})
+	_, err := h.SubmitReleaseDraft(context.Background(), request)
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	require.Empty(t, submitter.request.DraftID)
+	repo.target = internalartifacts.ReleaseTarget{IdentityID: "identity-1", Lane: "main", Eligibility: "eligible"}
+	response, err := h.SubmitReleaseDraft(context.Background(), request)
 	require.NoError(t, err)
 	require.Equal(t, "release-1", response.Msg.ReleaseId)
-	require.Equal(t, channelmanager.Submission{IdentityID: "identity-1", Lane: "main", DraftID: "draft-1", IdempotencyKey: "release-key", AssetIDs: []string{"asset-1"}, DisclosureVisible: true}, submitter.request)
+	require.Equal(t, channelmanager.Submission{IdentityID: "identity-1", Lane: "main", DraftID: "draft-1", DraftRevisionID: "human-approved-rev-1", IdempotencyKey: "release-key", AssetIDs: []string{"asset-1"}, DisclosureVisible: true}, submitter.request)
 }
 
 func TestSubmitReleaseDraftFailsClosedForNonApprovedDraft(t *testing.T) {
@@ -157,12 +165,24 @@ func TestSubmitReleaseDraftFailsClosedForNonApprovedDraft(t *testing.T) {
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 }
 
+func TestSubmitReleaseDraftFailsClosedWithoutExactApprovedRevision(t *testing.T) {
+	submitter := &submitterStub{}
+	repo := &repositoryStub{
+		draft:  internalartifacts.Draft{ID: "draft-legacy", Status: internalartifacts.DraftApproved},
+		target: internalartifacts.ReleaseTarget{IdentityID: "identity-1", Lane: "main", Eligibility: "eligible"},
+	}
+	h := handler{repo: repo, submitter: submitter}
+	_, err := h.SubmitReleaseDraft(context.Background(), connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: "draft-legacy", IdempotencyKey: "release-legacy"}))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	require.Empty(t, submitter.request.DraftID)
+}
+
 // A draft approved for a specific account must release to that account. A
 // request that names a different identity or lane is refused before any Channel
 // Manager dispatch, so approval and release cannot diverge.
 func TestSubmitReleaseDraftRejectsTargetThatDiffersFromApproved(t *testing.T) {
 	submitter := &submitterStub{}
-	repo := &repositoryStub{draft: internalartifacts.Draft{ID: "draft-1", Status: internalartifacts.DraftApproved}, target: internalartifacts.ReleaseTarget{IdentityID: "identity-1", Lane: "main", Eligibility: "eligible"}}
+	repo := &repositoryStub{draft: internalartifacts.Draft{ID: "draft-1", Status: internalartifacts.DraftApproved}, current: internalartifacts.CurrentRevision{RevisionID: "approved-revision-1"}, target: internalartifacts.ReleaseTarget{IdentityID: "identity-1", Lane: "main", Eligibility: "eligible"}}
 	h := handler{repo: repo, submitter: submitter}
 	_, err := h.SubmitReleaseDraft(context.Background(), connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: "draft-1", IdentityId: "identity-2", Lane: "main", IdempotencyKey: "release-key"}))
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
@@ -173,7 +193,7 @@ func TestSubmitReleaseDraftRejectsTargetThatDiffersFromApproved(t *testing.T) {
 // instead of failing on an empty identity.
 func TestSubmitReleaseDraftUsesApprovedTargetWhenRequestOmitsIt(t *testing.T) {
 	submitter := &submitterStub{receipt: channelmanager.Receipt{ID: "release-1"}}
-	repo := &repositoryStub{draft: internalartifacts.Draft{ID: "draft-1", Status: internalartifacts.DraftApproved}, target: internalartifacts.ReleaseTarget{IdentityID: "identity-1", Lane: "main", Eligibility: "eligible"}}
+	repo := &repositoryStub{draft: internalartifacts.Draft{ID: "draft-1", Status: internalartifacts.DraftApproved}, current: internalartifacts.CurrentRevision{RevisionID: "approved-revision-1"}, target: internalartifacts.ReleaseTarget{IdentityID: "identity-1", Lane: "main", Eligibility: "eligible"}}
 	h := handler{repo: repo, submitter: submitter}
 	if _, err := h.SubmitReleaseDraft(context.Background(), connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: "draft-1", IdempotencyKey: "release-key"})); err != nil {
 		t.Fatal(err)
@@ -201,7 +221,7 @@ func TestTargetedApprovalRequiresEligibleChannelManagerIdentity(t *testing.T) {
 	h := handler{repo: repo, eligibility: eligibilityStub{result: "not_eligible"}}
 	_, err := h.ApproveDraft(context.Background(), connect.NewRequest(&artifactsv1.ApproveDraftRequest{Id: "draft-1", ExpectedRevisionId: "rev-1", ExpectedBody: "exact text", IdentityId: "identity-1", Lane: "main"}))
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
-	require.Equal(t, "not_eligible", repo.target.Eligibility)
+	require.Empty(t, repo.target.Eligibility)
 }
 
 func TestApproveDraftRequiresExactDisplayedRevisionAndWording(t *testing.T) {

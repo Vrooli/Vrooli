@@ -65,6 +65,10 @@ func TestCompositionSearchHTTPHandlerSourcePositiveAndNegative(t *testing.T) {
 	if invalidScope.Code != http.StatusOK {
 		t.Fatalf("invalid-scope status=%d body=%s", invalidScope.Code, invalidScope.Body.String())
 	}
+	response.Scenario = ""
+	response.Scope = ""
+	response.Results = nil
+	response.Degradations = nil
 	if err := json.Unmarshal(invalidScope.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}

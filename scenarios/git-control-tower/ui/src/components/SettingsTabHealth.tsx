@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { AlertTriangle, ArrowRight, Check, ChevronDown, ChevronRight, Info, X } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useGitignoreHealth, useGitignoreMove, useGroupingRules } from "../lib/hooks";
 import type { GitignoreSuggestion } from "../lib/api";
 import { TrackedBinariesSection } from "./SettingsTabTrackedBinaries";
@@ -97,9 +97,9 @@ function GitignoreHealthSection({ isMobile, repoId }: SettingsTabHealthProps) {
     return (
       <div className="space-y-4">
         <h3 className={`font-semibold text-slate-200 ${textSm}`}>.gitignore Health</h3>
-        <div className={`flex items-start gap-2 rounded-lg border border-slate-800 bg-slate-900/40 ${px} ${py}`}>
-          <Info className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
-          <p className={`${textXs} text-slate-400`}>
+        <div className={`flex items-start gap-2 rounded-lg border border-slate-800 bg-app-surface/40 ${px} ${py}`}>
+          <Info className="h-4 w-4 text-app-muted-foreground mt-0.5 shrink-0" />
+          <p className={`${textXs} text-app-muted-foreground`}>
             Configure grouping rules to enable .gitignore health analysis. Grouping rules define how files are organized into groups, which is needed to detect misplaced .gitignore entries.
           </p>
         </div>
@@ -120,7 +120,7 @@ function GitignoreHealthSection({ isMobile, repoId }: SettingsTabHealthProps) {
     return (
       <div className="space-y-4">
         <h3 className={`font-semibold text-slate-200 ${textSm}`}>.gitignore Health</h3>
-        <p className={`${textXs} text-red-400`}>Failed to analyze .gitignore: {healthQuery.error.message}</p>
+        <p className={`${textXs} text-app-danger`}>Failed to analyze .gitignore: {healthQuery.error.message}</p>
       </div>
     );
   }
@@ -143,22 +143,22 @@ function GitignoreHealthSection({ isMobile, repoId }: SettingsTabHealthProps) {
 
       {movable.length > 0 && (
         <div className="space-y-2">
-          <p className={`${textXs} text-slate-400`}>
+          <p className={`${textXs} text-app-muted-foreground`}>
             {movable.length} {movable.length === 1 ? "entry" : "entries"} could be moved to group-level .gitignore files:
           </p>
           {movable.map((s) => (
             <div
               key={`${s.line}-${s.pattern}`}
-              className={`flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/40 ${px} ${py} ${gap}`}
+              className={`flex items-center justify-between rounded-lg border border-slate-800 bg-app-surface/40 ${px} ${py} ${gap}`}
             >
               <div className="flex-1 min-w-0">
                 <p className={`${textSm} text-slate-200 font-mono truncate`}>{s.pattern}</p>
                 <div className={`flex items-center gap-1 ${textXs} text-slate-500 mt-0.5`}>
                   <span>Line {s.line}</span>
                   <ArrowRight className="h-3 w-3" />
-                  <span className="text-slate-400">{s.group_dir}.gitignore</span>
+                  <span className="text-app-muted-foreground">{s.group_dir}.gitignore</span>
                   {!s.has_gitignore && (
-                    <span className="text-amber-500 ml-1">(new file)</span>
+                    <span className="text-app-warning ml-1">(new file)</span>
                   )}
                 </div>
               </div>
@@ -166,16 +166,15 @@ function GitignoreHealthSection({ isMobile, repoId }: SettingsTabHealthProps) {
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="h-7 px-2 text-xs"
+                  className="h-7 px-2 text-xs !bg-transparent"
                   onClick={() => handleMove(s)}
                   disabled={movingLine === s.line || moveMutation.isPending}
-                  style={{ background: "transparent" }}
                 >
                   {movingLine === s.line ? "Moving..." : "Move"}
                 </Button>
                 <button
                   type="button"
-                  className="h-7 w-7 inline-flex items-center justify-center rounded text-slate-500 hover:text-slate-300 hover:bg-slate-800"
+                  className="h-7 w-7 inline-flex items-center justify-center rounded text-slate-500 hover:text-slate-300 hover:bg-app-surface-muted"
                   onClick={() => handleDismiss(s.pattern)}
                   title="Dismiss"
                 >
@@ -200,7 +199,7 @@ function GitignoreHealthSection({ isMobile, repoId }: SettingsTabHealthProps) {
           {showCrossGroup && crossGroup.map((s) => (
             <div
               key={`${s.line}-${s.pattern}`}
-              className={`flex items-center rounded-lg border border-slate-800/50 bg-slate-900/20 ${px} ${py} ${gap}`}
+              className={`flex items-center rounded-lg border border-slate-800/50 bg-app-surface/20 ${px} ${py} ${gap}`}
             >
               <AlertTriangle className="h-3.5 w-3.5 text-slate-600 shrink-0" />
               <div className="flex-1 min-w-0">

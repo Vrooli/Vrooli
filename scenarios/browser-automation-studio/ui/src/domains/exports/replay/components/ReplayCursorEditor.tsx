@@ -74,56 +74,56 @@ export function ReplayCursorEditor({
   };
 
   return (
-    <div className="rounded-xl border border-white/5 bg-white/5 p-3 text-xs text-slate-200">
-      <div className="flex flex-wrap items-center justify-between gap-2 uppercase tracking-[0.2em] text-slate-400">
+    <div className="rounded-xl border border-[color:var(--color-contrast-light)]/5 bg-app-surface/5 p-3 text-xs text-[color:var(--color-neutral-slate-200)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 uppercase tracking-[0.2em] text-[color:var(--color-neutral-slate-400)]">
         <span>Cursor Behavior</span>
         {currentOverride && (
           <button
             type="button"
-            className="rounded-full border border-slate-600/60 bg-slate-900/60 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-slate-300 hover:border-flow-accent/40 hover:text-white"
+            className="rounded-full border border-[color:var(--color-neutral-slate-600)]/60 bg-[color:var(--color-neutral-slate-900)]/60 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-[color:var(--color-neutral-slate-300)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]"
             onClick={onResetAll}
           >
             Reset
           </button>
         )}
       </div>
-      <div className="mt-2 space-y-1 text-[11px] text-slate-300">
+      <div className="mt-2 space-y-1 text-[11px] text-[color:var(--color-neutral-slate-300)]">
         <div className="flex items-center justify-between">
           <span>Current position</span>
-          <span className="font-mono text-slate-200">
+          <span className="font-mono text-[color:var(--color-neutral-slate-200)]">
             {formatCoordinate(cursorPosition, cursorPlan.dims)}
           </span>
         </div>
         <div className="flex items-center justify-between">
           <span>Target placement</span>
-          <span className="font-mono text-slate-200">
+          <span className="font-mono text-[color:var(--color-neutral-slate-200)]">
             {formatCoordinate(currentTargetPoint, cursorPlan.dims)}
           </span>
         </div>
         {currentCursorNormalized && (
           <div className="flex items-center justify-between">
             <span>Live cursor</span>
-            <span className="font-mono text-slate-200">
+            <span className="font-mono text-[color:var(--color-neutral-slate-200)]">
               {`${Math.round(currentCursorNormalized.x * 100)}%, ${Math.round(currentCursorNormalized.y * 100)}%`}
             </span>
           </div>
         )}
         <div className="flex items-center justify-between">
           <span>Mode</span>
-          <span className="text-slate-400">
+          <span className="text-[color:var(--color-neutral-slate-400)]">
             {usingRecordedTrail ? 'Recorded capture' : pathStyleOption.label}
           </span>
         </div>
       </div>
       <div className="mt-3 space-y-1">
-        <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-slate-400">
+        <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-[color:var(--color-neutral-slate-400)]">
           <label htmlFor="cursor-speed-profile" className="cursor-pointer">
             Speed profile
           </label>
           {currentOverride?.speedProfile && currentOverride.speedProfile !== baseSpeedProfile && (
             <button
               type="button"
-              className="rounded-full border border-slate-600/60 bg-slate-900/60 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-slate-300 hover:border-flow-accent/40 hover:text-white"
+              className="rounded-full border border-[color:var(--color-neutral-slate-600)]/60 bg-[color:var(--color-neutral-slate-900)]/60 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-[color:var(--color-neutral-slate-300)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]"
               onClick={handleResetSpeedProfile}
             >
               Default
@@ -132,7 +132,7 @@ export function ReplayCursorEditor({
         </div>
         <select
           id="cursor-speed-profile"
-          className="w-full rounded-lg border border-slate-700/60 bg-slate-900/70 px-2.5 py-1.5 text-[11px] text-slate-200 focus:border-flow-accent/60 focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
+          className="w-full rounded-lg border border-[color:var(--color-neutral-slate-700)]/60 bg-[color:var(--color-neutral-slate-900)]/70 px-2.5 py-1.5 text-[11px] text-[color:var(--color-neutral-slate-200)] focus:border-flow-accent/60 focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
           value={effectiveSpeedProfile}
           onChange={(event) => {
             const selected = event.target.value as CursorSpeedProfile;
@@ -150,14 +150,14 @@ export function ReplayCursorEditor({
         </select>
       </div>
       <div className="mt-3 space-y-1">
-        <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-slate-400">
+        <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-[color:var(--color-neutral-slate-400)]">
           <label htmlFor="cursor-path-style" className="cursor-pointer">
             Path shape
           </label>
           {currentOverride?.pathStyle && currentOverride.pathStyle !== basePathStyle && (
             <button
               type="button"
-              className="inline-flex items-center gap-1 rounded-full border border-slate-600/60 bg-slate-900/60 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-slate-300 hover:border-flow-accent/40 hover:text-white"
+              className="inline-flex items-center gap-1 rounded-full border border-[color:var(--color-neutral-slate-600)]/60 bg-[color:var(--color-neutral-slate-900)]/60 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-[color:var(--color-neutral-slate-300)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]"
               onClick={handleResetPathStyle}
             >
               Default
@@ -166,7 +166,7 @@ export function ReplayCursorEditor({
         </div>
         <select
           id="cursor-path-style"
-          className="w-full rounded-lg border border-slate-700/60 bg-slate-900/70 px-2.5 py-1.5 text-[11px] text-slate-200 focus:border-flow-accent/60 focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
+          className="w-full rounded-lg border border-[color:var(--color-neutral-slate-700)]/60 bg-[color:var(--color-neutral-slate-900)]/70 px-2.5 py-1.5 text-[11px] text-[color:var(--color-neutral-slate-200)] focus:border-flow-accent/60 focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
           value={selectedPathStyle}
           onChange={(event) => {
             const selected = event.target.value as CursorPathStyle;
@@ -182,13 +182,13 @@ export function ReplayCursorEditor({
             </option>
           ))}
         </select>
-        <p className="text-[10px] text-slate-500">
+        <p className="text-[10px] text-app-muted-foreground">
           {usingRecordedTrail
             ? 'Using captured cursor trail from the execution. Choose a shape to override it.'
             : pathStyleOption.description}
         </p>
       </div>
-      <p className="mt-3 text-[10px] text-slate-500">
+      <p className="mt-3 text-[10px] text-app-muted-foreground">
         Tip: drag the cursor directly on the replay canvas to fine-tune the target placement.
       </p>
     </div>

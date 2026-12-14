@@ -27,10 +27,10 @@ export function DisplaySection() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 mb-6">
-        <Monitor size={24} className="text-purple-400" />
+        <Monitor size={24} className="text-[color:var(--color-accent-purple-400)]" />
         <div>
           <h2 className="text-lg font-semibold text-surface">Display Settings</h2>
-          <p className="text-sm text-gray-400">Customize appearance and accessibility</p>
+          <p className="text-sm text-[color:var(--color-neutral-gray-400)]">Customize appearance and accessibility</p>
         </div>
       </div>
 
@@ -44,19 +44,19 @@ export function DisplaySection() {
               className={`flex flex-col items-center p-4 rounded-lg border transition-all ${
                 display.themeMode === option.id
                   ? 'border-flow-accent bg-flow-accent/10 ring-1 ring-flow-accent/50'
-                  : 'border-gray-700 hover:border-gray-600 bg-gray-800/30'
+                  : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-800)]/30'
               }`}
             >
-              <div className={`mb-2 ${display.themeMode === option.id ? 'text-flow-accent' : 'text-gray-400'}`}>
+              <div className={`mb-2 ${display.themeMode === option.id ? 'text-flow-accent' : 'text-[color:var(--color-neutral-gray-400)]'}`}>
                 {option.icon}
               </div>
               <span className="text-sm font-medium text-surface">{option.label}</span>
-              <span className="text-xs text-gray-500 mt-1 text-center">{option.description}</span>
+              <span className="text-xs text-[color:var(--color-neutral-gray-500)] mt-1 text-center">{option.description}</span>
             </button>
           ))}
         </div>
         {display.themeMode === 'system' && (
-          <p className="mt-3 text-xs text-gray-500 flex items-center gap-1">
+          <p className="mt-3 text-xs text-[color:var(--color-neutral-gray-500)] flex items-center gap-1">
             <Laptop size={12} />
             Currently using: {getEffectiveTheme()} theme based on system preference
           </p>
@@ -73,14 +73,14 @@ export function DisplaySection() {
               className={`w-full flex items-center justify-between p-3 rounded-lg border transition-all ${
                 display.fontSize === option.id
                   ? 'border-flow-accent bg-flow-accent/10'
-                  : 'border-gray-700 hover:border-gray-600 bg-gray-800/30'
+                  : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-800)]/30'
               }`}
             >
               <div className="flex items-center gap-3">
-                <Type size={18} className={display.fontSize === option.id ? 'text-flow-accent' : 'text-gray-400'} />
+                <Type size={18} className={display.fontSize === option.id ? 'text-flow-accent' : 'text-[color:var(--color-neutral-gray-400)]'} />
                 <div className="text-left">
                   <span className="text-sm font-medium text-surface block">{option.label}</span>
-                  <span className="text-xs text-gray-500">{option.description}</span>
+                  <span className="text-xs text-[color:var(--color-neutral-gray-500)]">{option.description}</span>
                 </div>
               </div>
               {display.fontSize === option.id && (
@@ -101,20 +101,20 @@ export function DisplaySection() {
               className={`w-full flex items-center justify-between p-3 rounded-lg border transition-all ${
                 display.fontFamily === option.id
                   ? 'border-flow-accent bg-flow-accent/10'
-                  : 'border-gray-700 hover:border-gray-600 bg-gray-800/30'
+                  : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-800)]/30'
               }`}
             >
               <div className="flex items-center gap-3">
                 <span
                   className={`text-lg ${option.id === 'mono' ? 'font-mono' : option.id === 'sans' ? 'font-sans' : 'font-system'} ${
-                    display.fontFamily === option.id ? 'text-flow-accent' : 'text-gray-400'
+                    display.fontFamily === option.id ? 'text-flow-accent' : 'text-[color:var(--color-neutral-gray-400)]'
                   }`}
                 >
                   {option.preview}
                 </span>
                 <div className="text-left">
                   <span className="text-sm font-medium text-surface block">{option.label}</span>
-                  <span className="text-xs text-gray-500">{option.description}</span>
+                  <span className="text-xs text-[color:var(--color-neutral-gray-500)]">{option.description}</span>
                 </div>
               </div>
               {display.fontFamily === option.id && (
@@ -140,7 +140,7 @@ export function DisplaySection() {
             label="High Contrast"
             description="Increase text and border contrast"
             icon={<Eye size={18} />}
-            className="border-t border-gray-800"
+            className="border-t border-[color:var(--color-neutral-gray-800)]"
           />
           <ToggleSwitch
             checked={display.compactMode}
@@ -148,7 +148,7 @@ export function DisplaySection() {
             label="Compact Mode"
             description="Reduce spacing for denser information"
             icon={<Minimize2 size={18} />}
-            className="border-t border-gray-800"
+            className="border-t border-[color:var(--color-neutral-gray-800)]"
           />
         </div>
       </SettingSection>

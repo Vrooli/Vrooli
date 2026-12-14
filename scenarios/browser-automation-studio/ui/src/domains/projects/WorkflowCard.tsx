@@ -134,15 +134,15 @@ export const WorkflowCard = memo(function WorkflowCard({
           ? 'opacity-50 pointer-events-none'
           : selectionMode
             ? isSelected
-              ? 'border-flow-accent shadow-lg shadow-blue-500/20'
-              : 'border-gray-700 hover:border-flow-accent/60'
-            : 'border-gray-700 hover:border-flow-accent/60 hover:shadow-lg hover:shadow-blue-500/10'
+              ? 'border-flow-accent shadow-lg shadow-[color:var(--color-primary-blue-500)]/20'
+              : 'border-[color:var(--color-neutral-gray-700)] hover:border-flow-accent/60'
+            : 'border-[color:var(--color-neutral-gray-700)] hover:border-flow-accent/60 hover:shadow-lg hover:shadow-[color:var(--color-primary-blue-500)]/10'
       }`}
     >
       {/* Deleting Overlay */}
       {isDeleting && (
         <div className="absolute inset-0 bg-flow-node/80 rounded-xl flex items-center justify-center z-10">
-          <Loader size={24} className="animate-spin text-red-400" />
+          <Loader size={24} className="animate-spin text-[color:var(--color-danger-red-400)]" />
         </div>
       )}
 
@@ -153,16 +153,16 @@ export const WorkflowCard = memo(function WorkflowCard({
             className={`flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center border ${
               selectionMode && isSelected
                 ? 'bg-flow-accent/20 border-flow-accent/30'
-                : 'bg-gradient-to-br from-green-500/20 to-emerald-500/10 border-green-500/20'
+                : 'bg-gradient-to-br from-[color:var(--color-success-green-500)]/20 to-[color:var(--color-success-emerald-500)]/10 border-[color:var(--color-success-green-500)]/20'
             }`}
           >
-            <FileCode size={18} className="text-green-400" />
+            <FileCode size={18} className="text-[color:var(--color-success-green-400)]" />
           </div>
           <div className="min-w-0">
             <h3 className="font-semibold text-surface truncate" title={String(workflow.name)}>
               {String(workflow.name)}
             </h3>
-            <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
+            <div className="flex items-center gap-2 text-xs text-[color:var(--color-neutral-gray-500)] mt-0.5">
               <span>
                 {executionCount} run{executionCount !== 1 ? 's' : ''}
               </span>
@@ -172,10 +172,10 @@ export const WorkflowCard = memo(function WorkflowCard({
                   <span
                     className={
                       successRate >= 80
-                        ? 'text-green-500'
+                        ? 'text-[color:var(--color-success-green-500)]'
                         : successRate >= 50
-                          ? 'text-amber-500'
-                          : 'text-red-400'
+                          ? 'text-[color:var(--color-warning-amber-500)]'
+                          : 'text-[color:var(--color-danger-red-400)]'
                     }
                   >
                     {successRate}% success
@@ -190,7 +190,7 @@ export const WorkflowCard = memo(function WorkflowCard({
         {selectionMode ? (
           <button
             onClick={handleToggleSelection}
-            className="flex-shrink-0 p-2 text-gray-300 hover:text-surface transition-colors"
+            className="flex-shrink-0 p-2 text-[color:var(--color-neutral-gray-300)] hover:text-surface transition-colors"
             title={isSelected ? 'Deselect workflow' : 'Select workflow'}
           >
             {isSelected ? <CheckSquare size={16} /> : <Square size={16} />}
@@ -199,7 +199,7 @@ export const WorkflowCard = memo(function WorkflowCard({
           <div className="relative flex-shrink-0">
             <button
               onClick={handleToggleActions}
-              className="p-1.5 text-gray-500 hover:text-surface hover:bg-gray-700 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+              className="p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
               aria-label="Workflow actions"
               aria-expanded={isActionsOpen}
             >
@@ -209,12 +209,12 @@ export const WorkflowCard = memo(function WorkflowCard({
             {isActionsOpen && (
               <>
                 <div className="fixed inset-0 z-20" onClick={handleCloseActions} />
-                <div className="absolute right-0 top-full mt-1 z-30 w-44 bg-flow-node border border-gray-700 rounded-lg shadow-xl overflow-hidden animate-fade-in">
+                <div className="absolute right-0 top-full mt-1 z-30 w-44 bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg shadow-xl overflow-hidden animate-fade-in">
                   <button
                     data-testid={selectors.workflowBuilder.executeButton}
                     onClick={handleRun}
                     disabled={isExecuting}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-300 hover:bg-gray-700/50 hover:text-surface transition-colors disabled:opacity-50"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)]/50 hover:text-surface transition-colors disabled:opacity-50"
                   >
                     {isExecuting ? (
                       <Loader size={14} className="animate-spin" />
@@ -223,10 +223,10 @@ export const WorkflowCard = memo(function WorkflowCard({
                     )}
                     Run Workflow
                   </button>
-                  <div className="border-t border-gray-700" />
+                  <div className="border-t border-[color:var(--color-neutral-gray-700)]" />
                   <button
                     onClick={handleDelete}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-[color:var(--color-danger-red-400)] hover:bg-[color:var(--color-danger-red-500)]/10 transition-colors"
                   >
                     <Trash2 size={14} />
                     Delete
@@ -242,45 +242,45 @@ export const WorkflowCard = memo(function WorkflowCard({
       {workflow.description ? (
         <p
           className={`text-sm mb-4 line-clamp-2 ${
-            selectionMode && isSelected ? 'text-gray-200' : 'text-gray-400'
+            selectionMode && isSelected ? 'text-[color:var(--color-neutral-gray-200)]' : 'text-[color:var(--color-neutral-gray-400)]'
           }`}
         >
           {(workflow.description as string | undefined) || ''}
         </p>
       ) : (
-        <p className="text-gray-600 text-sm mb-4 italic">No description</p>
+        <p className="text-[color:var(--color-neutral-gray-600)] text-sm mb-4 italic">No description</p>
       )}
 
       {/* Workflow Stats */}
       {(executionCount > 0 || successRate != null) && (
         <div className="grid grid-cols-2 gap-3 mb-4">
-          <div className="bg-gray-800/50 rounded-lg px-3 py-2 text-center">
+          <div className="bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg px-3 py-2 text-center">
             <div className="text-lg font-semibold text-surface">{executionCount}</div>
-            <div className="text-xs text-gray-500">Executions</div>
+            <div className="text-xs text-[color:var(--color-neutral-gray-500)]">Executions</div>
           </div>
-          <div className="bg-gray-800/50 rounded-lg px-3 py-2 text-center">
+          <div className="bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg px-3 py-2 text-center">
             <div
               className={`text-lg font-semibold ${
                 successRate != null
                   ? successRate >= 80
-                    ? 'text-green-400'
+                    ? 'text-[color:var(--color-success-green-400)]'
                     : successRate >= 50
-                      ? 'text-amber-400'
-                      : 'text-red-400'
-                  : 'text-gray-500'
+                      ? 'text-[color:var(--color-warning-amber-400)]'
+                      : 'text-[color:var(--color-danger-red-400)]'
+                  : 'text-[color:var(--color-neutral-gray-500)]'
               }`}
             >
               {successRate != null ? `${successRate}%` : '—'}
             </div>
-            <div className="text-xs text-gray-500">Success</div>
+            <div className="text-xs text-[color:var(--color-neutral-gray-500)]">Success</div>
           </div>
         </div>
       )}
 
       {/* Footer */}
       <div
-        className={`flex items-center justify-between text-xs pt-3 border-t border-gray-700/50 ${
-          selectionMode && isSelected ? 'text-gray-200' : 'text-gray-500'
+        className={`flex items-center justify-between text-xs pt-3 border-t border-[color:var(--color-neutral-gray-700)]/50 ${
+          selectionMode && isSelected ? 'text-[color:var(--color-neutral-gray-200)]' : 'text-[color:var(--color-neutral-gray-500)]'
         }`}
       >
         <div className="flex items-center gap-1.5">
@@ -288,7 +288,7 @@ export const WorkflowCard = memo(function WorkflowCard({
           <span>Updated {formatDate(workflow.updated_at || '')}</span>
         </div>
         {workflow.stats?.last_execution && (
-          <div className="flex items-center gap-1.5 text-green-500/80">
+          <div className="flex items-center gap-1.5 text-[color:var(--color-success-green-500)]/80">
             <Play size={10} />
             <span>{formatDate(workflow.stats.last_execution)}</span>
           </div>

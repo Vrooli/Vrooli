@@ -1,6 +1,6 @@
 import { StagedSafetyNotice } from "./PushSafetyIndicators";
 import { QueuedGroupList } from "./QueuedGroupList";
-import { useState, useEffect, useId, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useId, useRef, type ReactNode } from "react";
 import {
   GitCommit,
   Loader2,
@@ -12,8 +12,8 @@ import {
   Copy,
   Check
 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Card, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { AuthorityStatus, CommitCheckRun, PrecommitRunResult, RepoHistoryEntry } from "../lib/api";
 import { XCircle } from "lucide-react";
 import { AuthenticatorSignIn } from "./AuthenticatorSignIn";
@@ -22,6 +22,7 @@ import { mergeSuggestionTrailers, parseMessage, serializeMessage } from "../feat
 import { staleSelectionRecovery, type QueueCommitBlockReason, type QueuedStageSelection } from "../features/commit-message/stageQueue";
 import { StagedMessageMode, type StagedMessageSuggestion } from "../features/commit-message/api";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { WorkspacePaneHeader, WorkspacePaneCollapseButton } from "./WorkspacePaneHeader";
 
 export interface CommitPanelPrecommitNotice {
   // Persistent failure state from identity-bound final admission.
@@ -49,8 +50,9 @@ interface CommitPanelProps {
   worktreeChangedPaths?: readonly string[];
   /** Narrows the index back to a commit suggestion's staged selection. */
   onUnstagePaths?: (paths: string[]) => Promise<void>;
-  onQueueStagedExtras?: (paths: string[]) => Promise<boolean>;
+  onQueueStagedExtras?: (paths: string[], activeCommitHeadPaths?: string[]) => Promise<boolean>;
   commitProgressLabel?: string;
+  commitReviewFooter?: ReactNode;
   commitError?: string;
   /** Identity of the staged candidate; changes only when staging changes. */
   candidateVersion?: string;
@@ -95,6 +97,7 @@ interface CommitPanelProps {
   onRetryQueuedSuggestion?: (selection: QueuedStageSelection) => void;
   onRefreshQueuedSuggestion?: (selection: QueuedStageSelection) => void;
   onStartQueuedSuggestion?: (selection: QueuedStageSelection, mode: StagedMessageMode) => void;
+  onStartAllQueuedSuggestions?: (mode: StagedMessageMode) => void;
   /** Queue entries whose agent start is in flight. */
   startingQueuedSuggestionIds?: string[];
   onStageQueuedSelectionNow?: (selection: QueuedStageSelection) => void;
@@ -103,6 +106,11 @@ interface CommitPanelProps {
 
 function CommitErrorDisplay({ error }: { error: string }) {
   const [copied, setCopied] = useState(false);
+  const alertRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    alertRef.current?.focus({ preventScroll: true });
+    alertRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
   const normalized = error.toLowerCase();
   const reason = normalized.includes("expired")
     ? "Expired approval — review the exact change again."
@@ -119,8 +127,10 @@ function CommitErrorDisplay({ error }: { error: string }) {
   };
   return (
     <div
+      ref={alertRef}
       role="alert"
-      className="flex items-start gap-2 px-3 py-2 bg-red-950/30 border border-red-800/50 rounded-md text-xs text-red-400"
+      tabIndex={-1}
+      className="flex items-start gap-2 px-3 py-2 bg-red-950/30 border border-red-800/50 rounded-md text-xs text-app-danger"
       data-testid="commit-error"
     >
       <AlertCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
@@ -144,7 +154,7 @@ function checkTone(status: CommitCheckRun["status"]) {
     case "timeout":
       return "border-amber-800/60 bg-amber-950/30 text-amber-200";
     default:
-      return "border-slate-800 bg-slate-900/50 text-slate-300";
+      return "border-slate-800 bg-app-surface/50 text-slate-300";
   }
 }
 
@@ -191,10 +201,10 @@ function CommitChecksContent({ commit }: { commit?: CommitPanelProps["historyCom
               {check.status}
             </span>
           </div>
-          <div className="rounded bg-slate-950/40 px-2 py-1 font-mono text-xs text-slate-200 break-words">
+          <div className="rounded bg-app-background/40 px-2 py-1 font-mono text-xs text-slate-200 break-words">
             {check.command}
           </div>
-          <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-400">
+          <div className="grid grid-cols-2 gap-2 text-[11px] text-app-muted-foreground">
             <span>Exit {check.exit_code}</span>
             <span>{formatDuration(check.duration_ms)}</span>
             <span className="col-span-2 truncate" title={check.timestamp}>
@@ -205,10 +215,10 @@ function CommitChecksContent({ commit }: { commit?: CommitPanelProps["historyCom
           {(check.stdout || check.stderr) && (
             <div className="space-y-2">
               {check.stdout && (
-                <pre className="max-h-24 overflow-auto rounded bg-slate-950/50 p-2 text-[11px] text-slate-300 whitespace-pre-wrap">{check.stdout}</pre>
+                <pre className="max-h-24 overflow-auto rounded bg-app-background/50 p-2 text-[11px] text-slate-300 whitespace-pre-wrap">{check.stdout}</pre>
               )}
               {check.stderr && (
-                <pre className="max-h-24 overflow-auto rounded bg-slate-950/50 p-2 text-[11px] text-red-200 whitespace-pre-wrap">{check.stderr}</pre>
+                <pre className="max-h-24 overflow-auto rounded bg-app-background/50 p-2 text-[11px] text-red-200 whitespace-pre-wrap">{check.stderr}</pre>
               )}
             </div>
           )}
@@ -232,6 +242,7 @@ export function CommitPanel({
   onUnstagePaths,
   onQueueStagedExtras,
   commitProgressLabel,
+  commitReviewFooter,
   commitError,
   candidateVersion,
   queueCommitBlockReason,
@@ -250,8 +261,6 @@ export function CommitPanel({
   pushProgressLabel,
   canPush = false,
   aheadCount = 0,
-  pushTarget,
-  sourceBranch,
   isHistoryMode = false,
   historyCommit,
   precommitNotice,
@@ -268,43 +277,53 @@ export function CommitPanel({
   onRetryQueuedSuggestion,
   onRefreshQueuedSuggestion,
   onStartQueuedSuggestion,
+  onStartAllQueuedSuggestions,
   onStageQueuedSelectionNow,
   onFinishQueuedUnstage,
 }: CommitPanelProps) {
+  const formId = useId();
+  const scopeId = useId();
   const queueBlockerId = useId();
+  const precommitFailureId = useId();
+  const queueId = useId();
+  const [queueOpen, setQueueOpen] = useState(false);
+  const reviewingQueue = queueOpen && queuedStageSelections.length > 0;
+  const pendingOutcome = queuedStageSelections.find((selection) => selection.state === "commit_pending");
   const queueSectionRef = useRef<HTMLDivElement>(null);
+  const composerAreaRef = useRef<HTMLDivElement>(null);
+  const queueViewButtonRef = useRef<HTMLButtonElement>(null);
   const [expandedQueueGroupId, setExpandedQueueGroupId] = useState<string | null>(null);
   const [revealedQueueGroupId, setRevealedQueueGroupId] = useState<string | null>(null);
   const revealTimer = useRef<number | undefined>(undefined);
-  const queueAutoOpened = useRef(false);
-  // A staged group is the one the operator can commit; show it once. A manual
-  // collapse is respected afterwards.
-  useEffect(() => {
-    if (queueAutoOpened.current) return;
-    const staged = queuedStageSelections.find(selection => selection.state === "staged");
-    if (staged) {
-      queueAutoOpened.current = true;
-      setExpandedQueueGroupId(staged.id);
-    }
-  }, [queuedStageSelections]);
   useEffect(() => () => {
     if (revealTimer.current) window.clearTimeout(revealTimer.current);
   }, []);
   const revealQueueGroup = (id: string) => {
+    setQueueOpen(true);
     setExpandedQueueGroupId(id);
     // Pulse the row even when it is already expanded, so the action always has
     // a visible result instead of reading as an inert button.
     setRevealedQueueGroupId(id);
     if (revealTimer.current) window.clearTimeout(revealTimer.current);
     revealTimer.current = window.setTimeout(() => setRevealedQueueGroupId(null), 2200);
-    // Let the expansion render before scrolling to it.
-    requestAnimationFrame(() => queueSectionRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    requestAnimationFrame(() => {
+      const trigger = queueSectionRef.current?.querySelector<HTMLButtonElement>('[data-revealed="true"] [data-queue-group-trigger]');
+      trigger?.focus({ preventScroll: true });
+      trigger?.scrollIntoView({ block: "nearest" });
+    });
   };
   const showQueue = () => {
-    const first = queuedStageSelections[0];
-    if (first) revealQueueGroup(first.id);
+    const target = pendingOutcome
+      ?? queuedStageSelections.find(selection => selection.id === expandedQueueGroupId)
+      ?? queuedStageSelections.find(selection => selection.state === "staged")
+      ?? queuedStageSelections[0];
+    if (target) revealQueueGroup(target.id);
     else requestAnimationFrame(() => queueSectionRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   };
+  useEffect(() => {
+    setQueueOpen(false);
+    setExpandedQueueGroupId(null);
+  }, [repoId]);
   const [signInOpen, setSignInOpen] = useState(false);
   const [useConventional, setUseConventional] = useState(false);
   const [localSkipHooks, setLocalSkipHooks] = useState(false);
@@ -318,21 +337,59 @@ export function CommitPanel({
   const [authorEmail, setAuthorEmail] = useState("");
   const [authorTouched, setAuthorTouched] = useState(false);
   const [amendLast, setAmendLast] = useState(false);
-  const [queuedSuggestionToApply, setQueuedSuggestionToApply] = useState<string>();
+  const [pendingQueuedDraft, setPendingQueuedDraft] = useState<{
+    message: string;
+    originalMessage: string;
+    repoId: typeof repoId;
+    selection: Pick<QueuedStageSelection, "id" | "snapshotDigest" | "jobId">;
+  }>();
+  const [queueReviewExpired, setQueueReviewExpired] = useState(false);
+  const queueHead = queuedStageSelections[0];
+  const commitPreviewPaths = queueHead && (queueHead.state === "staged" || queueHead.state === "commit_pending")
+    ? queueHead.paths
+    : stagedPaths ?? [];
+  const targetsCurrentCommit = (selection: Pick<QueuedStageSelection, "id" | "snapshotDigest" | "jobId">) =>
+    queueHead?.id === selection.id && queueHead.state === "staged" &&
+    queueHead.snapshotDigest === selection.snapshotDigest && queueHead.jobId === selection.jobId;
+  const queuedSuggestionToApply = pendingQueuedDraft && pendingQueuedDraft.repoId === repoId &&
+    pendingQueuedDraft.originalMessage === commitMessage &&
+    targetsCurrentCommit(pendingQueuedDraft.selection) ? pendingQueuedDraft.message : undefined;
 
-  const useQueuedSuggestion = (suggestion: StagedMessageSuggestion) => {
+  useEffect(() => {
+    if (!pendingQueuedDraft || queuedSuggestionToApply !== undefined) return;
+    setPendingQueuedDraft(undefined);
+    if (pendingQueuedDraft.repoId !== repoId) return;
+    setQueueReviewExpired(true);
+    requestAnimationFrame(() => (queueViewButtonRef.current ?? composerAreaRef.current)?.focus());
+  }, [pendingQueuedDraft, queuedSuggestionToApply, repoId]);
+
+  useEffect(() => setQueueReviewExpired(false), [repoId]);
+
+  const applyQueuedMessage = (message: string) => {
+    onCommitMessageChange(message);
+    setPendingQueuedDraft(undefined);
+    setQueueOpen(false);
+    requestAnimationFrame(() => composerAreaRef.current?.focus());
+  };
+
+  const useQueuedSuggestion = (suggestion: StagedMessageSuggestion, selection: QueuedStageSelection) => {
+    if (!targetsCurrentCommit(selection)) return;
+    setQueueReviewExpired(false);
     const message = serializeMessage({ title: suggestion.title, description: suggestion.body, trailers: mergeSuggestionTrailers("", suggestion.trailers) });
-    if (commitMessage.trim()) setQueuedSuggestionToApply(message);
-    else onCommitMessageChange(message);
+    if (commitMessage.trim()) {
+      setPendingQueuedDraft({ message, originalMessage: commitMessage, repoId, selection });
+    } else {
+      applyQueuedMessage(message);
+    }
   };
 
   const trimmedMessage = commitMessage.trim();
   const hasTitle = Boolean(parseMessage(commitMessage).title.trim());
+  const commitVerb = amendLast ? "Amend" : "Commit";
   const canCommit = stagedCount > 0 && !isCommitting && !isUpdatingIndex && (hasTitle || (amendLast && !trimmedMessage)) &&
     (!authorityStatus || authorityStatus.canMutate) && !queueCommitBlockReason;
   const showPushAction = Boolean(onPush && aheadCount > 0);
   const pushDisabled = isPushing || !canPush;
-  const handlePushClick = onPush ?? (() => {});
   const blockerSelection = queueCommitBlocker?.selection;
   const blockerRecovery = blockerSelection && stagedPaths
     ? staleSelectionRecovery(blockerSelection, stagedPaths, worktreeChangedPaths ?? [])
@@ -356,16 +413,11 @@ export function CommitPanel({
       queueBlockerAction = { label: "Stage into this commit", run: () => onStageQueuedSelectionNow(blockerSelection) };
     }
   }
-  const _pushTargetLabel = pushTarget ? `Target: ${pushTarget}` : undefined;
-  const _sourceLabel =
-    sourceBranch && pushTarget && !pushTarget.endsWith(`/${sourceBranch}`)
-      ? `from ${sourceBranch}`
-      : undefined;
-  const handleToggleCollapse = onToggleCollapse ?? (() => {});
+
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (canCommit) {
+    if (canCommit && !reviewingQueue) {
       onCommit(trimmedMessage, {
         conventional: useConventional && trimmedMessage.length > 0,
         amend: amendLast,
@@ -394,36 +446,51 @@ export function CommitPanel({
 
   return (
     <Card
-      className={`flex flex-col min-w-0 ${fillHeight ? "h-full" : "h-auto max-h-full"}`}
+      className={`flex flex-col min-h-0 min-w-0 ${fillHeight ? "h-full" : "h-auto max-h-full"}`}
       data-testid="commit-panel"
     >
-      <CardHeader className="py-3 min-w-0">
+      <WorkspacePaneHeader className="min-w-0">
         <CardTitle className="flex items-center gap-2 text-sm min-w-0">
-          <button
-            className="p-1 rounded hover:bg-slate-800/70 transition-colors"
-            onClick={handleToggleCollapse}
-            aria-label={collapsed ? "Expand commit panel" : "Collapse commit panel"}
-            type="button"
-          >
-            {collapsed ? (
-              <ChevronRight className="h-3 w-3 text-slate-400" />
-            ) : (
-              <ChevronDown className="h-3 w-3 text-slate-400" />
-            )}
-          </button>
+          <WorkspacePaneCollapseButton collapsed={collapsed} onToggle={onToggleCollapse} label="commit" />
           <GitCommit className="h-4 w-4 text-slate-500" />
           <span className="truncate">{isHistoryMode ? "Commit Checks" : "Commit"}</span>
         </CardTitle>
-      </CardHeader>
+        {collapsed && !isHistoryMode && (
+          <Button variant="ghost" size="xs" onClick={onToggleCollapse}>
+            {stagedCount} staged{queuedStageSelections.length ? ` · ${queuedStageSelections.length} queued` : ""}
+          </Button>
+        )}
+        {!collapsed && !isHistoryMode && queuedStageSelections.length > 0 && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11 shrink-0"
+            aria-expanded={reviewingQueue}
+            aria-controls={queueId}
+            ref={queueViewButtonRef}
+            onClick={reviewingQueue ? () => setQueueOpen(false) : showQueue}
+            data-testid="commit-queue-view"
+          >
+            {reviewingQueue ? "Back to commit" : pendingOutcome ? "Review commit outcome" : `Queue (${queuedStageSelections.length})`}
+          </Button>
+        )}
+      </WorkspacePaneHeader>
 
       {!collapsed && (
         <CardContent data-gct-scroll-owner="commit" className="flex-1 min-h-0 min-w-0 pt-2 pb-3 overflow-y-auto overflow-x-hidden">
         {isHistoryMode ? (
           <CommitChecksContent commit={historyCommit} />
         ) : (
-        <form onSubmit={handleSubmit} className="space-y-3">
-          {stagedCount > 0 && <StagedSafetyNotice />}
-          <CommitMessageComposer
+        <form id={formId} onSubmit={handleSubmit} className="mx-auto max-w-2xl space-y-3">
+          {queueReviewExpired && (
+            <p role="status" className="rounded-md border border-amber-800/60 bg-amber-950/20 px-3 py-2 text-xs text-amber-100">
+              The commit selection or message changed. Review the queued draft again before using it.
+            </p>
+          )}
+          <div ref={composerAreaRef} role="region" aria-label="Commit message editor" tabIndex={-1}
+            hidden={reviewingQueue} className="space-y-3">
+            {stagedCount > 0 && <StagedSafetyNotice />}
+            <CommitMessageComposer
             key={repoId ?? "default"}
             repoId={repoId ?? ""}
             statusVersion={statusVersion}
@@ -440,10 +507,10 @@ export function CommitPanel({
             queuedGroups={queuedStageSelections}
             startingQueuedSuggestionIds={startingQueuedSuggestionIds}
             onStartQueuedSuggestion={onStartQueuedSuggestion}
+            onStartAllQueuedSuggestions={onStartAllQueuedSuggestions}
             onShowQueue={showQueue}
-          />
-
-
+            />
+          </div>
 
           {authorityStatus && !authorityStatus.canMutate && (
             <div
@@ -501,7 +568,7 @@ export function CommitPanel({
           )}
 
           {queueCommitBlockReason && (
-            <div id={queueBlockerId} role="status" data-experience-alert="warning" data-testid="queue-commit-blocker" className="rounded-md border border-amber-800/50 bg-amber-950/20 px-3 py-2 text-xs leading-relaxed text-amber-100">
+            <div id={queueBlockerId} tabIndex={-1} role="status" data-experience-alert="warning" data-testid="queue-commit-blocker" className="rounded-md border border-amber-800/50 bg-amber-950/20 px-3 py-2 text-xs leading-relaxed text-amber-100">
               <p className="min-w-0 break-words">{queueCommitBlockReason}</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {queueBlockerAction && (
@@ -530,77 +597,8 @@ export function CommitPanel({
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <button
-              type="button"
-              className="flex items-center gap-2 text-xs text-slate-400 hover:text-slate-200 transition-colors"
-              onClick={() => setAdvancedOpen((prev) => !prev)}
-            >
-              {advancedOpen ? (
-                <ChevronDown className="h-3 w-3" />
-              ) : (
-                <ChevronRight className="h-3 w-3" />
-              )}
-              Advanced
-            </button>
-
-            <div className="flex items-center gap-2 min-w-0">
-              {showPushAction && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={handlePushClick}
-                  disabled={pushDisabled}
-                  title={!canPush && aheadCount > 0 ? "Pull required first" : undefined}
-                  data-testid="push-button"
-                  style={{ background: "transparent" }}
-                >
-                  {isPushing ? (
-                    <span className="flex items-center">
-                      <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                      <span className="truncate">{pushProgressLabel ?? "Pushing…"}</span>
-                    </span>
-                  ) : (
-                    <span className="flex items-center">
-                      <Upload className="h-3 w-3 mr-1" />
-                      <span className="truncate">
-                        Push ({aheadCount})
-                      </span>
-                    </span>
-                  )}
-                </Button>
-              )}
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                disabled={!canCommit}
-                className="min-w-0 max-w-full disabled:cursor-not-allowed disabled:opacity-45 disabled:saturate-50"
-                data-testid="commit-button"
-                title={queueCommitBlockReason}
-                aria-describedby={queueCommitBlockReason ? queueBlockerId : undefined}
-              >
-                {isCommitting || isUpdatingIndex ? (
-                  <span className="flex items-center min-w-0">
-                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                    <span className="truncate">{isUpdatingIndex ? "Updating files…" : commitProgressLabel ?? "Committing…"}</span>
-                  </span>
-                ) : (
-                  <span className="flex items-center min-w-0">
-                    <GitCommit className="h-3 w-3 mr-1" />
-                    <span className="truncate">
-                      {amendLast ? "Amend" : "Commit"} ({stagedCount} file
-                      {stagedCount !== 1 ? "s" : ""})
-                    </span>
-                  </span>
-                )}
-              </Button>
-            </div>
-          </div>
-
           {queuedStageSelections.length > 0 && (
-            <div ref={queueSectionRef}>
+            <div id={queueId} ref={queueSectionRef} hidden={!reviewingQueue}>
             <QueuedGroupList
               repositoryId={repoId ?? ""}
               selections={queuedStageSelections}
@@ -616,6 +614,7 @@ export function CommitPanel({
               onRetry={onRetryQueuedSuggestion}
               onRefresh={onRefreshQueuedSuggestion}
               onStartSuggestion={onStartQueuedSuggestion}
+              onStartAllSuggestions={onStartAllQueuedSuggestions}
               onStageNow={onStageQueuedSelectionNow}
               onFinishUnstage={onFinishQueuedUnstage}
               onResolveCommit={onResolveQueuedCommit}
@@ -624,39 +623,50 @@ export function CommitPanel({
             </div>
           )}
 
+          <div hidden={reviewingQueue} className="space-y-3">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={advancedOpen}
+            onClick={() => setAdvancedOpen(open => !open)}
+          >
+            {advancedOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+            Commit options
+          </Button>
           {advancedOpen && (
-            <div className="rounded-md border border-slate-800 bg-slate-900/40 p-3 space-y-3">
-              <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+            <div className="rounded-md border border-slate-800 bg-app-surface/40 p-3 space-y-3">
+              <label className="flex items-center gap-2 text-xs text-app-muted-foreground cursor-pointer">
                 <input
                   type="checkbox"
                   checked={useConventional}
                   onChange={(e) => setUseConventional(e.target.checked)}
                   disabled={isCommitting}
-                  className="w-3.5 h-3.5 rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-0"
+                  className="w-3.5 h-3.5 rounded border-slate-600 bg-app-surface-muted text-blue-500 focus:ring-blue-500 focus:ring-offset-0"
                   data-testid="conventional-commit-checkbox"
                 />
                 Conventional commit format
               </label>
 
-              <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-app-muted-foreground cursor-pointer">
                 <input
                   type="checkbox"
                   checked={skipHooks}
                   onChange={(e) => updateSkipHooks(e.target.checked)}
                   disabled={isCommitting}
-                  className="w-3.5 h-3.5 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500 focus:ring-offset-0"
+                  className="w-3.5 h-3.5 rounded border-slate-600 bg-app-surface-muted text-app-warning focus:ring-app-warning focus:ring-offset-0"
                   data-testid="skip-hooks-checkbox"
                 />
                 Skip pre-commit hooks (commit anyway)
               </label>
 
-              <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-app-muted-foreground cursor-pointer">
                 <input
                   type="checkbox"
                   checked={amendLast}
                   onChange={(e) => setAmendLast(e.target.checked)}
                   disabled={isCommitting || !canAmend}
-                  className="w-3.5 h-3.5 rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-0"
+                  className="w-3.5 h-3.5 rounded border-slate-600 bg-app-surface-muted text-blue-500 focus:ring-blue-500 focus:ring-offset-0"
                   data-testid="amend-commit-checkbox"
                 />
                 Amend last commit (unpushed only)
@@ -678,7 +688,7 @@ export function CommitPanel({
                       setAuthorTouched(true);
                     }}
                     placeholder="Author name"
-                    className="w-full px-3 py-2 gct-commit-input gct-commit-input-compact bg-slate-800/50 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-slate-500"
+                    className="w-full px-3 py-2 gct-commit-input gct-commit-input-compact bg-app-surface-muted/50 border border-app-border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-slate-500"
                     disabled={isCommitting}
                   />
                   <input
@@ -688,7 +698,7 @@ export function CommitPanel({
                       setAuthorTouched(true);
                     }}
                     placeholder="Author email"
-                    className="w-full px-3 py-2 gct-commit-input gct-commit-input-compact bg-slate-800/50 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-slate-500"
+                    className="w-full px-3 py-2 gct-commit-input gct-commit-input-compact bg-app-surface-muted/50 border border-app-border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-slate-500"
                     disabled={isCommitting}
                   />
                 </div>
@@ -701,22 +711,24 @@ export function CommitPanel({
             <div
               className="rounded-md border border-red-800/60 bg-red-950/30 p-3 text-xs text-red-100"
               role="alert"
+              id={precommitFailureId}
+              tabIndex={-1}
               data-testid="commit-precommit-failure"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-sm font-semibold text-red-50">
+                  <div id={`${precommitFailureId}-summary`} className="text-sm font-semibold text-red-50">
                     Pre-commit checks did not pass
                   </div>
                   <div className="mt-1 text-[11px] text-red-200/80">
-                    The commit was not created. You can fix the issue and try again, or commit anyway if the checks allow it.
+                    No commit was created. Fix the failure and try again.
                   </div>
                 </div>
                 {precommitNotice.onDismissFailure && (
                   <button
                     type="button"
                     onClick={precommitNotice.onDismissFailure}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-red-800/60 text-red-200 hover:bg-red-900/40"
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-red-800/60 text-red-200 hover:bg-red-900/40"
                     aria-label="Dismiss pre-commit failure"
                   >
                     <XCircle className="h-3.5 w-3.5" />
@@ -729,9 +741,12 @@ export function CommitPanel({
                   <span className="text-red-200/70">exit {precommitNotice.failedResult.exit_code}</span>
                 </div>
                 {(precommitNotice.failedResult.stdout || precommitNotice.failedResult.stderr) && (
-                  <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-2 text-[11px] text-slate-200">
-                    {[precommitNotice.failedResult.stdout, precommitNotice.failedResult.stderr].filter(Boolean).join("\n")}
-                  </pre>
+                  <details className="mt-2">
+                    <summary className="min-h-11 cursor-pointer py-3.5 text-red-100">Check output</summary>
+                    <pre className="mt-1 whitespace-pre-wrap break-words rounded bg-app-background p-2 text-[11px] text-slate-200">
+                      {[precommitNotice.failedResult.stdout, precommitNotice.failedResult.stderr].filter(Boolean).join("\n")}
+                    </pre>
+                  </details>
                 )}
               </div>
               <div className="mt-3 flex flex-wrap justify-end gap-2">
@@ -781,19 +796,63 @@ export function CommitPanel({
             </div>
           )}
 
-          {/* Helper text when nothing staged */}
-          {stagedCount === 0 && (
-            <p className="text-xs text-slate-500 italic">
-              Stage files to enable commit
-            </p>
-          )}
+          </div>
         </form>
         )}
         </CardContent>
       )}
+      {!collapsed && !isHistoryMode && (commitReviewFooter ?? (
+        <footer data-testid="commit-action-footer" className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 px-4 py-2">
+          <div className="min-w-0">
+            <p id={scopeId} className="text-xs font-medium text-slate-200">
+              {stagedCount === 0 ? "No files staged" : `${stagedCount} file${stagedCount === 1 ? "" : "s"} staged`}
+            </p>
+            {commitPreviewPaths.length > 1 && !reviewingQueue && <details className="mt-1 text-xs text-app-muted-foreground" data-testid="commit-file-preview">
+              <summary className="min-h-8 cursor-pointer underline underline-offset-2">Review {commitPreviewPaths.length} files in this commit</summary>
+              <ul aria-label="Files in this commit" className="mt-1 max-h-32 space-y-1 overflow-y-auto rounded border border-app-border bg-app-background/70 p-2 font-mono text-[11px]">
+                {commitPreviewPaths.map(path => <li key={path} className="break-all">{path}</li>)}
+              </ul>
+            </details>}
+            {queueCommitBlockReason ? (
+              <a href={`#${queueBlockerId}`} className="inline-flex min-h-11 items-center text-xs text-amber-200 underline">Review queue</a>
+            ) : precommitNotice?.failedResult ? (
+              <a href={`#${precommitFailureId}`} className="inline-flex min-h-11 items-center text-xs text-red-200 underline" onClick={(event) => {
+                if (!reviewingQueue) return;
+                event.preventDefault();
+                setQueueOpen(false);
+                requestAnimationFrame(() => document.getElementById(precommitFailureId)?.focus());
+              }}>Review failed checks</a>
+            ) : stagedCount > 0 && !hasTitle && !amendLast ? (
+              <p className="text-xs text-app-muted-foreground">Add a commit title</p>
+            ) : null}
+          </div>
+          {!reviewingQueue && <div className="flex shrink-0 items-center gap-2">
+            {showPushAction && (
+              <Button type="button" variant="secondary" size="lg" onClick={onPush} disabled={pushDisabled}
+                title={!canPush && aheadCount > 0 ? "Pull required first" : undefined} data-testid="push-button">
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                {isPushing ? pushProgressLabel ?? "Pushing…" : `Push (${aheadCount})`}
+              </Button>
+            )}
+            <Button type="submit" form={formId} variant="primary" size="lg" disabled={!canCommit}
+              data-testid="commit-button" aria-describedby={[
+                scopeId,
+                queueCommitBlockReason && queueBlockerId,
+                precommitNotice?.failedResult && `${precommitFailureId}-summary`,
+              ].filter(Boolean).join(" ")}>
+              {isCommitting || isUpdatingIndex ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  {isUpdatingIndex ? "Updating files…" : commitProgressLabel ?? "Committing…"}
+                </>
+              ) : precommitNotice?.failedResult ? `Retry ${commitVerb.toLowerCase()}` : commitVerb}
+            </Button>
+          </div>}
+        </footer>
+      ))}
       {queuedSuggestionToApply && <ResponsiveDialog
         open
-        onClose={() => setQueuedSuggestionToApply(undefined)}
+        onClose={() => setPendingQueuedDraft(undefined)}
         title="Replace the current commit message?"
         ariaLabel="Compare current commit message with queued suggestion"
         closeLabel="Keep current message"
@@ -803,11 +862,11 @@ export function CommitPanel({
         footer={<div className="flex justify-end gap-2"><Button
           type="button"
           variant="secondary"
-          onClick={() => setQueuedSuggestionToApply(undefined)}
-          style={{ background: "transparent" }}
-        >Keep current</Button><Button type="button" onClick={() => { onCommitMessageChange(queuedSuggestionToApply); setQueuedSuggestionToApply(undefined); }}>Replace with suggestion</Button></div>}
+          onClick={() => setPendingQueuedDraft(undefined)}
+          className="!bg-transparent"
+        >Keep current</Button><Button type="button" onClick={() => applyQueuedMessage(queuedSuggestionToApply)}>Replace with suggestion</Button></div>}
       >
-        <div className="grid gap-3 md:grid-cols-2"><section><h3 className="mb-2 text-xs font-semibold text-slate-300">Current message</h3><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs">{commitMessage}</pre></section><section><h3 className="mb-2 text-xs font-semibold text-cyan-200">Queued suggestion</h3><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-cyan-900 bg-slate-950 p-3 text-xs">{queuedSuggestionToApply}</pre></section></div>
+        <div className="grid gap-3 md:grid-cols-2"><section><h3 className="mb-2 text-xs font-semibold text-slate-300">Current message</h3><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-app-border bg-app-background p-3 text-xs">{commitMessage}</pre></section><section><h3 className="mb-2 text-xs font-semibold text-cyan-200">Queued suggestion</h3><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-cyan-900 bg-app-background p-3 text-xs">{queuedSuggestionToApply}</pre></section></div>
       </ResponsiveDialog>}
     </Card>
   );

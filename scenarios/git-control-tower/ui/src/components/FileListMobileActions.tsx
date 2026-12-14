@@ -146,7 +146,7 @@ export function FileListMobileActions({
         {(mobileActionFileInfo.isUnstaged ||
           mobileActionFileInfo.isUntracked) && (
           <BottomSheetAction
-            icon={<Trash2 className="h-5 w-5 text-red-400" />}
+            icon={<Trash2 className="h-5 w-5 text-app-danger" />}
             label="Discard changes"
             description={
               mobileActionFileInfo.isUntracked

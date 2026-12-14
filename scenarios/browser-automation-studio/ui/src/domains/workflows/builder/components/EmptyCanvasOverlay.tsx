@@ -24,7 +24,7 @@ export function EmptyCanvasOverlay() {
           Start building your workflow
         </h3>
         <p className="text-sm text-flow-text-muted mb-4">
-          Drag a <span className="text-blue-400 font-medium">Navigate</span> node from the
+          Drag a <span className="text-[color:var(--color-primary-blue-400)] font-medium">Navigate</span> node from the
           sidebar to begin, then chain additional actions like Click, Type, or Screenshot.
         </p>
         <div className="flex items-center justify-center gap-2 text-xs text-flow-text-secondary">

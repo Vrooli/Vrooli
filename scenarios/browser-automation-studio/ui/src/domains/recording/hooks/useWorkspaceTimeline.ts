@@ -17,8 +17,8 @@ export type TimelineEntryType = 'action' | 'page_event';
 export type PageColor = (typeof PAGE_COLORS)[number];
 
 const PAGE_COLORS = [
-  'bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-orange-500',
-  'bg-pink-500', 'bg-cyan-500', 'bg-yellow-500', 'bg-red-500', 'bg-gray-500',
+  'bg-[color:var(--color-primary-blue-500)]', 'bg-[color:var(--color-success-green-500)]', 'bg-[color:var(--color-accent-purple-500)]', 'bg-[color:var(--color-warning-orange-500)]',
+  'bg-[color:var(--color-accent-pink-500)]', 'bg-[color:var(--color-info-cyan-500)]', 'bg-[color:var(--color-warning-yellow-500)]', 'bg-[color:var(--color-danger-red-500)]', 'bg-[color:var(--color-neutral-gray-500)]',
 ] as const;
 
 export interface WorkflowNode {

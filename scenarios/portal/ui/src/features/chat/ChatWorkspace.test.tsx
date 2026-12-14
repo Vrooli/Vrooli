@@ -1,6 +1,6 @@
 import { AgentTasksProvider } from "./useAgentTask";
 import { create } from "@bufbuild/protobuf";
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   ChatGroupSchema,
@@ -262,7 +262,8 @@ describe("ChatWorkspace", () => {
     const user=userEvent.setup();
     const {container}=renderWithProviders(<CompanionPresentation><CompanionToolbar /><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></CompanionPresentation>);
     await user.type(await screen.findByTestId(selectors.chat.composerInput),"Run fixture");
-    await user.selectOptions(screen.getByTestId(selectors.chat.modeSelect),String(ChatMode.AGENT));
+    await user.click(screen.getByTestId(selectors.chat.modeSelect));
+    await user.click(screen.getByRole("option", { name: strings.chat.controls.modeAgent }));
     await user.click(screen.getByTestId(selectors.chat.sendButton));
     await waitFor(()=>expect(chatApiMock.streamPortalCompletion).toHaveBeenCalledOnce());
     await user.click(screen.getByTestId(selectors.chat.stopButton));
@@ -278,20 +279,22 @@ describe("ChatWorkspace", () => {
   });
 
   it("sends a message and consumes streamed completion events", async () => {
-    const user = userEvent.setup();
     renderWithProviders(<AgentTasksProvider><ChatWorkspace /></AgentTasksProvider>);
 
     await waitFor(() => {
       expect(screen.getByTestId(selectors.chat.composerInput)).toBeInTheDocument();
     });
-    await user.type(screen.getByTestId(selectors.chat.composerInput), "Next turn");
-    await user.click(screen.getByTestId(selectors.chat.sendButton));
+    expect(screen.getByTestId(selectors.chat.sendButton)).toHaveAttribute("type", "submit");
+    fireEvent.change(screen.getByTestId(selectors.chat.composerInput), { target: { value: "Next turn" } });
+    fireEvent.change(screen.getByTestId(selectors.chat.skillInput), { target: { value: "skill-one, skill-two" } });
+    fireEvent.submit(screen.getByTestId(selectors.chat.composer));
 
     await waitFor(() => {
       expect(chatApiMock.sendPortalMessage).toHaveBeenCalledWith(
         expect.objectContaining({
           chatId: "chat-1",
           content: "Next turn",
+          selectedSkillIds: ["skill-one", "skill-two"],
         }),
         undefined,
       );

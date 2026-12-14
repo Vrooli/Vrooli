@@ -30,7 +30,8 @@ export async function handleSessionStart(
   res: ServerResponse,
   sessionManager: SessionManager,
   config: Config,
-  faultController?: FaultController
+  faultController?: FaultController,
+  purpose?: 'protected-credential-use'
 ): Promise<void> {
   let responseDisconnected = false;
   let admitted:
@@ -59,7 +60,7 @@ export async function handleSessionStart(
   });
 
   try {
-    const body = await parseJsonBody(req, config);
+    const body = await parseJsonBody(req, config, { sensitive: !!purpose });
     const request = body as unknown as StartSessionRequest;
     const options = request.session_options;
 
@@ -157,6 +158,22 @@ export async function handleSessionStart(
       );
     }
 
+    const deadline =
+      body.protected_expires_at === undefined
+        ? Date.now() + 120000
+        : Date.parse(String(body.protected_expires_at));
+    if (
+      purpose &&
+      (!Number.isFinite(deadline) ||
+        deadline <= Date.now() ||
+        deadline > Date.now() + 300000 ||
+        options.browser_backend !== 'managed' ||
+        options.reuse_mode !== 'fresh' ||
+        Object.keys(options).some(
+          (key) => !['viewport', 'browser_backend', 'reuse_mode', 'frame_scale'].includes(key)
+        ))
+    )
+      throw new InvalidInstructionError('Invalid protected browser options or expiry');
     const spec: SessionSpec = {
       execution_id: request.execution_id,
       workflow_id: request.workflow_id,
@@ -164,6 +181,7 @@ export async function handleSessionStart(
         ...options,
         browser_profile: interactiveProfileDefault(options.labels, options.browser_profile),
       },
+      ...(purpose ? { labels: { purpose } } : {}),
       reuse_mode: options.reuse_mode as 'fresh' | 'clean' | 'reuse',
     };
 
@@ -191,6 +209,22 @@ export async function handleSessionStart(
     const { sessionId, leaseId, reused, createdAt, actualViewport } =
       await sessionManager.startSession(spec);
     admitted = { sessionId, executionId: spec.execution_id, leaseId, reused };
+    if (purpose) {
+      const session = sessionManager.getSessionForLease(sessionId, spec.execution_id, leaseId);
+      session.protectedExpiresAt = deadline;
+      const expiry = setTimeout(
+        () => {
+          void sessionManager.forceCloseSession(sessionId, spec.execution_id, leaseId).catch(() => {
+            if (sessionManager.hasSession(sessionId))
+              logger.error('Protected session expiry failed', { sessionId });
+          });
+        },
+        Math.max(0, deadline - Date.now())
+      );
+      expiry.unref();
+      session.context.once('close', () => clearTimeout(expiry));
+      if (deadline <= Date.now()) throw new SessionNotFoundError(sessionId);
+    }
 
     // A peer can disappear while browser startup is in flight. No lease was
     // available to the close listener then, so reconcile immediately now.

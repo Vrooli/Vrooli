@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { SkeletonRows } from "../../components/Skeleton";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { SignedOutCard } from "../session/SignedOutCard";
 import { SessionUnavailable, SignInForm } from "../session/SessionGate";
 import { useSession } from "../session/useSession";

@@ -31,13 +31,80 @@ const (
 	notificationCategoryCommitMessageReady  = "commit-message-ready"
 	notificationCategoryCommitMessageFailed = "commit-message-failed"
 
-	notificationSweepInterval = 15 * time.Second
+	notificationSweepInterval           = 15 * time.Second
+	queuedSuggestionProgressionInterval = time.Second
 	// A drafting result older than this when first seen is not announced.
 	notificationMaxAge     = 24 * time.Hour
 	notificationSweepLimit = 50
 	notificationWatermark  = "__watermark__"
 	notificationTextLimit  = 240
 )
+
+// startQueuedSuggestionProgression drives durable, explicitly authorized
+// Queue + Quick entries independently of browser presence and the event bus.
+func (s *Server) startQueuedSuggestionProgression() {
+	if s == nil || s.stagedMessages == nil {
+		return
+	}
+	s.startQueuedStageProgression()
+	go func() {
+		ticker := time.NewTicker(queuedSuggestionProgressionInterval)
+		defer ticker.Stop()
+		for {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			_, err := s.stagedMessages.StartAuthorizedSuggestionAdmissions(ctx, s.stagedMessageDirectory)
+			cancel()
+			if err != nil {
+				log.Printf("warn: start authorized queued suggestions: %v", err)
+			}
+			<-ticker.C
+		}
+	}()
+	// Recover persisted job admissions and active executions without depending
+	// on notification delivery or a browser polling job status. Keep provider
+	// observation at the ordinary lifecycle sweep cadence, separate from the
+	// faster scan for newly authorized selections.
+	go func() {
+		ticker := time.NewTicker(notificationSweepInterval)
+		defer ticker.Stop()
+		queueCursor := ""
+		for {
+			if s.commitAttempts != nil {
+				ctx, cancel := context.WithTimeout(context.Background(), notificationSweepInterval)
+				queueCursor = s.resumeCommitQueueCompletions(ctx, queueCursor)
+				cancel()
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), notificationSweepInterval)
+			_, err := s.stagedMessages.Settle(ctx, s.stagedMessageDirectory)
+			cancel()
+			if err != nil {
+				log.Printf("warn: settle queued suggestions: %v", err)
+			}
+			<-ticker.C
+		}
+	}()
+}
+
+func (s *Server) resumeCommitQueueCompletions(ctx context.Context, after string) string {
+	pending, err := s.commitAttempts.PendingQueueCompletions(ctx, after, notificationSweepLimit)
+	if err != nil {
+		log.Printf("read pending commit queue completions: %v", err)
+		return after
+	}
+	for _, completion := range pending {
+		if ctx.Err() != nil {
+			return after
+		}
+		if err := s.completeCommitQueue(ctx, completion); err != nil {
+			log.Printf("resume confirmed commit queue completion: %v", err)
+		}
+		after = completion.IntentID
+	}
+	if len(pending) < notificationSweepLimit {
+		return ""
+	}
+	return after
+}
 
 // gctNotifier publishes operator notifications. Publication is best effort:
 // a failure is logged and never fails the operation that caused it.

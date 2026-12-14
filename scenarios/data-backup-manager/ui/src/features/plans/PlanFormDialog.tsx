@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 
-import { Dialog } from "../../components/ui/dialog";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { Field } from "../../components/ui/field";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Select } from "../../components/ui/select";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useCreatePlan, useUpdatePlan } from "../../hooks/usePlans";
 import { useTargets } from "../../hooks/useTargets";
 import { useDestinations } from "../../hooks/useDestinations";
@@ -15,6 +15,8 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { cn } from "../../lib/utils";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 /**
  * Static key references for the GFS bucket labels. The strings lint rule only
@@ -56,15 +58,7 @@ function CheckList({
       className="flex max-h-40 flex-col gap-1 overflow-y-auto rounded-control border border-app-border p-2"
     >
       {options.map((o) => (
-        <label key={o.id} className="flex items-center gap-2 text-sm text-app-foreground">
-          <input
-            type="checkbox"
-            className="h-4 w-4"
-            checked={selected.includes(o.id)}
-            onChange={() => onToggle(o.id)}
-          />
-          <span className="truncate">{o.label}</span>
-        </label>
+        <RclCheckbox key={o.id} className="flex items-center gap-2 text-sm text-app-foreground" label={<><span className="truncate">{o.label}</span></>} checked={selected.includes(o.id)} onChange={() => onToggle(o.id)} />
       ))}
     </div>
   );
@@ -165,7 +159,7 @@ export function PlanFormDialog({
       open={open}
       onClose={close}
       title={isEdit ? t(strings.plans.editTitle) : t(strings.plans.createTitle)}
-      data-testid={selectors.plans.form}
+      testId={selectors.plans.form}
       footer={
         <>
           <Button
@@ -184,7 +178,7 @@ export function PlanFormDialog({
           </Button>
         </>
       }
-    >
+     closeLabel={t(strings.common.close)}>
       <div className="flex flex-col gap-4">
         <Field label={t(strings.plans.name)} error={nameError}>
           {(p) => (
@@ -250,11 +244,17 @@ export function PlanFormDialog({
 
         <Field label={t(strings.plans.protectionTier)}>
           {(p) => (
-            <Select {...p} data-testid={selectors.plans.formTier} value={protectionTier} onChange={(e) => setProtectionTier(Number(e.target.value))}>
-              <option value={ProtectionTier.FULL_PRIMARY}>{t(strings.plans.tierFullPrimary)}</option>
-              <option value={ProtectionTier.CRITICAL_PRIMARY}>{t(strings.plans.tierCriticalPrimary)}</option>
-              <option value={ProtectionTier.CRITICAL_SECONDARY}>{t(strings.plans.tierCriticalSecondary)}</option>
-            </Select>
+            <Select
+              {...p}
+              options={[
+                { value: String(ProtectionTier.FULL_PRIMARY), label: t(strings.plans.tierFullPrimary) },
+                { value: String(ProtectionTier.CRITICAL_PRIMARY), label: t(strings.plans.tierCriticalPrimary) },
+                { value: String(ProtectionTier.CRITICAL_SECONDARY), label: t(strings.plans.tierCriticalSecondary) },
+              ]}
+              data-testid={selectors.plans.formTier}
+              value={protectionTier}
+              onChange={(e) => setProtectionTier(Number(e.target.value))}
+            />
           )}
         </Field>
 
@@ -277,16 +277,7 @@ export function PlanFormDialog({
           )}
         </Field>
 
-        <label className="flex items-center gap-2 text-sm text-app-foreground">
-          <input
-            type="checkbox"
-            data-testid={selectors.plans.formEnabled}
-            className="h-4 w-4"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-          />
-          {t(strings.plans.enabled)}
-        </label>
+        <RclCheckbox className="flex items-center gap-2 text-sm text-app-foreground" label={<>{t(strings.plans.enabled)}</>} data-testid={selectors.plans.formEnabled} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
 
         <p data-testid={selectors.plans.summary} className="rounded-control bg-app-surface-muted px-3 py-2 text-xs text-app-muted-foreground">
           {t(strings.plans.summary, {

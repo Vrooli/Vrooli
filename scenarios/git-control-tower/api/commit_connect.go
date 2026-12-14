@@ -14,6 +14,7 @@ import (
 	"github.com/vrooli/api-core/projectmeta"
 
 	"git-control-tower/internal/policygate"
+	"git-control-tower/internal/stagedmessages"
 	"github.com/vrooli/cli-core/cliutil"
 	repov1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/repo"
 )
@@ -87,14 +88,9 @@ func (s *Server) createCommitConnect(ctx context.Context, req *repov1.CreateComm
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
+	var admission stagedmessages.QueueCommitAdmission
 	if s.stagedMessages != nil {
-		if err = s.stagedMessages.ValidateQueueCommitAdmission(writeCtx, repositoryIDFor(repo), repo.Path, stagedFiles); err != nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-		}
-	}
-	var queueCandidatePaths []string
-	if s.stagedMessages != nil {
-		queueCandidatePaths, err = s.stagedMessages.CommitCandidatePaths(writeCtx, repositoryIDFor(repo), stagedFiles)
+		admission, err = s.stagedMessages.AdmitQueueCommit(writeCtx, repositoryIDFor(repo), repo.Path, stagedFiles)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
@@ -114,7 +110,7 @@ func (s *Server) createCommitConnect(ctx context.Context, req *repov1.CreateComm
 		if headErr == nil {
 			baseHead = strings.TrimSpace(string(baseHeadBytes))
 		}
-		candidatePaths := queueCandidatePaths
+		candidatePaths := admission.Paths
 		if len(candidatePaths) == 0 {
 			candidatePaths = stagedFiles
 		}
@@ -153,7 +149,7 @@ func (s *Server) createCommitConnect(ctx context.Context, req *repov1.CreateComm
 				}
 				currentStaged, readErr := s.git.ListStagedFiles(ctx, repo.Path)
 				if readErr == nil && s.stagedMessages != nil {
-					readErr = s.stagedMessages.ValidateQueueCommitAdmission(ctx, repositoryIDFor(repo), repo.Path, currentStaged)
+					readErr = s.stagedMessages.RevalidateQueueCommit(ctx, repositoryIDFor(repo), repo.Path, currentStaged, admission)
 				}
 				if readErr != nil {
 					finalUnlock()
@@ -183,6 +179,10 @@ func (s *Server) createCommitConnect(ctx context.Context, req *repov1.CreateComm
 		}
 		log.Printf("RH3 fixture candidate-security decision test_mode=%t lease_active=%t enabled=%t reason=%q", database.IsTestMode(writeCtx), leaseID != "", fixtureSecurity, fixtureSecurityUnavailable)
 	}
+	var queueSubject *CommitQueueSubject
+	if admission.EntryID != "" {
+		queueSubject = &CommitQueueSubject{RepositoryID: repositoryIDFor(repo), EntryID: admission.EntryID, SnapshotDigest: admission.SnapshotDigest}
+	}
 	result, err := CreateCommit(writeCtx, CommitDeps{
 		Git:               commitGit,
 		RepoDir:           repo.Path,
@@ -190,9 +190,20 @@ func (s *Server) createCommitConnect(ctx context.Context, req *repov1.CreateComm
 		CandidateSecurity: candidateSecurity,
 		Checks:            s.commitChecks,
 		Attempts:          s.commitAttempts,
+		QueueSubject:      queueSubject,
 		BeforeMutation:    beforeMutation,
 		AfterMutation:     afterMutation,
 	}, request)
+	if err == nil && result != nil && result.Success && s.commitAttempts != nil && queueSubject != nil {
+		// The commit is already confirmed and its attempt is durable. Retire
+		// its queue reservation even if the browser has stopped waiting.
+		settleCtx, stop := context.WithTimeout(context.WithoutCancel(writeCtx), 5*time.Second)
+		queueErr := s.completeCommitQueue(settleCtx, CommitQueueCompletion{IntentID: request.IntentID, CommitQueueSubject: *queueSubject})
+		stop()
+		if queueErr != nil {
+			log.Printf("could not settle queue after confirmed commit: %v", queueErr)
+		}
+	}
 	if result != nil && !fixtureSecurity && fixtureSecurityUnavailable != "" && database.IsTestMode(writeCtx) && result.Precommit != nil {
 		result.Precommit.Summary += " (fixture provider not enabled: " + fixtureSecurityUnavailable + ")"
 	}
@@ -225,6 +236,13 @@ func (s *Server) createCommitConnect(ctx context.Context, req *repov1.CreateComm
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return commitResponseProto(result), nil
+}
+
+func (s *Server) completeCommitQueue(ctx context.Context, completion CommitQueueCompletion) error {
+	if err := s.stagedMessages.CompleteQueueCommit(ctx, completion.RepositoryID, completion.EntryID, completion.SnapshotDigest); err != nil {
+		return err
+	}
+	return s.commitAttempts.AcknowledgeQueueCompletion(ctx, completion.IntentID)
 }
 
 func commitResponseProto(result *CommitResponse) *repov1.CreateCommitResponse {

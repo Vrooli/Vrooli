@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { DataTable } from "@vrooli/react-component-library/DataTable/1";
 
 import {
   fetchFlowDetail,
@@ -11,7 +12,7 @@ import {
 import { errorMessage } from "../../lib/errorMessage";
 import { useTranslation } from "../../i18n";
 import { InspectorPanel } from "../../components/InspectorPanel";
-import { TabList, TabPanel } from "../../components/ui/Tabs";
+import { Tabs, type TabsItem } from "@vrooli/react-component-library/Tabs/1";
 import { ROUTES } from "../../routes.generated";
 
 import { ArtifactsPanel } from "../artifacts/ArtifactsPanel";
@@ -22,6 +23,7 @@ import { OverviewTab } from "./OverviewTab";
 import { StateGraph } from "./StateGraph";
 import { TracePlayer } from "./TracePlayer";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 type TabKey = "overview" | "graph" | "traces" | "artifacts" | "history";
 
 const TAB_KEYS: readonly TabKey[] = ["overview", "graph", "traces", "artifacts", "history"];
@@ -124,6 +126,11 @@ function FlowDetailBody({ flowId, scenarioId, tab, onTabChange, t }: BodyProps) 
   }
 
   const detail = detailQuery.data;
+  const tabItems: Array<string | TabsItem> = TAB_KEYS.map((id) => ({
+    id,
+    label: tabLabel(id, t),
+  }));
+  const panel = (content: ReactNode) => <div className="mt-4">{content}</div>;
 
   if (detail.kind === "navigation") {
     return (
@@ -167,55 +174,51 @@ function FlowDetailBody({ flowId, scenarioId, tab, onTabChange, t }: BodyProps) 
         </Link>
       </header>
 
-      <TabList
-        idPrefix="flow-detail"
-        value={tab}
-        onChange={onTabChange}
-        aria-label={t("flowDetail.tabsAria", { defaultValue: "Flow detail sections" })}
-        className="mt-4"
-        items={[
-          { value: "overview", label: tabLabel("overview", t) },
-          { value: "graph", label: tabLabel("graph", t) },
-          { value: "traces", label: tabLabel("traces", t) },
-          { value: "artifacts", label: tabLabel("artifacts", t) },
-          { value: "history", label: tabLabel("history", t) },
-        ]}
-      />
-
       <div className="mt-4">
-        <TabPanel idPrefix="flow-detail" value="overview" active={tab}>
-          <OverviewTab detail={detail} />
-        </TabPanel>
-        <TabPanel idPrefix="flow-detail" value="graph" active={tab}>
-          <StateGraph
-            states={detail.states}
-            events={detail.events}
-            transitions={detail.transitions}
-            initialState={detail.initialState}
-          />
-        </TabPanel>
-        <TabPanel idPrefix="flow-detail" value="traces" active={tab}>
-          <TracePlayer
-            traces={detail.traces}
-            graphProps={{
-              states: detail.states,
-              events: detail.events,
-              transitions: detail.transitions,
-              initialState: detail.initialState,
-            }}
-          />
-        </TabPanel>
-        <TabPanel idPrefix="flow-detail" value="artifacts" active={tab}>
-          <ArtifactsPanel flowId={detail.flowId} scenarioId={scenarioId || undefined} />
-        </TabPanel>
-        <TabPanel idPrefix="flow-detail" value="history" active={tab}>
-          <HistoryTab
-            flowId={detail.flowId}
-            inspectedRunId={inspectedRun?.id}
-            onInspect={setInspectedRun}
-            t={t}
-          />
-        </TabPanel>
+        <Tabs
+          items={tabItems}
+          active={tab}
+          onChange={(next) => {
+            const id = typeof next === "string" ? next : next.id;
+            if ((TAB_KEYS as readonly string[]).includes(id)) onTabChange(id as TabKey);
+          }}
+          panels={{
+            overview: panel(<OverviewTab detail={detail} />),
+            graph: panel(
+              <StateGraph
+                states={detail.states}
+                events={detail.events}
+                transitions={detail.transitions}
+                initialState={detail.initialState}
+              />
+            ),
+            traces: panel(
+              <TracePlayer
+                traces={detail.traces}
+                graphProps={{
+                  states: detail.states,
+                  events: detail.events,
+                  transitions: detail.transitions,
+                  initialState: detail.initialState,
+                }}
+              />
+            ),
+            artifacts: panel(
+              <ArtifactsPanel flowId={detail.flowId} scenarioId={scenarioId || undefined} />,
+            ),
+            history: panel(
+              <HistoryTab
+                flowId={detail.flowId}
+                inspectedRunId={inspectedRun?.id}
+                onInspect={setInspectedRun}
+                t={t}
+              />
+            ),
+          }}
+          ariaLabel={t("flowDetail.tabsAria", { defaultValue: "Flow detail sections" })}
+          testId="flow-detail-tabs"
+          itemTestId={(id) => `flow-detail-tab-${id}`}
+        />
       </div>
       </section>
 
@@ -354,58 +357,22 @@ function HistoryTab({ flowId, inspectedRunId, onInspect, t }: HistoryTabProps) {
 
   return (
     <div data-testid="flow-history" className="space-y-4">
-      <table className="w-full text-left text-sm text-app-foreground">
-        <thead className="text-xs uppercase text-app-muted-foreground">
-          <tr>
-            <th className="py-1 pr-3">{t("flowDetail.colWhen", { defaultValue: "When" })}</th>
-            <th className="py-1 pr-3">{t("flowDetail.colStatus", { defaultValue: "Status" })}</th>
-            <th className="py-1 pr-3">{t("flowDetail.colDuration", { defaultValue: "Duration" })}</th>
-            <th className="py-1 pr-3">{t("flowDetail.colRun", { defaultValue: "Run" })}</th>
-            <th className="py-1 pr-3" />
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((run) => (
-            <tr
-              key={run.id}
-              data-testid={`flow-history-row-${run.id}`}
-              className={`border-t border-app-border ${run.id === inspectedRunId ? "bg-app-surface-muted" : ""}`}
-            >
-              <td className="py-1 pr-3 text-xs text-app-muted-foreground">
-                {new Date(run.finishedAt).toLocaleString()}
-              </td>
-              <td className="py-1 pr-3">{run.status}</td>
-              <td className="py-1 pr-3 text-xs text-app-muted-foreground">
-                {t("flowDetail.historyDurationMs", {
-                  defaultValue: "{{ms}} ms",
-                  ms: run.durationMs,
-                })}
-              </td>
-              <td className="py-1 pr-3">
-                <Link
-                  data-testid={`flow-history-link-${run.id}`}
-                  to={ROUTES.runDetail(run.id)}
-                  className="text-app-primary underline"
-                >
-                  {run.id.slice(0, 8)}
-                </Link>
-              </td>
-              <td className="py-1 pr-3 text-right">
-                {run.status !== "passed" && (
-                  <button
-                    type="button"
-                    data-testid={`flow-history-inspect-${run.id}`}
-                    onClick={() => onInspect(run)}
-                    className="text-xs text-app-primary underline"
-                  >
-                    {t("flowDetail.inspect", { defaultValue: "Inspect" })}
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable
+        rows={runs}
+        columns={[
+          { id: "when", header: t("flowDetail.colWhen", { defaultValue: "When" }), accessor: (run) => <span className={run.id === inspectedRunId ? "bg-app-surface-muted" : ""}>{new Date(run.finishedAt).toLocaleString()}</span> },
+          { id: "status", header: t("flowDetail.colStatus", { defaultValue: "Status" }), accessor: (run) => <span className={run.id === inspectedRunId ? "bg-app-surface-muted" : ""}>{run.status}</span> },
+          { id: "duration", header: t("flowDetail.colDuration", { defaultValue: "Duration" }), accessor: (run) => t("flowDetail.historyDurationMs", { defaultValue: "{{ms}} ms", ms: run.durationMs }) },
+          { id: "run", header: t("flowDetail.colRun", { defaultValue: "Run" }), accessor: (run) => <div data-testid={`flow-history-row-${run.id}`}><Link data-testid={`flow-history-link-${run.id}`} to={ROUTES.runDetail(run.id)} className="text-app-primary underline">{run.id.slice(0, 8)}</Link></div> },
+          { id: "inspect", header: t("flowDetail.inspect", { defaultValue: "Inspect" }), accessor: (run) => run.status !== "passed" ? (
+            <Button type="button" data-testid={`flow-history-inspect-${run.id}`} onClick={() => onInspect(run)} variant="ghost" size="sm">{t("flowDetail.inspect", { defaultValue: "Inspect" })}</Button>
+          ) : null },
+        ]}
+        getRowKey={(run) => run.id}
+        caption={t("flowDetail.historyCaption", { defaultValue: "Verification runs" })}
+        hideQueryControls
+        hideDensityControl
+      />
     </div>
   );
 }

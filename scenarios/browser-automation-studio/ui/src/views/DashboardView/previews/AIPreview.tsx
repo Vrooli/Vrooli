@@ -60,29 +60,29 @@ export const AIPreview: React.FC<{ isActive: boolean }> = ({ isActive }) => {
       footerContent={
         isGenerating ? (
           <>
-            <Loader2 size={14} className="text-purple-400 animate-spin" />
+            <Loader2 size={14} className="text-[color:var(--color-accent-purple-400)] animate-spin" />
             <span className="text-xs text-flow-text-muted">Generating workflow...</span>
           </>
         ) : generatedNodes.length > 0 ? (
           <>
-            <CheckCircle size={14} className="text-green-400" />
+            <CheckCircle size={14} className="text-[color:var(--color-success-green-400)]" />
             <span className="text-xs text-flow-text-muted">Workflow generated!</span>
           </>
         ) : (
           <>
-            <Sparkles size={14} className="text-purple-400" />
+            <Sparkles size={14} className="text-[color:var(--color-accent-purple-400)]" />
             <span className="text-xs text-flow-text-muted">Describe your automation...</span>
           </>
         )
       }
     >
       <div className="mb-4">
-        <div className="flex items-start gap-3 p-3 bg-purple-500/10 border border-purple-500/30 rounded-lg">
-          <Sparkles size={18} className="text-purple-400 mt-0.5 flex-shrink-0" />
+        <div className="flex items-start gap-3 p-3 bg-[color:var(--color-accent-purple-500)]/10 border border-[color:var(--color-accent-purple-500)]/30 rounded-lg">
+          <Sparkles size={18} className="text-[color:var(--color-accent-purple-400)] mt-0.5 flex-shrink-0" />
           <div className="flex-1 min-h-[24px]">
-            <span className="text-sm text-purple-200">{displayedText}</span>
+            <span className="text-sm text-[color:var(--color-accent-purple-200)]">{displayedText}</span>
             {displayedText.length < AI_PROMPT.length && (
-              <span className="inline-block w-0.5 h-4 bg-purple-400 ml-0.5 animate-pulse" />
+              <span className="inline-block w-0.5 h-4 bg-[color:var(--color-accent-purple-400)] ml-0.5 animate-pulse" />
             )}
           </div>
         </div>
@@ -93,13 +93,12 @@ export const AIPreview: React.FC<{ isActive: boolean }> = ({ isActive }) => {
           {generatedNodes.map((node, index) => (
             <React.Fragment key={node}>
               <div
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-500/20 border border-purple-500/40 rounded-md animate-scale-in"
-                style={{ animationDelay: `${index * 100}ms` }}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-[color:var(--color-accent-purple-500)]/20 border border-[color:var(--color-accent-purple-500)]/40 rounded-md animate-scale-in"
               >
-                <span className="text-xs font-medium text-purple-300">{node}</span>
+                <span className="text-xs font-medium text-[color:var(--color-accent-purple-300)]">{node}</span>
               </div>
               {index < generatedNodes.length - 1 && (
-                <ArrowRight size={14} className="text-purple-400/60 animate-fade-in" />
+                <ArrowRight size={14} className="text-[color:var(--color-accent-purple-400)]/60 animate-fade-in" />
               )}
             </React.Fragment>
           ))}

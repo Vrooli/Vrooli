@@ -1,11 +1,13 @@
 // [REQ:GCT-PROPOSAL-WORKSPACE]
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { MutationPreviewSchema } from "@vrooli/proto-types/git-control-tower/v1/human_control/human_control_pb";
 import {
   ApplyProposalResponseSchema,
   FreshnessState,
+  ProposalReviewAction,
+  ProposalReviewBlockerCode,
 } from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
 import { renderWithProviders } from "../../test-utils/renderWithProviders";
 import * as api from "../../lib/api-proposals";
@@ -139,6 +141,15 @@ describe("ProposalDetail", () => {
     expect(await screen.findByTestId("proposal-confirm")).toHaveTextContent(
       "Commit the saved proposal version of exactly 2 files",
     );
+    expect(screen.getByRole("heading", { name: "Confirm this exact commit" })).toHaveFocus();
+    expect(screen.queryByTestId("proposal-approve")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("proposal-withdraw")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Skip pre-commit checks for this commit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("heading", { name: "Review & commit" })).toHaveFocus();
+    fireEvent.click(screen.getByTestId("proposal-approve"));
+    await screen.findByTestId("proposal-confirm");
+    expect(screen.getByRole("checkbox", { name: "Skip pre-commit checks for this commit" })).not.toBeChecked();
     expect(api.applyApprovedProposal).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTestId("proposal-authorize"));
@@ -277,7 +288,39 @@ function renderDetailOnce() {
   );
 }
 
-it("blocks confirming an old preview after the operator changes the message", async () => {
+it.each(["authority withdrawn", "review closed"])("does not apply a late preview when %s", async (change) => {
+  let finishPreview!: (value: typeof preview) => void;
+  vi.mocked(api.prepareProposalApproval).mockImplementationOnce(
+    () => new Promise((resolve) => { finishPreview = resolve; }),
+  );
+  const ready = proposalFixture({ files: [{ path: "saved.go" }] });
+  const blocked = {
+    ...ready,
+    review: {
+      ...ready.review!,
+      operatorAuthorized: false,
+      nextAction: ProposalReviewAction.AUTHENTICATE_OPERATOR,
+      availableActions: [ProposalReviewAction.AUTHENTICATE_OPERATOR],
+    },
+  };
+  const renderReview = (proposal: typeof ready) => (
+    <ProposalDetail proposal={proposal} repoId="1" canApprove skipConfirmation onBack={vi.fn()} />
+  );
+  const view = renderWithProviders(renderReview(ready));
+  fireEvent.click(screen.getByTestId("proposal-approve"));
+  await waitFor(() => expect(api.prepareProposalApproval).toHaveBeenCalledOnce());
+  if (change === "authority withdrawn") {
+    view.rerender(renderReview(blocked));
+    expect(screen.getByTestId("proposal-approve")).toBeDisabled();
+  } else {
+    view.unmount();
+  }
+  await act(async () => { finishPreview(preview); });
+  expect(api.applyApprovedProposal).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("proposal-confirm")).not.toBeInTheDocument();
+});
+
+it("retires the old preview when the operator changes the message", async () => {
   vi.mocked(api.prepareProposalApproval).mockResolvedValue(preview);
   renderDetail();
   fireEvent.click(screen.getByTestId("proposal-acknowledge-prior"));
@@ -286,8 +329,8 @@ it("blocks confirming an old preview after the operator changes the message", as
   fireEvent.change(screen.getByTestId("proposal-body"), {
     target: { value: "A new unsaved message" },
   });
-  expect(screen.getByTestId("proposal-authorize")).toBeDisabled();
-  fireEvent.click(screen.getByTestId("proposal-authorize"));
+  expect(screen.queryByTestId("proposal-authorize")).not.toBeInTheDocument();
+  expect(screen.getByTestId("proposal-approve-blocker")).toHaveTextContent(/save your edits/i);
   expect(api.applyApprovedProposal).not.toHaveBeenCalled();
 });
 
@@ -340,6 +383,33 @@ it("previews omitted replacement paths before closing and preserves code", () =>
     screen.getByText("scenarios/bas/api/old_template.go"),
   ).toBeInTheDocument();
   expect(api.withdrawProposal).not.toHaveBeenCalled();
+});
+
+it("offers direct review of the latest revision when the server only authorizes reload", () => {
+  const onRetryReview = vi.fn();
+  renderDetail({
+    review: {
+      operatorAuthorized: true,
+      subjectRevision: 2,
+      currentRevision: 3,
+      nextAction: ProposalReviewAction.RELOAD_PROPOSAL,
+      availableActions: [ProposalReviewAction.RELOAD_PROPOSAL],
+      blockers: [{
+        code: ProposalReviewBlockerCode.PROPOSAL_REVIEW_BLOCKER_STALE_REVISION,
+        detail: "A newer revision is available.",
+        recoveryAction: ProposalReviewAction.RELOAD_PROPOSAL,
+      }],
+    },
+  }, { onRetryReview });
+
+  expect(screen.getByText("A newer revision is available.")).toBeVisible();
+  expect(screen.queryByTestId("proposal-approve")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Close proposal" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Review latest version" }));
+  expect(onRetryReview).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(api.prepareProposalApproval).not.toHaveBeenCalled();
+  expect(api.refreshProposal).not.toHaveBeenCalled();
 });
 
 it("opens useful guidance from a blocked commit button by mouse or keyboard", () => {

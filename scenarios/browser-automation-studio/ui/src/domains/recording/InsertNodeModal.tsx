@@ -346,16 +346,16 @@ export function InsertNodeModal({
       onDismiss={handleClose}
       ariaLabelledBy={titleId}
       size="default"
-      overlayClassName="bg-black/70 backdrop-blur-sm"
-      className="bg-gray-900 border border-gray-700/50 shadow-2xl rounded-2xl overflow-hidden max-h-[80vh] flex flex-col"
+      overlayClassName="bg-[color:var(--color-contrast-dark)]/70 backdrop-blur-sm"
+      className="bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)]/50 shadow-2xl rounded-2xl overflow-hidden max-h-[80vh] flex flex-col"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-700">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[color:var(--color-neutral-gray-700)]">
         <div className="flex items-center gap-2">
           {stage === "configure" && (
             <button
               onClick={handleBack}
-              className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+              className="p-1.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
               aria-label="Back to browse"
             >
               <ChevronLeft size={18} />
@@ -365,14 +365,14 @@ export function InsertNodeModal({
             {selectedNode ? (
               <>
                 <selectedNode.icon size={18} className={selectedNode.color} />
-                <h2 id={titleId} className="text-lg font-semibold text-white">
+                <h2 id={titleId} className="text-lg font-semibold text-[color:var(--color-contrast-light)]">
                   Configure {selectedNode.label}
                 </h2>
               </>
             ) : (
               <>
-                <Plus size={18} className="text-blue-400" />
-                <h2 id={titleId} className="text-lg font-semibold text-white">
+                <Plus size={18} className="text-[color:var(--color-primary-blue-400)]" />
+                <h2 id={titleId} className="text-lg font-semibold text-[color:var(--color-contrast-light)]">
                   Insert Step
                 </h2>
               </>
@@ -381,7 +381,7 @@ export function InsertNodeModal({
         </div>
         <button
           onClick={handleClose}
-          className="p-2 text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+          className="p-2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
           aria-label="Close"
         >
           <X size={18} />
@@ -396,14 +396,14 @@ export function InsertNodeModal({
             <div className="relative mb-4">
               <Search
                 size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)]"
               />
               <input
                 type="search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search nodes..."
-                className="w-full bg-gray-800/50 border border-gray-700 rounded-lg py-2 pl-9 pr-3 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-blue-500"
+                className="w-full bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-lg py-2 pl-9 pr-3 text-sm text-[color:var(--color-contrast-light)] placeholder:text-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-[color:var(--color-primary-blue-500)]"
               />
             </div>
 
@@ -416,48 +416,48 @@ export function InsertNodeModal({
                 return (
                   <div
                     key={category.id}
-                    className="border border-gray-800 rounded-lg overflow-hidden"
+                    className="border border-[color:var(--color-neutral-gray-800)] rounded-lg overflow-hidden"
                   >
                     <button
                       type="button"
                       onClick={() => toggleCategory(category.id)}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-gray-800/50 transition-colors"
+                      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-[color:var(--color-neutral-gray-800)]/50 transition-colors"
                       disabled={Boolean(searchTerm)}
                     >
-                      <CategoryIcon size={16} className="text-blue-400" />
+                      <CategoryIcon size={16} className="text-[color:var(--color-primary-blue-400)]" />
                       <div className="flex-1">
-                        <div className="text-sm font-medium text-white">
+                        <div className="text-sm font-medium text-[color:var(--color-contrast-light)]">
                           {category.label}
                         </div>
-                        <div className="text-xs text-gray-500">
+                        <div className="text-xs text-[color:var(--color-neutral-gray-500)]">
                           {category.description}
                         </div>
                       </div>
                       <ChevronDown
                         size={14}
-                        className={`text-gray-500 transition-transform ${
+                        className={`text-[color:var(--color-neutral-gray-500)] transition-transform ${
                           isExpanded ? "rotate-0" : "-rotate-90"
                         }`}
                       />
                     </button>
                     {isExpanded && (
-                      <div className="p-2 space-y-2 bg-gray-800/30">
+                      <div className="p-2 space-y-2 bg-[color:var(--color-neutral-gray-800)]/30">
                         {category.nodes.map((node) => {
                           const Icon = node.icon;
                           return (
                             <button
                               key={node.type}
                               onClick={() => handleNodeSelect(node)}
-                              className="w-full flex items-center gap-3 p-3 bg-gray-800/50 border border-gray-700 rounded-lg hover:border-blue-500/50 hover:bg-gray-800 transition-all text-left group"
+                              className="w-full flex items-center gap-3 p-3 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-lg hover:border-[color:var(--color-primary-blue-500)]/50 hover:bg-[color:var(--color-neutral-gray-800)] transition-all text-left group"
                             >
                               <div className={`${node.color} group-hover:scale-110 transition-transform`}>
                                 <Icon size={18} />
                               </div>
                               <div className="flex-1">
-                                <div className="font-medium text-sm text-white">
+                                <div className="font-medium text-sm text-[color:var(--color-contrast-light)]">
                                   {node.label}
                                 </div>
-                                <div className="text-xs text-gray-500">
+                                <div className="text-xs text-[color:var(--color-neutral-gray-500)]">
                                   {node.description}
                                 </div>
                               </div>
@@ -472,7 +472,7 @@ export function InsertNodeModal({
             </div>
 
             {filteredCategories.length === 0 && searchTerm && (
-              <div className="text-center text-gray-500 py-8">
+              <div className="text-center text-[color:var(--color-neutral-gray-500)] py-8">
                 No nodes match "{searchTerm}"
               </div>
             )}
@@ -481,9 +481,9 @@ export function InsertNodeModal({
           /* Configure Stage */
           <div className="space-y-4">
             {configSchema.length === 0 ? (
-              <div className="text-center text-gray-400 py-4">
+              <div className="text-center text-[color:var(--color-neutral-gray-400)] py-4">
                 <p>This node has no configurable options.</p>
-                <p className="text-sm text-gray-500 mt-2">
+                <p className="text-sm text-[color:var(--color-neutral-gray-500)] mt-2">
                   Click "Insert Step" to add it to the timeline.
                 </p>
               </div>
@@ -514,15 +514,15 @@ export function InsertNodeModal({
 
                 return (
                   <div key={field.key}>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-300)] mb-2">
                       {field.label}
-                      {field.required && <span className="text-red-400 ml-1">*</span>}
+                      {field.required && <span className="text-[color:var(--color-danger-red-400)] ml-1">*</span>}
                     </label>
                     {field.type === "select" ? (
                       <select
                         value={(configValues[field.key] as string) ?? ""}
                         onChange={(e) => handleConfigChange(field.key, e.target.value)}
-                        className="w-full px-3 py-2 bg-gray-800/50 border border-gray-700 rounded-lg text-white focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] focus:outline-none focus:border-[color:var(--color-primary-blue-500)]"
                       >
                         {field.options?.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -536,7 +536,7 @@ export function InsertNodeModal({
                         onChange={(e) => handleConfigChange(field.key, e.target.value)}
                         placeholder={field.placeholder}
                         rows={3}
-                        className="w-full px-3 py-2 bg-gray-800/50 border border-gray-700 rounded-lg text-white placeholder:text-gray-500 focus:outline-none focus:border-blue-500 resize-none font-mono text-sm"
+                        className="w-full px-3 py-2 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] placeholder:text-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-[color:var(--color-primary-blue-500)] resize-none font-mono text-sm"
                       />
                     ) : field.type === "checkbox" ? (
                       <label className="flex items-center gap-2 cursor-pointer">
@@ -544,9 +544,9 @@ export function InsertNodeModal({
                           type="checkbox"
                           checked={Boolean(configValues[field.key])}
                           onChange={(e) => handleConfigChange(field.key, e.target.checked)}
-                          className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-blue-500 focus:ring-blue-500"
+                          className="w-4 h-4 rounded border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-primary-blue-500)] focus:ring-[color:var(--color-primary-blue-500)]"
                         />
-                        <span className="text-sm text-gray-400">Enabled</span>
+                        <span className="text-sm text-[color:var(--color-neutral-gray-400)]">Enabled</span>
                       </label>
                     ) : field.type === "number" ? (
                       <input
@@ -554,7 +554,7 @@ export function InsertNodeModal({
                         value={(configValues[field.key] as number) ?? ""}
                         onChange={(e) => handleConfigChange(field.key, parseInt(e.target.value, 10) || 0)}
                         placeholder={field.placeholder}
-                        className="w-full px-3 py-2 bg-gray-800/50 border border-gray-700 rounded-lg text-white placeholder:text-gray-500 focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] placeholder:text-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-[color:var(--color-primary-blue-500)]"
                       />
                     ) : (
                       <input
@@ -562,7 +562,7 @@ export function InsertNodeModal({
                         value={(configValues[field.key] as string) ?? ""}
                         onChange={(e) => handleConfigChange(field.key, e.target.value)}
                         placeholder={field.placeholder}
-                        className="w-full px-3 py-2 bg-gray-800/50 border border-gray-700 rounded-lg text-white placeholder:text-gray-500 focus:outline-none focus:border-blue-500"
+                        className="w-full px-3 py-2 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-contrast-light)] placeholder:text-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-[color:var(--color-primary-blue-500)]"
                       />
                     )}
                   </div>
@@ -574,10 +574,10 @@ export function InsertNodeModal({
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-end gap-3 px-4 py-3 border-t border-gray-700 bg-gray-800/50">
+      <div className="flex items-center justify-end gap-3 px-4 py-3 border-t border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/50">
         <button
           onClick={handleClose}
-          className="px-4 py-2 text-sm text-gray-400 hover:text-white transition-colors"
+          className="px-4 py-2 text-sm text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] transition-colors"
         >
           Cancel
         </button>
@@ -585,7 +585,7 @@ export function InsertNodeModal({
           <button
             onClick={handleInsert}
             disabled={!isConfigValid}
-            className="px-4 py-2 bg-blue-500 text-white text-sm font-medium rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            className="px-4 py-2 bg-[color:var(--color-primary-blue-500)] text-[color:var(--color-contrast-light)] text-sm font-medium rounded-lg hover:bg-app-primary disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
           >
             <Plus size={14} />
             Insert Step

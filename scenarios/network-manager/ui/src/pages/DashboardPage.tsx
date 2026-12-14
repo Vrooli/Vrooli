@@ -10,6 +10,7 @@ import {
 import { useTranslation } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const panelClass = "rounded-panel border border-app-border bg-app-surface p-4";
 const labelClass = "text-xs font-semibold uppercase text-app-muted-foreground";
@@ -224,7 +225,7 @@ export function DashboardPage() {
                 <ul className="mt-2 space-y-1">
                   {schedules.map((schedule) => (
                     <li key={schedule.id}>
-                      <button
+                      <RclButton
                         type="button"
                         className="text-left underline-offset-2 hover:underline"
                         onClick={() => setSelectedScheduleID(schedule.id)}
@@ -234,7 +235,7 @@ export function DashboardPage() {
                         <span>{t(strings.network.minutes, { count: schedule.intervalMinutes })}</span>
                         <span aria-hidden="true" className="mx-2 inline-block h-3 border-l border-app-border align-middle" />
                         <span>{schedule.enabled ? t(strings.network.enabled) : t(strings.network.disabled)}</span>
-                      </button>
+                      </RclButton>
                     </li>
                   ))}
                 </ul>

@@ -135,6 +135,46 @@ func TestResourceDataScannerSkipsNonApplicableEntries(t *testing.T) {
 	}
 }
 
+func TestResourceDataScannerFindsScenarioLifecycleDataAlias(t *testing.T) {
+	repo := t.TempDir()
+	storageRoot := filepath.Join(t.TempDir(), "storage")
+	lifecycleData := filepath.Join(repo, "scenarios", "integration-hub", storage.LifecycleDataDirName)
+	database := filepath.Join(lifecycleData, "integration-hub.db")
+	writeFile(t, database, "sqlite database")
+	t.Setenv("VROOLI_STORAGE_ROOT", storageRoot)
+	t.Setenv("SCENARIO_NAME", "data-backup-manager")
+	t.Setenv("VROOLI_SCENARIO", "data-backup-manager")
+	t.Setenv("SCENARIO_DATA_DIR", "")
+
+	owner := storage.OwnerManifest{
+		Kind:         storage.OwnerScenario,
+		ID:           "integration-hub",
+		ManifestPath: filepath.Join(repo, "scenarios", "integration-hub", ".vrooli", "service.json"),
+		StorageEntries: []storage.StorageEntry{{
+			Name:      "oauth-attempt-database",
+			Kind:      "file",
+			Class:     storage.ClassData,
+			Subpath:   "integration-hub.db",
+			Format:    "sqlite",
+			Sensitive: true,
+		}},
+	}
+	scanner := discovery.NewResourceDataScannerWithRoot(repo, storage.PlatformLinux).WithInventoryLoader(func(storage.InventoryOptions) (storage.OwnerInventory, error) {
+		return storage.OwnerInventory{Owners: []storage.OwnerManifest{owner}}, nil
+	})
+
+	got, err := scanner.Scan(context.Background())
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %d candidates, want 1: %+v", len(got), got)
+	}
+	if got[0].Locator != database || got[0].SourceKind != sources.KindSQLite || !got[0].Sensitive {
+		t.Fatalf("candidate = %+v, want lifecycle SQLite path marked sensitive", got[0])
+	}
+}
+
 func TestResourceDataScannerPropagatesInventoryFailure(t *testing.T) {
 	want := errors.New("inventory unavailable")
 	scanner := discovery.NewResourceDataScannerWithRoot(t.TempDir(), storage.PlatformLinux).WithInventoryLoader(func(storage.InventoryOptions) (storage.OwnerInventory, error) {

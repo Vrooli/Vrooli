@@ -1,6 +1,9 @@
 export interface SourceDistribution {
   distribution_id: string;
   scenario: string;
+  target_kind: string;
+  target_id: string;
+  layout_profile: string;
   source_digest: string;
   closure_digest: string;
   recipe_digest: string;

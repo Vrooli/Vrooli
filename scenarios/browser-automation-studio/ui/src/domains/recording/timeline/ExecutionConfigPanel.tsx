@@ -95,38 +95,38 @@ export function ExecutionConfigPanel({
   }, [collapsed, onCollapseChange]);
 
   return (
-    <div className={`bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden ${className}`}>
+    <div className={`bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] rounded-lg border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] overflow-hidden ${className}`}>
       {/* Collapse Header */}
       <button
         type="button"
         onClick={handleToggleCollapse}
-        className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+        className="w-full flex items-center justify-between p-4 text-left hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-[color:var(--color-neutral-gray-700)]/50 transition-colors"
       >
         <div className="flex items-center gap-2">
-          <Settings2 size={16} className="text-gray-500 dark:text-gray-400" />
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          <Settings2 size={16} className="text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]" />
+          <span className="text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">
             Execution Settings
           </span>
         </div>
         {collapsed ? (
-          <ChevronRight size={16} className="text-gray-400" />
+          <ChevronRight size={16} className="text-[color:var(--color-neutral-gray-400)]" />
         ) : (
-          <ChevronDown size={16} className="text-gray-400" />
+          <ChevronDown size={16} className="text-[color:var(--color-neutral-gray-400)]" />
         )}
       </button>
 
       {/* Expanded Settings */}
       {!collapsed && (
-        <div className="border-t border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700">
+        <div className="border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] divide-y divide-[color:var(--color-neutral-gray-200)] dark:divide-[color:var(--color-neutral-gray-700)]">
           {/* Navigation Wait */}
           <div className="p-4">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] mb-2">
               Navigation Wait
             </label>
             <select
               value={settings.navigationWaitUntil}
               onChange={(e) => updateSetting('navigationWaitUntil', e.target.value as NavigationWaitUntil)}
-              className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-3 py-2 text-sm border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] rounded-lg bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-transparent"
             >
               {NAVIGATION_WAIT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -134,14 +134,14 @@ export function ExecutionConfigPanel({
                 </option>
               ))}
             </select>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5">
+            <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1.5">
               {NAVIGATION_WAIT_OPTIONS.find((o) => o.value === settings.navigationWaitUntil)?.description}
             </p>
           </div>
 
           {/* Action Timeout */}
           <div className="p-4">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] mb-2">
               Action Timeout
             </label>
             <div className="flex items-center gap-2">
@@ -156,18 +156,18 @@ export function ExecutionConfigPanel({
                     Math.max(1, Math.min(300, parseInt(e.target.value) || 30))
                   )
                 }
-                className="w-24 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-24 px-3 py-2 text-sm border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] rounded-lg bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-transparent"
               />
-              <span className="text-sm text-gray-500 dark:text-gray-400">seconds</span>
+              <span className="text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">seconds</span>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5">
+            <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1.5">
               How long to wait for elements before timing out.
             </p>
           </div>
 
           {/* Viewport Size */}
           <div className="p-4">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] mb-2">
               Viewport Size
             </label>
             <ViewportPicker
@@ -185,10 +185,10 @@ export function ExecutionConfigPanel({
           <div className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label className="text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">
                   Continue on Error
                 </label>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-0.5">
                   Keep running even if a step fails.
                 </p>
               </div>
@@ -198,11 +198,11 @@ export function ExecutionConfigPanel({
                 aria-checked={settings.continueOnError}
                 onClick={() => updateSetting('continueOnError', !settings.continueOnError)}
                 className={`relative w-11 h-6 rounded-full transition-colors ${
-                  settings.continueOnError ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'
+                  settings.continueOnError ? 'bg-[color:var(--color-primary-blue-500)]' : 'bg-[color:var(--color-neutral-gray-300)] dark:bg-[color:var(--color-neutral-gray-600)]'
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-app-surface rounded-full shadow transition-transform ${
                     settings.continueOnError ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />
@@ -213,11 +213,11 @@ export function ExecutionConfigPanel({
           {/* Artifact Collection Profile */}
           {showArtifactProfile && (
             <div className="p-4">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] mb-2">
                 Artifact Collection
               </label>
               <ArtifactProfileSelector className="w-full" />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5">
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1.5">
                 What data to collect during execution (screenshots, logs, network, etc.).
               </p>
             </div>

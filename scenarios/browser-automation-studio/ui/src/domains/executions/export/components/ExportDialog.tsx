@@ -12,6 +12,7 @@ import ReplayPresentation from '@/domains/exports/replay/ReplayPresentation';
  */
 
 import { useMemo } from "react";
+import type { CSSProperties } from "react";
 import { Download, FolderOpen, Loader, X } from "lucide-react";
 import clsx from "clsx";
 import { ResponsiveDialog } from "@shared/layout";
@@ -49,10 +50,10 @@ function FormatSection() {
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-white">Format</h3>
-          <p className="text-xs text-gray-400">Select one or more export formats.</p>
+          <h3 className="text-sm font-semibold text-[color:var(--color-contrast-light)]">Format</h3>
+          <p className="text-xs text-[color:var(--color-neutral-gray-400)]">Select one or more export formats.</p>
         </div>
-        <span className="text-[11px] uppercase tracking-[0.2em] text-gray-500">
+        <span className="text-[11px] uppercase tracking-[0.2em] text-[color:var(--color-neutral-gray-500)]">
           {formatLabel}
         </span>
       </div>
@@ -68,15 +69,15 @@ function FormatSection() {
               className={clsx(
                 "flex flex-col items-start gap-3 rounded-xl border px-4 py-3 text-left transition-all focus:outline-none focus:ring-2 focus:ring-flow-accent/60 focus:ring-offset-2 focus:ring-offset-slate-900",
                 isSelected
-                  ? "border-flow-accent/70 bg-flow-accent/20 text-white shadow-[0_20px_45px_rgba(59,130,246,0.25)]"
-                  : "border-white/10 bg-slate-900/60 text-slate-300 hover:border-flow-accent/40 hover:text-white",
+                  ? "border-flow-accent/70 bg-flow-accent/20 text-[color:var(--color-contrast-light)] shadow-[0_20px_45px_rgba(59,130,246,0.25)]"
+                  : "border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 text-[color:var(--color-neutral-slate-300)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]",
               )}
             >
               <span className="flex w-full items-center justify-between">
                 <span
                   className={clsx(
                     "flex h-10 w-10 items-center justify-center rounded-lg",
-                    isSelected ? "bg-flow-accent/80 text-white" : "bg-slate-900/70 text-flow-accent",
+                    isSelected ? "bg-flow-accent/80 text-[color:var(--color-contrast-light)]" : "bg-[color:var(--color-neutral-slate-900)]/70 text-flow-accent",
                   )}
                 >
                   <Icon size={18} />
@@ -86,7 +87,7 @@ function FormatSection() {
                     <span
                       className={clsx(
                         "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]",
-                        isSelected ? "bg-white/20 text-white" : "bg-slate-800 text-slate-300",
+                        isSelected ? "bg-app-surface/20 text-[color:var(--color-contrast-light)]" : "bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-neutral-slate-300)]",
                       )}
                     >
                       {option.badge}
@@ -97,8 +98,8 @@ function FormatSection() {
                     className={clsx(
                       "flex h-5 w-5 items-center justify-center rounded border",
                       isSelected
-                        ? "border-flow-accent bg-flow-accent text-white"
-                        : "border-gray-500 bg-slate-900/70",
+                        ? "border-flow-accent bg-flow-accent text-[color:var(--color-contrast-light)]"
+                        : "border-[color:var(--color-neutral-gray-500)] bg-[color:var(--color-neutral-slate-900)]/70",
                     )}
                   >
                     {isSelected && (
@@ -117,7 +118,7 @@ function FormatSection() {
               </span>
               <div>
                 <div className="text-sm font-semibold">{option.label}</div>
-                <div className="text-xs text-slate-400">{option.description}</div>
+                <div className="text-xs text-[color:var(--color-neutral-slate-400)]">{option.description}</div>
               </div>
             </button>
           );
@@ -141,10 +142,10 @@ function RenderSourceSection() {
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-white">Render source</h3>
-          <p className="text-xs text-gray-400">Choose how the video is generated.</p>
+          <h3 className="text-sm font-semibold text-[color:var(--color-contrast-light)]">Render source</h3>
+          <p className="text-xs text-[color:var(--color-neutral-gray-400)]">Choose how the video is generated.</p>
         </div>
-        <span className="text-[11px] uppercase tracking-[0.2em] text-gray-500">Source</span>
+        <span className="text-[11px] uppercase tracking-[0.2em] text-[color:var(--color-neutral-gray-500)]">Source</span>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         {sourceOptions.map((option) => {
@@ -161,8 +162,8 @@ function RenderSourceSection() {
               className={clsx(
                 "flex flex-col items-start gap-3 rounded-xl border px-4 py-3 text-left transition-all focus:outline-none focus:ring-2 focus:ring-flow-accent/60 focus:ring-offset-2 focus:ring-offset-slate-900",
                 isSelected && !isUnavailable
-                  ? "border-flow-accent/70 bg-flow-accent/20 text-white shadow-[0_20px_45px_rgba(59,130,246,0.25)]"
-                  : "border-white/10 bg-slate-900/60 text-slate-300 hover:border-flow-accent/40 hover:text-white",
+                  ? "border-flow-accent/70 bg-flow-accent/20 text-[color:var(--color-contrast-light)] shadow-[0_20px_45px_rgba(59,130,246,0.25)]"
+                  : "border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 text-[color:var(--color-neutral-slate-300)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]",
                 isUnavailable && "cursor-not-allowed opacity-60",
               )}
             >
@@ -170,21 +171,21 @@ function RenderSourceSection() {
                 className={clsx(
                   "flex h-10 w-10 items-center justify-center rounded-lg",
                   isSelected && !isUnavailable
-                    ? "bg-flow-accent/80 text-white"
-                    : "bg-slate-900/70 text-flow-accent",
+                    ? "bg-flow-accent/80 text-[color:var(--color-contrast-light)]"
+                    : "bg-[color:var(--color-neutral-slate-900)]/70 text-flow-accent",
                 )}
               >
                 <Icon size={18} />
               </span>
               <div>
                 <div className="text-sm font-semibold">{option.label}</div>
-                <div className="text-xs text-slate-400">{option.description}</div>
+                <div className="text-xs text-[color:var(--color-neutral-slate-400)]">{option.description}</div>
               </div>
             </button>
           );
         })}
       </div>
-      <div className="text-xs text-slate-400">
+      <div className="text-xs text-[color:var(--color-neutral-slate-400)]">
         {recordedVideoLoading && "Checking for recorded video artifacts…"}
         {!recordedVideoLoading && recordedVideoAvailable && (
           <>Recorded video available ({recordedVideoCount}).</>
@@ -204,10 +205,10 @@ function StylizationSection() {
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-white">Style</h3>
-          <p className="text-xs text-gray-400">Choose how the output looks.</p>
+          <h3 className="text-sm font-semibold text-[color:var(--color-contrast-light)]">Style</h3>
+          <p className="text-xs text-[color:var(--color-neutral-gray-400)]">Choose how the output looks.</p>
         </div>
-        <span className="text-[11px] uppercase tracking-[0.2em] text-gray-500">
+        <span className="text-[11px] uppercase tracking-[0.2em] text-[color:var(--color-neutral-gray-500)]">
           {isStylized ? "Enhanced" : "Original"}
         </span>
       </div>
@@ -223,23 +224,23 @@ function StylizationSection() {
               className={clsx(
                 "flex flex-col items-start gap-3 rounded-xl border px-4 py-3 text-left transition-all focus:outline-none focus:ring-2 focus:ring-flow-accent/60 focus:ring-offset-2 focus:ring-offset-slate-900",
                 isSelected
-                  ? "border-flow-accent/70 bg-flow-accent/20 text-white shadow-[0_20px_45px_rgba(59,130,246,0.25)]"
-                  : "border-white/10 bg-slate-900/60 text-slate-300 hover:border-flow-accent/40 hover:text-white",
+                  ? "border-flow-accent/70 bg-flow-accent/20 text-[color:var(--color-contrast-light)] shadow-[0_20px_45px_rgba(59,130,246,0.25)]"
+                  : "border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 text-[color:var(--color-neutral-slate-300)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]",
               )}
             >
               <span
                 className={clsx(
                   "flex h-10 w-10 items-center justify-center rounded-lg",
                   isSelected
-                    ? "bg-flow-accent/80 text-white"
-                    : "bg-slate-900/70 text-flow-accent",
+                    ? "bg-flow-accent/80 text-[color:var(--color-contrast-light)]"
+                    : "bg-[color:var(--color-neutral-slate-900)]/70 text-flow-accent",
                 )}
               >
                 <Icon size={18} />
               </span>
               <div>
                 <div className="text-sm font-semibold">{option.label}</div>
-                <div className="text-xs text-slate-400">{option.description}</div>
+                <div className="text-xs text-[color:var(--color-neutral-slate-400)]">{option.description}</div>
               </div>
             </button>
           );
@@ -288,28 +289,29 @@ function PreviewSection() {
   // Determine what type of preview we're showing
   const showRecordedVideo = effectiveSource === "recorded_video" && recordedVideoUrl;
   const showReplayPlayer = replayFrames.length > 0;
+  const previewAspectStyle = {
+    '--export-preview-aspect': `${selectedDimensions.width} / ${selectedDimensions.height}`,
+  } as CSSProperties;
 
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-white">Preview</h3>
-          <p className="text-xs text-gray-400">
+          <h3 className="text-sm font-semibold text-[color:var(--color-contrast-light)]">Preview</h3>
+          <p className="text-xs text-[color:var(--color-neutral-gray-400)]">
             {effectiveSource === "recorded_video" ? "Screen recording" : "Slideshow replay"}
           </p>
         </div>
-        {firstFrameLabel && <span className="text-xs text-slate-400">{firstFrameLabel}</span>}
+        {firstFrameLabel && <span className="text-xs text-[color:var(--color-neutral-slate-400)]">{firstFrameLabel}</span>}
       </div>
-      <div className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/60">
+      <div className="overflow-hidden rounded-xl border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60">
         {showRecordedVideo ? (
           <RecordedVideoPreview source={recordedVideoUrl} style={previewStyle} dimensions={selectedDimensions} />
         ) : showReplayPlayer ? (
           // ReplayPlayer for slideshow
           <div
-            className="relative w-full"
-            style={{
-              aspectRatio: `${selectedDimensions.width} / ${selectedDimensions.height}`,
-            }}
+            className="relative w-full [aspect-ratio:var(--export-preview-aspect)]"
+            style={previewAspectStyle}
           >
             <ReplayPlayer
               frames={replayFrames}
@@ -325,18 +327,16 @@ function PreviewSection() {
           <img
             src={firstFramePreviewUrl}
             alt="First frame preview"
-            className="block w-full object-cover"
-            style={{
-              aspectRatio: `${selectedDimensions.width} / ${selectedDimensions.height}`,
-            }}
+            className="block w-full object-cover [aspect-ratio:var(--export-preview-aspect)]"
+            style={previewAspectStyle}
           />
         ) : (
           // No preview available
-          <div className="flex h-40 items-center justify-center text-sm text-slate-400">
+          <div className="flex h-40 items-center justify-center text-sm text-[color:var(--color-neutral-slate-400)]">
             Preview unavailable
           </div>
         )}
-        <div className="flex items-center justify-between border-t border-white/5 px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-slate-500">
+        <div className="flex items-center justify-between border-t border-[color:var(--color-contrast-light)]/5 px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-app-muted-foreground">
           <span>
             {selectedDimensions.width}×{selectedDimensions.height} px
           </span>
@@ -362,8 +362,8 @@ function DimensionsSection() {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-white">Dimensions</h3>
-        <span className="text-xs text-slate-400">
+        <h3 className="text-sm font-semibold text-[color:var(--color-contrast-light)]">Dimensions</h3>
+        <span className="text-xs text-[color:var(--color-neutral-slate-400)]">
           {selectedDimensions.width}×{selectedDimensions.height} px
         </span>
       </div>
@@ -378,16 +378,16 @@ function DimensionsSection() {
               className={clsx(
                 "flex flex-col items-start gap-1.5 rounded-xl border px-4 py-3 text-left transition-all focus:outline-none focus:ring-2 focus:ring-flow-accent/60 focus:ring-offset-2 focus:ring-offset-slate-900",
                 isSelected
-                  ? "border-flow-accent/70 bg-flow-accent/20 text-white shadow-[0_18px_40px_rgba(59,130,246,0.25)]"
-                  : "border-white/10 bg-slate-900/60 text-slate-300 hover:border-flow-accent/40 hover:text-white",
+                  ? "border-flow-accent/70 bg-flow-accent/20 text-[color:var(--color-contrast-light)] shadow-[0_18px_40px_rgba(59,130,246,0.25)]"
+                  : "border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 text-[color:var(--color-neutral-slate-300)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]",
               )}
             >
               <span className="text-sm font-semibold">{option.label}</span>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-[color:var(--color-neutral-slate-400)]">
                 {option.id === "custom" ? "Define width & height" : `${option.width}×${option.height} px`}
               </span>
               {option.description && (
-                <span className="text-[11px] text-slate-500">{option.description}</span>
+                <span className="text-[11px] text-app-muted-foreground">{option.description}</span>
               )}
             </button>
           );
@@ -396,7 +396,7 @@ function DimensionsSection() {
       {preset === "custom" && (
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-slate-400">Width (px)</span>
+            <span className="text-xs text-[color:var(--color-neutral-slate-400)]">Width (px)</span>
             <input
               type="number"
               min={320}
@@ -406,12 +406,12 @@ function DimensionsSection() {
                 setPreset("custom");
                 setCustomWidthInput(event.target.value.replace(/[^0-9]/g, ""));
               }}
-              className="rounded-lg border border-white/10 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-flow-accent focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
+              className="rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/70 px-3 py-2 text-sm text-[color:var(--color-contrast-light)] placeholder:text-app-muted-foreground focus:border-flow-accent focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
               placeholder="1280"
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-slate-400">Height (px)</span>
+            <span className="text-xs text-[color:var(--color-neutral-slate-400)]">Height (px)</span>
             <input
               type="number"
               min={320}
@@ -421,7 +421,7 @@ function DimensionsSection() {
                 setPreset("custom");
                 setCustomHeightInput(event.target.value.replace(/[^0-9]/g, ""));
               }}
-              className="rounded-lg border border-white/10 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-flow-accent focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
+              className="rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/70 px-3 py-2 text-sm text-[color:var(--color-contrast-light)] placeholder:text-app-muted-foreground focus:border-flow-accent focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
               placeholder="720"
             />
           </label>
@@ -443,8 +443,8 @@ function FileNameSection() {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-white">File name</h3>
-        <span className="text-xs text-gray-500">
+        <h3 className="text-sm font-semibold text-[color:var(--color-contrast-light)]">File name</h3>
+        <span className="text-xs text-[color:var(--color-neutral-gray-500)]">
           {formats.length === 1 ? "1 file" : `${formats.length} files`}
         </span>
       </div>
@@ -452,13 +452,13 @@ function FileNameSection() {
         type="text"
         value={fileStem}
         onChange={(event) => setFileStem(event.target.value)}
-        className="w-full rounded-lg border border-white/10 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:border-flow-accent focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
+        className="w-full rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/70 px-3 py-2 text-sm text-[color:var(--color-contrast-light)] placeholder:text-[color:var(--color-neutral-gray-500)] focus:border-flow-accent focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
         placeholder={defaultFileStem}
       />
       <div className="space-y-1">
         <ul className="space-y-0.5">
           {filesToShow.map((filePath) => (
-            <li key={filePath} className="text-xs text-gray-300 font-mono truncate" title={filePath}>
+            <li key={filePath} className="text-xs text-[color:var(--color-neutral-gray-300)] font-mono truncate" title={filePath}>
               {filePath}
             </li>
           ))}
@@ -474,22 +474,22 @@ function DestinationSection() {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-white">Save location</h3>
-        <span className="text-[10px] uppercase tracking-wider text-gray-500">Server</span>
+        <h3 className="text-sm font-semibold text-[color:var(--color-contrast-light)]">Save location</h3>
+        <span className="text-[10px] uppercase tracking-wider text-[color:var(--color-neutral-gray-500)]">Server</span>
       </div>
 
       <div className="space-y-2">
         <div className="flex items-center gap-2">
-          <FolderOpen size={14} className="text-gray-400 flex-shrink-0" />
+          <FolderOpen size={14} className="text-[color:var(--color-neutral-gray-400)] flex-shrink-0" />
           <input
             type="text"
             value={outputDir}
             onChange={(event) => setOutputDir(event.target.value)}
             placeholder="data/exports"
-            className="flex-1 rounded-lg border border-white/10 bg-slate-900/70 px-3 py-2 text-sm text-white font-mono placeholder:text-gray-500 focus:border-flow-accent focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
+            className="flex-1 rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/70 px-3 py-2 text-sm text-[color:var(--color-contrast-light)] font-mono placeholder:text-[color:var(--color-neutral-gray-500)] focus:border-flow-accent focus:outline-none focus:ring-2 focus:ring-flow-accent/40"
           />
         </div>
-        <p className="text-[10px] text-gray-500 pl-6">
+        <p className="text-[10px] text-[color:var(--color-neutral-gray-500)] pl-6">
           Enter the path where exports should be saved. Directory will be created if it doesn't exist.
         </p>
       </div>
@@ -510,30 +510,30 @@ function SummarySection() {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-white">Replay summary</h3>
-        <span className="text-xs text-gray-500">{statusMessage}</span>
+        <h3 className="text-sm font-semibold text-[color:var(--color-contrast-light)]">Replay summary</h3>
+        <span className="text-xs text-[color:var(--color-neutral-gray-500)]">{statusMessage}</span>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
-        <div className="rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2">
-          <div className="text-xs text-gray-400">Frames</div>
-          <div className="text-lg font-semibold text-white">{estimatedFrameCount}</div>
+        <div className="rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 px-3 py-2">
+          <div className="text-xs text-[color:var(--color-neutral-gray-400)]">Frames</div>
+          <div className="text-lg font-semibold text-[color:var(--color-contrast-light)]">{estimatedFrameCount}</div>
         </div>
-        <div className="rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2">
-          <div className="text-xs text-gray-400">Duration</div>
-          <div className="text-lg font-semibold text-white">
+        <div className="rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 px-3 py-2">
+          <div className="text-xs text-[color:var(--color-neutral-gray-400)]">Duration</div>
+          <div className="text-lg font-semibold text-[color:var(--color-contrast-light)]">
             {estimatedDurationSeconds != null ? formatSeconds(estimatedDurationSeconds) : "—"}
           </div>
         </div>
-        <div className="rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2">
-          <div className="text-xs text-gray-400">Status</div>
-          <div className="text-sm text-slate-300">{statusMessage}</div>
+        <div className="rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 px-3 py-2">
+          <div className="text-xs text-[color:var(--color-neutral-gray-400)]">Status</div>
+          <div className="text-sm text-[color:var(--color-neutral-slate-300)]">{statusMessage}</div>
           {activeSpecId && (
-            <div className="mt-1 text-[10px] uppercase tracking-[0.22em] text-slate-500">
+            <div className="mt-1 text-[10px] uppercase tracking-[0.22em] text-app-muted-foreground">
               Spec {activeSpecId.slice(0, 8)}
             </div>
           )}
           {previewMetrics.assetCount > 0 && (
-            <div className="mt-1 text-[11px] text-slate-500">
+            <div className="mt-1 text-[11px] text-app-muted-foreground">
               {previewMetrics.assetCount} {previewMetrics.assetCount === 1 ? "asset" : "assets"}
             </div>
           )}
@@ -571,29 +571,33 @@ function ExportProgressSection() {
   const stageLabel = stageLabels[stage] ?? "Processing…";
   const isComplete = status === "completed";
   const isFailed = status === "failed";
+  const progressStyle = {
+    '--export-progress-width': `${Math.min(100, Math.max(0, percent))}%`,
+  } as CSSProperties;
 
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-white">Export progress</h3>
-        <span className="text-xs text-gray-500">
+        <h3 className="text-sm font-semibold text-[color:var(--color-contrast-light)]">Export progress</h3>
+        <span className="text-xs text-[color:var(--color-neutral-gray-500)]">
           {isComplete ? "Done" : isFailed ? "Error" : `${Math.round(percent)}%`}
         </span>
       </div>
 
-      <div className="rounded-lg border border-white/10 bg-slate-900/60 p-4">
+      <div className="rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 p-4">
         {/* Progress bar */}
-        <div className="relative h-2 w-full overflow-hidden rounded-full bg-slate-800">
+        <div className="relative h-2 w-full overflow-hidden rounded-full bg-[color:var(--color-neutral-slate-800)]">
           <div
             className={clsx(
               "absolute left-0 top-0 h-full rounded-full transition-all duration-300",
+              "w-[var(--export-progress-width)]",
               isComplete
-                ? "bg-green-500"
+                ? "bg-[color:var(--color-success-green-500)]"
                 : isFailed
-                  ? "bg-red-500"
+                  ? "bg-[color:var(--color-danger-red-500)]"
                   : "bg-flow-accent",
             )}
-            style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+            style={progressStyle}
           />
         </div>
 
@@ -601,12 +605,12 @@ function ExportProgressSection() {
         <div className="mt-3 flex items-center justify-between">
           <span className={clsx(
             "text-sm",
-            isComplete ? "text-green-400" : isFailed ? "text-red-400" : "text-slate-300",
+            isComplete ? "text-[color:var(--color-success-green-400)]" : isFailed ? "text-[color:var(--color-danger-red-400)]" : "text-[color:var(--color-neutral-slate-300)]",
           )}>
             {stageLabel}
           </span>
           {exportProgress?.error && (
-            <span className="text-xs text-red-400 max-w-xs truncate" title={exportProgress.error}>
+            <span className="text-xs text-[color:var(--color-danger-red-400)] max-w-xs truncate" title={exportProgress.error}>
               {exportProgress.error}
             </span>
           )}
@@ -614,7 +618,7 @@ function ExportProgressSection() {
 
         {/* File info when complete */}
         {isComplete && exportProgress?.storage_url && (
-          <div className="mt-2 text-xs text-slate-400 font-mono truncate" title={exportProgress.storage_url}>
+          <div className="mt-2 text-xs text-[color:var(--color-neutral-slate-400)] font-mono truncate" title={exportProgress.storage_url}>
             Saved to: {exportProgress.storage_url}
           </div>
         )}
@@ -665,19 +669,19 @@ export function ExportDialog({ isOpen }: ExportDialogProps) {
       ariaLabelledBy={titleId}
       size={showSidebar ? "export" : "wide"}
       overlayClassName="z-50"
-      className="bg-flow-node border border-gray-800 shadow-2xl max-h-[90vh] flex flex-col"
+      className="bg-flow-node border border-[color:var(--color-neutral-gray-800)] shadow-2xl max-h-[90vh] flex flex-col"
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-gray-800 px-6 py-4">
+      <div className="flex items-center justify-between border-b border-[color:var(--color-neutral-gray-800)] px-6 py-4">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-flow-accent/15 text-flow-accent">
             <Download size={18} />
           </span>
           <div>
-            <h2 id={titleId} className="text-lg font-semibold text-white">
+            <h2 id={titleId} className="text-lg font-semibold text-[color:var(--color-contrast-light)]">
               {isEditMode ? 'Edit export' : 'Export replay'}
             </h2>
-            <p id={descriptionId} className="text-sm text-gray-400">
+            <p id={descriptionId} className="text-sm text-[color:var(--color-neutral-gray-400)]">
               {isEditMode
                 ? 'Modify settings and re-export. A new file will be generated.'
                 : 'Choose format, naming, and destination for this execution.'}
@@ -687,7 +691,7 @@ export function ExportDialog({ isOpen }: ExportDialogProps) {
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full p-2 text-gray-400 transition hover:bg-white/5 hover:text-white"
+          className="rounded-full p-2 text-[color:var(--color-neutral-gray-400)] transition hover:bg-app-surface/5 hover:text-[color:var(--color-contrast-light)]"
           aria-label="Close export dialog"
         >
           <X size={16} />
@@ -719,8 +723,8 @@ export function ExportDialog({ isOpen }: ExportDialogProps) {
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-between border-t border-gray-800 bg-flow-bg/60 px-6 py-4">
-        <div className="text-xs text-gray-400">
+      <div className="flex items-center justify-between border-t border-[color:var(--color-neutral-gray-800)] bg-flow-bg/60 px-6 py-4">
+        <div className="text-xs text-[color:var(--color-neutral-gray-400)]">
           {formats.length} {formats.length === 1 ? "format" : "formats"} selected
           {isBinaryExport && " · Video renders on server"}
         </div>
@@ -728,7 +732,7 @@ export function ExportDialog({ isOpen }: ExportDialogProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-white/10 px-4 py-2 text-sm text-gray-300 transition hover:border-white/20 hover:text-white"
+            className="rounded-lg border border-[color:var(--color-contrast-light)]/10 px-4 py-2 text-sm text-[color:var(--color-neutral-gray-300)] transition hover:border-[color:var(--color-contrast-light)]/20 hover:text-[color:var(--color-contrast-light)]"
             disabled={isExporting}
           >
             Cancel
@@ -737,8 +741,8 @@ export function ExportDialog({ isOpen }: ExportDialogProps) {
             type="button"
             onClick={onConfirm}
             className={clsx(
-              "flex items-center gap-2 rounded-lg bg-flow-accent px-4 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60",
-              isBinaryExport && "bg-gradient-to-r from-flow-accent to-sky-500",
+              "flex items-center gap-2 rounded-lg bg-flow-accent px-4 py-2 text-sm font-semibold text-[color:var(--color-contrast-light)] transition disabled:cursor-not-allowed disabled:opacity-60",
+              isBinaryExport && "bg-gradient-to-r from-flow-accent to-[color:var(--color-primary-sky-500)]",
             )}
             disabled={
               isExporting ||
@@ -774,5 +778,11 @@ export default ExportDialog;
 function RecordedVideoPreview({ source, style, dimensions }: { source: string; style: ReplayStyleOverrides; dimensions: { width: number; height: number } }) {
   const [viewport, setViewport] = useState(dimensions);
   const model = useReplayPresentationModel({ style, title: 'Recording', canvasDimensions: dimensions, viewportDimensions: viewport, presentationBounds: dimensions, presentationFit: 'contain' });
-  return <ReplayPresentation model={model}>{layout => <video src={source} controls playsInline onLoadedMetadata={event => setViewport({ width: event.currentTarget.videoWidth, height: event.currentTarget.videoHeight })} style={{ width: layout.viewportRect.width, height: layout.viewportRect.height }} className="object-contain" />}</ReplayPresentation>;
+  return <ReplayPresentation model={model}>{layout => {
+    const viewportStyle = {
+      '--recorded-video-width': `${layout.viewportRect.width}px`,
+      '--recorded-video-height': `${layout.viewportRect.height}px`,
+    } as CSSProperties;
+    return <video src={source} controls playsInline onLoadedMetadata={event => setViewport({ width: event.currentTarget.videoWidth, height: event.currentTarget.videoHeight })} style={viewportStyle} className="object-contain [width:var(--recorded-video-width)] [height:var(--recorded-video-height)]" />;
+  }}</ReplayPresentation>;
 }

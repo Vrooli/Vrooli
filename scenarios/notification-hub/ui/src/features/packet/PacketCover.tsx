@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 import type { Ask } from "@vrooli/proto-types/notification-hub/v1/conversations/conversations_pb";
+import { Heading } from "@vrooli/react-component-library/Heading/1";
+import { Inline } from "@vrooli/react-component-library/Inline/1";
+import { Stack } from "@vrooli/react-component-library/Stack/1";
 import { History } from "lucide-react";
 
 import { selectors } from "../../consts/selectors";
@@ -17,6 +20,8 @@ import { Recommendation } from "./Recommendation";
 import { findAttachmentByPath, type AttachmentTarget } from "./viewer/attachments";
 
 interface PacketCoverProps {
+  /** The enclosing application already supplies navigation and page chrome. */
+  embeddedDocument?: boolean;
   ask: Ask;
   links: TextLinks;
   onOpenAttachment: (target: AttachmentTarget) => void;
@@ -34,7 +39,7 @@ interface PacketCoverProps {
  * requester recommends. A cold reader should have the whole decision from this
  * alone; technical details stay one tap away.
  */
-export function PacketCover({ ask, links, onOpenAttachment, outcome, afterQuestion, navigation, back }: PacketCoverProps) {
+export function PacketCover({ embeddedDocument = false, ask, links, onOpenAttachment, outcome, afterQuestion, navigation, back }: PacketCoverProps) {
   const { t } = useTranslation();
   const now = useNow();
   const deadlinePassed = Date.parse(ask.deadline) <= now;
@@ -61,41 +66,46 @@ export function PacketCover({ ask, links, onOpenAttachment, outcome, afterQuesti
   const genericTitle = ask.title === "Decision needed" || ask.title === "Decision required";
   const heading = repeatedQuestion || genericTitle ? ask.question : ask.title || ask.question;
 
+  const questionId = heading === ask.question ? selectors.asks.question : undefined;
+  const title = <DecisionText value={heading} inheritText dense links={links} />;
   return (
     <>
-      <div className="flex flex-col gap-2">
-        {/* One title row, as in the approved layout: back, the name with one quiet line under it, history, and ‹ › on desktop. */}
-        <div className="flex items-start gap-1 md:gap-2">
+      <Stack gap="xs" className={embeddedDocument ? undefined : "rounded-panel border border-app-border bg-app-surface p-4 shadow-sm sm:p-6"}>
+        <Inline fullWidth align={embeddedDocument ? "center" : "flex-start"} justify="space-between" gap="2xs">
           {back}
-          <div className="min-w-0 flex-1 pt-1.5">
-            <h1 id="ask-heading" dir="auto" data-testid={heading !== ask.question ? undefined : selectors.asks.question} className="break-words text-lg font-semibold leading-snug md:text-2xl">
-              <DecisionText value={heading} inheritText dense links={links} />
-            </h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-app-muted-foreground">
-              <span>{ask.kind === "status" ? t(strings.packet.cover.statusUpdate) : t(strings.packet.cover.decision)}</span>
-              {sender && <><span aria-hidden="true">·</span><span className="[overflow-wrap:anywhere]">{sender}</span></>}
-              {urgency && <Chip tone="attention">{t(urgency)}</Chip>}
-              {ask.deadline && (
-                <Chip>
-                  <time dateTime={ask.deadline} title={formatExact(ask.deadline) ?? undefined}>
-                    {openPastDeadline ? t(strings.packet.cover.stillOpen) : `${t(strings.packet.cover.due)} ${formatDueIn(ask.deadline, now) ?? ask.deadline}`}
-                  </time>
-                </Chip>
-              )}
-            </p>
+          <div className="min-w-0 flex-1">
+            {embeddedDocument ? (
+              <Heading level={1} id="ask-heading" dir="auto" data-testid={questionId}>{title}</Heading>
+            ) : (
+              <h1 id="ask-heading" dir="auto" data-testid={questionId} className="pt-1.5 break-words text-xl font-semibold leading-tight tracking-tight sm:text-2xl md:text-3xl">{title}</h1>
+            )}
+            {(!embeddedDocument || sender || urgency || ask.deadline) && (
+              <p className={`flex flex-wrap items-center gap-2 text-sm text-app-muted-foreground ${embeddedDocument ? "" : "mt-3"}`}>
+                {!embeddedDocument && <span>{ask.kind === "status" ? t(strings.packet.cover.statusUpdate) : t(strings.packet.cover.decision)}</span>}
+                {sender && <>{!embeddedDocument && <span aria-hidden="true">·</span>}<span className="[overflow-wrap:anywhere]">{sender}</span></>}
+                {urgency && <Chip tone="attention">{t(urgency)}</Chip>}
+                {ask.deadline && (
+                  <Chip>
+                    <time dateTime={ask.deadline} title={formatExact(ask.deadline) ?? undefined}>
+                      {openPastDeadline ? t(strings.packet.cover.stillOpen) : `${t(strings.packet.cover.due)} ${formatDueIn(ask.deadline, now) ?? ask.deadline}`}
+                    </time>
+                  </Chip>
+                )}
+              </p>
+            )}
             {defaultHeld && <p className="mt-1 text-sm text-app-muted-foreground">{t(strings.packet.cover.defaultHeld)}</p>}
           </div>
           <details className="relative flex-none">
             <summary aria-label={t(strings.packet.cover.history)} title={t(strings.packet.cover.history)} className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-control text-app-muted-foreground hover:bg-app-surface-muted hover:text-app-foreground"><History size={19} aria-hidden="true" /></summary>
-            <div className="absolute end-0 z-10 w-72 rounded-panel border border-app-border bg-app-surface p-4 shadow-lg">
+            <div className="absolute end-0 z-10 w-72 max-w-[calc(100vw-3rem)] rounded-panel border border-app-border bg-app-surface p-4 shadow-lg">
               <h2 className="font-semibold">{t(strings.packet.cover.history)}</h2>
               {ask.recurrence?.dates.length ? <ul className="mt-2 space-y-1 text-sm text-app-muted-foreground">{ask.recurrence.dates.map((date, index) => <li key={`${date}-${index}`}>{date}</li>)}</ul> : <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.packet.cover.historyEmpty)}</p>}
               <p className="mt-3 border-t border-app-border pt-2 text-xs text-app-muted-foreground">{t(strings.packet.status.requestId)} <bdi dir="ltr" className="select-all break-all font-mono">{ask.id}</bdi></p>
             </div>
           </details>
-          <div className="hidden flex-none lg:block">{navigation}</div>
-        </div>
-        {heading !== ask.question && !offersOptionalSteering(ask) && <p dir="auto" data-testid={selectors.asks.question} className="break-words text-sm leading-relaxed text-app-muted-foreground md:text-base"><DecisionText value={ask.question} inheritText dense links={links} /></p>}
+          {navigation && <div className="hidden flex-none lg:block">{navigation}</div>}
+        </Inline>
+        {heading !== ask.question && !offersOptionalSteering(ask) && <p dir="auto" data-testid={selectors.asks.question} className="border-t border-app-border pt-4 break-words text-base leading-relaxed text-app-muted-foreground"><DecisionText value={ask.question} inheritText dense links={links} /></p>}
         {outcome}
         {attachedContext && (
           <button type="button" onClick={() => onOpenAttachment(attachedContext)} className="inline-flex min-h-11 items-center self-start text-sm underline">
@@ -112,7 +122,7 @@ export function PacketCover({ ask, links, onOpenAttachment, outcome, afterQuesti
             {t(strings.packet.cover.more)}
           </a>
         )}
-      </div>
+      </Stack>
       <DecisionPushStatus ask={ask} />
       {ask.followthrough && <FollowthroughBanner ask={ask} />}
       {afterQuestion}

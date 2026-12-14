@@ -10,7 +10,7 @@ import { AnswerAttachments } from "../form/AnswerAttachments";
 import type { PacketDraft } from "../model/draft";
 import { REASON_ASK_CHANGED, answerRevision, hasHubReason } from "../hubError";
 import { PacketNavigationButton, type PacketNavigationState } from "../PacketNavigation";
-import { useMediaQuery } from "../../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 

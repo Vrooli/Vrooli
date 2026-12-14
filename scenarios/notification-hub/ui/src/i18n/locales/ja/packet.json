@@ -7,6 +7,9 @@
     "answered": "回答: {{option}}",
     "answeredBy": "回答者",
     "answeredAt": "回答日時",
+    "changeAnswer": "回答を変更",
+    "changeAnswerDetail": "変更後の回答が依頼元に届きます。以前の回答は履歴に残りますが、すでに始まった作業は取り消されません。",
+    "cancelAnswerChange": "変更をキャンセル",
     "answerNote": "メモ",
     "answerFileNotes": "ファイルへのメモ",
     "defaulted": "{{option}}が既定で適用されました。一度だけ選び直せます。あなたの回答が優先されます。",
@@ -116,7 +119,7 @@
     "reviewNothing": "まだ選択されていません",
     "reviewRequired": "回答が必要です",
     "reviewSkipped": "回答なし",
-    "closeChoices": "Close choices"
+    "closeChoices": "選択肢を閉じる"
   },
   "context": {
     "open": "もっと情報が必要",
@@ -256,7 +259,7 @@
   "statusBar": {
     "label": "Status update response",
     "read": "Marked as read.",
-    "review": "Review",
+    "review": "確認",
     "notes_one": "{{count}} note",
     "notes": "{{count}} notes",
     "changes_one": "{{count}} change",
@@ -270,7 +273,7 @@
     "notePlaceholder": "Add a note…",
     "selectedChanges": "Selected page changes",
     "noteChip": "Note · {{label}}",
-    "send": "Send",
+    "send": "送信",
     "sendCount": "Send {{count}}",
     "sending": "Sending…",
     "markRead": "Mark read",

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -13,13 +12,8 @@ import (
 )
 
 // GitRunner is the minimal subprocess seam this package's production
-// impls need. It exists so callers in main.go can inject whatever
-// already-wrapped git runner the scenario carries (GCT's existing
-// ExecGitRunner satisfies this shape by accident through its Run
-// method; we don't depend on the type, only the interface).
-//
-// Note: GitRunner is NEVER exercised in tests of this package. Tests
-// substitute FakeInspector / FakeMutator directly.
+// implementations need. Callers inject the scenario's configured Git runner;
+// the interface keeps worktree commands independent of the runner package.
 type GitRunner interface {
 	Run(ctx context.Context, repoDir string, args ...string) ([]byte, error)
 }
@@ -42,24 +36,6 @@ func NewGitInspector(runner GitRunner) Inspector { return &gitInspector{runner: 
 
 // NewGitMutator returns a production Mutator backed by runner.
 func NewGitMutator(runner GitRunner) Mutator { return &gitMutator{runner: runner} }
-
-// ExecRunner is a tiny default GitRunner that shells out via os/exec.
-// Provided for callers that don't already have a runner. Not used in
-// tests of this package.
-type ExecRunner struct {
-	GitPath string
-}
-
-// Run executes git with -C repoDir and returns combined output.
-func (e ExecRunner) Run(ctx context.Context, repoDir string, args ...string) ([]byte, error) {
-	gitPath := e.GitPath
-	if gitPath == "" {
-		gitPath = "git"
-	}
-	full := append([]string{"-C", repoDir}, args...)
-	cmd := exec.CommandContext(ctx, gitPath, full...)
-	return cmd.CombinedOutput()
-}
 
 // --- Inspector ---
 

@@ -56,7 +56,11 @@ type Restore struct {
 	// persisted. It makes a long-running or wedged restore observable and lets
 	// startup reconciliation age non-terminal restores (mirrors runs).
 	UpdatedAt time.Time
-	Error     string
+	// CancelRequestedAt and CancelReason retain operator cancellation intent
+	// independently of the final failed terminal state.
+	CancelRequestedAt time.Time
+	CancelReason      string
+	Error             string
 }
 
 // VerifiedStatus is the latest successful verify for one target, derived from
@@ -90,3 +94,13 @@ type ErrInvalidRestore struct {
 }
 
 func (e ErrInvalidRestore) Error() string { return fmt.Sprintf("%s: %s", e.Field, e.Reason) }
+
+// ErrRestoreCancellationPrecondition reports a stale or unsafe cancellation request.
+type ErrRestoreCancellationPrecondition struct {
+	ID     string
+	Reason string
+}
+
+func (e ErrRestoreCancellationPrecondition) Error() string {
+	return fmt.Sprintf("restore %q cannot be cancelled: %s", e.ID, e.Reason)
+}

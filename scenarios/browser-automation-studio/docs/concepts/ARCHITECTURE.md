@@ -65,8 +65,10 @@ This document and [Domains](DOMAINS.md) are canonical. `docs/SYSTEM_ARCHITECTURE
 
 Status: engineering target for the operator-requested rehabilitation preparation
 (2026-09-22 UTC), linked by PRD OT-P0-005. This does not claim the design is
-implemented. Quality bands are in docs/internal/goal/TARGETS.md and verification
-in docs/internal/TESTING.md. The 2026-09-21 refactor assessment cited below as
+implemented. The finite-delivery goal home and its quality-band target document
+were retired with that delivery model; current preservation requirements and
+verification guidance live in `requirements/08-rehabilitation` and
+`docs/internal/TESTING.md`. The 2026-09-21 refactor assessment cited below as
 "the assessment" is archived in
 `~/.vrooli/plan-artifacts/epoch-based-delivery-orchestration-and-bas-rehabilitation/evidence/archive/bas-rehabilitation/retired-docs-2026-09-29.tar.gz`.
 Open issues are in [PROBLEMS.md](../PROBLEMS.md).

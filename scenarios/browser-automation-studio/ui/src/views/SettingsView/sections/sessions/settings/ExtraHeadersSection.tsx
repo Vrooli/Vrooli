@@ -4,7 +4,7 @@ import { validateHttpHeader, isBlockedHeader, FormFieldGroup, FORM_INPUT_CLASSES
 
 /** Input classes with error state */
 const ERROR_INPUT_CLASSES =
-  'flex-1 rounded-md border border-red-300 dark:border-red-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm font-mono text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-red-500 focus:border-transparent focus:outline-none';
+  'flex-1 rounded-md border border-[color:var(--color-danger-red-300)] dark:border-[color:var(--color-danger-red-600)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] px-3 py-2 text-sm font-mono text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] focus:ring-2 focus:ring-[color:var(--color-danger-red-500)] focus:border-transparent focus:outline-none';
 
 /** Input classes for header name (monospace font) */
 const HEADER_NAME_INPUT_CLASSES = `${FORM_INPUT_CLASSES} flex-1 font-mono`;
@@ -68,7 +68,7 @@ export function ExtraHeadersSection({ headers, onAdd, onUpdate, onRemove }: Extr
   return (
     <div className="space-y-6">
       {/* Description */}
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)]">
         Custom HTTP headers are sent with every request in this session. Useful for authentication tokens, request tracing, or API keys.
       </p>
 
@@ -95,7 +95,7 @@ export function ExtraHeadersSection({ headers, onAdd, onUpdate, onRemove }: Extr
                 <button
                   type="button"
                   onClick={() => onRemove(key)}
-                  className="p-2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                  className="p-2 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-danger-red-500)] dark:hover:text-[color:var(--color-danger-red-400)] transition-colors"
                   title="Remove header"
                 >
                   <Trash2 size={16} />
@@ -109,7 +109,7 @@ export function ExtraHeadersSection({ headers, onAdd, onUpdate, onRemove }: Extr
       {/* Add New Header */}
       <FormFieldGroup
         title="Add Header"
-        className="pt-4 border-t border-gray-200 dark:border-gray-700"
+        className="pt-4 border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]"
       >
         <div className="flex items-center gap-2">
           <input
@@ -139,30 +139,30 @@ export function ExtraHeadersSection({ headers, onAdd, onUpdate, onRemove }: Extr
             type="button"
             onClick={handleAdd}
             disabled={!!newKeyValidation}
-            className="p-2 text-gray-600 hover:text-blue-500 dark:text-gray-400 dark:hover:text-blue-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="p-2 text-[color:var(--color-neutral-gray-600)] hover:text-[color:var(--color-primary-blue-500)] dark:text-[color:var(--color-neutral-gray-400)] dark:hover:text-[color:var(--color-primary-blue-400)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title="Add header"
           >
             <Plus size={16} />
           </button>
         </div>
         {(error || newKeyValidation) && (
-          <p className="text-xs text-red-500 dark:text-red-400 mt-1">{error || newKeyValidation}</p>
+          <p className="text-xs text-[color:var(--color-danger-red-500)] dark:text-[color:var(--color-danger-red-400)] mt-1">{error || newKeyValidation}</p>
         )}
       </FormFieldGroup>
 
       {/* Info Box */}
-      <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-3">
-        <p className="text-xs text-amber-700 dark:text-amber-300">
-          <strong>Note:</strong> Headers like <code className="bg-amber-100 dark:bg-amber-900/50 px-1 rounded">Host</code>,{' '}
-          <code className="bg-amber-100 dark:bg-amber-900/50 px-1 rounded">Content-Length</code>, and{' '}
-          <code className="bg-amber-100 dark:bg-amber-900/50 px-1 rounded">Cookie</code> cannot be set here.
+      <div className="bg-[color:var(--color-warning-amber-50)] dark:bg-[color:var(--color-warning-amber-900)]/20 border border-[color:var(--color-warning-amber-200)] dark:border-[color:var(--color-warning-amber-800)] rounded-lg p-3">
+        <p className="text-xs text-[color:var(--color-warning-amber-700)] dark:text-[color:var(--color-warning-amber-300)]">
+          <strong>Note:</strong> Headers like <code className="bg-[color:var(--color-warning-amber-100)] dark:bg-[color:var(--color-warning-amber-900)]/50 px-1 rounded">Host</code>,{' '}
+          <code className="bg-[color:var(--color-warning-amber-100)] dark:bg-[color:var(--color-warning-amber-900)]/50 px-1 rounded">Content-Length</code>, and{' '}
+          <code className="bg-[color:var(--color-warning-amber-100)] dark:bg-[color:var(--color-warning-amber-900)]/50 px-1 rounded">Cookie</code> cannot be set here.
           Use the Storage State section for cookies.
         </p>
       </div>
 
       {/* Empty State */}
       {headerEntries.length === 0 && (
-        <div className="text-center py-6 text-gray-500 dark:text-gray-400">
+        <div className="text-center py-6 text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
           <p className="text-sm">No custom headers configured</p>
           <p className="text-xs mt-1">Add headers above to include them in every request</p>
         </div>

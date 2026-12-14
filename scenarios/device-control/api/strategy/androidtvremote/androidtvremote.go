@@ -5,6 +5,8 @@ package androidtvremote
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -277,6 +279,33 @@ func (s *Strategy) ForObservedDevice(serial, endpoint string) strategy.Strategy 
 	clone.observedTarget = clone.serial != "" && clone.endpoint != ""
 	clone.controllerState = &controllerStateTracker{pressed: map[string]string{}}
 	return &clone
+}
+
+// LeaseReuseKey identifies the exact observed remote route and the current
+// pairing credential without exposing credential material. Device Control
+// uses it to reuse a negotiated socket only for the same held lease, peer
+// endpoint, and still-current pairing certificate.
+func (s *Strategy) LeaseReuseKey(ctx context.Context) (string, bool, error) {
+	if s.client != nil || s.pairings == nil {
+		return "", false, nil
+	}
+	loader, ok := s.pairings.(CertificateLoader)
+	if !ok {
+		return "", false, nil
+	}
+	endpoint, bundle, err := s.pairedTarget(ctx, loader)
+	if err != nil {
+		return "", true, err
+	}
+	material := strings.Join([]string{
+		strings.TrimSpace(s.serial),
+		strings.TrimSpace(endpoint),
+		bundle.Certificate,
+		bundle.PrivateKey,
+		strings.TrimSpace(bundle.PeerKeySHA256),
+	}, "\x00")
+	digest := sha256.Sum256([]byte(material))
+	return hex.EncodeToString(digest[:]), true, nil
 }
 
 func (s *Strategy) Actuate(ctx context.Context, event strategy.Actuation) error {

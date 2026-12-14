@@ -16,10 +16,10 @@ import { ROUTES } from "../../routes.generated";
 import { runStatusLabelKey } from "../../lib/runStatus";
 import { Button } from "../../shared/ui/primitives/Button";
 import { Input } from "../../shared/ui/primitives/Input";
-import { Card } from "../../shared/ui/primitives/Card";
-import { Badge } from "../../shared/ui/primitives/Badge";
+import { Card } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { PanelHeader } from "../../shared/ui/composites/PanelHeader";
-import { EmptyState } from "../../shared/ui/composites/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { LoadingSkeleton } from "../../shared/ui/composites/LoadingSkeleton";
 
 const ACTIVE_RUNS_QUERY_KEY = ["activeRuns"] as const;
@@ -96,7 +96,7 @@ export function RunsIndex() {
         description={t(strings.runs.subtitle)}
       />
 
-      <Card surface="raised" data-testid={selectors.runs.startCard}>
+      <Card variant="surface" data-testid={selectors.runs.startCard}>
         <h2 className="mb-3 text-sm font-semibold text-app-foreground">
           {t(strings.runs.startTitle)}
         </h2>
@@ -188,8 +188,7 @@ export function RunsIndex() {
       ) : null}
 
       {!activeQuery.isLoading && runs.length === 0 && !activeQuery.error ? (
-        <EmptyState
-          testId={selectors.runs.empty}
+        <EmptyState density="compact"
           icon={<PlayCircle className="h-8 w-8" aria-hidden />}
           title={t(strings.runs.empty)}
           description={t(strings.runs.emptyDescription)}
@@ -207,8 +206,8 @@ export function RunsIndex() {
                 className="w-full text-left"
               >
                 <Card
-                  surface="raised"
-                  className="transition-colors hover:border-app-accent"
+                  variant="surface"
+                  interactive
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -222,7 +221,7 @@ export function RunsIndex() {
                         {run.id}
                       </p>
                     </div>
-                    <Badge variant="neutral">
+                    <Badge>
                       {t(runStatusLabelKey(run.status))}
                     </Badge>
                   </div>

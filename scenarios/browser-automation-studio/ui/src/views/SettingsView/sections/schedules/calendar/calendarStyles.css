@@ -15,7 +15,6 @@
   --fc-event-text-color: #ffffff;
   --fc-page-bg-color: rgb(var(--flow-bg));
   --fc-neutral-bg-color: rgb(var(--flow-bg-secondary));
-  --fc-list-event-hover-bg-color: rgb(var(--flow-surface-hover));
   --fc-highlight-color: rgba(var(--flow-accent), 0.2);
   --fc-non-business-color: rgba(var(--flow-bg-secondary), 0.5);
 }

@@ -250,6 +250,10 @@ func connectFileMutationError(writerName string, err error) error {
 	if err == nil {
 		return nil
 	}
+	var typed *connect.Error
+	if errors.As(err, &typed) {
+		return err
+	}
 	var tooLarge *FileTooLargeError
 	if errors.As(err, &tooLarge) {
 		return connect.NewError(connect.CodeResourceExhausted, err)

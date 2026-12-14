@@ -30,14 +30,16 @@ import { DiscardConfirmationModal, type DiscardFile } from "./components/Discard
 import { DeleteConfirmationModal } from "./components/DeleteConfirmationModal";
 import { StageSameNameConfirmationModal } from "./components/StageSameNameConfirmationModal";
 import { StageDuringSuggestionModal } from "./components/StageDuringSuggestionModal";
-import { inspectQueueCommitReadiness, queueCommitBlockMessage, toQueuedStageSelection, type QueuedCommitTarget, type QueuedStageSelection } from "./features/commit-message/stageQueue";
+import { inspectQueueCommitReadiness, queueCommitBlockMessage, toQueuedStageSelection, withStageQueueDispatchLock, type QueuedCommitTarget, type QueuedStageSelection } from "./features/commit-message/stageQueue";
 import { listWorktreeSuggestionQueue } from "./features/commit-message/api";
 import { useWorktreeSuggestionQueue, type PendingSuggestionStage } from "./features/commit-message/useWorktreeSuggestionQueue";
 import { RelatedFilesPanel } from "./components/RelatedFilesPanel";
+import { ModalLoading } from "./components/ModalLoading";
 import { type LayoutPreset, type LayoutSection } from "./components/LayoutSettingsModal";
 import { DeferredSettingsModal as SettingsModal } from "./components/DeferredSettingsModal";
 
-import { useGlobalKeydown, useIsMobile, useUrlState, parseUrlState, useScenarioReviewState } from "./hooks";
+import { useGlobalKeydown, useUrlState, parseUrlState, useScenarioReviewState } from "./hooks";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import type { UrlState, ReviewTab } from "./hooks";
 import type { GroupingRule } from "./components/FileList";
 import { fetchAuthorityStatus, fetchMutationPreview, fetchRepoStatus, getCommitAttempt, issueMutationIntent, RemoteOperationError } from "./lib/api";
@@ -49,7 +51,7 @@ import { GCT_CHROME_COLOR } from "./lib/chrome";
 import { experienceSignal } from "./lib/experience";
 import type { ViewingCommit } from "./components/HistoryModeHeader";
 import { computeNextSelection, moveDesktopPane, normalizeDesktopPaneOrder, selectStackSlots, type DesktopPane, type DesktopPaneOrder, type SelectionEntry } from "./AppSelection";
-import { ProposalsSection } from "./features/proposals/ProposalsSection";
+import { ProposalInboxShortcut, ProposalsSection } from "./features/proposals/ProposalsSection";
 import { GripVertical } from "lucide-react";
 
 import type { SyncActivity } from "./App.types";
@@ -101,8 +103,9 @@ const FileSearchModal = lazy(() => import("./components/FileSearchModal").then(m
 const MobileFileSearch = lazy(() => import("./components/MobileFileSearch").then(module => ({ default: module.MobileFileSearch })));
 const PushSafetyDialog = lazy(() => import("./components/PushSafetyDialog").then(module => ({ default: module.PushSafetyDialog })));
 const CommitAuthorizationDialog = lazy(() => import("./components/CommitAuthorizationDialog").then(module => ({ default: module.CommitAuthorizationDialog })));
-const panelLoading = <div role="status" className="p-4 text-sm text-slate-400">Loading workspace…</div>;
-const historyLoading = <div role="status" className="flex h-full items-center justify-center text-sm text-slate-400">Loading history…</div>;
+const InlineCommitReview = lazy(() => import("./components/CommitAuthorizationDialog").then(module => ({ default: module.InlineCommitReview })));
+const panelLoading = <div role="status" className="p-4 text-sm text-app-muted-foreground">Loading workspace…</div>;
+const historyLoading = <div role="status" className="flex h-full items-center justify-center text-sm text-app-muted-foreground">Loading history…</div>;
 const sourceDistributionLoading = <ModalLoading label="Loading source distributions…" />;
 const searchLoading = <ModalLoading label="Loading file search…" />;
 const upstreamInfoLoading = <ModalLoading label="Loading upstream details…" />;
@@ -110,29 +113,19 @@ const pushSafetyLoading = <ModalLoading label="Loading push safety review…" />
 const commitAuthorizationLoading = <ModalLoading label="Loading commit authorization…" />;
 const layoutRestoreState = (
   <div className="h-full w-full p-4" role="status" aria-label="Restoring workspace layout" aria-busy="true">
-    <div className="mb-3 h-8 w-40 animate-pulse rounded-md bg-slate-800/70" />
+    <div className="mb-3 h-8 w-40 animate-pulse rounded-md bg-app-surface-muted/70" />
     <div className="grid h-[calc(100%-2.75rem)] grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,30%)]">
-      <div className="animate-pulse rounded-lg border border-slate-800 bg-slate-900/40" />
+      <div className="animate-pulse rounded-lg border border-slate-800 bg-app-surface/40" />
       <div className="hidden grid-rows-3 gap-3 sm:grid">
-        <div className="animate-pulse rounded-lg border border-slate-800 bg-slate-900/40" />
-        <div className="animate-pulse rounded-lg border border-slate-800 bg-slate-900/40" />
-        <div className="animate-pulse rounded-lg border border-slate-800 bg-slate-900/40" />
+        <div className="animate-pulse rounded-lg border border-slate-800 bg-app-surface/40" />
+        <div className="animate-pulse rounded-lg border border-slate-800 bg-app-surface/40" />
+        <div className="animate-pulse rounded-lg border border-slate-800 bg-app-surface/40" />
       </div>
     </div>
   </div>
 );
 
 type GroupingRuleLike = Partial<GroupingRule> & { prefix?: string };
-
-function ModalLoading({ label }: { label: string }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/80 p-3 sm:p-8" role="dialog" aria-modal="true" aria-label={label}>
-      <section className="w-full max-w-6xl rounded-2xl border border-slate-700 bg-slate-900 p-5 text-sm text-slate-300 shadow-2xl" role="status">
-        {label}
-      </section>
-    </div>
-  );
-}
 
 function precommitResultForPanel(result: NonNullable<CommitResponse["precommit"]>): PrecommitRunResult {
   return {
@@ -195,11 +188,13 @@ function writeCommitConfirmationPreference(skip: boolean): void {
   }
 }
 
+const initialSidebarWidth = 400;
+
 export default function App() {
   const queryClient = useQueryClient();
   useAppViewport();
   const { repoId, setRepoId } = useRepoSelection();
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 639px), (max-width: 939px) and (max-height: 480px)");
   const mainRef = useRef<HTMLDivElement | null>(null);
   const stackRef = useRef<HTMLDivElement | null>(null);
   // Refs for inner grid containers driven by changesHeight / historyHeight.
@@ -209,12 +204,12 @@ export default function App() {
   const sidebarGridRef = useRef<HTMLDivElement | null>(null);
   const topStackGridRef = useRef<HTMLDivElement | null>(null);
 
-  const [sidebarWidth, setSidebarWidth] = useState(320);
+  const [sidebarWidth, setSidebarWidth] = useState(initialSidebarWidth);
   const [changesHeight, setChangesHeight] = useState(420);
   const [historyHeight, setHistoryHeight] = useState(200);
   const [changesCollapsed, setChangesCollapsed] = useState(false);
-  const [historyCollapsed, setHistoryCollapsed] = useState(false);
-  const [commitCollapsed, setCommitCollapsed] = useState(false);
+  const [historyCollapsed, setHistoryCollapsed] = useState(true);
+  const [commitCollapsed, setCommitCollapsed] = useState(true);
   const [isResizingStack, setIsResizingStack] = useState(false);
   const [isResizingSplit, setIsResizingSplit] = useState(false);
   const [isResizingHistory, setIsResizingHistory] = useState(false);
@@ -552,13 +547,24 @@ export default function App() {
     capabilities: [],
   }) : undefined);
   const statusQuery = useRepoStatus(repoId);
-  const refreshRepoStatus = statusQuery.refetch;
+  const refreshRepoStatus = useCallback(async (targetRepo: string) => {
+    try {
+      const data = await queryClient.fetchQuery({
+        queryKey: queryKeys.repoStatus(targetRepo),
+        queryFn: ({ signal }) => fetchRepoStatus(targetRepo, false, signal),
+        staleTime: 0,
+      });
+      return { data };
+    } catch {
+      return { data: undefined };
+    }
+  }, [queryClient]);
   // Detailed history includes per-commit file lists and checks. Keep that
   // expensive read and its polling tied to a visible History surface; blame
   // mode also consumes the detailed entries while it is active.
   const historyNeedsDetails = isMobile
     ? mobileActivePanel === "history" || Boolean(viewingFileBlame)
-    : !historyCollapsed || Boolean(viewingFileBlame);
+    : primaryPanel === "history" || !historyCollapsed || Boolean(viewingFileBlame);
   const historyGrepPattern = historyGrepPrefix ? `${historyGrepPrefix} p` : undefined;
   const historyEffectiveLimit = historyGrepPrefix ? 1000 : historyLimit;
   const historyQuery = useRepoHistory(historyEffectiveLimit, true, repoId, historyGrepPattern, true, historyNeedsDetails || Boolean(historyGrepPattern));
@@ -631,27 +637,34 @@ export default function App() {
 
   // Mutation result objects change on every render; their mutate functions
   // are stable and keep file-action callbacks from invalidating the list.
-  const unstageMutate = unstageMutation.mutate;
   const discardMutate = discardMutation.mutate;
   const ignoreMutate = ignoreMutation.mutate;
 
   const workspaceChanges = usePendingWorkspaceChanges(repoId);
   const [queuedStagePaths, setQueuedStagePaths] = useState<string[]>([]);
-  const stageMutate = stageMutation.mutate;
+  const stageMutateAsync = stageMutation.mutateAsync;
+  const stagePaths = useCallback((paths: string[], targetRepo: string) => stageMutateAsync({ paths, repositoryId: targetRepo || null }), [stageMutateAsync]);
+  const unstageMutateAsync = unstageMutation.mutateAsync;
+  const unstagePaths = useCallback(
+    (paths: string[]) => withStageQueueDispatchLock(repoId ?? "", () => unstageMutateAsync({ paths, repositoryId: repoId ?? null })),
+    [repoId, unstageMutateAsync],
+  );
   const stageBatcher = useMemo<StageBatcher<StageResponse>>(
     () => createStageBatcher<StageResponse>(
       (paths, { onSuccess, onError, onSettled }) => {
-        stageMutate({ paths }, { onSuccess, onError: error => onError(error), onSettled });
+        void withStageQueueDispatchLock(repoId ?? "", () => stagePaths(paths, repoId ?? ""))
+          .then(onSuccess, onError)
+          .finally(onSettled);
       },
       setQueuedStagePaths,
       { scopeKey: repoId ?? "default" },
     ),
-    [repoId, stageMutate],
+    [repoId, stagePaths],
   );
   useEffect(() => () => stageBatcher.dispose(), [stageBatcher]);
   const [pendingSuggestionStage, setPendingSuggestionStage] = useState<PendingSuggestionStage>(null);
-  const queueController = useWorktreeSuggestionQueue({ repoId: repoId ?? undefined, notify, stageBatcher, pendingSuggestionStage, setPendingSuggestionStage, statusQuery, refreshRepoStatus });
-  const { stageQueueRepo, stageQueueReady, suggestionStageQueue, queueRecoveryPendingId, startingSuggestionIds, pendingCommitQueueSelectionId, completeQueuedStageSelection, resolveQueuedCommit, stageNextQueuedSelection, retryQueuedSuggestion, refreshQueuedSuggestion, queueSelection, finalizeQueuedSelection, markQueuedSelectionStale, startQueuedSuggestion, requestStage, stageQueuedSelectionNow, handleConfirmSuggestionStage, handleQueueSuggestionStage, markQueuedCommitPending, restoreQueuedCommitAfterFailure, stageQueueAfterCommit } = queueController;
+  const queueController = useWorktreeSuggestionQueue({ repoId: repoId ?? undefined, notify, stageBatcher, stagePaths, pendingSuggestionStage, setPendingSuggestionStage, statusQuery, refreshRepoStatus });
+  const { stageQueueRepo, stageQueueReady, suggestionStageQueue, queueRecoveryPendingId, startingSuggestionIds, pendingCommitQueueSelectionId, completeQueuedStageSelection, resolveQueuedCommit, stageNextQueuedSelection, retryQueuedSuggestion, refreshQueuedSuggestion, queueSelection, queueWorkAheadAndStartQuick, finalizeQueuedSelection, markQueuedSelectionStale, startQueuedSuggestion, startAllQueuedSuggestions, requestStage, stageQueuedSelectionNow, handleConfirmSuggestionStage, handleQueueSuggestionStage, handleQueueSuggestionStageAndStartQuick, markQueuedCommitPending, restoreQueuedCommitAfterFailure, stageQueueAfterCommit } = queueController;
   const stagedPaths = statusQuery.data?.files.staged;
   const worktreeChangedPaths = useMemo(() => [...new Set([...(statusQuery.data?.files.unstaged ?? []), ...(statusQuery.data?.files.untracked ?? [])])], [statusQuery.data?.files.unstaged, statusQuery.data?.files.untracked]);
   const queueCommitReadiness = useMemo(() => inspectQueueCommitReadiness(suggestionStageQueue, stagedPaths), [stagedPaths, suggestionStageQueue]);
@@ -879,7 +892,6 @@ export default function App() {
     () => new Map(orderedKeys.map((key, index) => [key, index])),
     [orderedKeys]
   );
-  const orderedKeySet = useMemo(() => new Set(orderedKeys), [orderedKeys]);
   const selectedKeySet = useMemo(
     () => new Set(selectedFiles.map((entry) => selectionKey(entry))),
     [selectedFiles, selectionKey]
@@ -986,25 +998,12 @@ export default function App() {
     }
   }, [mobileSelectionMode, viewingCommit, fileViewMode]);
 
-  const handleStageFile = useCallback(
-    (path: string) => {
-      const selectedUnstaged = selectedFiles.filter((entry) => !entry.staged).map((entry) => entry.path);
-      const shouldStageSelection =
-        selectedUnstaged.length > 1 &&
-        selectedUnstaged.some((selectedPath) => selectedPath === path);
-      const pathsToStage = shouldStageSelection ? selectedUnstaged : [path];
-
-      requestStage(pathsToStage, (data) => {
-        // If we were viewing this file's unstaged diff, switch to staged
-        if (selectedFile === path && !selectedIsStaged) {
-          setSelectedIsStaged(true);
-          setSelectedIsUntracked(false);
-        }
-        // Keep the selected diff visible after staging. The updated staged state
-        // switches its action to Unstage without interrupting review.
-        invalidateFileDiffVariants(queryClient, repoId, pathsToStage);
-        // Show warning notice if there were warnings (e.g., ignored files)
-        if (data.warnings && data.warnings.length > 0) {
+  const handleStagePaths = useCallback(
+    (paths: string[]) => {
+      if (!paths.length) return;
+      requestStage(paths, (data) => {
+        invalidateFileDiffVariants(queryClient, repoId, paths);
+        if (data.warnings?.length) {
           notify({
             tone: "warning",
             title: "Some files were skipped",
@@ -1014,52 +1013,17 @@ export default function App() {
         }
       });
     },
-    [notify, queryClient, selectedFile, selectedIsStaged, selectedFiles, repoId, requestStage]
-  );
-
-  const handleUnstageFile = useCallback(
-    (path: string) => {
-      const selectedStaged = selectedFiles.filter((entry) => entry.staged).map((entry) => entry.path);
-      const shouldUnstageSelection =
-        selectedStaged.length > 1 &&
-        selectedStaged.some((selectedPath) => selectedPath === path);
-      const pathsToUnstage = shouldUnstageSelection ? selectedStaged : [path];
-
-      unstageMutate(
-        { paths: pathsToUnstage },
-        {
-          onSuccess: () => {
-            // If we were viewing this file's staged diff, switch to unstaged
-            if (selectedFile === path && selectedIsStaged) {
-              setSelectedIsStaged(false);
-              setSelectedIsUntracked(false);
-            }
-            // Keep the selected diff visible after unstaging so review can continue.
-            invalidateFileDiffVariants(queryClient, repoId, pathsToUnstage);
-          }
-        }
-      );
-    },
-    [unstageMutate, queryClient, selectedFile, selectedIsStaged, selectedFiles, repoId]
+    [notify, queryClient, repoId, requestStage]
   );
 
   const handleUnstagePaths = useCallback(
     (paths: string[]) => {
       if (paths.length === 0) return;
-      unstageMutate(
-        { paths },
-        {
-          onSuccess: () => {
-            if (selectedFile && paths.includes(selectedFile) && selectedIsStaged) {
-              setSelectedIsStaged(false);
-              setSelectedIsUntracked(false);
-            }
-            invalidateFileDiffVariants(queryClient, repoId, paths);
-          },
-        },
-      );
+      void unstagePaths(paths).then(() => {
+        invalidateFileDiffVariants(queryClient, repoId, paths);
+      }).catch(() => undefined);
     },
-    [unstageMutate, queryClient, selectedFile, selectedIsStaged, repoId],
+    [unstagePaths, queryClient, repoId],
   );
 
   const handleClearFileSelection = useCallback(() => {
@@ -1068,45 +1032,14 @@ export default function App() {
     applySelection([primary], selectionKey(primary));
   }, [applySelection, selectedFiles, selectionKey]);
 
+  // Explicit per-file controls must never stage the rest of a selection.
+  const handleStageFile = useCallback((path: string) => handleStagePaths([path]), [handleStagePaths]);
+  const handleUnstageFile = useCallback((path: string) => handleUnstagePaths([path]), [handleUnstagePaths]);
+
   const handleStageAll = useCallback(() => {
     const files = statusQuery.data?.files;
-    if (!files) return;
-
-    const allUnstaged = [
-      ...(files.unstaged ?? []),
-      ...(files.untracked ?? []),
-      ...(files.conflicts ?? [])
-    ];
-    if (allUnstaged.length === 0) return;
-
-    requestStage(allUnstaged, (data) => {
-      if (data.warnings && data.warnings.length > 0) {
-        notify({
-          tone: "warning",
-          title: "Some files were skipped",
-          message: data.warnings.join("\n"),
-          dedupeKey: "gct.stage.warnings"
-        });
-      }
-    });
-  }, [notify, requestStage, statusQuery.data?.files]);
-
-  const handleStagePaths = useCallback(
-    (paths: string[]) => {
-      if (paths.length === 0) return;
-      requestStage(paths, (data) => {
-        if (data.warnings && data.warnings.length > 0) {
-          notify({
-            tone: "warning",
-            title: "Some files were skipped",
-            message: data.warnings.join("\n"),
-            dedupeKey: "gct.stage.warnings"
-          });
-        }
-      });
-    },
-    [notify, requestStage]
-  );
+    if (files) handleStagePaths([...files.unstaged, ...files.untracked, ...files.conflicts]);
+  }, [handleStagePaths, statusQuery.data?.files]);
 
   const handleRequestStageFilesWithSameName = useCallback((path: string) => {
     const files = statusQuery.data?.files;
@@ -1127,18 +1060,20 @@ export default function App() {
     setPendingStageSameNameFiles(null);
   }, [handleStagePaths, pendingStageSameNameFiles]);
 
-  const unstageMutateAsync = unstageMutation.mutateAsync;
   const handleUnstagePathsAsync = useCallback(
     async (paths: string[]) => {
       if (paths.length === 0) return;
-      await unstageMutateAsync({ paths });
+      await unstagePaths(paths);
     },
-    [unstageMutateAsync]
+    [unstagePaths]
   );
 
-  const handleQueueStagedExtras = useCallback(async (paths: string[]): Promise<boolean> => {
+  const handleQueueStagedExtras = useCallback(async (paths: string[], activeCommitHeadPaths: string[] = []): Promise<boolean> => {
     const targetRepo = repoId ?? "";
     let savedSelection: Awaited<ReturnType<typeof queueSelection>> | undefined;
+    const activeCommitHead = activeCommitHeadPaths.length > 0
+      ? { selectionId: `active-head:${crypto.randomUUID()}`, paths: [...new Set(activeCommitHeadPaths)] }
+      : undefined;
     try {
       if (stageQueueRepo !== targetRepo) {
         notify({ tone: "warning", title: "Repository changed", message: "Review the staged files in the current repository before queueing them." });
@@ -1148,7 +1083,7 @@ export default function App() {
         notify({ tone: "warning", title: "Repository changed", message: "The staged selection belongs to a different repository now. Review it before queueing." });
         return false;
       }
-      const saved = await queueSelection(paths, WorktreeSelectionSource.HEAD_TO_INDEX);
+      const saved = await queueSelection(paths, WorktreeSelectionSource.HEAD_TO_INDEX, activeCommitHead);
       if (!saved || typeof saved === "string") return false;
       savedSelection = saved;
       if ((repoId ?? "") !== targetRepo || stageQueueRepo !== targetRepo) {
@@ -1162,12 +1097,13 @@ export default function App() {
       }
       const finalized = await finalizeQueuedSelection(saved.selectionId, saved.snapshotDigest, targetRepo);
       if (!finalized) notify({ tone: "warning", title: "Selection saved; finish queueing", message: "The files are saved in the queue, but their staged state changed before handoff completed. Use Finish queueing on that selection to recover." });
+      else if (activeCommitHead) stageNextQueuedSelection();
       return finalized;
     } catch (error) {
       notify({ tone: savedSelection ? "warning" : "error", title: savedSelection ? "Selection saved; finish queueing" : "Could not queue staged files", message: savedSelection ? `The files are saved in the queue, but unstage did not finish. Use Finish queueing on that selection. ${error instanceof Error ? error.message : ""}` : error instanceof Error ? error.message : "The files could not be saved for a follow-up selection." });
       return false;
     }
-  }, [finalizeQueuedSelection, handleUnstagePathsAsync, notify, queueSelection, repoId, stageQueueRepo]);
+  }, [finalizeQueuedSelection, handleUnstagePathsAsync, notify, queueSelection, repoId, stageNextQueuedSelection, stageQueueRepo]);
 
   const handleFinishQueuedUnstage = useCallback(async (selection: QueuedStageSelection) => {
     const targetRepo = repoId ?? "";
@@ -1199,13 +1135,16 @@ export default function App() {
   const handleStartQueuedSuggestion = useCallback((selection: QueuedStageSelection, mode: StagedMessageMode) => {
     void startQueuedSuggestion(selection, mode);
   }, [startQueuedSuggestion]);
+  const handleStartAllQueuedSuggestions = useCallback((mode: StagedMessageMode) => {
+    startAllQueuedSuggestions(mode);
+  }, [startAllQueuedSuggestions]);
 
   const handleUnstageAll = useCallback(() => {
     const files = statusQuery.data?.files;
     if (!files || (files.staged?.length ?? 0) === 0) return;
 
-    unstageMutate({ paths: files.staged ?? [] });
-  }, [unstageMutate, statusQuery.data?.files]);
+    void unstagePaths(files.staged ?? []).catch(() => undefined);
+  }, [unstagePaths, statusQuery.data?.files]);
 
   const handleDiscardPaths = useCallback(
     (paths: string[], untracked: boolean) => {
@@ -1504,13 +1443,14 @@ export default function App() {
 
   const handleConfirmCommit = useCallback(async () => {
     const pending = pendingCommitAuthorization;
-    if (!pending) return;
+    if (!pending || commitPreviewPending.current) return;
     const activeRepositoryId = repoId ?? "";
     if (pending.preview.repositoryId !== activeRepositoryId) {
       setPendingCommitAuthorization(null);
       setCommitError("The selected repository changed after this preview. Review the commit again before authorizing it.");
       return;
     }
+    commitPreviewPending.current = true;
     setIsAuthorizingCommit(true);
     try {
       const latestQueue = await listWorktreeSuggestionQueue(activeRepositoryId);
@@ -1542,6 +1482,7 @@ export default function App() {
     } catch (error) {
       setCommitError(error instanceof Error ? error.message : String(error));
     } finally {
+      commitPreviewPending.current = false;
       setIsAuthorizingCommit(false);
     }
   }, [dontAskAgain, executeCommit, pendingCommitAuthorization, repoId, skipPrecommitInDialog]);
@@ -2135,13 +2076,13 @@ export default function App() {
     let storedPrimary: string | null = null;
     let storedStackHeight = 0;
     let storedGeometry: Partial<{ sidebarWidth: number; stackHeight: number; changesHeight: number; historyHeight: number; order: unknown; collapsed: unknown; preset: unknown; primary: unknown }> = {};
-    let legacySizes = { sidebarWidth: 320, changesHeight: 420, historyHeight: 200 };
+    let legacySizes = { sidebarWidth: initialSidebarWidth, changesHeight: 420, historyHeight: 200 };
     try {
       storedPreset = localStorage.getItem(presetKey);
       storedPrimary = localStorage.getItem(primaryKey);
       storedStackHeight = Number(localStorage.getItem(stackKey));
       legacySizes = {
-        sidebarWidth: Number(localStorage.getItem("gct.sidebarWidth")) || 320,
+        sidebarWidth: Number(localStorage.getItem("gct.sidebarWidth")) || initialSidebarWidth,
         changesHeight: Number(localStorage.getItem("gct.changesHeight")) || 420,
         historyHeight: Number(localStorage.getItem("gct.historyHeight")) || 200,
       };
@@ -2174,8 +2115,8 @@ export default function App() {
       setCommitCollapsed(collapsed.commit === true);
     } else {
       setChangesCollapsed(false);
-      setHistoryCollapsed(false);
-      setCommitCollapsed(false);
+      setHistoryCollapsed(true);
+      setCommitCollapsed(true);
     }
     setLayoutPreset(
       storedPreset && isLayoutPreset(storedPreset)
@@ -2297,61 +2238,22 @@ export default function App() {
     }
   }, [fileViewMode, groupingAvailable, groupingLoadedKey, repoKey, groupingRulesQuery.isLoading, repoGroupsQuery.isLoading]);
 
+  // Follow the open diff through optimistic stage, unstage and rollback.
+  // Reconcile against current status so a late response cannot move a new selection.
   useEffect(() => {
-    // Skip until URL initialization is complete (state batched together)
-    if (!urlInitComplete) return;
-    // Skip working directory cleanup when in history mode or viewing any file
-    if (viewingCommit || isViewingAnyFile) return;
-
-    if (!orderedKeySet.size) {
-      setSelectedFiles([]);
-      setSelectedFile(undefined);
-      setSelectedIsStaged(false);
-      setSelectedIsUntracked(false);
-      lastSelectedKeyRef.current = null;
-      return;
+    if (!urlInitComplete || !statusQuery.data || viewingCommit || isViewingAnyFile) return;
+    const retained = selectedFiles.filter(entry => orderedKeyToEntry.has(selectionKey(entry)));
+    if (selectedFile && !orderedKeyToEntry.has(selectionKey({ path: selectedFile, staged: selectedIsStaged }))) {
+      const oppositeKey = selectionKey({ path: selectedFile, staged: !selectedIsStaged });
+      const moved = orderedKeyToEntry.get(oppositeKey);
+      if (moved && !retained.some(entry => selectionKey(entry) === oppositeKey)) retained.push(moved);
+      const primary = moved ?? retained.at(-1);
+      applySelection(retained, primary ? selectionKey(primary) : "");
+    } else if (retained.length !== selectedFiles.length) {
+      setSelectedFiles(retained);
     }
-
-    setSelectedFiles((prev) => prev.filter((entry) => orderedKeySet.has(selectionKey(entry))));
-  }, [urlInitComplete, orderedKeySet, selectionKey, viewingCommit, isViewingAnyFile]);
-
-  useEffect(() => {
-    // Skip until URL initialization is complete (state batched together)
-    if (!urlInitComplete) return;
-    // Skip working directory cleanup when in history mode or viewing any file
-    if (viewingCommit || isViewingAnyFile) return;
-
-    if (!selectedFile) return;
-    const activeKey = selectionKey({ path: selectedFile, staged: selectedIsStaged });
-    if (orderedKeySet.has(activeKey)) return;
-
-    if (selectedFiles.length > 0) {
-      const fallback = selectedFiles[selectedFiles.length - 1];
-      if (!fallback) {
-        setSelectedFile(undefined);
-        setSelectedIsStaged(false);
-        setSelectedIsUntracked(false);
-        return;
-      }
-      setSelectedFile(fallback.path);
-      setSelectedIsStaged(fallback.staged);
-      setSelectedIsUntracked(!fallback.staged && untrackedSet.has(fallback.path));
-    } else {
-      setSelectedFile(undefined);
-      setSelectedIsStaged(false);
-      setSelectedIsUntracked(false);
-    }
-  }, [
-    urlInitComplete,
-    orderedKeySet,
-    selectedFile,
-    selectedFiles,
-    selectedIsStaged,
-    selectionKey,
-    untrackedSet,
-    viewingCommit,
-    isViewingAnyFile
-  ]);
+  }, [urlInitComplete, statusQuery.data, viewingCommit, isViewingAnyFile, selectedFiles,
+    selectedFile, selectedIsStaged, orderedKeyToEntry, selectionKey, applySelection]);
 
   useEffect(() => {
     if (!stackRef.current || typeof ResizeObserver === "undefined") return;
@@ -2630,14 +2532,14 @@ export default function App() {
   const handleResetLayout = () => {
     const width = Math.max(1, mainRef.current?.clientWidth || window.innerWidth);
     const height = Math.max(1, mainRef.current?.clientHeight || window.innerHeight);
-    layoutRatiosRef.current = { sidebarWidth: 320 / width, stackHeight: 320 / height, changesHeight: 420 / height, historyHeight: 200 / height };
+    layoutRatiosRef.current = { sidebarWidth: initialSidebarWidth / width, stackHeight: 320 / height, changesHeight: 420 / height, historyHeight: 200 / height };
     setLayoutPreset("classic");
     setPrimaryPanel("diff");
     setDesktopPaneOrder(["diff", "changes", "history", "commit"]);
     setChangesCollapsed(false);
-    setHistoryCollapsed(false);
-    setCommitCollapsed(false);
-    setSidebarWidth(320);
+    setHistoryCollapsed(true);
+    setCommitCollapsed(true);
+    setSidebarWidth(Math.min(initialSidebarWidth, Math.max(sidebarMinWidth, width - diffMinWidth)));
     setChangesHeight(420);
     setHistoryHeight(200);
     setStackHeight(320);
@@ -2665,6 +2567,34 @@ export default function App() {
     }
   }, [isMobile, reviewScenarioSlug, switchReviewScenario]);
 
+  // A compact desktop rail and any other active pane keep the dialog fallback.
+  const inlineCommitReview = !isWorkspaceLayoutRestoring && !viewingCommit &&
+    (isMobile ? mobileActivePanel === "commit" : primaryPanel === "commit" && !commitCollapsed);
+  const renderCommitAuthorization = (inline: boolean) => {
+    if (!pendingCommitAuthorization) return null;
+    const Review = inline ? InlineCommitReview : CommitAuthorizationDialog;
+    return (
+      <Suspense fallback={inline ? panelLoading : commitAuthorizationLoading}>
+        <Review
+          pending={pendingCommitAuthorization}
+          activeRepositoryId={repoId ?? ""}
+          isAuthorizing={isAuthorizingCommit}
+          error={inline ? commitError : undefined}
+          skipPrecommit={skipPrecommitInDialog}
+          dontAskAgain={dontAskAgain}
+          showPrecommitOption={Boolean(precommitConfigQuery.data?.enabled && precommitConfigQuery.data.run_before_commit)}
+          onSkipPrecommitChange={setSkipPrecommitInDialog}
+          onDontAskAgainChange={setDontAskAgain}
+          onConfirm={() => void handleConfirmCommit()}
+          onClose={() => {
+            if (commitPreviewPending.current) return;
+            setPendingCommitAuthorization(null);
+            if (inline) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[data-testid="commit-button"]')?.focus());
+          }}
+        />
+      </Suspense>
+    );
+  };
   const renderPanel = (panel: LayoutSection, slot: "top" | "middle" | "bottom" | "main") => {
     const isMain = slot === "main";
     const isHistoryMode = Boolean(viewingCommit);
@@ -2689,8 +2619,8 @@ export default function App() {
               viewingCommit={viewingCommit}
               selectedFile={selectedFile}
               onSelectFile={handleSelectHistoryFile}
-              collapsed={changesCollapsed}
-              onToggleCollapse={toggleChangesCollapsed}
+              collapsed={!isMain && changesCollapsed}
+              onToggleCollapse={isMain ? undefined : toggleChangesCollapsed}
               fillHeight={isMain || !changesCollapsed}
               onDeletePath={handleRequestDeletePath}
             />
@@ -2725,8 +2655,8 @@ export default function App() {
             onConfirmDiscard={handleConfirmDiscard}
             confirmingIgnore={confirmingIgnore}
             onConfirmIgnore={handleConfirmIgnore}
-            collapsed={changesCollapsed}
-            onToggleCollapse={toggleChangesCollapsed}
+            collapsed={!isMain && changesCollapsed}
+            onToggleCollapse={isMain ? undefined : toggleChangesCollapsed}
             fillHeight={isMain || !changesCollapsed}
             fileViewMode={fileViewMode}
             groupingRules={groupingRules}
@@ -2735,6 +2665,7 @@ export default function App() {
             onCycleViewMode={handleCycleViewMode}
 
             onStagePaths={handleStagePaths}
+            onQueueWorkAhead={queueWorkAheadAndStartQuick}
             onUnstagePaths={handleUnstagePaths}
             onDiscardPaths={handleDiscardPaths}
             onClearSelection={handleClearFileSelection}
@@ -2760,8 +2691,8 @@ export default function App() {
             entries={historyQuery.data?.entries}
             isLoading={historyQuery.isLoading}
             error={historyQuery.error}
-            collapsed={historyCollapsed}
-            onToggleCollapse={() => setHistoryCollapsed((prev) => !prev)}
+            collapsed={!isMain && historyCollapsed}
+            onToggleCollapse={isMain ? undefined : () => setHistoryCollapsed((prev) => !prev)}
             height={slot === "middle" ? historyHeight : undefined}
             fillHeight={isMain}
             onLoadMore={handleLoadMoreHistory}
@@ -2801,11 +2732,6 @@ export default function App() {
         );
       case "commit":
         return (
-          <ProposalsSection
-            repoId={repoId}
-            hidden={isHistoryMode}
-            onOpen={handleOpenProposal}
-          >
             <CommitPanel
               repoId={repoId}
               statusVersion={statusQuery.dataUpdatedAt}
@@ -2813,7 +2739,8 @@ export default function App() {
               commitMessage={commitMessage}
               onCommitMessageChange={setCommitMessage}
               onCommit={handleCommit}
-              isCommitting={isAuthorizingCommit || commitMutation.isPending}
+              commitReviewFooter={inlineCommitReview && slot === "main" ? renderCommitAuthorization(true) : undefined}
+              isCommitting={isAuthorizingCommit || commitMutation.isPending || Boolean(pendingCommitAuthorization)}
               isUpdatingIndex={isStaging}
               skipPrecommit={skipPrecommitInDialog}
               onSkipPrecommitChange={setSkipPrecommitInDialog}
@@ -2827,15 +2754,15 @@ export default function App() {
               queueCommitBlocker={queueCommitReadiness.ready ? undefined : queueCommitReadiness}
               queueRecoveryPendingId={queueRecoveryPendingId}
               precommitNotice={precommitNoticeProps}
-              commitError={commitError}
+              commitError={inlineCommitReview && pendingCommitAuthorization ? undefined : commitError}
               onRetryWithoutPrecommit={handleCommitSkipPrecommit}
               canRetryWithoutPrecommit={Boolean(commitError && pendingPrecommitCommit)}
               defaultAuthorName={statusQuery.data?.author?.name}
               defaultAuthorEmail={statusQuery.data?.author?.email}
               canAmend={canAmend}
               amendDisabledReason={amendDisabledReason}
-              collapsed={commitCollapsed}
-              onToggleCollapse={() => setCommitCollapsed((prev) => !prev)}
+              collapsed={!isMain && commitCollapsed}
+              onToggleCollapse={isMain ? undefined : () => setCommitCollapsed((prev) => !prev)}
               fillHeight={isMain || !commitCollapsed}
               onPush={handlePush}
               isPushing={isPushing}
@@ -2856,10 +2783,10 @@ export default function App() {
               onRetryQueuedSuggestion={retryQueuedSuggestion}
               onRefreshQueuedSuggestion={refreshQueuedSuggestion}
               onStartQueuedSuggestion={handleStartQueuedSuggestion}
+              onStartAllQueuedSuggestions={handleStartAllQueuedSuggestions}
               onStageQueuedSelectionNow={stageQueuedSelectionNow}
               onFinishQueuedUnstage={selection => void handleFinishQueuedUnstage(selection)}
             />
-          </ProposalsSection>
         );
       case "review":
         return (
@@ -2890,6 +2817,9 @@ export default function App() {
               repoDir={statusQuery.data?.repo_dir}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
+              onStage={handleStageFile}
+              onUnstage={handleUnstageFile}
+              isStaging={isStaging}
               isHistoryMode={isHistoryMode}
               commitHash={viewingCommit?.hash}
               onShowRelatedFiles={handleShowRelatedFiles}
@@ -2911,7 +2841,7 @@ export default function App() {
     const canReorder = corePanel !== null;
     return (
       <div
-        className={`group/pane relative h-full min-h-0 min-w-0 overflow-hidden ${dropTargetPane === corePanel && draggingPane !== corePanel ? "ring-2 ring-inset ring-sky-400/80" : ""}`}
+        className={`group/pane relative h-full min-h-0 min-w-0 overflow-hidden ${dropTargetPane === corePanel && draggingPane !== corePanel ? "ring-2 ring-inset ring-app-info/80" : ""}`}
         data-layout-pane={panel}
         data-layout-slot={slot}
         onDragOver={canReorder && draggingPane && draggingPane !== corePanel ? (event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDropTargetPane(corePanel); } : undefined}
@@ -2936,7 +2866,7 @@ export default function App() {
               setDraggingPane(corePanel);
             }}
             onDragEnd={() => { setDraggingPane(null); setDropTargetPane(null); }}
-            className={`absolute right-2 top-2 z-40 flex h-8 w-8 items-center justify-center rounded-md border border-slate-700/80 bg-slate-950/90 text-slate-400 shadow-sm transition-colors hover:border-sky-500 hover:text-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-500 ${draggingPane === corePanel ? "cursor-grabbing" : "cursor-grab"}`}
+            className={`absolute right-2 top-2 z-40 flex h-8 w-8 items-center justify-center rounded-md border border-app-border/80 bg-app-background/90 text-app-muted-foreground shadow-sm transition-colors hover:border-sky-500 hover:text-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-500 ${draggingPane === corePanel ? "cursor-grabbing" : "cursor-grab"}`}
           >
             <GripVertical size={16} aria-hidden="true" />
           </button>
@@ -2955,7 +2885,7 @@ export default function App() {
   const topStackRows =
     !topCollapsed && !middleCollapsed
       ? `minmax(0, 1fr) 6px minmax(0, ${historyHeight}px)`
-      : "minmax(0, 1fr)";
+      : `${topCollapsed ? "auto" : "minmax(0, 1fr)"} 0px ${middleCollapsed ? "auto" : "minmax(0, 1fr)"}`;
   const isBottomLayout = stackPosition === "bottom";
   const stackBorderClass =
     stackPosition === "bottom"
@@ -2965,7 +2895,7 @@ export default function App() {
         : "border-l";
   const stackPanel = (
     <div
-      className={`flex-shrink-0 overflow-hidden min-w-0 ${stackBorderClass} border-slate-800`}
+      className={`flex flex-shrink-0 flex-col overflow-hidden min-w-0 ${stackBorderClass} border-slate-800`}
       style={
         isBottomLayout
           ? { height: stackHeight }
@@ -2973,14 +2903,15 @@ export default function App() {
       }
       ref={stackRef}
     >
-      <div ref={sidebarGridRef} className="h-full min-h-0 min-w-0 grid overflow-hidden" style={{ gridTemplateRows: sidebarRows }}>
+      <ProposalInboxShortcut repoId={repoId} hidden={Boolean(viewingCommit)} onOpen={handleOpenProposal} />
+      <div ref={sidebarGridRef} className="min-h-0 min-w-0 flex-1 grid overflow-hidden" style={{ gridTemplateRows: sidebarRows }}>
         <div className="min-h-0 min-w-0 overflow-hidden">
           <div ref={topStackGridRef} className="h-full min-h-0 min-w-0 grid" style={{ gridTemplateRows: topStackRows }}>
             <div className="min-h-0 min-w-0">{renderDesktopPane(topPanel, "top")}</div>
             <div
               className={`${
                 !topCollapsed && !middleCollapsed
-                  ? "cursor-row-resize bg-slate-900 hover:bg-slate-800"
+                  ? "cursor-row-resize bg-app-surface hover:bg-app-surface-muted"
                   : "bg-transparent"
               }`}
               onMouseDown={!topCollapsed && !middleCollapsed ? handleHistoryResizeStart : undefined}
@@ -2991,7 +2922,7 @@ export default function App() {
         </div>
         <div
           className={`${
-            showSplitHandle ? "cursor-row-resize bg-slate-900 hover:bg-slate-800" : "bg-transparent"
+            showSplitHandle ? "cursor-row-resize bg-app-surface hover:bg-app-surface-muted" : "bg-transparent"
           }`}
           onMouseDown={showSplitHandle ? handleSplitResizeStart : undefined}
           aria-hidden="true"
@@ -3079,6 +3010,7 @@ export default function App() {
             onCycleViewMode={handleCycleViewMode}
 
             onStagePaths={handleStagePaths}
+            onQueueWorkAhead={queueWorkAheadAndStartQuick}
             onUnstagePaths={handleUnstagePaths}
             onDiscardPaths={handleDiscardPaths}
             onClearSelection={handleClearFileSelection}
@@ -3144,7 +3076,8 @@ export default function App() {
               commitMessage={commitMessage}
               onCommitMessageChange={setCommitMessage}
               onCommit={handleCommit}
-              isCommitting={isAuthorizingCommit || commitMutation.isPending}
+              commitReviewFooter={inlineCommitReview ? renderCommitAuthorization(true) : undefined}
+              isCommitting={isAuthorizingCommit || commitMutation.isPending || Boolean(pendingCommitAuthorization)}
               isUpdatingIndex={isStaging}
               skipPrecommit={skipPrecommitInDialog}
               onSkipPrecommitChange={setSkipPrecommitInDialog}
@@ -3158,7 +3091,7 @@ export default function App() {
               queueCommitBlocker={queueCommitReadiness.ready ? undefined : queueCommitReadiness}
               queueRecoveryPendingId={queueRecoveryPendingId}
               precommitNotice={precommitNoticeProps}
-              commitError={commitError}
+              commitError={inlineCommitReview && pendingCommitAuthorization ? undefined : commitError}
               onRetryWithoutPrecommit={handleCommitSkipPrecommit}
               canRetryWithoutPrecommit={Boolean(commitError && pendingPrecommitCommit)}
               defaultAuthorName={statusQuery.data?.author?.name}
@@ -3169,7 +3102,7 @@ export default function App() {
               /* Size to content on mobile: the commit form is short, so h-full
                  stretched the bordered card into a large empty void above the nav
                  (the "extra padding at the bottom" seen on every device). */
-              fillHeight={false}
+              fillHeight={inlineCommitReview && Boolean(pendingCommitAuthorization)}
               onPush={handlePush}
               isPushing={isPushing}
               pushProgressLabel={syncProgressLabel}
@@ -3189,6 +3122,7 @@ export default function App() {
               onRetryQueuedSuggestion={retryQueuedSuggestion}
               onRefreshQueuedSuggestion={refreshQueuedSuggestion}
               onStartQueuedSuggestion={handleStartQueuedSuggestion}
+              onStartAllQueuedSuggestions={handleStartAllQueuedSuggestions}
               onStageQueuedSelectionNow={stageQueuedSelectionNow}
               onFinishQueuedUnstage={selection => void handleFinishQueuedUnstage(selection)}
             />
@@ -3290,7 +3224,7 @@ export default function App() {
     return (
       <PushSafetyProvider repoId={repoId ?? undefined} revision={pushSafetyRevision} paused={isStaging || isAuthorizingCommit || commitMutation.isPending || isPushing || isPulling} review={handlePush}>
       <div
-        className="gct-mobile-shell text-slate-50"
+        className="gct-mobile-shell text-app-foreground"
         data-testid="git-control-tower"
         data-mobile-shell="true"
         role="application"
@@ -3337,22 +3271,7 @@ export default function App() {
         />
 
         {/* Modals */}
-        {pendingCommitAuthorization && (
-          <Suspense fallback={commitAuthorizationLoading}><CommitAuthorizationDialog
-            pending={pendingCommitAuthorization}
-            activeRepositoryId={repoId ?? ""}
-            isAuthorizing={isAuthorizingCommit}
-            skipPrecommit={skipPrecommitInDialog}
-            dontAskAgain={dontAskAgain}
-            showPrecommitOption={Boolean(precommitConfigQuery.data?.enabled && precommitConfigQuery.data.run_before_commit)}
-            onSkipPrecommitChange={setSkipPrecommitInDialog}
-            onDontAskAgainChange={setDontAskAgain}
-            onConfirm={() => void handleConfirmCommit()}
-            onClose={() => {
-              if (!isAuthorizingCommit) setPendingCommitAuthorization(null);
-            }}
-          /></Suspense>
-        )}
+        {!inlineCommitReview && renderCommitAuthorization(false)}
         <SettingsModal
           isOpen={isSettingsOpen}
           repoDir={repoDir}
@@ -3413,6 +3332,7 @@ export default function App() {
           onConfirm={handleConfirmSuggestionStage}
           isQueueRecovery={Boolean(pendingSuggestionStage?.retireSelection)}
           onQueue={pendingSuggestionStage?.hold && pendingSuggestionStage.allowQueueInstead !== false ? handleQueueSuggestionStage : undefined}
+          onQueueAndStartQuick={pendingSuggestionStage?.hold && pendingSuggestionStage.allowQueueInstead !== false ? handleQueueSuggestionStageAndStartQuick : undefined}
           queuedSelections={suggestionStageQueue.length}
           onCancel={() => setPendingSuggestionStage(null)}
         />
@@ -3432,7 +3352,7 @@ export default function App() {
   return (
     <PushSafetyProvider repoId={repoId ?? undefined} revision={pushSafetyRevision} paused={isStaging || isAuthorizingCommit || commitMutation.isPending || isPushing || isPulling} review={handlePush}>
     <div
-      className="h-full flex flex-col bg-slate-950 text-slate-50"
+      className="h-full flex flex-col bg-app-background text-app-foreground"
       data-testid="git-control-tower"
       role="application"
     >
@@ -3465,7 +3385,7 @@ export default function App() {
         syncProgressLabel={syncProgressLabel}
       />
       {paneDragEnabled && (
-        <div className="pointer-events-none fixed left-1/2 top-16 z-50 -translate-x-1/2 rounded-md border border-cyan-700/70 bg-slate-900/95 px-3 py-1.5 text-xs text-cyan-100 shadow-lg" role="status">
+        <div className="pointer-events-none fixed left-1/2 top-16 z-50 -translate-x-1/2 rounded-md border border-cyan-700/70 bg-app-surface/95 px-3 py-1.5 text-xs text-cyan-100 shadow-lg" role="status">
           Drag a pane grip to move it · Esc to finish
         </div>
       )}
@@ -3483,22 +3403,7 @@ export default function App() {
         />}
       </div>
 
-      {pendingCommitAuthorization && (
-        <Suspense fallback={commitAuthorizationLoading}><CommitAuthorizationDialog
-          pending={pendingCommitAuthorization}
-          activeRepositoryId={repoId ?? ""}
-          isAuthorizing={isAuthorizingCommit}
-          skipPrecommit={skipPrecommitInDialog}
-          dontAskAgain={dontAskAgain}
-          showPrecommitOption={Boolean(precommitConfigQuery.data?.enabled && precommitConfigQuery.data.run_before_commit)}
-          onSkipPrecommitChange={setSkipPrecommitInDialog}
-          onDontAskAgainChange={setDontAskAgain}
-          onConfirm={() => void handleConfirmCommit()}
-          onClose={() => {
-            if (!isAuthorizingCommit) setPendingCommitAuthorization(null);
-          }}
-        /></Suspense>
-      )}
+      {!inlineCommitReview && renderCommitAuthorization(false)}
       <SettingsModal
         isOpen={isSettingsOpen}
         repoDir={repoDir}
@@ -3560,6 +3465,7 @@ export default function App() {
         onConfirm={handleConfirmSuggestionStage}
         isQueueRecovery={Boolean(pendingSuggestionStage?.retireSelection)}
         onQueue={pendingSuggestionStage?.hold && pendingSuggestionStage.allowQueueInstead !== false ? handleQueueSuggestionStage : undefined}
+        onQueueAndStartQuick={pendingSuggestionStage?.hold && pendingSuggestionStage.allowQueueInstead !== false ? handleQueueSuggestionStageAndStartQuick : undefined}
         queuedSelections={suggestionStageQueue.length}
         onCancel={() => setPendingSuggestionStage(null)}
       />

@@ -44,7 +44,7 @@ func ApplicationReportsModule(repository appreports.Repository, catalog *surface
 		Repository:    repository,
 		Notifications: notificationHubSender{resolve: discovery.ResolveScenarioURLDefault},
 		ResolveOwnerURL: func(ctx context.Context, scenario, variant string) (string, error) {
-			_, address, _, err := catalog.ResolveInstance(ctx, scenario, discovery.ExternalHostFromContext(ctx), variant)
+			_, address, err := catalog.Resolve(ctx, scenario, discovery.ExternalHostFromContext(ctx))
 			return address, err
 		},
 		BuildScreenshotURL: func(ctx context.Context, id, capability string) (string, error) {
@@ -60,7 +60,7 @@ func ApplicationReportsModule(repository appreports.Repository, catalog *surface
 			return discovery.ResolveScenarioURLDefault(ctx, "swarm-manager")
 		},
 		ResolveOwnerURL: func(ctx context.Context, scenario, variant string) (string, error) {
-			_, address, _, err := catalog.ResolveInstance(ctx, scenario, discovery.ExternalHostFromContext(ctx), variant)
+			_, address, err := catalog.Resolve(ctx, scenario, discovery.ExternalHostFromContext(ctx))
 			return address, err
 		},
 	}

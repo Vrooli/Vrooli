@@ -129,6 +129,7 @@ var claimEvaluators = map[string]claimEvaluatorFunc{
 	"token-resolution":             evaluateTokenResolutionClaim,
 	"portal-boundary":              evaluatePortalBoundaryClaim,
 	"chrome-color-agreement":       evaluateChromeColorAgreementClaim,
+	"inline-control-alignment":     evaluateInlineControlAlignmentClaim,
 }
 
 func claimEvaluator(claimType string) claimEvaluatorFunc {
@@ -305,6 +306,90 @@ func evaluateSizeParityClaim(page spec.PageDocument, claim spec.Claim, _ Capture
 	}
 	m := measurement("size-parity", "px", "lte", &delta, &tolerance, measuredSubjects(page, claim.Elements, nodes))
 	return claimEvaluation{Pass: true, AXNodeJSON: encodeAXNode(second), Measurement: m}
+}
+
+// evaluateInlineControlAlignmentClaim checks only explicitly marked RCL
+// single-row content: a root carrying the generic
+// [data-rcl-inline-alignment] opt-in (or Button's existing
+// [data-rcl-button-layout] marker) with visible [data-control-slot=icon] and
+// [data-control-slot=label] descendants.
+// Both slots and their control must have layout-box evidence. Comparing their
+// vertical centers catches visibly off-center icon/text pairs without
+// inferring intent from names, classes, or arbitrary page controls.
+func evaluateInlineControlAlignmentClaim(_ spec.PageDocument, claim spec.Claim, target CaptureTarget, nodes []*AXNode) claimEvaluation {
+	checked := 0
+	var firstMeasurement *ClaimMeasurement
+	var firstControl *AXNode
+	for _, control := range nodes {
+		if control == nil {
+			continue
+		}
+		_, genericMarker := control.DOM.Attributes["data-rcl-inline-alignment"]
+		_, buttonMarker := control.DOM.Attributes["data-rcl-button-layout"]
+		if !genericMarker && !buttonMarker {
+			continue
+		}
+		var icon, label *AXNode
+		var walk func(*AXNode)
+		walk = func(parent *AXNode) {
+			for i := range parent.Children {
+				child := &parent.Children[i]
+				switch child.DOM.Attributes["data-control-slot"] {
+				case "icon":
+					if icon == nil {
+						icon = child
+					}
+				case "label":
+					if label == nil {
+						label = child
+					}
+				}
+				walk(child)
+			}
+		}
+		walk(control)
+		// Icon-only buttons and controls whose label slot is empty are outside
+		// this paired-content rule.
+		if icon == nil || label == nil {
+			continue
+		}
+		if control.Bounds == nil || icon.Bounds == nil || label.Bounds == nil {
+			return claimEvaluation{Unverifiable: "inline-control-alignment requires layout-box bounds for the control, icon slot, and visible label slot"}
+		}
+		if icon.Bounds.Width <= 0 || icon.Bounds.Height <= 0 || label.Bounds.Width <= 0 || label.Bounds.Height <= 0 {
+			continue
+		}
+		checked++
+		iconCenter := icon.Bounds.Y + icon.Bounds.Height/2
+		labelCenter := label.Bounds.Y + label.Bounds.Height/2
+		delta := math.Abs(iconCenter - labelCenter)
+		tolerance := 2.0
+		if value, exists := spec.NumericParam(claim.Params, "tolerance"); exists {
+			tolerance = value
+		}
+		observed := delta
+		m := measurement("inline-control-alignment", "px", "lte", &observed, &tolerance, []MeasuredSubject{
+			{ElementID: "control", TestID: control.DOM.TestID, Bounds: control.Bounds},
+			{ElementID: "icon", TestID: icon.DOM.TestID, Bounds: icon.Bounds},
+			{ElementID: "label", TestID: label.DOM.TestID, Bounds: label.Bounds},
+		})
+		if firstMeasurement == nil {
+			firstMeasurement, firstControl = m, control
+		}
+		if delta > tolerance+0.01 {
+			return claimEvaluation{Pass: false, AXNodeJSON: encodeAXNode(control), Measurement: m, Failure: fmt.Sprintf("RCL button icon and label vertical centers differ by %.2fpx (tolerance %.2fpx)", delta, tolerance)}
+		}
+	}
+	if checked == 0 {
+		// Button predates the shared alignment marker in some catalog versions. We know
+		// the rule applies to that component, but cannot safely infer which
+		// descendants are the rendered icon and label without the marker.
+		if target.Scenario == "react-component-library" && strings.EqualFold(target.PageID, "button") {
+			return claimEvaluation{Unverifiable: "RCL Button capture lacks data-rcl-inline-alignment marker and slot layout-box evidence"}
+		}
+		return claimEvaluation{Pass: true}
+	}
+	return claimEvaluation{Pass: true, AXNodeJSON: encodeAXNode(firstControl), Measurement: firstMeasurement}
 }
 
 func evaluateAnnouncedClaim(page spec.PageDocument, claim spec.Claim, _ CaptureTarget, nodes []*AXNode) claimEvaluation {
@@ -1072,7 +1157,7 @@ func layoutMetric(node *AXNode, keys ...string) (float64, bool) {
 		}
 		value = strings.TrimSuffix(value, "px")
 		metric, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-		if err == nil && metric >= 0 {
+		if err == nil && metric >= 0 && !math.IsInf(metric, 1) {
 			return metric, true
 		}
 	}
@@ -1134,6 +1219,9 @@ func componentWithBaselineClaims(component spec.ComponentDocument) spec.Componen
 	if !componentHasClaimType(component, "size-parity") && !floorOptedOut(component, "size-parity") {
 		component.Claims = append(component.Claims, spec.Claim{ID: "floor-control-geometry", Type: "size-parity", Statement: "Every rendered RCL control matches its documented size rung.", Tier: "machine", Elements: []string{"control"}, Params: map[string]any{"tolerance": 1}})
 	}
+	if !componentHasClaimType(component, "inline-control-alignment") && !floorOptedOut(component, "inline-control-alignment") {
+		component.Claims = append(component.Claims, spec.Claim{ID: "floor-inline-control-alignment", Type: "inline-control-alignment", Statement: "Visible icon and label content marked for inline alignment share a vertical center.", Tier: "machine"})
+	}
 	return component
 }
 
@@ -1177,15 +1265,6 @@ func componentBaselineFloorClaims() []spec.Claim {
 		{ID: "floor-no-component-horizontal-overflow", Type: "no-document-horizontal-overflow", Statement: "The component harness stage does not create horizontal overflow at captured viewports.", Tier: "machine"},
 		{ID: "floor-component-tap-target-size", Type: "tap-target-size", Statement: "Interactive component examples expose comfortable mobile touch targets.", Tier: "machine", Viewports: []string{"mobile"}},
 	}
-}
-
-func hasClaimType(page spec.PageDocument, claimType string) bool {
-	for _, claim := range page.Claims {
-		if claim.Type == claimType {
-			return true
-		}
-	}
-	return false
 }
 
 func componentHasClaimType(component spec.ComponentDocument, claimType string) bool {

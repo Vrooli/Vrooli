@@ -29,6 +29,14 @@ func (r *ExecGitRunner) gitPath() string {
 	return p
 }
 
+// Run executes a fixed-shape worktree command through the scenario's configured
+// Git binary. Keep this narrow seam's plain -C behavior separate from typed
+// read and index operations, which apply additional locking and index rules.
+func (r *ExecGitRunner) Run(ctx context.Context, repoDir string, args ...string) ([]byte, error) {
+	full := append([]string{"-C", repoDir}, args...)
+	return exec.CommandContext(ctx, r.gitPath(), full...).CombinedOutput() // #nosec G702 -- Worktree domain callers supply fixed Git subcommands and validated repository paths.
+}
+
 func (r *ExecGitRunner) withIndexFile(path string) *ExecGitRunner {
 	return &ExecGitRunner{GitPath: r.GitPath, indexFile: path}
 }
@@ -151,11 +159,15 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	return b.Buffer.Write(p)
 }
 
+func (r *ExecGitRunner) indexMutationCommand(ctx context.Context, repoDir string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, r.gitPath(), append([]string{"--literal-pathspecs", "-C", repoDir}, args...)...)
+	r.bindIndex(cmd)
+	return cmd
+}
+
 func (r *ExecGitRunner) Stage(ctx context.Context, repoDir string, paths []string) ([]string, error) {
 	build := func() *exec.Cmd {
-		args := []string{"-C", repoDir, "add", "--"}
-		args = append(args, paths...)
-		return exec.CommandContext(ctx, r.gitPath(), args...)
+		return r.indexMutationCommand(ctx, repoDir, append([]string{"add", "--"}, paths...)...)
 	}
 	// Capture stderr separately so warnings can be parsed; the retry wrapper
 	// inspects these bytes for index.lock contention.
@@ -178,8 +190,7 @@ func (r *ExecGitRunner) Stage(ctx context.Context, repoDir string, paths []strin
 	if err != nil && strings.Contains(stderrStr, "beyond a symbolic link") {
 		for _, path := range paths {
 			addBuild := func() *exec.Cmd {
-				args := []string{"-C", repoDir, "add", "--", path}
-				return exec.CommandContext(ctx, r.gitPath(), args...)
+				return r.indexMutationCommand(ctx, repoDir, "add", "--", path)
 			}
 			addOutput, addErr := execWithIndexLockRetry(ctx, addBuild, runCombined)
 			if addErr == nil {
@@ -190,8 +201,7 @@ func (r *ExecGitRunner) Stage(ctx context.Context, repoDir string, paths []strin
 			}
 
 			removeBuild := func() *exec.Cmd {
-				args := []string{"-C", repoDir, "update-index", "--force-remove", "--", path}
-				return exec.CommandContext(ctx, r.gitPath(), args...)
+				return r.indexMutationCommand(ctx, repoDir, "update-index", "--force-remove", "--", path)
 			}
 			removeOutput, removeErr := execWithIndexLockRetry(ctx, removeBuild, runCombined)
 			if removeErr != nil {
@@ -223,9 +233,7 @@ func (r *ExecGitRunner) Stage(ctx context.Context, repoDir string, paths []strin
 
 func (r *ExecGitRunner) Unstage(ctx context.Context, repoDir string, paths []string) error {
 	build := func() *exec.Cmd {
-		args := []string{"-C", repoDir, "reset", "HEAD", "--"}
-		args = append(args, paths...)
-		return exec.CommandContext(ctx, r.gitPath(), args...)
+		return r.indexMutationCommand(ctx, repoDir, append([]string{"reset", "HEAD", "--"}, paths...)...)
 	}
 	out, err := execWithIndexLockRetry(ctx, build, runCombined)
 	if err != nil {

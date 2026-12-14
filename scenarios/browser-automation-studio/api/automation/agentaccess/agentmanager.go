@@ -297,9 +297,7 @@ func (a *AgentManagerProfileResolver) Resolve(ctx context.Context, profileRef st
 		}
 		profile.URLAllow = append(profile.URLAllow, pattern)
 	}
-	if len(response.PermissionProfile.RequireApprovalFor) > 0 {
-		profile.Approval = sessionpermission.ApprovalEveryAction
-	}
+	profile.RequireApprovalFor = append([]string(nil), response.PermissionProfile.RequireApprovalFor...)
 	if profile.Approval == "" {
 		profile.Approval = sessionpermission.ApprovalNone
 	}

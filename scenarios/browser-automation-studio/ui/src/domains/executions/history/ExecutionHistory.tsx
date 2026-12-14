@@ -147,7 +147,7 @@ function ExecutionHistory({
             size={32}
             className="animate-spin text-flow-accent mx-auto mb-4"
           />
-          <div className="text-gray-400">Loading execution history...</div>
+          <div className="text-[color:var(--color-neutral-gray-400)]">Loading execution history...</div>
         </div>
       </div>
     );
@@ -157,14 +157,14 @@ function ExecutionHistory({
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center">
-          <AlertCircle size={48} className="text-red-400 mx-auto mb-4" />
+          <AlertCircle size={48} className="text-[color:var(--color-danger-red-400)] mx-auto mb-4" />
           <h3 className="text-lg font-semibold text-surface mb-2">
             Failed to Load Executions
           </h3>
-          <p className="text-gray-400 mb-4">{error}</p>
+          <p className="text-[color:var(--color-neutral-gray-400)] mb-4">{error}</p>
           <button
             onClick={() => fetchExecutions()}
-            className="px-4 py-2 bg-flow-accent text-white rounded-lg hover:bg-blue-600 transition-colors"
+            className="px-4 py-2 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-app-primary transition-colors"
           >
             Retry
           </button>
@@ -179,7 +179,7 @@ function ExecutionHistory({
       data-testid={selectors.executions.list.root}
     >
       {/* Header with filters */}
-      <div className="flex-shrink-0 p-4 border-b border-gray-800">
+      <div className="flex-shrink-0 p-4 border-b border-[color:var(--color-neutral-gray-800)]">
         <ExecutionFilters
           statusFilter={statusFilter}
           onStatusFilterChange={setStatusFilter}
@@ -199,13 +199,13 @@ function ExecutionHistory({
         {filteredExecutions.length === 0 ? (
           <div className="flex items-center justify-center h-full p-8">
             <div className="text-center">
-              <Clock size={48} className="text-gray-600 mx-auto mb-4" />
+              <Clock size={48} className="text-[color:var(--color-neutral-gray-600)] mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-surface mb-2">
                 {statusFilter === "all"
                   ? "No Executions Yet"
                   : `No ${statusFilter} executions`}
               </h3>
-              <p className="text-gray-400">
+              <p className="text-[color:var(--color-neutral-gray-400)]">
                 {statusFilter === "all"
                   ? "Execute workflows to see their history here"
                   : `Change the filter to see other executions`}

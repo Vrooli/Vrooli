@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useIsDesktop, useIsMobile, useMediaQuery } from "./useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 
 type Listener = (event: MediaQueryListEvent) => void;
 
@@ -63,7 +63,7 @@ describe("useMediaQuery", () => {
 
   it("updates when the media query changes", () => {
     const mm = installMatchMedia({ "(max-width: 767px)": false });
-    const { result } = renderHook(() => useIsMobile());
+    const { result } = renderHook(() => useMediaQuery("(max-width: 767px)"));
     expect(result.current).toBe(false);
     act(() => mm.get("(max-width: 767px)").trigger(true));
     expect(result.current).toBe(true);
@@ -74,8 +74,8 @@ describe("useMediaQuery", () => {
       "(max-width: 767px)": false,
       "(min-width: 1024px)": true,
     });
-    const { result: m } = renderHook(() => useIsMobile());
-    const { result: d } = renderHook(() => useIsDesktop());
+    const { result: m } = renderHook(() => useMediaQuery("(max-width: 767px)"));
+    const { result: d } = renderHook(() => useMediaQuery("(min-width: 1024px)"));
     expect(m.current).toBe(false);
     expect(d.current).toBe(true);
   });

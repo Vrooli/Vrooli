@@ -478,6 +478,7 @@ service profiles use the sealed destination service secret as a bearer token.
 - `/admin/download-storage`
 - `/admin/download-artifacts`
 - `/admin/download-assets`
+- `/admin/download-components`
 - `/admin/download-apps`
 
 The proxy also permits these exact Connect settings procedures, always with
@@ -496,6 +497,22 @@ remote profile identifies the target; credentials are never returned by profile
 reads or forwarded from caller headers.
 
 **Response:** Pass-through status + body from remote LPBS
+
+### POST /admin/download-components/register
+
+Registers an already committed component archive with its detached
+release-authority signature. The request includes `{artifact_id, platform,
+entry}`. LPBS verifies the committed artifact's bundle, component ID, version,
+size, SHA-256, content type, OS, and architecture before storing a free
+component asset. LPBS does not sign component entries. The public catalog serves
+all architecture variants; artifact retrieval selects one with
+`/api/v1/components?id=<id>&os=<os>&arch=<arch>`.
+
+**Authentication:** scenario-to-desktop deployment service principal, or an
+admin session with recent authentication.
+
+This endpoint is intended to be called through the deployment remote-profile
+proxy after the release producer uploads and commits the archive.
 
 ---
 

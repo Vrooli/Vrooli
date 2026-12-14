@@ -86,7 +86,7 @@ func TestUploadBoundsConcurrency(t *testing.T) {
 	stub, svc := newStubService(t)
 	require.NoError(t, uploader{client: svc.client}.upload(context.Background(), files))
 	require.Len(t, stub.puts, 16)
-	require.LessOrEqual(t, stub.maxInFlight, uploadConcurrency)
+	require.LessOrEqual(t, stub.maxInFlight, 2, "the client must respect the Hub's two upload slots")
 }
 
 func TestUploadStopsAtTheFirstFailureAndNamesTheFile(t *testing.T) {

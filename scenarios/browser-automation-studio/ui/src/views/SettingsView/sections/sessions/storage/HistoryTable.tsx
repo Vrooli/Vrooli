@@ -82,10 +82,10 @@ function HistoryEntryRow({ entry, deleting, navigating, onDelete, onNavigate }: 
   }, [entry.url, onNavigate]);
 
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden hover:border-gray-300 dark:hover:border-gray-600 transition-colors">
+    <div className="border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] rounded-lg overflow-hidden hover:border-[color:var(--color-neutral-gray-300)] dark:hover:border-[color:var(--color-neutral-gray-600)] transition-colors">
       <div className="flex items-start p-3 gap-3">
         {/* Thumbnail */}
-        <div className="flex-shrink-0 w-24 h-16 bg-gray-100 dark:bg-gray-800 rounded overflow-hidden">
+        <div className="flex-shrink-0 w-24 h-16 bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] rounded overflow-hidden">
           {entry.thumbnail ? (
             <img
               src={`data:image/jpeg;base64,${entry.thumbnail}`}
@@ -93,7 +93,7 @@ function HistoryEntryRow({ entry, deleting, navigating, onDelete, onNavigate }: 
               className="w-full h-full object-cover"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-gray-400">
+            <div className="w-full h-full flex items-center justify-center text-[color:var(--color-neutral-gray-400)]">
               <ImageIcon size={24} />
             </div>
           )}
@@ -102,20 +102,20 @@ function HistoryEntryRow({ entry, deleting, navigating, onDelete, onNavigate }: 
         {/* Content */}
         <div className="flex-1 min-w-0">
           {/* Title */}
-          <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate" title={entry.title}>
+          <h4 className="text-sm font-medium text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] truncate" title={entry.title}>
             {entry.title || '(No title)'}
           </h4>
 
           {/* URL */}
           <p
-            className="text-xs text-gray-500 dark:text-gray-400 font-mono truncate mt-0.5"
+            className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] font-mono truncate mt-0.5"
             title={entry.url}
           >
             {truncateUrl(entry.url)}
           </p>
 
           {/* Timestamp */}
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 flex items-center gap-1">
+          <p className="text-xs text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)] mt-1 flex items-center gap-1">
             <Clock size={12} />
             <span title={formatFullDate(entry.timestamp)}>{formatRelativeTime(entry.timestamp)}</span>
           </p>
@@ -127,7 +127,7 @@ function HistoryEntryRow({ entry, deleting, navigating, onDelete, onNavigate }: 
             <button
               onClick={handleNavigate}
               disabled={navigating}
-              className="p-1.5 text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 disabled:opacity-50"
+              className="p-1.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-primary-blue-500)] dark:hover:text-[color:var(--color-primary-blue-400)] disabled:opacity-50"
               title="Navigate to this URL"
             >
               <ExternalLink size={14} />
@@ -137,7 +137,7 @@ function HistoryEntryRow({ entry, deleting, navigating, onDelete, onNavigate }: 
             <button
               onClick={() => setConfirmDelete(true)}
               disabled={deleting}
-              className="p-1.5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-50"
+              className="p-1.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-danger-red-500)] dark:hover:text-[color:var(--color-danger-red-400)] disabled:opacity-50"
               title="Delete this entry"
             >
               <Trash2 size={14} />
@@ -162,7 +162,7 @@ function HistoryEntryRow({ entry, deleting, navigating, onDelete, onNavigate }: 
 export function HistoryTable({ entries, deleting, navigating, onDelete, onNavigate }: HistoryTableProps) {
   if (!entries || entries.length === 0) {
     return (
-      <div className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+      <div className="py-8 text-center text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
         No navigation history yet.
       </div>
     );

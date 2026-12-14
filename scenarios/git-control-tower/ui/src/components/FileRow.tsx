@@ -4,7 +4,6 @@ import {
   useContext,
 } from "react";
 import {
-  File,
   Trash2,
   EyeOff,
   Binary,
@@ -52,6 +51,7 @@ export const FileRow = memo(function FileRow({
   resolvedGroups,
   onOpenMobileActions,
   onContextMenu,
+  selectionMode = false,
   mobileSelectionMode,
   onLongPress,
   onMobileTap,
@@ -61,7 +61,7 @@ export const FileRow = memo(function FileRow({
   const isMobile = useContext(MobileContext);
   const isConfirmingIgnore = confirmingIgnore === file;
   const isConfirmingDiscard = confirmingDiscard === file;
-  const showActionButtons = !(isConfirmingIgnore || isConfirmingDiscard) && !mobileSelectionMode;
+  const showActionButtons = !(isConfirmingIgnore || isConfirmingDiscard) && !selectionMode;
 
   const longPressHandlers = useLongPress({
     onLongPress: () => {
@@ -79,6 +79,10 @@ export const FileRow = memo(function FileRow({
     },
   });
 
+  const path = displayPath ?? file;
+  const split = path.lastIndexOf("/");
+  const folder = path.length > 23 && split > 0 ? path.slice(0, split) : "";
+  const name = path.slice(split + 1);
   const touchProps = isMobile && onLongPress ? longPressHandlers : {};
 
   return (
@@ -86,11 +90,11 @@ export const FileRow = memo(function FileRow({
       className={`group w-full flex items-center gap-2 rounded cursor-pointer transition-colors min-w-0 overflow-hidden select-none ${
         isMobile ? "px-2 py-1.5" : "px-2 py-1"
       } ${
-        mobileSelectionMode && isSelected
+        selectionMode && isSelected
           ? "bg-blue-900/30 ring-1 ring-blue-500/30 text-slate-100"
           : isSelected
             ? "bg-slate-700/50 text-slate-100"
-            : "hover:bg-slate-800/50 active:bg-slate-700/50 text-slate-300"
+            : "hover:bg-app-surface-muted/50 active:bg-slate-700/50 text-slate-300"
       }`}
       data-testid={itemTestId}
       data-file-path={file}
@@ -105,15 +109,25 @@ export const FileRow = memo(function FileRow({
       } : undefined}
       {...touchProps}
     >
-      {mobileSelectionMode && (
-        <span className="flex-shrink-0 checkbox-appear">
-          {isSelected ? (
-            <CheckSquare className="h-5 w-5 text-blue-400" />
-          ) : (
-            <Square className="h-5 w-5 text-slate-500" />
-          )}
+      {selectionMode && (mobileSelectionMode ? (
+        <span className="flex-shrink-0 checkbox-appear" aria-hidden="true">
+          {isSelected ? <CheckSquare className="h-5 w-5 text-blue-400" /> : <Square className="h-5 w-5 text-slate-500" />}
         </span>
-      )}
+      ) : (
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={isSelected}
+          aria-label={`Select ${file}`}
+          className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary"
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelectFile(file, isStaged, event as unknown as React.MouseEvent<HTMLLIElement>);
+          }}
+        >
+          {isSelected ? <CheckSquare className="h-5 w-5 text-blue-400" /> : <Square className="h-5 w-5 text-slate-500" />}
+        </button>
+      ))}
       {runAttribution ? (
         <button
           type="button"
@@ -133,7 +147,7 @@ export const FileRow = memo(function FileRow({
       {badge && (isMobile ? (
         <span
           className={`flex-shrink-0 rounded-full h-2.5 w-2.5 ${
-            badge.label === "D" ? "bg-red-400" :
+            badge.label === "D" ? "bg-app-danger" :
             badge.label === "M" ? "bg-amber-300" :
             badge.label === "A" ? "bg-emerald-300" :
             badge.label === "R" ? "bg-cyan-300" :
@@ -152,15 +166,15 @@ export const FileRow = memo(function FileRow({
           {badge.label}
         </span>
       ))}
-      {!isMobile && (
-        <File
-          className="text-slate-500 flex-shrink-0 h-3.5 w-3.5"
-        />
-      )}
-      <div className="flex-1 min-w-0 overflow-hidden">
-        <span className="font-mono text-xs truncate block w-full" title={file}>
-          {displayPath}
-        </span>
+      <div className="min-w-0 flex-1 font-mono text-xs" title={file}>
+        {folder ? (
+          <>
+            <span className="block break-words leading-4 text-app-foreground [text-wrap:balance]">{name}</span>
+            <span className="block truncate text-left text-[11px] text-app-muted-foreground" dir="rtl"><bdi dir="ltr">{folder}</bdi></span>
+          </>
+        ) : (
+          <span className="block break-all">{path}</span>
+        )}
       </div>
 
       {!isMobile && lineStats && (lineStats.additions > 0 || lineStats.deletions > 0) && (
@@ -176,7 +190,7 @@ export const FileRow = memo(function FileRow({
 
       {isBinary && (
         <span
-          className={`flex items-center gap-1 rounded border border-slate-700/60 bg-slate-900/60 px-1.5 py-0.5 text-slate-400 ${isMobile ? "text-xs" : "text-[10px]"}`}
+          className={`flex items-center gap-1 rounded border border-app-border/60 bg-app-surface/60 px-1.5 py-0.5 text-app-muted-foreground ${isMobile ? "text-xs" : "text-[10px]"}`}
           title="Binary file"
         >
           <Binary className="h-3 w-3" />
@@ -209,7 +223,7 @@ export const FileRow = memo(function FileRow({
                   Project
                 </button>
                 <button
-                  className="px-1.5 py-0.5 text-xs bg-amber-500 hover:bg-amber-400 text-slate-900 rounded transition-colors"
+                  className="px-1.5 py-0.5 text-xs bg-app-warning hover:bg-amber-400 text-slate-900 rounded transition-colors"
                   onClick={() => { onIgnore(file, "group", group.root ?? ""); onConfirmIgnore(null); }}
                   disabled={isIgnoring}
                   data-testid="confirm-ignore-group"
@@ -228,7 +242,7 @@ export const FileRow = memo(function FileRow({
               <>
                 <span className="text-xs text-amber-300 mr-1">Ignore?</span>
                 <button
-                  className="px-1.5 py-0.5 text-xs bg-amber-500 hover:bg-amber-400 text-slate-900 rounded transition-colors"
+                  className="px-1.5 py-0.5 text-xs bg-app-warning hover:bg-amber-400 text-slate-900 rounded transition-colors"
                   onClick={() => { onIgnore(file); onConfirmIgnore(null); }}
                   disabled={isIgnoring}
                   data-testid="confirm-ignore-yes"
@@ -253,7 +267,7 @@ export const FileRow = memo(function FileRow({
           className="flex items-center gap-1"
           onClick={(e) => e.stopPropagation()}
         >
-          <span className="text-xs text-red-400 mr-1">Discard?</span>
+          <span className="text-xs text-app-danger mr-1">Discard?</span>
           <button
             className="px-1.5 py-0.5 text-xs bg-red-600 hover:bg-red-500 text-white rounded transition-colors"
             onClick={() => {
@@ -285,7 +299,7 @@ export const FileRow = memo(function FileRow({
                 size="xs"
                 surface="ghost"
                 denseTapTarget
-                className="!h-7 !w-7 !min-h-0 !min-w-0 !border-0 !shadow-none !text-slate-400 transition-colors hover:!text-emerald-300"
+                className="!h-7 !w-7 !min-h-0 !min-w-0 !border-0 !shadow-none !text-app-muted-foreground transition-colors hover:!text-emerald-300"
                 onClick={(e) => {
                   e.stopPropagation();
                   onAction(file);
@@ -296,7 +310,7 @@ export const FileRow = memo(function FileRow({
                 aria-label={actionLabel ?? "Perform file action"}
               >
                 {isLoading ? (
-                  <Loader2 className="h-3 w-3 animate-spin text-slate-400" />
+                  <Loader2 className="h-3 w-3 animate-spin text-app-muted-foreground" />
                 ) : (
                   actionIcon
                 )}
@@ -314,7 +328,7 @@ export const FileRow = memo(function FileRow({
                   title="More file actions"
                   aria-label="More file actions"
                 >
-                  <MoreVertical className="h-3 w-3 text-slate-400" />
+                  <MoreVertical className="h-3 w-3 text-app-muted-foreground" />
                 </IconButton>
               )}
               {!compactActions && (
@@ -329,7 +343,7 @@ export const FileRow = memo(function FileRow({
                     title="View file metrics"
                     aria-label="View file metrics"
                   >
-                    <BarChart3 className="h-3 w-3 text-slate-400" />
+                    <BarChart3 className="h-3 w-3 text-app-muted-foreground" />
                   </IconButton>
                 )}
                 {onConfirmIgnore && onIgnore && (
@@ -348,7 +362,7 @@ export const FileRow = memo(function FileRow({
                     data-testid={ignoreTestId}
                   >
                     {isIgnoring ? (
-                      <Loader2 className="h-3 w-3 animate-spin text-slate-400" />
+                      <Loader2 className="h-3 w-3 animate-spin text-app-muted-foreground" />
                     ) : (
                       <EyeOff className="h-3 w-3 text-amber-300" />
                     )}
@@ -370,9 +384,9 @@ export const FileRow = memo(function FileRow({
                     data-testid={discardTestId}
                   >
                     {isDiscarding ? (
-                      <Loader2 className="h-3 w-3 animate-spin text-slate-400" />
+                      <Loader2 className="h-3 w-3 animate-spin text-app-muted-foreground" />
                     ) : (
-                      <Trash2 className="h-3 w-3 text-red-400" />
+                      <Trash2 className="h-3 w-3 text-app-danger" />
                     )}
                   </IconButton>
                   )}
@@ -400,7 +414,7 @@ export const FileRow = memo(function FileRow({
                 aria-label={actionLabel ?? "Perform file action"}
               >
                 {isLoading ? (
-                  <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+                  <Loader2 className="h-5 w-5 animate-spin text-app-muted-foreground" />
                 ) : (
                   <span className="[&>svg]:h-5 [&>svg]:w-5">{actionIcon}</span>
                 )}
@@ -421,7 +435,7 @@ export const FileRow = memo(function FileRow({
                   aria-label="More actions"
                   data-testid={`${itemTestId}-more-actions`}
                 >
-                  <MoreVertical className="h-5 w-5 text-slate-400" />
+                  <MoreVertical className="h-5 w-5 text-app-muted-foreground" />
                 </IconButton>
               )}
             </div>

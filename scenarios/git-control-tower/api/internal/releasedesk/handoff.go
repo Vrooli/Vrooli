@@ -38,13 +38,58 @@ func CompareURL(remote, base, head string) (string, string) {
 // Handoff renders exactly what would leave the machine. Copy stays locked
 // until the privacy check passes on this exact body.
 func (s *Service) Handoff(ctx context.Context, repoID, id string) (*pb.ReleaseHandoff, error) {
-	d, snap, err := s.LoadDesk(ctx, repoID, id)
+	d, snap, view, err := s.reviewedHandoff(ctx, repoID, id)
 	if err != nil {
 		return nil, err
 	}
 	repo, err := s.Repos(ctx, repoID)
 	if err != nil {
 		return nil, err
+	}
+	base := strings.TrimPrefix(d.BaseRef, "refs/heads/")
+	head := strings.TrimPrefix(d.HeadRef, "refs/heads/")
+	compareURL, name := CompareURL(repo.RemoteURL, base, head)
+	view.RepositoryName = name
+	if compareURL != "" && !s.draftEvidenceChanged(d, snap) {
+		// The named remote comparison is useful only while both local branch
+		// names still resolve to the commits behind the draft.
+		currentBase, baseErr := ResolveRef(ctx, s.Git, repo.Dir, d.BaseRef)
+		currentHead, headErr := ResolveRef(ctx, s.Git, repo.Dir, d.HeadRef)
+		if baseErr == nil && headErr == nil && currentBase == snap.Base.Commit && currentHead == snap.Head.Commit {
+			view.CompareUrl = compareURL
+		}
+	}
+	if view.RepositoryName == "" {
+		view.RepositoryName = repo.Name
+	}
+	view.Destination = fmt.Sprintf("Pull request %s ← %s", base, head)
+	if view.RepositoryName != "" {
+		view.Destination = view.RepositoryName + " · " + view.Destination
+	}
+	if _, err := os.Lstat(filepath.Join(repo.Dir, filepath.FromSlash(view.ReleasePath))); err == nil {
+		view.ReleaseFileExists = true
+	}
+	view.GithubPublish = s.publishCapability(ctx, repo)
+	return view, nil
+}
+
+// draftEvidenceChanged uses the same section basis as the draft editor.
+func (s *Service) draftEvidenceChanged(d *Desk, snap *Snapshot) bool {
+	current := s.currentFingerprints(snap)
+	for _, section := range d.Draft.Sections {
+		if sectionEvidenceChanged(d, section, current) {
+			return true
+		}
+	}
+	return false
+}
+
+// reviewedHandoff owns the exact copy subject and its privacy gate. Repository
+// presentation and remote capabilities are independent of that review.
+func (s *Service) reviewedHandoff(ctx context.Context, repoID, id string) (*Desk, *Snapshot, *pb.ReleaseHandoff, error) {
+	d, snap, err := s.LoadDesk(ctx, repoID, id)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	body := DraftMarkdown(&d.Draft)
 	suggested, reason, alt, altReason := SuggestVersion(snap)
@@ -58,19 +103,6 @@ func (s *Service) Handoff(ctx context.Context, repoID, id string) (*pb.ReleaseHa
 		AlternativeVersion: alt, AlternativeReason: altReason, ReleasePath: ReleasePath(version), BodyDigest: digestOf([]byte(body)),
 		WordCount: int32(WordCount(body)), Privacy: privacy,
 	}
-	base := strings.TrimPrefix(d.BaseRef, "refs/heads/")
-	head := strings.TrimPrefix(d.HeadRef, "refs/heads/")
-	view.CompareUrl, view.RepositoryName = CompareURL(repo.RemoteURL, base, head)
-	if view.RepositoryName == "" {
-		view.RepositoryName = repo.Name
-	}
-	view.Destination = fmt.Sprintf("Pull request %s ← %s", base, head)
-	if view.RepositoryName != "" {
-		view.Destination = view.RepositoryName + " · " + view.Destination
-	}
-	if _, err := os.Lstat(filepath.Join(repo.Dir, filepath.FromSlash(view.ReleasePath))); err == nil {
-		view.ReleaseFileExists = true
-	}
 	switch {
 	case len(d.Draft.Sections) == 0:
 		view.CopyLockedReason = "Write the draft first."
@@ -79,8 +111,7 @@ func (s *Service) Handoff(ctx context.Context, repoID, id string) (*pb.ReleaseHa
 	default:
 		view.CopyUnlocked = true
 	}
-	view.GithubPublish = s.publishCapability(ctx, repo)
-	return view, nil
+	return d, snap, view, nil
 }
 
 func plural(n int, one, many string) string {
@@ -104,7 +135,7 @@ func (s *Service) PrepareReleaseFile(ctx context.Context, repoID, id, version, e
 	if !ValidVersion(version) {
 		return PreparedRelease{}, inputErr("versions look like v3.3.0")
 	}
-	handoff, err := s.Handoff(ctx, repoID, id)
+	_, _, handoff, err := s.reviewedHandoff(ctx, repoID, id)
 	if err != nil {
 		return PreparedRelease{}, err
 	}

@@ -31,6 +31,10 @@
     ]
   },
   "unit": {
+    "admission": {
+      "command": ["make", "safety-admission"],
+      "timeout_seconds": 60
+    },
     "policy_profile": {
       "version": "2.0.0",
       "template": {
@@ -147,7 +151,7 @@
               "json-summary",
               "json"
             ],
-            "committed": {"lines": 65, "statements": 65, "functions": 62, "branches": 72}
+            "committed": {"lines": 70, "statements": 70, "functions": 64, "branches": 73}
           },
           "test_utils": {
             "required_roots": [

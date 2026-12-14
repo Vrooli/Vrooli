@@ -19,10 +19,10 @@ const RECORDED_ACTIONS: RecordedAction[] = [
 ];
 
 const ACTION_ICONS: Record<RecordedAction['type'], React.ReactNode> = {
-  navigate: <Globe size={12} className="text-green-400" />,
-  click: <MousePointer2 size={12} className="text-blue-400" />,
-  type: <Type size={12} className="text-yellow-400" />,
-  scroll: <ArrowRight size={12} className="text-gray-400" />,
+  navigate: <Globe size={12} className="text-[color:var(--color-success-green-400)]" />,
+  click: <MousePointer2 size={12} className="text-[color:var(--color-primary-blue-400)]" />,
+  type: <Type size={12} className="text-[color:var(--color-warning-yellow-400)]" />,
+  scroll: <ArrowRight size={12} className="text-[color:var(--color-neutral-gray-400)]" />,
 };
 
 export const RecordModePreview: React.FC<{ isActive: boolean }> = ({ isActive }) => {
@@ -66,7 +66,7 @@ export const RecordModePreview: React.FC<{ isActive: boolean }> = ({ isActive })
       footerContent={
         <>
           {isRecording && (
-            <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+            <div className="w-2 h-2 rounded-full bg-[color:var(--color-danger-red-500)] animate-pulse" />
           )}
           <span className="text-xs text-flow-text-muted">
             {isRecording ? 'Recording in progress...' : 'Ready to record'}
@@ -77,17 +77,17 @@ export const RecordModePreview: React.FC<{ isActive: boolean }> = ({ isActive })
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <div className={`flex items-center gap-1.5 px-2 py-1 rounded-md ${
-            isRecording ? 'bg-red-500/20 border border-red-500/40' : 'bg-flow-surface'
+            isRecording ? 'bg-[color:var(--color-danger-red-500)]/20 border border-[color:var(--color-danger-red-500)]/40' : 'bg-flow-surface'
           }`}>
             {isRecording ? (
               <>
-                <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                <span className="text-xs font-medium text-red-400">REC</span>
+                <div className="w-2 h-2 rounded-full bg-[color:var(--color-danger-red-500)] animate-pulse" />
+                <span className="text-xs font-medium text-[color:var(--color-danger-red-400)]">REC</span>
               </>
             ) : (
               <>
-                <Circle size={10} className="text-gray-500" />
-                <span className="text-xs text-gray-500">IDLE</span>
+                <Circle size={10} className="text-[color:var(--color-neutral-gray-500)]" />
+                <span className="text-xs text-[color:var(--color-neutral-gray-500)]">IDLE</span>
               </>
             )}
           </div>
@@ -103,7 +103,6 @@ export const RecordModePreview: React.FC<{ isActive: boolean }> = ({ isActive })
           <div
             key={index}
             className="flex items-center gap-2 px-2 py-1.5 bg-flow-surface/50 rounded-md animate-slide-in-right text-xs"
-            style={{ animationDelay: `${index * 50}ms` }}
           >
             <span className="text-flow-text-muted w-8">{action.timestamp}</span>
             <div className="flex items-center gap-1.5">

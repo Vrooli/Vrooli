@@ -16,7 +16,7 @@ export function WorkspaceInspector({ position, primary, stack, onResize }: Works
     inspectorSurfaceId="repository-panels"
     inspector={<>
       {stack}
-      <div className="gct-stack-resizer bg-slate-900 hover:bg-slate-800" onMouseDown={onResize} aria-hidden="true" />
+      <div className="gct-stack-resizer bg-app-surface hover:bg-app-surface-muted" onMouseDown={onResize} aria-hidden="true" />
     </>}
   />;
 }

@@ -12,6 +12,9 @@ import {
   recordJourneyReceipt,
   trackJourneySocketTraffic,
   withJourneyResources,
+  monitorJourney,
+  finishJourneyDiagnostics,
+  waitForJourneyState,
 } from './support';
 
 jest.setTimeout(120000);
@@ -24,18 +27,13 @@ type RecordingTimeline = {
 };
 
 async function waitFor<T>(
+  metric: 'setup_to_ready_ms' | 'click_to_paint_ms',
   read: () => Promise<T>,
   ready: (value: T) => boolean,
-  description: string
+  description: string,
+  diagnostics: import('./diagnostics').JourneyDiagnostics
 ): Promise<T> {
-  const deadline = Date.now() + 30000;
-  let latest: T | undefined;
-  while (Date.now() < deadline) {
-    latest = await read();
-    if (ready(latest)) return latest;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error(`Timed out waiting for ${description}; last value: ${JSON.stringify(latest)}`);
+  return waitForJourneyState('J26', metric, read, ready, description, diagnostics);
 }
 
 async function clickRemotePoint(
@@ -73,6 +71,10 @@ describe('[REQ:BAS-RH-J26] BAS UI workspace lifecycle', () => {
       await recordJourneyRuntimeIdentity('J26', browser.version());
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       resources.add('close BAS UI journey context', () => context.close());
+      const diagnostics = monitorJourney('J26', context);
+      resources.add('check BAS UI journey diagnostics', () =>
+        Promise.resolve(finishJourneyDiagnostics(diagnostics))
+      );
       const page = await context.newPage();
       const socketTraffic = trackJourneySocketTraffic(page);
       const canvas = page.locator('canvas:visible').first();
@@ -119,13 +121,15 @@ describe('[REQ:BAS-RH-J26] BAS UI workspace lifecycle', () => {
           if (!routedSessionId)
             throw new Error(`BAS did not expose the created session in the route: ${page.url()}`);
           await waitFor(
+            'setup_to_ready_ms',
             async () =>
               canvas.evaluate((element) => ({
                 width: (element as HTMLCanvasElement).width,
                 height: (element as HTMLCanvasElement).height,
               })),
             ({ width, height }) => width > 0 && height > 0,
-            'first browser frame in the BAS workspace'
+            'first browser frame in the BAS workspace',
+            diagnostics
           );
           return routedSessionId;
         },
@@ -134,9 +138,11 @@ describe('[REQ:BAS-RH-J26] BAS UI workspace lifecycle', () => {
       );
 
       const firstPages = await waitFor(
+        'setup_to_ready_ms',
         () => apiRoute<RecordingPages>(`/recordings/live/${sessionId}/pages`),
         (result) => result.pages?.some(({ url }) => url === publicUrl) ?? false,
-        'first public page in BAS page registry'
+        'first public page in BAS page registry',
+        diagnostics
       );
       expect(firstPages.pages).toHaveLength(1);
 
@@ -153,10 +159,12 @@ describe('[REQ:BAS-RH-J26] BAS UI workspace lifecycle', () => {
           await address.fill(fixtureUrl);
           await address.press('Enter');
           const result = await waitFor(
+            'click_to_paint_ms',
             () => apiRoute<RecordingPages>(`/recordings/live/${sessionId}/pages`),
             (result) =>
               result.pages?.length === 2 && result.pages.some(({ url }) => url === fixtureUrl),
-            'second fixture tab in BAS page registry'
+            'second fixture tab in BAS page registry',
+            diagnostics
           );
           await waitForCanvasFrameChange(
             page,
@@ -213,13 +221,15 @@ describe('[REQ:BAS-RH-J26] BAS UI workspace lifecycle', () => {
         async () => {
           await clickRemotePoint(page, 200, 100);
           return waitFor(
+            'click_to_paint_ms',
             () => apiRoute<RecordingPages>(`/recordings/live/${sessionId}/pages`),
             (result) =>
               result.pages?.length === 3 &&
               result.pages.some(
                 ({ url }) => url === new URL('/same-popup', env.fixture).toString()
               ),
-            'popup opened from the active BAS tab'
+            'popup opened from the active BAS tab',
+            diagnostics
           );
         },
         (result) => ({ session_id: sessionId, page_count: result.pages.length })
@@ -253,19 +263,23 @@ describe('[REQ:BAS-RH-J26] BAS UI workspace lifecycle', () => {
           await address.fill(frameUrl);
           await address.press('Enter');
           await waitFor(
+            'click_to_paint_ms',
             () => apiRoute<RecordingPages>(`/recordings/live/${sessionId}/pages`),
             (result) =>
               result.pages?.some(({ id, url }) => id === opener.id && url === frameUrl) ?? false,
-            'fixture iframe host navigation'
+            'fixture iframe host navigation',
+            diagnostics
           );
           await clickRemotePoint(page, 110, 125);
           return waitFor(
+            'click_to_paint_ms',
             () => apiRoute<RecordingTimeline>(`/recordings/live/${sessionId}/timeline?limit=100`),
             (result) =>
               result.entries?.some(({ entry }) =>
                 entry?.telemetry?.framePath?.includes('#fixture-frame')
               ) ?? false,
-            'recorded interaction attributed to the fixture iframe'
+            'recorded interaction attributed to the fixture iframe',
+            diagnostics
           );
         },
         (result) => ({
@@ -294,20 +308,24 @@ describe('[REQ:BAS-RH-J26] BAS UI workspace lifecycle', () => {
           await page.getByTestId('app-ready').waitFor({ state: 'attached', timeout: 30000 });
           await page.waitForURL(workspaceRoute, { timeout: 30000 });
           await waitFor(
+            'setup_to_ready_ms',
             () => apiRoute<RecordingPages>(`/recordings/live/${sessionId}/pages`),
             (result) =>
               result.pages?.length === 3 &&
               result.pages.some(({ id, url }) => id === opener.id && url === frameUrl),
-            'workspace browser pages to remain available after UI reload'
+            'workspace browser pages to remain available after UI reload',
+            diagnostics
           );
           await page.getByRole('tablist').getByRole('tab').nth(1).waitFor({ state: 'visible' });
           return waitFor(
+            'click_to_paint_ms',
             () => apiRoute<RecordingTimeline>(`/recordings/live/${sessionId}/timeline?limit=100`),
             (result) =>
               result.entries?.some(({ entry }) =>
                 entry?.telemetry?.framePath?.includes('#fixture-frame')
               ) ?? false,
-            'recording journal frame attribution to remain available after UI reload'
+            'recording journal frame attribution to remain available after UI reload',
+            diagnostics
           );
         },
         (result) => ({

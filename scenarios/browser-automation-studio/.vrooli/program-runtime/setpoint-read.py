@@ -15,14 +15,11 @@ inputs = program.inputs()
 window = int(inputs.get("window", 100))
 evidence_sample = int(inputs.get("evidence_sample", 5))
 
-envelope = {
-    "program": "browser-automation-studio.setpoint-read", "version": "2",
-    "status": "failed", "phase": "validate",
-    "inputs": {"window": window, "evidence_sample": evidence_sample},
-    "signals": {"rows": [], "readable": 0, "unavailable": 0, "source_details": {}},
-    "errors": [], "evidence": [],
-}
-program.attach(envelope)
+envelope = program.envelope(
+    "browser-automation-studio.setpoint-read", "2",
+    inputs={"window": window, "evidence_sample": evidence_sample},
+)
+envelope["signals"] = {"rows": [], "readable": 0, "unavailable": 0, "source_details": {}}
 handles = {}
 
 fail = program.fail

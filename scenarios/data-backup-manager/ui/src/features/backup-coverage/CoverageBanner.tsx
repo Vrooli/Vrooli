@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, KeyRound, ShieldCheck } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { StatusChip } from "../../components/ui/status-chip";
 import { useAcceptDefaultTargets, useCoverageReport, useRequestSensitiveReview } from "../../hooks/useCoverageReport";
 import { sourceKindSlug } from "../../lib/status";

@@ -12,6 +12,8 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const QUICK_TARGETS = ["proto-health", "cli-health", "measures-health", "agent-manager"] as const;
 
@@ -84,7 +86,7 @@ export function ProtoHealthPanel() {
 
         <div className="flex flex-wrap gap-2">
           {QUICK_TARGETS.map((name) => (
-            <button
+            <RclButton
               key={name}
               type="button"
               data-testid={selectors.protoHealth.quickTarget({ scenario: name })}
@@ -99,7 +101,7 @@ export function ProtoHealthPanel() {
               }
             >
               {name}
-            </button>
+            </RclButton>
           ))}
         </div>
       </div>
@@ -194,7 +196,7 @@ export function ProtoHealthPanel() {
               />
             </div>
             <div className="mt-4 overflow-hidden rounded-panel border border-app-border">
-              <table className="w-full table-fixed text-left text-sm">
+              <Table mode="semantic" className="w-full table-fixed text-left text-sm">
                 <thead className="bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
                   <tr>
                     <th className="px-3 py-2">{t(strings.protoHealth.table.domain)}</th>
@@ -219,7 +221,7 @@ export function ProtoHealthPanel() {
                     ))
                   )}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </div>
         </div>

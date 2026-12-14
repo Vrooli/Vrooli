@@ -12,7 +12,7 @@ import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import App from "./App";
 import { initAppNotifications } from "@vrooli/react-component-library/AppNotificationSettings/1";
 import { startBrowserLayoutObservations } from "./lib/browserLayoutObservations";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ErrorBoundary } from "./components/AppErrorBoundary";
 import { onProfilerRender } from "./lib/profiler";
 import "./design-tokens.css";
 import "./styles.css";

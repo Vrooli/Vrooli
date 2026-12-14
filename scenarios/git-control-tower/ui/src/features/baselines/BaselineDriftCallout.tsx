@@ -29,19 +29,19 @@ export function BaselineDriftCallout({
     : undefined;
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-3 flex items-center justify-between gap-3">
+    <div className="rounded-lg border border-slate-800 bg-app-surface/40 p-3 flex items-center justify-between gap-3">
       <div className="min-w-0 space-y-1">
         {active ? (
           <>
             <p className="text-xs text-slate-300">
               Active baseline <span className="font-medium">{active.name}</span>
               <span className="text-slate-500"> · captured {formatRelativeTime(active.createdAt)}</span>
-              {active.git?.dirty && <span className="text-amber-500"> · dirty</span>}
+              {active.git?.dirty && <span className="text-app-warning"> · dirty</span>}
             </p>
             <RunAnchorBadge manifest={active} />
           </>
         ) : (
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-app-muted-foreground">
             {baselines.length} baseline{baselines.length !== 1 ? "s" : ""} available. Mark a default to
             track drift here.
           </p>

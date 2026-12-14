@@ -16,6 +16,7 @@ type CapabilityProfileSummary struct {
 	ProfileMode          string                                    `json:"profile_mode"`
 	Effect               sessionpermission.Effect                  `json:"effect"`
 	Approval             sessionpermission.Approval                `json:"approval"`
+	RequireApprovalFor   []string                                  `json:"require_approval_for,omitempty"`
 	URLAllow             []string                                  `json:"url_allow,omitempty"`
 	URLDeny              []string                                  `json:"url_deny,omitempty"`
 	View                 bool                                      `json:"view"`
@@ -173,7 +174,7 @@ func profileAllowsCapability(profile sessionpermission.Profile, backend sessionp
 	case sessionpermission.CapabilityControl:
 		return profile.Control && profile.Effect != sessionpermission.EffectObserve
 	case sessionpermission.CapabilityApprovalReceipt:
-		return profile.Approval != sessionpermission.ApprovalNone
+		return profile.Approval != sessionpermission.ApprovalNone || len(profile.RequireApprovalFor) > 0
 	case sessionpermission.CapabilityCredentialUse:
 		return len(profile.CredentialIDs) > 0
 	case sessionpermission.CapabilityCreditBudget:
@@ -251,6 +252,7 @@ func summarizePermissionProfile(profile sessionpermission.Profile) CapabilityPro
 	}
 	return CapabilityProfileSummary{
 		ProfileID: profile.ProfileID, ProfileMode: profile.ProfileMode, Effect: profile.Effect, Approval: profile.Approval,
+		RequireApprovalFor: append([]string(nil), profile.RequireApprovalFor...),
 		URLAllow: append([]string(nil), profile.URLAllow...), URLDeny: append([]string(nil), profile.URLDeny...),
 		View: profile.View, Control: profile.Control, Handoff: profile.Handoff,
 		CredentialRefs:  append([]string(nil), profile.CredentialIDs...),

@@ -52,45 +52,45 @@ const getStyles = (variant: BackgroundSettingsVariant) => {
       'rounded-full px-3 py-1.5 font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-flow-accent/60',
       isCompact ? 'text-[11px]' : 'text-xs',
     ),
-    tabButtonActive: 'bg-flow-accent text-white',
+    tabButtonActive: 'bg-flow-accent text-[color:var(--color-contrast-light)]',
     tabButtonIdle: isCompact
-      ? 'bg-slate-900/60 text-slate-300 hover:bg-slate-900/80'
-      : 'bg-gray-800 text-gray-300 hover:bg-gray-700',
+      ? 'bg-[color:var(--color-neutral-slate-900)]/60 text-[color:var(--color-neutral-slate-300)] hover:bg-[color:var(--color-neutral-slate-900)]/80'
+      : 'bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)]',
     sectionTitle: clsx(
       'uppercase tracking-[0.24em]',
-      isCompact ? 'text-[11px] text-slate-400' : 'text-xs text-gray-500',
+      isCompact ? 'text-[11px] text-[color:var(--color-neutral-slate-400)]' : 'text-xs text-[color:var(--color-neutral-gray-500)]',
     ),
-    sectionSubtitle: isCompact ? 'text-[11px] text-slate-500' : 'text-xs text-gray-500',
-    panel: clsx('rounded-xl border p-4', isCompact ? 'border-white/10 bg-slate-900/60' : 'border-gray-800 bg-gray-900/50'),
+    sectionSubtitle: isCompact ? 'text-[11px] text-app-muted-foreground' : 'text-xs text-[color:var(--color-neutral-gray-500)]',
+    panel: clsx('rounded-xl border p-4', isCompact ? 'border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60' : 'border-[color:var(--color-neutral-gray-800)] bg-[color:var(--color-neutral-gray-900)]/50'),
     cardBase: clsx(
       'flex flex-col items-center rounded-lg border transition-all text-center',
-      isCompact ? 'border-white/10 bg-slate-900/60' : 'border-gray-700 bg-gray-800/30',
+      isCompact ? 'border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60' : 'border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/30',
     ),
     cardActive: isCompact
-      ? 'border-flow-accent/80 bg-flow-accent/20 text-white shadow-[0_12px_35px_rgba(59,130,246,0.32)]'
+      ? 'border-flow-accent/80 bg-flow-accent/20 text-[color:var(--color-contrast-light)] shadow-[0_12px_35px_rgba(59,130,246,0.32)]'
       : 'border-flow-accent bg-flow-accent/10 ring-1 ring-flow-accent/50',
-    cardIdle: isCompact ? 'text-slate-300 hover:border-flow-accent/40 hover:text-white' : 'text-gray-300 hover:border-gray-600',
-    cardLabel: isCompact ? 'text-[11px] font-medium text-white' : 'text-sm font-medium text-surface',
-    cardSubtitle: isCompact ? 'text-[10px] text-slate-400' : 'text-xs text-gray-500',
+    cardIdle: isCompact ? 'text-[color:var(--color-neutral-slate-300)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]' : 'text-[color:var(--color-neutral-gray-300)] hover:border-[color:var(--color-neutral-gray-600)]',
+    cardLabel: isCompact ? 'text-[11px] font-medium text-[color:var(--color-contrast-light)]' : 'text-sm font-medium text-surface',
+    cardSubtitle: isCompact ? 'text-[10px] text-[color:var(--color-neutral-slate-400)]' : 'text-xs text-[color:var(--color-neutral-gray-500)]',
     previewSize: isCompact ? 'h-10 w-10' : 'h-12 w-12',
     imagePreviewSize: isCompact ? 'h-12 w-12' : 'h-12 w-12',
     input: clsx(
       'w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-flow-accent/50',
-      isCompact ? 'border-white/10 bg-slate-900/60 text-xs text-slate-100' : 'border-gray-700 bg-gray-800 text-sm text-surface',
+      isCompact ? 'border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 text-xs text-[color:var(--color-neutral-slate-100)]' : 'border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)] text-sm text-surface',
     ),
-    textMuted: isCompact ? 'text-slate-400' : 'text-gray-400',
-    textSubtle: isCompact ? 'text-slate-500' : 'text-gray-500',
+    textMuted: isCompact ? 'text-[color:var(--color-neutral-slate-400)]' : 'text-[color:var(--color-neutral-gray-400)]',
+    textSubtle: isCompact ? 'text-app-muted-foreground' : 'text-[color:var(--color-neutral-gray-500)]',
     ghostButton: isCompact
-      ? 'rounded-lg px-3 py-1.5 text-[11px] text-flow-accent transition-colors hover:bg-blue-900/30'
-      : 'rounded-lg px-3 py-1.5 text-xs text-flow-accent transition-colors hover:bg-blue-900/30',
+      ? 'rounded-lg px-3 py-1.5 text-[11px] text-flow-accent transition-colors hover:bg-[color:var(--color-primary-blue-900)]/30'
+      : 'rounded-lg px-3 py-1.5 text-xs text-flow-accent transition-colors hover:bg-[color:var(--color-primary-blue-900)]/30',
     dangerButton: isCompact
-      ? 'rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-red-900/20 hover:text-red-400'
-      : 'rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-900/20 hover:text-red-400',
+      ? 'rounded-lg p-1.5 text-app-muted-foreground transition-colors hover:bg-[color:var(--color-danger-red-900)]/20 hover:text-[color:var(--color-danger-red-400)]'
+      : 'rounded-lg p-1.5 text-[color:var(--color-neutral-gray-500)] transition-colors hover:bg-[color:var(--color-danger-red-900)]/20 hover:text-[color:var(--color-danger-red-400)]',
     dashedButton: clsx(
       'flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed transition-colors',
       isCompact
-        ? 'border-white/10 p-4 text-slate-400 hover:border-flow-accent/40 hover:text-white'
-        : 'border-gray-700 p-4 text-gray-400 hover:border-gray-600 hover:text-white',
+        ? 'border-[color:var(--color-contrast-light)]/10 p-4 text-[color:var(--color-neutral-slate-400)] hover:border-flow-accent/40 hover:text-[color:var(--color-contrast-light)]'
+        : 'border-[color:var(--color-neutral-gray-700)] p-4 text-[color:var(--color-neutral-gray-400)] hover:border-[color:var(--color-neutral-gray-600)] hover:text-[color:var(--color-contrast-light)]',
     ),
   };
 };
@@ -258,7 +258,7 @@ export function ReplayBackgroundSettings({
               className={clsx(styles.cardBase, isActive ? styles.cardActive : styles.cardIdle)}
             >
               <span
-                className={clsx('relative mb-2 overflow-hidden rounded-lg border border-white/10 shadow-inner', styles.previewSize)}
+                className={clsx('relative mb-2 overflow-hidden rounded-lg border border-[color:var(--color-contrast-light)]/10 shadow-inner', styles.previewSize)}
                 style={option.previewStyle}
               >
                 {option.previewNode}
@@ -282,7 +282,7 @@ export function ReplayBackgroundSettings({
       >
         <span
           className={clsx(
-            'relative mb-2 overflow-hidden rounded-lg border border-white/10 shadow-inner',
+            'relative mb-2 overflow-hidden rounded-lg border border-[color:var(--color-contrast-light)]/10 shadow-inner',
             styles.imagePreviewSize,
           )}
           style={imagePreviewUrl ? { backgroundImage: `url(${imagePreviewUrl})`, backgroundSize: imageDraft.fit, backgroundPosition: 'center' } : undefined}
@@ -312,7 +312,7 @@ export function ReplayBackgroundSettings({
             onClick={() => setActiveTab(tabId)}
             className={clsx(
               'rounded-full px-3 py-1 text-[10px] font-medium transition-colors',
-              styles.isCompact ? 'bg-slate-900/60 text-slate-300 hover:bg-slate-900/80' : 'bg-gray-800 text-gray-300 hover:bg-gray-700',
+              styles.isCompact ? 'bg-[color:var(--color-neutral-slate-900)]/60 text-[color:var(--color-neutral-slate-300)] hover:bg-[color:var(--color-neutral-slate-900)]/80' : 'bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)]',
             )}
           >
             Customize
@@ -368,7 +368,7 @@ export function ReplayBackgroundSettings({
                 onClick={() => setGradientMode('simple')}
                 className={clsx(
                   'rounded-full px-3 py-1.5 font-medium transition-colors',
-                  gradientMode === 'simple' ? 'bg-flow-accent text-white' : styles.tabButtonIdle,
+                  gradientMode === 'simple' ? 'bg-flow-accent text-[color:var(--color-contrast-light)]' : styles.tabButtonIdle,
                 )}
               >
                 Simple
@@ -378,7 +378,7 @@ export function ReplayBackgroundSettings({
                 onClick={() => setGradientMode('advanced')}
                 className={clsx(
                   'rounded-full px-3 py-1.5 font-medium transition-colors',
-                  gradientMode === 'advanced' ? 'bg-flow-accent text-white' : styles.tabButtonIdle,
+                  gradientMode === 'advanced' ? 'bg-flow-accent text-[color:var(--color-contrast-light)]' : styles.tabButtonIdle,
                 )}
               >
                 Advanced
@@ -394,7 +394,7 @@ export function ReplayBackgroundSettings({
                   onClick={() => handleGradientTypeChange('linear')}
                   className={clsx(
                     'rounded-full px-3 py-1.5 font-medium transition-colors',
-                    gradientType === 'linear' ? 'bg-flow-accent text-white' : styles.tabButtonIdle,
+                    gradientType === 'linear' ? 'bg-flow-accent text-[color:var(--color-contrast-light)]' : styles.tabButtonIdle,
                   )}
                 >
                   Linear
@@ -404,7 +404,7 @@ export function ReplayBackgroundSettings({
                   onClick={() => handleGradientTypeChange('radial')}
                   className={clsx(
                     'rounded-full px-3 py-1.5 font-medium transition-colors',
-                    gradientType === 'radial' ? 'bg-flow-accent text-white' : styles.tabButtonIdle,
+                    gradientType === 'radial' ? 'bg-flow-accent text-[color:var(--color-contrast-light)]' : styles.tabButtonIdle,
                   )}
                 >
                   Radial
@@ -494,7 +494,7 @@ export function ReplayBackgroundSettings({
                         onChange={(event) => handleGradientStopChange(index, { color: event.target.value })}
                         className={clsx(
                           'h-9 w-10 rounded-lg border p-1',
-                          styles.isCompact ? 'border-white/10 bg-slate-900/60' : 'border-gray-700 bg-gray-800',
+                          styles.isCompact ? 'border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60' : 'border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]',
                         )}
                       />
                       <RangeSlider
@@ -515,7 +515,7 @@ export function ReplayBackgroundSettings({
                             onClick={() => handleRemoveGradientStop(index)}
                             className={clsx(
                               'inline-flex h-7 w-7 items-center justify-center rounded-full border',
-                              styles.isCompact ? 'border-white/10 text-slate-400 hover:text-white' : 'border-gray-700 text-gray-400 hover:text-white',
+                              styles.isCompact ? 'border-[color:var(--color-contrast-light)]/10 text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-contrast-light)]' : 'border-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)]',
                             )}
                             aria-label="Remove gradient stop"
                           >
@@ -532,8 +532,8 @@ export function ReplayBackgroundSettings({
                   className={clsx(
                     'w-full rounded-lg border px-3 py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50',
                     styles.isCompact
-                      ? 'border-white/10 bg-slate-900/60 text-[11px] text-slate-300 hover:bg-slate-900/80'
-                      : 'border-gray-700 bg-gray-800 text-xs text-gray-300 hover:bg-gray-700',
+                      ? 'border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/60 text-[11px] text-[color:var(--color-neutral-slate-300)] hover:bg-[color:var(--color-neutral-slate-900)]/80'
+                      : 'border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)] text-xs text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)]',
                   )}
                 >
                   Add stop
@@ -548,14 +548,14 @@ export function ReplayBackgroundSettings({
                 onChange={(event) => setGradientCssDraft(event.target.value)}
                 rows={3}
                 className={clsx(styles.input, styles.isCompact ? 'text-[11px]' : 'text-xs')}
-                placeholder="linear-gradient(135deg, #38bdf8 0%, #818cf8 100%)"
+                placeholder="linear-gradient(135deg, var(--color-primary-sky-400) 0%, var(--color-accent-indigo-400) 100%)"
               />
-              {gradientCssError && <p className={clsx(styles.isCompact ? 'text-[11px]' : 'text-xs', 'text-rose-300')}>{gradientCssError}</p>}
+              {gradientCssError && <p className={clsx(styles.isCompact ? 'text-[11px]' : 'text-xs', 'text-[color:var(--color-danger-rose-300)]')}>{gradientCssError}</p>}
               <button
                 type="button"
                 onClick={handleApplyGradientCss}
                 className={clsx(
-                  'w-full rounded-lg bg-flow-accent px-3 py-2 font-medium text-white shadow-[0_12px_35px_rgba(59,130,246,0.35)]',
+                  'w-full rounded-lg bg-flow-accent px-3 py-2 font-medium text-[color:var(--color-contrast-light)] shadow-[0_12px_35px_rgba(59,130,246,0.35)]',
                   styles.isCompact ? 'text-[11px]' : 'text-xs',
                 )}
               >
@@ -576,8 +576,8 @@ export function ReplayBackgroundSettings({
               Background image asset
             </label>
             {selectedBackgroundAsset ? (
-              <div className={clsx('flex items-center gap-3 rounded-lg border p-3', styles.isCompact ? 'border-white/10 bg-slate-900/80' : 'border-gray-800 bg-gray-900/80')}>
-                <div className={clsx('overflow-hidden rounded-lg', styles.imagePreviewSize, styles.isCompact ? 'bg-slate-900' : 'bg-gray-900')}>
+              <div className={clsx('flex items-center gap-3 rounded-lg border p-3', styles.isCompact ? 'border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)]/80' : 'border-[color:var(--color-neutral-gray-800)] bg-[color:var(--color-neutral-gray-900)]/80')}>
+                <div className={clsx('overflow-hidden rounded-lg', styles.imagePreviewSize, styles.isCompact ? 'bg-[color:var(--color-neutral-slate-900)]' : 'bg-[color:var(--color-neutral-gray-900)]')}>
                   {selectedBackgroundAsset.thumbnail ? (
                     <img
                       src={selectedBackgroundAsset.thumbnail}
@@ -591,7 +591,7 @@ export function ReplayBackgroundSettings({
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className={clsx('block truncate', styles.isCompact ? 'text-xs text-white' : 'text-sm text-white')}>
+                  <span className={clsx('block truncate', styles.isCompact ? 'text-xs text-[color:var(--color-contrast-light)]' : 'text-sm text-[color:var(--color-contrast-light)]')}>
                     {selectedBackgroundAsset.name}
                   </span>
                   <span className={clsx(styles.isCompact ? 'text-[11px]' : 'text-xs', styles.textSubtle)}>

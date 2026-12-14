@@ -8,9 +8,9 @@ metadata:
   modes: ["tools"]
   tags: ["browser", "agents", "permissions", "sessions", "trace"]
   status: "active"
-  revision: 3
+  revision: 4
   createdAt: "2026-11-19T00:00:00Z"
-  updatedAt: "2026-11-22T00:00:00Z"
+  updatedAt: "2026-12-07T00:00:00Z"
   requires:
     scenarios: ["browser-automation-studio", "agent-manager", "search-hub", "prompt-manager", "program-runtime"]
     commands: ["search-hub query query", "prompt-manager skill read", "browser-automation-studio browser", "vrooli browser"]
@@ -23,14 +23,14 @@ Find the BAS browser surface through Search Hub, read this skill, and use one BA
 
 ## Discover the surface
 
-Start without guessing a provider or path:
+Search the Prompt Manager skill provider, then read the named skill directly:
 
 ```sh
-search-hub query query "I need instructions for an agent to inspect a website and interact with it through a permissioned browser session" --type skill --limit 5
+search-hub query query "browser-agent-access" --group prompt-manager --type skill --limit 5
 prompt-manager skill read browser-agent-access
 ```
 
-Search Hub registers this intent as `browser-agent-session` and expects `browser-agent-access`. Read `browser-automation-studio` for workflow authoring, not session access.
+The source of truth is this `browser-agent-access` skill. If Search Hub returns no result or reports a degraded provider, read the named skill directly and continue; do not make browser access depend on Search Hub recovery. Read `browser-automation-studio` for workflow authoring, not session access.
 
 ## Choose an entry point
 
@@ -67,7 +67,7 @@ Generated extensions use a ready owner-issued build/artifact reference and diges
 
 | Symptom | Next action |
 |---|---|
-| Search Hub finds another skill first | Keep the query scoped to a permissioned browser session and use `--type skill --limit 5`; read `browser-agent-access` explicitly. |
+| Search Hub returns another skill, no result, or a degraded provider | Use `--group prompt-manager --type skill`; if the provider remains unavailable, read `browser-agent-access` directly and continue without repairing Search Hub. |
 | Missing identity or browser grant | Stop. Ask the Agent Manager run owner to provide the supported run context. Do not pass tokens or grant receipts manually. |
 | Observe works but act is denied | Treat the current profile as observe-only or revoked. Reopen only through an authorized run with the required control grant. |
 | URL scope or consent check fails | Do not retry against a different tab/site. Use the BAS/consent owner path for the exact session and requested scope. |

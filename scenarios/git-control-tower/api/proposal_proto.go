@@ -8,6 +8,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"git-control-tower/internal/policygate"
 	"git-control-tower/internal/proposals"
 	"git-control-tower/internal/trailers"
 
@@ -31,6 +32,7 @@ func (s *Server) proposalProto(ctx context.Context, repo proposals.Repo, view pr
 			ForeignStagedPaths: view.Freshness.ForeignStaged, CurrentHead: view.Freshness.CurrentHead, Detail: view.Freshness.Detail,
 			CheckedAt: timestamppb.New(view.Freshness.CheckedAt),
 		},
+		Review: reviewProjectionProto(ctx, view),
 	}
 	if values, err := s.proposalService.AvailableRevisions(ctx, repo, view.ID); err == nil {
 		for _, value := range values {
@@ -60,6 +62,121 @@ func (s *Server) proposalProto(ctx context.Context, repo proposals.Repo, view pr
 		proposal.Folds = append(proposal.Folds, &proposalsv1.ProposalFold{Id: fold.ID, Revision: int32(fold.Revision), EffortRef: fold.EffortRef, Epoch: fold.Epoch, Subject: fold.Subject, Reason: fold.Reason, Paths: fold.Paths, Evidence: &proposalsv1.ProposalEvidence{AnchorId: fold.Evidence.AnchorID, EpochFile: fold.Evidence.EpochFile, GateReceipts: fold.Evidence.GateReceipts, MetricBefore: fold.Evidence.MetricBefore, MetricAfter: fold.Evidence.MetricAfter, AcceptedLineSha256: fold.Evidence.AcceptedLineSHA256}})
 	}
 	return proposal
+}
+
+func reviewProjectionProto(ctx context.Context, view proposals.View) *proposalsv1.ProposalReviewProjection {
+	principal, ok := policygate.PrincipalFromContext(ctx)
+	actor := proposals.Actor{}
+	if ok {
+		actor = proposals.Actor{Kind: principal.Kind.String(), Verified: principal.Verified}
+	}
+	projection := view.Review
+	if projection.SubjectRevision == 0 {
+		projection = proposals.ProjectReview(proposals.EligibilityFacts{
+			State: view.State, SubjectRevision: view.Revision, CurrentRevision: view.CurrentRevision,
+			Captured: proposals.Captured(view.Proposal), StatusChecked: true, StatusError: true,
+		})
+	}
+	response := &proposalsv1.ProposalReviewProjection{
+		SubjectRevision:    int32(projection.SubjectRevision),
+		CurrentRevision:    int32(projection.CurrentRevision),
+		Historical:         projection.Historical,
+		OperatorAuthorized: proposals.IsVerifiedOperator(actor),
+	}
+	if !response.OperatorAuthorized {
+		response.AuthorityReason = "Only a verified operator can approve a proposal."
+	}
+	for _, blocker := range projection.Blockers {
+		converted := &proposalsv1.ProposalReviewBlocker{
+			Code: reviewBlockerProto(blocker.Code), Detail: blocker.Detail,
+			Paths: blocker.Paths, RecoveryAction: reviewActionProto(blocker.RecoveryAction),
+		}
+		response.Blockers = append(response.Blockers, converted)
+	}
+	if !response.OperatorAuthorized {
+		response.NextAction = proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_AUTHENTICATE_OPERATOR
+		response.AvailableActions = []proposalsv1.ProposalReviewAction{response.NextAction}
+		return response
+	}
+	for _, blocker := range projection.Blockers {
+		action := reviewActionProto(blocker.RecoveryAction)
+		if action == proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_UNSPECIFIED || slices.Contains(response.AvailableActions, action) {
+			continue
+		}
+		response.AvailableActions = append(response.AvailableActions, action)
+	}
+	previewCanFollowAcknowledgment := true
+	for _, blocker := range projection.Blockers {
+		if blocker.Code != proposals.ReviewBlockerPriorWork {
+			previewCanFollowAcknowledgment = false
+			break
+		}
+	}
+	if len(response.AvailableActions) == 0 {
+		response.NextAction = proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_REVIEW_COMMIT_PREVIEW
+	} else {
+		response.NextAction = response.AvailableActions[0]
+	}
+	if previewCanFollowAcknowledgment {
+		response.AvailableActions = append(response.AvailableActions, proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_REVIEW_COMMIT_PREVIEW)
+	}
+	return response
+}
+
+func reviewActionProto(action proposals.ReviewAction) proposalsv1.ProposalReviewAction {
+	switch action {
+	case proposals.ReviewActionCommitPreview:
+		return proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_REVIEW_COMMIT_PREVIEW
+	case proposals.ReviewActionAuthenticate:
+		return proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_AUTHENTICATE_OPERATOR
+	case proposals.ReviewActionReload:
+		return proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_RELOAD_PROPOSAL
+	case proposals.ReviewActionAdoptLatest:
+		return proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_ADOPT_LATEST_FILES
+	case proposals.ReviewActionAcknowledge:
+		return proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_ACKNOWLEDGE_PRIOR_WORK
+	case proposals.ReviewActionRefresh:
+		return proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_REFRESH_PROPOSAL
+	case proposals.ReviewActionReviewStaged:
+		return proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_REVIEW_STAGED_CHANGES
+	case proposals.ReviewActionCheckStatus:
+		return proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_CHECK_STATUS
+	case proposals.ReviewActionReturnCurrent:
+		return proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_RETURN_CURRENT_REVIEW
+	default:
+		return proposalsv1.ProposalReviewAction_PROPOSAL_REVIEW_ACTION_UNSPECIFIED
+	}
+}
+
+func reviewBlockerProto(code proposals.ReviewBlockerCode) proposalsv1.ProposalReviewBlockerCode {
+	switch code {
+	case proposals.ReviewBlockerClosed:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_CLOSED
+	case proposals.ReviewBlockerHistorical:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_HISTORICAL_REVISION
+	case proposals.ReviewBlockerStaleRevision:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_STALE_REVISION
+	case proposals.ReviewBlockerLegacy:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_CAPTURE_UNAVAILABLE
+	case proposals.ReviewBlockerPriorWork:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_PRIOR_WORK_ACKNOWLEDGMENT
+	case proposals.ReviewBlockerBranchMissing:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_DESTINATION_BRANCH_REQUIRED
+	case proposals.ReviewBlockerBranchChanged:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_BRANCH_CHANGED
+	case proposals.ReviewBlockerStatusUnknown:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_STATUS_UNKNOWN
+	case proposals.ReviewBlockerContentDrift:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_CONTENT_DRIFT
+	case proposals.ReviewBlockerBaseMoved:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_BASE_MOVED
+	case proposals.ReviewBlockerStagedDiff:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_STAGED_VERSION_DIFFERS
+	case proposals.ReviewBlockerForeignStaged:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_FOREIGN_STAGED
+	default:
+		return proposalsv1.ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_UNSPECIFIED
+	}
 }
 
 func anchorProto(anchor proposals.Anchor) *proposalsv1.Anchor {

@@ -3,13 +3,14 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { DiffViewer } from "./DiffViewer";
+import { getLanguageFromPath, highlightCode } from "../lib/highlighter";
 import type { DiffResponse, LineChange, ViewMode } from "../lib/api";
 import { FileContentConflictError } from "../lib/api";
 import { renderWithProviders } from "../test-utils/renderWithProviders";
 
 const mobile = vi.hoisted(() => ({ enabled: false }));
 
-vi.mock("../hooks", () => ({ useIsMobile: () => mobile.enabled }));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => mobile.enabled, useBreakpoint: () => true }));
 
 vi.mock("../lib/highlighter", () => ({
   highlightCode: vi.fn(async (content: string) =>
@@ -228,6 +229,59 @@ describe("DiffViewer mobile actions", () => {
     } finally {
       mobile.enabled = false;
     }
+  });
+});
+
+describe("DiffViewer shared patch rows", () => {
+  it("preserves header-like source lines and an empty API context", () => {
+    renderViewer(buildDiffResponse({
+      hunks: [{ header: "", old_start: 1, new_start: 1, old_lines: 1, new_lines: 1,
+        lines: ["--- old", "+++ new"] }],
+    }), "diff");
+    expect(screen.getByText("-- old").closest("[data-rcl-diff-row]")).toHaveAttribute("data-old-line", "1");
+    expect(screen.getByText("++ new").closest("[data-rcl-diff-row]")).toHaveAttribute("data-new-line", "1");
+  });
+
+  it("renders released RCL rows with the original old and new patch line origins", () => {
+    renderViewer(
+      buildDiffResponse({
+        hunks: [{
+          header: "function render()",
+          old_start: 8,
+          old_lines: 3,
+          new_start: 12,
+          new_lines: 3,
+          lines: [" context before", "-removed line", "+added line", " context after"],
+        }],
+      }),
+      "diff",
+    );
+
+    const removed = screen.getByText("removed line").closest("[data-rcl-diff-row]");
+    const added = screen.getByText("added line").closest("[data-rcl-diff-row]");
+    const contexts = screen.getAllByText(/context (before|after)/).map((node) =>
+      node.closest("[data-rcl-diff-row]"),
+    );
+
+    expect(removed).toHaveAttribute("data-rcl-diff-row", "removed");
+    expect(removed).toHaveAttribute("data-old-line", "9");
+    expect(removed).not.toHaveAttribute("data-new-line");
+    expect(added).toHaveAttribute("data-rcl-diff-row", "added");
+    expect(added).toHaveAttribute("data-new-line", "13");
+    expect(added).not.toHaveAttribute("data-old-line");
+    expect(contexts[0]).toHaveAttribute("data-old-line", "8");
+    expect(contexts[0]).toHaveAttribute("data-new-line", "12");
+    expect(contexts[1]).toHaveAttribute("data-old-line", "10");
+    expect(contexts[1]).toHaveAttribute("data-new-line", "14");
+  });
+});
+
+it("keeps GCT source language detection and syntax rendering", async () => {
+  renderViewer(buildDiffResponse({ full_content: "const value = 1;" }), "source");
+
+  await waitFor(() => {
+    expect(getLanguageFromPath).toHaveBeenCalledWith("src/main.ts");
+    expect(highlightCode).toHaveBeenCalledWith("const value = 1;", "typescript");
   });
 });
 

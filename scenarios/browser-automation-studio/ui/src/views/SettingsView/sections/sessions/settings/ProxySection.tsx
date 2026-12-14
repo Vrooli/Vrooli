@@ -56,7 +56,7 @@ export function ProxySection({ proxy, onChange }: ProxySectionProps) {
           <FormFieldGroup
             title="Authentication"
             description="Optional credentials for authenticated proxy servers"
-            className="pt-4 border-t border-gray-200 dark:border-gray-700"
+            className="pt-4 border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]"
           >
             <FormGrid cols={2}>
               <FormTextInput
@@ -76,8 +76,8 @@ export function ProxySection({ proxy, onChange }: ProxySectionProps) {
           </FormFieldGroup>
 
           {/* Info Box */}
-          <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
-            <p className="text-xs text-blue-700 dark:text-blue-300">
+          <div className="bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/20 border border-[color:var(--color-primary-blue-200)] dark:border-[color:var(--color-primary-blue-800)] rounded-lg p-3">
+            <p className="text-xs text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-300)]">
               <strong>Tip:</strong> For best results, use a proxy location that matches your geolocation and timezone settings to create a consistent browser identity.
             </p>
           </div>

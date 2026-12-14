@@ -3,7 +3,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Copy, Download, FileText, Image as ImageIcon, LayoutGrid, List as ListIcon, Trash2 } from "lucide-react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";
@@ -14,6 +14,7 @@ import { useSession } from "../session/SessionProvider";
 import { downloadItem, ItemKind, Retention, type Item } from "../../api/transfer";
 import { useDeleteItemMutation, useItemsQuery } from "./queries";
 import { ItemThumbnail } from "./ItemThumbnail";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 type SortKey = "newest" | "name" | "size";
 type KindFilter = "all" | "file" | "text";
@@ -107,33 +108,25 @@ export function ReceivePanel() {
           <label className="sr-only" htmlFor="receive-sort">
             {t(strings.transfer.receive.sortLabel)}
           </label>
-          <select
+          <RclSelect options={[{ value: "newest", label: String(t(strings.transfer.receive.sortNewest)) }, { value: "name", label: String(t(strings.transfer.receive.sortName)) }, { value: "size", label: String(t(strings.transfer.receive.sortSize)) }]}
             id="receive-sort"
             data-testid={selectors.receive.sort}
             value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
+            onValueChange={(selectedValue) => setSort(selectedValue as SortKey)}
             aria-label={t(strings.transfer.receive.sortLabel)}
             className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground"
-          >
-            <option value="newest">{t(strings.transfer.receive.sortNewest)}</option>
-            <option value="name">{t(strings.transfer.receive.sortName)}</option>
-            <option value="size">{t(strings.transfer.receive.sortSize)}</option>
-          </select>
+          ></RclSelect>
           <label className="sr-only" htmlFor="receive-filter">
             {t(strings.transfer.receive.filterLabel)}
           </label>
-          <select
+          <RclSelect options={[{ value: "all", label: String(t(strings.transfer.receive.filterAll)) }, { value: "file", label: String(t(strings.transfer.receive.filterFile)) }, { value: "text", label: String(t(strings.transfer.receive.filterText)) }]}
             id="receive-filter"
             data-testid={selectors.receive.filter}
             value={filter}
-            onChange={(e) => setFilter(e.target.value as KindFilter)}
+            onValueChange={(selectedValue) => setFilter(selectedValue as KindFilter)}
             aria-label={t(strings.transfer.receive.filterLabel)}
             className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground"
-          >
-            <option value="all">{t(strings.transfer.receive.filterAll)}</option>
-            <option value="file">{t(strings.transfer.receive.filterFile)}</option>
-            <option value="text">{t(strings.transfer.receive.filterText)}</option>
-          </select>
+          ></RclSelect>
           <Button
             data-testid={selectors.receive.viewToggle}
             variant="outline"

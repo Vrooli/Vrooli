@@ -63,17 +63,17 @@ export function ViewportDialog({
       isOpen={isOpen}
       onDismiss={onDismiss}
       ariaLabel="Configure execution dimensions"
-      className="bg-flow-node border border-gray-800 rounded-lg shadow-2xl w-[420px] max-w-[90vw]"
+      className="bg-flow-node border border-[color:var(--color-neutral-gray-800)] rounded-lg shadow-2xl w-[420px] max-w-[90vw]"
       data-testid={selectors.viewport.dialog.root}
     >
-      <div className="px-6 py-4 border-b border-gray-800">
+      <div className="px-6 py-4 border-b border-[color:var(--color-neutral-gray-800)]">
         <h2
           className="text-lg font-semibold text-surface"
           data-testid={selectors.viewport.dialog.title}
         >
           Execution dimensions
         </h2>
-        <p className="mt-1 text-sm text-gray-400">
+        <p className="mt-1 text-sm text-[color:var(--color-neutral-gray-400)]">
           Apply these dimensions to workflow runs and preview screenshots.
         </p>
       </div>
@@ -89,10 +89,10 @@ export function ViewportDialog({
         />
       </div>
 
-      <div className="flex items-center justify-end gap-3 border-t border-gray-800 px-6 py-4">
+      <div className="flex items-center justify-end gap-3 border-t border-[color:var(--color-neutral-gray-800)] px-6 py-4">
         <button
           type="button"
-          className="rounded-md border border-gray-700 bg-flow-bg px-4 py-2 text-sm font-semibold text-surface hover:border-gray-500 hover:text-surface"
+          className="rounded-md border border-[color:var(--color-neutral-gray-700)] bg-flow-bg px-4 py-2 text-sm font-semibold text-surface hover:border-[color:var(--color-neutral-gray-500)] hover:text-surface"
           onClick={onDismiss}
           data-testid={selectors.viewport.dialog.cancelButton}
         >
@@ -100,7 +100,7 @@ export function ViewportDialog({
         </button>
         <button
           type="button"
-          className="rounded-md bg-flow-accent px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+          className="rounded-md bg-flow-accent px-4 py-2 text-sm font-semibold text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-primary-blue-500)] disabled:opacity-50"
           onClick={handleSave}
           data-testid={selectors.viewport.dialog.saveButton}
         >

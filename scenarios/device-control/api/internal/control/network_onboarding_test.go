@@ -80,6 +80,13 @@ func TestWorkspaceObservesComposedNetworkTVAfterInventoryRefresh(t *testing.T) {
 					Transport: "wireless", Endpoint: endpoint, UpdatedAt: now,
 				}
 			}
+			onboarded, err := svc.OnboardNetworkADB(ctx, endpoint)
+			require.NoError(t, err)
+			require.Equal(t, "cast-tv", onboarded.ID, "the verified ADB serial should resolve to the existing canonical TV")
+			attached, err := svc.AttachNetworkTransport(ctx, onboarded.ID, "cast-tv")
+			require.NoError(t, err, "same-identity onboarding must report its coalesced ADB route as attached")
+			require.True(t, attached.Confirmed)
+			require.Equal(t, "cast-tv", attached.CanonicalID)
 			targets := svc.ListDeviceTargets(ctx, "owner")
 			device, err := svc.DescribeDevice(ctx, "cast-tv")
 			require.NoError(t, err)
@@ -252,6 +259,11 @@ func TestAndroidTVNetworkADBOnboardingAndApplicationLifecycle(t *testing.T) { //
 	require.Equal(t, endpoint, device.Endpoint)
 	require.Equal(t, "wireless", device.Transport)
 	require.NotContains(t, device.ID, endpoint)
+	attached, err := svc.AttachNetworkTransport(context.Background(), device.ID, device.ID)
+	require.NoError(t, err, "a verified endpoint coalesced under its existing serial identity is already attached")
+	require.True(t, attached.Confirmed)
+	require.Equal(t, device.ID, attached.CanonicalID)
+	require.Equal(t, "adb-serial=AE70A4D38B", attached.Claim)
 	caps := map[string]string{}
 	for _, c := range device.Capabilities {
 		caps[c.Name] = c.Status

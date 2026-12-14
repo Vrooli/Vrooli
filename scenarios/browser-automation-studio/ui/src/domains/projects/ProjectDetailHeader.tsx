@@ -17,7 +17,7 @@ import {
   Loader,
   ArrowLeft,
 } from "lucide-react";
-import { useMediaQuery } from "@hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { usePopoverPosition } from "@hooks/usePopoverPosition";
 import { usePromptDialog } from "@hooks/usePromptDialog";
 import { useConfirmDialog } from "@hooks/useConfirmDialog";
@@ -101,12 +101,12 @@ export function ProjectDetailHeader({
   // Dialog hooks
   const {
     dialogState: confirmDialogState,
-    confirm: requestConfirm,
+    requestConfirmation: requestConfirm,
     close: closeConfirmDialog,
   } = useConfirmDialog();
   const {
     dialogState: promptDialogState,
-    prompt: requestPrompt,
+    requestText,
     setValue: setPromptValue,
     close: closePromptDialog,
     submit: submitPrompt,
@@ -481,7 +481,7 @@ export function ProjectDetailHeader({
     <div
       ref={statsPopoverRef}
       style={statsPopoverStyles}
-      className="z-30 w-80 rounded-lg border border-gray-700 bg-flow-node p-4 shadow-lg"
+      className="z-30 w-80 rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-flow-node p-4 shadow-lg"
     >
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-surface">
@@ -490,7 +490,7 @@ export function ProjectDetailHeader({
         <button
           type="button"
           onClick={() => setShowStatsPopover(false)}
-          className="p-1 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors"
+          className="p-1 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors"
           aria-label="Close project details"
         >
           <X size={14} />
@@ -498,20 +498,20 @@ export function ProjectDetailHeader({
       </div>
 
       {/* Project Info Section */}
-      <div className="mb-4 pb-4 border-b border-gray-700">
+      <div className="mb-4 pb-4 border-b border-[color:var(--color-neutral-gray-700)]">
         <div className="mb-3">
-          <dt className="text-xs text-gray-400 mb-1">Project Name</dt>
+          <dt className="text-xs text-[color:var(--color-neutral-gray-400)] mb-1">Project Name</dt>
           <dd className="text-sm font-medium text-surface">{project.name}</dd>
         </div>
         <div className="mb-3">
-          <dt className="text-xs text-gray-400 mb-1">Description</dt>
-          <dd className="text-sm text-gray-300">
+          <dt className="text-xs text-[color:var(--color-neutral-gray-400)] mb-1">Description</dt>
+          <dd className="text-sm text-[color:var(--color-neutral-gray-300)]">
             {project.description?.trim() ? project.description : "No description"}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-gray-400 mb-1">Save Path</dt>
-          <dd className="text-sm text-gray-300 font-mono break-all">
+          <dt className="text-xs text-[color:var(--color-neutral-gray-400)] mb-1">Save Path</dt>
+          <dd className="text-sm text-[color:var(--color-neutral-gray-300)] font-mono break-all">
             {project.folder_path}
           </dd>
         </div>
@@ -519,27 +519,27 @@ export function ProjectDetailHeader({
 
       {/* Metrics Section */}
       <div className="mb-3">
-        <h4 className="text-xs font-semibold text-gray-400 mb-2">Metrics</h4>
-        <dl className="space-y-2 text-sm text-gray-300">
+        <h4 className="text-xs font-semibold text-[color:var(--color-neutral-gray-400)] mb-2">Metrics</h4>
+        <dl className="space-y-2 text-sm text-[color:var(--color-neutral-gray-300)]">
           <div className="flex items-center justify-between">
-            <dt className="text-gray-400">Workflows</dt>
+            <dt className="text-[color:var(--color-neutral-gray-400)]">Workflows</dt>
             <dd className="font-medium text-surface">{workflowCount}</dd>
           </div>
           <div className="flex items-center justify-between">
-            <dt className="text-gray-400">Total executions</dt>
+            <dt className="text-[color:var(--color-neutral-gray-400)]">Total executions</dt>
             <dd className="font-medium text-surface">{totalExecutions}</dd>
           </div>
           <div className="flex items-center justify-between">
-            <dt className="text-gray-400">Last execution</dt>
+            <dt className="text-[color:var(--color-neutral-gray-400)]">Last execution</dt>
             <dd className="font-medium text-surface">{lastExecutionLabel}</dd>
           </div>
           <div className="flex items-center justify-between">
-            <dt className="text-gray-400">Last updated</dt>
+            <dt className="text-[color:var(--color-neutral-gray-400)]">Last updated</dt>
             <dd className="font-medium text-surface">{lastUpdatedLabel}</dd>
           </div>
         </dl>
       </div>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-[color:var(--color-neutral-gray-500)]">
         Metrics refresh automatically as your workflows run.
       </p>
     </div>
@@ -550,7 +550,7 @@ export function ProjectDetailHeader({
     <div
       ref={moreMenuRef}
       style={moreMenuStyles}
-      className="z-30 w-56 rounded-lg border border-gray-700 bg-flow-node shadow-lg overflow-hidden"
+      className="z-30 w-56 rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-flow-node shadow-lg overflow-hidden"
     >
       {/* Edit Project - moved from standalone button */}
       <button
@@ -590,7 +590,7 @@ export function ProjectDetailHeader({
           }}
           className="w-full flex items-center gap-3 px-4 py-3 text-subtle hover:bg-flow-node-hover hover:text-surface transition-colors text-left"
         >
-          <Circle size={16} className="text-red-500 fill-red-500" />
+          <Circle size={16} className="text-[color:var(--color-danger-red-500)] fill-[color:var(--color-danger-red-500)]" />
           <span className="text-sm">Record Actions</span>
         </button>
       )}
@@ -628,7 +628,7 @@ export function ProjectDetailHeader({
           setShowMoreMenu(false);
         }}
         disabled={isDeletingProject}
-        className="w-full flex items-center gap-3 px-4 py-3 text-red-300 hover:bg-red-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-left border-t border-gray-700"
+        className="w-full flex items-center gap-3 px-4 py-3 text-[color:var(--color-danger-red-300)] hover:bg-[color:var(--color-danger-red-500)]/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-left border-t border-[color:var(--color-neutral-gray-700)]"
       >
         {isDeletingProject ? (
           <Loader size={16} className="animate-spin" />
@@ -647,7 +647,7 @@ export function ProjectDetailHeader({
     <div
       ref={newFileMenuRef}
       style={newFileMenuStyles}
-      className="z-30 w-56 rounded-lg border border-gray-700 bg-flow-node shadow-lg overflow-hidden mt-2"
+      className="z-30 w-56 rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-flow-node shadow-lg overflow-hidden mt-2"
     >
       <button
         onClick={handleCreateFolder}
@@ -697,14 +697,14 @@ export function ProjectDetailHeader({
                 <X size={14} />
                 <span className="hidden md:inline">Done</span>
               </button>
-              <span className="text-sm text-gray-400">
+              <span className="text-sm text-[color:var(--color-neutral-gray-400)]">
                 {selectedWorkflows.size} selected
               </span>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={handleSelectAll}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-700 text-subtle hover:border-flow-accent hover:text-surface transition-colors"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[color:var(--color-neutral-gray-700)] text-subtle hover:border-flow-accent hover:text-surface transition-colors"
                 title={
                   selectedWorkflows.size === filteredWorkflows.length &&
                   filteredWorkflows.length > 0
@@ -730,8 +730,8 @@ export function ProjectDetailHeader({
                 disabled={selectedWorkflows.size === 0 || isBulkDeleting}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${
                   selectedWorkflows.size === 0
-                    ? "bg-red-500/20 text-red-300 opacity-60 cursor-not-allowed"
-                    : "bg-red-500/10 text-red-300 hover:bg-red-500/20"
+                    ? "bg-[color:var(--color-danger-red-500)]/20 text-[color:var(--color-danger-red-300)] opacity-60 cursor-not-allowed"
+                    : "bg-[color:var(--color-danger-red-500)]/10 text-[color:var(--color-danger-red-300)] hover:bg-[color:var(--color-danger-red-500)]/20"
                 }`}
                 title="Delete Selected"
               >
@@ -765,7 +765,7 @@ export function ProjectDetailHeader({
                   ref={statsButtonRef}
                   type="button"
                   onClick={() => setShowStatsPopover(!showStatsPopover)}
-                  className="p-1.5 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors"
+                  className="p-1.5 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors"
                   aria-label="Project details"
                   aria-expanded={showStatsPopover}
                 >
@@ -779,7 +779,7 @@ export function ProjectDetailHeader({
                   ref={moreMenuButtonRef}
                   data-testid={selectors.projects.moreMenuButton}
                   onClick={() => setShowMoreMenu(!showMoreMenu)}
-                  className="p-1.5 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors"
+                  className="p-1.5 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors"
                   aria-label="More options"
                   aria-expanded={showMoreMenu}
                 >
@@ -796,7 +796,7 @@ export function ProjectDetailHeader({
                   ref={newFileMenuButtonRef}
                   data-testid={selectors.workflows.newButton}
                   onClick={() => setShowNewFileMenu(!showNewFileMenu)}
-                  className="flex items-center gap-2 px-4 py-2 bg-flow-accent text-white rounded-lg hover:bg-blue-600 transition-colors"
+                  className="flex items-center gap-2 px-4 py-2 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-app-primary transition-colors"
                 >
                   <Plus size={16} />
                   <span>New</span>
@@ -807,7 +807,7 @@ export function ProjectDetailHeader({
               <button
                 data-testid={selectors.workflows.newButton}
                 onClick={onCreateWorkflow}
-                className="flex items-center gap-2 px-4 py-2 bg-flow-accent text-white rounded-lg hover:bg-blue-600 transition-colors flex-shrink-0"
+                className="flex items-center gap-2 px-4 py-2 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-app-primary transition-colors flex-shrink-0"
               >
                 <Plus size={16} />
                 <span>New Workflow</span>
@@ -821,7 +821,7 @@ export function ProjectDetailHeader({
             <button
               onClick={onBack}
               data-testid={selectors.header.buttons.backToProject}
-              className="p-2 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors flex-shrink-0"
+              className="p-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors flex-shrink-0"
               aria-label="Go back"
             >
               <ArrowLeft size={20} />
@@ -840,7 +840,7 @@ export function ProjectDetailHeader({
                   ref={statsButtonRef}
                   type="button"
                   onClick={() => setShowStatsPopover(!showStatsPopover)}
-                  className="p-2 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors"
+                  className="p-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors"
                   aria-label="Project details"
                   aria-expanded={showStatsPopover}
                 >
@@ -853,7 +853,7 @@ export function ProjectDetailHeader({
                 <button
                   ref={moreMenuButtonRef}
                   onClick={() => setShowMoreMenu(!showMoreMenu)}
-                  className="p-2 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors"
+                  className="p-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors"
                   aria-label="More options"
                   aria-expanded={showMoreMenu}
                 >

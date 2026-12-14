@@ -4,10 +4,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 
-import { useMediaQuery, useIsMobile } from "../useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useGlobalKeydown } from "../../../hooks/useGlobalKeydown";
 import { useLocalStorage } from "../useLocalStorage";
-import { useAppViewport } from "../useAppViewport";
 
 describe("useMediaQuery", () => {
   it("reports the current matchMedia state and updates on change", () => {
@@ -39,7 +38,7 @@ describe("useMediaQuery", () => {
   });
 });
 
-describe("useIsMobile", () => {
+describe("mobile media query", () => {
   it("delegates to useMediaQuery with the canonical mobile query", () => {
     const spy = vi.spyOn(window, "matchMedia").mockImplementation((q) => {
       return {
@@ -51,7 +50,7 @@ describe("useIsMobile", () => {
       } as unknown as MediaQueryList;
     });
     try {
-      const { result } = renderHook(() => useIsMobile());
+      const { result } = renderHook(() => useMediaQuery("(max-width: 767px)"));
       expect(result.current).toBe(true);
     } finally {
       spy.mockRestore();
@@ -129,34 +128,5 @@ describe("useLocalStorage", () => {
     window.localStorage.setItem("bad-json", "{");
     const { result } = renderHook(() => useLocalStorage("bad-json", "fallback"));
     expect(result.current[0]).toBe("fallback");
-  });
-});
-
-describe("useAppViewport", () => {
-  it("writes and cleans up viewport height listeners", () => {
-    const listeners = new Map<string, EventListener>();
-    const visualViewport = {
-      height: 321,
-      addEventListener: vi.fn((event: string, listener: EventListener) => {
-        listeners.set(event, listener);
-      }),
-      removeEventListener: vi.fn(),
-    };
-    Object.defineProperty(window, "visualViewport", {
-      configurable: true,
-      value: visualViewport,
-    });
-
-    const { unmount } = renderHook(() => useAppViewport());
-    expect(document.documentElement.style.getPropertyValue("--app-height")).toBe("321px");
-
-    visualViewport.height = 654;
-    act(() => {
-      listeners.get("resize")?.(new Event("resize"));
-    });
-    expect(document.documentElement.style.getPropertyValue("--app-height")).toBe("654px");
-
-    unmount();
-    expect(visualViewport.removeEventListener).toHaveBeenCalled();
   });
 });

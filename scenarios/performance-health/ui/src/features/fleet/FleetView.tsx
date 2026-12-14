@@ -12,6 +12,7 @@ import { perfClient, type FleetScenarioEntry } from "../../api/perf";
 import { TIER_LABEL_KEY, fleetTierKey, formatMs, tierChipClass } from "../perf/format";
 import { useScenario } from "../perf/scenarioContextValue";
 import { cn } from "../../lib/utils";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const FLEET_QUERY_KEY = ["fleet-scan", "dashboard"] as const;
 
@@ -273,7 +274,7 @@ function OffenderTable({
         <p className="mt-3 text-app-muted-foreground">{emptyLabel}</p>
       ) : (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
+          <Table mode="semantic" className="w-full border-collapse text-sm">
             <thead>
               <tr className="text-xs uppercase tracking-wide text-app-muted-foreground">
                 <th scope="col" className="px-2 py-1 text-start font-medium">
@@ -354,7 +355,7 @@ function OffenderTable({
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </section>

@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { ChevronDown, ChevronRight, Globe, Database, Trash2 } from 'lucide-react';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 import type { StorageStateOrigin } from '@/domains/recording';
 import { InlineDeleteConfirmation } from './InlineDeleteConfirmation';
 
@@ -27,27 +28,19 @@ function ExpandedValueModal({ itemName, value, onClose }: ExpandedValueModalProp
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
-      <div
-        className="bg-white dark:bg-gray-900 rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[80vh] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-          <h3 className="font-medium text-gray-900 dark:text-gray-100">{itemName}</h3>
-          <button
-            onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-          >
-            Close
-          </button>
-        </div>
-        <div className="flex-1 overflow-auto p-4">
-          <pre className="text-sm font-mono text-gray-700 dark:text-gray-300 whitespace-pre-wrap break-all">
+    <ResponsiveDialog
+      open
+      onClose={onClose}
+      title={itemName}
+      closeLabel={`Close ${itemName}`}
+      size="md"
+    >
+        <div className="p-4">
+          <pre className="whitespace-pre-wrap break-all font-mono text-sm text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">
             {formattedValue}
           </pre>
         </div>
-      </div>
-    </div>
+    </ResponsiveDialog>
   );
 }
 
@@ -90,21 +83,21 @@ function OriginSection({ origin, deleting, onDeleteOrigin, onDeleteItem }: Origi
   );
 
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+    <div className="border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] rounded-lg overflow-hidden">
       {/* Origin header */}
-      <div className="flex items-center bg-gray-50 dark:bg-gray-800/50">
+      <div className="flex items-center bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/50">
         <button
           onClick={toggleExpanded}
-          className="flex-1 flex items-center gap-2 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 text-left"
+          className="flex-1 flex items-center gap-2 px-4 py-3 hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-800)] text-left"
         >
           {isExpanded ? (
-            <ChevronDown size={16} className="text-gray-500" />
+            <ChevronDown size={16} className="text-[color:var(--color-neutral-gray-500)]" />
           ) : (
-            <ChevronRight size={16} className="text-gray-500" />
+            <ChevronRight size={16} className="text-[color:var(--color-neutral-gray-500)]" />
           )}
-          <Globe size={14} className="text-gray-500" />
-          <span className="font-medium text-gray-900 dark:text-gray-100 font-mono text-sm">{origin.origin}</span>
-          <span className="ml-auto text-xs text-gray-500 dark:text-gray-400">
+          <Globe size={14} className="text-[color:var(--color-neutral-gray-500)]" />
+          <span className="font-medium text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] font-mono text-sm">{origin.origin}</span>
+          <span className="ml-auto text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
             {origin.localStorage.length} item{origin.localStorage.length !== 1 ? 's' : ''}
           </span>
         </button>
@@ -112,7 +105,7 @@ function OriginSection({ origin, deleting, onDeleteOrigin, onDeleteItem }: Origi
           <button
             onClick={() => setConfirmDelete('origin')}
             disabled={deleting}
-            className="p-2 mr-2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-50"
+            className="p-2 mr-2 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-danger-red-500)] dark:hover:text-[color:var(--color-danger-red-400)] disabled:opacity-50"
             title={`Delete all items for ${origin.origin}`}
           >
             <Trash2 size={14} />
@@ -121,12 +114,12 @@ function OriginSection({ origin, deleting, onDeleteOrigin, onDeleteItem }: Origi
       </div>
 
       {isExpanded && (
-        <div className="divide-y divide-gray-100 dark:divide-gray-800">
+        <div className="divide-y divide-[color:var(--color-neutral-gray-100)] dark:divide-[color:var(--color-neutral-gray-800)]">
           {origin.localStorage.map((item, index) => (
-            <div key={`${item.name}-${index}`} className="px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-800/30">
+            <div key={`${item.name}-${index}`} className="px-4 py-2 hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-[color:var(--color-neutral-gray-800)]/30">
               <div className="flex items-start gap-3">
                 <div className="flex-shrink-0 w-1/3">
-                  <span className="font-medium text-sm text-gray-900 dark:text-gray-100 break-all">{item.name}</span>
+                  <span className="font-medium text-sm text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] break-all">{item.name}</span>
                 </div>
                 <div className="flex-1 min-w-0">
                   <button
@@ -134,7 +127,7 @@ function OriginSection({ origin, deleting, onDeleteOrigin, onDeleteItem }: Origi
                     className="text-left w-full"
                   >
                     <span
-                      className="text-sm font-mono text-gray-600 dark:text-gray-400 break-all hover:text-blue-600 dark:hover:text-blue-400"
+                      className="text-sm font-mono text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] break-all hover:text-app-primary dark:hover:text-[color:var(--color-primary-blue-400)]"
                       title="Click to expand"
                     >
                       {truncateValue(item.value)}
@@ -145,7 +138,7 @@ function OriginSection({ origin, deleting, onDeleteOrigin, onDeleteItem }: Origi
                   <button
                     onClick={() => setConfirmDelete(item.name)}
                     disabled={deleting}
-                    className="flex-shrink-0 p-1.5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-50"
+                    className="flex-shrink-0 p-1.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-danger-red-500)] dark:hover:text-[color:var(--color-danger-red-400)] disabled:opacity-50"
                     title={`Delete ${item.name}`}
                   >
                     <Trash2 size={12} />
@@ -185,7 +178,7 @@ export function LocalStorageTable({ origins, deleting, onDeleteOrigin, onDeleteI
 
   if (nonEmptyOrigins.length === 0) {
     return (
-      <div className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+      <div className="py-8 text-center text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
         <Database size={24} className="mx-auto mb-2 opacity-50" />
         No localStorage data stored in this session.
       </div>

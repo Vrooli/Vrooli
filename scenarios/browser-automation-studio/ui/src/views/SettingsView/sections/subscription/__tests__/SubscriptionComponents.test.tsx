@@ -19,7 +19,7 @@ vi.mock('@stores/entitlementStore', () => ({
 vi.mock('@stores/authStore', () => ({
   useAuthStore: () => auth,
 }));
-vi.mock('@vrooli/react-component-library/MonetizationAccount/2.0.2', () => ({
+vi.mock('@vrooli/react-component-library/MonetizationAccount/2', () => ({
   MonetizationAccountPanel: ({ configured, plan, statusLabel, creditsLabel, onSignIn, onSignOut, onRefresh, onManageAccount, onComparePlans }: {
     configured: boolean; plan: string; statusLabel: string; creditsLabel: string;
     onSignIn: () => void; onSignOut: () => void; onRefresh: () => void;
@@ -34,6 +34,9 @@ vi.mock('@vrooli/react-component-library/MonetizationAccount/2.0.2', () => ({
       <button type="button" onClick={onComparePlans}>Compare plans</button>
     </section>
   ),
+  UpgradePrompt: ({ feature, requiredPlan, href }: { feature: string; requiredPlan: string; href: string }) => (
+    <a href={href}>{feature} requires {requiredPlan}</a>
+  ),
 }));
 vi.mock('../UnifiedUsageSection', () => ({ UnifiedUsageSection: () => null }));
 vi.mock('../UsageHistorySection', () => ({ UsageHistorySection: () => null }));
@@ -41,11 +44,6 @@ vi.mock('../OperationLogModal', () => ({ OperationLogModal: () => null }));
 vi.mock('../FeatureAccessList', () => ({ FeatureAccessList: () => null }));
 vi.mock('@shared/ui', () => ({ LoadingSpinner: () => null }));
 vi.mock('@shared/upgradeDestination', () => ({ LANDING_PAGE_URL: 'https://vrooli.com', resolveUpgradeDestination: (path: string) => new URL(path, 'https://vrooli.com').toString() }));
-vi.mock('@components/MonetizationAccount', () => ({
-  UpgradePrompt: ({ feature, requiredPlan, href }: { feature: string; requiredPlan: string; href: string }) => (
-    <a href={href}>{feature} requires {requiredPlan}</a>
-  ),
-}));
 
 import { SubscriptionTab } from '../SubscriptionTab';
 import { UpgradePromptSection } from '../UpgradePromptSection';

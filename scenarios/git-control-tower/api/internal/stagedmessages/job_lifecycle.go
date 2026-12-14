@@ -76,23 +76,20 @@ func (s *Service) project(ctx context.Context, repo, dir string, job reviewjobs.
 	if e != nil {
 		return nil, e
 	}
-	errorCode, retryable := job.ErrorCode, job.Retryable
-	// Older API builds persisted the workflow's successful terminal code
-	// ("completed") when GCT rejected its structured draft. Preserve the
-	// failure reason while restoring the retry policy documented for this case.
-	if job.State == reviewjobs.Failed && strings.HasPrefix(job.Error, "Invalid structured message result:") {
-		errorCode, retryable = "invalid_structured_output", true
-	} else if job.State == reviewjobs.Failed && job.ErrorCode == "structured_result_invalid" {
-		// Older Agent Manager revisions rejected raw XML before GCT could parse
-		// it. Project those saved failures as retryable against the active
-		// final-handoff revision without mutating the historical receipt.
-		errorCode, retryable = "invalid_structured_output", true
-	}
+	errorCode, retryable := projectedErrorCode(job)
 	phase := job.Phase
 	if phase == "" {
 		phase = string(projectedLifecycleState(job))
 	}
 	result := &v1.StagedMessageJob{Id: job.ID, RepositoryId: repo, SnapshotDigest: input.Snapshot.GetDigest(), Status: string(projectedLifecycleState(job)), CreatedAt: job.CreatedAt.UTC().Format(time.RFC3339Nano), UpdatedAt: job.UpdatedAt.UTC().Format(time.RFC3339Nano), ExecutionId: job.ExecutionID, CancelRequested: job.CancelRequested, Error: job.Error, ErrorCode: errorCode, Retryable: retryable, ExecutionStarted: job.ExecutionStarted, ExecutionStartedKnown: job.ExecutionStartedKnown, TokensUsed: job.TokensUsed, TokensKnown: job.TokensKnown, ChargeMicroUsd: job.ChargeMicroUSD, ChargeKnown: job.ChargeKnown, Snapshot: input.Snapshot, Phase: phase, Omissions: input.Omissions}
+	if isAuthenticationStartRefusal(job) {
+		// The typed owner refusal and two exact legacy errors all occurred before
+		// a workflow handle existed. Project the definitive no-start receipt
+		// without rewriting the durable row or extending the rule to unknowns.
+		result.ExecutionStarted, result.ExecutionStartedKnown = false, true
+		result.TokensUsed, result.TokensKnown = 0, true
+		result.ChargeMicroUsd, result.ChargeKnown = 0, true
+	}
 	result.ContinuationOfJobId = input.ContinuationOfJobID
 	if input.supportsDeepEvidence() {
 		result.EvidenceFilesRead = uint32(len(suppliedEvidence(job.Checks, input.Snapshot.Digest, job.ExecutionID)))
@@ -132,9 +129,71 @@ func (s *Service) project(ctx context.Context, repo, dir string, job reviewjobs.
 	return result, nil
 }
 
+// projectedErrorCode gives all read surfaces the same stable classification
+// for legacy failures without rewriting their durable receipt.
+func projectedErrorCode(job reviewjobs.Job) (string, bool) {
+	errorCode, retryable := job.ErrorCode, job.Retryable
+	if isAuthenticationStartRefusal(job) {
+		return "authentication_required", true
+	}
+	// Older Agent Manager adapters persisted this exact terminal child failure
+	// without a typed code. When its workflow handle and unknown start receipt
+	// are both present, expose the stable category so an explicit Wait can read
+	// that same owner execution. Do not make it retryable from legacy prose.
+	if job.State == reviewjobs.Failed && errorCode == "" && job.Error == "child Run failed" &&
+		job.ExecutionID != "" && !job.ExecutionStartedKnown {
+		return "agent_execution_failed", retryable
+	}
+	// Older API builds persisted the workflow's successful terminal code
+	// ("completed") when GCT rejected its structured draft. Preserve the
+	// failure reason while restoring the retry policy documented for this case.
+	if job.State == reviewjobs.Failed && strings.HasPrefix(job.Error, "Invalid structured message result:") {
+		return "invalid_structured_output", true
+	}
+	if job.State == reviewjobs.Failed && strings.HasPrefix(job.Error, "invalid; invalid_json:") {
+		return "invalid_structured_output", true
+	}
+	if job.State == reviewjobs.Failed && job.Error == "terminal child usage is unavailable and no durable recovery source exists" {
+		return "accounting_unknown", retryable
+	}
+	if job.State == reviewjobs.Failed && job.ErrorCode == "structured_result_invalid" {
+		// Older Agent Manager revisions rejected raw XML before GCT could parse
+		// it. Project those saved failures as retryable against the active
+		// final-handoff revision without mutating the historical receipt.
+		return "invalid_structured_output", true
+	}
+	return errorCode, retryable
+}
+
+func isAuthenticationStartRefusal(job reviewjobs.Job) bool {
+	if job.State != reviewjobs.Failed || job.ExecutionID != "" || job.ExecutionStartedKnown || job.ExecutionStarted ||
+		job.TokensKnown && job.TokensUsed != 0 || job.ChargeKnown && job.ChargeMicroUSD != 0 {
+		return false
+	}
+	if job.ErrorCode == "authentication_required" {
+		return true
+	}
+	if job.ErrorCode != "" {
+		return false
+	}
+	switch job.Error {
+	case "start message workflow: unauthenticated: 401 Unauthorized",
+		"failed_precondition: Sign in through a trusted browser session before starting a drafting agent":
+		return true
+	default:
+		return false
+	}
+}
+
 // reconcile owns exactly one persisted/provider lifecycle step. Projection and
 // applicability checks run once in read, even after a CAS or cancelled admission.
 func (s *Service) reconcile(ctx context.Context, repo string, job reviewjobs.Job, input DraftInput, action string, timeout time.Duration) (reviewjobs.Job, error) {
+	if job.State.Terminal() {
+		if action == "wait" && isLegacyUnknownAgentStart(job) {
+			return s.reconcileLegacyUnknownAgentStart(ctx, job, input)
+		}
+		return job, nil
+	}
 	// A confirmed maintenance refusal is durable and quiet until the operator
 	// explicitly retries from the saved input after provider readiness opens.
 	if job.State == reviewjobs.AwaitingProvider {
@@ -230,20 +289,24 @@ func (s *Service) reconcile(ctx context.Context, repo string, job reviewjobs.Job
 				return current, nil
 			}
 			firstDispatch = current.DispatchAttemptedKnown && !current.DispatchAttempted
-			if !current.DispatchAttemptedKnown || !current.DispatchAttempted {
-				attempted, marked, markErr := s.store.MarkAdvisoryDispatchAttempt(ctx, current)
-				if markErr != nil {
-					return reviewjobs.Job{}, markErr
-				}
-				if !marked {
-					return s.store.Get(ctx, current.ID)
-				}
-				current = attempted
+			// Every owner Start call gets its own durable interval. Reconciliation
+			// may repeat Start with the same idempotency key after an ambiguous
+			// response; reusing the old start timestamp would include recovery wait
+			// and misreport it as provider admission latency.
+			attempted, marked, markErr := s.store.MarkAdvisoryDispatchAttempt(ctx, current)
+			if markErr != nil {
+				return reviewjobs.Job{}, markErr
 			}
+			if !marked {
+				return s.store.Get(ctx, current.ID)
+			}
+			current = attempted
 			// Retain this exact claim for the response CAS; a reload must never
 			// lend a later retry's revision to this older owner response.
 			job = current
 			ex, err = s.provider.Start(ctx, input, job.IdempotencyKey)
+			returnedAt := s.now().UTC()
+			job.ProviderStartCallReturnedAt = &returnedAt
 		} else if job.CancelRequested && action != ownerReceiptAction {
 			ex, err = s.provider.Cancel(ctx, job.ExecutionID, input)
 		} else if action == "wait" {
@@ -279,4 +342,34 @@ func (s *Service) reconcile(ctx context.Context, repo string, job reviewjobs.Job
 		}
 	}
 	return job, nil
+}
+
+func isLegacyUnknownAgentStart(job reviewjobs.Job) bool {
+	if job.State != reviewjobs.Failed || job.ExecutionID == "" || job.ExecutionStartedKnown {
+		return false
+	}
+	code, _ := projectedErrorCode(job)
+	return code == "agent_execution_failed"
+}
+
+// reconcileLegacyUnknownAgentStart is called only by an explicit Wait action
+// on an old terminal failure. It reads the same workflow handle and persists
+// the owner's authoritative receipt; it never calls Start or changes the
+// saved request identity.
+func (s *Service) reconcileLegacyUnknownAgentStart(ctx context.Context, job reviewjobs.Job, input DraftInput) (reviewjobs.Job, error) {
+	if s.provider == nil {
+		return job, nil
+	}
+	execution, err := s.provider.Get(ctx, job.ExecutionID, input)
+	if err != nil {
+		return reviewjobs.Job{}, err
+	}
+	if execution.ID != job.ExecutionID {
+		return reviewjobs.Job{}, fmt.Errorf("execution owner returned a different handle; original execution retained")
+	}
+	_, _, err = s.recordExecutionSuccess(ctx, job, input, execution)
+	if err != nil {
+		return reviewjobs.Job{}, err
+	}
+	return s.store.Get(ctx, job.ID)
 }

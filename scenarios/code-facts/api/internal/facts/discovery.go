@@ -224,9 +224,18 @@ func discoverControlPlaneGoUnit(target *factsv1.TargetContext) *factsv1.ParseUni
 	if len(patterns) == 0 {
 		return nil
 	}
-	unit := goParseUnit(root, gomod, hasSourceWithExtension(root, ".bats"))
+	unit := goParseUnit(root, gomod, hasSourceWithExtensionInRoots(target.GetRootPaths(), ".bats"))
 	unit.PackagePatterns = patterns
 	return unit
+}
+
+func hasSourceWithExtensionInRoots(roots []string, extensions ...string) bool {
+	for _, root := range roots {
+		if hasSourceWithExtension(root, extensions...) {
+			return true
+		}
+	}
+	return false
 }
 
 func discoverParseUnitsAtRoot(target *factsv1.TargetContext) []*factsv1.ParseUnit {

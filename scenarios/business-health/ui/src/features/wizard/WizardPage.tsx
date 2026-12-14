@@ -13,14 +13,17 @@ import {
 import { ScenarioPicker } from "../../components/ScenarioPicker";
 import { DiffView } from "../../components/DiffView";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { useWizard } from "./useWizard";
 import { useRecentScenarios } from "../../hooks/useRecentScenarios";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { errorMessage } from "../../lib/errorMessage";
 import { useTranslation } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 /** Short human rendering of a saved answer for the live section preview. */
 const renderAnswer = (answer: Answer): string => {
@@ -82,16 +85,7 @@ export function WizardPage() {
           onClearRecents={clear}
           initialValue={scenario}
         />
-        <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
-          <input
-            type="checkbox"
-            data-testid={selectors.wizard.resetToggle}
-            checked={reset}
-            onChange={(event) => setReset(event.target.checked)}
-            className="h-4 w-4 rounded border-app-border"
-          />
-          <span>{t(strings.wizard.reset)}</span>
-        </label>
+        <RclCheckbox className="flex items-center gap-2 text-xs text-app-muted-foreground" label={<><span>{t(strings.wizard.reset)}</span></>} data-testid={selectors.wizard.resetToggle} checked={reset} onChange={(event) => setReset(event.target.checked)} />
       </div>
 
       {scenario === "" && (
@@ -256,14 +250,14 @@ function QuestionForm({ question, existingAnswer, busy, onSubmit }: QuestionForm
                   }
                   className="border-app-border bg-app-surface text-app-foreground placeholder:text-app-muted-foreground focus:ring-app-focus"
                 />
-                <button
+                <RclButton
                   type="button"
                   onClick={() => setItems((prev) => prev.filter((_, i) => i !== index))}
                   aria-label={t(strings.wizard.listRemove)}
                   className="flex h-11 w-11 items-center justify-center rounded-control text-app-muted-foreground hover:bg-app-surface-muted hover:text-app-danger"
                 >
                   <Trash2 aria-hidden="true" className="h-4 w-4" />
-                </button>
+                </RclButton>
               </div>
             ))}
             <Button
@@ -310,7 +304,7 @@ function QuestionForm({ question, existingAnswer, busy, onSubmit }: QuestionForm
                   placeholder={t(strings.wizard.otDescPlaceholder)}
                   className="border-app-border bg-app-surface text-app-foreground placeholder:text-app-muted-foreground focus:ring-app-focus"
                 />
-                <button
+                <RclButton
                   type="button"
                   onClick={() => setTargets((prev) => prev.filter((_, i) => i !== index))}
                   aria-label={t(strings.wizard.listRemove)}
@@ -318,7 +312,7 @@ function QuestionForm({ question, existingAnswer, busy, onSubmit }: QuestionForm
                 >
                   <Trash2 aria-hidden="true" className="h-4 w-4" />
                   {t(strings.wizard.listRemove)}
-                </button>
+                </RclButton>
               </div>
             ))}
             <Button

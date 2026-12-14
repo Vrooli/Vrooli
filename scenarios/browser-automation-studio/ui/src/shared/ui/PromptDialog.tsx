@@ -20,11 +20,11 @@ interface PromptDialogProps {
  *
  * @example
  * ```tsx
- * const { dialogState, prompt, setValue, close, submit } = usePromptDialog();
+ * const { dialogState, requestText, setValue, close, submit } = usePromptDialog();
  *
  * return (
  *   <>
- *     <button onClick={() => prompt({ title: "Name", label: "Enter name" })}>
+ *     <button onClick={() => requestText({ title: "Name", label: "Enter name" })}>
  *       Rename
  *     </button>
  *     <PromptDialog
@@ -62,16 +62,16 @@ export function PromptDialog({
           <button
             type="button"
             onClick={() => onClose(null)}
-            className="p-1 text-subtle hover:text-surface hover:bg-gray-700 rounded-full transition-colors"
+            className="p-1 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-full transition-colors"
             aria-label="Close"
           >
             <X size={16} />
           </button>
         </div>
         {state.message && (
-          <p className="mb-3 text-sm text-gray-200">{state.message}</p>
+          <p className="mb-3 text-sm text-[color:var(--color-neutral-gray-200)]">{state.message}</p>
         )}
-        <label className="block text-sm text-gray-300 mb-2">
+        <label className="block text-sm text-[color:var(--color-neutral-gray-300)] mb-2">
           {state.label}
         </label>
         <input
@@ -79,22 +79,22 @@ export function PromptDialog({
           value={state.value}
           onChange={(e) => onValueChange(e.target.value)}
           placeholder={state.placeholder}
-          className="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-surface placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-flow-accent/60"
+          className="w-full px-3 py-2 rounded-lg bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)] text-surface placeholder:text-[color:var(--color-neutral-gray-500)] focus:outline-none focus:ring-2 focus:ring-flow-accent/60"
         />
         {state.error && (
-          <p className="mt-2 text-sm text-red-300">{state.error}</p>
+          <p className="mt-2 text-sm text-[color:var(--color-danger-red-300)]">{state.error}</p>
         )}
         <div className="mt-6 flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => onClose(null)}
-            className="px-4 py-2 rounded-lg border border-gray-700 text-subtle hover:text-surface hover:border-flow-accent transition-colors"
+            className="px-4 py-2 rounded-lg border border-[color:var(--color-neutral-gray-700)] text-subtle hover:text-surface hover:border-flow-accent transition-colors"
           >
             {state.cancelLabel ?? "Cancel"}
           </button>
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg bg-flow-accent text-white hover:bg-blue-600 transition-colors"
+            className="px-4 py-2 rounded-lg bg-flow-accent text-[color:var(--color-contrast-light)] hover:bg-app-primary transition-colors"
           >
             {state.submitLabel ?? "OK"}
           </button>

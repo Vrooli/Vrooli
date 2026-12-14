@@ -23,7 +23,6 @@ export { NodeReference } from "./NodeReference";
 export { SchemaReference } from "./SchemaReference";
 export { PrivacyData } from "./PrivacyData";
 export { About } from "./About";
-export { MarkdownRenderer } from "./MarkdownRenderer";
 
 // Re-export content utilities for node-level help
 export {

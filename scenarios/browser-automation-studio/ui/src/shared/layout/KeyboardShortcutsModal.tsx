@@ -83,8 +83,8 @@ function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsModalProps
       onDismiss={onClose}
       ariaLabel="Keyboard Shortcuts"
       size="wide"
-      overlayClassName="bg-black/70 backdrop-blur-sm"
-      className="bg-flow-bg/95 border border-gray-700 shadow-2xl rounded-2xl"
+      overlayClassName="bg-[color:var(--color-contrast-dark)]/70 backdrop-blur-sm"
+      className="bg-flow-bg/95 border border-[color:var(--color-neutral-gray-700)] shadow-2xl rounded-2xl"
     >
       <div className="flex justify-end">
         <button

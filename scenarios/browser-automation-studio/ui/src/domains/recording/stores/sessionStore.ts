@@ -26,15 +26,15 @@ import type { FrameStats } from '../hooks/useFrameStats';
 
 /** Page color for visual distinction in multi-tab UI */
 export type PageColor =
-  | 'bg-blue-500'
-  | 'bg-green-500'
-  | 'bg-purple-500'
-  | 'bg-orange-500'
-  | 'bg-pink-500'
-  | 'bg-cyan-500'
-  | 'bg-yellow-500'
-  | 'bg-red-500'
-  | 'bg-gray-500';
+  | 'bg-[color:var(--color-primary-blue-500)]'
+  | 'bg-[color:var(--color-success-green-500)]'
+  | 'bg-[color:var(--color-accent-purple-500)]'
+  | 'bg-[color:var(--color-warning-orange-500)]'
+  | 'bg-[color:var(--color-accent-pink-500)]'
+  | 'bg-[color:var(--color-info-cyan-500)]'
+  | 'bg-[color:var(--color-warning-yellow-500)]'
+  | 'bg-[color:var(--color-danger-red-500)]'
+  | 'bg-[color:var(--color-neutral-gray-500)]';
 
 /** Frame dimensions from the stream (bitmap size) */
 export interface FrameDimensions {
@@ -151,15 +151,15 @@ type SessionStore = SessionState & SessionActions;
 // ============================================================================
 
 const PAGE_COLORS: PageColor[] = [
-  'bg-blue-500',
-  'bg-green-500',
-  'bg-purple-500',
-  'bg-orange-500',
-  'bg-pink-500',
-  'bg-cyan-500',
-  'bg-yellow-500',
-  'bg-red-500',
-  'bg-gray-500',
+  'bg-[color:var(--color-primary-blue-500)]',
+  'bg-[color:var(--color-success-green-500)]',
+  'bg-[color:var(--color-accent-purple-500)]',
+  'bg-[color:var(--color-warning-orange-500)]',
+  'bg-[color:var(--color-accent-pink-500)]',
+  'bg-[color:var(--color-info-cyan-500)]',
+  'bg-[color:var(--color-warning-yellow-500)]',
+  'bg-[color:var(--color-danger-red-500)]',
+  'bg-[color:var(--color-neutral-gray-500)]',
 ];
 
 const initialRetryState: RetryState = {
@@ -372,7 +372,7 @@ export const useSessionStore = create<SessionStore>()(
     setActivePageId: (activePageId) => set({ activePageId }),
 
     updatePageColorMap: (pages) => {
-      const defaultColor = PAGE_COLORS[0] ?? 'bg-gray-500';
+      const defaultColor = PAGE_COLORS[0] ?? 'bg-[color:var(--color-neutral-gray-500)]';
       const map = new Map<string, PageColor>();
 
       // Sort by creation time for consistent color assignment

@@ -72,18 +72,18 @@ export default function ErrorBoundary() {
   };
 
   return (
-    <div className="min-h-full bg-gray-900 flex items-center justify-center p-4">
-      <div className="max-w-lg w-full bg-gray-800 rounded-lg shadow-xl overflow-hidden">
+    <div className="min-h-full bg-[color:var(--color-neutral-gray-900)] flex items-center justify-center p-4">
+      <div className="max-w-lg w-full bg-[color:var(--color-neutral-gray-800)] rounded-lg shadow-xl overflow-hidden">
         {/* Header */}
-        <div className="bg-red-500/20 px-6 py-4 border-b border-red-500/30">
+        <div className="bg-[color:var(--color-danger-red-500)]/20 px-6 py-4 border-b border-[color:var(--color-danger-red-500)]/30">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-red-500/20 rounded-lg">
-              <AlertTriangle className="w-6 h-6 text-red-400" />
+            <div className="p-2 bg-[color:var(--color-danger-red-500)]/20 rounded-lg">
+              <AlertTriangle className="w-6 h-6 text-[color:var(--color-danger-red-400)]" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-white">{errorDetails.title}</h1>
+              <h1 className="text-lg font-semibold text-[color:var(--color-contrast-light)]">{errorDetails.title}</h1>
               {errorDetails.status && (
-                <p className="text-sm text-red-300">Status: {errorDetails.status}</p>
+                <p className="text-sm text-[color:var(--color-danger-red-300)]">Status: {errorDetails.status}</p>
               )}
             </div>
           </div>
@@ -91,16 +91,16 @@ export default function ErrorBoundary() {
 
         {/* Body */}
         <div className="px-6 py-5">
-          <p className="text-gray-300 mb-6">{errorDetails.message}</p>
+          <p className="text-[color:var(--color-neutral-gray-300)] mb-6">{errorDetails.message}</p>
 
           {/* Stack trace in development */}
           {isDev && errorDetails.stack && (
             <details className="mb-6">
-              <summary className="text-sm text-gray-400 cursor-pointer hover:text-gray-300 flex items-center gap-2">
+              <summary className="text-sm text-[color:var(--color-neutral-gray-400)] cursor-pointer hover:text-[color:var(--color-neutral-gray-300)] flex items-center gap-2">
                 <Bug className="w-4 h-4" />
                 Stack Trace (Development Only)
               </summary>
-              <pre className="mt-3 p-3 bg-gray-900 rounded-md text-xs text-red-300 overflow-x-auto whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
+              <pre className="mt-3 p-3 bg-[color:var(--color-neutral-gray-900)] rounded-md text-xs text-[color:var(--color-danger-red-300)] overflow-x-auto whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
                 {errorDetails.stack}
               </pre>
             </details>
@@ -110,14 +110,14 @@ export default function ErrorBoundary() {
           <div className="flex gap-3">
             <button
               onClick={handleRefresh}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-app-primary hover:bg-[color:var(--color-primary-blue-700)] text-[color:var(--color-contrast-light)] font-medium rounded-lg transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
               Refresh Page
             </button>
             <button
               onClick={handleGoHome}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-700 hover:bg-gray-600 text-white font-medium rounded-lg transition-colors"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-[color:var(--color-neutral-gray-700)] hover:bg-[color:var(--color-neutral-gray-600)] text-[color:var(--color-contrast-light)] font-medium rounded-lg transition-colors"
             >
               <Home className="w-4 h-4" />
               Go Home
@@ -126,8 +126,8 @@ export default function ErrorBoundary() {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 bg-gray-900/50 border-t border-gray-700">
-          <p className="text-xs text-gray-500 text-center">
+        <div className="px-6 py-3 bg-[color:var(--color-neutral-gray-900)]/50 border-t border-[color:var(--color-neutral-gray-700)]">
+          <p className="text-xs text-[color:var(--color-neutral-gray-500)] text-center">
             If this issue persists, please contact support or check the browser console for more
             details.
           </p>

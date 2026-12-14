@@ -46,7 +46,8 @@ describe("ProjectDetailPage", () => {
     await user.type(input, "My draft");
     view.queryClient.setQueryData(["project", "p1"], { project: project("Remote update", 2n) });
     await screen.findByRole("heading", { name: "Remote update" });
-    await user.click(screen.getByTestId(selectors.projects.renameButton));
+    expect(screen.getByTestId(selectors.projects.renameButton)).toHaveAttribute("type", "submit");
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(projectsClient.renameProject).toHaveBeenCalledWith({ id: "p1", name: "My draft", expectedRevision: 1n }));
   });
 
@@ -99,6 +100,8 @@ describe("ProjectDetailPage", () => {
     await user.type(input, "Unsaved first draft");
     await user.click(screen.getByTestId(selectors.projects.renameButton));
     expect(projectsClient.renameProject).toHaveBeenCalledWith({ id: "p1", name: "Unsaved first draft", expectedRevision: 1n });
+    expect(input.closest("form")).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText("Changes saved.")).not.toBeInTheDocument();
     await user.click(screen.getByTestId("switch-project"));
     await screen.findByRole("heading", { name: "Second project" });
     await openProjectManagement(user);
@@ -128,6 +131,7 @@ describe("ProjectDetailPage", () => {
     await user.type(input, "Attempted name");
     await user.click(screen.getByTestId(selectors.projects.renameButton));
     expect(await screen.findByTestId(selectors.projects.conflict)).toBeInTheDocument();
+    expect(screen.queryByText("Changes saved.")).not.toBeInTheDocument();
     expect(input).toHaveValue("Attempted name");
     vi.mocked(projectsClient.getProject).mockResolvedValueOnce({ project: project("Remote name", 2n) } as never);
     await user.click(screen.getByTestId(selectors.projects.reloadButton));

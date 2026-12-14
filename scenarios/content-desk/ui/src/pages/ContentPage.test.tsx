@@ -5,12 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expectNoA11yViolations, renderWithProviders } from "../test-utils";
 import { strings } from "../consts/strings";
+import { setLocale } from "../i18n";
 import { ContentPage } from "./ContentPage";
 
-const mocks = vi.hoisted(() => ({ listDrafts: vi.fn(), getDraftCurrentRevision: vi.fn(), getDraftRevision: vi.fn(), listDraftAttachments: vi.fn(), attachReleasedAsset: vi.fn(), listProjects: vi.fn(), listCollections: vi.fn(), listCollectionItems: vi.fn(), createCollection: vi.fn(), addCollectionItem: vi.fn(), removeCollectionItem: vi.fn() }));
+const mocks = vi.hoisted(() => ({ listDrafts: vi.fn(), getDraftCurrentRevision: vi.fn(), getDraftRevision: vi.fn(), listDraftAttachments: vi.fn(), attachReleasedAsset: vi.fn(), getMarketingWorkIntentSnapshot: vi.fn(), listProjects: vi.fn(), listCollections: vi.fn(), listCollectionItems: vi.fn(), createCollection: vi.fn(), addCollectionItem: vi.fn(), removeCollectionItem: vi.fn() }));
 vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts, getDraftCurrentRevision: mocks.getDraftCurrentRevision, getDraftRevision: mocks.getDraftRevision, listDraftAttachments: mocks.listDraftAttachments, attachReleasedAsset: mocks.attachReleasedAsset } }));
 vi.mock("../api/projects", () => ({ projectsClient: { listProjects: mocks.listProjects } }));
 vi.mock("../api/relationships", () => ({ relationshipsClient: { listCollections: mocks.listCollections, listCollectionItems: mocks.listCollectionItems, createCollection: mocks.createCollection, addCollectionItem: mocks.addCollectionItem, removeCollectionItem: mocks.removeCollectionItem } }));
+vi.mock("../api/workIntents", () => ({ getMarketingWorkIntentSnapshot: mocks.getMarketingWorkIntentSnapshot }));
 type MockSelectProps = SelectHTMLAttributes<HTMLSelectElement> & { options: Array<{ value: string; label: string }> };
 vi.mock("@vrooli/react-component-library/Select/1", () => ({
   Select: ({ options, ...props }: MockSelectProps) => <select {...props}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
@@ -62,6 +64,7 @@ describe("ContentPage", () => {
     mocks.getDraftCurrentRevision.mockResolvedValue({ currentRevision: { revisionId: "rev-one", body: "A small product note." } });
     mocks.getDraftRevision.mockResolvedValue({ revision: { draftId: "draft-one", revisionId: "rev-one", body: "Stored exact wording." } });
     mocks.listDraftAttachments.mockResolvedValue({ attachments: [] });
+    mocks.getMarketingWorkIntentSnapshot.mockResolvedValue({ items: [] });
     mocks.attachReleasedAsset.mockResolvedValue({ attachment: { id: "attachment-one" } });
     mocks.addCollectionItem.mockResolvedValue({ item: {} });
     mocks.removeCollectionItem.mockResolvedValue({ item: {} });
@@ -75,6 +78,28 @@ describe("ContentPage", () => {
     expect(screen.queryByText("draft-one")).not.toBeInTheDocument();
     expect(screen.getByText("draft-two")).toBeInTheDocument();
     expect(mocks.listDrafts).toHaveBeenCalledWith({});
+  });
+
+  it("resolves a stable work-intent route to its exact owner record and linked draft", async () => {
+    await setLocale("en");
+    const expectedActionLabel = "Review draft";
+    const expectedWorkID = "work-17";
+    const expectedDate = "2026-12-20";
+    const linkedDraftID = "draft-two";
+    const unrelatedDraftID = "draft-one";
+    mocks.getMarketingWorkIntentSnapshot.mockResolvedValueOnce({ items: [{
+      id: "work-17", draft_id: "draft-two", revision: 3, source_revision_id: "source-rev-3",
+      semantic_type: "review", wanted_by_date: "2026-12-20", time_zone: "America/New_York",
+      status: "open", tombstone: false,
+      owner_route: "/content?workIntentId=work-17", completion_meaning: "A review receipt is recorded for the exact draft revision.", observed_at: "2026-12-11T01:00:00Z",
+    }] });
+    renderContent(`/content?workIntentId=${expectedWorkID}`);
+    expect(await screen.findByTestId("work-intent-detail")).toHaveTextContent(expectedActionLabel);
+    expect(screen.getByTestId("work-intent-detail")).toHaveTextContent(expectedWorkID);
+    expect(screen.getByTestId("work-intent-detail")).toHaveTextContent(expectedDate);
+    expect(screen.getByText(linkedDraftID)).toBeInTheDocument();
+    expect(screen.queryByText(unrelatedDraftID)).not.toBeInTheDocument();
+    expect(mocks.getMarketingWorkIntentSnapshot).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the persistent Content surface accessible with collection controls", async () => {

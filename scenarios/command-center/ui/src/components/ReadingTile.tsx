@@ -1,8 +1,8 @@
 import type { Reading } from "../lib/api";
-import { figureValue, isIllustrative, resolveReading } from "@vrooli/react-component-library/ProvenanceInk/0.1.3";
-import { RollingNumber } from "@vrooli/react-component-library/RollingNumber/0.1.6";
-import { FreshnessArc } from "@vrooli/react-component-library/FreshnessArc/0.1.2";
-import { SampleSeries } from "@vrooli/react-component-library/SampleSeries/0.1.2";
+import { figureValue, isIllustrative, resolveReading } from "@vrooli/react-component-library/ProvenanceInk/0";
+import { RollingNumber } from "@vrooli/react-component-library/RollingNumber/0";
+import { FreshnessArc } from "@vrooli/react-component-library/FreshnessArc/0";
+import { SampleSeries } from "@vrooli/react-component-library/SampleSeries/0";
 import { displayFormat } from "../lib/format";
 import { TileQualifier } from "./TileQualifier";
 import { TrendIndicator } from "./TrendIndicator";

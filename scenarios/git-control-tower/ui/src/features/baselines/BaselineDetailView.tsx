@@ -5,13 +5,13 @@ export function BaselineDetailView({ baseline }: { baseline: BaselineManifest })
   const git = baseline.git;
   const run = baseline.run;
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-3 space-y-2 text-xs">
+    <div className="rounded-lg border border-slate-800 bg-app-surface/40 p-3 space-y-2 text-xs">
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-slate-500">
         <span>Captured {formatRelativeTime(baseline.createdAt)}</span>
         {baseline.createdBy && <span>by {baseline.createdBy}</span>}
         {git?.sha && <span className="font-mono">sha={git.sha.slice(0, 8)}</span>}
         {baseline.branch && <span className="font-mono">branch={baseline.branch}</span>}
-        {git?.dirty && <span className="text-amber-500">dirty</span>}
+        {git?.dirty && <span className="text-app-warning">dirty</span>}
       </div>
       {run ? (
         <dl className="grid gap-1 sm:grid-cols-[9rem_1fr]">

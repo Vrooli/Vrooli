@@ -384,8 +384,8 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 func registerDeployReadinessRoute(s *Server) {
 	deps := deploymenthttp.Dependencies{
 		Storage: s.downloadHosting, TestStorage: s.downloadHosting, Catalog: s.downloadService, RemoteProfiles: s.remoteProfileService,
-		StripeReadiness:                  s.stripeReadiness,
-		BundleKey:                        s.planService.BundleKey,
+		StripeReadiness:         s.stripeReadiness,
+		BundleKey:               s.planService.BundleKey,
 		SchemaDeclarationDigest: runtimeSchemaDeclarationDigest,
 		WriteError: func(w http.ResponseWriter, status int, message, kind string) {
 			writeJSONError(w, status, message, kind)
@@ -668,6 +668,7 @@ func registerCommerceAdminRoutes(s *Server) {
 	s.router.HandleFunc("/api/v1/admin/download-artifacts/by-app", s.requireAdmin(downloadhttp.ListArtifactsByApp(downloadAdminDependencies))).Methods("GET")
 	s.router.HandleFunc("/api/v1/admin/download-artifacts/presign-upload", s.requireDeploymentPrincipal(downloadhttp.PresignUpload(downloadAdminDependencies))).Methods("POST")
 	s.router.HandleFunc("/api/v1/admin/download-artifacts/commit", s.requireDeploymentPrincipal(downloadhttp.CommitArtifact(downloadAdminDependencies))).Methods("POST")
+	s.router.HandleFunc("/api/v1/admin/download-components/register", s.requireScenarioToDesktopDeployment(downloadhttp.RegisterComponent(componentRegistrationDependencies(s.downloadService, s.downloadHosting, s.planService)))).Methods("POST")
 	s.router.HandleFunc("/api/v1/admin/download-artifacts/{artifact_id}/presign-get", s.requireAdmin(downloadhttp.PresignGet(downloadAdminDependencies))).Methods("GET")
 	s.router.HandleFunc("/api/v1/admin/download-assets/apply", s.requireDeploymentPrincipal(downloadhttp.ApplyArtifact(downloadAdminAssetDependencies))).Methods("POST")
 	s.router.HandleFunc("/api/v1/admin/download-assets/set-current", s.requireAdminStepUp(downloadhttp.SetArtifactCurrent(downloadAdminAssetDependencies))).Methods("POST")

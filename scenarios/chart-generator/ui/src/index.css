@@ -5,10 +5,8 @@
 :root {
   --background: 213 36% 96%;
   --foreground: 222 47% 11%;
-  --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 222 47% 11%;
+  --color-surface: hsl(0 0% 100%);
+  --color-surface-raised: hsl(0 0% 100%);
   --primary: 208 88% 40%;
   --primary-foreground: 210 40% 98%;
   --secondary: 214 32% 91%;
@@ -21,7 +19,7 @@
   --destructive-foreground: 210 40% 98%;
   --border: 214 32% 91%;
   --input: 214 32% 91%;
-  --ring: 208 83% 47%;
+  --color-focus: hsl(208 83% 47%);
   --radius: 0.75rem;
 }
 
@@ -37,3 +35,6 @@ body {
 #root {
   min-height: 100vh;
 }
+
+/* ADP-30bb static style contract */
+

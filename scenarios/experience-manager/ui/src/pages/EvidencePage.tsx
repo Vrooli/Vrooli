@@ -16,6 +16,7 @@ import {
   formatEvidenceMeta,
   newestEvidence,
 } from "./experiencePageUtils";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export function EvidencePage() {
   const { t } = useTranslation();
@@ -129,7 +130,7 @@ export function EvidencePage() {
               <p className="font-medium">{row.claim}</p>
               <p className="text-sm text-app-muted-foreground">{formatEvidenceMeta(row)}</p>
               {row.message ? <p className="mt-2 text-sm text-app-muted-foreground">{row.message}</p> : null}
-              <button
+              <RclButton
                 data-testid={selectors.experience.evidence.evidenceLink}
                 type="button"
                 onClick={() => setSelectedID(row.id)}
@@ -137,7 +138,7 @@ export function EvidencePage() {
                 className="mt-3 inline-flex text-sm text-app-primary underline-offset-4 hover:underline"
               >
                 {t(strings.experience.common.viewEvidence)}
-              </button>
+              </RclButton>
             </li>
           ))
         )}

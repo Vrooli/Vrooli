@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
 	"git-control-tower/internal/reviewjobs"
 )
 
@@ -245,9 +246,45 @@ func (r *Runner) Advance(ctx context.Context, id string) (reviewjobs.Job, error)
 	}
 	ex, err := r.Provider.Get(ctx, job.ExecutionID, task)
 	if err != nil {
-		return job, nil // Owner read failures keep the handle; the next pass retries.
+		return r.recordStatusReadFailure(ctx, job, err)
 	}
 	return r.record(ctx, job, task, ex)
+}
+
+// recordStatusReadFailure keeps the owner handle and active lifecycle intact,
+// while making a transient inability to observe it visible to the operator.
+// The next Advance still reads this same execution; it never dispatches a new
+// one. Identical consecutive failures do not churn the durable row.
+func (r *Runner) recordStatusReadFailure(ctx context.Context, job reviewjobs.Job, cause error) (reviewjobs.Job, error) {
+	next := job
+	switch connect.CodeOf(cause) {
+	case connect.CodeNotFound:
+		next.ErrorCode = "execution_missing"
+		next.Error = "The release text provider no longer has the saved execution. This job is stale; no replacement was started."
+		next.Retryable = false
+		if err := next.Transition(reviewjobs.Stale); err != nil {
+			return job, err
+		}
+	case connect.CodeUnauthenticated, connect.CodePermissionDenied:
+		next.ErrorCode = "authentication_required"
+		next.Error = "The release text provider could not verify access to this execution. Restore access to continue checking the same execution."
+		next.Retryable = true
+	default:
+		next.ErrorCode = "execution_status_unavailable"
+		next.Error = "The release text provider could not confirm this execution's status. GCT will check the same execution again."
+		next.Retryable = true
+	}
+	if job.State == next.State && job.ErrorCode == next.ErrorCode && job.Error == next.Error && job.Retryable == next.Retryable {
+		return job, nil
+	}
+	changed, err := r.Jobs.UpdateAdvisory(ctx, job, next)
+	if err != nil {
+		return job, err
+	}
+	if !changed {
+		return r.Jobs.Get(ctx, job.ID)
+	}
+	return r.Jobs.Get(ctx, job.ID)
 }
 
 func (r *Runner) dispatch(ctx context.Context, job reviewjobs.Job, task Task) (reviewjobs.Job, error) {
@@ -335,7 +372,7 @@ func (r *Runner) record(ctx context.Context, job reviewjobs.Job, task Task, ex E
 	}
 	next.TokensUsed, next.TokensKnown = ex.TokensUsed, ex.TokensKnown
 	next.ChargeMicroUSD, next.ChargeKnown = ex.ChargeMicroUSD, ex.ChargeKnown
-	next.ErrorCode, next.Error = "", ""
+	next.ErrorCode, next.Error, next.Retryable = "", "", false
 	target := r.observeExecution(&next, task, ex)
 	if job.State != target {
 		if err := next.Transition(target); err != nil {

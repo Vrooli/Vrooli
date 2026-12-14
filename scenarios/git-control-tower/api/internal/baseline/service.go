@@ -273,20 +273,28 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (CreateResult, 
 	if err != nil {
 		return CreateResult{}, err
 	}
-	if err := s.beginLifecycle(req.RepoID, manifest, h.RunID); err != nil {
+	generation, err := s.beginLifecycle(req.RepoID, manifest, h.RunID)
+	if err != nil {
 		return CreateResult{}, fmt.Errorf("begin baseline lifecycle: %w", err)
 	}
-	terminal, _, err := s.awaitStableCapture(ctx, req.Scenario, h, nil)
+	captureRunID := h.RunID
+	terminal, terminalRun, err := s.awaitStableCapture(ctx, req.Scenario, h, func(retry RunHandle) error {
+		if err := s.replaceLifecycleCaptureRun(req.RepoID, manifest, generation, captureRunID, retry.RunID); err != nil {
+			return err
+		}
+		captureRunID = retry.RunID
+		return nil
+	})
 	if err != nil {
-		_ = s.setLifecycle(req.RepoID, manifest, LifecycleFailed, h.RunID, err.Error())
+		_ = s.setLifecycle(req.RepoID, manifest, LifecycleFailed, terminalRun.RunID, err.Error(), generation)
 		return CreateResult{}, err
 	}
 	if err := s.validateBaselineEvidence(ctx, req.Scenario, terminal.RunID, terminal.Phases); err != nil {
-		_ = s.setLifecycle(req.RepoID, manifest, LifecycleFailed, h.RunID, err.Error())
+		_ = s.setLifecycle(req.RepoID, manifest, LifecycleFailed, terminalRun.RunID, err.Error(), generation)
 		return CreateResult{}, err
 	}
 	if err := s.attachRun(ctx, &manifest, req, terminal); err != nil {
-		_ = s.setLifecycle(req.RepoID, manifest, LifecycleFailed, h.RunID, err.Error())
+		_ = s.setLifecycle(req.RepoID, manifest, LifecycleFailed, terminalRun.RunID, err.Error(), generation)
 		return CreateResult{}, err
 	}
 
@@ -294,7 +302,7 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (CreateResult, 
 		_ = s.unpinRun(ctx, manifest)
 		return CreateResult{}, err
 	}
-	if err := s.setLifecycle(req.RepoID, manifest, LifecycleReady, manifest.RunID(), ""); err != nil {
+	if err := s.setLifecycle(req.RepoID, manifest, LifecycleReady, manifest.RunID(), "", generation); err != nil {
 		return CreateResult{}, s.rollbackUncommittedReady(ctx, req.RepoID, manifest, err)
 	}
 
@@ -308,10 +316,12 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (CreateResult, 
 // PendingCapture is the handle StartCapture hands to FinalizeCapture: everything
 // needed to pin the run and write the manifest once the durable run completes.
 type PendingCapture struct {
-	Manifest     BaselineManifest
-	Req          CreateRequest
-	Run          RunHandle
-	DirtyWarning string
+	Manifest               BaselineManifest
+	Req                    CreateRequest
+	Run                    RunHandle
+	LifecycleGeneration    int64
+	LifecyclePreviousRunID string
+	DirtyWarning           string
 }
 
 // StartCapture validates the request, captures git state, starts ONE
@@ -337,9 +347,11 @@ func (s *Service) StartCapture(ctx context.Context, req CreateRequest) (PendingC
 	}
 
 	pending := PendingCapture{Manifest: manifest, Req: req, Run: h}
-	if err := s.beginLifecycle(req.RepoID, manifest, h.RunID); err != nil {
+	generation, err := s.beginLifecycle(req.RepoID, manifest, h.RunID)
+	if err != nil {
 		return PendingCapture{}, err
 	}
+	pending.LifecycleGeneration = generation
 	if manifest.Git.Dirty {
 		pending.DirtyWarning = dirtyCaptureWarning(manifest.Git.DirtySummary)
 	}
@@ -356,12 +368,36 @@ func (s *Service) StartCapture(ctx context.Context, req CreateRequest) (PendingC
 // Genie waits may be long-lived, and must not prevent an unrelated terminal
 // capture from being committed.
 func (s *Service) FinalizeCapture(ctx context.Context, pending PendingCapture) (CreateResult, error) {
+	if pending.LifecycleGeneration == 0 {
+		// Compatibility for intents written before generation became part of the
+		// durable handoff: attach only when the lifecycle still names this run.
+		current, err := s.storage.LoadLifecycle(pending.Req.RepoID, pending.Manifest.Scenario, pending.Manifest.Branch, pending.Manifest.Name)
+		if err != nil {
+			return CreateResult{}, err
+		}
+		if current.RunID != pending.Run.RunID {
+			return CreateResult{}, fmt.Errorf("legacy capture intent no longer owns baseline lifecycle")
+		}
+		pending.LifecycleGeneration = current.Generation
+	}
+	expectedRunID := pending.LifecyclePreviousRunID
+	if expectedRunID == "" {
+		expectedRunID = pending.Run.RunID
+	}
+	if err := s.replaceLifecycleCaptureRun(pending.Req.RepoID, pending.Manifest, pending.LifecycleGeneration, expectedRunID, pending.Run.RunID); err != nil {
+		return CreateResult{}, err
+	}
 	res, _, err := s.awaitStableCapture(ctx, pending.Req.Scenario, pending.Run, func(retry RunHandle) error {
 		// Persist the replacement run before waiting on it. If this process is
 		// interrupted mid-retry, normal recovery resumes the new server-owned run
 		// instead of treating the raced attempt as a terminal baseline result.
+		previousRunID := pending.Run.RunID
+		pending.LifecyclePreviousRunID = previousRunID
 		pending.Run = retry
-		return s.saveSnapshotIntent(ctx, pending, "pending", "retrying after relevant source inputs changed during the prior attempt")
+		if err := s.saveSnapshotIntent(ctx, pending, "pending", "retrying after relevant source inputs changed during the prior attempt"); err != nil {
+			return err
+		}
+		return s.replaceLifecycleCaptureRun(pending.Req.RepoID, pending.Manifest, pending.LifecycleGeneration, previousRunID, retry.RunID)
 	})
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
@@ -370,12 +406,12 @@ func (s *Service) FinalizeCapture(ctx context.Context, pending PendingCapture) (
 			return CreateResult{}, err
 		}
 		msg := "comprehensive run failed: " + err.Error()
-		_ = s.setLifecycle(pending.Req.RepoID, pending.Manifest, LifecycleFailed, pending.Run.RunID, msg)
+		_ = s.setLifecycle(pending.Req.RepoID, pending.Manifest, LifecycleFailed, pending.Run.RunID, msg, pending.LifecycleGeneration)
 		_ = s.saveSnapshotIntent(ctx, pending, "failed", msg)
 		return CreateResult{}, fmt.Errorf("%s: %w", msg, err)
 	}
 	if err := s.validateBaselineEvidence(ctx, pending.Req.Scenario, res.RunID, res.Phases); err != nil {
-		_ = s.setLifecycle(pending.Req.RepoID, pending.Manifest, LifecycleFailed, pending.Run.RunID, err.Error())
+		_ = s.setLifecycle(pending.Req.RepoID, pending.Manifest, LifecycleFailed, pending.Run.RunID, err.Error(), pending.LifecycleGeneration)
 		_ = s.saveSnapshotIntent(ctx, pending, "failed", err.Error())
 		return CreateResult{}, err
 	}
@@ -413,7 +449,7 @@ func (s *Service) FinalizeCapture(ctx context.Context, pending PendingCapture) (
 		_ = s.saveSnapshotIntent(ctx, pending, "failed", err.Error())
 		return CreateResult{}, err
 	}
-	if err := s.setLifecycle(pending.Req.RepoID, manifest, LifecycleReady, manifest.RunID(), ""); err != nil {
+	if err := s.setLifecycle(pending.Req.RepoID, manifest, LifecycleReady, manifest.RunID(), "", pending.LifecycleGeneration); err != nil {
 		commitErr := s.rollbackUncommittedReady(ctx, pending.Req.RepoID, manifest, err)
 		_ = s.saveSnapshotIntent(ctx, pending, "failed", commitErr.Error())
 		return CreateResult{}, commitErr
@@ -449,25 +485,47 @@ func manifestForRun(seed BaselineManifest, result ExecResult) BaselineManifest {
 	return seed
 }
 
-func (s *Service) beginLifecycle(repoID int64, manifest BaselineManifest, runID string) error {
-	generation := int64(1)
-	if prior, err := s.storage.LoadLifecycle(repoID, manifest.Scenario, manifest.Branch, manifest.Name); err == nil {
-		generation = prior.Generation + 1
-	} else if !errors.Is(err, ErrNotFound) {
-		return err
-	}
-	return s.storage.SaveLifecycle(repoID, LifecycleRecord{Scenario: manifest.Scenario, Branch: manifest.Branch, Name: manifest.Name, Generation: generation, Status: LifecycleCapturing, RunID: runID, UpdatedAt: s.now().UTC()})
+func (s *Service) beginLifecycle(repoID int64, manifest BaselineManifest, runID string) (int64, error) {
+	var generation int64
+	err := s.storage.UpdateLifecycle(repoID, manifest.Scenario, manifest.Branch, manifest.Name, func(current *LifecycleRecord) error {
+		next, err := TransitionLifecycle(*current, LifecycleBeginCapture, LifecycleGenerationAny, "", runID, "", s.now().UTC())
+		if err != nil {
+			return err
+		}
+		*current, generation = next, next.Generation
+		return nil
+	})
+	return generation, err
 }
 
-func (s *Service) setLifecycle(repoID int64, manifest BaselineManifest, status LifecycleStatus, runID, message string) error {
-	record, err := s.storage.LoadLifecycle(repoID, manifest.Scenario, manifest.Branch, manifest.Name)
-	if errors.Is(err, ErrNotFound) {
-		record = LifecycleRecord{Scenario: manifest.Scenario, Branch: manifest.Branch, Name: manifest.Name, Generation: 1}
-	} else if err != nil {
-		return err
+func (s *Service) replaceLifecycleCaptureRun(repoID int64, manifest BaselineManifest, generation int64, expectedRunID, runID string) error {
+	return s.storage.UpdateLifecycle(repoID, manifest.Scenario, manifest.Branch, manifest.Name, func(current *LifecycleRecord) error {
+		next, err := TransitionLifecycle(*current, LifecycleReplaceCaptureRun, generation, expectedRunID, runID, "", s.now().UTC())
+		if err != nil {
+			return err
+		}
+		*current = next
+		return nil
+	})
+}
+
+func (s *Service) setLifecycle(repoID int64, manifest BaselineManifest, status LifecycleStatus, runID, message string, expectedGeneration int64) error {
+	event := map[LifecycleStatus]LifecycleEvent{
+		LifecycleReady:   LifecycleMarkReady,
+		LifecycleFailed:  LifecycleMarkFailed,
+		LifecycleDeleted: LifecycleMarkDeleted,
+	}[status]
+	if event == "" {
+		return fmt.Errorf("unsupported baseline lifecycle status %q", status)
 	}
-	record.Status, record.RunID, record.Error, record.UpdatedAt = status, runID, message, s.now().UTC()
-	return s.storage.SaveLifecycle(repoID, record)
+	return s.storage.UpdateLifecycle(repoID, manifest.Scenario, manifest.Branch, manifest.Name, func(current *LifecycleRecord) error {
+		next, err := TransitionLifecycle(*current, event, expectedGeneration, runID, runID, message, s.now().UTC())
+		if err != nil {
+			return err
+		}
+		*current = next
+		return nil
+	})
 }
 
 // awaitStableCapture owns one bounded retry for a raced source snapshot. A
@@ -539,20 +597,22 @@ func (s *Service) validateBaselineEvidence(ctx context.Context, scenario, runID 
 func (s *Service) saveSnapshotIntent(_ context.Context, pending PendingCapture, status, errMsg string) error {
 	now := s.now().UTC()
 	intent := SnapshotIntent{
-		Status:       status,
-		Error:        errMsg,
-		RepoID:       pending.Req.RepoID,
-		RepoDir:      pending.Req.RepoDir,
-		Scenario:     pending.Req.Scenario,
-		Branch:       pending.Manifest.Branch,
-		Name:         pending.Req.Name,
-		CreatedBy:    pending.Req.CreatedBy,
-		Reason:       pending.Req.Reason,
-		Manifest:     pending.Manifest,
-		Run:          pending.Run,
-		DirtyWarning: pending.DirtyWarning,
-		CreatedAt:    pending.Manifest.CreatedAt,
-		UpdatedAt:    now,
+		Status:                 status,
+		Error:                  errMsg,
+		RepoID:                 pending.Req.RepoID,
+		RepoDir:                pending.Req.RepoDir,
+		Scenario:               pending.Req.Scenario,
+		Branch:                 pending.Manifest.Branch,
+		Name:                   pending.Req.Name,
+		CreatedBy:              pending.Req.CreatedBy,
+		Reason:                 pending.Req.Reason,
+		Manifest:               pending.Manifest,
+		Run:                    pending.Run,
+		LifecycleGeneration:    pending.LifecycleGeneration,
+		LifecyclePreviousRunID: pending.LifecyclePreviousRunID,
+		DirtyWarning:           pending.DirtyWarning,
+		CreatedAt:              pending.Manifest.CreatedAt,
+		UpdatedAt:              now,
 	}
 	if intent.CreatedAt.IsZero() {
 		intent.CreatedAt = now
@@ -1245,7 +1305,7 @@ func (s *Service) Delete(ctx context.Context, repoID int64, scenario, branch, na
 	}
 	// Retire first: a concurrent finalizer must see the tombstone and never
 	// recreate the just-deleted baseline if unpinning is interrupted.
-	if err := s.setLifecycle(repoID, manifest, LifecycleDeleted, manifest.RunID(), "deleted by operator"); err != nil {
+	if err := s.setLifecycle(repoID, manifest, LifecycleDeleted, manifest.RunID(), "deleted by operator", LifecycleGenerationAny); err != nil {
 		return err
 	}
 	if err := s.unpinRun(ctx, manifest); err != nil {

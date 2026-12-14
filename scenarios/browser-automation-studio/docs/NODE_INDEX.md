@@ -2,7 +2,7 @@
 
 The palette is defined by `WORKFLOW_NODE_DEFINITIONS` and `NODE_CATEGORIES` in `ui/src/constants/nodeCategories.ts`. This table is generated from those UI registries; API/compiler support is enforced by its own scenario checks. Each detail link points to the node's maintained documentation.
 
-<!-- BEGIN GENERATED NODE INDEX source=ui/src/constants/nodeCategories.ts source_sha256=faf2e533284a8c10f515102903e92f51f2f1d823924ee11920e861fad7cc630b block_sha256=17aacce2dc3e4fba39a3d153ddcc79093e733b3a581c83b599957a0f6e694310 -->
+<!-- BEGIN GENERATED NODE INDEX source=ui/src/constants/nodeCategories.ts source_sha256=fea4e45311b0c5c4efea124428a0c60ec70e649b961fb59f2d370741ad2c71be block_sha256=17aacce2dc3e4fba39a3d153ddcc79093e733b3a581c83b599957a0f6e694310 -->
 | Category | Node | Description | Reference |
 | --- | --- | --- | --- |
 | Navigation & Context | Navigate | Navigate to URL or scenario | [Details](./nodes/navigate.md) |

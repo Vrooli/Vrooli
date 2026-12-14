@@ -3,12 +3,14 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import type { Draft } from "@vrooli/proto-types/content-desk/v1/artifacts/artifacts_pb";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { artifactsClient } from "../api/artifacts";
 import { reviewClient } from "../api/review";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { DashboardPage } from "./DashboardPage";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 type ReviewFilter = "needsReview" | "approved" | "published" | "all";
 const REVIEW_FILTERS: readonly ReviewFilter[] = ["needsReview", "approved", "published", "all"];
@@ -232,9 +234,9 @@ export function ReviewPage() {
               const value = verdicts[mode] ?? { result: "" as const, evidence: "", finding: "" };
               return <fieldset key={mode} className="grid gap-2 rounded-control border border-app-border p-3 sm:grid-cols-2">
                 <legend className="px-1 text-sm font-medium">{mode}</legend>
-                <label className="text-sm">{t(strings.pages.review.reviewResult)}<select data-testid={`review-result-${mode}`} aria-label={`${mode} ${t(strings.pages.review.reviewResult)}`} className="mt-1 block w-full rounded-control border border-app-border bg-app-background p-2" value={value.result} onChange={(event) => setVerdicts((current) => ({ ...current, [mode]: { ...value, result: event.target.value as "" | "pass" | "fail" } }))}><option value="">{t(strings.pages.review.chooseResult)}</option><option value="pass">{t(strings.pages.review.pass)}</option><option value="fail">{t(strings.pages.review.fail)}</option></select></label>
-                <label className="text-sm">{t(strings.pages.review.reviewEvidence)}<textarea data-testid={`review-evidence-${mode}`} aria-label={`${mode} ${t(strings.pages.review.reviewEvidence)}`} className="mt-1 block min-h-20 w-full rounded-control border border-app-border bg-app-background p-2" value={value.evidence} onChange={(event) => setVerdicts((current) => ({ ...current, [mode]: { ...value, evidence: event.target.value } }))} /></label>
-                {value.result === "fail" ? <label className="text-sm sm:col-span-2">{t(strings.pages.review.reviewFinding)}<textarea aria-label={`${mode} ${t(strings.pages.review.reviewFinding)}`} className="mt-1 block min-h-16 w-full rounded-control border border-app-border bg-app-background p-2" value={value.finding} onChange={(event) => setVerdicts((current) => ({ ...current, [mode]: { ...value, finding: event.target.value } }))} /></label> : null}
+                <label className="text-sm">{t(strings.pages.review.reviewResult)}<RclSelect options={[{ value: "", label: String(t(strings.pages.review.chooseResult)) }, { value: "pass", label: String(t(strings.pages.review.pass)) }, { value: "fail", label: String(t(strings.pages.review.fail)) }]} data-testid={`review-result-${mode}`} aria-label={`${mode} ${t(strings.pages.review.reviewResult)}`} className="mt-1 block w-full rounded-control border border-app-border bg-app-background p-2" value={value.result} onValueChange={(selectedValue) => setVerdicts((current) => ({ ...current, [mode]: { ...value, result: selectedValue as "" | "pass" | "fail" } }))}></RclSelect></label>
+                <label className="text-sm">{t(strings.pages.review.reviewEvidence)}<RclTextarea data-testid={`review-evidence-${mode}`} aria-label={`${mode} ${t(strings.pages.review.reviewEvidence)}`} className="mt-1 block min-h-20 w-full rounded-control border border-app-border bg-app-background p-2" value={value.evidence} onChange={(event) => setVerdicts((current) => ({ ...current, [mode]: { ...value, evidence: event.target.value } }))} /></label>
+                {value.result === "fail" ? <label className="text-sm sm:col-span-2">{t(strings.pages.review.reviewFinding)}<RclTextarea aria-label={`${mode} ${t(strings.pages.review.reviewFinding)}`} className="mt-1 block min-h-16 w-full rounded-control border border-app-border bg-app-background p-2" value={value.finding} onChange={(event) => setVerdicts((current) => ({ ...current, [mode]: { ...value, finding: event.target.value } }))} /></label> : null}
               </fieldset>;
             })}
             <Button disabled={reviewBusy || requiredModes.length === 0} onClick={() => void recordManualReview()}>{reviewBusy ? t(strings.pages.review.recordingReview) : t(strings.pages.review.recordReview)}</Button>

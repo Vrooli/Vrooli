@@ -33,8 +33,8 @@ describe("ScenarioTable", () => {
         onToggleAll={() => {}}
       />,
     );
-    expect(screen.getByTestId("scenario-row-alpha")).toBeInTheDocument();
-    expect(screen.getByTestId("scenario-row-beta")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Alpha/ })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Beta/ })).toBeInTheDocument();
     expect(screen.getByTestId("scenario-link-alpha")).toHaveAttribute("href", "/scenarios/alpha");
     expect(screen.getByTestId("scenario-row-error-beta")).toHaveTextContent("permission denied");
   });
@@ -50,7 +50,7 @@ describe("ScenarioTable", () => {
         onToggleAll={() => {}}
       />,
     );
-    await user.click(screen.getByTestId("scenario-select-alpha"));
+    await user.click(screen.getByRole("checkbox", { name: "Select alpha" }));
     expect(onToggleOne).toHaveBeenCalledWith("alpha");
   });
 
@@ -65,7 +65,7 @@ describe("ScenarioTable", () => {
         onToggleAll={onToggleAll}
       />,
     );
-    await user.click(screen.getByTestId("scenario-toggle-all"));
+    await user.click(screen.getByRole("checkbox", { name: "Select all scenarios" }));
     expect(onToggleAll).toHaveBeenCalledWith(true);
   });
 
@@ -78,6 +78,6 @@ describe("ScenarioTable", () => {
         onToggleAll={() => {}}
       />,
     );
-    expect(screen.getByTestId("scenario-toggle-all")).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select all scenarios" })).toBeChecked();
   });
 });

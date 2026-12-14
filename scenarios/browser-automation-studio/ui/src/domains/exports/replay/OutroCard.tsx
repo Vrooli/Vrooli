@@ -3,6 +3,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { ExternalLink } from 'lucide-react';
 import type { OutroCardSettings } from '@stores/settingsStore';
 import { useAssetStore } from '@stores/assetStore';
@@ -74,7 +75,7 @@ export function OutroCard({ settings }: OutroCardProps) {
     return null;
   }
 
-  const backgroundStyle: React.CSSProperties = backgroundUrl
+  const backgroundStyle: CSSProperties = backgroundUrl
     ? {
         backgroundImage: `url(${backgroundUrl})`,
         backgroundSize: 'cover',
@@ -83,6 +84,11 @@ export function OutroCard({ settings }: OutroCardProps) {
     : {
         backgroundColor: settings.backgroundColor,
       };
+  const textStyle: CSSProperties = { color: settings.textColor };
+  const ctaStyle: CSSProperties = {
+    backgroundColor: settings.textColor,
+    color: settings.backgroundColor,
+  };
 
   return (
     <div
@@ -91,7 +97,7 @@ export function OutroCard({ settings }: OutroCardProps) {
     >
       {/* Overlay for better text readability */}
       {backgroundUrl && (
-        <div className="absolute inset-0 bg-black/40" />
+        <div className="absolute inset-0 bg-[color:var(--color-contrast-dark)]/40" />
       )}
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-2xl">
@@ -109,7 +115,7 @@ export function OutroCard({ settings }: OutroCardProps) {
         {settings.title && (
           <h1
             className="text-4xl font-bold mb-6 leading-tight"
-            style={{ color: settings.textColor }}
+            style={textStyle}
           >
             {settings.title}
           </h1>
@@ -122,10 +128,7 @@ export function OutroCard({ settings }: OutroCardProps) {
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-lg transition-all hover:scale-105 hover:shadow-lg"
-            style={{
-              backgroundColor: settings.textColor,
-              color: settings.backgroundColor,
-            }}
+            style={ctaStyle}
           >
             {settings.ctaText}
             <ExternalLink size={18} />
@@ -136,7 +139,7 @@ export function OutroCard({ settings }: OutroCardProps) {
         {settings.ctaText && !settings.ctaUrl && (
           <p
             className="text-xl opacity-80"
-            style={{ color: settings.textColor }}
+            style={textStyle}
           >
             {settings.ctaText}
           </p>

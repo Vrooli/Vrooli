@@ -149,7 +149,7 @@ function PresetCard({ type, selected, onSelect, disabled }: PresetCardProps) {
         ${
           selected
             ? "border-flow-accent bg-flow-accent/10 shadow-lg shadow-flow-accent/20"
-            : "border-gray-700 bg-gray-800/50 hover:border-gray-600 hover:bg-gray-800"
+            : "border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/50 hover:border-[color:var(--color-neutral-gray-600)] hover:bg-[color:var(--color-neutral-gray-800)]"
         }
         ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}
       `}
@@ -157,13 +157,13 @@ function PresetCard({ type, selected, onSelect, disabled }: PresetCardProps) {
       {/* Selection indicator */}
       {selected && (
         <div className="absolute top-3 right-3 w-5 h-5 bg-flow-accent rounded-full flex items-center justify-center">
-          <Check size={12} className="text-white" />
+          <Check size={12} className="text-[color:var(--color-contrast-light)]" />
         </div>
       )}
 
       {/* Badge */}
       {config.badge && (
-        <span className="absolute -top-2 left-3 px-2 py-0.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-semibold rounded-full uppercase tracking-wide">
+        <span className="absolute -top-2 left-3 px-2 py-0.5 bg-gradient-to-r from-[color:var(--color-warning-amber-500)] to-[color:var(--color-warning-orange-500)] text-[color:var(--color-contrast-light)] text-[10px] font-semibold rounded-full uppercase tracking-wide">
           {config.badge}
         </span>
       )}
@@ -174,32 +174,32 @@ function PresetCard({ type, selected, onSelect, disabled }: PresetCardProps) {
           className={`w-10 h-10 rounded-lg flex items-center justify-center ${
             selected
               ? "bg-flow-accent/20 text-flow-accent"
-              : "bg-gray-700 text-gray-400"
+              : "bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-400)]"
           }`}
         >
           {config.icon}
         </div>
         <div>
           <h3
-            className={`font-semibold ${selected ? "text-white" : "text-gray-200"}`}
+            className={`font-semibold ${selected ? "text-[color:var(--color-contrast-light)]" : "text-[color:var(--color-neutral-gray-200)]"}`}
           >
             {config.title}
           </h3>
-          <p className="text-xs text-gray-500">{config.description}</p>
+          <p className="text-xs text-[color:var(--color-neutral-gray-500)]">{config.description}</p>
         </div>
       </div>
 
       {/* Folder preview for recommended */}
       {type === "recommended" && config.folders && (
-        <div className="mt-3 pt-3 border-t border-gray-700/50">
+        <div className="mt-3 pt-3 border-t border-[color:var(--color-neutral-gray-700)]/50">
           <div className="grid grid-cols-2 gap-2">
             {config.folders.map((folder) => (
               <div
                 key={folder.name}
-                className="flex items-center gap-2 text-xs text-gray-400"
+                className="flex items-center gap-2 text-xs text-[color:var(--color-neutral-gray-400)]"
               >
                 <span
-                  className={`${selected ? "text-flow-accent/70" : "text-gray-500"}`}
+                  className={`${selected ? "text-flow-accent/70" : "text-[color:var(--color-neutral-gray-500)]"}`}
                 >
                   {folder.icon}
                 </span>
@@ -449,8 +449,8 @@ function ProjectModal({
       onDismiss={onClose}
       ariaLabelledBy={titleId}
       size="default"
-      overlayClassName="bg-black/70 backdrop-blur-sm"
-      className="bg-gray-900 border border-gray-700/50 shadow-2xl rounded-2xl overflow-hidden"
+      overlayClassName="bg-[color:var(--color-contrast-dark)]/70 backdrop-blur-sm"
+      className="bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)]/50 shadow-2xl rounded-2xl overflow-hidden"
     >
       <div data-testid={selectors.dialogs.project.root}>
         {/* Header */}
@@ -464,7 +464,7 @@ function ProjectModal({
               });
               onClose();
             }}
-            className="absolute top-4 right-4 p-2 text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+            className="absolute top-4 right-4 p-2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
             aria-label="Close project modal"
           >
             <X size={18} />
@@ -472,16 +472,16 @@ function ProjectModal({
 
           {/* Icon & Title */}
           <div className="flex flex-col items-center text-center mb-2">
-            <div className="w-14 h-14 bg-gradient-to-br from-flow-accent/30 to-purple-500/20 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-flow-accent/10">
+            <div className="w-14 h-14 bg-gradient-to-br from-flow-accent/30 to-[color:var(--color-accent-purple-500)]/20 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-flow-accent/10">
               <FolderOpen size={28} className="text-flow-accent" />
             </div>
             <h2
               id={titleId}
-              className="text-xl font-bold text-white tracking-tight"
+              className="text-xl font-bold text-[color:var(--color-contrast-light)] tracking-tight"
             >
               {isEditing ? "Edit Project" : "Create New Project"}
             </h2>
-            <p className="text-sm text-gray-400 mt-1">
+            <p className="text-sm text-[color:var(--color-neutral-gray-400)] mt-1">
               {isEditing
                 ? "Update your project settings"
                 : "Organize your automations in one place"}
@@ -497,17 +497,17 @@ function ProjectModal({
         >
           {/* Error Message */}
           {error && (
-            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-3">
-              <div className="w-8 h-8 bg-red-500/20 rounded-lg flex items-center justify-center flex-shrink-0">
-                <AlertCircle size={16} className="text-red-400" />
+            <div className="mb-4 p-3 bg-[color:var(--color-danger-red-500)]/10 border border-[color:var(--color-danger-red-500)]/30 rounded-xl flex items-center gap-3">
+              <div className="w-8 h-8 bg-[color:var(--color-danger-red-500)]/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                <AlertCircle size={16} className="text-[color:var(--color-danger-red-400)]" />
               </div>
-              <span className="text-red-300 text-sm">{error}</span>
+              <span className="text-[color:var(--color-danger-red-300)] text-sm">{error}</span>
             </div>
           )}
 
           {/* Project Name */}
           <div className="mb-5">
-            <label className="block text-sm font-medium text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-300)] mb-2">
               Project Name
             </label>
             <input
@@ -518,16 +518,16 @@ function ProjectModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, name: e.target.value }))
               }
-              className={`w-full px-4 py-3 bg-gray-800/50 border-2 rounded-xl text-white placeholder-gray-500 focus:outline-none transition-colors ${
+              className={`w-full px-4 py-3 bg-[color:var(--color-neutral-gray-800)]/50 border-2 rounded-xl text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none transition-colors ${
                 validationErrors.name
-                  ? "border-red-500/50 focus:border-red-500"
-                  : "border-gray-700/50 focus:border-flow-accent"
+                  ? "border-[color:var(--color-danger-red-500)]/50 focus:border-[color:var(--color-danger-red-500)]"
+                  : "border-[color:var(--color-neutral-gray-700)]/50 focus:border-flow-accent"
               }`}
               placeholder="e.g., Visited Tracker Tests"
             />
             {validationErrors.name && (
               <p
-                className="mt-2 text-red-400 text-xs flex items-center gap-1"
+                className="mt-2 text-[color:var(--color-danger-red-400)] text-xs flex items-center gap-1"
                 data-testid={selectors.dialogs.project.nameError}
               >
                 <AlertCircle size={12} />
@@ -539,7 +539,7 @@ function ProjectModal({
           {/* Preset Selection - Only for create mode */}
           {!isEditing && (
             <div className="mb-5">
-              <label className="block text-sm font-medium text-gray-300 mb-3">
+              <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-300)] mb-3">
                 Project Structure
               </label>
               <div className="grid grid-cols-1 gap-3">
@@ -569,20 +569,20 @@ function ProjectModal({
                     value={presetPathsText}
                     onChange={(e) => setPresetPathsText(e.target.value)}
                     rows={3}
-                    className={`w-full px-4 py-3 bg-gray-800/50 border-2 rounded-xl text-white placeholder-gray-500 focus:outline-none font-mono text-sm resize-none transition-colors ${
+                    className={`w-full px-4 py-3 bg-[color:var(--color-neutral-gray-800)]/50 border-2 rounded-xl text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none font-mono text-sm resize-none transition-colors ${
                       validationErrors.preset_paths
-                        ? "border-red-500/50 focus:border-red-500"
-                        : "border-gray-700/50 focus:border-flow-accent"
+                        ? "border-[color:var(--color-danger-red-500)]/50 focus:border-[color:var(--color-danger-red-500)]"
+                        : "border-[color:var(--color-neutral-gray-700)]/50 focus:border-flow-accent"
                     }`}
                     placeholder={"tests\nscripts\ndata\nreports"}
                   />
                   {validationErrors.preset_paths ? (
-                    <p className="mt-2 text-red-400 text-xs flex items-center gap-1">
+                    <p className="mt-2 text-[color:var(--color-danger-red-400)] text-xs flex items-center gap-1">
                       <AlertCircle size={12} />
                       {validationErrors.preset_paths}
                     </p>
                   ) : (
-                    <p className="mt-2 text-xs text-gray-500">
+                    <p className="mt-2 text-xs text-[color:var(--color-neutral-gray-500)]">
                       One folder name per line
                     </p>
                   )}
@@ -591,9 +591,9 @@ function ProjectModal({
 
               {/* Preview of what will be created */}
               {presetPreview.length > 0 && preset !== "recommended" && (
-                <p className="mt-3 text-xs text-gray-500">
+                <p className="mt-3 text-xs text-[color:var(--color-neutral-gray-500)]">
                   Will create:{" "}
-                  <span className="text-gray-400 font-mono">
+                  <span className="text-[color:var(--color-neutral-gray-400)] font-mono">
                     {presetPreview.map((p) => `${p}/`).join(" ")}
                   </span>
                 </p>
@@ -607,7 +607,7 @@ function ProjectModal({
               type="button"
               data-testid={selectors.dialogs.project.advancedOptionsToggle}
               onClick={() => setShowAdvanced(!showAdvanced)}
-              className="flex items-center gap-2 text-sm text-gray-400 hover:text-gray-300 transition-colors"
+              className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-300)] transition-colors"
             >
               <ChevronDown
                 size={16}
@@ -620,9 +620,9 @@ function ProjectModal({
               <div className="mt-4 space-y-4 pl-1">
                 {/* Description */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-2">
+                  <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-400)] mb-2">
                     Description{" "}
-                    <span className="text-gray-600 font-normal">(optional)</span>
+                    <span className="text-[color:var(--color-neutral-gray-600)] font-normal">(optional)</span>
                   </label>
                   <textarea
                     data-testid={selectors.dialogs.project.descriptionInput}
@@ -634,14 +634,14 @@ function ProjectModal({
                       }))
                     }
                     rows={2}
-                    className="w-full px-4 py-3 bg-gray-800/50 border-2 border-gray-700/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-flow-accent resize-none transition-colors"
+                    className="w-full px-4 py-3 bg-[color:var(--color-neutral-gray-800)]/50 border-2 border-[color:var(--color-neutral-gray-700)]/50 rounded-xl text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent resize-none transition-colors"
                     placeholder="Describe what this project is for..."
                   />
                 </div>
 
                 {/* Folder Path */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-2">
+                  <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-400)] mb-2">
                     Storage Location
                   </label>
                   <input
@@ -655,20 +655,20 @@ function ProjectModal({
                         folder_path: e.target.value,
                       }));
                     }}
-                    className={`w-full px-4 py-3 bg-gray-800/50 border-2 rounded-xl text-white placeholder-gray-500 focus:outline-none font-mono text-sm transition-colors ${
+                    className={`w-full px-4 py-3 bg-[color:var(--color-neutral-gray-800)]/50 border-2 rounded-xl text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none font-mono text-sm transition-colors ${
                       validationErrors.folder_path
-                        ? "border-red-500/50 focus:border-red-500"
-                        : "border-gray-700/50 focus:border-flow-accent"
+                        ? "border-[color:var(--color-danger-red-500)]/50 focus:border-[color:var(--color-danger-red-500)]"
+                        : "border-[color:var(--color-neutral-gray-700)]/50 focus:border-flow-accent"
                     }`}
                     placeholder="/path/to/project/folder"
                   />
                   {validationErrors.folder_path ? (
-                    <p className="mt-2 text-red-400 text-xs flex items-center gap-1">
+                    <p className="mt-2 text-[color:var(--color-danger-red-400)] text-xs flex items-center gap-1">
                       <AlertCircle size={12} />
                       {validationErrors.folder_path}
                     </p>
                   ) : (
-                    <p className="mt-2 text-xs text-gray-500">
+                    <p className="mt-2 text-xs text-[color:var(--color-neutral-gray-500)]">
                       Auto-generated from project name. Edit to customize.
                     </p>
                   )}
@@ -688,7 +688,7 @@ function ProjectModal({
                 });
                 onClose();
               }}
-              className="px-5 py-2.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+              className="px-5 py-2.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors"
               disabled={isSubmitting}
             >
               Cancel
@@ -697,11 +697,11 @@ function ProjectModal({
               type="submit"
               data-testid={selectors.dialogs.project.submitButton}
               disabled={isSubmitting || isLoading}
-              className="px-5 py-2.5 bg-gradient-to-r from-flow-accent to-blue-600 text-white font-medium rounded-xl hover:from-blue-500 hover:to-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-flow-accent/20 hover:shadow-flow-accent/30"
+              className="px-5 py-2.5 bg-gradient-to-r from-flow-accent to-app-primary text-[color:var(--color-contrast-light)] font-medium rounded-xl hover:from-[color:var(--color-primary-blue-500)] hover:to-[color:var(--color-primary-blue-700)] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-flow-accent/20 hover:shadow-flow-accent/30"
             >
               {isSubmitting || isLoading ? (
                 <span className="flex items-center gap-2">
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-[color:var(--color-contrast-light)]/30 border-t-white rounded-full animate-spin" />
                   {isEditing ? "Updating..." : "Creating..."}
                 </span>
               ) : (

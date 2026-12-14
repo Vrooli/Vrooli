@@ -202,7 +202,10 @@ public final class MainActivity extends Activity {
     private void refreshSceneForCurrentTime() {
         String season = selectedSeason();
         if (staticSceneImage != null && !season.equals(appliedWallpaperSeason)) applyAmbientScene(staticSceneImage);
-        if (livingScene != null) livingScene.setScene(season, preferences.getString("weather-condition", ""));
+        if (livingScene != null) {
+            livingScene.setScene(season, preferences.getString("weather-condition", ""));
+            livingScene.refreshTimeOfDay();
+        }
     }
     private boolean livingBackgroundEnabled() { return "scene".equals(preferences.getString("background-style", "scene")); }
     private void applyBackgroundStyle() {
@@ -210,8 +213,9 @@ public final class MainActivity extends Activity {
         applyAmbientScene(staticSceneImage);
         livingScene.setScene(selectedSeason(), preferences.getString("weather-condition", ""));
         boolean living = livingBackgroundEnabled();
-        staticSceneImage.setVisibility(living ? View.GONE : View.VISIBLE);
-        ambientWash.setVisibility(living ? View.GONE : View.VISIBLE);
+        boolean waitingForScene = living && !livingScene.hasPresentedFrame();
+        staticSceneImage.setVisibility(!living || waitingForScene ? View.VISIBLE : View.GONE);
+        ambientWash.setVisibility(!living || waitingForScene ? View.VISIBLE : View.GONE);
         livingScene.setVisibility(living ? View.VISIBLE : View.GONE);
     }
     private TextView text(String value, int size, int color) { return TvTheme.text(this, value, size, color); }
@@ -234,6 +238,13 @@ public final class MainActivity extends Activity {
         refreshTimeWash();
         root.addView(wash, new FrameLayout.LayoutParams(-1, -1));
         livingScene = new LivingSceneView(this);
+        livingScene.setOnFirstFrameListener(() -> runOnUiThread(() -> {
+            if (destroyed) return;
+            boolean living = livingBackgroundEnabled();
+            boolean waitingForScene = living && !livingScene.hasPresentedFrame();
+            staticSceneImage.setVisibility(!living || waitingForScene ? View.VISIBLE : View.GONE);
+            ambientWash.setVisibility(!living || waitingForScene ? View.VISIBLE : View.GONE);
+        }));
         livingScene.setScene(selectedSeason(), preferences.getString("weather-condition", ""));
         root.addView(livingScene, new FrameLayout.LayoutParams(-1, -1));
         applyBackgroundStyle();
@@ -243,8 +254,8 @@ public final class MainActivity extends Activity {
         root.addView(shell, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout navigation = row();
         for (String name : new String[]{"Home", "TV apps", LIBRARY, "Inputs"}) {
-            TextView tab = new NavigationTab(this, name);
-            tab.setGravity(Gravity.CENTER); tab.setPadding(dp(8), dp(8), dp(8), dp(8));
+            TextView tab = new NavigationTab(this, name, navigationIcon(name));
+            tab.setGravity(Gravity.CENTER); tab.setPadding(0, dp(4), 0, dp(4));
             tab.setFocusable(true); tab.setClickable(true); tab.setId(View.generateViewId());
             tab.setOnClickListener(v -> { if (!name.equals(state.page)) navigate(name); });
             tab.setOnKeyListener((view, key, event) -> {
@@ -254,10 +265,7 @@ public final class MainActivity extends Activity {
                 if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) { tabs.get(next).requestFocus(); navigate(next); }
                 return true;
             });
-            tab.setOnFocusChangeListener((v, focused) -> {
-                tab.setBackground(TvTheme.navigationSelection(this, focused));
-            });
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(44)); params.rightMargin = dp(20);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(52), dp(46)); params.rightMargin = dp(12);
             navigation.addView(tab, params); tabs.put(name, tab);
         }
         View space = new View(this); navigation.addView(space, new LinearLayout.LayoutParams(0, 1, 1));
@@ -302,6 +310,14 @@ public final class MainActivity extends Activity {
         shell.addView(content, cp); root.setClipChildren(false);
         setContentView(root);
     }
+
+    private int navigationIcon(String name) {
+        if ("Home".equals(name)) return R.drawable.ic_home;
+        if ("TV apps".equals(name)) return R.drawable.ic_tv_apps;
+        if (LIBRARY.equals(name)) return R.drawable.ic_vrooli_rabbit;
+        return R.drawable.ic_input;
+    }
+
     private void refreshTimeWash() {
         if (ambientWash == null) return;
         int hour = LocalTime.now().getHour();

@@ -244,16 +244,16 @@ export function ScheduleModal({
       size="wide"
       className="!p-0"
     >
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] rounded-xl shadow-xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            <h2 className="text-lg font-semibold text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)]">
               {isEditing ? 'Edit Schedule' : 'Create Schedule'}
             </h2>
             {/* Show project and workflow context when pre-selected */}
             {isWorkflowPreSelected && (projectName || workflowName) && (
-              <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+              <div className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-0.5">
                 {projectName && (
                   <span className="flex items-center gap-1">
                     <FolderTree size={12} />
@@ -272,7 +272,7 @@ export function ScheduleModal({
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="p-2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-400)] dark:hover:text-[color:var(--color-neutral-gray-200)] rounded-lg hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-800)]"
           >
             <X size={20} />
           </button>
@@ -281,9 +281,9 @@ export function ScheduleModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
           {error && (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800">
-              <AlertCircle size={18} className="text-red-600 dark:text-red-400 flex-shrink-0" />
-              <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-[color:var(--color-danger-red-50)] dark:bg-[color:var(--color-danger-red-900)]/30 border border-[color:var(--color-danger-red-200)] dark:border-[color:var(--color-danger-red-800)]">
+              <AlertCircle size={18} className="text-[color:var(--color-danger-red-600)] dark:text-[color:var(--color-danger-red-400)] flex-shrink-0" />
+              <p className="text-sm text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-300)]">{error}</p>
             </div>
           )}
 
@@ -292,7 +292,7 @@ export function ScheduleModal({
             <>
               {/* Project Selector */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] mb-1.5">
                   <span className="flex items-center gap-1.5">
                     <FolderTree size={14} />
                     Project *
@@ -308,7 +308,7 @@ export function ScheduleModal({
 
               {/* Workflow Selector - filtered by selected project */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] mb-1.5">
                   <span className="flex items-center gap-1.5">
                     <Workflow size={14} />
                     Workflow *
@@ -319,7 +319,7 @@ export function ScheduleModal({
                     value={selectedWorkflowId}
                     onChange={(e) => setSelectedWorkflowId(e.target.value)}
                     disabled={!selectedProjectId}
-                    className="w-full px-3 py-2 pr-10 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full px-3 py-2 pr-10 rounded-lg border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-[color:var(--color-primary-blue-500)] appearance-none disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <option value="">
                       {!selectedProjectId
@@ -332,10 +332,10 @@ export function ScheduleModal({
                       </option>
                     ))}
                   </select>
-                  <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                  <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-400)] pointer-events-none" />
                 </div>
                 {filteredWorkflows.length === 0 && selectedProjectId && (
-                  <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                  <p className="mt-1 text-xs text-[color:var(--color-warning-amber-600)] dark:text-[color:var(--color-warning-amber-400)]">
                     No workflows in this project. Create a workflow first.
                   </p>
                 )}
@@ -345,7 +345,7 @@ export function ScheduleModal({
 
           {/* Name */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+            <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] mb-1.5">
               Schedule Name *
             </label>
             <input
@@ -353,13 +353,13 @@ export function ScheduleModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Daily morning check"
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full px-3 py-2 rounded-lg border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-[color:var(--color-primary-blue-500)]"
             />
           </div>
 
           {/* Description */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+            <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] mb-1.5">
               Description
             </label>
             <textarea
@@ -367,13 +367,13 @@ export function ScheduleModal({
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Optional description..."
               rows={2}
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+              className="w-full px-3 py-2 rounded-lg border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-[color:var(--color-primary-blue-500)] resize-none"
             />
           </div>
 
           {/* Start URL */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+            <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] mb-1.5">
               <span className="flex items-center gap-1.5">
                 <Link size={14} />
                 Start URL
@@ -384,9 +384,9 @@ export function ScheduleModal({
               value={startUrl}
               onChange={(e) => setStartUrl(e.target.value)}
               placeholder="https://example.com"
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full px-3 py-2 rounded-lg border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-[color:var(--color-primary-blue-500)]"
             />
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
               Required if the workflow doesn't start with a Navigate step
             </p>
           </div>
@@ -394,7 +394,7 @@ export function ScheduleModal({
           {/* Cron Expression */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">
                 Schedule Frequency *
               </label>
               <div className="flex items-center gap-2">
@@ -403,8 +403,8 @@ export function ScheduleModal({
                   onClick={() => setUsePreset(true)}
                   className={`px-2 py-1 text-xs rounded ${
                     usePreset
-                      ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300'
-                      : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+                      ? 'bg-[color:var(--color-primary-blue-100)] text-[color:var(--color-primary-blue-700)] dark:bg-[color:var(--color-primary-blue-900)]/50 dark:text-[color:var(--color-primary-blue-300)]'
+                      : 'bg-[color:var(--color-neutral-gray-100)] text-[color:var(--color-neutral-gray-600)] dark:bg-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-400)]'
                   }`}
                 >
                   Presets
@@ -414,8 +414,8 @@ export function ScheduleModal({
                   onClick={() => setUsePreset(false)}
                   className={`px-2 py-1 text-xs rounded ${
                     !usePreset
-                      ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300'
-                      : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+                      ? 'bg-[color:var(--color-primary-blue-100)] text-[color:var(--color-primary-blue-700)] dark:bg-[color:var(--color-primary-blue-900)]/50 dark:text-[color:var(--color-primary-blue-300)]'
+                      : 'bg-[color:var(--color-neutral-gray-100)] text-[color:var(--color-neutral-gray-600)] dark:bg-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-400)]'
                   }`}
                 >
                   Custom
@@ -428,7 +428,7 @@ export function ScheduleModal({
                 <select
                   value={selectedPreset ?? ''}
                   onChange={(e) => handlePresetChange(e.target.value)}
-                  className="w-full px-3 py-2 pr-10 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none"
+                  className="w-full px-3 py-2 pr-10 rounded-lg border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-[color:var(--color-primary-blue-500)] appearance-none"
                 >
                   {CRON_PRESETS.map((preset) => (
                     <option key={preset.value} value={preset.value}>
@@ -436,7 +436,7 @@ export function ScheduleModal({
                     </option>
                   ))}
                 </select>
-                <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-400)] pointer-events-none" />
               </div>
             ) : (
               <input
@@ -444,11 +444,11 @@ export function ScheduleModal({
                 value={cronExpression}
                 onChange={(e) => handleCustomCronChange(e.target.value)}
                 placeholder="* * * * *"
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 font-mono text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-lg border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] font-mono text-sm focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-[color:var(--color-primary-blue-500)]"
               />
             )}
 
-            <p className="mt-1.5 text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+            <p className="mt-1.5 text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] flex items-center gap-1.5">
               <Clock size={14} />
               {cronDescription}
             </p>
@@ -456,7 +456,7 @@ export function ScheduleModal({
 
           {/* Timezone */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+            <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] mb-1.5">
               <span className="flex items-center gap-1.5">
                 <Globe size={14} />
                 Timezone
@@ -466,7 +466,7 @@ export function ScheduleModal({
               <select
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
-                className="w-full px-3 py-2 pr-10 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none"
+                className="w-full px-3 py-2 pr-10 rounded-lg border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] focus:ring-2 focus:ring-[color:var(--color-primary-blue-500)] focus:border-[color:var(--color-primary-blue-500)] appearance-none"
               >
                 {COMMON_TIMEZONES.map((tz) => (
                   <option key={tz} value={tz}>
@@ -474,17 +474,17 @@ export function ScheduleModal({
                   </option>
                 ))}
               </select>
-              <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-400)] pointer-events-none" />
             </div>
           </div>
 
           {/* Active Toggle */}
           <div className="flex items-center justify-between">
             <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label className="text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">
                 Active
               </label>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]">
                 Schedule will run automatically when active
               </p>
             </div>
@@ -494,11 +494,11 @@ export function ScheduleModal({
               aria-checked={isActive}
               onClick={() => setIsActive(!isActive)}
               className={`relative w-11 h-6 rounded-full transition-colors ${
-                isActive ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'
+                isActive ? 'bg-[color:var(--color-success-green-500)]' : 'bg-[color:var(--color-neutral-gray-300)] dark:bg-[color:var(--color-neutral-gray-600)]'
               }`}
             >
               <span
-                className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                className={`absolute top-0.5 left-0.5 w-5 h-5 bg-app-surface rounded-full shadow transition-transform ${
                   isActive ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
@@ -507,11 +507,11 @@ export function ScheduleModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/50">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
+            className="px-4 py-2 text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-300)] dark:border-[color:var(--color-neutral-gray-600)] rounded-lg hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-[color:var(--color-neutral-gray-700)]"
           >
             Cancel
           </button>
@@ -519,7 +519,7 @@ export function ScheduleModal({
             type="button"
             onClick={handleSubmit}
             disabled={isSaving}
-            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-4 py-2 text-sm font-medium text-[color:var(--color-contrast-light)] bg-app-primary rounded-lg hover:bg-[color:var(--color-primary-blue-700)] disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isSaving ? 'Saving...' : isEditing ? 'Update Schedule' : 'Create Schedule'}
           </button>

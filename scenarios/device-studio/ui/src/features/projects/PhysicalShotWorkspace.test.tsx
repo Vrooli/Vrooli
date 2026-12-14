@@ -25,6 +25,16 @@ vi.mock("../../api/shots", async (importOriginal) => {
   return { ...actual, shotsClient: { ...actual.shotsClient, createShot: vi.fn(), getShot: vi.fn(), saveShot: vi.fn(), compileShot: vi.fn() } };
 });
 
+async function chooseSelectOption(user: ReturnType<typeof userEvent.setup>, label: string, value: string, index = 0) {
+  const nativeSelect = (await screen.findAllByLabelText(label)).filter((element): element is HTMLSelectElement => element instanceof HTMLSelectElement)[index];
+  const optionLabel = Array.from(nativeSelect?.options ?? []).find((option) => option.value === value)?.textContent?.trim();
+  if (!nativeSelect || optionLabel === undefined) throw new Error(`Missing select option ${value} for ${label}`);
+  const trigger = screen.getAllByRole("button", { name: label }).filter((element) => element.hasAttribute("data-rcl-select"))[index];
+  if (!trigger) throw new Error(`Missing select trigger ${label}`);
+  await user.click(trigger);
+  await user.click(await screen.findByRole("option", { name: optionLabel }));
+}
+
 const media = create(SourceMediaSchema, {
   id: "screen-source", projectId: "project-1", kind: SourceMediaKind.IMAGE, readiness: MediaReadiness.READY,
   originalFilename: "screen.png", mediaType: "image/png", sizeBytes: 4n, sha256: "a".repeat(64), width: 444, height: 965,
@@ -123,7 +133,7 @@ describe("physical still setup", () => {
 
     await waitFor(() => expect(resolvePhysicalShotPreset).toHaveBeenCalledTimes(2));
     expect(resolvePhysicalShotPreset).toHaveBeenLastCalledWith("phone-study-hero", 1);
-    await waitFor(() => expect(screen.getByRole("combobox", { name: i18n.t(strings.physical.selectSavedSetup) })).toHaveValue("phone-study-hero"));
+    await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.physical.selectSavedSetup) })).toHaveTextContent(savedPreset.preset.name));
   });
 
   it("initializes an unqualified laptop candidate and selects its exact refreshed preset", async () => {
@@ -131,11 +141,10 @@ describe("physical still setup", () => {
     vi.mocked(initializePhysicalStarter).mockResolvedValue({ refs: {} as never, preset: { $typeName: "vrooli.device_studio.v1.physical.ComponentRevisionRef", id: "laptop-upright-still", revision: 2, sha256: "a".repeat(64) } });
     vi.mocked(listPhysicalShotPresets).mockResolvedValue({ presets: [savedPreset.preset, { ...savedPreset.preset, presetId: "laptop-upright-still", revision: 2, sha256: "a".repeat(64), name: "Laptop · candidate only" }] } as never);
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
-    const select = await screen.findByRole("combobox", { name: i18n.t(strings.physical.initializeStarter) });
-    await user.selectOptions(select, "laptop-screen-upright-180");
-    await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.initializeStarter) }));
+    await chooseSelectOption(user, i18n.t(strings.physical.initializeStarter), "laptop-screen-upright-180");
+    await user.click(screen.getAllByRole("button", { name: i18n.t(strings.physical.initializeStarter) }).find((element) => !element.hasAttribute("data-rcl-select"))!);
     await waitFor(() => expect(initializePhysicalStarter).toHaveBeenCalledWith("laptop-screen-upright-180"));
-    await waitFor(() => expect(screen.getByRole("combobox", { name: i18n.t(strings.physical.selectSavedSetup) })).toHaveValue("laptop-upright-still"));
+    await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.physical.selectSavedSetup) })).toHaveTextContent("Laptop · candidate only"));
     expect(resolvePhysicalShotPreset).toHaveBeenCalledWith("laptop-upright-still", 2);
   });
 
@@ -146,7 +155,7 @@ describe("physical still setup", () => {
 
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), "screen-source");
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), "screen-source");
     expect(await screen.findByAltText(i18n.t(strings.physical.sourceAlt))).toHaveAttribute("src", "blob:screen");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
@@ -189,7 +198,7 @@ describe("physical still setup", () => {
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     expect(await screen.findByTestId("qualification-scope-status")).toHaveTextContent("Verified transferred visual setup review");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), "screen-source");
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), "screen-source");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.create) }));
@@ -211,7 +220,7 @@ describe("physical still setup", () => {
     expect(screen.queryByText(/Verified transferred visual setup review/)).not.toBeInTheDocument();
     expect(await screen.findByTestId("qualification-scope-status")).toHaveTextContent("Current selected setup is unreviewed");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), "screen-source");
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), "screen-source");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     expect(screen.getByRole("button", { name: i18n.t(strings.physical.create) })).toBeEnabled();
@@ -234,10 +243,10 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), "screen-source");
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.motion)), "motion");
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), "screen-source");
+    await chooseSelectOption(user, i18n.t(strings.physical.motion), "motion");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(await screen.findByLabelText(i18n.t(strings.physical.selectMotionCandidate)), JSON.stringify([motion.motionId, 9, "9".repeat(64)]));
+    await chooseSelectOption(user, i18n.t(strings.physical.selectMotionCandidate), JSON.stringify([motion.motionId, 9, "9".repeat(64)]));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.create) }));
     await waitFor(() => expect(shotsClient.createShot).toHaveBeenCalledTimes(1));
@@ -271,10 +280,10 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), "screen-source");
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.motion)), "motion");
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), "screen-source");
+    await chooseSelectOption(user, i18n.t(strings.physical.motion), "motion");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(await screen.findByLabelText(i18n.t(strings.physical.selectMotionCandidate)), JSON.stringify([motion.motionId, 10, "8".repeat(64)]));
+    await chooseSelectOption(user, i18n.t(strings.physical.selectMotionCandidate), JSON.stringify([motion.motionId, 10, "8".repeat(64)]));
     expect(screen.getByRole("alert")).toHaveTextContent(i18n.t(strings.physical.motionIncompatible));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     expect(screen.getByRole("button", { name: i18n.t(strings.physical.create) })).toBeDisabled();
@@ -299,11 +308,11 @@ describe("physical still setup", () => {
     vi.mocked(listPhysicalShotPresets).mockResolvedValue({ presets: [savedPreset.preset, other.preset] } as never);
     vi.mocked(resolvePhysicalShotPreset).mockImplementation((id) => Promise.resolve((id === "tablet-study-setup" ? other : savedPreset) as never));
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
-    await user.selectOptions(await screen.findByLabelText(i18n.t(strings.physical.selectSavedSetup)), "tablet-study-setup");
+    await chooseSelectOption(user, i18n.t(strings.physical.selectSavedSetup), "tablet-study-setup");
     await waitFor(() => expect(resolvePhysicalShotPreset).toHaveBeenCalledWith("tablet-study-setup", 1));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), "screen-source");
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), "screen-source");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.create) }));
@@ -317,12 +326,12 @@ describe("physical still setup", () => {
     const user = userEvent.setup();
     vi.mocked(listSceneCandidates).mockResolvedValue(create(ListSceneCandidatesResponseSchema, { candidates: [{ sceneId: "other-scene", revision: 2, sha256: "9".repeat(64), state: "candidate", candidate: create(SceneCandidateSchema, { sceneId: "other-scene" }) }], nextAfterSceneId: "" }));
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
-    const scenePicker = await screen.findByLabelText(i18n.t(strings.physical.selectSceneCandidate));
-    await user.selectOptions(scenePicker, JSON.stringify(["other-scene", 2, "9".repeat(64)]));
+    await screen.findByRole("button", { name: i18n.t(strings.physical.selectSceneCandidate) });
+    await chooseSelectOption(user, i18n.t(strings.physical.selectSceneCandidate), JSON.stringify(["other-scene", 2, "9".repeat(64)]));
     expect(await screen.findByTestId("physical-placement-unavailable")).toHaveTextContent(i18n.t(strings.physical.candidatePlacementUnavailable));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), "screen-source");
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), "screen-source");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.create) }));
@@ -337,13 +346,13 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
     const steps = await screen.findByRole("navigation", { name: i18n.t(strings.physical.steps) });
     await user.click(within(steps).getByRole("button", { name: /2\. Device/ }));
-    const devicePicker = await screen.findByLabelText(i18n.t(strings.physical.selectDeviceCandidate));
-    await user.selectOptions(devicePicker, JSON.stringify(["other-device", 4, "8".repeat(64)]));
+    await screen.findByRole("button", { name: i18n.t(strings.physical.selectDeviceCandidate) });
+    await chooseSelectOption(user, i18n.t(strings.physical.selectDeviceCandidate), JSON.stringify(["other-device", 4, "8".repeat(64)]));
     expect(await screen.findByTestId("physical-placement-unavailable")).toHaveTextContent(i18n.t(strings.physical.candidatePlacementUnavailable));
 
     await user.click(within(steps).getByRole("button", { name: /4\. Motion/ }));
-    const motionPicker = await screen.findByLabelText(i18n.t(strings.physical.selectMotionCandidate));
-    await user.selectOptions(motionPicker, JSON.stringify(["other-motion", 5, "7".repeat(64)]));
+    await screen.findByRole("button", { name: i18n.t(strings.physical.selectMotionCandidate) });
+    await chooseSelectOption(user, i18n.t(strings.physical.selectMotionCandidate), JSON.stringify(["other-motion", 5, "7".repeat(64)]));
     expect(screen.getByTestId("physical-placement-unavailable")).toBeInTheDocument();
     await user.click(within(steps).getByRole("button", { name: /5\. Export/ }));
     expect(screen.getByRole("button", { name: i18n.t(strings.physical.create) })).toBeDisabled();
@@ -385,11 +394,11 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={onCreated} onCancel={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), "video-source");
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), "video-source");
     expect(await screen.findByText(i18n.t(strings.physical.appOnlyCapture))).toBeInTheDocument();
     expect(screen.getByText(i18n.t(strings.physical.derivedRenderRaster))).toBeInTheDocument();
     expect(await screen.findByTestId("shot-video-timing")).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.shot.videoTrimEnd)), "24");
+    await chooseSelectOption(user, i18n.t(strings.shot.videoTrimEnd), "24");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.create) }));
@@ -427,8 +436,8 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), "video-source");
-    await user.selectOptions(await screen.findByLabelText(i18n.t(strings.shot.videoTrimEnd)), "240");
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), "video-source");
+    await chooseSelectOption(user, i18n.t(strings.shot.videoTrimEnd), "240");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.create) }));
@@ -445,7 +454,7 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), app.id);
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), app.id);
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.create) }));
@@ -464,8 +473,8 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), composed.id);
-    await user.selectOptions(screen.getAllByLabelText(i18n.t(strings.shot.captureArea))[0]!, String(CaptureArea.ALREADY_COMPOSED));
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), composed.id);
+    await chooseSelectOption(user, i18n.t(strings.shot.captureArea), String(CaptureArea.ALREADY_COMPOSED), 0);
     expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.physical.aspectIssue));
     expect(screen.getByText(i18n.t(strings.physical.derivedRenderRaster))).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
@@ -480,8 +489,8 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), media.id);
-    await user.selectOptions(screen.getAllByLabelText(i18n.t(strings.shot.captureArea))[0]!, String(CaptureArea.ALREADY_COMPOSED));
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), media.id);
+    await chooseSelectOption(user, i18n.t(strings.shot.captureArea), String(CaptureArea.ALREADY_COMPOSED), 0);
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.create) }));
@@ -504,9 +513,9 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), app.id);
-    await user.selectOptions(screen.getAllByLabelText(i18n.t(strings.shot.captureArea))[0]!, String(CaptureArea.APP_ONLY));
-    await user.selectOptions(screen.getAllByLabelText(i18n.t(strings.shot.presentationKind))[1]!, String(PresentationKind.BROWSER_DESKTOP));
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), app.id);
+    await chooseSelectOption(user, i18n.t(strings.shot.captureArea), String(CaptureArea.APP_ONLY), 0);
+    await chooseSelectOption(user, i18n.t(strings.shot.presentationKind), String(PresentationKind.BROWSER_DESKTOP), 1);
     await user.click(screen.getByText(i18n.t(strings.shot.browserChrome)));
     await user.type(screen.getByLabelText(i18n.t(strings.shot.windowTitle)), "Studio preview");
     await user.type(screen.getByLabelText(i18n.t(strings.shot.addressText)), "app.example.test");
@@ -531,8 +540,9 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    const sourceChoice = screen.getByLabelText(i18n.t(strings.physical.sourceSelect));
-    expect(within(sourceChoice).queryByRole("option", { name: /screen-capture/ })).not.toBeInTheDocument();
+    const sourceChoice = screen.getByRole("button", { name: i18n.t(strings.physical.sourceSelect) });
+    await user.click(sourceChoice);
+    expect(screen.queryByRole("option", { name: /screen-capture/ })).not.toBeInTheDocument();
   });
 
   it("reopens a saved physical-motion revision with pinned refs and its actual output profile", async () => {
@@ -645,7 +655,7 @@ describe("physical still setup", () => {
     vi.mocked(shotsClient.getShot).mockResolvedValue({ shot: create(ShotSchema, { id: "physical-shot", projectId: "project-1", name: head.name, headRevision: 2n }), head } as never);
     renderWithProviders(<PhysicalShotEditor projectId="project-1" shotId="physical-shot" />);
     await screen.findByTestId("physical-shot-editor");
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.shot.videoOutputRate)), "30");
+    await chooseSelectOption(user, i18n.t(strings.shot.videoOutputRate), "30");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.saveRevision) }));
     await waitFor(() => expect(shotsClient.saveShot).toHaveBeenCalled());
     const saved = vi.mocked(shotsClient.saveShot).mock.calls[0]?.[0].snapshot;
@@ -662,7 +672,7 @@ describe("physical still setup", () => {
     renderWithProviders(<NewPhysicalShot projectId="project-1" onCreated={vi.fn()} onCancel={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.sourceSelect)), "screen-source");
+    await chooseSelectOption(user, i18n.t(strings.physical.sourceSelect), "screen-source");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     await user.click(screen.getByRole("button", { name: i18n.t(strings.physical.continue) }));
     expect(screen.getByRole("button", { name: i18n.t(strings.physical.create) })).toBeDisabled();
@@ -717,8 +727,8 @@ describe("physical still setup", () => {
     renderWithProviders(<PhysicalShotEditor projectId="project-1" shotId="physical-shot" />);
     await screen.findByTestId("physical-shot-editor");
 
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.backend)), "CUDA");
-    await user.selectOptions(screen.getByLabelText(i18n.t(strings.physical.outputProfile)), "3840");
+    await chooseSelectOption(user, i18n.t(strings.physical.backend), "CUDA");
+    await chooseSelectOption(user, i18n.t(strings.physical.outputProfile), "3840");
     await user.click(screen.getByText(i18n.t(strings.physical.advanced)));
     fireEvent.change(within(screen.getByRole("group", { name: i18n.t(strings.physical.translationMeters) })).getAllByRole("spinbutton")[1]!, { target: { value: "0.751" } });
     fireEvent.change(screen.getByLabelText(i18n.t(strings.physical.tickNumerator)), { target: { value: "3" } });
@@ -804,10 +814,10 @@ describe("physical still setup", () => {
       expect(within(stepNavigation).getByRole("button", { name: new RegExp(i18n.t(label)) })).toBeInTheDocument();
     }
     expect(screen.getByTestId("physical-shot-editor").querySelector(".physical-shot__stage")).toBeInTheDocument();
-    expect(screen.getByLabelText(i18n.t(strings.physical.sourceSelect))).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: i18n.t(strings.physical.sourceSelect) }).filter((element) => element.hasAttribute("data-rcl-select")).length).toBeGreaterThan(0);
     await user.click(within(stepNavigation).getByRole("button", { name: `2. ${i18n.t(strings.physical.export)}` }));
-    expect(screen.getByLabelText(i18n.t(strings.physical.backend))).toBeInTheDocument();
-    expect(screen.queryByLabelText(i18n.t(strings.physical.sourceSelect))).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: i18n.t(strings.physical.backend) }).filter((element) => element.hasAttribute("data-rcl-select")).length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole("button", { name: i18n.t(strings.physical.sourceSelect) }).filter((element) => element.hasAttribute("data-rcl-select"))).toHaveLength(0);
     expect(screen.getByTestId("physical-shot-editor").querySelector(".physical-shot__stage")).toBeInTheDocument();
     await user.click(within(stepNavigation).getByRole("button", { name: `3. ${i18n.t(strings.physical.advanced)}` }));
     expect(screen.getByText(i18n.t(strings.physical.translationMeters))).toBeInTheDocument();

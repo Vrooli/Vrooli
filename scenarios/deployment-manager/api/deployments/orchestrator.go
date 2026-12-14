@@ -42,6 +42,9 @@ type DeployDesktopRequest struct {
 	SkipInstallers bool `json:"skip_installers,omitempty"`
 	// DeploymentMode is the mode for the desktop app (bundled, external-server, cloud-api)
 	DeploymentMode string `json:"deployment_mode,omitempty"`
+	// Distribution selects direct or an explicitly opted-in app-store channel.
+	Distribution        string `json:"distribution,omitempty"`
+	BundleTunnelManager bool   `json:"bundle_tunnel_manager,omitempty"`
 	// DryRun shows what would be done without doing it
 	DryRun bool `json:"dry_run,omitempty"`
 	// SigningConfig is the optional signing configuration to apply before building
@@ -514,7 +517,10 @@ func (o *Orchestrator) deployLoadProfile(ds *deployState) int {
 			return http.StatusInternalServerError
 		}
 		if !gate.Ready {
-			msg := fmt.Sprintf("release gate blocked for commit %s:", ds.req.GitCommitHash)
+			msg := fmt.Sprintf("release gate blocked for commit %s", ds.req.GitCommitHash)
+			if gate.Reason != "" {
+				msg += ": " + strings.ReplaceAll(gate.Reason, "_", " ")
+			}
 			for _, p := range gate.Platforms {
 				if p.Status != ApprovalStatusApproved {
 					msg += fmt.Sprintf(" %s=%s", p.Platform, p.Status)
@@ -609,6 +615,21 @@ func (o *Orchestrator) deployAssembleManifest(ds *deployState) int {
 		ds.response.Steps = append(ds.response.Steps, step)
 		ds.response.Status = "failed"
 		return http.StatusBadGateway
+	}
+	distribution := strings.TrimSpace(ds.req.Distribution)
+	if distribution == "" {
+		distribution = "direct"
+	}
+	needsTunnel := distribution == "direct" && (ds.profile.Scenario == "web-console" || ds.req.BundleTunnelManager)
+	if _, err := applyDistribution(manifest, ds.profile.Scenario, distribution, ds.req.BundleTunnelManager); err != nil {
+		code := http.StatusBadRequest
+		if needsTunnel {
+			code = http.StatusUnprocessableEntity
+		}
+		o.failStep(&step, err.Error())
+		ds.response.Steps = append(ds.response.Steps, step)
+		ds.response.Status = "failed"
+		return code
 	}
 
 	// Apply swaps from profile. A commercial release cannot continue with an
@@ -879,14 +900,27 @@ func (o *Orchestrator) deployGenerateWrapper(ds *deployState) {
 	defer cancel()
 
 	genReq := &QuickGenerateRequest{
-		ScenarioName:       ds.profile.Scenario,
-		TemplateType:       "universal",
-		DeploymentMode:     ds.deploymentMode,
-		BundleManifestPath: ds.response.ManifestPath,
-		Platforms:          ds.installerTargets,
-		StrategyID:         resolvePackagingStrategy(ds.req.StrategyID, ds.profile.Settings),
+		ScenarioName:        ds.profile.Scenario,
+		TemplateType:        "universal",
+		DeploymentMode:      ds.deploymentMode,
+		DistributionChannel: ds.manifest.Distribution,
+		BundleManifestPath:  ds.response.ManifestPath,
+		Platforms:           ds.installerTargets,
+		StrategyID:          resolvePackagingStrategy(ds.req.StrategyID, ds.profile.Settings),
 	}
 
+	if ds.deploymentMode == "bundled" {
+		id, path, err := desktopClient.generateBundle(packCtx, genReq)
+		ds.response.DesktopBuildID = id
+		if err != nil {
+			o.failStep(&step, fmt.Sprintf("desktop generation failed: %v", err))
+		} else {
+			ds.response.DesktopPath = path
+			o.successStep(&step, fmt.Sprintf("generated Electron wrapper at %s", path))
+		}
+		ds.response.Steps = append(ds.response.Steps, step)
+		return
+	}
 	genResp, err := desktopClient.QuickGenerate(packCtx, genReq)
 	if err != nil {
 		o.failStep(&step, fmt.Sprintf("desktop generation failed: %v", err))

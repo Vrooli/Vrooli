@@ -32,7 +32,10 @@ func TestJ14_SecondAppAdoptsIt(t *testing.T) {
 	for _, class := range []string{"config", "data", "cache", "logs", "state"} {
 		t.Setenv("VROOLI_"+strings.ToUpper(class)+"_ROOT", filepath.Join(home, class))
 	}
-	srv, err := NewServer()
+	srv, err := newServerWithOptions(serverOptions{
+		gitRunner:              &FakeGitRunner{},
+		startBackgroundWorkers: false,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

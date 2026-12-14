@@ -97,22 +97,6 @@
       "testId": "error-boundary-retry",
       "selector": "[data-testid=\"error-boundary-retry\"]"
     },
-    "shared.emptyState.root": {
-      "testId": "empty-state-root",
-      "selector": "[data-testid=\"empty-state-root\"]"
-    },
-    "shared.emptyState.title": {
-      "testId": "empty-state-title",
-      "selector": "[data-testid=\"empty-state-title\"]"
-    },
-    "shared.emptyState.description": {
-      "testId": "empty-state-description",
-      "selector": "[data-testid=\"empty-state-description\"]"
-    },
-    "shared.emptyState.action": {
-      "testId": "empty-state-action",
-      "selector": "[data-testid=\"empty-state-action\"]"
-    },
     "shared.errorState.root": {
       "testId": "error-state-root",
       "selector": "[data-testid=\"error-state-root\"]"
@@ -582,7 +566,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "9a03513ce09c8146abfa6b10f9789a74278e95b969b3144de8d544a10297d609",
-    "ui/src/consts/selectors.ts": "1d1c39db57411abc6bde1605399a3683114410425aea49d55563370451294066",
+    "ui/src/consts/selectors.ts": "d193d438317d76d72c47a2636d006b16111cc8228592b78fd416e5ee244c341a",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

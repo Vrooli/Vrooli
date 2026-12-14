@@ -1,11 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { StagedMessageCollection, StagedMessageJob, startMessage } from "./api";
 import { StagedMessageMode } from "@vrooli/proto-types/git-control-tower/v1/advisory/advisory_pb";
+import { holdsStagedMessageSelection, isMessageJobActive } from "./messageJobState";
+import { transitionDraftSession, type DraftSessionPhase } from "./draft-session/flow/transition";
 
 type AdmissionRequest = Parameters<typeof startMessage>[0];
 export interface DraftSession {
   generation: number;
-  phase: "idle" | "collecting" | "collected" | "cancelled";
+  phase: DraftSessionPhase;
   collection?: StagedMessageCollection;
   jobID?: string;
   initialMessage: string;
@@ -25,13 +27,15 @@ function restoredAdmission(value: unknown, repo: string, requestKey?: string): A
   const request = value as Partial<AdmissionRequest>;
   const continuation = typeof request.continuationOfJobId === "string" && Boolean(request.continuationOfJobId) && request.continuationOfJobId.length <= 200;
   if (request.repositoryId !== repo || !requestKey || request.requestKey !== requestKey ||
-    typeof request.collectionId !== "string" || !request.collectionId && !continuation || request.collectionId.length > 200 ||
-    typeof request.snapshotDigest !== "string" || !request.snapshotDigest || request.snapshotDigest.length > 200 ||
+    typeof request.collectionId !== "string" || request.collectionId.length > 200 ||
+    typeof request.snapshotDigest !== "string" || request.snapshotDigest.length > 200 ||
     typeof request.operatorNote !== "string" || request.operatorNote.length > 4000 ||
     !Array.isArray(request.selectedContextIds) || request.selectedContextIds.length > 20 ||
     !request.selectedContextIds.every(id => typeof id === "string" && id.length <= 300) ||
     request.mode !== undefined && request.mode !== StagedMessageMode.UNSPECIFIED && request.mode !== StagedMessageMode.QUICK && request.mode !== StagedMessageMode.DEEP ||
     request.continuationOfJobId !== undefined && (typeof request.continuationOfJobId !== "string" || request.continuationOfJobId.length > 200)) return;
+  const directQuick = request.collectionId === "" && request.snapshotDigest === "" && request.mode === StagedMessageMode.QUICK && request.selectedContextIds.length === 0 && !continuation;
+  if (!directQuick && ((!request.collectionId && !continuation) || !request.snapshotDigest)) return;
   return { repositoryId: repo, collectionId: request.collectionId, snapshotDigest: request.snapshotDigest,
     operatorNote: request.operatorNote, selectedContextIds: [...request.selectedContextIds], requestKey,
     mode: request.mode ?? StagedMessageMode.QUICK,
@@ -59,7 +63,9 @@ export function resetMessageSession(client: QueryClient, repo: string, expected:
   const current = client.getQueryData<DraftSession>(key);
   if (!current || current.generation !== expected.generation) return;
   client.setQueryData<DraftSession>(key, {
-    generation: current.generation + 1, phase: "idle", initialMessage: "", selectedContextIDs: [], note: "",
+    generation: current.generation + 1,
+    phase: transitionDraftSession({ status: current.phase }, { type: "reset" }).status,
+    initialMessage: "", selectedContextIDs: [], note: "",
   });
   try { localStorage.removeItem(storageKey(repo)); } catch { /* In-memory reset still succeeds. */ }
 }
@@ -86,7 +92,7 @@ export function retireCommittedMessageSession(client: QueryClient, repo: string,
 }
 
 export interface StagedSuggestionHold {
-  state: "drafting" | "ready";
+  state: "drafting" | "waiting" | "unknown" | "ready";
   paths: string[];
 }
 
@@ -102,6 +108,10 @@ export function stagedSuggestionHold(client: QueryClient, repo: string): StagedS
   // suggestion exists. Keep intercepting stage requests until the suggestion
   // lifecycle is terminal so a newly staged file can be queued instead of
   // silently making the existing suggestion stale.
-  if (session.phase === "collecting" || handle && !job || job && ["queued", "running", "cancelling"].includes(job.status)) return { state: "drafting", paths };
+  if (session.phase === "collecting" || handle && !job || job && holdsStagedMessageSelection(job.status)) {
+    const state = job?.status === "awaiting_provider" ? "waiting"
+      : isMessageJobActive(job?.status) ? "drafting" : "unknown";
+    return { state, paths };
+  }
   if (job?.status === "succeeded" && job.result || !job && session.phase === "collected" && session.collection?.suggestions.length) return { state: "ready", paths };
 }

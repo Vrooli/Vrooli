@@ -35,6 +35,7 @@ const (
 type stagedMessageWorkflowAPI interface {
 	StartWorkflowExecution(context.Context, *connect.Request[apipb.StartWorkflowExecutionRequest]) (*connect.Response[apipb.WorkflowExecutionResponse], error)
 	GetWorkflowExecution(context.Context, *connect.Request[apipb.GetWorkflowExecutionRequest]) (*connect.Response[apipb.WorkflowExecutionResponse], error)
+	GetWorkflowExecutionTrace(context.Context, *connect.Request[apipb.GetWorkflowExecutionTraceRequest]) (*connect.Response[apipb.GetWorkflowExecutionTraceResponse], error)
 	GetWorkflowExecutionResult(context.Context, *connect.Request[apipb.GetWorkflowExecutionResultRequest]) (*connect.Response[apipb.WorkflowExecutionResponse], error)
 	WaitWorkflowExecution(context.Context, *connect.Request[apipb.WaitWorkflowExecutionRequest]) (*connect.Response[apipb.WaitWorkflowExecutionResponse], error)
 	CancelWorkflowExecution(context.Context, *connect.Request[apipb.WorkflowExecutionOperationRequest]) (*connect.Response[apipb.WorkflowExecutionOperationResponse], error)
@@ -53,6 +54,7 @@ type stagedMessageAgent struct {
 	searchBudget time.Duration
 	inventory    func(context.Context, string, string, string, string) (map[int]bool, error)
 	evidence     func(context.Context, string, string, string, string) (map[int]bool, error)
+	childRun     func(context.Context, string) (*ampb.Run, error)
 }
 
 func newStagedMessageProvider(s *Server) stagedmessages.Provider {
@@ -88,6 +90,13 @@ func newStagedMessageProvider(s *Server) stagedmessages.Provider {
 		resolve: client.resolveBaseURL,
 		workflow: func(base string) stagedMessageWorkflowAPI {
 			return apiconnect.NewAgentManagerServiceClient(httpClient, base)
+		},
+		childRun: func(ctx context.Context, runID string) (*ampb.Run, error) {
+			response, err := client.GetRun(ctx, runID)
+			if err != nil {
+				return nil, err
+			}
+			return response.GetRun(), nil
 		},
 		search: func(base string) stagedMessageSearchAPI {
 			return domainconnect.NewConversationSearchServiceClient(httpClient, base)

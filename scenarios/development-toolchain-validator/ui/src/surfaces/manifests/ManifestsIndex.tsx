@@ -8,10 +8,10 @@ import { useTranslation } from "../../i18n";
 import { manifestClient, ConvergenceTarget } from "../../api/manifest";
 import { errorMessage } from "../../lib/errorMessage";
 import { ROUTES } from "../../routes.generated";
-import { Card } from "../../shared/ui/primitives/Card";
-import { Badge } from "../../shared/ui/primitives/Badge";
+import { Card } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { PanelHeader } from "../../shared/ui/composites/PanelHeader";
-import { EmptyState } from "../../shared/ui/composites/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { LoadingSkeleton } from "../../shared/ui/composites/LoadingSkeleton";
 
 /**
@@ -57,8 +57,7 @@ export function ManifestsIndex() {
       ) : null}
 
       {!listQuery.isLoading && manifests.length === 0 && !listQuery.error ? (
-        <EmptyState
-          testId={selectors.manifests.empty}
+        <EmptyState density="compact"
           icon={<FileCog className="h-8 w-8" aria-hidden />}
           title={t(strings.manifests.empty)}
           description={t(strings.manifests.emptyDescription)}
@@ -81,8 +80,8 @@ export function ManifestsIndex() {
                 className="w-full text-left"
               >
                 <Card
-                  surface="raised"
-                  className="transition-colors hover:border-app-accent"
+                  variant="surface"
+                  interactive
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -99,7 +98,7 @@ export function ManifestsIndex() {
                         })}
                       </p>
                     </div>
-                    <Badge variant="neutral">
+                    <Badge>
                       {m.convergenceTarget === ConvergenceTarget.EMPTY_DIFF
                         ? t(strings.manifests.convergenceEmptyDiff)
                         : t(strings.manifests.convergenceNone)}

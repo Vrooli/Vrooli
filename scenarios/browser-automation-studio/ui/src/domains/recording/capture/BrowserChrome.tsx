@@ -13,7 +13,7 @@
  * - Sync status when viewport is being updated
  */
 
-import { Profiler, memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Profiler, memo, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Palette, SlidersHorizontal, PanelLeft, Monitor, AlertTriangle, Loader2, ArrowLeft, ArrowRight, RotateCw, History } from 'lucide-react';
 import { BrowserUrlBar } from './BrowserUrlBar';
 import { FrameStatsDisplay } from './FrameStatsDisplay';
@@ -241,22 +241,27 @@ export const BrowserChrome = memo(function BrowserChrome({
     setHistoryPopup(null);
   }, [historyPopup, onNavigateToIndex]);
 
+  const historyPopupStyle = historyPopup ? {
+    '--history-popup-left': `${historyPopup.position.x}px`,
+    '--history-popup-top': `${historyPopup.position.y}px`,
+  } as CSSProperties : undefined;
+
   return (
     <Profiler id="BrowserChrome" onRender={onProfilerRender}>
     <div className={clsx(
-      'border-b border-gray-200 dark:border-gray-700 px-4 py-2.5 flex items-center gap-2 min-h-[52px]',
+      'border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] px-4 py-2.5 flex items-center gap-2 min-h-[52px]',
       className
     )}>
       {/* Left sidebar toggle - hidden when sidebar is open (sidebar has its own close button) */}
       {onToggleSidebar && !isSidebarOpen && (
         <button
           onClick={onToggleSidebar}
-          className="relative flex-shrink-0 p-1.5 rounded-lg border border-gray-700 bg-gray-800/70 text-gray-300 hover:text-white transition-colors"
+          className="relative flex-shrink-0 p-1.5 rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/70 text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)] transition-colors"
           title="Show timeline"
         >
           <PanelLeft size={16} />
           {actionCount > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-semibold text-white bg-blue-500 rounded-full">
+            <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-semibold text-[color:var(--color-contrast-light)] bg-[color:var(--color-primary-blue-500)] rounded-full">
               {actionCount > 99 ? '99+' : actionCount}
             </span>
           )}
@@ -274,8 +279,8 @@ export const BrowserChrome = memo(function BrowserChrome({
           className={clsx(
             'p-1.5 rounded-lg transition-colors',
             canGoBack && !readOnly
-              ? 'text-gray-300 hover:text-white hover:bg-gray-700/50'
-              : 'text-gray-600 cursor-not-allowed'
+              ? 'text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-700)]/50'
+              : 'text-[color:var(--color-neutral-gray-600)] cursor-not-allowed'
           )}
           title={canGoBack ? 'Go back (right-click for history)' : 'No back history'}
           aria-label="Go back"
@@ -292,8 +297,8 @@ export const BrowserChrome = memo(function BrowserChrome({
           className={clsx(
             'p-1.5 rounded-lg transition-colors',
             canGoForward && !readOnly
-              ? 'text-gray-300 hover:text-white hover:bg-gray-700/50'
-              : 'text-gray-600 cursor-not-allowed'
+              ? 'text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-700)]/50'
+              : 'text-[color:var(--color-neutral-gray-600)] cursor-not-allowed'
           )}
           title={canGoForward ? 'Go forward (right-click for history)' : 'No forward history'}
           aria-label="Go forward"
@@ -309,8 +314,8 @@ export const BrowserChrome = memo(function BrowserChrome({
           className={clsx(
             'p-1.5 rounded-lg transition-colors',
             readOnly
-              ? 'text-gray-600 cursor-not-allowed'
-              : 'text-gray-300 hover:text-white hover:bg-gray-700/50'
+              ? 'text-[color:var(--color-neutral-gray-600)] cursor-not-allowed'
+              : 'text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-700)]/50'
           )}
           title="Refresh page"
           aria-label="Refresh page"
@@ -344,8 +349,8 @@ export const BrowserChrome = memo(function BrowserChrome({
           className={clsx(
             'flex-shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-mono transition-colors',
             hasDimensionMismatch
-              ? 'bg-amber-500/10 border border-amber-500/30 text-amber-400'
-              : 'bg-gray-800/50 border border-gray-700/50 text-gray-400',
+              ? 'bg-[color:var(--color-warning-amber-500)]/10 border border-[color:var(--color-warning-amber-500)]/30 text-[color:var(--color-warning-amber-400)]'
+              : 'bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)]/50 text-[color:var(--color-neutral-gray-400)]',
           )}
           title={
             // Build a detailed tooltip showing viewport attribution
@@ -413,7 +418,7 @@ export const BrowserChrome = memo(function BrowserChrome({
             'flex-shrink-0 p-1.5 rounded-lg border transition-colors',
             showReplayStyle
               ? 'border-flow-accent/50 bg-flow-accent/10 text-flow-accent'
-              : 'border-gray-700 bg-gray-800/70 text-gray-300 hover:text-white',
+              : 'border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/70 text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)]',
           )}
           title="Toggle replay styling for the live preview"
         >
@@ -427,7 +432,7 @@ export const BrowserChrome = memo(function BrowserChrome({
           type="button"
           aria-label="Preview settings"
           onClick={onSettingsClick}
-          className="flex-shrink-0 p-1.5 text-gray-300 hover:text-white bg-gray-800/70 border border-gray-700 rounded-lg transition-colors"
+          className="flex-shrink-0 p-1.5 text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)] bg-[color:var(--color-neutral-gray-800)]/70 border border-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
           title="Configure stream and replay settings"
         >
           <SlidersHorizontal size={16} />
@@ -438,19 +443,16 @@ export const BrowserChrome = memo(function BrowserChrome({
       {historyPopup && (
         <div
           ref={popupRef}
-          className="fixed z-50 min-w-[280px] max-w-[400px] bg-gray-900 border border-gray-700 rounded-lg shadow-xl overflow-hidden"
-          style={{
-            left: historyPopup.position.x,
-            top: historyPopup.position.y,
-          }}
+          className="fixed left-[var(--history-popup-left)] top-[var(--history-popup-top)] z-50 min-w-[280px] max-w-[400px] bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)] rounded-lg shadow-xl overflow-hidden"
+          style={historyPopupStyle}
         >
           {/* Header */}
-          <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-700 bg-gray-800/50">
-            <History size={14} className="text-gray-400" />
-            <span className="text-xs font-medium text-gray-300">
+          <div className="flex items-center gap-2 px-3 py-2 border-b border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/50">
+            <History size={14} className="text-[color:var(--color-neutral-gray-400)]" />
+            <span className="text-xs font-medium text-[color:var(--color-neutral-gray-300)]">
               {historyPopup.type === 'back' ? 'Back History' : 'Forward History'}
             </span>
-            <span className="text-xs text-gray-500 ml-auto">
+            <span className="text-xs text-[color:var(--color-neutral-gray-500)] ml-auto">
               {historyPopup.entries.length} {historyPopup.entries.length === 1 ? 'page' : 'pages'}
             </span>
           </div>
@@ -461,12 +463,12 @@ export const BrowserChrome = memo(function BrowserChrome({
               <button
                 key={`${entry.url}-${index}`}
                 onClick={() => handlePopupNavigate(index)}
-                className="w-full text-left px-3 py-2 hover:bg-gray-800 border-b border-gray-800 last:border-b-0 transition-colors group"
+                className="w-full text-left px-3 py-2 hover:bg-[color:var(--color-neutral-gray-800)] border-b border-[color:var(--color-neutral-gray-800)] last:border-b-0 transition-colors group"
               >
-                <div className="text-sm text-gray-200 truncate group-hover:text-white">
+                <div className="text-sm text-[color:var(--color-neutral-gray-200)] truncate group-hover:text-[color:var(--color-contrast-light)]">
                   {entry.title || '(No title)'}
                 </div>
-                <div className="text-xs text-gray-500 truncate mt-0.5 font-mono">
+                <div className="text-xs text-[color:var(--color-neutral-gray-500)] truncate mt-0.5 font-mono">
                   {entry.url}
                 </div>
               </button>
@@ -475,13 +477,13 @@ export const BrowserChrome = memo(function BrowserChrome({
 
           {/* Footer with "Show All History" link */}
           {onOpenHistorySettings && (
-            <div className="px-3 py-2 border-t border-gray-700 bg-gray-800/30">
+            <div className="px-3 py-2 border-t border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/30">
               <button
                 onClick={() => {
                   setHistoryPopup(null);
                   onOpenHistorySettings();
                 }}
-                className="text-xs text-blue-400 hover:text-blue-300 hover:underline"
+                className="text-xs text-[color:var(--color-primary-blue-400)] hover:text-[color:var(--color-primary-blue-300)] hover:underline"
               >
                 Show All History...
               </button>

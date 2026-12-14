@@ -66,6 +66,7 @@ import { handleSessionRun } from '../../src/routes/session-run';
 import type { SessionState } from '../../src/types';
 import { BEHAVIOR_SETTINGS_KEY } from '../../src/browser-profile';
 import { logger, metrics } from '../../src/utils';
+import { ConsoleLogCollector, NetworkCollector } from '../../src/telemetry/collector';
 const fixture = `<!doctype html><style>
 #pane {width:180px;height:100px;overflow:scroll} #space {width:1400px;height:1000px}
 body {margin:0} #outside {width:2400px;height:1800px}
@@ -182,6 +183,78 @@ describe('typed browser action semantics', () => {
       if (saved) await rm(saved, { force: true });
     }
   });
+
+  it('detects failed network and console output in a real browser session', async () => {
+    const network = new NetworkCollector(page);
+    const consoleLogs = new ConsoleLogCollector(page);
+    await consoleLogs.start();
+    await page.route('http://quality-fixture.test/**', async (route) => {
+      if (route.request().url().endsWith('/http-error')) {
+        await route.fulfill({ status: 503, body: 'synthetic upstream outage' });
+      } else {
+        await route.abort('failed');
+      }
+    });
+
+    try {
+      const collectionStartedAt = Date.now();
+      await page.evaluate(async () => {
+        await fetch('http://quality-fixture.test/http-error').catch(() => undefined);
+        await fetch('http://quality-fixture.test/network-failure').catch(() => undefined);
+        console.error('synthetic browser-check console failure');
+      });
+
+      const deadline = collectionStartedAt + 1000;
+      while (Date.now() < deadline) {
+        if (network.getEvents().length >= 2 && consoleLogs.getLogs().length > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const collectionElapsedMs = Date.now() - collectionStartedAt;
+      expect(collectionElapsedMs).toBeLessThan(1000);
+      expect(network.getEvents()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ type: 'response', status: 503, ok: false }),
+          expect.objectContaining({ type: 'failure' }),
+        ])
+      );
+      expect(consoleLogs.getLogs()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ type: 'error', text: 'synthetic browser-check console failure' }),
+        ])
+      );
+    } finally {
+      network.dispose();
+      await consoleLogs.dispose();
+    }
+  }, 10000);
+
+  it('waits for delayed readiness and fails within the requested bound when it never arrives', async () => {
+    const wait = new WaitHandler();
+    await page.evaluate(() => {
+      window.setTimeout(() => {
+        const ready = document.createElement('button');
+        ready.id = 'delayed-ready';
+        ready.textContent = 'Ready';
+        document.body.append(ready);
+      }, 60);
+    });
+
+    const ready = await wait.execute(
+      createTypedInstruction('wait', { selector: '#delayed-ready', timeoutMs: 500 }),
+      context
+    );
+    expect(ready.success).toBe(true);
+
+    const startedAt = Date.now();
+    const missing = await wait.execute(
+      createTypedInstruction('wait', { selector: '#never-ready', timeoutMs: 100 }),
+      context
+    );
+    const elapsedMs = Date.now() - startedAt;
+    expect(missing.success).toBe(false);
+    expect(elapsedMs).toBeGreaterThanOrEqual(80);
+    expect(elapsedMs).toBeLessThan(1000);
+  }, 10000);
 
   it('captures a real Chromium CDP GUID download into the target-owned private root', async () => {
     const root = await mkdtemp(join(os.tmpdir(), 'bas-real-cdp-download-'));
@@ -583,7 +656,7 @@ describe('typed browser action semantics', () => {
     ])
       registry.register(handler);
     let sequence = 0;
-    const run = async (action: ActionDefinition, expectedSuccess = true) => {
+    const run = async (action: ActionDefinition, expectedSuccess = true, expectedStatus = 200) => {
       const response = createMockHttpResponse();
       const operation = ++sequence;
       await handleSessionRun(
@@ -609,7 +682,8 @@ describe('typed browser action semantics', () => {
         logger,
         metrics
       );
-      expect(response.statusCode).toBe(200);
+      expect(response.statusCode).toBe(expectedStatus);
+      if (expectedStatus !== 200) return response.getJSON();
       const result = response.getJSON();
       if (expectedSuccess) expect(result.failure).toBeUndefined();
       expect({
@@ -795,9 +869,10 @@ describe('typed browser action semantics', () => {
         type: ActionType.CLICK,
         params: { case: 'click', value: create(ClickParamsSchema, { selector: '#button' }) },
       }),
-      false
+      false,
+      403
     );
-    expect(refused.failure.message).toMatch(/detached/);
+    expect(refused.error.message).toMatch(/Selected frame is detached/);
     expect(
       (await events()).filter((event: { type: string }) => event.type === 'click')
     ).toHaveLength(1);

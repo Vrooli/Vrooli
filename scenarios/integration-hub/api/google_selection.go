@@ -28,49 +28,62 @@ func (s googleCandidateStager) candidate(owner, id string) (googleCandidate, err
 // unbound connection record; Mail must separately request account binding and
 // current credentials, and no mailbox synchronization is started here.
 func (s googleCandidateStager) selectCandidate(ctx context.Context, owner, id string) (ConnectionRecord, error) {
-	c, err := s.candidate(owner, id)
+	candidate, err := s.candidateForSelection(ctx, owner, id)
+	if err != nil {
+		return ConnectionRecord{}, errGoogleCandidate
+	}
+	if err := s.verifySelectionCredential(ctx, candidate); err != nil {
+		return ConnectionRecord{}, errGoogleCandidate
+	}
+	return s.commitCandidateSelection(ctx, owner, id, candidate)
+}
+
+func (s googleCandidateStager) candidateForSelection(ctx context.Context, owner, id string) (googleCandidate, error) {
+	candidate, err := s.candidate(owner, id)
 	if err != nil || s.credentials == nil {
-		return ConnectionRecord{}, errGoogleCandidate
+		return googleCandidate{}, errGoogleCandidate
 	}
-	if c.Status == "provisioning" {
-		if _, err = s.reconcile(ctx, owner, id); err != nil {
-			return ConnectionRecord{}, errGoogleCandidate
+	if candidate.Status == "provisioning" {
+		if _, err := s.reconcile(ctx, owner, id); err != nil {
+			return googleCandidate{}, errGoogleCandidate
 		}
-		c, err = s.candidate(owner, id)
+		candidate, err = s.candidate(owner, id)
 		if err != nil {
-			return ConnectionRecord{}, errGoogleCandidate
+			return googleCandidate{}, errGoogleCandidate
 		}
 	}
-	if c.Status != "pending_selection" && c.Status != "selected" {
-		return ConnectionRecord{}, errGoogleCandidate
+	if candidate.Status != "pending_selection" && candidate.Status != "selected" {
+		return googleCandidate{}, errGoogleCandidate
 	}
-	status, err := s.credentials.Status(ctx, c.CredentialRef, googleRefreshField)
-	if err != nil || !status.Configured || status.ProviderState != "available" || status.Version == "" || status.Version != c.CredentialVersion {
-		return ConnectionRecord{}, errGoogleCandidate
+	return candidate, nil
+}
+
+func (s googleCandidateStager) verifySelectionCredential(ctx context.Context, candidate googleCandidate) error {
+	status, err := s.credentials.Status(ctx, candidate.CredentialRef, googleRefreshField)
+	if err != nil || !status.Configured || status.ProviderState != "available" || status.Version == "" || status.Version != candidate.CredentialVersion {
+		return errGoogleCandidate
 	}
+	return nil
+}
+
+func (s googleCandidateStager) commitCandidateSelection(ctx context.Context, owner, id string, candidate googleCandidate) (ConnectionRecord, error) {
 	s.store.mu.Lock()
 	defer s.store.mu.Unlock()
 	key := googleCandidateKey(owner, id)
 	current, ok := s.store.data.GoogleCandidates[key]
-	if !ok || current.Owner != owner || current.CredentialVersion != c.CredentialVersion || current.CredentialRef != c.CredentialRef {
+	if !ok || !sameSelectionCredential(current, owner, candidate) {
 		return ConnectionRecord{}, errGoogleCandidate
 	}
 	connectionID := googleConnectionID(id)
 	connectionKey := connectionStoreKey(owner, connectionID)
 	if current.Status == "selected" {
-		record, ok := s.store.data.Connections[connectionKey]
-		if !ok || record.Owner != owner || record.GoogleCandidateID != id {
-			return ConnectionRecord{}, errGoogleCandidate
-		}
-		return record, nil
+		return s.selectedConnectionLocked(connectionKey, owner, id)
 	}
 	if current.Status != "pending_selection" {
 		return ConnectionRecord{}, errGoogleCandidate
 	}
-	for _, other := range s.store.data.Connections {
-		if other.Owner == owner && other.ConnectorID == "gmail" && other.AccountIdentity == current.ProviderSubject && len(other.Bindings) != 0 {
-			return ConnectionRecord{}, errGoogleCandidate
-		}
+	if s.gmailAccountAlreadyBound(owner, current.ProviderSubject) {
+		return ConnectionRecord{}, errGoogleCandidate
 	}
 	if _, exists := s.store.data.Connections[connectionKey]; exists {
 		return ConnectionRecord{}, errGoogleCandidate
@@ -83,12 +96,33 @@ func (s googleCandidateStager) selectCandidate(ctx context.Context, owner, id st
 	s.store.data.Connections[connectionKey] = record
 	current.Status = "selected"
 	s.store.data.GoogleCandidates[key] = current
-	if err = s.store.saveLocked(); err != nil {
+	if err := s.store.saveLocked(ctx); err != nil {
 		delete(s.store.data.Connections, connectionKey)
-		s.store.data.GoogleCandidates[key] = c
+		s.store.data.GoogleCandidates[key] = candidate
 		return ConnectionRecord{}, errGoogleCandidate
 	}
 	return record, nil
+}
+
+func sameSelectionCredential(current googleCandidate, owner string, observed googleCandidate) bool {
+	return current.Owner == owner && current.ID == observed.ID && current.CredentialVersion == observed.CredentialVersion && current.CredentialRef == observed.CredentialRef
+}
+
+func (s googleCandidateStager) selectedConnectionLocked(key, owner, id string) (ConnectionRecord, error) {
+	record, ok := s.store.data.Connections[key]
+	if !ok || record.Owner != owner || record.GoogleCandidateID != id {
+		return ConnectionRecord{}, errGoogleCandidate
+	}
+	return record, nil
+}
+
+func (s googleCandidateStager) gmailAccountAlreadyBound(owner, subject string) bool {
+	for _, other := range s.store.data.Connections {
+		if other.Owner == owner && other.ConnectorID == "gmail" && other.AccountIdentity == subject && len(other.Bindings) != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 type googleCandidateResponse struct {
@@ -102,7 +136,7 @@ type googleCandidateResponse struct {
 func googleCandidateHandler(stager googleCandidateStager) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		googleOAuthHeaders(w)
-		if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		if !googleCandidateMethodAllowed(r.Method) {
 			w.Header().Set("Allow", "GET, POST")
 			http.Error(w, "method not allowed", 405)
 			return
@@ -141,4 +175,13 @@ func googleCandidateHandler(stager googleCandidateStager) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(out)
 	})
+}
+
+func googleCandidateMethodAllowed(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodPost:
+		return true
+	default:
+		return false
+	}
 }

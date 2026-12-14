@@ -1,17 +1,18 @@
 import { HistorySafetyBadge } from "./PushSafetyIndicators";
-import { ChevronDown, ChevronRight, GitCommit, Loader2, SlidersHorizontal, Eye, FileText, X, StepForward, Filter, MoreVertical } from "lucide-react";
+import { GitCommit, Loader2, SlidersHorizontal, Eye, FileText, X, StepForward, Filter, MoreVertical } from "lucide-react";
 import { Profiler, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { onProfilerRender } from "../lib/profiler";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
+import { Card, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1";
 import { ScrollArea } from "./ui/scroll-area";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { BottomSheet, BottomSheetAction } from "./ui/bottom-sheet";
 import type { RepoHistoryEntry } from "../lib/api";
 import type { GroupingRule } from "./FileList";
 import { HistoryFiltersModal } from "./HistoryFiltersModal";
 import { parseCommitGroup, buildContinueMessage } from "../lib/commitGroup";
-import { useIsMobile } from "../hooks";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
+import { WorkspacePaneHeader, WorkspacePaneCollapseButton } from "./WorkspacePaneHeader";
 
 function commitCheckBadgeClass(status: string) {
   switch (status) {
@@ -20,9 +21,9 @@ function commitCheckBadgeClass(status: string) {
     case "failed":
       return "border-red-500/35 bg-red-500/10 text-red-200";
     case "timeout":
-      return "border-amber-500/35 bg-amber-500/10 text-amber-200";
+      return "border-app-warning/35 bg-app-warning/10 text-amber-200";
     default:
-      return "border-slate-600/60 bg-slate-800/40 text-slate-300";
+      return "border-slate-600/60 bg-app-surface-muted/40 text-slate-300";
   }
 }
 
@@ -180,9 +181,8 @@ function GitHistoryImpl({
   onFilterGroup,
   onClearGroupFilter,
 }: GitHistoryProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 639px), (max-width: 939px) and (max-height: 480px)");
   const [mobileActionEntry, setMobileActionEntry] = useState<HistoryEntry | null>(null);
-  const handleToggleCollapse = onToggleCollapse ?? (() => {});
   const handleSearchChange = onSearchQueryChange ?? (() => {});
   const handleScopeChange = onScopeFilterChange ?? (() => {});
   const handleWorkingSetChange = onWorkingSetOnlyChange ?? (() => {});
@@ -490,28 +490,17 @@ function GitHistoryImpl({
   return (
     <>
       <Card
-        className="flex flex-col min-w-0"
+        className="flex min-h-0 min-w-0 flex-col"
         style={{ height: collapsed ? "auto" : fillHeight ? "100%" : height }}
         data-testid="git-history-panel"
       >
-        <CardHeader className="flex-row items-center justify-between space-y-0 py-3 gap-2 min-w-0">
+        <WorkspacePaneHeader className="min-w-0">
           <CardTitle className="flex items-center gap-2 min-w-0">
-            <button
-              className="p-1 rounded hover:bg-slate-800/70 transition-colors"
-              onClick={handleToggleCollapse}
-              aria-label={collapsed ? "Expand history" : "Collapse history"}
-              type="button"
-            >
-              {collapsed ? (
-                <ChevronRight className="h-3 w-3 text-slate-400" />
-              ) : (
-                <ChevronDown className="h-3 w-3 text-slate-400" />
-              )}
-            </button>
-            <GitCommit className="h-3.5 w-3.5 text-slate-400" />
+            {!isMobile && <WorkspacePaneCollapseButton collapsed={collapsed} onToggle={onToggleCollapse} label="history" />}
+            <GitCommit className="h-3.5 w-3.5 text-app-muted-foreground" />
             <span className="truncate">History</span>
           </CardTitle>
-          <div className="flex items-center gap-2 ml-auto">
+          {!collapsed && <div className="flex items-center gap-2 ml-auto">
             {blameFileName && (
               <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-blue-900/30 border border-blue-800/50">
                 <FileText className="h-3 w-3 text-blue-400" />
@@ -528,24 +517,20 @@ function GitHistoryImpl({
               </div>
             )}
             <Button
-              variant="secondary"
+              variant={hasActiveFilters ? "primary" : "secondary"}
               size="sm"
-              className={`h-7 px-2 text-[10px] ${
-                hasActiveFilters ? "bg-white/10 text-white" : ""
-              }`}
               onClick={handleOpenFilters}
+              icon={<SlidersHorizontal className="h-4 w-4" />}
               type="button"
-              style={{ background: "transparent" }}
             >
-              <SlidersHorizontal className="h-3 w-3 mr-1" />
               Filters
             </Button>
             <span className="text-xs text-slate-600">{countLabel}</span>
-          </div>
-        </CardHeader>
+          </div>}
+        </WorkspacePaneHeader>
 
         {!collapsed && (
-          <CardContent className="flex-1 min-w-0 p-0 overflow-hidden flex flex-col">
+          <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-0">
             {activeGroupFilter && (
               <div className="flex items-center gap-1.5 px-3 py-2 rounded bg-violet-900/30 border border-violet-800/50 mx-2 mt-2 mb-1">
                 <Filter className="h-3 w-3 text-violet-400 flex-shrink-0" />
@@ -567,7 +552,7 @@ function GitHistoryImpl({
               ref={scrollRef}
               onScroll={handleScroll}
             >
-              <div style={{ paddingBottom: 48 }}>
+              <div className="pb-12">
               {isLoading && (
                 <div className="flex items-center justify-center py-6 text-slate-500 text-sm">
                   <Loader2 className="h-4 w-4 animate-spin mr-2 text-slate-500" />
@@ -576,12 +561,12 @@ function GitHistoryImpl({
               )}
               {!isLoading && error && (
                 <div className="flex flex-col items-center justify-center py-6 text-center">
-                  <p className="text-sm text-red-400">History unavailable</p>
+                  <p className="text-sm text-app-danger">History unavailable</p>
                   <p className="text-xs text-red-500/80 mt-1">{error.message}</p>
                 </div>
               )}
               {!isLoading && detailsPending && (
-                <div className="rounded-md border border-slate-800/70 bg-slate-950/50 px-3 py-2 text-xs text-slate-500 mb-2">
+                <div className="rounded-md border border-slate-800/70 bg-app-background/50 px-3 py-2 text-xs text-slate-500 mb-2">
                   Loading detailed history for filters...
                 </div>
               )}
@@ -617,9 +602,9 @@ function GitHistoryImpl({
                       (selectedCommitHash && selectedCommitHash.startsWith(entry.hash))
                     );
                     const nodeTone = isUnpushed ? "bg-amber-400" : "bg-emerald-400";
-                    const lineTone = isUnpushed ? "bg-amber-500/30" : "bg-emerald-500/30";
+                    const lineTone = isUnpushed ? "bg-app-warning/30" : "bg-emerald-500/30";
                     const chipTone = isUnpushed
-                      ? "border-amber-500/40 text-amber-200 bg-amber-500/10"
+                      ? "border-app-warning/40 text-amber-200 bg-app-warning/10"
                       : "border-emerald-500/40 text-emerald-200 bg-emerald-500/10";
                     const showHeadBadge = Boolean(
                       entry.headBranch && entry.isHead && entry.remoteBranches.length === 0
@@ -644,8 +629,8 @@ function GitHistoryImpl({
                         }}
                         className={`group rounded-lg border px-2 py-2 text-slate-200 transition-colors ${
                           isSelected
-                            ? "border-amber-500/60 bg-amber-950/40 ring-1 ring-amber-500/30"
-                            : "border-slate-800/70 bg-slate-950/30 hover:bg-slate-900/60"
+                            ? "border-app-warning/60 bg-amber-950/40 ring-1 ring-app-warning/30"
+                            : "border-slate-800/70 bg-app-background/30 hover:bg-app-surface/60"
                         } ${canSelect ? "cursor-pointer" : ""}`}
                         onClick={canSelect ? () => handleCommitClick(entry) : undefined}
                         role={canSelect ? "button" : undefined}
@@ -672,15 +657,15 @@ function GitHistoryImpl({
                             />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-app-muted-foreground">
                               {entry.hash && (
-                                <span className="rounded border border-slate-800/80 bg-slate-950/70 px-1.5 py-0.5 text-[10px] text-slate-300">
+                                <span className="rounded border border-slate-800/80 bg-app-background/70 px-1.5 py-0.5 text-[10px] text-slate-300">
                                   {entry.hash}
                                 </span>
                               )}
                               {entry.hash && <HistorySafetyBadge hash={entry.hash} unpushed={Boolean(isUnpushed)} />}
                               {isSelected && (
-                                <span className="rounded border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-200 flex items-center gap-1">
+                                <span className="rounded border border-app-warning/40 bg-app-warning/20 px-1.5 py-0.5 text-[10px] text-amber-200 flex items-center gap-1">
                                   <Eye className="h-2.5 w-2.5" />
                                   viewing
                                 </span>
@@ -712,7 +697,7 @@ function GitHistoryImpl({
                             <div className="mt-1 text-xs text-slate-200 whitespace-pre-wrap break-words">
                               {entry.message}
                             </div>
-                            {isSelected && details && <details className="mt-2 text-xs text-slate-400" open onClick={(event) => event.stopPropagation()}><summary className="cursor-pointer">Commit context &amp; links</summary>{details.body && <p className="mt-2 whitespace-pre-wrap break-words">{details.body}</p>}<ul className="mt-2 space-y-1">{details.trailers?.map((trailer, index) => <li key={`${trailer.key}-${index}`} className="break-all" title={trailer.detail}>{trailer.kind === "proposal" && onOpenProposal ? <button className="min-h-8 text-cyan-300 hover:underline" onClick={() => onOpenProposal(trailer.value)}>View proposal · {trailer.value}</button> : <span>{trailer.key}: {trailer.value}</span>}<span className="ml-2 text-[10px] text-slate-500">{trailer.detail}</span></li>)}</ul></details>}
+                            {isSelected && details && <details className="mt-2 text-xs text-app-muted-foreground" open onClick={(event) => event.stopPropagation()}><summary className="cursor-pointer">Commit context &amp; links</summary>{details.body && <p className="mt-2 whitespace-pre-wrap break-words">{details.body}</p>}<ul className="mt-2 space-y-1">{details.trailers?.map((trailer, index) => <li key={`${trailer.key}-${index}`} className="break-all" title={trailer.detail}>{trailer.kind === "proposal" && onOpenProposal ? <button className="min-h-8 text-cyan-300 hover:underline" onClick={() => onOpenProposal(trailer.value)}>View proposal · {trailer.value}</button> : <span>{trailer.key}: {trailer.value}</span>}<span className="ml-2 text-[10px] text-slate-500">{trailer.detail}</span></li>)}</ul></details>}
 
                           </div>
                           {((continuationFor(entry) && onContinueCommit) || (groupFor(entry) && onFilterGroup)) && (
@@ -726,7 +711,7 @@ function GitHistoryImpl({
                                 aria-label="Commit group actions"
                                 data-testid="history-mobile-actions-btn"
                               >
-                                <MoreVertical className="h-4 w-4 text-slate-400" />
+                                <MoreVertical className="h-4 w-4 text-app-muted-foreground" />
                               </button>
                             ) : (
                               <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-all flex-shrink-0 self-center">

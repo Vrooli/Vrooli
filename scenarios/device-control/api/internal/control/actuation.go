@@ -408,6 +408,14 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 	if err != nil {
 		return Audit{}, err
 	}
+	operationCtx, finish, err := s.registerSessionOperation(ctx, session, deviceID, 30*time.Second)
+	if err != nil {
+		return Audit{}, err
+	}
+	defer finish()
+	if err := authorizeAgentRunOperation(operationCtx); err != nil {
+		return Audit{}, err
+	}
 	if _, _, err := s.requireCurrentDeviceObservation(deviceID); err != nil {
 		return Audit{}, err
 	}
@@ -436,7 +444,10 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 			return Audit{}, fmt.Errorf("transport %q does not currently prove capability %q for device %q", request.Transport, directActuationCapability(request), deviceID)
 		}
 	}
-	adapter, ok := s.strategyForEffect(deviceID, request.Transport)
+	adapter, ok, err := s.leasedEffectStrategy(operationCtx, session, deviceID, request.Transport)
+	if err != nil {
+		return Audit{}, err
+	}
 	if !ok {
 		return Audit{}, fmt.Errorf("transport %q is unavailable for device %q", request.Transport, deviceID)
 	}
@@ -479,14 +490,6 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 	}
 	if request.Key == "" && repeat != 1 {
 		return Audit{}, fmt.Errorf("repeat is supported only for key actuation")
-	}
-	operationCtx, finish, err := s.registerSessionOperation(ctx, session, deviceID, 30*time.Second)
-	if err != nil {
-		return Audit{}, err
-	}
-	defer finish()
-	if err := authorizeAgentRunOperation(operationCtx); err != nil {
-		return Audit{}, err
 	}
 	causationID := uuid.NewString()
 	s.mu.Lock()

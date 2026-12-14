@@ -13,10 +13,10 @@ import { SourceEvidence } from "./SourceEvidence";
 
 function Stat({ value, label, detail }: { value: string; label: string; detail?: string }) {
   return (
-    <div className="min-w-0 bg-slate-950 px-4 py-3">
+    <div className="min-w-0 bg-app-background px-4 py-3">
       <div className="text-xl font-semibold tabular-nums text-slate-100">{value}</div>
-      <div className="text-[11px] text-slate-400">{label}</div>
-      {detail && <div className="mt-2 text-[11px] text-slate-400">{detail}</div>}
+      <div className="text-[11px] text-app-muted-foreground">{label}</div>
+      {detail && <div className="mt-2 text-[11px] text-app-muted-foreground">{detail}</div>}
     </div>
   );
 }
@@ -33,28 +33,28 @@ export function SnapshotOverview({ controller, onSelect }: { controller: DeskCon
     <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6" data-testid="release-snapshot">
       <div>
         <h2 className="text-lg font-semibold text-slate-100">{summarized ? "Snapshot" : "Snapshot ready"}</h2>
-        <p className="mt-1 text-sm leading-relaxed text-slate-400">
+        <p className="mt-1 text-sm leading-relaxed text-app-muted-foreground">
           Inspect the changes between the pinned commits. Select an area to review its fact sheet and sources.
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-800 bg-slate-800 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-800 bg-app-surface-muted lg:grid-cols-4">
         <Stat value={formatCount(t?.commits)} label={`commits on ${desk.head?.ref}, not on ${desk.base?.ref}`} />
         <Stat value={formatCount(t?.areas)} label="areas changed" detail={`${t?.newAreas ?? 0} new · ${t?.changedAreas ?? 0} changed · ${t?.removedAreas ?? 0} removed`} />
         <Stat value={formatCount(t?.filesChanged)} label="files changed" detail={`+${formatCount(t?.linesAdded)} −${formatCount(t?.linesRemoved)} lines`} />
         <Stat value={percent(t?.commitsWithoutDescription ?? 0, t?.commits ?? 0)} label="commits with no description" />
       </div>
       <div className="overflow-hidden rounded-lg border border-slate-800">
-        <div className="flex items-baseline justify-between border-b border-slate-800 px-4 py-3"><h3 className="font-semibold text-slate-200">Largest areas</h3><span className="text-xs text-slate-400">Changed lines</span></div>
+        <div className="flex items-baseline justify-between border-b border-slate-800 px-4 py-3"><h3 className="font-semibold text-slate-200">Largest areas</h3><span className="text-xs text-app-muted-foreground">Changed lines</span></div>
         <ul>
           {largest.map((row) => {
             const { prefix, name } = areaName(row);
             return (
               <li key={row.key} className="border-b border-slate-800/60 last:border-0">
-                <button type="button" onClick={() => onSelect(row.key)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left hover:bg-slate-800/40 sm:grid-cols-[auto_minmax(0,14rem)_minmax(0,1fr)_auto]">
+                <button type="button" onClick={() => onSelect(row.key)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left hover:bg-app-surface-muted/40 sm:grid-cols-[auto_minmax(0,14rem)_minmax(0,1fr)_auto]">
                   <StatusBadge change={row.change} />
-                  <span className="truncate font-mono text-xs text-slate-200"><span className="text-slate-400">{prefix}</span>{name}</span>
+                  <span className="truncate font-mono text-xs text-slate-200"><span className="text-app-muted-foreground">{prefix}</span>{name}</span>
                   <span className="hidden truncate text-sm text-slate-300 sm:block">{row.tagline || ""}</span>
-                  <span className="text-xs tabular-nums text-slate-400">{formatCount(changedLines(row))}</span>
+                  <span className="text-xs tabular-nums text-app-muted-foreground">{formatCount(changedLines(row))}</span>
                 </button>
               </li>
             );
@@ -67,21 +67,21 @@ export function SnapshotOverview({ controller, onSelect }: { controller: DeskCon
         <div>
           <SectionLabel>Each area summary reads</SectionLabel>
           <ul className="space-y-1.5 text-sm text-slate-300">
-            <li className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-slate-400" />README and PRD changes between the two commits</li>
-            <li className="flex items-center gap-2"><List className="h-3.5 w-3.5 text-slate-400" />New and removed commands, API methods and UI pages</li>
-            <li className="flex items-center gap-2"><Bot className="h-3.5 w-3.5 text-slate-400" />Agent Manager sessions that touched the area</li>
-            <li className="flex items-center gap-2"><BookOpen className="h-3.5 w-3.5 text-slate-400" />Journal work-records and plans that name it</li>
-            <li className="flex items-center gap-2"><GitCommitHorizontal className="h-3.5 w-3.5 text-slate-400" />Commit titles, grouped into series</li>
+            <li className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-app-muted-foreground" />README and PRD changes between the two commits</li>
+            <li className="flex items-center gap-2"><List className="h-3.5 w-3.5 text-app-muted-foreground" />New and removed commands, API methods and UI pages</li>
+            <li className="flex items-center gap-2"><Bot className="h-3.5 w-3.5 text-app-muted-foreground" />Agent Manager sessions that touched the area</li>
+            <li className="flex items-center gap-2"><BookOpen className="h-3.5 w-3.5 text-app-muted-foreground" />Journal work-records and plans that name it</li>
+            <li className="flex items-center gap-2"><GitCommitHorizontal className="h-3.5 w-3.5 text-app-muted-foreground" />Commit titles, grouped into series</li>
           </ul>
         </div>
         <div>
           <SectionLabel>Style learned from</SectionLabel>
           <div className="flex flex-wrap gap-2">
             {desk.styleExamples.map((s) => <Ref key={s.version + s.source}>{s.version}{s.source ? ` · ${s.source}` : ""}</Ref>)}
-            {desk.styleExamples.length === 0 && <span className="text-xs text-slate-400">Built-in examples</span>}
+            {desk.styleExamples.length === 0 && <span className="text-xs text-app-muted-foreground">Built-in examples</span>}
           </div>
-          <p className="mt-2 text-sm leading-relaxed text-slate-400">{desk.styleExamples[0]?.description || "Themed sections with a tagline, bold-label bullets, then Getting started, Road ahead and Contributors."}</p>
-          <p className="mt-3 flex items-center gap-1.5 text-[11px] text-slate-400"><Lock className="h-3 w-3" />Saved release files in docs/releases become examples next time.</p>
+          <p className="mt-2 text-sm leading-relaxed text-app-muted-foreground">{desk.styleExamples[0]?.description || "Themed sections with a tagline, bold-label bullets, then Getting started, Road ahead and Contributors."}</p>
+          <p className="mt-3 flex items-center gap-1.5 text-[11px] text-app-muted-foreground"><Lock className="h-3 w-3" />Saved release files in docs/releases become examples next time.</p>
         </div>
       </div>
       </details>
@@ -105,21 +105,21 @@ function FactSheet({ facts }: { facts: ReleaseFactSheet }) {
     <Card>
       <SectionLabel>Fact sheet · no AI</SectionLabel>
       <dl className="space-y-1.5 text-sm">
-        {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-slate-400">{k}</dt><dd className="text-right tabular-nums text-slate-200">{v}</dd></div>)}
+        {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-app-muted-foreground">{k}</dt><dd className="text-right tabular-nums text-slate-200">{v}</dd></div>)}
       </dl>
       {facts.series.length > 0 && (
         <div className="mt-3 space-y-1">
           <SectionLabel>Commit series</SectionLabel>
-          {facts.series.slice(0, 4).map((s) => <div key={s.firstCommit} className="flex justify-between gap-2 text-xs"><span className="truncate text-slate-300">{s.title}</span><span className="text-slate-400">{s.count} commits</span></div>)}
+          {facts.series.slice(0, 4).map((s) => <div key={s.firstCommit} className="flex justify-between gap-2 text-xs"><span className="truncate text-slate-300">{s.title}</span><span className="text-app-muted-foreground">{s.count} commits</span></div>)}
         </div>
       )}
       {facts.activity.length > 1 && (
         <div className="mt-3">
           <SectionLabel>Commit activity</SectionLabel>
           <div className="flex h-10 items-end gap-0.5" aria-label="Commits per week">
-            {facts.activity.map((b) => <span key={b.weekStart} title={`${b.weekStart}: ${b.commits}`} className="w-2 rounded-sm bg-cyan-700" style={{ height: `${Math.max(8, (b.commits / max) * 100)}%` }} />)}
+            {facts.activity.map((b) => { const height = Math.max(8, (b.commits / max) * 100); return <span key={b.weekStart} title={`${b.weekStart}: ${b.commits}`} className="flex h-full w-2 items-end"><svg aria-hidden="true" className="h-full w-full" viewBox="0 0 1 100" preserveAspectRatio="none"><rect className="fill-cyan-700" y={100 - height} width="1" height={height} /></svg></span>; })}
           </div>
-          <div className="mt-1 flex justify-between text-[10px] text-slate-400"><span>{shortDate(facts.firstCommitAt)}</span><span>{shortDate(facts.lastCommitAt)}</span></div>
+          <div className="mt-1 flex justify-between text-[10px] text-app-muted-foreground"><span>{shortDate(facts.firstCommitAt)}</span><span>{shortDate(facts.lastCommitAt)}</span></div>
         </div>
       )}
     </Card>
@@ -134,14 +134,14 @@ function SourceList({ sources, listId, origin }: { sources: ReleaseSource[]; lis
       <ol className="space-y-2.5">
         {sources.map((s, i) => (
           <li key={s.id} id={`${listId}-${i + 1}`} tabIndex={-1} className="flex scroll-my-4 gap-2 rounded focus:outline focus:outline-2 focus:outline-cyan-500">
-            <span className="w-4 shrink-0 text-right text-[11px] text-cyan-400">{i + 1}</span>
+            <span className="w-4 shrink-0 text-right text-[11px] text-app-primary">{i + 1}</span>
             <div className="min-w-0 flex-1">
               <SourceEvidence source={s} />
               {origin?.source === s.id && <button type="button" className="mt-1 rounded px-1 py-1 text-xs text-sky-300 hover:underline" onClick={() => document.getElementById(origin.buttonId)?.focus()}>Return to claim</button>}
             </div>
           </li>
         ))}
-        {sources.length === 0 && <li className="text-xs text-slate-400">No sources yet.</li>}
+        {sources.length === 0 && <li className="text-xs text-app-muted-foreground">No sources yet.</li>}
       </ol>
     </Card>
   );
@@ -160,7 +160,7 @@ function SummaryCard({ area, onEdit, listId, onCite }: { area: ReleaseArea; onEd
     return (
       <Card>
         <div className="flex items-center justify-between"><SectionLabel>Summary</SectionLabel><button type="button" className={buttonClass.ghost} onClick={onEdit}><Pencil className="h-3 w-3" />Write one</button></div>
-        <p className="text-sm text-slate-400">{jobIsActive(summary?.state) ? "Summarizing…" : "No summary yet. The fact sheet is ready."}</p>
+        <p className="text-sm text-app-muted-foreground">{jobIsActive(summary?.state) ? "Summarizing…" : "No summary yet. The fact sheet is ready."}</p>
       </Card>
     );
   }
@@ -177,13 +177,13 @@ function SummaryCard({ area, onEdit, listId, onCite }: { area: ReleaseArea; onEd
               if (!number) return <span key={id} className="text-amber-300" title="Source unavailable">{id}</span>;
               const target = `${listId}-${number}`;
               const buttonId = `${listId}-claim-${i}-source-${number}`;
-              return <button key={id} id={buttonId} type="button" aria-label={`Show source ${number}`} aria-controls={target} onClick={() => { onCite({ source: id, buttonId }); document.getElementById(target)?.focus(); }} className="min-h-6 min-w-6 rounded text-center leading-6 underline hover:bg-slate-800">{number}</button>;
+              return <button key={id} id={buttonId} type="button" aria-label={`Show source ${number}`} aria-controls={target} onClick={() => { onCite({ source: id, buttonId }); document.getElementById(target)?.focus(); }} className="min-h-6 min-w-6 rounded text-center leading-6 underline hover:bg-app-surface-muted">{number}</button>;
             })}</sup>}{" "}
           </span>
         ))}
       </p>
       {summary.unknowns.length > 0 && (
-        <div className="mt-3 border-t border-slate-800 pt-2 text-xs text-slate-400">Not clear from the evidence: {summary.unknowns.join(" · ")}</div>
+        <div className="mt-3 border-t border-slate-800 pt-2 text-xs text-app-muted-foreground">Not clear from the evidence: {summary.unknowns.join(" · ")}</div>
       )}
     </Card>
   );
@@ -207,8 +207,8 @@ export function AreaDetail({ controller, areaKey, compact = false }: { controlle
   const row = desk?.areas.find((a) => a.key === areaKey) ?? (detail.isPlaceholderData ? undefined : area?.row);
   const detailStatus = detail.error
     ? <ReadError message={errorMessage(detail.error)} label="Retry area details" retry={() => void detail.refetch()} />
-    : detail.isLoading && <p role="status" className="text-sm text-slate-400">Loading area details…</p>;
-  if (!row) return <div className="p-6 text-sm text-slate-400">{detailStatus || "This area is not in the comparison."}</div>;
+    : detail.isLoading && <p role="status" className="text-sm text-app-muted-foreground">Loading area details…</p>;
+  if (!row) return <div className="p-6 text-sm text-app-muted-foreground">{detailStatus || "This area is not in the comparison."}</div>;
   const { prefix, name } = areaName(row);
   const summary = area?.summary;
   const currentSummary = area?.manualSummary || [summary?.tagline, ...(summary?.claims.map((claim) => claim.text) ?? [])].filter(Boolean).join(" ");
@@ -227,7 +227,7 @@ export function AreaDetail({ controller, areaKey, compact = false }: { controlle
   const mark = (change: Parameters<typeof markArea>[2], label: string) => run(label, (revision) => markArea(ref, row.key, change, revision));
   const redo = (tier: "fast" | "strong") => run("redo", () => startAreaSummaries(ref, tier, [row.key]));
   const actions = (
-    <div className={compact ? "sticky bottom-0 z-10 mt-auto grid w-full shrink-0 grid-cols-4 gap-1 border-t border-slate-800 bg-slate-950 p-1 [&>button]:min-h-11 [&>button]:flex-col [&>button]:justify-center [&>button]:gap-1 [&>button]:px-0" : "flex flex-wrap items-center gap-2"}>
+    <div className={compact ? "sticky bottom-0 z-10 mt-auto grid w-full shrink-0 grid-cols-4 gap-1 border-t border-slate-800 bg-app-background p-1 [&>button]:min-h-11 [&>button]:flex-col [&>button]:justify-center [&>button]:gap-1 [&>button]:px-0" : "flex flex-wrap items-center gap-2"}>
           <button type="button" className={buttonClass.ghost} onClick={() => mark({ highlighted: !row.highlighted }, "mark")} disabled={Boolean(busy)} aria-pressed={row.highlighted}><Star className="h-3.5 w-3.5" />{row.highlighted ? "Unhighlight" : "Highlight"}</button>
           <button type="button" className={buttonClass.ghost} onClick={() => mark({ excluded: !row.excluded }, "mark")} disabled={Boolean(busy)} aria-pressed={row.excluded}>{row.excluded ? <Undo2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}{row.excluded ? "Include" : "Exclude"}</button>
           <button type="button" className={buttonClass.ghost} onClick={() => setDiffOpen(!diffOpen)} aria-expanded={diffOpen}><FileDiff className="h-3.5 w-3.5" />Net diff</button>
@@ -240,12 +240,12 @@ export function AreaDetail({ controller, areaKey, compact = false }: { controlle
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="break-all font-mono text-base font-semibold text-slate-100"><span className="text-slate-400">{prefix}</span>{name}</h2>
+            <h2 className="break-all font-mono text-base font-semibold text-slate-100"><span className="text-app-muted-foreground">{prefix}</span>{name}</h2>
             <Chip tone={row.change === "new" ? "emerald" : row.change === "removed" ? "rose" : "amber"}>{changeLabel(row.change)}</Chip>
             {row.highlighted && <Chip tone="amber"><Star className="h-2.5 w-2.5" />Highlighted</Chip>}
             {row.excluded && <Chip><Ban className="h-2.5 w-2.5" />Excluded</Chip>}
           </div>
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-app-muted-foreground">
             <SummaryStateIcon state={row.summaryState} />
             {summary?.manual ? "Your summary" : summary?.completedAt ? `Summary on the ${summary.tier || "fast"} model · ${duration(summary.durationMs)} · ${area?.sources.length ?? 0} sources${summary.cached ? " · reused" : ""}` : `${formatCount(row.filesChanged)} files · ${formatCount(row.commits)} commits`}
           </p>
@@ -267,8 +267,8 @@ export function AreaDetail({ controller, areaKey, compact = false }: { controlle
       {edit ? (
         <Card>
           <SectionLabel>Your summary</SectionLabel>
-          <textarea className="min-h-28 w-full rounded-md border border-slate-700 bg-slate-950 p-2 text-sm text-slate-100 focus:border-cyan-600 focus:outline-none" value={edit.text} disabled={Boolean(busy)} onChange={(e) => setEdit({ ...edit, text: e.target.value })} aria-label="Your summary" placeholder="What changed in this area, for a reader of the release notes." />
-          <p className="mt-1 text-[11px] text-slate-400">Your text replaces the AI summary for this area and is never overwritten by a rerun.</p>
+          <textarea className="min-h-28 w-full rounded-md border border-app-border bg-app-background p-2 text-sm text-slate-100 focus:border-cyan-600 focus:outline-none" value={edit.text} disabled={Boolean(busy)} onChange={(e) => setEdit({ ...edit, text: e.target.value })} aria-label="Your summary" placeholder="What changed in this area, for a reader of the release notes." />
+          <p className="mt-1 text-[11px] text-app-muted-foreground">Your text replaces the AI summary for this area and is never overwritten by a rerun.</p>
           {changed && <div role="alert" className="mt-2 space-y-2 text-sm text-amber-200">
             <p>The saved summary changed while you were editing.</p>
             <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{currentSummary || "There is no saved summary."}</p>
@@ -291,7 +291,7 @@ export function AreaDetail({ controller, areaKey, compact = false }: { controlle
         </div>
       )}
       {area && area.omissions.length > 0 && (
-        <p className="text-[11px] text-slate-400">Left out of the packet: {area.omissions.map((o) => `${o.path} (${o.reason})`).join(" · ")}</p>
+        <p className="text-[11px] text-app-muted-foreground">Left out of the packet: {area.omissions.map((o) => `${o.path} (${o.reason})`).join(" · ")}</p>
       )}
     </div>
     {compact && actions}

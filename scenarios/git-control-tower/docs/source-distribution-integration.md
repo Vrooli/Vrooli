@@ -1,7 +1,7 @@
 # Source distribution integration contract
 
 Git Control Tower exposes read-only source distribution evidence and implements
-a human-authorized local scenario-mirror operation. GCT does not own source
+a human-authorized local source-target mirror operation. GCT does not own source
 closure, recipes, artifacts, policy, or verification. The authoritative source owner is the
 `scenario-to-repository` source-ramp. GCT owns the target repository mutation
 because it owns repository identity, mutation authorization, and local worktree
@@ -41,9 +41,18 @@ distribution record.
 The approved operation is copy-once with explicit refresh, not a continuously
 running sync:
 
-1. GCT asks source-ramp to analyze and assemble the selected scenario using the
-   source repository it resolved server-side. The UI does not send an arbitrary
-   source root.
+1. The source-ramp operator flow lists canonical scenario and resource targets
+   from the active repository contract, then asks Scenario Dependency Analyzer
+   to analyze and assemble the selected typed source target (`scenario` or
+   `resource`) using the source repository resolved server-side. Scenario targets include declared scenario/resource
+   dependencies; resource targets include transitive resource dependencies.
+   Scenario Dependency Analyzer owns both closures. The UI does not send an
+   arbitrary source root. Its supported build-source resolver includes local
+   Go module import closure and JavaScript `file:` dependencies, governed
+   package requirements, and literal config references. Failed or unsupported
+   resolution is reported as an unresolved obligation and blocks assembly.
+   Registry-installed third-party packages and external runtime services remain
+   explicit requirements rather than copied source.
 2. The source-ramp `DownloadVerifiedExport` server stream returns bounded chunks
    only for a persisted artifact with a passing verification receipt and exact
    expected digest. GCT's typed reader now checks chunk order, bounds, terminal
@@ -56,11 +65,12 @@ running sync:
    conflicting and includes unresolved obligations. It does not overwrite or
    remove destination files. Refresh and delete behavior need a persisted
    managed baseline and a separate reviewed contract.
-4. A human reviews the complete plan. If unresolved obligations exist, the
-   operator must acknowledge them in the confirmation request. GCT issues a
-   single-use intent bound to the plan revision, source and artifact digests,
-   obligations, runtime requirements, destination, and target preimage. Source,
-   obligation, runtime, or target drift invalidates confirmation or apply.
+4. A human reviews the complete plan. Unresolved dependency-closure obligations
+   block confirmation; acknowledgement cannot make an incomplete closure safe
+   to copy. GCT issues a single-use intent bound to the plan revision, source
+   and artifact digests, obligations, runtime requirements, destination, and
+   target preimage. Source, obligation, runtime, or target drift invalidates
+   confirmation or apply.
 5. GCT applies only manifest paths below the selected repository-relative
    prefix. It checks every file digest against the verified artifact and every
    destination path against traversal and symlink escape. Per-file writes are
@@ -78,8 +88,14 @@ The destination must be a selected local repository already known to GCT. The
 first apply may target an empty prefix or an existing prefix whose files are
 identical to the reviewed artifact. For refreshes, modified, untracked, or
 removed destination files are surfaced as conflicts and preserved by default.
-No arbitrary resource target is supported until an owning closure API can
-produce a complete manifest.
+Resource targets are supported through the same typed source-ramp API. Unknown
+target kinds, incomplete closures, unresolved publishability policy, and
+unverified artifacts remain non-applicable. The selected target identity is
+carried through the distribution, artifact, mirror plan, confirmation, and
+read-back record. Supported Go and JavaScript first-party build-source closure
+is represented in the verified manifest. Other build systems remain
+unresolved and fail closed; these focused fixtures do not yet prove clean
+standalone builds across representative targets.
 
 ### Implementation status and remaining seams
 
@@ -95,15 +111,16 @@ produce a complete manifest.
 - Implemented in GCT's typed `SourceMirrorService`: durable plans bind the
   selected distribution, source/closure/recipe/policy/artifact tuple,
   unresolved obligations, runtime requirements, destination, and file plan.
-  Only a human can confirm. Acknowledging unresolved obligations is part of the
-  RPC contract. A single-use `policygate` intent is consumed before writes;
-  application runs under the repository mutation lock. Interrupted writes are
-  reconciled by target read-back and require a new confirmation to resume.
+  Only a human can confirm; unresolved dependency-closure obligations block
+  confirmation even though the legacy acknowledgement field remains on the
+  wire. A single-use `policygate` intent is consumed before writes; application
+  runs under the repository mutation lock. Interrupted writes are reconciled by
+  target read-back and require a new confirmation to resume.
 - Implemented in the operator UI: select an exact source-ramp distribution,
   choose a destination repository and folder, preview files/conflicts, review
-  unresolved obligations, and explicitly confirm the copy. Unverified exports
-  and destination conflicts cannot proceed. The UI restores durable operation
-  status after reload.
+  runtime requirements, and explicitly confirm the copy. Unresolved closure
+  obligations, unverified exports, and destination conflicts cannot proceed.
+  The UI restores durable operation status after reload.
 - Remaining: add a source-ramp receipt method for GCT's operation ID,
   destination repository identity/prefix, artifact digest, complete read-back
   manifest digest, and read-back time. It must not receive content or request a
@@ -112,11 +129,22 @@ produce a complete manifest.
   stage, target repository, artifact digest, safe summary, and elapsed time.
   They do not store artifact bytes, credential material, or raw archive paths.
 
-Source closure and package creation remain source-ramp responsibilities. GCT
-accepts the exact verified distribution selected by the operator; it does not
-offer arbitrary filesystem paths or compute a second dependency closure. The
-mirror API is covered by normal human authentication and its domain-level
-consumed-intent check.
+Source closure and package creation remain source-ramp responsibilities. Its
+dashboard now lets an operator select a canonical scenario or resource, review
+the analyzer's dependency closure, assemble and verify a deterministic archive,
+then open GCT's Source distributions panel to choose a destination and confirm
+the copy. GCT accepts the exact verified distribution selected by the operator;
+it does not offer arbitrary filesystem paths or compute a second dependency
+closure. The mirror API is covered by normal human authentication and its
+domain-level consumed-intent check.
+
+The archive is the transport format. Manifest paths preserve the source
+repository's Vrooli workspace layout (for example, `scenarios/<slug>/` and
+`resources/<name>/`); an optional destination folder is prepended uniformly
+to those paths. GCT copies the verified bytes verbatim and does not rewrite
+imports or synthesize a standalone language package. Consumers treat that
+folder as the workspace root. A standalone projection for a different
+ecosystem is not currently supported.
 
 ## Evidence and operator journey
 

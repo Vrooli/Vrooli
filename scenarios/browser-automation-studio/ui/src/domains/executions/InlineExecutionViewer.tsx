@@ -160,7 +160,7 @@ export function InlineExecutionViewer({
   }, [autoOpenExport, canExport, exportController, setAutoOpenExport]);
 
   return (
-    <div data-testid={selectors.executions.viewer.root} className="flex flex-col h-full bg-white dark:bg-gray-900">
+    <div data-testid={selectors.executions.viewer.root} className="flex flex-col h-full bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)]">
       {/* Header */}
       <InlineExecutionHeader
         workflowName={workflowName}
@@ -178,15 +178,15 @@ export function InlineExecutionViewer({
       />
 
       {/* Tab Bar */}
-      <div className="flex border-b border-gray-200 dark:border-gray-700">
+      <div className="flex border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
         <button
           type="button"
           onClick={() => setActiveTab('replay')}
           data-testid={selectors.executions.tabs.replay}
           className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors ${
             activeTab === 'replay'
-              ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 border-b-2 border-blue-500'
-              : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
+              ? 'text-app-primary dark:text-[color:var(--color-primary-blue-400)] bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/20 border-b-2 border-[color:var(--color-primary-blue-500)]'
+              : 'text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-900)] dark:hover:text-[color:var(--color-neutral-gray-200)] hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-[color:var(--color-neutral-gray-800)]'
           }`}
         >
           <Play size={14} />
@@ -198,8 +198,8 @@ export function InlineExecutionViewer({
           data-testid={selectors.executions.tabs.artifacts}
           className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors ${
             activeTab === 'artifacts'
-              ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 border-b-2 border-blue-500'
-              : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
+              ? 'text-app-primary dark:text-[color:var(--color-primary-blue-400)] bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/20 border-b-2 border-[color:var(--color-primary-blue-500)]'
+              : 'text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-900)] dark:hover:text-[color:var(--color-neutral-gray-200)] hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-[color:var(--color-neutral-gray-800)]'
           }`}
         >
           <FileText size={14} />

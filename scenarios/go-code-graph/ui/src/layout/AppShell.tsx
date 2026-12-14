@@ -8,6 +8,8 @@ import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTra
 import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
 import { THEME_CHOICE_LABELS } from "../theme/themeChoiceLabels";
 import { NAV_ITEMS } from "./navItems";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 const NAV_ICONS = {
@@ -41,13 +43,11 @@ export function AppShell() {
       utility={(
         <div className="flex max-w-full flex-wrap items-center gap-2">
           <div role="group" aria-label={t(strings.locale.switcherLabel)} data-testid={selectors.locale.switcher} className="flex items-center gap-0.5 rounded-control border border-app-border bg-app-surface-muted p-0.5 text-xs">
-            {SUPPORTED_LOCALES.map((locale) => <button key={locale} type="button" data-testid={selectors.locale.toggle({ code: locale })} onClick={() => void setLocale(locale)} aria-pressed={currentLocale === locale} className={currentLocale === locale ? "min-h-11 min-w-11 rounded-control bg-app-primary px-2 py-1 font-medium text-app-primary-foreground" : "min-h-11 min-w-11 rounded-control px-2 py-1 text-app-muted-foreground hover:text-app-foreground"}>{getLocaleConfig(locale).nativeLabel}</button>)}
+            {SUPPORTED_LOCALES.map((locale) => <RclButton key={locale} type="button" data-testid={selectors.locale.toggle({ code: locale })} onClick={() => void setLocale(locale)} aria-pressed={currentLocale === locale} className={currentLocale === locale ? "min-h-11 min-w-11 rounded-control bg-app-primary px-2 py-1 font-medium text-app-primary-foreground" : "min-h-11 min-w-11 rounded-control px-2 py-1 text-app-muted-foreground hover:text-app-foreground"}>{getLocaleConfig(locale).nativeLabel}</RclButton>)}
           </div>
           <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
             <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
-            <select value={choice} onChange={(event) => setTheme(event.target.value as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} className="min-h-11 rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground">
-              {THEME_CHOICES.map((theme) => <option key={theme} value={theme}>{t(THEME_CHOICE_LABELS[theme])}</option>)}
-            </select>
+            <RclSelect options={[...THEME_CHOICES.map((theme) => ({ value: String(theme), label: String(t(THEME_CHOICE_LABELS[theme])) }))]} value={choice} onValueChange={(selectedValue) => setTheme(selectedValue as ThemeChoice)} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} className="min-h-11 rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"></RclSelect>
           </label>
         </div>
       )}

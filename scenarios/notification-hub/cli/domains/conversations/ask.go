@@ -533,17 +533,33 @@ func (s *service) answer(ctx cliapp.RunContext) error {
 			return err
 		}
 	}
-	resp, callErr := s.client.Answer(context.Background(), connect.NewRequest(&v1.AnswerRequest{
+	req := connect.NewRequest(&v1.AnswerRequest{
 		AskId:           ctx.Flag("ask-id"),
 		Answer:          ctx.Flag("answer"),
 		Note:            ctx.Flag("note"),
 		Responses:       answers.Responses,
 		AttachmentNotes: answers.AttachmentNotes,
-	}))
+	})
+	replacing := ctx.BoolFlag("replace")
+	if replacing {
+		read, readErr := s.client.GetAsk(context.Background(), connect.NewRequest(&v1.GetAskRequest{AskId: ctx.Flag("ask-id")}))
+		if readErr != nil {
+			return cliapp.WrapAPIError("read notification question before replacing its answer", readErr, nil)
+		}
+		if read.Msg.GetAsk() == nil || strings.TrimSpace(read.Msg.GetAsk().GetAnsweredAt()) == "" {
+			return fmt.Errorf("--replace requires an ask that already has an answer")
+		}
+		req.Header().Set("Hub-Answer-Replacement", read.Msg.GetAsk().GetAnsweredAt())
+	}
+	resp, callErr := s.client.Answer(context.Background(), req)
 	if callErr != nil {
 		return cliapp.WrapAPIError("answer notification question", callErr, nil)
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{Result: []string{fmt.Sprintf("Answered ask %s.", resp.Msg.GetAskId())}})
+	verb := "Answered"
+	if replacing {
+		verb = "Replaced the answer to"
+	}
+	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{Result: []string{fmt.Sprintf("%s ask %s.", verb, resp.Msg.GetAskId())}})
 }
 
 // answerFile is what --responses-file holds: form answers and notes pinned to

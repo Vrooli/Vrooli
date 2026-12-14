@@ -26,28 +26,28 @@ const statusConfig: Record<
   }
 > = {
   pass: {
-    bg: 'bg-emerald-500/10 border-emerald-500/30',
-    text: 'text-emerald-300',
+    bg: 'bg-[color:var(--color-success-emerald-500)]/10 border-[color:var(--color-success-emerald-500)]/30',
+    text: 'text-[color:var(--color-success-emerald-300)]',
     icon: <Check size={16} />,
-    headerBg: 'bg-emerald-500/5',
+    headerBg: 'bg-[color:var(--color-success-emerald-500)]/5',
   },
   warn: {
-    bg: 'bg-amber-500/10 border-amber-500/30',
-    text: 'text-amber-300',
+    bg: 'bg-[color:var(--color-warning-amber-500)]/10 border-[color:var(--color-warning-amber-500)]/30',
+    text: 'text-[color:var(--color-warning-amber-300)]',
     icon: <AlertTriangle size={16} />,
-    headerBg: 'bg-amber-500/5',
+    headerBg: 'bg-[color:var(--color-warning-amber-500)]/5',
   },
   error: {
-    bg: 'bg-red-500/10 border-red-500/30',
-    text: 'text-red-300',
+    bg: 'bg-[color:var(--color-danger-red-500)]/10 border-[color:var(--color-danger-red-500)]/30',
+    text: 'text-[color:var(--color-danger-red-300)]',
     icon: <AlertCircle size={16} />,
-    headerBg: 'bg-red-500/5',
+    headerBg: 'bg-[color:var(--color-danger-red-500)]/5',
   },
   info: {
-    bg: 'bg-blue-500/10 border-blue-500/30',
-    text: 'text-blue-300',
+    bg: 'bg-[color:var(--color-primary-blue-500)]/10 border-[color:var(--color-primary-blue-500)]/30',
+    text: 'text-[color:var(--color-primary-blue-300)]',
     icon: <Info size={16} />,
-    headerBg: 'bg-blue-500/5',
+    headerBg: 'bg-[color:var(--color-primary-blue-500)]/5',
   },
 };
 
@@ -108,17 +108,17 @@ export function ValidationAccordion({ validation, className = '' }: ValidationAc
           </div>
           <div className="text-left">
             <span className={`text-sm font-medium ${overallStyle.text}`}>{headerText}</span>
-            <p className="text-xs text-gray-500">{summaryText}</p>
+            <p className="text-xs text-[color:var(--color-neutral-gray-500)]">{summaryText}</p>
           </div>
         </div>
-        <div className="text-gray-500">
+        <div className="text-[color:var(--color-neutral-gray-500)]">
           {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </div>
       </button>
 
       {/* Expanded content */}
       {isExpanded && (
-        <div className="px-4 pb-4 border-t border-gray-700/50">
+        <div className="px-4 pb-4 border-t border-[color:var(--color-neutral-gray-700)]/50">
           <div className="pt-3 space-y-2">
             {validation.checks.map((check) => (
               <ValidationCheckRow key={check.id} check={check} />
@@ -139,10 +139,10 @@ function ValidationCheckRow({ check }: ValidationCheckRowProps) {
     ValidationCheckStatus,
     { icon: React.ReactNode; color: string }
   > = {
-    pass: { icon: <Check size={14} />, color: 'text-emerald-400' },
-    warn: { icon: <AlertTriangle size={14} />, color: 'text-amber-400' },
-    error: { icon: <AlertCircle size={14} />, color: 'text-red-400' },
-    info: { icon: <Info size={14} />, color: 'text-blue-400' },
+    pass: { icon: <Check size={14} />, color: 'text-[color:var(--color-success-emerald-400)]' },
+    warn: { icon: <AlertTriangle size={14} />, color: 'text-[color:var(--color-warning-amber-400)]' },
+    error: { icon: <AlertCircle size={14} />, color: 'text-[color:var(--color-danger-red-400)]' },
+    info: { icon: <Info size={14} />, color: 'text-[color:var(--color-primary-blue-400)]' },
   };
 
   const config = checkStatusConfig[check.status];
@@ -152,7 +152,7 @@ function ValidationCheckRow({ check }: ValidationCheckRowProps) {
       <div className={`flex-shrink-0 mt-0.5 ${config.color}`}>{config.icon}</div>
       <div className="flex-1 min-w-0">
         <span className={`text-sm ${config.color}`}>{check.label}</span>
-        <p className="text-xs text-gray-500 mt-0.5">{check.description}</p>
+        <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-0.5">{check.description}</p>
       </div>
     </div>
   );

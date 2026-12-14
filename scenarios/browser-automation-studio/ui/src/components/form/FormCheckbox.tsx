@@ -51,7 +51,7 @@ export const FormCheckbox: FC<FormCheckboxProps> = ({
           disabled={disabled}
           className={FORM_CHECKBOX_CLASSES}
         />
-        <span className="text-sm text-gray-700 dark:text-gray-300">{label}</span>
+        <span className="text-sm text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)]">{label}</span>
       </label>
       {description && <p className={`${FORM_DESCRIPTION_CLASSES} ml-6`}>{description}</p>}
     </div>

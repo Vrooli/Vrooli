@@ -187,7 +187,7 @@
           "ref": "api/handlers/conversations/module_producer_test.go::TestAgentAsksWithoutGrantButCannotDecide",
           "phase": "unit",
           "status": "passing",
-          "notes": "An identityless caller can create an ask; owner-only answers and dismissals remain protected."
+          "notes": "An identityless caller can create an ask; without an enabled agent answer grant, it cannot answer. Dismissals remain owner-authorized."
         },
         {
           "type": "test",

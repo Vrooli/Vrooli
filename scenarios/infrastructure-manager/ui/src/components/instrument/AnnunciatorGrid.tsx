@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 
 import { RUNG_ORDER, rungToken, type Rung, type SignalState } from "../../theme/instrument";
 import { Lamp } from "./Lamp";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
 
@@ -48,7 +50,7 @@ export interface AnnunciatorGridProps {
 export function AnnunciatorGrid({ rows, caption, rowHeader, className }: AnnunciatorGridProps) {
   return (
     <div className={cn("scroller", className)}>
-      <table className="annunciator">
+      <Table mode="semantic" className="annunciator">
         <caption>{caption}</caption>
         <thead>
           <tr>
@@ -72,14 +74,14 @@ export function AnnunciatorGrid({ rows, caption, rowHeader, className }: Annunci
             >
               <th scope="row" className="annunciator__device">
                 {row.onSelect ? (
-                  <button
+                  <RclButton
                     type="button"
                     onClick={row.onSelect}
                     className="text-left bg-transparent border-0 p-0 text-app-foreground"
                   >
                     <span className="annunciator__device-name">{row.name}</span>
                     <span className="annunciator__device-tag">{row.tag}</span>
-                  </button>
+                  </RclButton>
                 ) : (
                   <>
                     <span className="annunciator__device-name">{row.name}</span>
@@ -100,7 +102,7 @@ export function AnnunciatorGrid({ rows, caption, rowHeader, className }: Annunci
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }

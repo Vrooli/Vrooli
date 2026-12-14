@@ -13,7 +13,7 @@ import { skillCatalogClient, type SyncResponse } from "../../api/skillCatalog";
 import { stalenessClient } from "../../api/staleness";
 import { errorMessage } from "../../lib/errorMessage";
 import { Button } from "../../shared/ui/primitives/Button";
-import { Card, CardHeader, CardTitle } from "../../shared/ui/primitives/Card";
+import { Card, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { PanelHeader } from "../../shared/ui/composites/PanelHeader";
 import {
   applyPreferencesToDocument,
@@ -55,7 +55,7 @@ export function Settings() {
     >
       <PanelHeader title={t(strings.settings.title)} description={t(strings.settings.subtitle)} />
 
-      <Card surface="raised">
+      <Card variant="surface">
         <CardHeader>
           <CardTitle>{t(strings.settings.themeHeading)}</CardTitle>
         </CardHeader>
@@ -87,7 +87,7 @@ export function Settings() {
         </div>
       </Card>
 
-      <Card surface="raised">
+      <Card variant="surface">
         <CardHeader>
           <CardTitle>{t(strings.settings.localeHeading)}</CardTitle>
         </CardHeader>
@@ -114,7 +114,7 @@ export function Settings() {
         </div>
       </Card>
 
-      <Card surface="raised">
+      <Card variant="surface">
         <CardHeader>
           <CardTitle>{t(strings.settings.densityHeading)}</CardTitle>
         </CardHeader>
@@ -154,7 +154,7 @@ export function Settings() {
         </div>
       </Card>
 
-      <Card surface="raised">
+      <Card variant="surface">
         <CardHeader>
           <CardTitle>{t(strings.settings.sidebarHeading)}</CardTitle>
         </CardHeader>
@@ -188,7 +188,7 @@ function SkillCatalogSyncCard() {
     },
   });
   return (
-    <Card surface="raised" data-testid={selectors.settings.catalogSyncCard}>
+    <Card variant="surface" data-testid={selectors.settings.catalogSyncCard}>
       <CardHeader>
         <CardTitle>{t(strings.settings.catalogSyncHeading)}</CardTitle>
       </CardHeader>
@@ -241,7 +241,7 @@ function TemplateWatcherCard() {
   });
   const count = staleQuery.data?.entries.length ?? 0;
   return (
-    <Card surface="raised" data-testid={selectors.settings.watcherCard}>
+    <Card variant="surface" data-testid={selectors.settings.watcherCard}>
       <CardHeader>
         <CardTitle>{t(strings.settings.watcherHeading)}</CardTitle>
       </CardHeader>

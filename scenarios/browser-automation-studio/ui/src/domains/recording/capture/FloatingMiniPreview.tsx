@@ -12,7 +12,7 @@
  * - Shows connection status
  */
 
-import { useCallback, useMemo, useRef, useState, useEffect } from 'react';
+import { useCallback, useMemo, useRef, useState, useEffect, type CSSProperties } from 'react';
 import { FloatingPanel } from '@/components/FloatingPanel';
 import { PlaywrightView, type FrameStats } from './PlaywrightView';
 
@@ -100,6 +100,23 @@ export function FloatingMiniPreview({
     setIsResizing(true);
   }, [width]);
 
+  const handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 64 : 16;
+    const nextWidth = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? width - step
+      : event.key === 'ArrowRight' || event.key === 'ArrowUp' ? width + step
+      : event.key === 'Home' ? minWidth
+      : event.key === 'End' ? maxWidth
+      : null;
+    if (nextWidth === null) return;
+    event.preventDefault();
+    setWidth(Math.min(maxWidth, Math.max(minWidth, nextWidth)));
+  };
+
+  const previewSizeStyle = {
+    '--mini-preview-width': `${width}px`,
+    '--mini-preview-height': `${height}px`,
+  } as CSSProperties;
+
   return (
     <FloatingPanel
       id="record-mode-mini-preview"
@@ -109,25 +126,25 @@ export function FloatingMiniPreview({
     >
       <div
         ref={containerRef}
-        className="relative bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
-        style={{ width, height }}
+        className="relative w-[var(--mini-preview-width)] h-[var(--mini-preview-height)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] rounded-xl shadow-2xl border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] overflow-hidden"
+        style={previewSizeStyle}
       >
         {/* Header */}
-        <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-2 py-1.5 bg-gradient-to-b from-black/60 to-transparent">
+        <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-2 py-1.5 bg-gradient-to-b from-[color:var(--color-contrast-dark)]/60 to-transparent">
           <div className="flex items-center gap-1.5">
             {/* Connection status */}
             <span
-              className={`w-2 h-2 rounded-full ${isWsConnected ? 'bg-green-400' : 'bg-yellow-400'}`}
+              className={`w-2 h-2 rounded-full ${isWsConnected ? 'bg-[color:var(--color-success-green-400)]' : 'bg-[color:var(--color-warning-yellow-400)]'}`}
               title={isWsConnected ? 'Connected' : 'Reconnecting...'}
             />
-            <span className="text-[10px] font-medium text-white/90">Live Preview</span>
+            <span className="text-[10px] font-medium text-[color:var(--color-contrast-light)]/90">Live Preview</span>
           </div>
 
           {/* Expand button */}
           <button
             type="button"
             onClick={onExpandToFull}
-            className="p-1 text-white/80 hover:text-white hover:bg-white/20 rounded transition-colors"
+            className="p-1 text-[color:var(--color-contrast-light)]/80 hover:text-[color:var(--color-contrast-light)] hover:bg-app-surface/20 rounded transition-colors"
             title="Expand to full view"
           >
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -151,11 +168,20 @@ export function FloatingMiniPreview({
 
         {/* Resize handle (bottom-right corner) */}
         <div
-          className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize group"
+          className="absolute bottom-0 right-0 w-6 h-6 cursor-se-resize group focus-visible:outline focus-visible:outline-2 focus-visible:outline-flow-accent focus-visible:outline-offset-2"
           onMouseDown={handleResizeStart}
+          onKeyDown={handleResizeKeyDown}
+          role="slider"
+          aria-orientation="horizontal"
+          aria-label="Resize live preview"
+          aria-valuemin={minWidth}
+          aria-valuemax={maxWidth}
+          aria-valuenow={width}
+          aria-valuetext={`${width} by ${height} pixels`}
+          tabIndex={0}
         >
           <svg
-            className="absolute bottom-0.5 right-0.5 w-3 h-3 text-gray-400 dark:text-gray-500 group-hover:text-gray-600 dark:group-hover:text-gray-300 transition-colors"
+            className="absolute bottom-0.5 right-0.5 w-3 h-3 text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)] group-hover:text-[color:var(--color-neutral-gray-600)] dark:group-hover:text-[color:var(--color-neutral-gray-300)] transition-colors"
             fill="currentColor"
             viewBox="0 0 24 24"
           >
@@ -165,8 +191,8 @@ export function FloatingMiniPreview({
 
         {/* Resize indicator when resizing */}
         {isResizing && (
-          <div className="absolute inset-0 border-2 border-blue-500 rounded-xl pointer-events-none">
-            <div className="absolute bottom-2 right-2 px-2 py-1 bg-blue-500 text-white text-xs rounded">
+          <div className="absolute inset-0 border-2 border-[color:var(--color-primary-blue-500)] rounded-xl pointer-events-none">
+            <div className="absolute bottom-2 right-2 px-2 py-1 bg-[color:var(--color-primary-blue-500)] text-[color:var(--color-contrast-light)] text-xs rounded">
               {width} × {height}
             </div>
           </div>

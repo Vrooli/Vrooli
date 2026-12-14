@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { ListOrdered, Moon, Palette, Plug, Smartphone, UserRound } from "lucide-react";
+import { KeyRound, ListOrdered, Moon, Palette, Plug, Smartphone, UserRound } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchNotificationCatalog } from "../../api/preferences";
 import { strings } from "../../consts/strings";
@@ -11,8 +11,9 @@ import { channelLabel } from "./channelLabel";
 import { describeDays, describeHours } from "./describeSchedule";
 import { devicesQuery, escalationChainQuery, quietWindowsQuery } from "./ownerQueries";
 import { groupSchedules } from "./quietSchedule";
+import { getPermissionPolicy } from "../../api/permissions";
 
-export type SectionKey = "reach" | "quietHours" | "escalation" | "appearance" | "session" | "sources";
+export type SectionKey = "reach" | "quietHours" | "escalation" | "appearance" | "session" | "sources" | "permissions";
 export type SectionGroup = "reaching" | "app" | "advanced";
 
 export interface SettingsSection {
@@ -43,6 +44,7 @@ export function useSettingsSections(): SettingsSection[] {
   const windows = useQuery(quietWindowsQuery);
   const chain = useQuery(escalationChainQuery);
   const catalog = useQuery({ queryKey: ["notification-catalog"], queryFn: () => fetchNotificationCatalog() });
+  const permissions = useQuery({ queryKey: ["permission-policy"], queryFn: getPermissionPolicy, enabled: session.isSuccess && signedIn });
 
   /** A summary for a screen that needs the owner: sign-in prompt, failure, or the value. */
   const ownerSummary = <T,>(query: { data: T | undefined; isError: boolean }, describe: (data: T) => string, signedOutRead = false): string | undefined => {
@@ -120,6 +122,14 @@ export function useSettingsSections(): SettingsSection[] {
       summary: ownerSummary(catalog, (data) => data.sources.length === 0
         ? t(strings.settings.summary.noSources)
         : t(strings.settings.summary.sources, { count: data.sources.length }), true),
+    },
+    {
+      key: "permissions",
+      to: "/settings/permissions",
+      title: t(strings.settings.section.permissions),
+      group: "advanced",
+      icon: KeyRound,
+      summary: ownerSummary(permissions, (data) => t(strings.settings.summary.permissions, { count: data.permissions.length })),
     },
   ];
 }

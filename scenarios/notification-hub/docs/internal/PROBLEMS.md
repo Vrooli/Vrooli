@@ -535,16 +535,20 @@ also expected to work without a permission step.
 **Root cause:** Direct sends and asks must not depend on an agent run, owner
 session, or sender principal. Identityless producers resolve to the configured
 recipient and the shared `anonymous` push-budget source. A caller that supplies
-an invalid credential is still refused; identityless access grants no read,
-answer, dismiss, preference, or device-management rights.
+an invalid credential is still refused. At the time, identityless access granted
+no read, answer, dismiss, preference, or device-management rights; the 2026-12-10
+permission-policy decision below replaces the decision read/answer boundary for
+direct loopback callers.
 
 **Resolution:** Notification Hub's existing greenfield core owns the change
 (`execute/notification-hub-greenfield-core`). The direct Send/Relay and Ask
 handlers accept identityless requests; the per-source device-push bucket stores
-over-limit requests and suppresses only device pushes. Regression coverage now
-exercises the host caller on both notification and ask paths. `NEEDS-YOU.md`
-and `INBOX.md` remain the steward's working fallback until a real approval is
-linked and its result is actionable end to end.
+over-limit requests and suppresses only device pushes. Regression coverage exercises the host caller on both notification and ask paths.
+On 2026-12-10, the Hub added configurable agent read/answer policy for verified
+runs and credential-free direct loopback CLI/API access; the local actor is not
+recorded as a verified identity. `NEEDS-YOU.md` and `INBOX.md` remain the
+steward's working fallback until a real approval is linked and its result is
+actionable end to end.
 
 **Owner:** Notification Hub (`execute/notification-hub-greenfield-core`).
 

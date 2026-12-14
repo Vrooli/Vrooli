@@ -6,22 +6,23 @@
  */
 
 import { useMemo } from 'react';
+import type { CSSProperties } from 'react';
 import type { ExecutionPage } from '../../store';
 
 /** Color palette for page indicators (must match ExecutionTabBar). */
 const PAGE_COLORS = [
-  { bg: 'bg-blue-500', text: 'text-blue-500', border: 'border-blue-500', hex: '#3b82f6' },
-  { bg: 'bg-emerald-500', text: 'text-emerald-500', border: 'border-emerald-500', hex: '#10b981' },
-  { bg: 'bg-purple-500', text: 'text-purple-500', border: 'border-purple-500', hex: '#8b5cf6' },
-  { bg: 'bg-orange-500', text: 'text-orange-500', border: 'border-orange-500', hex: '#f97316' },
-  { bg: 'bg-pink-500', text: 'text-pink-500', border: 'border-pink-500', hex: '#ec4899' },
-  { bg: 'bg-cyan-500', text: 'text-cyan-500', border: 'border-cyan-500', hex: '#06b6d4' },
-  { bg: 'bg-yellow-500', text: 'text-yellow-500', border: 'border-yellow-500', hex: '#eab308' },
-  { bg: 'bg-rose-500', text: 'text-rose-500', border: 'border-rose-500', hex: '#f43f5e' },
+  { bg: 'bg-[color:var(--color-primary-blue-500)]', text: 'text-[color:var(--color-primary-blue-500)]', border: 'border-[color:var(--color-primary-blue-500)]', hex: 'var(--color-primary-blue-500)' },
+  { bg: 'bg-[color:var(--color-success-emerald-500)]', text: 'text-[color:var(--color-success-emerald-500)]', border: 'border-[color:var(--color-success-emerald-500)]', hex: 'var(--color-success-emerald-500)' },
+  { bg: 'bg-[color:var(--color-accent-purple-500)]', text: 'text-[color:var(--color-accent-purple-500)]', border: 'border-[color:var(--color-accent-purple-500)]', hex: 'var(--color-accent-violet-500)' },
+  { bg: 'bg-[color:var(--color-warning-orange-500)]', text: 'text-[color:var(--color-warning-orange-500)]', border: 'border-[color:var(--color-warning-orange-500)]', hex: 'var(--color-warning-orange-500)' },
+  { bg: 'bg-[color:var(--color-accent-pink-500)]', text: 'text-[color:var(--color-accent-pink-500)]', border: 'border-[color:var(--color-accent-pink-500)]', hex: 'var(--color-accent-pink-500)' },
+  { bg: 'bg-[color:var(--color-info-cyan-500)]', text: 'text-[color:var(--color-info-cyan-500)]', border: 'border-[color:var(--color-info-cyan-500)]', hex: 'var(--color-info-cyan-500)' },
+  { bg: 'bg-[color:var(--color-warning-yellow-500)]', text: 'text-[color:var(--color-warning-yellow-500)]', border: 'border-[color:var(--color-warning-yellow-500)]', hex: 'var(--color-warning-yellow-500)' },
+  { bg: 'bg-[color:var(--color-danger-rose-500)]', text: 'text-[color:var(--color-danger-rose-500)]', border: 'border-[color:var(--color-danger-rose-500)]', hex: 'var(--color-danger-rose-500)' },
 ];
 
 /** Default color fallback if somehow we can't find a color. */
-const DEFAULT_PAGE_COLOR = PAGE_COLORS[0] ?? { bg: 'bg-blue-500', text: 'text-blue-500', border: 'border-blue-500', hex: '#3b82f6' };
+const DEFAULT_PAGE_COLOR = PAGE_COLORS[0] ?? { bg: 'bg-[color:var(--color-primary-blue-500)]', text: 'text-[color:var(--color-primary-blue-500)]', border: 'border-[color:var(--color-primary-blue-500)]', hex: 'var(--color-primary-blue-500)' };
 
 /** Get consistent color for a page based on its index. */
 function getPageColor(pageIndex: number) {
@@ -125,12 +126,13 @@ export function PageBadge({ pageId, pages, compact = false, className = '' }: Pa
   if (!pageInfo) return null;
 
   const { page, color } = pageInfo;
+  const badgeColorStyle = { '--page-badge-color': color.hex } as CSSProperties;
 
   if (compact) {
     return (
       <span
-        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium ${className}`}
-        style={{ backgroundColor: `${color.hex}20`, color: color.hex }}
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[color:var(--page-badge-color)]/[0.125] text-[color:var(--page-badge-color)] ${className}`}
+        style={badgeColorStyle}
         title={`${page.title || page.url}`}
       >
         <span className={`w-1.5 h-1.5 rounded-full ${color.bg}`} />
@@ -141,8 +143,8 @@ export function PageBadge({ pageId, pages, compact = false, className = '' }: Pa
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium ${className}`}
-      style={{ backgroundColor: `${color.hex}15`, color: color.hex }}
+      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium bg-[color:var(--page-badge-color)]/[0.08235] text-[color:var(--page-badge-color)] ${className}`}
+      style={badgeColorStyle}
       title={`${page.title || page.url}`}
     >
       <span className={`w-2 h-2 rounded-full ${color.bg}`} />

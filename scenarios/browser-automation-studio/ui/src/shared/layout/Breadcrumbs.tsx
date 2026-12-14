@@ -48,7 +48,7 @@ export function Breadcrumbs({
   if (items.length === 0) return null;
 
   const separatorElement = separator ?? (
-    <ChevronRight size={14} className="text-gray-500 flex-shrink-0" />
+    <ChevronRight size={14} className="text-[color:var(--color-neutral-gray-500)] flex-shrink-0" />
   );
 
   return (
@@ -76,7 +76,7 @@ export function Breadcrumbs({
                     type="button"
                     onClick={item.onClick}
                     data-testid={item.testId}
-                    className="flex items-center gap-1.5 px-1.5 py-0.5 text-gray-400 hover:text-surface hover:bg-gray-700/50 rounded transition-colors"
+                    className="flex items-center gap-1.5 px-1.5 py-0.5 text-[color:var(--color-neutral-gray-400)] hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)]/50 rounded transition-colors"
                   >
                     {isFirst && showHomeIcon && !item.icon && (
                       <Home size={14} className="flex-shrink-0" />
@@ -92,7 +92,7 @@ export function Breadcrumbs({
                     className={`flex items-center gap-1.5 px-1.5 py-0.5 ${
                       isCurrent
                         ? "text-surface font-medium"
-                        : "text-gray-400"
+                        : "text-[color:var(--color-neutral-gray-400)]"
                     }`}
                     aria-current={isCurrent ? "page" : undefined}
                   >

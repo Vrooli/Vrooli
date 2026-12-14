@@ -4,7 +4,7 @@
 // to a single "Open Baselines" affordance so empty states stay actionable.
 
 import { Anchor } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useBaselines, useDefaultBaseline } from "../../lib/hooks-baselines";
 
 export function BaselineSelector({
@@ -30,8 +30,7 @@ export function BaselineSelector({
         variant="secondary"
         size="sm"
         onClick={onOpenBaselines}
-        className="h-7 px-3 gap-1.5 shrink-0"
-        style={{ background: "transparent" }}
+        className="h-7 px-3 gap-1.5 shrink-0 !bg-transparent"
       >
         <Anchor className="h-3.5 w-3.5" />
         Open Baselines
@@ -45,14 +44,14 @@ export function BaselineSelector({
     : "";
 
   return (
-    <label className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+    <label className="inline-flex items-center gap-1.5 text-xs text-app-muted-foreground">
       <span className="sr-only">Baseline</span>
       <Anchor className="h-3.5 w-3.5 text-slate-500" />
       <select
         aria-label="Compare against baseline"
         value={selected}
         onChange={(e) => setDefaultBaseline(e.target.value || null)}
-        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
+        className="rounded-md border border-app-border bg-app-surface px-2 py-1 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
       >
         <option value="">none</option>
         {baselines.map((b) => (

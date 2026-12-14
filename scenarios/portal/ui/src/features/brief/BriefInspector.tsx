@@ -10,6 +10,7 @@ import {
   type Brief,
 } from "../../api/brief";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { cn } from "../../lib/utils";
 
 function verdictLabel(brief: Brief): string {
@@ -83,23 +84,21 @@ export function BriefInspector({ chatId }: { chatId: string }) {
         </div>
         <div className="flex items-center gap-2">
           <Button shape="square" type="button" variant="outline" size="sm" onClick={() => void refresh()}>Refresh</Button>
-          <select
+          <RclSelect
             aria-label="Filter context briefs"
             className="h-9 rounded-control border border-app-border bg-app-background px-2 text-sm"
-            value={consumer}
-            onChange={(event) => setConsumer(Number(event.target.value) as BriefConsumer)}
-          >
-            {[BriefConsumer.UNSPECIFIED, BriefConsumer.PORTAL_LLM, BriefConsumer.PORTAL_AGENT, BriefConsumer.EXTERNAL_HARNESS].map((value) => <option key={value} value={value}>{consumerLabel(value)}</option>)}
-          </select>
-          <select
+            value={String(consumer)}
+            onValueChange={(value) => setConsumer(Number(value) as BriefConsumer)}
+            options={[BriefConsumer.UNSPECIFIED, BriefConsumer.PORTAL_LLM, BriefConsumer.PORTAL_AGENT, BriefConsumer.EXTERNAL_HARNESS].map((value) => ({ value: String(value), label: consumerLabel(value) }))}
+          />
+          <RclSelect
             aria-label="Select context brief"
             className="h-9 rounded-control border border-app-border bg-app-background px-2 text-sm"
             value={selected?.id ?? ""}
-            onChange={(event) => void choose(event.target.value)}
-          >
-            <option value="" disabled>Select brief</option>
-            {briefs.map((brief) => <option key={brief.id} value={brief.id}>{verdictLabel(brief)} · {consumerLabel(brief.consumer)} · {brief.createdAt}</option>)}
-          </select>
+            placeholder="Select brief"
+            onValueChange={(value) => void choose(value)}
+            options={briefs.map((brief) => ({ value: brief.id, label: `${verdictLabel(brief)} · ${consumerLabel(brief.consumer)} · ${brief.createdAt}` }))}
+          />
           <Button shape="square" type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}
             ><ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
             Details

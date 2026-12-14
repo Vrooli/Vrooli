@@ -10,11 +10,13 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"git-control-tower/internal/policygate"
 	"git-control-tower/internal/proposals"
 	"git-control-tower/internal/reviewjobs"
 	"git-control-tower/internal/stagedmessages"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/provenance"
+	"github.com/vrooli/cli-core/cliutil"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/advisory"
 )
 
@@ -24,8 +26,11 @@ func (s *Server) initStagedMessages() {
 		log.Printf("staged message durable owner unavailable: %v", e)
 		return
 	}
-	s.stagedMessages = stagedmessages.New(store, stagedmessages.GitSnapshotter{Now: time.Now}, stagedRetainedReader{s}, newStagedMessageProvider(s))
-	s.stagedMessages.SetContinuations(stagedmessages.GitContinuations{})
+	// The server constructor chooses this dependency explicitly. A nil reader
+	// in an isolated test server is intentionally fail-closed by stagedmessages.
+	reader := s.stagedMessageGitReader
+	s.stagedMessages = stagedmessages.New(store, stagedmessages.GitSnapshotter{Now: time.Now, Reader: reader}, stagedRetainedReader{s}, newStagedMessageProvider(s))
+	s.stagedMessages.SetContinuations(stagedmessages.GitContinuations{Reader: reader})
 }
 
 type stagedRetainedReader struct{ server *Server }
@@ -129,7 +134,22 @@ func stagedMessageError(e error) error {
 	} else if errors.Is(e, context.DeadlineExceeded) {
 		code = connect.CodeDeadlineExceeded
 	}
-	return connect.NewError(code, message)
+	connectErr := connect.NewError(code, message)
+	var conflictKind v1.WorktreeSuggestionQueueConflict_Kind
+	switch {
+	case errors.Is(e, reviewjobs.ErrQueueSnapshotChanged):
+		conflictKind = v1.WorktreeSuggestionQueueConflict_KIND_QUEUE_SNAPSHOT_CHANGED
+	case errors.Is(e, reviewjobs.ErrSuggestionStartInProgress):
+		conflictKind = v1.WorktreeSuggestionQueueConflict_KIND_SUGGESTION_START_IN_PROGRESS
+	case errors.Is(e, stagedmessages.ErrSavedSelectionMismatch):
+		conflictKind = v1.WorktreeSuggestionQueueConflict_KIND_SAVED_SELECTION_MISMATCH
+	}
+	if conflictKind != v1.WorktreeSuggestionQueueConflict_KIND_UNSPECIFIED {
+		if detail, detailErr := connect.NewErrorDetail(&v1.WorktreeSuggestionQueueConflict{Kind: conflictKind}); detailErr == nil {
+			connectErr.AddDetail(detail)
+		}
+	}
+	return connectErr
 }
 
 func (h advisoryConnectServer) CheckStagedMessage(ctx context.Context, req *connect.Request[v1.CheckStagedMessageRequest]) (*connect.Response[v1.CheckStagedMessageResponse], error) {
@@ -205,27 +225,61 @@ func (h advisoryConnectServer) StartWorktreeStagedMessage(ctx context.Context, r
 }
 
 func (h advisoryConnectServer) QueueWorktreeSelection(ctx context.Context, req *connect.Request[v1.QueueWorktreeSelectionRequest]) (*connect.Response[v1.QueuedWorktreeSelection], error) {
+	started := time.Now()
 	record, e := h.stagedRepo(ctx, req.Msg.GetRepositoryId())
 	if e != nil {
 		return nil, e
 	}
-	out, e := h.server.stagedMessages.QueueWorktreeSelection(ctx, repositoryIDFor(record), record.Path, req.Msg)
+	var out *v1.QueuedWorktreeSelection
+	if req.Msg.GetStartSuggestionMode() != v1.StagedMessageMode_STAGED_MESSAGE_MODE_UNSPECIFIED || req.Msg.GetAuthorizeBackgroundStage() {
+		principal, authErr := requireQueueQuickHuman(ctx)
+		if authErr != nil {
+			return nil, authErr
+		}
+		out, e = h.server.stagedMessages.QueueWorktreeSelectionAuthorized(ctx, repositoryIDFor(record), record.Path, req.Msg, principal.Subject)
+	} else {
+		out, e = h.server.stagedMessages.QueueWorktreeSelection(ctx, repositoryIDFor(record), record.Path, req.Msg)
+	}
 	if e != nil {
 		return nil, stagedMessageError(e)
 	}
-	return connect.NewResponse(out), nil
+	return queueAdmissionResponse(out, time.Since(started)), nil
 }
 
 func (h advisoryConnectServer) ExtendQueuedSelection(ctx context.Context, req *connect.Request[v1.ExtendQueuedSelectionRequest]) (*connect.Response[v1.QueuedWorktreeSelection], error) {
+	started := time.Now()
 	record, e := h.stagedRepo(ctx, req.Msg.GetRepositoryId())
 	if e != nil {
 		return nil, e
 	}
-	out, e := h.server.stagedMessages.ExtendQueuedSelection(ctx, repositoryIDFor(record), record.Path, req.Msg)
+	var out *v1.QueuedWorktreeSelection
+	if req.Msg.GetStartSuggestionMode() != v1.StagedMessageMode_STAGED_MESSAGE_MODE_UNSPECIFIED {
+		principal, authErr := requireQueueQuickHuman(ctx)
+		if authErr != nil {
+			return nil, authErr
+		}
+		out, e = h.server.stagedMessages.ExtendQueuedSelectionAuthorized(ctx, repositoryIDFor(record), record.Path, req.Msg, principal.Subject)
+	} else {
+		out, e = h.server.stagedMessages.ExtendQueuedSelection(ctx, repositoryIDFor(record), record.Path, req.Msg)
+	}
 	if e != nil {
 		return nil, stagedMessageError(e)
 	}
-	return connect.NewResponse(out), nil
+	return queueAdmissionResponse(out, time.Since(started)), nil
+}
+
+func queueAdmissionResponse(selection *v1.QueuedWorktreeSelection, elapsed time.Duration) *connect.Response[v1.QueuedWorktreeSelection] {
+	response := connect.NewResponse(selection)
+	response.Header().Add("Server-Timing", "rigel-queue;dur="+strconv.FormatInt(elapsed.Milliseconds(), 10))
+	return response
+}
+
+func requireQueueQuickHuman(ctx context.Context) (policygate.Principal, error) {
+	principal, ok := policygate.PrincipalFromContext(ctx)
+	if !ok || !principal.Verified || principal.Kind != cliutil.CallerKindHuman || principal.Subject == "" {
+		return policygate.Principal{}, connect.NewError(connect.CodePermissionDenied, errors.New("Background queue actions require a verified human operator"))
+	}
+	return principal, nil
 }
 
 func (h advisoryConnectServer) FinalizeQueuedSelection(ctx context.Context, req *connect.Request[v1.FinalizeQueuedSelectionRequest]) (*connect.Response[v1.QueuedWorktreeSelection], error) {

@@ -8,7 +8,7 @@ export function DeferredSettingsModal(props: ComponentProps<typeof SettingsModal
   const [opened, setOpened] = useState(props.isOpen);
   useEffect(() => { if (props.isOpen) setOpened(true); }, [props.isOpen]);
   if (!opened && !props.isOpen) return null;
-  return <Suspense fallback={<div role="status" className="fixed bottom-4 right-4 z-50 rounded bg-slate-900 p-3 text-sm text-slate-300">Loading settings…</div>}>
+  return <Suspense fallback={<div role="status" className="fixed bottom-4 right-4 z-50 rounded bg-app-surface p-3 text-sm text-slate-300">Loading settings…</div>}>
     <SettingsModal {...props} />
   </Suspense>;
 }

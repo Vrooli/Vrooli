@@ -3,13 +3,14 @@ import { ChevronUp, File, Folder } from "lucide-react";
 
 import { AsyncSection } from "../../components/AsyncSection";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useSnapshotEntries } from "../../hooks/useRuns";
 import { formatBytes } from "../../lib/format";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { cn } from "../../lib/utils";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const basename = (path: string) => path.split("/").filter(Boolean).pop() ?? path;
 const parentOf = (path: string) => path.split("/").filter(Boolean).slice(0, -1).join("/");
@@ -61,14 +62,14 @@ export function SnapshotBrowser({
           {entries.map((e) => (
             <li key={e.path} className="border-b border-app-border last:border-b-0">
               {e.isDir ? (
-                <button
+                <RclButton
                   type="button"
                   onClick={() => setPath(e.path)}
                   className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-app-surface-muted"
                 >
                   <Folder aria-hidden="true" className="h-4 w-4 shrink-0 text-app-info" />
                   <span className="truncate font-mono">{basename(e.path)}</span>
-                </button>
+                </RclButton>
               ) : (
                 <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
                   <span className="flex min-w-0 items-center gap-2">

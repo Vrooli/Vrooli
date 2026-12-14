@@ -1,4 +1,4 @@
-import { Dialog } from "../../components/ui/dialog";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { StatusChip } from "../../components/ui/status-chip";
 import { VerifiedChip } from "../../components/ui/verified-chip";
 import { AsyncSection } from "../../components/AsyncSection";
@@ -30,8 +30,8 @@ export function TargetInspector({ row, onClose }: { row: CoverageRow | null; onC
       open={row !== null}
       onClose={onClose}
       title={t(strings.targets.detailsTitle)}
-      data-testid={selectors.targets.inspector}
-    >
+      testId={selectors.targets.inspector}
+     closeLabel={t(strings.common.close)}>
       {row && (
         <div className="flex flex-col gap-4">
           <dl className="grid grid-cols-2 gap-2 text-sm">

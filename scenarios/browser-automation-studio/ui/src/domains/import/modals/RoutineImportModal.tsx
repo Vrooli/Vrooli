@@ -185,8 +185,8 @@ export function RoutineImportModal({
       onDismiss={onClose}
       ariaLabelledBy={titleId}
       size="wide"
-      overlayClassName="bg-black/70 backdrop-blur-sm"
-      className="bg-gray-900 border border-gray-700/50 shadow-2xl rounded-2xl overflow-hidden !p-0"
+      overlayClassName="bg-[color:var(--color-contrast-dark)]/70 backdrop-blur-sm"
+      className="bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)]/50 shadow-2xl rounded-2xl overflow-hidden !p-0"
     >
       <div className="flex flex-col max-h-[inherit]">
         {/* Header - fixed at top, condensed on mobile */}
@@ -195,7 +195,7 @@ export function RoutineImportModal({
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-3 right-3 md:top-4 md:right-4 p-1.5 md:p-2 text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+            className="absolute top-3 right-3 md:top-4 md:right-4 p-1.5 md:p-2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
             aria-label="Close"
             disabled={isImporting}
           >
@@ -204,15 +204,15 @@ export function RoutineImportModal({
 
           {/* Icon & Title - inline on mobile, stacked on desktop */}
           <div className="flex items-center gap-3 md:flex-col md:items-center md:text-center md:gap-0 mb-1 md:mb-2">
-            <div className="w-10 h-10 md:w-14 md:h-14 bg-gradient-to-br from-purple-500/30 to-violet-500/20 rounded-xl md:rounded-2xl flex items-center justify-center md:mb-4 shadow-lg shadow-purple-500/10 flex-shrink-0">
-              <FileCode size={20} className="md:hidden text-purple-400" />
-              <FileCode size={28} className="hidden md:block text-purple-400" />
+            <div className="w-10 h-10 md:w-14 md:h-14 bg-gradient-to-br from-[color:var(--color-accent-purple-500)]/30 to-[color:var(--color-accent-violet-500)]/20 rounded-xl md:rounded-2xl flex items-center justify-center md:mb-4 shadow-lg shadow-[color:var(--color-accent-purple-500)]/10 flex-shrink-0">
+              <FileCode size={20} className="md:hidden text-[color:var(--color-accent-purple-400)]" />
+              <FileCode size={28} className="hidden md:block text-[color:var(--color-accent-purple-400)]" />
             </div>
             <div>
-              <h2 id={titleId} className="text-lg md:text-xl font-bold text-white tracking-tight">
+              <h2 id={titleId} className="text-lg md:text-xl font-bold text-[color:var(--color-contrast-light)] tracking-tight">
                 Import Workflow
               </h2>
-              <p className="text-xs md:text-sm text-gray-400 md:mt-1">
+              <p className="text-xs md:text-sm text-[color:var(--color-neutral-gray-400)] md:mt-1">
                 {showPreview
                   ? 'Review and import the workflow'
                   : 'Drag a file or browse to select'}
@@ -320,7 +320,7 @@ function SelectStep({
         <button
           type="button"
           onClick={onClose}
-          className="px-5 py-2.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+          className="px-5 py-2.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors"
           disabled={isLoading}
         >
           Cancel
@@ -360,9 +360,9 @@ function PreviewStep({
   return (
     <>
       {/* File Path Display */}
-      <div className="mb-4 p-3 bg-gray-800/50 border border-gray-700 rounded-xl">
-        <p className="text-xs text-gray-500 mb-1">Importing from</p>
-        <p className="text-sm text-gray-300 font-mono break-all">
+      <div className="mb-4 p-3 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-xl">
+        <p className="text-xs text-[color:var(--color-neutral-gray-500)] mb-1">Importing from</p>
+        <p className="text-sm text-[color:var(--color-neutral-gray-300)] font-mono break-all">
           {inspectResult.file_path}
         </p>
       </div>
@@ -399,59 +399,59 @@ function PreviewStep({
 
       {/* Workflow Name Input */}
       <div className="mb-4">
-        <label className="block text-sm font-medium text-gray-300 mb-2">
+        <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-300)] mb-2">
           Workflow Name
         </label>
         <input
           type="text"
           value={workflowName}
           onChange={(e) => onNameChange(e.target.value)}
-          className="w-full px-4 py-3 bg-gray-800/50 border-2 border-gray-700/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition-colors"
+          className="w-full px-4 py-3 bg-[color:var(--color-neutral-gray-800)]/50 border-2 border-[color:var(--color-neutral-gray-700)]/50 rounded-xl text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-[color:var(--color-accent-purple-500)] transition-colors"
           placeholder="Workflow name"
         />
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-[color:var(--color-neutral-gray-500)]">
           Leave empty to use name from file
         </p>
       </div>
 
       {/* Workflow Preview */}
       {preview && (
-        <div className="mb-5 p-4 bg-gray-800/30 border border-gray-700/50 rounded-xl">
-          <h4 className="text-sm font-medium text-gray-300 mb-3">Workflow Details</h4>
+        <div className="mb-5 p-4 bg-[color:var(--color-neutral-gray-800)]/30 border border-[color:var(--color-neutral-gray-700)]/50 rounded-xl">
+          <h4 className="text-sm font-medium text-[color:var(--color-neutral-gray-300)] mb-3">Workflow Details</h4>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <span className="text-gray-500">Nodes:</span>{' '}
-              <span className="text-white">{preview.node_count}</span>
+              <span className="text-[color:var(--color-neutral-gray-500)]">Nodes:</span>{' '}
+              <span className="text-[color:var(--color-contrast-light)]">{preview.node_count}</span>
             </div>
             <div>
-              <span className="text-gray-500">Edges:</span>{' '}
-              <span className="text-white">{preview.edge_count}</span>
+              <span className="text-[color:var(--color-neutral-gray-500)]">Edges:</span>{' '}
+              <span className="text-[color:var(--color-contrast-light)]">{preview.edge_count}</span>
             </div>
             <div>
-              <span className="text-gray-500">Version:</span>{' '}
-              <span className="text-white">{preview.version}</span>
+              <span className="text-[color:var(--color-neutral-gray-500)]">Version:</span>{' '}
+              <span className="text-[color:var(--color-contrast-light)]">{preview.version}</span>
             </div>
             {preview.tags && preview.tags.length > 0 && (
               <div className="col-span-2">
-                <span className="text-gray-500">Tags:</span>{' '}
-                <span className="text-white">{preview.tags.join(', ')}</span>
+                <span className="text-[color:var(--color-neutral-gray-500)]">Tags:</span>{' '}
+                <span className="text-[color:var(--color-contrast-light)]">{preview.tags.join(', ')}</span>
               </div>
             )}
           </div>
           {preview.description && (
-            <p className="mt-3 text-sm text-gray-400">{preview.description}</p>
+            <p className="mt-3 text-sm text-[color:var(--color-neutral-gray-400)]">{preview.description}</p>
           )}
         </div>
       )}
 
       {/* Overwrite checkbox */}
       {inspectResult.already_indexed && (
-        <label className="flex items-center gap-2 mb-4 text-sm text-gray-400 cursor-pointer">
+        <label className="flex items-center gap-2 mb-4 text-sm text-[color:var(--color-neutral-gray-400)] cursor-pointer">
           <input
             type="checkbox"
             checked={overwrite}
             onChange={(e) => onOverwriteChange(e.target.checked)}
-            className="w-4 h-4 rounded border-gray-600 bg-gray-700 text-purple-500 focus:ring-purple-500"
+            className="w-4 h-4 rounded border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-accent-purple-500)] focus:ring-[color:var(--color-accent-purple-500)]"
           />
           Overwrite existing workflow
         </label>
@@ -462,7 +462,7 @@ function PreviewStep({
         <button
           type="button"
           onClick={onBack}
-          className="px-4 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+          className="px-4 py-2 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors"
           disabled={isImporting}
         >
           Back
@@ -471,7 +471,7 @@ function PreviewStep({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+            className="px-5 py-2.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors"
             disabled={isImporting}
           >
             Cancel
@@ -480,7 +480,7 @@ function PreviewStep({
             type="button"
             onClick={onImport}
             disabled={isImporting || (inspectResult.already_indexed && !overwrite)}
-            className="px-5 py-2.5 bg-gradient-to-r from-purple-500 to-violet-600 text-white font-medium rounded-xl hover:from-purple-400 hover:to-violet-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-500/20 hover:shadow-purple-500/30"
+            className="px-5 py-2.5 bg-gradient-to-r from-[color:var(--color-accent-purple-500)] to-[color:var(--color-accent-violet-600)] text-[color:var(--color-contrast-light)] font-medium rounded-xl hover:from-[color:var(--color-accent-purple-400)] hover:to-[color:var(--color-accent-violet-500)] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-[color:var(--color-accent-purple-500)]/20 hover:shadow-[color:var(--color-accent-purple-500)]/30"
           >
             {isImporting ? (
               <span className="flex items-center gap-2">

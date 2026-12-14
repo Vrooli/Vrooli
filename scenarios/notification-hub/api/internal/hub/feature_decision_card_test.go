@@ -1,11 +1,15 @@
 package hub
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"image"
+	"image/png"
+	"os"
 	"strings"
 	"testing"
 
@@ -14,6 +18,10 @@ import (
 
 func validFeatureDecisionCard() featureCard {
 	var card featureCard
+	var screenshot bytes.Buffer
+	if err := png.Encode(&screenshot, image.NewRGBA(image.Rect(0, 0, 16, 16))); err != nil {
+		panic(err)
+	}
 	card.Schema = "research-feature-decision/v2"
 	card.ID = "FEATURE_LOSS_BOTTOM_NAV_SETTINGS"
 	card.FeatureID = "notification-hub:/settings:bottom-nav:settings"
@@ -28,8 +36,11 @@ func validFeatureDecisionCard() featureCard {
 		Image string `json:"image"`
 	}{
 		Alt:   "Before: Settings appears in the bottom navigation.",
-		Image: "data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte("\x89PNG\r\n\x1a\n")),
+		Image: "data:image/png;base64," + base64.StdEncoding.EncodeToString(screenshot.Bytes()),
 	})
+	after := card.Evidence[0]
+	after.Alt = "After the change: Settings is missing."
+	card.Evidence = append(card.Evidence, after)
 	card.Options = []struct {
 		Key    string `json:"key"`
 		Label  string `json:"label"`
@@ -57,9 +68,12 @@ func validFeatureDecisionCard() featureCard {
 }
 
 func renderedFeatureDecisionPage(card featureCard) *PacketExplainer {
-	image := card.Evidence[0].Image
+	var photos strings.Builder
+	for _, e := range card.Evidence {
+		photos.WriteString(`<img src="` + e.Image + `" alt="` + e.Alt + `">`)
+	}
 	page := `<main data-research-feature-card="v2" data-card-id="` + card.ID + `" data-feature-id="` + card.FeatureID + `" data-finding-version="` + card.Finding.Version + `" data-before-build="` + card.Finding.BeforeBuild + `" data-after-build="` + card.Finding.AfterBuild + `">` +
-		`<h1>` + card.Title + `</h1><p>` + card.Summary + `</p><p>` + card.RecommendationReason + `</p><img src="` + image + `" alt="` + card.Evidence[0].Alt + `">` +
+		`<h1>` + card.Title + `</h1><p>` + card.Summary + `</p><p>` + card.RecommendationReason + `</p><p>` + card.Location.Screen + " " + strings.Join(card.Location.Taps, " ") + `</p>` + photos.String() +
 		`<section><h2>` + card.Options[0].Label + `</h2><p>` + card.Options[0].Effect + `</p><button data-od-answer="keep">Choose keep</button></section>` +
 		`<section><h2>` + card.Options[1].Label + `</h2><p>` + card.Options[1].Effect + `</p><button data-od-answer="drop">Choose drop</button></section>` +
 		`<h2>Words used</h2><dt>` + card.Terms[0].Word + `</dt><dd>` + card.Terms[0].Meaning + `</dd></main>`
@@ -125,4 +139,54 @@ func TestCheckFeatureDecisionCardsWarnsForLegacyAndRejectsIncompleteV2(t *testin
 	require.Equal(t, WarnFeatureCardInvalid, warnings[3].Code)
 	require.Equal(t, "advice", warnings[0].Severity)
 	require.Equal(t, WarnFeatureCardIncomplete, warnings[4].Code)
+}
+
+// FeatureDecisionFixture shares the checked candidate with the service-level packet test.
+func FeatureDecisionFixture(t *testing.T) (AskSpec, string, string) {
+	t.Helper()
+	card := validFeatureDecisionCard()
+	if path := os.Getenv("HUB_TEST_FEATURE_PACKET"); path != "" {
+		blob, err := os.ReadFile(path)
+		require.NoError(t, err)
+		var packet struct {
+			Card json.RawMessage
+			Page string
+		}
+		require.NoError(t, json.Unmarshal(blob, &packet))
+		var produced featureCard
+		require.NoError(t, json.Unmarshal(packet.Card, &produced))
+		return validFeatureCardAsk(produced), string(packet.Card), packet.Page
+	}
+	raw, err := json.Marshal(card)
+	require.NoError(t, err)
+	return validFeatureCardAsk(card), string(raw), string(renderedFeatureDecisionPage(card).HTML)
+}
+
+func TestFeatureDecisionCardRequiresDecodableEvidence(t *testing.T) {
+	for kind, header := range map[string]string{"png": "\x89PNG\r\n\x1a\n", "jpeg": "\xff\xd8\xff", "webp": "RIFF0000WEBP"} {
+		card := validFeatureDecisionCard()
+		card.Evidence[0].Image = "data:image/" + kind + ";base64," + base64.StdEncoding.EncodeToString([]byte(header))
+		require.NotEmpty(t, validateFeatureCard(card), kind)
+	}
+}
+
+func TestFeatureDecisionCardRequiresEvidenceAndActionsInsideCard(t *testing.T) {
+	card := validFeatureDecisionCard()
+	page := string(renderedFeatureDecisionPage(card).HTML)
+	for label, change := range map[string]string{
+		"missing steps":  strings.Replace(page, card.Location.Taps[0], "", 1),
+		"hidden style":   strings.Replace(page, "<section>", `<section style="display: none">`, 1),
+		"inert":          strings.Replace(page, "<main ", "<main inert ", 1),
+		"template":       "<template>" + page + "</template>",
+		"disabled":       strings.Replace(page, "<button ", "<button disabled ", 1),
+		"hidden image":   strings.Replace(page, "<img ", "<img hidden ", 1),
+		"wrong alt":      strings.Replace(page, card.Evidence[0].Alt, "different screen", 1),
+		"only in script": strings.Replace(page, card.Summary, "<script>"+card.Summary+"</script>", 1),
+		"outside root":   strings.Replace(page, "<section>", "</main><section>", 1),
+		"duplicate root": page + page,
+	} {
+		t.Run(label, func(t *testing.T) {
+			require.NotEmpty(t, validateFeatureCardPage(card, &PacketExplainer{HTML: []byte(change)}))
+		})
+	}
 }

@@ -7,5 +7,5 @@ import (
 )
 
 func TestNoProductionImports(t *testing.T) {
-	cliapptest.AssertNoProductionImports(t, "../..", "/internal/testutil")
+	cliapptest.AssertNoProductionImports(t, "../..", "/api/v1/internal/testutil")
 }

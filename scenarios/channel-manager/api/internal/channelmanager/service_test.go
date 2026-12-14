@@ -2,6 +2,7 @@ package channelmanager
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -11,6 +12,89 @@ type fakeBrowser struct {
 	profile, workflow, action string
 	id                        string
 	err                       error
+}
+
+func TestRevisionBoundProviderScheduleAndVerifiedReceiptLifecycle(t *testing.T) {
+	s := fixture(t)
+	if err := s.CreateIdentity(Identity{ID: "i", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", LaneGrants: []string{"main"}, Status: "active"}); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	options := ReleaseOptions{DraftRevisionID: "approved-revision-7"}
+	receipt, err := s.ReleaseWithOptions("i", "main", "draft-7", "release-7", options, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ReleaseWithOptions("i", "main", "draft-7", "release-7", ReleaseOptions{DraftRevisionID: "approved-revision-8"}, at.Add(time.Minute)); err == nil {
+		t.Fatal("idempotency key accepted a changed approved draft revision")
+	}
+	if _, err := s.RecordProviderReleaseState(receipt.ID, "provider_scheduled", "provider-schedule-7", at.Add(time.Hour), at.Add(time.Hour+time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RecordProviderReleaseState(receipt.ID, "provider_held", "provider-schedule-7", time.Time{}, at.Add(time.Hour+2*time.Minute)); err == nil {
+		t.Fatal("provider schedule regressed to held")
+	}
+	// Local queue dispatch and provider schedule observations remain distinct.
+	if s.Actions[receipt.ActionID].Status != Scheduled || receipt.ProviderState != "provider_scheduled" {
+		t.Fatalf("queue/provider state conflated: action=%+v receipt=%+v", s.Actions[receipt.ActionID], receipt)
+	}
+	if _, err := s.RecordVerifiedReleaseOutcome(receipt.ActionID, "provider-post-7", "https://example.test/7", "not_requested", "", at.Add(time.Hour+3*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if receipt.OutcomeSource != "verified_provider_receipt" {
+		t.Fatalf("outcome source=%q", receipt.OutcomeSource)
+	}
+	raw, err := json.Marshal(s.State())
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored := fixture(t)
+	var state State
+	if err := json.Unmarshal(raw, &state); err != nil {
+		t.Fatal(err)
+	}
+	restored.Restore(state)
+	got := restored.Releases["release-7"]
+	if got == nil || got.DraftRevisionID != "approved-revision-7" || got.ProviderState != "provider_scheduled" || got.ProviderScheduledFor != at.Add(time.Hour) || got.OutcomeSource != "verified_provider_receipt" || len(got.ProviderStateHistory) != 1 {
+		t.Fatalf("durable receipt did not restore exact lifecycle: %+v", got)
+	}
+}
+
+func TestProviderReleaseObservationsRejectStaleFactsAndKeepFreshness(t *testing.T) {
+	s := fixture(t)
+	if err := s.CreateIdentity(Identity{ID: "i", PlatformID: "x", Purpose: "brand", EnvironmentRef: "env", LaneGrants: []string{"main"}, Status: "active"}); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	receipt, err := s.ReleaseWithOptions("i", "main", "draft-7", "release-7", ReleaseOptions{DraftRevisionID: "approved-revision-7"}, start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scheduledFor := start.Add(time.Hour)
+	observedAt := start.Add(time.Hour + time.Minute)
+	if _, err := s.RecordProviderReleaseState(receipt.ID, "provider_scheduled", "schedule-7", scheduledFor, observedAt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RecordProviderReleaseState(receipt.ID, "provider_scheduled", "schedule-7", scheduledFor, observedAt.Add(-time.Second)); err == nil {
+		t.Fatal("stale provider observation was accepted")
+	}
+	if receipt.ProviderObservedAt != observedAt || len(receipt.ProviderStateHistory) != 1 {
+		t.Fatalf("stale observation changed latest facts: %+v", receipt)
+	}
+
+	refreshedAt := observedAt.Add(time.Minute)
+	if _, err := s.RecordProviderReleaseState(receipt.ID, "provider_scheduled", "schedule-7", scheduledFor, refreshedAt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RecordProviderReleaseState(receipt.ID, "provider_scheduled", "schedule-7", scheduledFor, refreshedAt); err != nil {
+		t.Fatalf("exact replay should be idempotent: %v", err)
+	}
+	if receipt.ProviderObservedAt != refreshedAt || len(receipt.ProviderStateHistory) != 2 || !receipt.ProviderStateHistory[1].ObservedAt.Equal(refreshedAt) {
+		t.Fatalf("fresh repeated report did not update append-only observation: %+v", receipt)
+	}
+	if _, err := s.RecordProviderReleaseState(receipt.ID, "provider_held", "held-7", scheduledFor, refreshedAt.Add(time.Minute)); err == nil {
+		t.Fatal("provider_held report accepted a scheduled instant")
+	}
 }
 
 type fakeEnvironmentProbe struct {
@@ -124,6 +208,15 @@ func TestCredentialCadenceSignalAndIdempotency(t *testing.T) {
 	again, e := s.Release("i", "main", "draft-1", "release-1", now.AddDate(0, 0, 1))
 	if e != nil || receipt != again {
 		t.Fatal("release must be idempotent")
+	}
+	if _, err := s.ReleaseWithOptions("i", "main", "draft-1", "release-1", ReleaseOptions{AssetIDs: []string{"different-cut"}}, now); err == nil {
+		t.Fatal("retry key accepted different release media")
+	}
+	if _, err := s.Release("i", "main", "different-draft", "release-1", now); err == nil {
+		t.Fatal("retry key accepted a different draft")
+	}
+	if s.Releases["release-1"] != receipt {
+		t.Fatal("conflicting retry changed the original receipt")
 	}
 }
 

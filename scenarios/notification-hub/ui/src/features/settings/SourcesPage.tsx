@@ -10,7 +10,7 @@ import {
   type MinUrgency,
 } from "../../api/preferences";
 import { EmptyNotice, QueryError } from "../../components/QueryNotice";
-import { SkeletonRows } from "../../components/Skeleton";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { selectors } from "../../consts/selectors";

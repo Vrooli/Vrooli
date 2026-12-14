@@ -112,10 +112,10 @@ and use matrix/trace helpers from the relevant testutil package.
 | | |
 |---|---|
 | **Seam** | Wall-clock time |
-| **Interface** | `internal/clock/clock.go::Clock` (`Now() time.Time`) |
-| **Production wiring** | `main.go` constructs `clock.System{}` and passes it via `server.Deps`. |
-| **Test fake** | `internal/testutil/mocks::FakeClock` (`Now`, `Advance`, `SetNow`). |
-| **Why it exists** | Middleware computes request-duration log lines from two `Now()` calls. With `time.Now()` direct, duration assertions are flaky on loaded CI and undefined on fast hardware. With `FakeClock.Advance(150 * time.Millisecond)` inside the inner handler, the duration string is bit-for-bit deterministic. See `internal/middleware/logging_test.go::TestLoggingMiddleware_LogsDuration`. |
+| **Interface** | `github.com/vrooli/api-core/schedule::Clock` (`Now() time.Time`, timer methods). |
+| **Production wiring** | `main.go` constructs one `schedule.System()` and passes it to `server.Deps`, `channelmanager.NewWithClock`, and `handlers/channelmanager.ModuleWithClock`. |
+| **Test fake** | `internal/testutil/mocks::FakeClock` (`Now`, `Advance`, `SetNow`) for middleware; `api-core/scheduletest::FakeClock` via `NewWithClock` and `moduleWithClock` for service and handler timestamps. |
+| **Why it exists** | Middleware computes request-duration log lines from two `Now()` calls. Channel Manager handlers stamp admissions, completions, observations and snapshots, check verified-principal expiry, and the service records its own lifecycle timestamps. Direct `time.Now()` made these production decisions non-deterministic in tests. Injecting the shared `schedule.Clock` lets tests assert exact timestamps. See `internal/middleware/logging_test.go::TestLoggingMiddleware_LogsDuration` and `handlers/channelmanager/module_test.go::TestEligibilityAndReleaseOverConnect`. |
 
 ### Pinger (database reachability)
 

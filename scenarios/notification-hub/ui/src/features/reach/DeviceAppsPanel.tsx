@@ -5,7 +5,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { appDeliveryClient } from "../../api/notifications";
 import { QueryError } from "../../components/QueryNotice";
 import { ListGroup, ListItem } from "../../components/ListRow";
-import { SkeletonRows } from "../../components/Skeleton";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";

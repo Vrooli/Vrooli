@@ -11,10 +11,10 @@ export function ToggleSwitch({ checked, onChange, label, description, icon, clas
   return (
     <div className={`flex items-center justify-between py-2 ${className}`}>
       <div className="flex items-center gap-3">
-        {icon && <span className="text-gray-400">{icon}</span>}
+        {icon && <span className="text-[color:var(--color-neutral-gray-400)]">{icon}</span>}
         <div>
-          <label className="text-sm text-gray-300 block">{label}</label>
-          {description && <span className="text-xs text-gray-500">{description}</span>}
+          <label className="text-sm text-[color:var(--color-neutral-gray-300)] block">{label}</label>
+          {description && <span className="text-xs text-[color:var(--color-neutral-gray-500)]">{description}</span>}
         </div>
       </div>
       <button
@@ -23,10 +23,10 @@ export function ToggleSwitch({ checked, onChange, label, description, icon, clas
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-flow-accent/50 ${
-          checked ? 'bg-flow-accent' : 'bg-gray-700'
+          checked ? 'bg-flow-accent' : 'bg-[color:var(--color-neutral-gray-700)]'
         }`}
       >
-        <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
+        <span className={`inline-block h-4 w-4 transform rounded-full bg-app-surface shadow-sm transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
       </button>
     </div>
   );

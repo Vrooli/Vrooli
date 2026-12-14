@@ -165,12 +165,12 @@ export function WatermarkSettings() {
       {/* Enable Toggle - locked for free/solo tiers */}
       <div className="flex items-center justify-between py-2">
         <div className="flex-1">
-          <label className="text-sm text-gray-300 block">Enable Watermark</label>
-          <span className="text-xs text-gray-500">Show logo overlay on replays</span>
+          <label className="text-sm text-[color:var(--color-neutral-gray-300)] block">Enable Watermark</label>
+          <span className="text-xs text-[color:var(--color-neutral-gray-500)]">Show logo overlay on replays</span>
         </div>
         <div className="flex items-center gap-3">
           {!canDisableWatermark && (
-            <span className="flex items-center gap-1 text-xs text-amber-400/80">
+            <span className="flex items-center gap-1 text-xs text-[color:var(--color-warning-amber-400)]/80">
               <Lock size={10} />
               Required
             </span>
@@ -182,11 +182,11 @@ export function WatermarkSettings() {
             disabled={!canDisableWatermark}
             onClick={handleToggleWatermark}
             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-flow-accent/50 ${
-              watermark.enabled ? 'bg-flow-accent' : 'bg-gray-700'
+              watermark.enabled ? 'bg-flow-accent' : 'bg-[color:var(--color-neutral-gray-700)]'
             } ${!canDisableWatermark ? 'opacity-60 cursor-not-allowed' : ''}`}
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+              className={`inline-block h-4 w-4 transform rounded-full bg-app-surface shadow-sm transition-transform ${
                 watermark.enabled ? 'translate-x-6' : 'translate-x-1'
               }`}
             />
@@ -196,23 +196,23 @@ export function WatermarkSettings() {
 
       {/* Upgrade banner for restricted tiers */}
       {requiresWatermark && (
-        <div className="rounded-xl border border-amber-500/30 bg-gradient-to-r from-amber-950/30 to-amber-900/20 p-4">
+        <div className="rounded-xl border border-[color:var(--color-warning-amber-500)]/30 bg-gradient-to-r from-[color:var(--color-warning-amber-950)]/30 to-[color:var(--color-warning-amber-900)]/20 p-4">
           <div className="flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-amber-500/10">
-              <Crown size={18} className="text-amber-400" />
+            <div className="p-2 rounded-lg bg-[color:var(--color-warning-amber-500)]/10">
+              <Crown size={18} className="text-[color:var(--color-warning-amber-400)]" />
             </div>
             <div className="flex-1">
-              <h4 className="text-sm font-medium text-amber-200">
+              <h4 className="text-sm font-medium text-[color:var(--color-warning-amber-200)]">
                 Watermark required on {TIER_CONFIG[currentTier]?.label ?? currentTier} plan
               </h4>
-              <p className="text-xs text-amber-200/60 mt-1">
+              <p className="text-xs text-[color:var(--color-warning-amber-200)]/60 mt-1">
                 Upgrade to {tierConfig.label} to remove watermarks or use your own logo.
               </p>
               <a
                 href={upgradeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 text-xs font-medium text-amber-900 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 rounded-lg transition-all"
+                className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 text-xs font-medium text-[color:var(--color-warning-amber-900)] bg-gradient-to-r from-[color:var(--color-warning-amber-400)] to-[color:var(--color-warning-amber-500)] hover:from-[color:var(--color-warning-amber-300)] hover:to-[color:var(--color-warning-amber-400)] rounded-lg transition-all"
               >
                 Upgrade to {tierConfig.label}
                 <ArrowRight size={12} />
@@ -224,13 +224,13 @@ export function WatermarkSettings() {
 
       {/* Settings (always show when watermark is enabled) */}
       {watermark.enabled && (
-        <div className="space-y-4 pt-2 border-t border-gray-800">
+        <div className="space-y-4 pt-2 border-t border-[color:var(--color-neutral-gray-800)]">
           {/* Asset Selection */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-400">Logo Image</label>
+              <label className="text-sm text-[color:var(--color-neutral-gray-400)]">Logo Image</label>
               {!canUseCustomLogo && (
-                <span className="flex items-center gap-1 text-xs text-amber-400/80">
+                <span className="flex items-center gap-1 text-xs text-[color:var(--color-warning-amber-400)]/80">
                   <Lock size={10} />
                   {tierConfig.label}+ for custom
                 </span>
@@ -242,11 +242,11 @@ export function WatermarkSettings() {
               <div
                 className={`flex items-center gap-3 p-3 rounded-lg border ${
                   selectedAsset.isBuiltIn
-                    ? 'bg-amber-950/20 border-amber-500/30'
-                    : 'bg-gray-800 border-gray-700'
+                    ? 'bg-[color:var(--color-warning-amber-950)]/20 border-[color:var(--color-warning-amber-500)]/30'
+                    : 'bg-[color:var(--color-neutral-gray-800)] border-[color:var(--color-neutral-gray-700)]'
                 }`}
               >
-                <div className="w-12 h-12 rounded-lg overflow-hidden bg-gray-900 flex-shrink-0 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-lg overflow-hidden bg-[color:var(--color-neutral-gray-900)] flex-shrink-0 flex items-center justify-center">
                   {selectedAsset.thumbnail ? (
                     <img
                       src={selectedAsset.thumbnail}
@@ -254,20 +254,20 @@ export function WatermarkSettings() {
                       className="w-full h-full object-contain p-1"
                     />
                   ) : (
-                    <ImageIcon size={20} className="text-gray-600" />
+                    <ImageIcon size={20} className="text-[color:var(--color-neutral-gray-600)]" />
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-white truncate">{selectedAsset.name}</span>
+                    <span className="text-sm text-[color:var(--color-contrast-light)] truncate">{selectedAsset.name}</span>
                     {selectedAsset.isBuiltIn && (
-                      <span className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium bg-amber-500/20 text-amber-400 rounded">
+                      <span className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium bg-[color:var(--color-warning-amber-500)]/20 text-[color:var(--color-warning-amber-400)] rounded">
                         <Sparkles size={8} />
                         Built-in
                       </span>
                     )}
                   </div>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-[color:var(--color-neutral-gray-500)]">
                     {selectedAsset.width}x{selectedAsset.height}
                   </span>
                 </div>
@@ -277,20 +277,20 @@ export function WatermarkSettings() {
                       <button
                         type="button"
                         onClick={() => setShowAssetPicker(true)}
-                        className="px-3 py-1.5 text-xs text-flow-accent hover:bg-blue-900/30 rounded-lg transition-colors"
+                        className="px-3 py-1.5 text-xs text-flow-accent hover:bg-[color:var(--color-primary-blue-900)]/30 rounded-lg transition-colors"
                       >
                         Change
                       </button>
                       <button
                         type="button"
                         onClick={() => updateWatermark({ assetId: null })}
-                        className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-900/20 rounded-lg transition-colors"
+                        className="p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-danger-red-400)] hover:bg-[color:var(--color-danger-red-900)]/20 rounded-lg transition-colors"
                       >
                         <X size={14} />
                       </button>
                     </>
                   ) : (
-                    <span className="px-3 py-1.5 text-xs text-gray-500">
+                    <span className="px-3 py-1.5 text-xs text-[color:var(--color-neutral-gray-500)]">
                       Default logo
                     </span>
                   )}
@@ -300,7 +300,7 @@ export function WatermarkSettings() {
               <button
                 type="button"
                 onClick={() => setShowAssetPicker(true)}
-                className="w-full flex items-center justify-center gap-2 p-4 border-2 border-dashed border-gray-700 rounded-lg text-gray-400 hover:border-gray-600 hover:text-white transition-colors"
+                className="w-full flex items-center justify-center gap-2 p-4 border-2 border-dashed border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-neutral-gray-400)] hover:border-[color:var(--color-neutral-gray-600)] hover:text-[color:var(--color-contrast-light)] transition-colors"
               >
                 <ImageIcon size={18} />
                 <span className="text-sm">Select Logo</span>
@@ -312,7 +312,7 @@ export function WatermarkSettings() {
               <button
                 type="button"
                 onClick={() => updateWatermark({ assetId: BUILTIN_ASSET_IDS.VROOLI_ASCENSION })}
-                className="mt-2 w-full flex items-center justify-center gap-2 p-2 text-xs text-amber-400/80 hover:text-amber-400 hover:bg-amber-950/20 rounded-lg transition-colors"
+                className="mt-2 w-full flex items-center justify-center gap-2 p-2 text-xs text-[color:var(--color-warning-amber-400)]/80 hover:text-[color:var(--color-warning-amber-400)] hover:bg-[color:var(--color-warning-amber-950)]/20 rounded-lg transition-colors"
               >
                 <Sparkles size={12} />
                 Use Vrooli Ascension logo (always available)
@@ -322,13 +322,13 @@ export function WatermarkSettings() {
 
           {/* Position */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Position</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Position</label>
             <div className="flex items-center gap-4">
               <PositionPicker
                 value={watermark.position}
                 onChange={(position: WatermarkPosition) => updateWatermark({ position })}
               />
-              <span className="text-xs text-gray-500 capitalize">
+              <span className="text-xs text-[color:var(--color-neutral-gray-500)] capitalize">
                 {watermark.position.replace('-', ' ')}
               </span>
             </div>
@@ -337,7 +337,7 @@ export function WatermarkSettings() {
           {/* Size */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-400">Size</label>
+              <label className="text-sm text-[color:var(--color-neutral-gray-400)]">Size</label>
               <span className="text-sm font-medium text-flow-accent">{watermark.size}%</span>
             </div>
             <input
@@ -349,7 +349,7 @@ export function WatermarkSettings() {
               onChange={(e) => updateWatermark({ size: parseInt(e.target.value, 10) })}
               className="w-full accent-flow-accent"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
               <span>Small</span>
               <span>Large</span>
             </div>
@@ -358,7 +358,7 @@ export function WatermarkSettings() {
           {/* Opacity */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-400">Opacity</label>
+              <label className="text-sm text-[color:var(--color-neutral-gray-400)]">Opacity</label>
               <span className="text-sm font-medium text-flow-accent">{watermark.opacity}%</span>
             </div>
             <input
@@ -370,7 +370,7 @@ export function WatermarkSettings() {
               onChange={(e) => updateWatermark({ opacity: parseInt(e.target.value, 10) })}
               className="w-full accent-flow-accent"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
               <span>Subtle</span>
               <span>Full</span>
             </div>
@@ -379,7 +379,7 @@ export function WatermarkSettings() {
           {/* Margin */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-400">Margin</label>
+              <label className="text-sm text-[color:var(--color-neutral-gray-400)]">Margin</label>
               <span className="text-sm font-medium text-flow-accent">{watermark.margin}px</span>
             </div>
             <input
@@ -391,7 +391,7 @@ export function WatermarkSettings() {
               onChange={(e) => updateWatermark({ margin: parseInt(e.target.value, 10) })}
               className="w-full accent-flow-accent"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
               <span>Edge</span>
               <span>Inset</span>
             </div>
@@ -480,8 +480,8 @@ function UnrestrictedWatermarkSettings() {
       {/* Enable Toggle */}
       <div className="flex items-center justify-between py-2">
         <div>
-          <label className="text-sm text-gray-300 block">Enable Watermark</label>
-          <span className="text-xs text-gray-500">Show logo overlay on replays</span>
+          <label className="text-sm text-[color:var(--color-neutral-gray-300)] block">Enable Watermark</label>
+          <span className="text-xs text-[color:var(--color-neutral-gray-500)]">Show logo overlay on replays</span>
         </div>
         <button
           type="button"
@@ -489,11 +489,11 @@ function UnrestrictedWatermarkSettings() {
           aria-checked={watermark.enabled}
           onClick={() => updateWatermark({ enabled: !watermark.enabled })}
           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-flow-accent/50 ${
-            watermark.enabled ? 'bg-flow-accent' : 'bg-gray-700'
+            watermark.enabled ? 'bg-flow-accent' : 'bg-[color:var(--color-neutral-gray-700)]'
           }`}
         >
           <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+            className={`inline-block h-4 w-4 transform rounded-full bg-app-surface shadow-sm transition-transform ${
               watermark.enabled ? 'translate-x-6' : 'translate-x-1'
             }`}
           />
@@ -502,19 +502,19 @@ function UnrestrictedWatermarkSettings() {
 
       {/* Settings (only show when enabled) */}
       {watermark.enabled && (
-        <div className="space-y-4 pt-2 border-t border-gray-800">
+        <div className="space-y-4 pt-2 border-t border-[color:var(--color-neutral-gray-800)]">
           {/* Asset Selection */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Logo Image</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Logo Image</label>
             {selectedAsset ? (
               <div
                 className={`flex items-center gap-3 p-3 rounded-lg border ${
                   selectedAsset.isBuiltIn
-                    ? 'bg-amber-950/20 border-amber-500/30'
-                    : 'bg-gray-800 border-gray-700'
+                    ? 'bg-[color:var(--color-warning-amber-950)]/20 border-[color:var(--color-warning-amber-500)]/30'
+                    : 'bg-[color:var(--color-neutral-gray-800)] border-[color:var(--color-neutral-gray-700)]'
                 }`}
               >
-                <div className="w-12 h-12 rounded-lg overflow-hidden bg-gray-900 flex-shrink-0 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-lg overflow-hidden bg-[color:var(--color-neutral-gray-900)] flex-shrink-0 flex items-center justify-center">
                   {selectedAsset.thumbnail ? (
                     <img
                       src={selectedAsset.thumbnail}
@@ -522,20 +522,20 @@ function UnrestrictedWatermarkSettings() {
                       className="w-full h-full object-contain p-1"
                     />
                   ) : (
-                    <ImageIcon size={20} className="text-gray-600" />
+                    <ImageIcon size={20} className="text-[color:var(--color-neutral-gray-600)]" />
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-white truncate">{selectedAsset.name}</span>
+                    <span className="text-sm text-[color:var(--color-contrast-light)] truncate">{selectedAsset.name}</span>
                     {selectedAsset.isBuiltIn && (
-                      <span className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium bg-amber-500/20 text-amber-400 rounded">
+                      <span className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium bg-[color:var(--color-warning-amber-500)]/20 text-[color:var(--color-warning-amber-400)] rounded">
                         <Sparkles size={8} />
                         Built-in
                       </span>
                     )}
                   </div>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-[color:var(--color-neutral-gray-500)]">
                     {selectedAsset.width}x{selectedAsset.height}
                   </span>
                 </div>
@@ -543,14 +543,14 @@ function UnrestrictedWatermarkSettings() {
                   <button
                     type="button"
                     onClick={() => setShowAssetPicker(true)}
-                    className="px-3 py-1.5 text-xs text-flow-accent hover:bg-blue-900/30 rounded-lg transition-colors"
+                    className="px-3 py-1.5 text-xs text-flow-accent hover:bg-[color:var(--color-primary-blue-900)]/30 rounded-lg transition-colors"
                   >
                     Change
                   </button>
                   <button
                     type="button"
                     onClick={() => updateWatermark({ assetId: null })}
-                    className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-900/20 rounded-lg transition-colors"
+                    className="p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-danger-red-400)] hover:bg-[color:var(--color-danger-red-900)]/20 rounded-lg transition-colors"
                   >
                     <X size={14} />
                   </button>
@@ -560,7 +560,7 @@ function UnrestrictedWatermarkSettings() {
               <button
                 type="button"
                 onClick={() => setShowAssetPicker(true)}
-                className="w-full flex items-center justify-center gap-2 p-4 border-2 border-dashed border-gray-700 rounded-lg text-gray-400 hover:border-gray-600 hover:text-white transition-colors"
+                className="w-full flex items-center justify-center gap-2 p-4 border-2 border-dashed border-[color:var(--color-neutral-gray-700)] rounded-lg text-[color:var(--color-neutral-gray-400)] hover:border-[color:var(--color-neutral-gray-600)] hover:text-[color:var(--color-contrast-light)] transition-colors"
               >
                 <ImageIcon size={18} />
                 <span className="text-sm">Select Logo</span>
@@ -572,7 +572,7 @@ function UnrestrictedWatermarkSettings() {
               <button
                 type="button"
                 onClick={() => updateWatermark({ assetId: BUILTIN_ASSET_IDS.VROOLI_ASCENSION })}
-                className="mt-2 w-full flex items-center justify-center gap-2 p-2 text-xs text-amber-400/80 hover:text-amber-400 hover:bg-amber-950/20 rounded-lg transition-colors"
+                className="mt-2 w-full flex items-center justify-center gap-2 p-2 text-xs text-[color:var(--color-warning-amber-400)]/80 hover:text-[color:var(--color-warning-amber-400)] hover:bg-[color:var(--color-warning-amber-950)]/20 rounded-lg transition-colors"
               >
                 <Sparkles size={12} />
                 Use Vrooli Ascension logo
@@ -582,13 +582,13 @@ function UnrestrictedWatermarkSettings() {
 
           {/* Position */}
           <div>
-            <label className="text-sm text-gray-400 block mb-2">Position</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] block mb-2">Position</label>
             <div className="flex items-center gap-4">
               <PositionPicker
                 value={watermark.position}
                 onChange={(position: WatermarkPosition) => updateWatermark({ position })}
               />
-              <span className="text-xs text-gray-500 capitalize">
+              <span className="text-xs text-[color:var(--color-neutral-gray-500)] capitalize">
                 {watermark.position.replace('-', ' ')}
               </span>
             </div>
@@ -597,7 +597,7 @@ function UnrestrictedWatermarkSettings() {
           {/* Size */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-400">Size</label>
+              <label className="text-sm text-[color:var(--color-neutral-gray-400)]">Size</label>
               <span className="text-sm font-medium text-flow-accent">{watermark.size}%</span>
             </div>
             <input
@@ -609,7 +609,7 @@ function UnrestrictedWatermarkSettings() {
               onChange={(e) => updateWatermark({ size: parseInt(e.target.value, 10) })}
               className="w-full accent-flow-accent"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
               <span>Small</span>
               <span>Large</span>
             </div>
@@ -618,7 +618,7 @@ function UnrestrictedWatermarkSettings() {
           {/* Opacity */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-400">Opacity</label>
+              <label className="text-sm text-[color:var(--color-neutral-gray-400)]">Opacity</label>
               <span className="text-sm font-medium text-flow-accent">{watermark.opacity}%</span>
             </div>
             <input
@@ -630,7 +630,7 @@ function UnrestrictedWatermarkSettings() {
               onChange={(e) => updateWatermark({ opacity: parseInt(e.target.value, 10) })}
               className="w-full accent-flow-accent"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
               <span>Subtle</span>
               <span>Full</span>
             </div>
@@ -639,7 +639,7 @@ function UnrestrictedWatermarkSettings() {
           {/* Margin */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-400">Margin</label>
+              <label className="text-sm text-[color:var(--color-neutral-gray-400)]">Margin</label>
               <span className="text-sm font-medium text-flow-accent">{watermark.margin}px</span>
             </div>
             <input
@@ -651,7 +651,7 @@ function UnrestrictedWatermarkSettings() {
               onChange={(e) => updateWatermark({ margin: parseInt(e.target.value, 10) })}
               className="w-full accent-flow-accent"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
               <span>Edge</span>
               <span>Inset</span>
             </div>

@@ -13,6 +13,12 @@ import { manualOffCoversAll } from "../features/lights/manualOff";
 import { useManualOffDescription } from "../features/lights/useManualOffDescription";
 import { lightingApi } from "../features/lights/api";
 import { useLightDesk } from "../features/lights/useLightDesk";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const kinds = [PresetKind.OFF, PresetKind.LOAD, PresetKind.WORK, PresetKind.HEALTH, PresetKind.COMBINED] as const;
 const DRAFT_KEY = "lighting-control.preset-drafts.v1";
@@ -150,8 +156,8 @@ export function PresetsPage() {
 
   const manualOff = manualOffCoversAll(desk.data.manualOverride);
   const activePreset = manualOff ? PresetKind.OFF : desk.data.effective?.preset;
-  const offAction = <button data-testid={selectors.lightDesk.manualOff} className="lightdesk-button lightdesk-button--danger" disabled={busy || !desk.data.controllers.some((controller) => controller.enrolled) || manualOff} onClick={() => void turnOff()}><Power size={16} aria-hidden="true"/>{t(copy.keepOff)}</button>;
-  const editorActions = current ? <div data-testid={selectors.lightDesk.presetActions} className="lightdesk-editor-actions"><button className="lightdesk-button" disabled={busy || !current.label.trim() || !validGuardrails} onClick={() => void save(false)}><Save size={16} aria-hidden="true"/>{t(copy.saveDraft)}</button><button className="lightdesk-button lightdesk-button--primary" disabled={busy || !current.label.trim() || !current.enabled || !validGuardrails} onClick={() => void save(true)}>{t(copy.saveUse)}</button></div> : null;
+  const offAction = <RclButton type="submit" data-testid={selectors.lightDesk.manualOff} className="lightdesk-button lightdesk-button--danger" disabled={busy || !desk.data.controllers.some((controller) => controller.enrolled) || manualOff} onClick={() => void turnOff()}><Power size={16} aria-hidden="true"/>{t(copy.keepOff)}</RclButton>;
+  const editorActions = current ? <div data-testid={selectors.lightDesk.presetActions} className="lightdesk-editor-actions"><RclButton type="submit" className="lightdesk-button" disabled={busy || !current.label.trim() || !validGuardrails} onClick={() => void save(false)}><Save size={16} aria-hidden="true"/>{t(copy.saveDraft)}</RclButton><RclButton type="submit" className="lightdesk-button lightdesk-button--primary" disabled={busy || !current.label.trim() || !current.enabled || !validGuardrails} onClick={() => void save(true)}>{t(copy.saveUse)}</RclButton></div> : null;
   return <section data-testid={selectors.pages.presets} aria-labelledby="presets-heading" className="lightdesk-page">
     <PageHeader headingId="presets-heading" title={t(strings.pages.presets.title)} description={t(strings.pages.presets.description)} />
     {desk.data.manualOverride?.active ? <div className="lightdesk-alert lightdesk-alert--off"><span>{manualOff ? t(copy.manualOff) : offDescription}</span><Link className="lightdesk-link" to="/">{t(copy.reviewOverview)}</Link></div> : null}
@@ -162,7 +168,7 @@ export function PresetsPage() {
       <ul className="lightdesk-preset-grid" aria-label={t(copy.listLabel)}>
         {kinds.map((kind) => {
           const preset = config.presets.find((item) => item.kind === kind);
-          return <li key={kind}><button type="button" className={`lightdesk-preset-card ${selected === kind ? "is-selected" : ""}`} aria-pressed={selected === kind} disabled={busy} onClick={() => {
+          return <li key={kind}><RclButton type="button" className={`lightdesk-preset-card ${selected === kind ? "is-selected" : ""}`} aria-pressed={selected === kind} disabled={busy} onClick={() => {
             if (selected === kind) return;
             setSelected(kind);
             setDraft(null);
@@ -176,42 +182,42 @@ export function PresetsPage() {
             <span className="lightdesk-preset-swatch" style={{ background: kind === PresetKind.OFF ? "#222936" : `rgb(${preset?.color?.red ?? 72} ${preset?.color?.green ?? 128} ${preset?.color?.blue ?? 184})` }} />
             <span className="lightdesk-preset-copy"><strong>{preset?.label || t(presetNameKey(kind))}</strong><small>{t(descriptionKey(kind))}</small></span>
             {activePreset === kind ? <span className="lightdesk-badge"><Check size={14} aria-hidden="true"/>{t(copy.active)}</span> : null}
-          </button></li>;
+          </RclButton></li>;
         })}
       </ul>
       {current ? <section className="lightdesk-panel lightdesk-editor" aria-labelledby="customize-heading">
         <div className="lightdesk-panel-heading"><Sparkles aria-hidden="true"/><h2 id="customize-heading">{t(copy.customize, { preset: t(presetNameKey(selected)) })}</h2></div>
         <p className="lightdesk-muted">{t(copy.draftHelp)}</p>
-        <label className="lightdesk-field">{t(copy.presetName)}<input value={current.label} maxLength={48} onChange={(event) => edit({ label: event.target.value })}/></label>
-        <label className="lightdesk-field">{t(copy.previewColor)}<input type="color" value={selected === PresetKind.OFF ? "#000000" : toHex(current.color)} disabled={selected === PresetKind.OFF} onChange={(event) => edit({ color: create(ColorSchema, fromHex(event.target.value)) })}/></label>
+        <label className="lightdesk-field">{t(copy.presetName)}<RclInput value={current.label} maxLength={48} onChange={(event) => edit({ label: event.target.value })}/></label>
+        <label className="lightdesk-field">{t(copy.previewColor)}<RclInput type="color" value={selected === PresetKind.OFF ? "#000000" : toHex(current.color)} disabled={selected === PresetKind.OFF} onChange={(event) => edit({ color: create(ColorSchema, fromHex(event.target.value)) })}/></label>
         <p className="lightdesk-meta"><code>{selected === PresetKind.OFF ? "#000000" : toHex(current.color).toUpperCase()}</code></p>
-        <label className="lightdesk-field">{t(copy.brightnessCap, { percent: current.brightnessCapPercent })}<input type="range" min="0" max={config.brightnessCapPercent} value={Math.min(current.brightnessCapPercent, config.brightnessCapPercent)} onChange={(event) => edit({ brightnessCapPercent: Number(event.target.value) })}/></label>
-        <label className="lightdesk-check"><input type="checkbox" checked={current.enabled} onChange={(event) => edit({ enabled: event.target.checked })}/>{t(copy.enable)}</label>
+        <RclSlider className="lightdesk-field" label={t(copy.brightnessCap, { percent: current.brightnessCapPercent })} min={0} max={config.brightnessCapPercent} value={Math.min(current.brightnessCapPercent, config.brightnessCapPercent)} onChange={(value) => edit({ brightnessCapPercent: value })}/>
+        <RclCheckbox className="lightdesk-check" label={<>{t(copy.enable)}</>} checked={current.enabled} onChange={(event) => edit({ enabled: event.target.checked })} />
         {selected === PresetKind.LOAD ? <p className="lightdesk-muted">{t(copy.loadHint, { enter: config.loadEnterPercent, exit: config.loadExitPercent })}</p> : null}
         {selected === PresetKind.WORK || selected === PresetKind.COMBINED ? <p className="lightdesk-muted">{t(copy.activityHint)}</p> : null}
-        {selected === PresetKind.WORK || selected === PresetKind.COMBINED ? <label className="lightdesk-field">{t(copy.busyAt, { count: activity.busyAgentThreshold })}<input aria-label={t(copy.activityThreshold)} type="range" min="2" max="5000" value={activity.busyAgentThreshold} onChange={(event) => editActivity({ busyAgentThreshold: Number(event.target.value) })}/></label> : null}
+        {selected === PresetKind.WORK || selected === PresetKind.COMBINED ? <div className="lightdesk-field"><span>{t(copy.busyAt, { count: activity.busyAgentThreshold })}</span><RclSlider aria-label={t(copy.activityThreshold)} min={2} max={5000} value={activity.busyAgentThreshold} onChange={(value) => editActivity({ busyAgentThreshold: value })}/></div> : null}
         {selected === PresetKind.HEALTH || selected === PresetKind.COMBINED ? <p className="lightdesk-muted">{t(copy.healthHint)}</p> : null}
-        {selected === PresetKind.HEALTH || selected === PresetKind.COMBINED ? <fieldset className="lightdesk-fieldset"><legend>{t(copy.healthColors)}</legend>{(["healthy", "attention", "failure"] as const).map((key) => { const value = health[key]; return <label className="lightdesk-field" key={key}>{t(healthNameKey(key))}<input aria-label={t(copy.colorAria, { name: t(healthNameKey(key)) })} type="color" value={toHex(value)} onChange={(event) => setHealthDraft(create(HealthPaletteSchema, { ...health, [key]: create(ColorSchema, fromHex(event.target.value)) }))}/><code>{toHex(value).toUpperCase()}</code></label>; })}</fieldset> : null}
+        {selected === PresetKind.HEALTH || selected === PresetKind.COMBINED ? <fieldset className="lightdesk-fieldset"><legend>{t(copy.healthColors)}</legend>{(["healthy", "attention", "failure"] as const).map((key) => { const value = health[key]; return <label className="lightdesk-field" key={key}>{t(healthNameKey(key))}<RclInput aria-label={t(copy.colorAria, { name: t(healthNameKey(key)) })} type="color" value={toHex(value)} onChange={(event) => setHealthDraft(create(HealthPaletteSchema, { ...health, [key]: create(ColorSchema, fromHex(event.target.value)) }))}/><code>{toHex(value).toUpperCase()}</code></label>; })}</fieldset> : null}
         {selected === PresetKind.WORK || selected === PresetKind.COMBINED ? <fieldset className="lightdesk-fieldset"><legend>{t(copy.activityEffects)}</legend>
           <p className="lightdesk-muted">{t(copy.noAgentsSteady)}</p>
-          {(["activeEffectId", "busyEffectId"] as const).map((key) => <label className="lightdesk-field" key={key}>{t(key === "activeEffectId" ? copy.activeEffect : copy.busyEffect)}<select value={activity[key]} onChange={(event) => editActivity({ [key]: event.target.value })}><option value="">{t(copy.steady)}</option>{effectOptions.map((effect) => <option key={effect} value={effect}>{effect}</option>)}</select></label>)}
+          {(["activeEffectId", "busyEffectId"] as const).map((key) => <label className="lightdesk-field" key={key}>{t(key === "activeEffectId" ? copy.activeEffect : copy.busyEffect)}<RclSelect options={[{ value: "", label: String(t(copy.steady)) }, ...effectOptions.map((effect) => ({ value: String(effect), label: String(effect) }))]} value={activity[key]} onValueChange={(selectedValue) => editActivity({ [key]: selectedValue })}></RclSelect></label>)}
           <p className="lightdesk-muted">{t(copy.effectFallback)}</p>
-          <label className="lightdesk-check"><input type="checkbox" checked={respectReducedMotion} onChange={(event) => setRespectReducedMotion(event.target.checked)}/>{t(copy.respectPreviewMotion)}</label>
+          <RclCheckbox className="lightdesk-check" label={<>{t(copy.respectPreviewMotion)}</>} checked={respectReducedMotion} onChange={(event) => setRespectReducedMotion(event.target.checked)} />
           <p className="lightdesk-muted">{t(copy.physicalMotionHelp)}</p>
         </fieldset> : null}
         {guardrails && selected !== PresetKind.OFF ? <fieldset className="lightdesk-fieldset"><legend>{t(copy.brightnessFallback)}</legend>
           <p className="lightdesk-muted">{t(copy.sharedGuardrails)}</p>
-          <label className="lightdesk-field">{t(copy.staleAfter)}<input type="number" min="5" max="86400" value={guardrails.sourceMaxAgeSeconds} aria-invalid={!validGuardrails} onChange={(event) => editGuardrails({ sourceMaxAgeSeconds: clampNumber(event.target.value, 0, 86400) })} onBlur={(event) => editGuardrails({ sourceMaxAgeSeconds: clampNumber(event.target.value, 5, 86400) })}/></label>
-          <label className="lightdesk-field">{t(copy.fallbackColor)}<input aria-label={t(copy.fallbackColor)} type="color" value={toHex(guardrails.staleFallbackColor)} onChange={(event) => editGuardrails({ staleFallbackColor: create(ColorSchema, fromHex(event.target.value)) })}/><code>{toHex(guardrails.staleFallbackColor).toUpperCase()}</code></label>
-          <label className="lightdesk-field">{t(copy.fallbackBrightness)}<input aria-label={t(copy.fallbackBrightness)} type="range" min="0" max={config.brightnessCapPercent} value={Math.min(guardrails.staleFallbackBrightnessPercent, config.brightnessCapPercent)} onChange={(event) => editGuardrails({ staleFallbackBrightnessPercent: Number(event.target.value) })}/><strong>{Math.min(guardrails.staleFallbackBrightnessPercent, config.brightnessCapPercent)}%</strong></label>
+          <label className="lightdesk-field">{t(copy.staleAfter)}<RclInput type="number" min="5" max="86400" value={guardrails.sourceMaxAgeSeconds} aria-invalid={!validGuardrails} onChange={(event) => editGuardrails({ sourceMaxAgeSeconds: clampNumber(event.target.value, 0, 86400) })} onBlur={(event) => editGuardrails({ sourceMaxAgeSeconds: clampNumber(event.target.value, 5, 86400) })}/></label>
+          <label className="lightdesk-field">{t(copy.fallbackColor)}<RclInput aria-label={t(copy.fallbackColor)} type="color" value={toHex(guardrails.staleFallbackColor)} onChange={(event) => editGuardrails({ staleFallbackColor: create(ColorSchema, fromHex(event.target.value)) })}/><code>{toHex(guardrails.staleFallbackColor).toUpperCase()}</code></label>
+          <RclSlider className="lightdesk-field" label={t(copy.fallbackBrightness)} formatValue={(value) => `${value}%`} showValue="inline" min={0} max={config.brightnessCapPercent} value={Math.min(guardrails.staleFallbackBrightnessPercent, config.brightnessCapPercent)} onChange={(value) => editGuardrails({ staleFallbackBrightnessPercent: value })}/>
           <p className="lightdesk-muted">{t(copy.fallbackHelp)}</p>
           {selected === PresetKind.LOAD ? <details><summary>{t(copy.loadControls)}</summary>
-            <label className="lightdesk-field">{t(copy.loadEnter)}<input type="number" min="0" max="100" value={guardrails.loadEnterPercent} onChange={(event) => { const enter = clampNumber(event.target.value, 0, 100); editGuardrails({ loadEnterPercent: enter, loadExitPercent: Math.min(guardrails.loadExitPercent, enter) }); }}/></label>
-            <label className="lightdesk-field">{t(copy.loadExit)}<input type="number" min="0" max={guardrails.loadEnterPercent} value={guardrails.loadExitPercent} onChange={(event) => editGuardrails({ loadExitPercent: clampNumber(event.target.value, 0, guardrails.loadEnterPercent) })}/></label>
-            <label className="lightdesk-field">{t(copy.debounceControl)}<input type="number" min="0" max="3600" value={guardrails.debounceSeconds} onChange={(event) => editGuardrails({ debounceSeconds: clampNumber(event.target.value, 0, 3600) })}/></label>
+            <label className="lightdesk-field">{t(copy.loadEnter)}<RclInput type="number" min="0" max="100" value={guardrails.loadEnterPercent} onChange={(event) => { const enter = clampNumber(event.target.value, 0, 100); editGuardrails({ loadEnterPercent: enter, loadExitPercent: Math.min(guardrails.loadExitPercent, enter) }); }}/></label>
+            <label className="lightdesk-field">{t(copy.loadExit)}<RclInput type="number" min="0" max={guardrails.loadEnterPercent} value={guardrails.loadExitPercent} onChange={(event) => editGuardrails({ loadExitPercent: clampNumber(event.target.value, 0, guardrails.loadEnterPercent) })}/></label>
+            <label className="lightdesk-field">{t(copy.debounceControl)}<RclInput type="number" min="0" max="3600" value={guardrails.debounceSeconds} onChange={(event) => editGuardrails({ debounceSeconds: clampNumber(event.target.value, 0, 3600) })}/></label>
           </details> : null}
         </fieldset> : null}
-        <button className="lightdesk-button lightdesk-button--small" disabled={busy} onClick={cancelEdits}>{t(copy.cancelEdits)}</button>
+        <RclButton type="submit" className="lightdesk-button lightdesk-button--small" disabled={busy} onClick={cancelEdits}>{t(copy.cancelEdits)}</RclButton>
         <div className="lightdesk-editor-preview"><span className={`lightdesk-preview-dot ${([PresetKind.WORK, PresetKind.COMBINED] as PresetKind[]).includes(selected) && activity.activeEffectId && !(respectReducedMotion && reducedMotion) ? "lightdesk-preview-dot--pulse" : ""}`} style={{ background: `rgb(${current.color?.red ?? 0} ${current.color?.green ?? 0} ${current.color?.blue ?? 0})` }}/><span>{t(copy.previewOnly)}</span></div>
         {!phone ? editorActions : null}
         <p className="lightdesk-muted">{t(copy.replacingOff)}</p>

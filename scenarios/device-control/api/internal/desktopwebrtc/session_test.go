@@ -828,6 +828,10 @@ func TestManagerAnswersBrowserOfferThroughTypedSignal(t *testing.T) {
 func TestManagerHandlesBrowserDataInputWithReceipt(t *testing.T) {
 	p := &captureProvider{fakeProvider: fakeProvider{ready: desktopv1.ReadinessState_READINESS_STATE_READY}, captures: make(chan struct{}, 1)}
 	m := NewManager(p)
+	settings := loopbackSettings(t)
+	m.newPeer = func(ctx context.Context, configuration webrtc.Configuration, handler DataMessageHandler) (*PionPeer, error) {
+		return newPionPeerWithSettings(ctx, configuration, handler, &settings)
+	}
 	s, err := m.Open(context.Background(), &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main", Control: true})
 	if err != nil {
 		t.Fatal(err)
@@ -835,7 +839,7 @@ func TestManagerHandlesBrowserDataInputWithReceipt(t *testing.T) {
 	// This test runs a real ICE and SCTP handshake before it can send input.
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	browser, err := webrtc.NewAPI().NewPeerConnection(webrtc.Configuration{})
+	browser, err := webrtc.NewAPI(webrtc.WithSettingEngine(settings)).NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -29,7 +29,7 @@ export interface UsePromptDialogReturn {
   /** Current dialog state - pass to PromptDialog component */
   dialogState: PromptDialogState | null;
   /** Request input from user - returns promise that resolves to string or null if cancelled */
-  prompt: (options: PromptDialogOptions, config?: PromptDialogConfig) => Promise<string | null>;
+  requestText: (options: PromptDialogOptions, config?: PromptDialogConfig) => Promise<string | null>;
   /** Update the current input value */
   setValue: (value: string) => void;
   /** Set an error message */
@@ -45,10 +45,10 @@ export interface UsePromptDialogReturn {
  *
  * @example
  * ```tsx
- * const { dialogState, prompt, setValue, setError, close, submit } = usePromptDialog();
+ * const { dialogState, requestText, setValue, setError, close, submit } = usePromptDialog();
  *
  * const handleRename = async () => {
- *   const newName = await prompt(
+ *   const newName = await requestText(
  *     {
  *       title: "Rename item",
  *       label: "New name",
@@ -82,7 +82,7 @@ export function usePromptDialog(): UsePromptDialogReturn {
   const [dialogState, setDialogState] = useState<PromptDialogState | null>(null);
   const resolveRef = useRef<((value: string | null) => void) | null>(null);
 
-  const prompt = useCallback(
+  const requestText = useCallback(
     async (options: PromptDialogOptions, config?: PromptDialogConfig): Promise<string | null> => {
       // If there's a pending dialog, resolve it as cancelled
       if (resolveRef.current) {
@@ -161,7 +161,7 @@ export function usePromptDialog(): UsePromptDialogReturn {
     resolve?.(finalValue);
   }, [dialogState]);
 
-  return { dialogState, prompt, setValue, setError, close, submit };
+  return { dialogState, requestText, setValue, setError, close, submit };
 }
 
 export default usePromptDialog;

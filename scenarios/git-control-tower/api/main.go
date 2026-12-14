@@ -43,21 +43,22 @@ type Config struct {
 
 // Server wires the HTTP router and database connection
 type Server struct {
-	httpDoer     HTTPDoer
-	Logger       Logger
-	config       *Config
-	policy       config.Config
-	db           *database.RoutedDB
-	router       *mux.Router
-	git          GitRunner
-	repoLock     *RepoLock
-	audit        AuditLogger
-	sandbox      WorkspaceSandboxAPI
-	capabilities *CapabilityRegistry
-	sshDeps      ssh.SSHDeps
-	repos        *RepoService
-	worktrees    worktreeD.Inspector
-	precommit    *PrecommitService
+	httpDoer               HTTPDoer
+	Logger                 Logger
+	config                 *Config
+	policy                 config.Config
+	db                     *database.RoutedDB
+	router                 *mux.Router
+	git                    GitRunner
+	stagedMessageGitReader stagedmessages.GitCommandReader
+	repoLock               *RepoLock
+	audit                  AuditLogger
+	sandbox                WorkspaceSandboxAPI
+	capabilities           *CapabilityRegistry
+	sshDeps                ssh.SSHDeps
+	repos                  *RepoService
+	worktrees              worktreeD.Inspector
+	precommit              *PrecommitService
 	// candidateSecurity remains unset until the RH2 commit-policy proposal is approved.
 	candidateSecurity    *CandidateSecurityClient
 	commitChecks         *CommitCheckStore
@@ -92,8 +93,29 @@ type Server struct {
 	notifier             *gctNotifier
 }
 
-// NewServer initializes configuration, database, and routes
+type serverOptions struct {
+	gitRunner              GitRunner
+	gitCommandReader       stagedmessages.GitCommandReader
+	startBackgroundWorkers bool
+}
+
+// NewServer initializes the production server with its live Git adapter and
+// background workers.
 func NewServer() (*Server, error) {
+	return newServerWithOptions(serverOptions{
+		gitRunner:              &ExecGitRunner{GitPath: "git"},
+		gitCommandReader:       stagedmessages.ExecGitCommandReader(),
+		startBackgroundWorkers: true,
+	})
+}
+
+// newServerWithOptions keeps tests on explicit, isolated dependencies. Tests
+// that exercise HTTP composition can disable background workers and inject a
+// fake Git runner so no asynchronous path can reach the host repository.
+func newServerWithOptions(options serverOptions) (*Server, error) {
+	if options.gitRunner == nil {
+		return nil, fmt.Errorf("Git runner is required")
+	}
 	cfg := &Config{
 		Port: requireEnv("API_PORT"),
 	}
@@ -112,19 +134,20 @@ func NewServer() (*Server, error) {
 	}
 
 	srv := &Server{
-		httpDoer:     ownerHTTPClient(60 * time.Second),
-		Logger:       logx.NewStandard(log.Default()),
-		config:       cfg,
-		policy:       policyCfg,
-		db:           db,
-		router:       mux.NewRouter(),
-		git:          &ExecGitRunner{GitPath: "git"},
-		repoLock:     NewRepoLock(),
-		audit:        auditLogger,
-		sandbox:      NewWorkspaceSandboxClient(5 * time.Second),
-		capabilities: NewCapabilityRegistry(projectedCapabilities(), newStatusCheckers(), 30*time.Second),
-		sshDeps:      ssh.SSHDeps{Platform: ssh.DefaultPlatform()},
-		authVerifier: policygate.NewJWTVerifier(policygate.DefaultAuthenticatorConfig()),
+		httpDoer:               ownerHTTPClient(60 * time.Second),
+		Logger:                 logx.NewStandard(log.Default()),
+		config:                 cfg,
+		policy:                 policyCfg,
+		db:                     db,
+		router:                 mux.NewRouter(),
+		git:                    options.gitRunner,
+		stagedMessageGitReader: options.gitCommandReader,
+		repoLock:               NewRepoLock(),
+		audit:                  auditLogger,
+		sandbox:                NewWorkspaceSandboxClient(5 * time.Second),
+		capabilities:           NewCapabilityRegistry(projectedCapabilities(), newStatusCheckers(), 30*time.Second),
+		sshDeps:                ssh.SSHDeps{Platform: ssh.DefaultPlatform()},
+		authVerifier:           policygate.NewJWTVerifier(policygate.DefaultAuthenticatorConfig()),
 	}
 	srv.authConfig, err = buildAuthenticationConfig(srv.authVerifier)
 	if err != nil {
@@ -150,7 +173,7 @@ func NewServer() (*Server, error) {
 		return nil, err
 	}
 
-	srv.initServices()
+	srv.initServices(options.startBackgroundWorkers)
 	srv.setupRoutes()
 	return srv, nil
 }
@@ -274,7 +297,7 @@ func (s *Server) initClients() error {
 	return nil
 }
 
-func (s *Server) initServices() {
+func (s *Server) initServices(startBackgroundWorkers bool) {
 	// One durable baseline service is shared by request handlers and the
 	// background projector, so completion does not depend on a client issuing a
 	// wait/status command after Test Genie reaches terminal state.
@@ -289,21 +312,28 @@ func (s *Server) initServices() {
 	}
 	s.initProposalService()
 	s.initStagedMessages()
+	if startBackgroundWorkers {
+		s.startQueuedSuggestionProgression()
+	}
 	s.initReleaseDesk()
-	s.startBaselineCollectionReconciler()
-	s.startProposalDigest()
-	s.startNotifications()
-	s.reviewJobStore.StartCleanup(10 * time.Minute)
+	if startBackgroundWorkers {
+		s.startBaselineCollectionReconciler()
+		s.startProposalDigest()
+		s.startNotifications()
+		s.reviewJobStore.StartCleanup(10 * time.Minute)
+	}
 	s.scenarioLocator = NewScenarioLocator(30 * time.Second)
 	s.envelopeCache = NewEnvelopeCache(60 * time.Second)
 	s.visualCaptureStorage = NewVisualCaptureStorage(s.storageResolver, OSFileIO{})
 	// One-shot, idempotent removal of the legacy workflow-captures data trees
 	// the deleted workflow-capture stack left behind (Plan B Decision 5).
 	cleanupOrphanedWorkflowCaptures(s.visualCaptureStorage)
-	s.periodicCapture = NewPeriodicCapture(PeriodicCaptureConfig{
-		Interval: 1 * time.Hour, MaxSnapshots: 10,
-	}, s.capabilities, s.basClient, s.visualCaptureStorage, s.repos, s.git)
-	s.periodicCapture.Start()
+	if startBackgroundWorkers {
+		s.periodicCapture = NewPeriodicCapture(PeriodicCaptureConfig{
+			Interval: 1 * time.Hour, MaxSnapshots: 10,
+		}, s.capabilities, s.basClient, s.visualCaptureStorage, s.repos, s.git)
+		s.periodicCapture.Start()
+	}
 }
 
 const baselineCollectionReconcileInterval = 30 * time.Second

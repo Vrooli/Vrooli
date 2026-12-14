@@ -4341,16 +4341,16 @@
     {
       "name": "browser",
       "flat": true,
-      "description": "Open and operate BAS-owned browser sessions with typed actions and common task vocabulary; discover harness adapters.",
+      "description": "Open and operate BAS-owned browser sessions with typed actions and common task vocabulary; preview unsaved trace drafts, request gated promotion or replay saved workflows, and discover harness adapters.",
       "commands": [
         {
           "name": "browser",
-          "description": "Open, observe, act, task, attach, trace, draft or promote a trace, or close a BAS-owned session; list or qualify harnesses.",
+          "description": "Open, observe, act, task, attach, trace, preview an unsaved trace draft, request project-scope-gated promotion, replay a saved workflow, or close a BAS-owned session; list or qualify harnesses.",
           "positionals": [
             {
               "name": "operation",
               "required": true,
-              "description": "open|observe|act|task|attach|close|trace|draft-trace|promote-trace|harnesses|qualify"
+              "description": "open|observe|act|task|attach|close|trace|draft-trace (unsaved preview)|promote-trace (project-scope gated)|replay-flow (saved workflow)|harnesses|qualify"
             }
           ],
           "flags": [
@@ -4364,7 +4364,7 @@
             },
             {
               "name": "request-file",
-              "description": "Strict JSON request file for open, attach, observe, act, task, draft-trace, or promote-trace (maximum 1 MiB)."
+              "description": "Strict JSON request file for open, attach, observe, act, task, draft-trace, promote-trace, or replay-flow (maximum 1 MiB)."
             },
             {
               "name": "json",

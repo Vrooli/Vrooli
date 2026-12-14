@@ -2,6 +2,8 @@
 
 This document describes intentional boundaries ("seams") in git-control-tower. Seams are points where behavior can be substituted without invasive changes, primarily for testing and side-effect isolation.
 
+This inventory supports R8: use seams to remove repeated failure classes, then keep one owner for each side effect. The code interfaces remain the source of truth.
+
 ## Baseline lifecycle seams
 
 `api/internal/baseline.Service` separates durable-run waiting from the short
@@ -13,11 +15,11 @@ commit. Handler logging is the observability seam: it emits collection
 finalizer start, terminal commit, and failure with collection, scenario, and
 run identifiers, without logging evidence payloads.
 
-## Primary Seam: GitRunner Interface
+## Legacy API GitRunner
 
 **Location**: `api/git_runner.go`
 
-`GitRunner` is the seam for all git operations. It isolates filesystem and process execution from domain logic.
+The package-level `GitRunner` is the seam used by the legacy repository API. It keeps its service operations testable through `FakeGitRunner`.
 
 Production implementation:
 - `ExecGitRunner` shells out to the real git binary.
@@ -35,9 +37,7 @@ fakeGit.CloneError = fmt.Errorf("clone failed")
 out, err := fakeGit.Diff(ctx, "/fake/repo", "file.go", true)
 ```
 
-Seam guardrails:
-- No `exec.Command("git", ...)` outside `ExecGitRunner`.
-- New git operations must be added to `GitRunner` and implemented by both Exec and Fake runners.
+The newer worktree Connect domain still has a second, narrower `internal/worktree.GitRunner`. `api/connect_wiring.go` supplies a separate `gctGitRunner` that launches Git directly. This duplicates the process boundary and bypasses the package-level runner's instrumentation; consolidate these seams before expanding worktree Git actions. Keep legacy API Git operations behind `ExecGitRunner` and fake-backed tests.
 
 ## Repo Selection & Registry Seam
 
@@ -53,7 +53,7 @@ Seam guardrails:
 
 `RepoStore` is the persistence seam for repo metadata and active state. The production implementation is `SQLiteRepoStore`.
 
-`RepoOperation` is the HTTP boundary that resolves repo context for a request and centralizes repo-specific error handling. All repo-dependent handlers should use it.
+The remaining REST handlers use `RepoRead` or `RepoWrite` from `api/http_handler.go` to resolve repository context and apply their HTTP-specific error and lock behavior. Connect handlers resolve typed repository IDs through their owner services; they do not use this HTTP wrapper.
 
 ## Service Layer Dependency Seams
 
@@ -389,13 +389,13 @@ Seam guardrails:
 ## Verification Checklist
 
 When adding new behavior, verify:
-- Git operations go through `GitRunner`.
+- Legacy repository API Git operations go through the package-level `GitRunner`; worktree Connect operations use `internal/worktree` ports. Consolidate the separate production runners before expanding either surface.
 - Worktree operations go through `worktree.Inspector` / `worktree.Mutator` — never `exec.Command("git", "worktree", ...)` outside the production seam impls in `internal/worktree/git_impl.go`.
 - Tests of worktree-aware code substitute `FakeInspector` / `FakeMutator` and never invoke real git.
 - Precommit command execution goes through `CommandRunner`.
 - Commit-check history goes through `CommitCheckRecorder` / `CommitCheckReader`.
 - Workspace-sandbox operations go through `WorkspaceSandboxAPI`.
-- Repo-resolving handlers use `RepoOperation`.
+- Remaining HTTP handlers resolve repositories through `RepoRead` or `RepoWrite`; Connect handlers use their typed repository owner.
 - Repo registry updates go through `RepoService`/`RepoStore`.
 - Tests can swap in `FakeGitRunner`, `FakeWorkspaceSandboxAPI`, or `SQLiteRepoStore` (memory DB).
 - Cross-scenario HTTP client tests use `api/internal/testutil/httpx`.

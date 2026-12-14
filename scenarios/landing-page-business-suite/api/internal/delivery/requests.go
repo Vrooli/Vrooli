@@ -71,6 +71,7 @@ type PresignUploadRequest struct {
 	AppKey         string                 `json:"app_key"`
 	Platform       string                 `json:"platform"`
 	ReleaseVersion string                 `json:"release_version"`
+	IdempotencyKey string                 `json:"idempotency_key,omitempty"`
 	Metadata       map[string]interface{} `json:"metadata"`
 }
 
@@ -105,10 +106,6 @@ type CommitArtifactRequest struct {
 func BuildObjectKey(settings StorageSettings, bundleKey string, req PresignUploadRequest) (string, error) {
 	prefix := strings.Trim(strings.TrimSpace(settings.DefaultPrefix), "/")
 	filename := SanitizeObjectFilename(req.Filename)
-	nonce, err := RandomHex(6)
-	if err != nil {
-		return "", err
-	}
 	segments := []string{}
 	if prefix != "" {
 		segments = append(segments, prefix)
@@ -123,7 +120,19 @@ func BuildObjectKey(settings StorageSettings, bundleKey string, req PresignUploa
 	if version := strings.TrimSpace(req.ReleaseVersion); version != "" {
 		segments = append(segments, version)
 	}
-	segments = append(segments, fmt.Sprintf("%d-%s-%s", time.Now().UTC().Unix(), nonce, filename))
+	if key := strings.TrimSpace(req.IdempotencyKey); key != "" {
+		decoded, err := hex.DecodeString(key)
+		if err != nil || len(decoded) != 32 || key != strings.ToLower(key) {
+			return "", fmt.Errorf("idempotency_key must be a lowercase SHA-256 digest")
+		}
+		segments = append(segments, "sha256-"+key+"-"+filename)
+	} else {
+		nonce, err := RandomHex(6)
+		if err != nil {
+			return "", err
+		}
+		segments = append(segments, fmt.Sprintf("%d-%s-%s", time.Now().UTC().Unix(), nonce, filename))
+	}
 	return strings.Join(segments, "/"), nil
 }
 

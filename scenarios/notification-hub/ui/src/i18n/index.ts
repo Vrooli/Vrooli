@@ -11,9 +11,8 @@
  *   2. navigator.language primary subtag (browser preference)
  *   3. "en" (fallback)
  *
- * On every `languageChanged` event we mirror the choice into `<html lang>`,
- * `<html dir>`, and localStorage so SSR-style consumers, RTL CSS, and
- * returning visits all stay in sync.
+ * Language changes update document direction and language. Only explicit
+ * preferences persist in localStorage. Embedded packets follow the host.
  *
  * Adding a locale:
  *   1. Add the locale's code, label, and direction to `./locales.ts`.
@@ -69,17 +68,20 @@ void i18n.use(initReactI18next).init({
   returnNull: false,
 });
 
-i18n.on("languageChanged", (lng) => {
-  if (typeof window !== "undefined" && isSupported(lng)) {
-    writeLocalPreference("locale", STORAGE_KEY, lng);
-  }
-  applyDocumentLocale(lng);
-});
-
+i18n.on("languageChanged", applyDocumentLocale);
 applyDocumentLocale(i18n.language);
 
-export const setLocale = (lng: Locale): Promise<void> =>
-  i18n.changeLanguage(lng).then(() => undefined);
+export const setLocale = async (lng: Locale): Promise<void> => {
+  await i18n.changeLanguage(lng);
+  if (i18n.language === lng) writeLocalPreference("locale", STORAGE_KEY, lng);
+};
+
+// The trusted host controls its embedded view only.
+export function applyEmbeddedLocale(value: unknown) {
+  if (typeof value === "string" && isSupported(value) && i18n.language !== value) {
+    void i18n.changeLanguage(value);
+  }
+}
 
 export const getLocaleConfig = (lng: Locale): LocaleConfig => LOCALE_CONFIG[lng];
 

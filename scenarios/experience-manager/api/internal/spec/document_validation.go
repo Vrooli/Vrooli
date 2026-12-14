@@ -400,6 +400,10 @@ func checkStructuredClaimShape(report *Report, loc string, claim Claim) {
 		if value, ok := NumericParam(claim.Params, "tolerance"); ok && value < 0 {
 			report.add(CodeSchemaInvalid, SeverityError, fmt.Sprintf("size-parity claim %q tolerance must be non-negative", claim.ID), loc, "Use a non-negative CSS-pixel tolerance.")
 		}
+	case "inline-control-alignment":
+		if value, ok := NumericParam(claim.Params, "tolerance"); ok && value < 0 {
+			report.add(CodeSchemaInvalid, SeverityError, fmt.Sprintf("inline-control-alignment claim %q tolerance must be non-negative", claim.ID), loc, "Use a non-negative CSS-pixel tolerance.")
+		}
 	case "differential":
 		if strings.TrimSpace(claim.Subject) == "" || strings.TrimSpace(claim.Metric) == "" || len(claim.Contexts) < 2 || claim.Require != "contexts-differ" {
 			report.add(CodeSchemaInvalid, SeverityError, fmt.Sprintf("differential claim %q must declare subject, metric, two contexts, and require=contexts-differ", claim.ID), loc, "Declare two captured contexts with expected values and require contexts-differ.")

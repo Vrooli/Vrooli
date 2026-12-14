@@ -1,7 +1,7 @@
 import {
-  type CSSProperties,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -47,7 +47,7 @@ import { useReplayExportBridge } from "./useReplayExportBridge";
 import "./types";
 
 // Constants (only keeping ones specific to this component)
-const DEFAULT_BODY_BACKGROUND = "#020617";
+const DEFAULT_BODY_BACKGROUND = "var(--color-neutral-slate-950)";
 const DEFAULT_CANVAS_WIDTH = 1280;
 const DEFAULT_CANVAS_HEIGHT = 720;
 const SPEC_POLL_INTERVAL_MS = 4000;
@@ -112,6 +112,7 @@ const ReplayExportPage = () => {
   );
   const [isAwaitingSpec, setIsAwaitingSpec] = useState(false);
   const presentationBoundsRef = useRef<HTMLDivElement | null>(null);
+  const exportContainerRef = useRef<HTMLDivElement | null>(null);
   const [presentationBounds, setPresentationBounds] = useState<PresentationBounds | null>(null);
   const requestRef = useRef<{ generation: number; controller: AbortController | null }>({ generation: 0, controller: null });
   const pendingRetryRef = useRef<number | null>(null);
@@ -482,6 +483,23 @@ const ReplayExportPage = () => {
     [],
   );
 
+  useLayoutEffect(() => {
+    const container = exportContainerRef.current;
+    if (!container) return;
+    if (mode === "capture") {
+      container.style.setProperty("--export-width", `${effectiveCanvasWidth}px`);
+      container.style.setProperty("--export-height", `${effectiveCanvasHeight}px`);
+    } else {
+      container.style.removeProperty("--export-width");
+      container.style.removeProperty("--export-height");
+    }
+    if (mode === "standalone") {
+      container.style.removeProperty("--export-background");
+    } else {
+      container.style.setProperty("--export-background", DEFAULT_BODY_BACKGROUND);
+    }
+  }, [effectiveCanvasHeight, effectiveCanvasWidth, mode]);
+
   if (loadError) {
     return (
       <div className="flex min-h-full w-full items-center justify-center bg-flow-bg p-8 text-flow-text">
@@ -510,28 +528,14 @@ const ReplayExportPage = () => {
   const containerClassName = clsx(
     "w-full",
     mode === "standalone" ? "mx-auto" : "h-full",
+    mode === "capture" && "w-[var(--export-width)] h-[var(--export-height)]",
+    mode !== "standalone" && "[background-color:var(--export-background)]",
   );
-
-  const containerStyle: CSSProperties = mode === "capture"
-    ? {
-        width: `${effectiveCanvasWidth}px`,
-        height: `${effectiveCanvasHeight}px`,
-      }
-    : mode === "embedded"
-      ? {
-          width: "100%",
-          maxWidth: "100%",
-        }
-      : {};
 
   return (
     <div
+      ref={exportContainerRef}
       className={containerClassName}
-      style={{
-        ...containerStyle,
-        backgroundColor:
-          mode === "standalone" ? undefined : DEFAULT_BODY_BACKGROUND,
-      }}
     >
       <div
         ref={presentationBoundsRef}
@@ -581,7 +585,7 @@ const ReplayExportPage = () => {
         />
 
         {showPlaceholder && mode !== "capture" && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[color:var(--color-contrast-dark)]/40">
             <span className="text-xs uppercase tracking-[0.3em] text-flow-text-muted">
               {placeholderMessage}
             </span>

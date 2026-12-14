@@ -14,6 +14,7 @@ import {
   WINDOW_TOKENS,
   type WindowToken,
 } from "../../api/measures";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 /**
  * Map each offered window token to its i18n label key. Keeping this as an
@@ -59,22 +60,16 @@ export function MeasuresCard() {
         <h2 className="text-sm font-medium text-app-muted-foreground">{t(strings.measures.title)}</h2>
         <label className="ms-auto flex items-center gap-2 text-xs text-app-muted-foreground">
           <span>{t(strings.measures.windowLabel)}</span>
-          <select
+          <RclSelect options={[...WINDOW_TOKENS.map((value) => ({ value: String(value), label: String(t(WINDOW_LABEL_KEY[value])) }))]}
             data-testid={selectors.measures.windowSelect}
             aria-label={t(strings.measures.windowLabel)}
             value={token}
-            onChange={(e) => {
-              const next = WINDOW_TOKENS.find((value) => String(value) === e.target.value);
+            onValueChange={(selectedValue) => {
+              const next = WINDOW_TOKENS.find((value) => String(value) === selectedValue);
               if (next !== undefined) setToken(next);
             }}
             className="rounded-control border border-app-border bg-app-background px-2 py-1 text-app-foreground"
-          >
-            {WINDOW_TOKENS.map((value) => (
-              <option key={value} value={value}>
-                {t(WINDOW_LABEL_KEY[value])}
-              </option>
-            ))}
-          </select>
+          ></RclSelect>
         </label>
       </div>
 

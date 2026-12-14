@@ -36,9 +36,9 @@ export function ErrorBanner({ message, retryState, onRetry, onDismiss, onShowDet
     : null;
 
   return (
-    <div className="px-4 py-3 bg-red-50 dark:bg-red-900/20 border-b border-red-200 dark:border-red-800">
+    <div className="px-4 py-3 bg-[color:var(--color-danger-red-50)] dark:bg-[color:var(--color-danger-red-900)]/20 border-b border-[color:var(--color-danger-red-200)] dark:border-[color:var(--color-danger-red-800)]">
       <div className="flex items-start gap-3">
-        <svg className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+        <svg className="w-5 h-5 text-[color:var(--color-danger-red-500)] flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
           <path
             fillRule="evenodd"
             d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
@@ -46,8 +46,8 @@ export function ErrorBanner({ message, retryState, onRetry, onDismiss, onShowDet
           />
         </svg>
         <div className="flex-1">
-          <p className="text-sm font-medium text-red-800 dark:text-red-200">{message}</p>
-          <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+          <p className="text-sm font-medium text-[color:var(--color-danger-red-800)] dark:text-[color:var(--color-danger-red-200)]">{message}</p>
+          <p className="text-xs text-[color:var(--color-danger-red-600)] dark:text-[color:var(--color-danger-red-400)] mt-1">
             {retryState?.maxRetriesExceeded ? (
               'Connection failed after multiple attempts. Check that the API and Playwright services are running.'
             ) : retryState?.inCooldown && secondsUntilRetry !== null ? (
@@ -65,7 +65,7 @@ export function ErrorBanner({ message, retryState, onRetry, onDismiss, onShowDet
           {hasDetails && onShowDetails && (
             <button
               onClick={onShowDetails}
-              className="px-2.5 py-1 text-xs font-medium text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-800/40 hover:bg-red-200 dark:hover:bg-red-800/60 rounded-md transition-colors"
+              className="px-2.5 py-1 text-xs font-medium text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-300)] bg-[color:var(--color-danger-red-100)] dark:bg-[color:var(--color-danger-red-800)]/40 hover:bg-[color:var(--color-danger-red-200)] dark:hover:bg-[color:var(--color-danger-red-800)]/60 rounded-md transition-colors"
             >
               Details
             </button>
@@ -73,7 +73,7 @@ export function ErrorBanner({ message, retryState, onRetry, onDismiss, onShowDet
           {retryState?.maxRetriesExceeded && onRetry && (
             <button
               onClick={onRetry}
-              className="px-3 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors"
+              className="px-3 py-1.5 text-xs font-medium text-[color:var(--color-contrast-light)] bg-[color:var(--color-danger-red-600)] hover:bg-[color:var(--color-danger-red-700)] rounded-md transition-colors"
             >
               Retry
             </button>
@@ -81,7 +81,7 @@ export function ErrorBanner({ message, retryState, onRetry, onDismiss, onShowDet
           {onDismiss && (
             <button
               onClick={onDismiss}
-              className="p-1 text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-200 rounded-md transition-colors"
+              className="p-1 text-[color:var(--color-danger-red-500)] hover:text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-400)] dark:hover:text-[color:var(--color-danger-red-200)] rounded-md transition-colors"
               aria-label="Dismiss error"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -103,9 +103,9 @@ export function UnstableSelectorsBanner({ lowConfidenceCount }: UnstableSelector
   if (lowConfidenceCount === 0) return null;
 
   return (
-    <div className="px-4 py-3 bg-orange-50 dark:bg-orange-900/20 border-b border-orange-200 dark:border-orange-800">
+    <div className="px-4 py-3 bg-[color:var(--color-warning-orange-50)] dark:bg-[color:var(--color-warning-orange-900)]/20 border-b border-[color:var(--color-warning-orange-200)] dark:border-[color:var(--color-warning-orange-800)]">
       <div className="flex items-start gap-3">
-        <svg className="w-5 h-5 text-orange-500 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+        <svg className="w-5 h-5 text-[color:var(--color-warning-orange-500)] flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
           <path
             fillRule="evenodd"
             d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
@@ -113,10 +113,10 @@ export function UnstableSelectorsBanner({ lowConfidenceCount }: UnstableSelector
           />
         </svg>
         <div>
-          <p className="text-sm font-medium text-orange-800 dark:text-orange-200">
+          <p className="text-sm font-medium text-[color:var(--color-warning-orange-800)] dark:text-[color:var(--color-warning-orange-200)]">
             {lowConfidenceCount} action{lowConfidenceCount !== 1 ? 's have' : ' has'} unstable selectors
           </p>
-          <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">
+          <p className="text-xs text-[color:var(--color-warning-orange-600)] dark:text-[color:var(--color-warning-orange-400)] mt-1">
             Actions with red warning icons may fail when replayed. Click on them to edit the selectors and choose
             more stable alternatives.
           </p>

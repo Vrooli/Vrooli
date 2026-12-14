@@ -35,21 +35,25 @@ type RepoStatusCache struct {
 	now           func() time.Time
 	flight        singleflight.Group
 	pageSnapshots *RepoStatusPageCache
+	metrics       repoStatusCacheMetrics
 }
 
 type repoStatusCacheEntry struct {
 	value     *RepoStatus
+	createdAt time.Time
 	expiresAt time.Time
 }
 
 var errRepoStatusCacheInvalidated = errors.New("repository status cache invalidated during load")
 
 func NewRepoStatusCache(ttl time.Duration) *RepoStatusCache {
+	now := time.Now
 	return &RepoStatusCache{
 		entries:     make(map[string]repoStatusCacheEntry),
 		generations: make(map[string]uint64),
 		ttl:         ttl,
-		now:         time.Now,
+		now:         now,
+		metrics:     newRepoStatusCacheMetrics(now()),
 	}
 }
 
@@ -59,6 +63,13 @@ func (c *RepoStatusCache) SetPageSnapshots(cache *RepoStatusPageCache) {
 		c.pageSnapshots = cache
 		c.mu.Unlock()
 	}
+}
+
+func (c *RepoStatusCache) MetricsSnapshot() RepoStatusCacheMetricsSnapshot {
+	if c == nil {
+		return RepoStatusCacheMetricsSnapshot{}
+	}
+	return c.metrics.snapshot()
 }
 
 // Invalidate removes all cached views for a repository after a mutation and
@@ -110,43 +121,60 @@ func (c *RepoStatusCache) Get(ctx context.Context, key string, load func(context
 	if c == nil {
 		return load(ctx)
 	}
+	c.metrics.recordRequest()
 	repoDir := repoStatusCacheRepo(key)
 	for {
 		c.mu.RLock()
 		generation := c.generations[repoDir]
 		entry, ok := c.entries[key]
-		fresh := ok && c.now().Before(entry.expiresAt)
+		now := c.now()
+		fresh := ok && now.Before(entry.expiresAt)
 		c.mu.RUnlock()
 		if fresh {
+			c.metrics.recordFreshHit(now.Sub(entry.createdAt))
 			return entry.value, nil
 		}
+		c.metrics.recordMiss()
 
 		flightKey := key + "\x00generation:" + strconv.FormatUint(generation, 10)
-		v, err, _ := c.flight.Do(flightKey, func() (any, error) {
+		v, err, shared := c.flight.Do(flightKey, func() (any, error) {
 			c.mu.RLock()
 			entry, ok := c.entries[key]
 			currentGeneration := c.generations[repoDir]
-			if ok && c.now().Before(entry.expiresAt) {
+			now := c.now()
+			if ok && now.Before(entry.expiresAt) {
 				c.mu.RUnlock()
+				c.metrics.recordFreshHit(now.Sub(entry.createdAt))
 				return entry.value, nil
 			}
 			c.mu.RUnlock()
 			if currentGeneration != generation {
+				c.metrics.recordInvalidatedLoad()
 				return nil, errRepoStatusCacheInvalidated
 			}
+			loadStarted := c.now()
+			c.metrics.recordLoad()
 			value, err := load(ctx)
 			if err != nil {
+				c.metrics.recordLoadError(c.now().Sub(loadStarted))
 				return nil, err
 			}
+			loadedAt := c.now()
 			c.mu.Lock()
 			if c.generations[repoDir] != generation {
 				c.mu.Unlock()
+				c.metrics.recordInvalidatedLoad()
+				c.metrics.recordLoadDuration(loadedAt.Sub(loadStarted))
 				return nil, errRepoStatusCacheInvalidated
 			}
-			c.entries[key] = repoStatusCacheEntry{value: value, expiresAt: c.now().Add(c.ttl)}
+			c.entries[key] = repoStatusCacheEntry{value: value, createdAt: loadedAt, expiresAt: loadedAt.Add(c.ttl)}
 			c.mu.Unlock()
+			c.metrics.recordLoadDuration(loadedAt.Sub(loadStarted))
 			return value, nil
 		})
+		if shared {
+			c.metrics.recordSharedLoadRequest()
+		}
 		if errors.Is(err, errRepoStatusCacheInvalidated) {
 			continue
 		}

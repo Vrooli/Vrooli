@@ -2,10 +2,12 @@ package stagedmessages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"git-control-tower/internal/reviewjobs"
 
@@ -17,11 +19,15 @@ func protoQueueEntry(e reviewjobs.WorktreeQueueEntry) *v1.WorktreeSuggestionQueu
 	if e.State == reviewjobs.WorktreeQueueAwaitingUnstage {
 		state = v1.WorktreeSuggestionQueueState_WORKTREE_SUGGESTION_QUEUE_STATE_AWAITING_UNSTAGE
 	}
-	return &v1.WorktreeSuggestionQueueEntry{Id: e.ID, RepositoryId: e.RepositoryID, JobId: e.JobID, SnapshotDigest: e.SnapshotDigest, Paths: append([]string(nil), e.Paths...), Mode: v1.StagedMessageMode(e.Mode), RequestKey: e.RequestKey, Sequence: e.Sequence, State: state, FailureReason: e.FailureReason, CreatedAt: e.CreatedAt.UTC().Format(timeFormat), UpdatedAt: e.UpdatedAt.UTC().Format(timeFormat), SelectionSource: v1.WorktreeSelectionSource(e.SelectionSource), SelectionId: e.SelectionID}
+	var suggestionObserved int64
+	if observed, err := time.Parse(time.RFC3339Nano, e.SuggestionObservedAt); err == nil {
+		suggestionObserved = observed.UnixNano()
+	}
+	return &v1.WorktreeSuggestionQueueEntry{Id: e.ID, RepositoryId: e.RepositoryID, JobId: e.JobID, SnapshotDigest: e.SnapshotDigest, Paths: append([]string(nil), e.Paths...), Mode: v1.StagedMessageMode(e.Mode), RequestKey: e.RequestKey, Sequence: e.Sequence, State: state, FailureReason: e.FailureReason, CreatedAt: e.CreatedAt.UTC().Format(timeFormat), UpdatedAt: e.UpdatedAt.UTC().Format(timeFormat), SelectionSource: v1.WorktreeSelectionSource(e.SelectionSource), SelectionId: e.SelectionID, BackgroundStageAuthorized: e.StageAuthorizedBy != "", SuggestionStatus: e.SuggestionStatus, SuggestionObservedUnixNanos: suggestionObserved}
 }
 
 func protoQueue(q reviewjobs.WorktreeQueue) *v1.WorktreeSuggestionQueue {
-	out := &v1.WorktreeSuggestionQueue{RepositoryId: q.RepositoryID, Revision: q.Revision}
+	out := &v1.WorktreeSuggestionQueue{RepositoryId: q.RepositoryID, Revision: q.Revision, StageDispatchEntryId: q.StageDispatchEntryID}
 	for _, e := range q.Entries {
 		out.Entries = append(out.Entries, protoQueueEntry(e))
 	}
@@ -36,41 +42,86 @@ func (s *Service) ListWorktreeQueue(ctx context.Context, repo string) (*v1.Workt
 	return protoQueue(q), nil
 }
 
-// CommitCandidatePaths returns the immutable selection owned by the active
+// RecordStagedQueueSelections settles captures covered by a successful stage
+// operation. The caller holds the repository mutation lock. The index must
+// still match each capture before it can move to staged.
+func (s *Service) RecordStagedQueueSelections(ctx context.Context, repo, dir string, paths []string) error {
+	if len(paths) == 0 {
+		return nil
+	}
+	staged := make(map[string]struct{}, len(paths))
+	for _, path := range paths {
+		staged[path] = struct{}{}
+	}
+	var conflicts int
+	for {
+		queue, err := s.store.ListWorktreeQueue(ctx, repo)
+		if err != nil {
+			return err
+		}
+		entry := findWorktreeQueueEntry(queue.Entries, func(entry reviewjobs.WorktreeQueueEntry) bool {
+			return entry.State == reviewjobs.WorktreeQueueQueued && len(entry.Paths) != 0 && allPathsIncluded(entry.Paths, staged)
+		})
+		if entry == nil {
+			return nil
+		}
+		state, reason, err := s.validateQueueTransition(ctx, repo, dir, entry.ID, reviewjobs.WorktreeQueueStaged, "")
+		if err != nil {
+			return err
+		}
+		_, _, err = s.store.UpdateWorktreeQueueEntry(ctx, repo, entry.ID, queue.Entries[0].ID, queue.Revision, state, reason)
+		if err == nil {
+			conflicts = 0
+			continue
+		}
+		if conflicts == 3 || !errors.Is(err, reviewjobs.ErrQueueConflict) {
+			return err
+		}
+		conflicts++
+	}
+}
+
+// CommitCandidate returns the immutable selection owned by the active
 // queue head when all its paths are staged. Commit previews use these paths so
 // later queued selections can be staged without changing the reviewed head.
-func (s *Service) CommitCandidatePaths(ctx context.Context, repo string, stagedPaths []string) ([]string, error) {
+func (s *Service) CommitCandidate(ctx context.Context, repo string, stagedPaths []string) (QueueCommitAdmission, error) {
 	queue, err := s.store.ListWorktreeQueue(ctx, repo)
 	if err != nil {
-		return nil, err
+		return QueueCommitAdmission{}, err
 	}
 	if len(queue.Entries) == 0 {
-		return nil, nil
+		return QueueCommitAdmission{}, nil
 	}
 	head := queue.Entries[0]
 	if head.State != reviewjobs.WorktreeQueueStaged && head.State != reviewjobs.WorktreeQueueCommitPending {
-		return nil, nil
+		return QueueCommitAdmission{}, nil
 	}
 	staged := make(map[string]struct{}, len(stagedPaths))
 	for _, path := range stagedPaths {
 		staged[path] = struct{}{}
 	}
 	if len(head.Paths) == 0 || !allPathsIncluded(head.Paths, staged) {
-		return nil, nil
+		return QueueCommitAdmission{}, nil
 	}
-	return append([]string(nil), head.Paths...), nil
+	return QueueCommitAdmission{EntryID: head.ID, SnapshotDigest: head.SnapshotDigest, Paths: slices.Clone(head.Paths)}, nil
 }
 
-// ValidateQueueCommitAdmission is the server-side commit fence. A queued
-// selection may enter a commit only after it is the reserved head and its
-// immutable versions still match Git's stage-0 index.
-func (s *Service) ValidateQueueCommitAdmission(ctx context.Context, repo, dir string, stagedPaths []string) error {
+// QueueCommitAdmission binds the reserved head to the private candidate index.
+// Its zero value represents a commit outside the queue.
+type QueueCommitAdmission struct {
+	EntryID        string
+	SnapshotDigest string
+	Paths          []string
+}
+
+// AdmitQueueCommit checks the reserved head and the stage-0 index together.
+func (s *Service) AdmitQueueCommit(ctx context.Context, repo, dir string, stagedPaths []string) (QueueCommitAdmission, error) {
 	queue, err := s.store.ListWorktreeQueue(ctx, repo)
 	if err != nil {
-		return err
+		return QueueCommitAdmission{}, err
 	}
 	if len(queue.Entries) == 0 {
-		return nil
+		return QueueCommitAdmission{}, nil
 	}
 	staged := make(map[string]struct{}, len(stagedPaths))
 	for _, path := range stagedPaths {
@@ -80,24 +131,24 @@ func (s *Service) ValidateQueueCommitAdmission(ctx context.Context, repo, dir st
 		entry := queue.Entries[0]
 		snapshotEntry, snapshot, snapshotErr := s.worktreeQueueSnapshot(ctx, repo, entry.ID)
 		if snapshotErr != nil {
-			return snapshotErr
+			return QueueCommitAdmission{}, snapshotErr
 		}
 		if len(entry.Paths) == 0 || !allPathsIncluded(entry.Paths, staged) {
-			return fmt.Errorf("reserved queue head is no longer fully staged: %w", ErrConflict)
+			return QueueCommitAdmission{}, fmt.Errorf("reserved queue head is no longer fully staged: %w", ErrConflict)
 		}
 		matches, verifyErr := worktreeSelectionStagedApplicableWithReader(ctx, dir, snapshot, s.gitCommandReader())
 		if verifyErr != nil {
-			return verifyErr
+			return QueueCommitAdmission{}, verifyErr
 		}
-		if !matches || snapshotEntry.ID != entry.ID {
-			return fmt.Errorf("reserved queue head no longer matches the Git index: %w", ErrConflict)
+		if !matches || snapshotEntry.ID != entry.ID || snapshotEntry.SnapshotDigest != entry.SnapshotDigest {
+			return QueueCommitAdmission{}, fmt.Errorf("reserved queue head no longer matches the Git index: %w", ErrConflict)
 		}
 		if !samePathSet(entry.Paths, staged) {
 			if err := s.validateCommitPendingTail(ctx, repo, dir, queue.Entries[1:], entry.Paths, staged); err != nil {
-				return err
+				return QueueCommitAdmission{}, err
 			}
 		}
-		return nil
+		return QueueCommitAdmission{EntryID: entry.ID, SnapshotDigest: entry.SnapshotDigest, Paths: slices.Clone(entry.Paths)}, nil
 	}
 	for index, entry := range queue.Entries {
 		stagedCount := 0
@@ -110,11 +161,52 @@ func (s *Service) ValidateQueueCommitAdmission(ctx context.Context, repo, dir st
 			continue
 		}
 		if index != 0 || stagedCount != len(entry.Paths) {
-			return fmt.Errorf("staged files overlap an unresolved queued selection: %w", ErrConflict)
+			return QueueCommitAdmission{}, fmt.Errorf("staged files overlap an unresolved queued selection: %w", ErrConflict)
 		}
-		return fmt.Errorf("queue head must be reserved before its staged files can be committed: %w", ErrConflict)
+		return QueueCommitAdmission{}, fmt.Errorf("queue head must be reserved before its staged files can be committed: %w", ErrConflict)
+	}
+	return QueueCommitAdmission{}, nil
+}
+
+// RevalidateQueueCommit checks the original head after checks ran outside the
+// repository lock. Tail changes are permitted by the ordinary admission rules.
+func (s *Service) RevalidateQueueCommit(ctx context.Context, repo, dir string, stagedPaths []string, expected QueueCommitAdmission) error {
+	current, err := s.AdmitQueueCommit(ctx, repo, dir, stagedPaths)
+	if err != nil {
+		return err
+	}
+	if current.EntryID != expected.EntryID || current.SnapshotDigest != expected.SnapshotDigest || !slices.Equal(current.Paths, expected.Paths) {
+		return fmt.Errorf("reserved commit subject changed while checks ran: %w", ErrConflict)
 	}
 	return nil
+}
+
+// CompleteQueueCommit records the exact admission after the commit owner has
+// verified the committed tree, reconciled the index, and settled the attempt.
+func (s *Service) CompleteQueueCommit(ctx context.Context, repo, entryID, snapshotDigest string) error {
+	if entryID == "" || snapshotDigest == "" {
+		return fmt.Errorf("a reserved commit subject is required: %w", ErrConflict)
+	}
+	// An independent tail can be admitted between the read and revision CAS.
+	// Re-read the head before each retry so no retry can retire another entry.
+	for range 4 {
+		queue, err := s.store.ListWorktreeQueue(ctx, repo)
+		if err != nil {
+			return err
+		}
+		if len(queue.Entries) == 0 || queue.Entries[0].ID != entryID {
+			return nil
+		}
+		head := queue.Entries[0]
+		if head.SnapshotDigest != snapshotDigest || head.State != reviewjobs.WorktreeQueueCommitPending {
+			return fmt.Errorf("reserved commit subject changed before queue settlement: %w", ErrConflict)
+		}
+		_, _, err = s.store.RetireWorktreeQueueHead(ctx, repo, head.ID, queue.Revision, reviewjobs.WorktreeQueueDispositionCommitted)
+		if !errors.Is(err, reviewjobs.ErrQueueConflict) {
+			return err
+		}
+	}
+	return fmt.Errorf("queue could not settle the confirmed commit: %w", ErrConflict)
 }
 
 // validateCommitPendingTail allows later queued selections to be staged while
@@ -390,6 +482,15 @@ func (s *Service) validateQueueTransition(ctx context.Context, repo, dir, entryI
 		case reviewjobs.WorktreeQueueStaged, reviewjobs.WorktreeQueueCommitPending:
 			matches, err = worktreeSelectionStagedApplicableWithReader(ctx, dir, snapshot, s.gitCommandReader())
 		case reviewjobs.WorktreeQueueQueued:
+			if entry.State == reviewjobs.WorktreeQueueStaged {
+				stillStaged, err := worktreeSelectionStagedApplicableWithReader(ctx, dir, snapshot, s.gitCommandReader())
+				if err != nil {
+					return target, failureReason, err
+				}
+				if stillStaged {
+					return entry.State, entry.FailureReason, nil
+				}
+			}
 			matches, err = worktreeSelectionUnstagedApplicableWithReader(ctx, dir, snapshot, s.gitCommandReader())
 		}
 		if err != nil {

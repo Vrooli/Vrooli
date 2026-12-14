@@ -1,5 +1,8 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Form as RclForm } from "@vrooli/react-component-library/Form/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { operatorClient } from "../../api/desktop";
 import { CircleUserRound } from "lucide-react";
 import { selectors } from "../../consts/selectors";
@@ -192,8 +195,7 @@ export function PortalAccountControl({ compact = false }: { compact?: boolean })
     return () => dialog.removeEventListener("keydown", handleDialogKeyDown);
   }, [open]);
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async () => {
     const outcome = await session.authenticate(mode, email, password, secondFactor);
     if (outcome === "authenticated") {
       setPassword("");
@@ -205,24 +207,26 @@ export function PortalAccountControl({ compact = false }: { compact?: boolean })
   };
 
   return <>
-    <button ref={triggerRef} type="button" data-testid={selectors.account.control} aria-label={session.account ? t(strings.account.signedIn, { email: session.account.email }) : t(strings.account.signIn)} title={session.account ? t(strings.account.signedIn, { email: session.account.email }) : t(strings.account.signIn)} className={compact ? "studio-account-compact min-h-11 rounded-control border border-app-border px-3 text-sm" : "min-h-11 w-full rounded-control border border-app-border px-3 text-left text-sm"} onClick={() => { session.clearError(); setOpen(true); }}>
+    <RclButton ref={triggerRef} type="button" data-testid={selectors.account.control} aria-label={session.account ? t(strings.account.signedIn, { email: session.account.email }) : t(strings.account.signIn)} title={session.account ? t(strings.account.signedIn, { email: session.account.email }) : t(strings.account.signIn)} className={compact ? "studio-account-compact min-h-11 rounded-control border border-app-border px-3 text-sm" : "min-h-11 w-full rounded-control border border-app-border px-3 text-left text-sm"} onClick={() => { session.clearError(); setOpen(true); }}>
       {compact && <CircleUserRound size={18} aria-hidden="true" />}
       <span className="studio-account-label">{session.account ? t(strings.account.signedIn, { email: session.account.email }) : t(strings.account.signIn)}</span>
-    </button>
+    </RclButton>
     {open && <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="portal-account-heading" tabIndex={-1} data-testid={selectors.account.dialog} className="fixed inset-0 z-[70] grid place-items-center bg-black/50 p-4">
       <section className="w-full max-w-md space-y-4 rounded-xl border border-app-border bg-app-card p-5 shadow-xl">
-        <div className="flex items-center justify-between gap-3"><h2 id="portal-account-heading" className="font-semibold">{t(session.account ? strings.account.accountHeading : strings.account.signInHeading)}</h2><button type="button" className="min-h-11 min-w-11 rounded-control" onClick={() => setOpen(false)} aria-label={t(strings.account.close)}>×</button></div>
+        <div className="flex items-center justify-between gap-3"><h2 id="portal-account-heading" className="font-semibold">{t(session.account ? strings.account.accountHeading : strings.account.signInHeading)}</h2><RclButton type="button" className="min-h-11 min-w-11 rounded-control" onClick={() => setOpen(false)} aria-label={t(strings.account.close)}>×</RclButton></div>
         {session.account ? <>
           <p role="status">{t(strings.account.signedIn, { email: session.account.email })}</p>
-          <button type="button" data-testid={selectors.account.signOut} className="min-h-11 rounded-control border border-app-border px-4" disabled={session.busy} onClick={() => void session.signOut()}>{session.busy ? t(strings.account.signingOut) : t(strings.account.signOut)}</button>
-        </> : <form onSubmit={event => { void submit(event); }} className="space-y-3">
-          <label className="block text-sm">{t(strings.account.email)}<input ref={emailRef} data-testid={selectors.account.email} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-background px-3" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} disabled={session.busy} /></label>
-          <label className="block text-sm">{t(strings.account.password)}<input data-testid={selectors.account.password} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-background px-3" type="password" autoComplete={mode === "register" ? "new-password" : "current-password"} required minLength={8} maxLength={256} value={password} onChange={event => setPassword(event.target.value)} disabled={session.busy} /></label>
-          {session.mfaChallenge && <label className="block text-sm">{t(strings.account.secondFactor)}<input data-testid={selectors.account.secondFactor} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-background px-3" inputMode="numeric" autoComplete="one-time-code" value={secondFactor} onChange={event => setSecondFactor(event.target.value)} disabled={session.busy} /></label>}
+          <RclButton type="button" data-testid={selectors.account.signOut} className="min-h-11 rounded-control border border-app-border px-4" disabled={session.busy} onClick={() => void session.signOut()}>{session.busy ? t(strings.account.signingOut) : t(strings.account.signOut)}</RclButton>
+        </> : <RclForm aria-label={t(strings.account.signInHeading)} idleStatus={t(strings.account.signInHeading)} onSubmit={() => { void submit(); }}>
+          <div className="space-y-3">
+          <label className="block text-sm">{t(strings.account.email)}<RclInput ref={emailRef} data-testid={selectors.account.email} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-background px-3" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} disabled={session.busy} /></label>
+          <label className="block text-sm">{t(strings.account.password)}<RclInput data-testid={selectors.account.password} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-background px-3" type="password" autoComplete={mode === "register" ? "new-password" : "current-password"} required minLength={8} maxLength={256} value={password} onChange={event => setPassword(event.target.value)} disabled={session.busy} /></label>
+          {session.mfaChallenge && <label className="block text-sm">{t(strings.account.secondFactor)}<RclInput data-testid={selectors.account.secondFactor} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-background px-3" inputMode="numeric" autoComplete="one-time-code" value={secondFactor} onChange={event => setSecondFactor(event.target.value)} disabled={session.busy} /></label>}
           {session.error && <p role={session.error === "mfa" ? "status" : "alert"} data-testid={selectors.account.error}>{t(session.error === "mfa" ? strings.account.mfaRequired : session.error === "sessionExpired" ? strings.account.sessionExpired : session.error === "logout" ? strings.account.logoutError : strings.account.authenticationError)}</p>}
-          <div className="flex flex-wrap gap-2"><button type="submit" data-testid={selectors.account.submit} className="min-h-11 rounded-control bg-app-accent px-4 text-white" disabled={session.busy}>{session.busy ? t(strings.account.authenticating) : t(mode === "register" ? strings.account.register : strings.account.signIn)}</button>
-            <button type="button" className="min-h-11 rounded-control border border-app-border px-4" disabled={session.busy} onClick={() => { setMode(mode === "login" ? "register" : "login"); session.clearError(); setPassword(""); setSecondFactor(""); }}>{t(mode === "login" ? strings.account.createAccount : strings.account.useExistingAccount)}</button></div>
-        </form>}
+          <div className="flex flex-wrap gap-2"><RclButton type="submit" data-testid={selectors.account.submit} className="min-h-11 rounded-control bg-app-accent px-4 text-white" disabled={session.busy}>{session.busy ? t(strings.account.authenticating) : t(mode === "register" ? strings.account.register : strings.account.signIn)}</RclButton>
+            <RclButton type="button" className="min-h-11 rounded-control border border-app-border px-4" disabled={session.busy} onClick={() => { setMode(mode === "login" ? "register" : "login"); session.clearError(); setPassword(""); setSecondFactor(""); }}>{t(mode === "login" ? strings.account.createAccount : strings.account.useExistingAccount)}</RclButton></div>
+          </div>
+        </RclForm>}
       </section>
     </div>}
   </>;

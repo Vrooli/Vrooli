@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Layers, RefreshCw } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { diffBaselineCollection, getBaselineCollection } from "../../lib/api-baseline-collections";
 import type {
   BaselineCollection,
@@ -63,17 +63,17 @@ export function BaselineCollectionsPanel({ repoId }: BaselineCollectionsPanelPro
   };
 
   return (
-    <section className="rounded-lg border border-slate-800 bg-slate-950/30 p-3 space-y-3">
+    <section className="rounded-lg border border-slate-800 bg-app-background/30 p-3 space-y-3">
       <div className="flex items-center gap-2">
-        <Layers className="h-4 w-4 text-sky-400" />
+        <Layers className="h-4 w-4 text-app-info" />
         <div>
           <h3 className="text-sm font-semibold text-slate-200">Baseline collection</h3>
           <p className="text-xs text-slate-500">Inspect plan-created coverage; source evidence stays informational.</p>
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-[1fr_10rem_auto]">
-        <input aria-label="Collection name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Collection name" className="h-8 rounded border border-slate-700 bg-slate-900 px-2 text-sm text-slate-100" />
-        <input aria-label="Collection branch" value={branch} onChange={(event) => setBranch(event.target.value)} placeholder="Branch (current)" className="h-8 rounded border border-slate-700 bg-slate-900 px-2 text-sm text-slate-100" />
+        <input aria-label="Collection name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Collection name" className="h-8 rounded border border-app-border bg-app-surface px-2 text-sm text-slate-100" />
+        <input aria-label="Collection branch" value={branch} onChange={(event) => setBranch(event.target.value)} placeholder="Branch (current)" className="h-8 rounded border border-app-border bg-app-surface px-2 text-sm text-slate-100" />
         <Button size="sm" className="h-8" disabled={loading} onClick={() => void load()}>
           <RefreshCw className="mr-1 h-3.5 w-3.5" /> Load
         </Button>
@@ -87,13 +87,12 @@ export function BaselineCollectionsPanel({ repoId }: BaselineCollectionsPanelPro
             <Button
               size="sm"
               variant="secondary"
-              className="h-7"
+              className="h-7 !bg-transparent"
               disabled={loading}
               onClick={() => void compare()}
-              style={{ background: "transparent" }}
             >Diff complete set</Button>
           </div>
-          <div className="grid gap-1 rounded bg-slate-900/70 p-2 text-slate-400 sm:grid-cols-2">
+          <div className="grid gap-1 rounded bg-app-surface/70 p-2 text-app-muted-foreground sm:grid-cols-2">
             {collection.members.map((member) => <span key={member.scenario}>{member.scenario}: {member.status}{member.required ? " (required)" : ""}</span>)}
           </div>
           {collection.pathSnapshots.length > 0 && <p className="text-amber-200">Informational source evidence: {collection.pathSnapshots.map((snapshot) => snapshot.name).join(", ")}</p>}

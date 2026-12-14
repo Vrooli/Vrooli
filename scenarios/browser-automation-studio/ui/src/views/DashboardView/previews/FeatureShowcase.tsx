@@ -16,7 +16,7 @@ const DEFAULT_FEATURE: FeatureConfig = FEATURE_CONFIGS[0] ?? {
   title: 'AI-Powered',
   label: 'AI generates your workflow',
   icon: <Sparkles size={16} />,
-  gradient: 'from-purple-500/20 to-pink-500/20',
+  gradient: 'from-[color:var(--color-accent-purple-500)]/20 to-[color:var(--color-accent-pink-500)]/20',
   accentColor: 'purple',
 };
 
@@ -51,8 +51,7 @@ const NavigationDots: React.FC<NavigationDotsProps> = ({
       >
         {index === active && !isPaused && (
           <span
-            className="absolute inset-0 bg-white/30 rounded-full origin-left animate-progress-bar"
-            style={{ animationDuration: `${CYCLE_DURATION}ms` }}
+            className="absolute inset-0 bg-app-surface/30 rounded-full origin-left animate-progress-bar"
           />
         )}
       </button>
@@ -201,35 +200,35 @@ export const FeatureShowcase: React.FC<FeatureShowcaseProps> = ({
 
 function getAccentClasses(color: string): string {
   const classes: Record<string, string> = {
-    purple: 'text-purple-400 bg-purple-500/10 border border-purple-500/20',
-    red: 'text-red-400 bg-red-500/10 border border-red-500/20',
-    blue: 'text-blue-400 bg-blue-500/10 border border-blue-500/20',
-    green: 'text-green-400 bg-green-500/10 border border-green-500/20',
-    amber: 'text-amber-400 bg-amber-500/10 border border-amber-500/20',
+    purple: 'text-[color:var(--color-accent-purple-400)] bg-[color:var(--color-accent-purple-500)]/10 border border-[color:var(--color-accent-purple-500)]/20',
+    red: 'text-[color:var(--color-danger-red-400)] bg-[color:var(--color-danger-red-500)]/10 border border-[color:var(--color-danger-red-500)]/20',
+    blue: 'text-[color:var(--color-primary-blue-400)] bg-[color:var(--color-primary-blue-500)]/10 border border-[color:var(--color-primary-blue-500)]/20',
+    green: 'text-[color:var(--color-success-green-400)] bg-[color:var(--color-success-green-500)]/10 border border-[color:var(--color-success-green-500)]/20',
+    amber: 'text-[color:var(--color-warning-amber-400)] bg-[color:var(--color-warning-amber-500)]/10 border border-[color:var(--color-warning-amber-500)]/20',
   };
-  return classes[color] ?? 'text-blue-400 bg-blue-500/10 border border-blue-500/20';
+  return classes[color] ?? 'text-[color:var(--color-primary-blue-400)] bg-[color:var(--color-primary-blue-500)]/10 border border-[color:var(--color-primary-blue-500)]/20';
 }
 
 function getAccentDotClass(color: string): string {
   const classes: Record<string, string> = {
-    purple: 'bg-purple-400',
-    red: 'bg-red-400',
-    blue: 'bg-blue-400',
-    green: 'bg-green-400',
-    amber: 'bg-amber-400',
+    purple: 'bg-[color:var(--color-accent-purple-400)]',
+    red: 'bg-[color:var(--color-danger-red-400)]',
+    blue: 'bg-[color:var(--color-primary-blue-400)]',
+    green: 'bg-[color:var(--color-success-green-400)]',
+    amber: 'bg-[color:var(--color-warning-amber-400)]',
   };
-  return classes[color] ?? 'bg-blue-400';
+  return classes[color] ?? 'bg-[color:var(--color-primary-blue-400)]';
 }
 
 function getGlowClass(color: string): string {
   const classes: Record<string, string> = {
-    purple: 'bg-gradient-to-r from-purple-500/20 via-pink-500/20 to-purple-500/20',
-    red: 'bg-gradient-to-r from-red-500/20 via-orange-500/20 to-red-500/20',
-    blue: 'bg-gradient-to-r from-blue-500/20 via-cyan-500/20 to-blue-500/20',
-    green: 'bg-gradient-to-r from-green-500/20 via-emerald-500/20 to-green-500/20',
-    amber: 'bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20',
+    purple: 'bg-gradient-to-r from-[color:var(--color-accent-purple-500)]/20 via-[color:var(--color-accent-pink-500)]/20 to-[color:var(--color-accent-purple-500)]/20',
+    red: 'bg-gradient-to-r from-[color:var(--color-danger-red-500)]/20 via-[color:var(--color-warning-orange-500)]/20 to-[color:var(--color-danger-red-500)]/20',
+    blue: 'bg-gradient-to-r from-[color:var(--color-primary-blue-500)]/20 via-[color:var(--color-info-cyan-500)]/20 to-[color:var(--color-primary-blue-500)]/20',
+    green: 'bg-gradient-to-r from-[color:var(--color-success-green-500)]/20 via-[color:var(--color-success-emerald-500)]/20 to-[color:var(--color-success-green-500)]/20',
+    amber: 'bg-gradient-to-r from-[color:var(--color-warning-amber-500)]/20 via-[color:var(--color-warning-orange-500)]/20 to-[color:var(--color-warning-amber-500)]/20',
   };
-  return classes[color] ?? 'bg-gradient-to-r from-blue-500/20 via-cyan-500/20 to-blue-500/20';
+  return classes[color] ?? 'bg-gradient-to-r from-[color:var(--color-primary-blue-500)]/20 via-[color:var(--color-info-cyan-500)]/20 to-[color:var(--color-primary-blue-500)]/20';
 }
 
 export default FeatureShowcase;

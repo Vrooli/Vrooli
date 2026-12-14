@@ -55,9 +55,12 @@ var (
 // URL rules use web-extension match patterns (for example
 // https://*.example.test/*). Empty allow lists deny all web origins.
 type Profile struct {
-	ID                   string              `json:"id,omitempty"`
-	Effect               Effect              `json:"effect"`
-	Approval             Approval            `json:"approval"`
+	ID       string   `json:"id,omitempty"`
+	Effect   Effect   `json:"effect"`
+	Approval Approval `json:"approval"`
+	// RequireApprovalFor mirrors the run grant's named approval categories;
+	// `control` requires an owner-verified receipt for mutations, not reads.
+	RequireApprovalFor   []string            `json:"require_approval_for,omitempty"`
 	URLAllow             []string            `json:"url_allow,omitempty"`
 	URLDeny              []string            `json:"url_deny,omitempty"`
 	ProfileMode          string              `json:"profile_mode,omitempty"` // fresh, isolated, user_attached, remote
@@ -344,6 +347,7 @@ func cloneProfile(profile Profile) Profile {
 	profile.URLAllow = append([]string(nil), profile.URLAllow...)
 	profile.URLDeny = append([]string(nil), profile.URLDeny...)
 	profile.CredentialIDs = append([]string(nil), profile.CredentialIDs...)
+	profile.RequireApprovalFor = append([]string(nil), profile.RequireApprovalFor...)
 	if profile.IdentityProfile != nil {
 		identity := *profile.IdentityProfile
 		profile.IdentityProfile = &identity
@@ -364,6 +368,16 @@ func (p Profile) Validate() error {
 	}
 	if p.Approval != ApprovalNone && p.Approval != ApprovalSafetyPass && p.Approval != ApprovalEveryAction {
 		return fmt.Errorf("%w: approval must be none, safety_pass, or every_action", ErrInvalidProfile)
+	}
+	seenApprovalRequirement := make(map[string]struct{}, len(p.RequireApprovalFor))
+	for _, requirement := range p.RequireApprovalFor {
+		if requirement != "control" {
+			return fmt.Errorf("%w: unsupported approval requirement %q", ErrInvalidProfile, requirement)
+		}
+		if _, duplicate := seenApprovalRequirement[requirement]; duplicate {
+			return fmt.Errorf("%w: duplicate approval requirement %q", ErrInvalidProfile, requirement)
+		}
+		seenApprovalRequirement[requirement] = struct{}{}
 	}
 	if p.ProfileMode != "" && p.ProfileMode != "fresh" && p.ProfileMode != "isolated" && p.ProfileMode != "user_attached" && p.ProfileMode != "remote" {
 		return fmt.Errorf("%w: unsupported profile mode %q", ErrInvalidProfile, p.ProfileMode)
@@ -646,7 +660,9 @@ func (p *Policy) Authorize(ctx context.Context, req ActionRequest) error {
 			return fmt.Errorf("%w: byte budget denied: %v", ErrDenied, err)
 		}
 	}
-	needsApproval := p.profile.Approval == ApprovalEveryAction || (p.profile.Approval == ApprovalSafetyPass && isHighImpact(kind))
+	needsApproval := p.profile.Approval == ApprovalEveryAction ||
+		(p.profile.Approval == ApprovalSafetyPass && isHighImpact(kind)) ||
+		(contains(p.profile.RequireApprovalFor, "control") && isMutation(kind))
 	if needsApproval {
 		if p.verifier == nil || strings.TrimSpace(req.ApprovalReceipt) == "" {
 			return fmt.Errorf("%w: approval receipt required", ErrDenied)
@@ -706,39 +722,55 @@ func isHighImpact(kind string) bool {
 
 func validatePattern(pattern string) error {
 	pattern = strings.TrimSpace(pattern)
-	parts := strings.SplitN(pattern, "://", 2)
-	if len(parts) != 2 || (parts[0] != "http" && parts[0] != "https") {
+	parsed, err := url.Parse(pattern)
+	if err != nil || parsed == nil || (!strings.EqualFold(parsed.Scheme, "http") && !strings.EqualFold(parsed.Scheme, "https")) {
 		return fmt.Errorf("URL pattern %q must use http(s)", pattern)
 	}
-	host := strings.SplitN(parts[1], "/", 2)[0]
-	if host == "" || strings.Contains(host, "@") || strings.Contains(host, "?") || strings.Contains(host, "#") {
+	host := parsed.Hostname()
+	if host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return fmt.Errorf("URL pattern %q has invalid host", pattern)
 	}
-	if strings.Contains(host, "*") && !strings.HasPrefix(host, "*.") {
-		return fmt.Errorf("URL pattern %q only supports a leading *. host wildcard", pattern)
+	if strings.Contains(host, "*") && host != "*" && (!strings.HasPrefix(host, "*.") || strings.Count(host, "*") != 1) {
+		return fmt.Errorf("URL pattern %q only supports a host wildcard or a leading *. host wildcard", pattern)
 	}
 	return nil
 }
 
 func matches(pattern string, candidate *url.URL) bool {
-	parts := strings.SplitN(strings.TrimSpace(pattern), "://", 2)
-	if len(parts) != 2 || !strings.EqualFold(parts[0], candidate.Scheme) {
+	parsed, err := url.Parse(strings.TrimSpace(pattern))
+	if err != nil || parsed == nil || !strings.EqualFold(parsed.Scheme, candidate.Scheme) {
 		return false
 	}
-	patternHost, pathPattern := parts[1], "/*"
-	if slash := strings.IndexByte(patternHost, '/'); slash >= 0 {
-		pathPattern = "/" + strings.TrimLeft(patternHost[slash+1:], "/")
-		patternHost = patternHost[:slash]
+	patternHost := strings.ToLower(parsed.Hostname())
+	pathPattern := parsed.EscapedPath()
+	if pathPattern == "" {
+		pathPattern = "/*"
 	}
 	host := strings.ToLower(candidate.Hostname())
-	patternHost = strings.ToLower(patternHost)
-	if strings.HasPrefix(patternHost, "*.") {
+	if patternHost == "*" {
+		if parsed.Port() != "" && parsed.Port() != effectiveURLPort(candidate) {
+			return false
+		}
+	} else if strings.HasPrefix(patternHost, "*.") {
 		suffix := strings.TrimPrefix(patternHost, "*")
 		if !strings.HasSuffix(host, suffix) || host == strings.TrimPrefix(suffix, ".") {
 			return false
 		}
-	} else if host != patternHost {
+		if effectiveURLPort(parsed) != effectiveURLPort(candidate) {
+			return false
+		}
+	} else if host != patternHost || effectiveURLPort(parsed) != effectiveURLPort(candidate) {
 		return false
 	}
 	return pathPattern == "/*" || strings.HasPrefix(candidate.EscapedPath()+"/", strings.TrimSuffix(pathPattern, "*"))
+}
+
+func effectiveURLPort(value *url.URL) string {
+	if port := value.Port(); port != "" {
+		return port
+	}
+	if strings.EqualFold(value.Scheme, "https") {
+		return "443"
+	}
+	return "80"
 }

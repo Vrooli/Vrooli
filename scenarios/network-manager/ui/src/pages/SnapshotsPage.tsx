@@ -4,6 +4,8 @@ import { exportSnapshotReport, fetchControlCenterOverview, runSnapshot } from ".
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const panelClass = "rounded-panel border border-app-border bg-app-surface p-4";
 const buttonClass = "rounded-control bg-app-primary px-3 py-2 text-sm font-medium text-app-primary-foreground";
@@ -39,17 +41,17 @@ export function SnapshotsPage() {
       {error && <p data-testid={selectors.network.error}>{t(strings.network.error)}</p>}
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={buttonClass} onClick={() => snapshotMutation.mutate()}>
+        <RclButton type="button" className={buttonClass} onClick={() => snapshotMutation.mutate()}>
           {t(strings.pages.snapshots.run)}
-        </button>
-        <button
+        </RclButton>
+        <RclButton
           type="button"
           className={secondaryButtonClass}
           disabled={!latest}
           onClick={() => latest && reportMutation.mutate(latest.id)}
         >
           {t(strings.pages.snapshots.export)}
-        </button>
+        </RclButton>
       </div>
 
       {!latest && !isLoading && (
@@ -69,7 +71,7 @@ export function SnapshotsPage() {
               {t(strings.pages.snapshots.metrics)}
             </h3>
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[34rem] text-left text-sm">
+              <Table mode="semantic" className="w-full min-w-[34rem] text-left text-sm">
                 <thead className="text-app-muted-foreground">
                   <tr>
                     <th className="py-2 pe-3 font-medium">{t(strings.network.metric)}</th>
@@ -88,7 +90,7 @@ export function SnapshotsPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </section>
 

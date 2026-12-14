@@ -21,10 +21,59 @@ import (
 	devicedomain "device-control/internal/devices"
 	"device-control/strategy"
 	"device-control/strategy/androidtvremote"
+	"device-control/strategy/fakes"
 	strategyregistry "device-control/strategy/registry"
 
 	"github.com/stretchr/testify/require"
 )
+
+type closeTrackingStrategy struct {
+	strategy.Strategy
+	closed chan struct{}
+}
+
+func (s *closeTrackingStrategy) Close() error {
+	s.closed <- struct{}{}
+	return nil
+}
+
+func TestLeaseEffectAdapterClosesAtEveryLeaseEnd(t *testing.T) {
+	for _, end := range []string{"release", "kill", "expiry"} {
+		t.Run(end, func(t *testing.T) {
+			device := fakes.New("fixture", strategy.StatusAvailable, strategy.CapInput)
+			svc := New(strategyregistry.New(device))
+			lease, err := svc.Acquire("fixture", "operator", time.Minute)
+			require.NoError(t, err)
+			adapter := &closeTrackingStrategy{Strategy: device, closed: make(chan struct{}, 1)}
+			svc.sessionMu.Lock()
+			svc.leaseEffectAdapters[lease.ID] = leasedEffectAdapter{deviceID: lease.DeviceID, key: "route", adapter: adapter}
+			if end == "expiry" {
+				expired := svc.sessions[lease.ID]
+				expired.ExpiresAt = time.Now().Add(-time.Second)
+				svc.sessions[lease.ID] = expired
+			}
+			svc.sessionMu.Unlock()
+
+			switch end {
+			case "release":
+				_, err = svc.ReleaseContext(context.Background(), lease.ID)
+				require.NoError(t, err)
+			case "kill":
+				_, err = svc.KillContext(context.Background(), lease.ID, "test")
+				require.NoError(t, err)
+			case "expiry":
+				svc.closeExpiredLeaseEffectAdapter(lease.ID, "route")
+			}
+			select {
+			case <-adapter.closed:
+			default:
+				t.Fatal("lease end left its effect adapter open")
+			}
+			_, retained := svc.leaseEffectAdapters[lease.ID]
+			require.False(t, retained)
+		})
+	}
+}
 
 type blockedRemoteDiscovery struct{ calls int }
 
@@ -94,7 +143,7 @@ func TestPinnedRemoteDirectActuationUsesCurrentLeasedEndpoint(t *testing.T) {
 	svc.devices.UpsertIdentity(record)
 	discovery.calls = 0
 
-	received := make(chan []byte, 1)
+	received := make(chan []byte, 2)
 	serverDone := make(chan error, 1)
 	go func() {
 		raw, err := listener.Accept()
@@ -132,6 +181,24 @@ func TestPinnedRemoteDirectActuationUsesCurrentLeasedEndpoint(t *testing.T) {
 				received <- payload
 			}
 		}
+		for range 1 {
+			size, err := binary.ReadUvarint(reader)
+			if err != nil || size == 0 || size > 256 {
+				serverDone <- fmt.Errorf("expected second command on the leased connection, got length %d: %v", size, err)
+				return
+			}
+			payload := make([]byte, size)
+			if _, err := io.ReadFull(reader, payload); err != nil || payload[0] != 0x52 {
+				serverDone <- fmt.Errorf("expected second remote key command: %v", err)
+				return
+			}
+			received <- payload
+		}
+		var trailing [1]byte
+		if _, err := conn.Read(trailing[:]); !errors.Is(err, io.EOF) {
+			serverDone <- fmt.Errorf("lease release did not close the remote connection: %v", err)
+			return
+		}
 		serverDone <- nil
 	}()
 	audit, err := svc.ActuateDevice(ctx, deviceID, "fixture", lease.LeaseToken, request)
@@ -139,7 +206,13 @@ func TestPinnedRemoteDirectActuationUsesCurrentLeasedEndpoint(t *testing.T) {
 	require.Equal(t, deviceID, audit.DeviceID)
 	require.Equal(t, lease.ID, audit.LeaseID)
 	require.Equal(t, "success", audit.Outcome)
-	require.NoError(t, <-serverDone)
 	require.Equal(t, []byte{0x52, 0x04, 0x08, 0x17, 0x10, 0x03}, <-received)
+	second, err := svc.ActuateDevice(ctx, deviceID, "fixture", lease.LeaseToken, DirectActuation{Transport: "mdns", Key: "DPAD_DOWN"})
+	require.NoError(t, err)
+	require.Equal(t, lease.ID, second.LeaseID)
+	require.Equal(t, []byte{0x52, 0x04, 0x08, 0x14, 0x10, 0x03}, <-received)
 	require.Zero(t, discovery.calls, "the current leased route already supplied the pinned peer endpoint")
+	_, err = svc.ReleaseContext(context.Background(), lease.ID)
+	require.NoError(t, err)
+	require.NoError(t, <-serverDone)
 }

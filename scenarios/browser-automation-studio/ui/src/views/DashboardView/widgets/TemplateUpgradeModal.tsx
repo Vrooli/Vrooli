@@ -74,29 +74,29 @@ export function TemplateUpgradeModal({ isOpen, onClose, onOpenSettings }: Templa
         {/* Close button */}
         <button
           onClick={onClose}
-          className="absolute top-0 right-0 p-1 text-gray-400 hover:text-gray-200 transition-colors"
+          className="absolute top-0 right-0 p-1 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-200)] transition-colors"
         >
           <X size={20} />
         </button>
 
         {/* Header */}
         <div className="flex items-center gap-3 mb-4">
-          <div className="p-3 rounded-full bg-purple-500/20">
-            <Sparkles size={24} className="text-purple-400" />
+          <div className="p-3 rounded-full bg-[color:var(--color-accent-purple-500)]/20">
+            <Sparkles size={24} className="text-[color:var(--color-accent-purple-400)]" />
           </div>
           <div>
             <h2 className="text-lg font-semibold text-surface">
               AI Credits Required
             </h2>
-            <p className="text-sm text-gray-400 mt-0.5">
+            <p className="text-sm text-[color:var(--color-neutral-gray-400)] mt-0.5">
               Templates use AI to automate your browser
             </p>
           </div>
         </div>
 
         {/* Explanation */}
-        <div className="p-4 rounded-lg bg-gray-800/50 border border-gray-700 mb-4">
-          <p className="text-gray-300 text-sm">
+        <div className="p-4 rounded-lg bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] mb-4">
+          <p className="text-[color:var(--color-neutral-gray-300)] text-sm">
             Templates use AI to understand websites and perform complex actions automatically.
             Upgrade your plan or purchase credits to unlock this feature.
           </p>
@@ -104,15 +104,15 @@ export function TemplateUpgradeModal({ isOpen, onClose, onOpenSettings }: Templa
 
         {/* Current Tier Info */}
         {status && (
-          <div className="flex items-center justify-between p-3 rounded-lg bg-gray-800/30 border border-gray-700 mb-4">
-            <span className="text-sm text-gray-400">Your current plan:</span>
+          <div className="flex items-center justify-between p-3 rounded-lg bg-[color:var(--color-neutral-gray-800)]/30 border border-[color:var(--color-neutral-gray-700)] mb-4">
+            <span className="text-sm text-[color:var(--color-neutral-gray-400)]">Your current plan:</span>
             <PlanBadge plan={status.tier} size="sm" />
           </div>
         )}
 
         {/* Tier Comparison Cards */}
         <div className="space-y-3 mb-6">
-          <h3 className="text-sm font-medium text-gray-400">Plans with AI access:</h3>
+          <h3 className="text-sm font-medium text-[color:var(--color-neutral-gray-400)]">Plans with AI access:</h3>
           <div className="grid gap-3">
             {availableUpgrades.map((item) => {
               const tierConfig = TIER_CONFIG[item.tier];
@@ -124,8 +124,8 @@ export function TemplateUpgradeModal({ isOpen, onClose, onOpenSettings }: Templa
                   className={`
                     rounded-xl border p-4 transition-all
                     ${item.highlight
-                      ? `${tierConfig.bgColor} ${tierConfig.borderColor} ring-1 ring-purple-500/30`
-                      : 'border-gray-700 bg-gray-800/50'
+                      ? `${tierConfig.bgColor} ${tierConfig.borderColor} ring-1 ring-[color:var(--color-accent-purple-500)]/30`
+                      : 'border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/50'
                     }
                   `}
                 >
@@ -138,19 +138,19 @@ export function TemplateUpgradeModal({ isOpen, onClose, onOpenSettings }: Templa
                         {tierConfig.label}
                       </span>
                       {item.highlight && (
-                        <span className="text-xs px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300">
+                        <span className="text-xs px-1.5 py-0.5 rounded bg-[color:var(--color-accent-purple-500)]/20 text-[color:var(--color-accent-purple-300)]">
                           Popular
                         </span>
                       )}
                     </div>
-                    <span className="text-sm text-gray-300 font-medium">
+                    <span className="text-sm text-[color:var(--color-neutral-gray-300)] font-medium">
                       {item.aiCredits}
                     </span>
                   </div>
 
                   <ul className="flex flex-wrap gap-x-4 gap-y-1">
                     {item.features.map((feature, index) => (
-                      <li key={index} className="flex items-center gap-1.5 text-xs text-gray-400">
+                      <li key={index} className="flex items-center gap-1.5 text-xs text-[color:var(--color-neutral-gray-400)]">
                         <Zap size={10} className={tierConfig.color} />
                         {feature}
                       </li>
@@ -171,10 +171,10 @@ export function TemplateUpgradeModal({ isOpen, onClose, onOpenSettings }: Templa
             rel="noopener noreferrer"
             className="
               flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg
-              bg-gradient-to-r from-green-600 to-emerald-600
-              hover:from-green-500 hover:to-emerald-500
-              text-white font-medium
-              transition-all shadow-lg hover:shadow-green-500/25
+              bg-gradient-to-r from-[color:var(--color-success-green-600)] to-[color:var(--color-success-emerald-600)]
+              hover:from-[color:var(--color-success-green-500)] hover:to-[color:var(--color-success-emerald-500)]
+              text-[color:var(--color-contrast-light)] font-medium
+              transition-all shadow-lg hover:shadow-[color:var(--color-success-green-500)]/25
             "
           >
             <CreditCard size={18} />
@@ -189,10 +189,10 @@ export function TemplateUpgradeModal({ isOpen, onClose, onOpenSettings }: Templa
             rel="noopener noreferrer"
             className="
               flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg
-              bg-gradient-to-r from-purple-600 to-blue-600
-              hover:from-purple-500 hover:to-blue-500
-              text-white font-medium
-              transition-all shadow-lg hover:shadow-purple-500/25
+              bg-gradient-to-r from-[color:var(--color-accent-purple-600)] to-app-primary
+              hover:from-[color:var(--color-accent-purple-500)] hover:to-[color:var(--color-primary-blue-500)]
+              text-[color:var(--color-contrast-light)] font-medium
+              transition-all shadow-lg hover:shadow-[color:var(--color-accent-purple-500)]/25
             "
           >
             <Crown size={18} />
@@ -208,8 +208,8 @@ export function TemplateUpgradeModal({ isOpen, onClose, onOpenSettings }: Templa
               }}
               className="
                 w-full px-4 py-2 rounded-lg
-                bg-gray-700 hover:bg-gray-600
-                text-gray-300 text-sm
+                bg-[color:var(--color-neutral-gray-700)] hover:bg-[color:var(--color-neutral-gray-600)]
+                text-[color:var(--color-neutral-gray-300)] text-sm
                 transition-colors
               "
             >
@@ -221,7 +221,7 @@ export function TemplateUpgradeModal({ isOpen, onClose, onOpenSettings }: Templa
             onClick={onClose}
             className="
               w-full px-4 py-2 rounded-lg
-              text-gray-400 hover:text-gray-300 text-sm
+              text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-300)] text-sm
               transition-colors
             "
           >

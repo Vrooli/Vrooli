@@ -11,6 +11,12 @@ import {
   lightenColor,
   sanitizeHexColor
 } from '../../utils/theme'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
+import { RadioGroup } from "@vrooli/react-component-library/RadioGroup/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 interface FunnelSettingsModalProps {
   settings: FunnelSettings
@@ -192,14 +198,14 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
               Customize how your funnel looks, behaves, and tracks performance.
             </p>
           </div>
-          <button
+          <RclButton
             type="button"
             onClick={onClose}
             className="icon-btn icon-btn-ghost h-9 w-9"
             aria-label="Close settings"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </RclButton>
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-6 min-h-0">
@@ -211,14 +217,14 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
                 <div>
                   <label className="block text-sm font-medium text-gray-700">Primary color</label>
                   <div className="mt-2 flex items-center gap-3">
-                    <input
+                    <RclInput
                       type="color"
                       value={localSettings.theme.primaryColor}
                       onChange={(event) => updateTheme('primaryColor', event.target.value)}
                       className="h-10 w-14 cursor-pointer rounded-md border border-gray-200 bg-white"
                       aria-label="Primary color"
                     />
-                    <input
+                    <RclInput
                       type="text"
                       value={localSettings.theme.primaryColor}
                       onChange={(event) => updateTheme('primaryColor', event.target.value)}
@@ -238,7 +244,7 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
                     {fontOptions.map((font) => {
                       const isSelected = selectedFontFamily === font.value
                       return (
-                        <button
+                        <RclButton
                           key={font.value}
                           type="button"
                           onClick={() => updateTheme('fontFamily', font.value)}
@@ -260,7 +266,7 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
                           <span className="mt-1 block text-xs text-gray-500" style={{ fontFamily: font.stack }}>
                             The quick brown fox jumps over the lazy dog.
                           </span>
-                        </button>
+                        </RclButton>
                       )
                     })}
                   </div>
@@ -268,54 +274,32 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700">Border radius</label>
-                  <select
+                  <RclSelect options={[...radiusOptions.map((radius) => ({ value: String(radius.value), label: String(radius.label) }))]}
                     value={localSettings.theme.borderRadius ?? radiusOptions[1].value}
-                    onChange={(event) => updateTheme('borderRadius', event.target.value)}
+                    onValueChange={(selectedValue) => updateTheme('borderRadius', selectedValue)}
                     className="input"
-                  >
-                    {radiusOptions.map((radius) => (
-                      <option key={radius.value} value={radius.value}>
-                        {radius.label}
-                      </option>
-                    ))}
-                  </select>
+                  ></RclSelect>
                 </div>
               </section>
 
               <section className="space-y-4">
                 <h4 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Behavior</h4>
 
-                <label className="flex items-center justify-between gap-4 rounded-lg border border-gray-200 px-4 py-3">
-                  <div>
+                <RclCheckbox className="flex items-center justify-between gap-4 rounded-lg border border-gray-200 px-4 py-3" label={<><div>
                     <span className="text-sm font-medium text-gray-900">Show progress bar</span>
                     <p className="text-xs text-gray-500">Display a completion indicator across funnel steps.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={localSettings.progressBar ?? false}
-                    onChange={(event) => updateCheckbox('progressBar', event.target.checked)}
-                    className="h-5 w-5"
-                  />
-                </label>
+                  </div></>} checked={localSettings.progressBar ?? false} onChange={(event) => updateCheckbox('progressBar', event.target.checked)} />
 
-                <label className="flex items-center justify-between gap-4 rounded-lg border border-gray-200 px-4 py-3">
-                  <div>
+                <RclCheckbox className="flex items-center justify-between gap-4 rounded-lg border border-gray-200 px-4 py-3" label={<><div>
                     <span className="text-sm font-medium text-gray-900">Enable exit intent</span>
                     <p className="text-xs text-gray-500">Trigger a modal when visitors move to close the tab.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={localSettings.exitIntent ?? false}
-                    onChange={(event) => updateCheckbox('exitIntent', event.target.checked)}
-                    className="h-5 w-5"
-                  />
-                </label>
+                  </div></>} checked={localSettings.exitIntent ?? false} onChange={(event) => updateCheckbox('exitIntent', event.target.checked)} />
 
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <h5 className="text-sm font-medium text-gray-900">Tracking</h5>
                     <div className="relative" ref={trackingInfoRef}>
-                      <button
+                      <RclButton
                         type="button"
                         onClick={() => setIsTrackingInfoOpen((open) => !open)}
                         className="icon-btn icon-btn-ghost h-8 w-8 text-gray-500"
@@ -324,7 +308,7 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
                         aria-label="Learn how tracking integrations work"
                       >
                         <Info className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      </RclButton>
                       {isTrackingInfoOpen && (
                         <div
                           id="tracking-info-popover"
@@ -347,7 +331,7 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
                     <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500">
                       Google Analytics ID
                     </label>
-                    <input
+                    <RclInput
                       type="text"
                       value={localSettings.tracking?.googleAnalytics ?? ''}
                       onChange={(event) => updateTracking('googleAnalytics', event.target.value)}
@@ -359,7 +343,7 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
                     <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500">
                       Facebook Pixel ID
                     </label>
-                    <input
+                    <RclInput
                       type="text"
                       value={localSettings.tracking?.facebookPixel ?? ''}
                       onChange={(event) => updateTracking('facebookPixel', event.target.value)}
@@ -379,7 +363,7 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
                     { id: 'desktop', label: 'Desktop', Icon: Monitor },
                     { id: 'mobile', label: 'Mobile', Icon: Smartphone },
                   ].map(({ id, label, Icon }) => (
-                    <button
+                    <RclButton
                       key={id}
                       type="button"
                       onClick={() => setPreviewDevice(id as 'desktop' | 'mobile')}
@@ -393,7 +377,7 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
                     >
                       <Icon className="h-4 w-4" />
                       {label}
-                    </button>
+                    </RclButton>
                   ))}
                 </div>
               </div>
@@ -467,7 +451,7 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
                       <div className="h-10 w-full rounded-md border border-gray-200 bg-gray-50" style={{ borderRadius: previewBorderRadius }} />
                     </div>
 
-                    <button
+                    <RclButton
                       type="button"
                       className="mt-5 w-full rounded-md px-4 py-2 text-sm font-semibold text-white shadow transition-colors"
                       style={{
@@ -478,7 +462,7 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
                       aria-hidden="true"
                     >
                       Primary action
-                    </button>
+                    </RclButton>
                   </div>
                 </div>
 
@@ -515,48 +499,29 @@ const FunnelSettingsModal = ({ settings, onClose, onSave, canApplyToProject = fa
 
         <div className="space-y-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
           {canApplyToProject && (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                Apply changes to
-              </legend>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <label className="flex items-center gap-2 text-sm text-gray-700">
-                  <input
-                    type="radio"
-                    name="funnel-settings-scope"
-                    value="funnel"
-                    checked={applyScope === 'funnel'}
-                    onChange={() => setApplyScope('funnel')}
-                  />
-                  This funnel only
-                </label>
-                <label className={clsx(
-                  'flex items-center gap-2 text-sm',
-                  canApplyToProject ? 'text-gray-700' : 'text-gray-400'
-                )}>
-                  <input
-                    type="radio"
-                    name="funnel-settings-scope"
-                    value="project"
-                    checked={applyScope === 'project'}
-                    onChange={() => setApplyScope('project')}
-                    disabled={!canApplyToProject}
-                  />
-                  Apply to every funnel in this project
-                </label>
-              </div>
-              <p className="text-xs text-gray-500">
-                Use the project-wide option to keep design consistent across every funnel under the same project.
-              </p>
-            </fieldset>
+            <RadioGroup
+              name="funnel-settings-scope"
+              label="Apply changes to"
+              description="Use the project-wide option to keep design consistent across every funnel under the same project."
+              options={[
+                { value: 'funnel', label: 'This funnel only' },
+                { value: 'project', label: 'Apply to every funnel in this project' },
+              ]}
+              value={applyScope}
+              onValueChange={(value) => {
+                if (value === 'funnel' || value === 'project') setApplyScope(value);
+              }}
+              orientation="horizontal"
+              className="gap-2"
+            />
           )}
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={onClose} className="btn btn-secondary">
+            <RclButton type="button" onClick={onClose} className="btn btn-secondary">
               Cancel
-            </button>
-            <button type="submit" className="btn btn-primary">
+            </RclButton>
+            <RclButton type="submit" className="btn btn-primary">
               Save Settings
-            </button>
+            </RclButton>
           </div>
         </div>
       </form>

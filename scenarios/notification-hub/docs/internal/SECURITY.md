@@ -44,42 +44,47 @@ the per-source push bucket throttles device side effects only. Already-accepted
 notifications continue to drain, because their recipient was resolved at
 acceptance time. Ordinary notification, delivery, routing,
 recipient/device metadata, and preference reads do not require an interactive
-login; ask reads (`GetAsk`, `ListAsks`, `Wait`) do require a verified identity and
-are scoped to the reader (see "Who reads an ask" below). Recipient data uses
-the Hub's configured recipient. Catalog reads return source/category metadata
+login. Ask reads (`GetAsk`, `ListAsks`, `Wait`) use the configured owner or
+agent decision-read grant. Agent grants apply to verified runs and
+credential-free direct loopback CLI calls; other readers are scoped to their
+verified identity (see "Who reads an ask" below and the canonical
+[Permission Policy](../concepts/PERMISSIONS.md)). Notification and recipient
+reads use the configured recipient and matching owner or agent read grant.
+Catalog reads return source/category metadata
 and saved category preferences; anonymous recipient reads also include device
 names and machine IDs, quiet-hour windows and time zones, and escalation order.
 These fields are intentionally browseable without an interactive Hub session,
 so any process that can reach the API can read them. Keep API reachability
 inside the intended local or authenticated tunnel boundary. Channel address
 values remain identity-gated. Recipient lookup does not create a row;
-routing status retains its current status-snapshot refresh, with cache keys limited to configured target IDs or `local`. Notification detail receipts omit push provider IDs for every caller on this public configured-recipient projection. Reading an ask does not authorize
-answering it. Ask answers, subscription/credential operations, and the
-recipient/device/preferences writes covered here retain their existing checks.
-Other endpoints are unchanged by this read rule.
+routing status retains its current status-snapshot refresh, with cache keys limited to configured target IDs or `local`. Notification detail receipts omit push provider IDs for every caller on this public configured-recipient projection. Ask answers,
+subscription/credential operations, and recipient/device/preferences writes
+retain their configured checks. The active grants, write-implies-read rule, and
+change process are documented once in the canonical
+[Permission Policy](../concepts/PERMISSIONS.md).
+Reading an ask does not authorize an answer: a read-only grant cannot answer,
+while an enabled answer grant also supplies decision-read access. Other
+endpoints are unchanged by this read rule.
 
-**Attachment bytes are held to the standard of answering.** `GET
-/api/v1/asks/{ask_id}/attachments/{name}` requires a verified owner identity
-through the same path the Answer handler uses (`identity.Subject`): a verified
-Cloudflare Access login (the `Cf-Access-Jwt-Assertion` header Cloudflare adds to
-every request, including `<img>`, `<video>` and fetch), the loopback owner in
-`personal_local` mode, or the owner's scenario-authenticator bearer or cookie.
-A request with none is `401`; an assertion that fails verification is `401` and
-does not fall back to a weaker credential; an ask that is not the owner's, an
-unknown ask, an unknown attachment and a bad `?path=` are the same `404`. A
-self-declared subject header is honored only where no verifier is wired (tests).
-This is stricter than `GetAsk`: a run or service that sent or raised an ask can
-read it but is never served its attachment bytes.
+**Attachment bytes follow the ask reader's scope.** `GET
+/api/v1/asks/{ask_id}/attachments/{name}` uses the same verified reader and
+permission-policy path as `GetAsk`; it does not widen the audience. Owner and
+permission-authorized agent readers can access attachments for asks in their
+respective inboxes, while run and service readers remain limited to asks in
+their scoped audience. An ask, unknown attachment, or invalid attachment path
+outside that audience is returned as not found. The canonical policy and grant
+semantics are in [Permission Policy](../concepts/PERMISSIONS.md).
 
-**Decision writes and attachment uploads need no identity or approval.**
+**Ask submission and attachment uploads need no identity or approval.**
 `PutAttachmentBlob` accepts anonymous callers under the existing hash, 64 MiB
 per-file, 1 GiB unreferenced-upload quota, and two-upload concurrency limits.
 Anonymous callers cannot use `StatAttachmentBlobs`, which reveals shared hash
 inventory; the CLI falls back to direct content-addressed uploads. Ask
 preparation strips anonymous `source_path` and `source_host`, so the Hub never
 probes caller-selected host paths. Uploaded bytes are retained for asks subject
-to the same packet limits. `Withdraw`, reads and owner answers still require
-their existing identity checks.
+to the same packet limits. Ask reads and answers use the configured permission
+policy and verified reader scope; dismissals and owner settings still require
+owner authorization. `Withdraw` follows its producer/owner scope.
 
 **The drift check is owner-only.** For an ask whose sender ran on the Hub's host,
 `GetAsk` hashes the sender's `source_path` and reports whether it still matches the
@@ -91,8 +96,11 @@ only verified senders' retained source paths are checked, the read is limited to
 of at most 64 MiB, a read hashes at most 64 MiB, and a result without a hash
 comparison is `unknown`, never `fresh`.
 
-**Who reads an ask.** `GetAsk`, `ListAsks` and `Wait` refuse a caller with no
-verified identity (`Unauthenticated`) and show an ask only to:
+**Who reads an ask.** `GetAsk`, `ListAsks` and `Wait` apply the configured
+decision-read permission to the owner and agent actors. Agent access covers
+verified runs and credential-free direct loopback CLI calls. An invalid
+credential never falls back to loopback access.
+The reader sees an ask only as:
 
 - the **owner** (Cloudflare Access login, the loopback owner in `personal_local`
   mode, or the owner's scenario-authenticator bearer or cookie): every ask of the
@@ -107,6 +115,13 @@ verified identity (`Unauthenticated`) and show an ask only to:
   its run id alone. `ListAsks` shows only this lineage. A request that presents an
   agent identity is that run and never the owner, even where a loopback caller
   would be;
+- a **local CLI agent**, when the caller connects directly from loopback without
+  credentials and the active `agent` decision-read permission allows it. This
+  caller sees the configured owner's decision inbox and is subject to the same
+  agent policy as a verified run. An enabled answer permission implies read;
+  disabling the agent write grant therefore does not accidentally preserve an
+  answer path. Answers are attributed as `local-agent` with unknown verified
+  identity, not as the owner or a verified run;
 - the same run, for **any ask whose exact `subject_key` it names**, when it is a
   run of the **same owner account** as the run that sent the ask (`asks.created_subject`
   equals the reader's verified owner, both non-empty). The subject key is a
@@ -270,16 +285,13 @@ The scenario holds no owner password and mints no token.
 
 Recorded honestly rather than deferred silently.
 
-- **Ask reads are scoped, but three paths still reach ask content.** The
-  rewrite above closes the identityless `GetAsk`, `ListAsks` and `Wait` read. What
-  remains, stated as it is:
-  - *Notification reads are still open.* An ask is also a notification whose title
-    and body carry the question, the recommendation and the default (never the big
-    picture, technical details, answers, notes or attachments). Notification `Get`
-    and `List`, and the delivery timeline, still need no identity under the
-    documented read boundary, so any process that can reach the API can read every
-    ask's question text there, and every event-sourced ask's too. Closing it
-    needs the same rule applied to notifications that are asks.
+- **Reads use resource-specific grants in one policy.** Verified callers receive
+  their scoped audience. Credential-free direct loopback calls
+  are evaluated as the `agent` actor by the same data-driven policy used for
+  verified agent runs. Decision writes imply decision reads; invalid supplied
+  credentials are refused and remote unauthenticated requests do not receive
+  loopback access. Keep question text, delivery receipts and attachment bytes
+  behind these read checks.
   - *In `personal_local` mode, loopback is the owner.* Any local process without an
     agent identity is then the owner and sees every ask. That is the explicit,
     operator-chosen meaning of `VROOLI_AUTH_MODE=personal_local`, selected only

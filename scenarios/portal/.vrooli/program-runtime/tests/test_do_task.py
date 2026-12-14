@@ -34,7 +34,7 @@ class ProgramTest(unittest.TestCase):
         bindings = {item["id"]: item["effect"] for item in contract["bindings"]}
         self.assertEqual("write", bindings["browser-automation-studio/workflows/execute"])
         self.assertEqual("read", bindings["browser-automation-studio/executions/get"])
-        self.assertEqual("read", bindings["browser-automation-studio/executions/wait-for-execution"])
+        self.assertEqual("read", bindings["browser-automation-studio/executions/wait-for"])
         self.assertEqual("write", bindings["browser-automation-studio/executions/stop"])
 
     def run_program(self, inputs, browser, desktop):
@@ -57,12 +57,12 @@ class ProgramTest(unittest.TestCase):
                 return handle
             browser.workflows.execute = capture_execution
             browser.executions = NS(
-                wait_for_execution=lambda **kwargs: Handle([{"status": "completed"}]),
+                wait_for=lambda **kwargs: Handle([{"status": "completed"}]),
                 get=lambda **kwargs: Handle([issued[kwargs["execution_id"]]] if kwargs["execution_id"] in issued else []),
                 stop=lambda **kwargs: Handle([{"status": "stopped"}]),
             )
-        elif not hasattr(browser.executions, "wait_for_execution"):
-            browser.executions.wait_for_execution = lambda **kwargs: Handle([{"status": "completed"}])
+        elif not hasattr(browser.executions, "wait_for"):
+            browser.executions.wait_for = lambda **kwargs: Handle([{"status": "completed"}])
         if not hasattr(browser.executions, "stop"):
             browser.executions.stop = lambda **kwargs: Handle([{"status": "stopped"}])
         scope = {"inputs": inputs, "browser_automation_studio": browser, "device_control": desktop, "program": RuntimeProgram(inputs)}
@@ -89,7 +89,7 @@ class ProgramTest(unittest.TestCase):
         browser = NS(
             workflows=NS(execute=lambda **kw: calls.append(("execute", kw)) or Handle([{"executionId": "b-once"}])),
             executions=NS(
-                wait_for_execution=lambda **kw: calls.append(("wait", kw)) or Handle([{"status": "completed"}]),
+                wait_for=lambda **kw: calls.append(("wait", kw)) or Handle([{"status": "completed"}]),
                 get=lambda **kw: calls.append(("get", kw)) or Handle([{"executionId": "b-once", "workflowId": "wf", "workflowVersion": 2, "status": "completed"}]),
             ),
         )
@@ -106,7 +106,7 @@ class ProgramTest(unittest.TestCase):
         browser = NS(
             workflows=NS(execute=lambda **kw: calls.append(("execute", kw)) or Handle([{"executionId": "b-timeout"}])),
             executions=NS(
-                wait_for_execution=lambda **kw: calls.append(("wait", kw)) or (_ for _ in ()).throw(TimeoutError("deadline exceeded")),
+                wait_for=lambda **kw: calls.append(("wait", kw)) or (_ for _ in ()).throw(TimeoutError("deadline exceeded")),
                 stop=lambda **kw: calls.append(("stop", kw)) or Handle([{"status": "stopped"}]),
                 get=lambda **kw: calls.append(("get", kw)) or Handle([{"executionId": "b-timeout", "workflowId": "wf", "workflowVersion": 2, "status": "cancelled"}]),
             ),
@@ -122,7 +122,7 @@ class ProgramTest(unittest.TestCase):
         browser = NS(
             workflows=NS(execute=lambda **kw: Handle([{"executionId": "b-uncertain"}])),
             executions=NS(
-                wait_for_execution=lambda **kw: (_ for _ in ()).throw(TimeoutError("deadline exceeded")),
+                wait_for=lambda **kw: (_ for _ in ()).throw(TimeoutError("deadline exceeded")),
                 stop=lambda **kw: calls.append("stop") or Handle([]),
                 get=lambda **kw: calls.append("get"),
             ),

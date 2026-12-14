@@ -16,6 +16,8 @@ import { errorMessage } from "../../lib/errorMessage";
 
 import { ArtifactStatusPill } from "./ArtifactStatusPill";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { DataTable } from "@vrooli/react-component-library/DataTable/1";
 interface Props {
   flowId: string;
   scenarioId?: string;
@@ -81,33 +83,22 @@ export function ArtifactsPanel({ flowId, scenarioId }: Props) {
         </span>
       </header>
 
-      <table data-testid="artifacts-files" className="w-full text-left">
-        <thead className="text-xs uppercase text-app-muted-foreground">
-          <tr>
-            <th className="py-1 pr-3">{t("artifacts.colPath", { defaultValue: "Path" })}</th>
-            <th className="py-1 pr-3">{t("artifacts.colExists", { defaultValue: "Exists" })}</th>
-            <th className="py-1 pr-3">{t("artifacts.colMtime", { defaultValue: "Modified" })}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {report.files.map((file) => (
-            <tr
-              key={file.path}
-              data-testid={`artifacts-row-${file.path}`}
-              className="border-t border-app-border"
-            >
-              <td className="py-1 pr-3 font-mono text-xs">{file.path}</td>
-              <td className="py-1 pr-3">{file.exists ? "✓" : "—"}</td>
-              <td className="py-1 pr-3 text-xs text-app-muted-foreground">
-                {file.mtime ? new Date(file.mtime).toLocaleString() : "—"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable
+        rows={report.files}
+        columns={[
+          { id: "path", header: t("artifacts.colPath", { defaultValue: "Path" }), accessor: (file) => <span className="font-mono text-xs">{file.path}</span> },
+          { id: "exists", header: t("artifacts.colExists", { defaultValue: "Exists" }), accessor: (file) => file.exists ? "✓" : "—" },
+          { id: "mtime", header: t("artifacts.colMtime", { defaultValue: "Modified" }), accessor: (file) => file.mtime ? new Date(file.mtime).toLocaleString() : "—" },
+        ]}
+        getRowKey={(file) => file.path}
+        caption={t("artifacts.filesCaption", { defaultValue: "Generated artifacts" })}
+        tableTestId="artifacts-files"
+        hideQueryControls
+        hideDensityControl
+      />
 
       <div className="flex flex-wrap gap-2">
-        <button
+        <Button
           type="button"
           data-testid="artifacts-generate"
           disabled={isPending}
@@ -119,9 +110,9 @@ export function ArtifactsPanel({ flowId, scenarioId }: Props) {
             : report.status === "fresh"
               ? t("artifacts.regenerate", { defaultValue: "Regenerate" })
               : t("artifacts.generate", { defaultValue: "Generate" })}
-        </button>
+        </Button>
         {!confirmingClear ? (
-          <button
+          <Button
             type="button"
             data-testid="artifacts-clear"
             disabled={isPending || report.files.every((f) => !f.exists)}
@@ -129,13 +120,13 @@ export function ArtifactsPanel({ flowId, scenarioId }: Props) {
             className="inline-flex h-8 items-center rounded-control border border-app-border bg-app-surface px-3 text-xs text-app-foreground hover:bg-app-surface-muted disabled:opacity-60"
           >
             {t("artifacts.clear", { defaultValue: "Clear" })}
-          </button>
+          </Button>
         ) : (
           <div data-testid="artifacts-clear-confirm" className="flex items-center gap-2">
             <span className="text-xs text-app-warning">
               {t("artifacts.clearConfirm", { defaultValue: "Remove every generated file?" })}
             </span>
-            <button
+            <Button
               type="button"
               data-testid="artifacts-clear-yes"
               disabled={isPending}
@@ -143,15 +134,15 @@ export function ArtifactsPanel({ flowId, scenarioId }: Props) {
               className="inline-flex h-7 items-center rounded-control border border-app-border bg-app-danger px-2 text-xs text-app-primary-foreground"
             >
               {t("artifacts.clearYes", { defaultValue: "Yes, remove" })}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               data-testid="artifacts-clear-cancel"
               onClick={() => setConfirmingClear(false)}
               className="inline-flex h-7 items-center rounded-control border border-app-border bg-app-surface px-2 text-xs"
             >
               {t("artifacts.clearCancel", { defaultValue: "Cancel" })}
-            </button>
+            </Button>
           </div>
         )}
       </div>

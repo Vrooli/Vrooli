@@ -1,0 +1,828 @@
+{
+  "schemaVersion": 6,
+  "flowId": "git-control-tower.source-mirror.operation.api",
+  "source": {
+    "contractPath": "api/internal/source-mirror/flow/flow.json",
+    "contractSha256": "6452086fc115e4f4256d9b8c091e48f8e1a04252985aa88c1c1a7b39dfe2b5b3",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/source-mirror/flow/generated/model.qnt",
+    "modelSha256": "b2da5396ec85ddff4d97e614fcf6636d3fb91abc1f9ad4ba18e35adabdb23fa0",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/source-mirror/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121003",
+      "--max-samples",
+      "12",
+      "--n-traces",
+      "12",
+      "--max-steps",
+      "7",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/source-mirror/flow/generated/model.qnt",
+      "--seed",
+      "2026121003"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/source-mirror/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/source-mirror/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "TerminalClosure",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "7"
+    ]
+  },
+  "states": [
+    "prepared",
+    "applying",
+    "unknown",
+    "applied"
+  ],
+  "events": [
+    "begin_apply",
+    "prove_no_write",
+    "apply_uncertain",
+    "apply_confirmed",
+    "retry_unknown"
+  ],
+  "transitions": [
+    {
+      "from": "prepared",
+      "event": "begin_apply",
+      "to": "applying",
+      "wantError": false
+    },
+    {
+      "from": "prepared",
+      "event": "prove_no_write",
+      "to": "prepared",
+      "wantError": true
+    },
+    {
+      "from": "prepared",
+      "event": "apply_uncertain",
+      "to": "prepared",
+      "wantError": true
+    },
+    {
+      "from": "prepared",
+      "event": "apply_confirmed",
+      "to": "prepared",
+      "wantError": true
+    },
+    {
+      "from": "prepared",
+      "event": "retry_unknown",
+      "to": "prepared",
+      "wantError": true
+    },
+    {
+      "from": "applying",
+      "event": "begin_apply",
+      "to": "applying",
+      "wantError": true
+    },
+    {
+      "from": "applying",
+      "event": "prove_no_write",
+      "to": "prepared",
+      "wantError": false
+    },
+    {
+      "from": "applying",
+      "event": "apply_uncertain",
+      "to": "unknown",
+      "wantError": false
+    },
+    {
+      "from": "applying",
+      "event": "apply_confirmed",
+      "to": "applied",
+      "wantError": false
+    },
+    {
+      "from": "applying",
+      "event": "retry_unknown",
+      "to": "applying",
+      "wantError": true
+    },
+    {
+      "from": "unknown",
+      "event": "begin_apply",
+      "to": "unknown",
+      "wantError": true
+    },
+    {
+      "from": "unknown",
+      "event": "prove_no_write",
+      "to": "unknown",
+      "wantError": true
+    },
+    {
+      "from": "unknown",
+      "event": "apply_uncertain",
+      "to": "unknown",
+      "wantError": true
+    },
+    {
+      "from": "unknown",
+      "event": "apply_confirmed",
+      "to": "unknown",
+      "wantError": true
+    },
+    {
+      "from": "unknown",
+      "event": "retry_unknown",
+      "to": "applying",
+      "wantError": false
+    },
+    {
+      "from": "applied",
+      "event": "begin_apply",
+      "to": "applied",
+      "wantError": true
+    },
+    {
+      "from": "applied",
+      "event": "prove_no_write",
+      "to": "applied",
+      "wantError": true
+    },
+    {
+      "from": "applied",
+      "event": "apply_uncertain",
+      "to": "applied",
+      "wantError": true
+    },
+    {
+      "from": "applied",
+      "event": "apply_confirmed",
+      "to": "applied",
+      "wantError": true
+    },
+    {
+      "from": "applied",
+      "event": "retry_unknown",
+      "to": "applied",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "interrupted_apply_proven_to_have_written_nothing",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "uncertain_apply_requires_explicit_retry",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "unknown",
+          "wantError": false
+        },
+        {
+          "event": "retry_unknown",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "applied",
+          "wantError": false
+        },
+        {
+          "event": "retry_unknown",
+          "want": "applied",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "confirmed_apply_is_terminal",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "applied",
+          "wantError": false
+        },
+        {
+          "event": "prove_no_write",
+          "want": "applied",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": false
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "unknown",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "retry_unknown",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": false
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "applied",
+          "wantError": false
+        },
+        {
+          "event": "retry_unknown",
+          "want": "applied",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "applied",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "applied",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "applied",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "retry_unknown",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "retry_unknown",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "retry_unknown",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "unknown",
+          "wantError": false
+        },
+        {
+          "event": "begin_apply",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "unknown",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_007",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": false
+        },
+        {
+          "event": "retry_unknown",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_008",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": false
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "retry_unknown",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "retry_unknown",
+          "want": "prepared",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_009",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "retry_unknown",
+          "want": "applying",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "unknown",
+          "wantError": false
+        },
+        {
+          "event": "retry_unknown",
+          "want": "applying",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_010",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "retry_unknown",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "retry_unknown",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "retry_unknown",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_011",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "apply_uncertain",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": false
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "prove_no_write",
+          "want": "prepared",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_012",
+      "initial": "prepared",
+      "steps": [
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "prepared",
+          "wantError": true
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": false
+        },
+        {
+          "event": "begin_apply",
+          "want": "applying",
+          "wantError": true
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "applied",
+          "wantError": false
+        },
+        {
+          "event": "apply_confirmed",
+          "want": "applied",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "TerminalClosure",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "prepared",
+        "applying",
+        "unknown",
+        "applied"
+      ],
+      "coveredEvents": [
+        "begin_apply",
+        "prove_no_write",
+        "apply_uncertain",
+        "apply_confirmed",
+        "retry_unknown"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "prepared",
+        "applying",
+        "unknown",
+        "applied"
+      ],
+      "coveredEvents": [
+        "begin_apply",
+        "prove_no_write",
+        "apply_uncertain",
+        "apply_confirmed",
+        "retry_unknown"
+      ],
+      "coveredPairs": [
+        "prepared/begin_apply",
+        "prepared/prove_no_write",
+        "prepared/apply_uncertain",
+        "prepared/apply_confirmed",
+        "prepared/retry_unknown",
+        "applying/begin_apply",
+        "applying/prove_no_write",
+        "applying/apply_uncertain",
+        "applying/apply_confirmed",
+        "applying/retry_unknown",
+        "unknown/begin_apply",
+        "unknown/apply_confirmed",
+        "unknown/retry_unknown",
+        "applied/prove_no_write",
+        "applied/apply_uncertain",
+        "applied/apply_confirmed",
+        "applied/retry_unknown"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

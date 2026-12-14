@@ -7,7 +7,7 @@ import { FormSection } from "@vrooli/react-component-library/FormSection/1";
 import { DirtyStateGuard } from "@vrooli/react-component-library/DirtyStateGuard/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { Select } from "@vrooli/react-component-library/Select/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { HealthCard } from "../features/health/HealthCard";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -21,6 +21,7 @@ import { SustainPeriodUnit } from "@vrooli/proto-types/money-ledger/v1/ledger/le
 import { Basis } from "@vrooli/proto-types/money-ledger/v1/shared/ledger_types_pb";
 import { CartesianCharts } from "@vrooli/react-component-library/CartesianCharts/1";
 import type { ChartDatum } from "@vrooli/react-component-library/Chart/1";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 interface PositionView {
   cashMinor: bigint;
@@ -185,11 +186,11 @@ export function DashboardPage() {
           {data?.partial && !postings.isError && <p data-testid={selectors.pages.trendGap} role="note" aria-label={t(strings.pages.dashboard.trendGapLabel)} className="rounded-md border border-dashed p-3 text-sm text-amber-800">{t(strings.pages.dashboard.trendGap, { reason: t(strings.pages.dashboard.trendStale, { age: age(data.availability[0]?.lastSuccessAt) }) })}</p>}
           {!postings.isError && trendRows.length === 0 && !postings.isLoading && <p data-testid={selectors.pages.trendGap} role="note" aria-label={t(strings.pages.dashboard.trendGapLabel)} className="rounded-md border border-dashed p-3 text-sm text-app-muted-foreground">{t(strings.pages.dashboard.trendEmpty)} {t(strings.pages.dashboard.trendNoPostings)}</p>}
           <div className="overflow-x-auto">
-            <table data-testid={selectors.pages.runwayBurnTable} className="w-full min-w-[32rem] border-collapse text-sm" aria-label={t(strings.pages.dashboard.trendTableCaption)}>
+            <Table mode="semantic" data-testid={selectors.pages.runwayBurnTable} className="w-full min-w-[32rem] border-collapse text-sm" aria-label={t(strings.pages.dashboard.trendTableCaption)}>
               <caption className="sr-only">{t(strings.pages.dashboard.trendTableCaption)}</caption>
               <thead><tr className="border-b text-left"><th className="p-2">{t(strings.pages.dashboard.trendPeriod)}</th><th className="p-2">{t(strings.pages.dashboard.trendInflow)}</th><th className="p-2">{t(strings.pages.dashboard.trendOutflow)}</th><th className="p-2">{t(strings.pages.dashboard.trendNet)}</th></tr></thead>
               <tbody>{postings.isError ? <tr><td className="p-2" colSpan={4}>{t(strings.pages.dashboard.trendUnavailable)}</td></tr> : trendRows.length ? trendRows.map((row) => <tr key={row.id} className="border-b"><th scope="row" className="p-2 text-left font-normal">{row.period}</th><td className="p-2 tabular-nums">{formatCurrency(Number(row.inflow) / 100, currency)}</td><td className="p-2 tabular-nums">{formatCurrency(Number(row.outflow) / 100, currency)}</td><td className="p-2 tabular-nums">{formatCurrency(Number(row.net) / 100, currency)}</td></tr>) : !postings.isLoading ? <tr><td className="p-2" colSpan={4}>{t(strings.pages.dashboard.trendNoPostings)}</td></tr> : null}</tbody>
-            </table>
+            </Table>
           </div>
         </CardContent>
       </Card>

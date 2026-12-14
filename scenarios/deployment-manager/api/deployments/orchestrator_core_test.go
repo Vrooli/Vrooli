@@ -157,9 +157,10 @@ func TestDeployLoadProfileReportsRepositoryAndGateOutcomes(t *testing.T) {
 func TestDeployLoadProfileReportsReleaseGateOutcomes(t *testing.T) {
 	profile := &profiles.Profile{ID: "p1", Scenario: "demo"}
 	for name, repo := range map[string]*orchestratorApprovalsRepo{
-		"error":   {err: errors.New("gate unavailable")},
-		"blocked": {gate: &ReleaseGateStatus{Ready: false, Platforms: []PlatformGateStatus{{Platform: "linux", Status: ApprovalStatusPending}}}},
-		"ready":   {gate: &ReleaseGateStatus{Ready: true, Platforms: []PlatformGateStatus{{Platform: "linux", Status: ApprovalStatusApproved}}}},
+		"error":        {err: errors.New("gate unavailable")},
+		"unconfigured": {gate: &ReleaseGateStatus{Reason: "no_required_targets_configured"}},
+		"blocked":      {gate: &ReleaseGateStatus{Ready: false, Platforms: []PlatformGateStatus{{Platform: "linux", Status: ApprovalStatusPending}}}},
+		"ready":        {gate: &ReleaseGateStatus{Ready: true, Platforms: []PlatformGateStatus{{Platform: "linux", Status: ApprovalStatusApproved}}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := newCoreOrchestrator(&orchestratorProfileRepo{profile: profile})
@@ -170,6 +171,10 @@ func TestDeployLoadProfileReportsReleaseGateOutcomes(t *testing.T) {
 			case "error":
 				if status != http.StatusInternalServerError {
 					t.Fatalf("status=%d", status)
+				}
+			case "unconfigured":
+				if status != http.StatusPreconditionFailed || !strings.Contains(ds.response.Steps[1].Error, "no required targets configured") {
+					t.Fatalf("missing gate reason: %+v", ds.response)
 				}
 			case "blocked":
 				if status != http.StatusPreconditionFailed || ds.response.Status != "blocked" {

@@ -9,9 +9,10 @@
 import { type ReactNode, useEffect } from "react";
 import { X } from "lucide-react";
 
-import { useIsMobile } from "../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useTranslation } from "../i18n";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -21,7 +22,7 @@ interface Props {
 
 export function InspectorPanel({ open, onClose, title, children }: Props) {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 767px)");
 
   useEffect(() => {
     if (!open) return;
@@ -43,13 +44,13 @@ export function InspectorPanel({ open, onClose, title, children }: Props) {
         aria-label={title}
         className="fixed inset-x-0 bottom-0 z-40 flex max-h-[80vh] flex-col md:hidden"
       >
-        <button
+        <Button
           type="button"
           data-testid="inspector-mobile-backdrop"
           aria-label={t("inspector.close", { defaultValue: "Close inspector" })}
           onClick={onClose}
           className="absolute inset-0 cursor-default"
-          style={{ background: "color-mix(in srgb, var(--color-shell) 60%, transparent)" }}
+          data-style-background="color-mix(in srgb, var(--color-shell) 60%, transparent)"
         />
         <section className="pb-safe relative z-10 mt-auto flex max-h-[80vh] flex-col rounded-t-panel border-t border-app-border bg-app-surface shadow-2xl">
           <Header title={title} onClose={onClose} />
@@ -78,7 +79,7 @@ function Header({ title, onClose }: { title: string; onClose: () => void }) {
       <h3 data-testid="inspector-title" className="text-sm font-semibold text-app-foreground">
         {title}
       </h3>
-      <button
+      <Button
         type="button"
         data-testid="inspector-close"
         aria-label={t("inspector.close", { defaultValue: "Close inspector" })}
@@ -86,7 +87,7 @@ function Header({ title, onClose }: { title: string; onClose: () => void }) {
         className="touch-target inline-flex items-center justify-center rounded-control text-app-muted-foreground hover:bg-app-surface-muted hover:text-app-foreground"
       >
         <X aria-hidden className="h-4 w-4" />
-      </button>
+      </Button>
     </div>
   );
 }

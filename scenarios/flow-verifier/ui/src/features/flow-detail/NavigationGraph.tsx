@@ -9,6 +9,7 @@
  * to toggle changes without round-tripping to the server.
  */
 import { useMemo, useState } from "react";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { Background, Position, ReactFlow, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import dagre from "dagre";
@@ -24,6 +25,7 @@ import type {
   NavigationStudioRoute,
 } from "../../api/inventory";
 
+import { Input } from "@vrooli/react-component-library/Input/1";
 const NODE_WIDTH = 200;
 const NODE_HEIGHT = 56;
 
@@ -101,9 +103,9 @@ function layoutGraph(
       id: r.id,
       data: {
         label: (
-          <div style={{ fontSize: 12, lineHeight: 1.2 }}>
-            <div style={{ fontWeight: 600 }}>{r.id}</div>
-            <div style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 11, opacity: 0.7 }}>
+          <div className="text-xs leading-[1.2]">
+            <div className="font-semibold">{r.id}</div>
+            <div className="font-mono text-[11px] opacity-70">
               {r.path}
             </div>
           </div>
@@ -197,8 +199,7 @@ export function NavigationGraph({ descriptor }: NavigationGraphProps) {
       <div
         role="img"
         aria-label={t("navigationGraph.aria", { defaultValue: "Navigation graph" })}
-        className="rounded-panel border border-app-border bg-app-surface"
-        style={{ height: 420 }}
+        className="rounded-panel border border-app-border bg-app-surface h-[420px]"
       >
         <ReactFlow
           nodes={nodes}
@@ -239,25 +240,20 @@ function ContextToggles({ contexts, active, onChange }: TogglesProps) {
         <label key={c.name} className="flex items-center gap-2 text-xs text-app-foreground">
           <span className="font-medium uppercase tracking-wide text-app-muted-foreground">{c.name}</span>
           {c.kind === "bool" ? (
-            <input
+            <Input
               type="checkbox"
               data-testid={`nav-toggle-${c.name}`}
               checked={active[c.name] === "true"}
               onChange={(e) => onChange({ ...active, [c.name]: e.target.checked ? "true" : "false" })}
             />
           ) : (
-            <select
+            <Select
+              variant="compact"
               data-testid={`nav-toggle-${c.name}`}
               value={active[c.name] ?? c.defaultValue}
               onChange={(e) => onChange({ ...active, [c.name]: e.target.value })}
-              className="rounded border border-app-border bg-app-surface px-2 py-1 text-xs text-app-foreground"
-            >
-              {c.values.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
+              options={c.values.map((value) => ({ value, label: value }))}
+            />
           )}
         </label>
       ))}

@@ -35,14 +35,14 @@ describe("VideoTimingEditor", () => {
       .mockResolvedValueOnce(page([{ ordinal: 0, pts: 0n }, { ordinal: 1, pts: 40n }, { ordinal: 2, pts: 80n }], "next"))
       .mockResolvedValueOnce(page([{ ordinal: 3, pts: 120n }], ""));
     renderWithProviders(<VideoTimingEditor projectId="project-1" source={source} timing={timing} disabled={false} onChange={onChange} />);
-    const start = await screen.findByLabelText(i18n.t(strings.shot.videoTrimStart));
-    await screen.findByRole("option", { name: /Frame 2 · 1\.666s/ });
-    await user.selectOptions(start, "40");
+    const start = await screen.findByRole("button", { name: i18n.t(strings.shot.videoTrimStart) });
+    await user.click(start);
+    await user.click(await screen.findByRole("option", { name: /Frame 2 · 1\.666s/ }));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ trimStartPts: 40n, clockSha256: timing.clockSha256 }));
     expect(projectsClient.getSourceMediaClockPage).toHaveBeenCalledWith({ projectId: "project-1", mediaId: "video-1", expectedClockSha256: timing.clockSha256, pageSize: 256, pageToken: "" });
     await user.click(screen.getByRole("button", { name: i18n.t(strings.shot.videoLoadClock) }));
     await waitFor(() => expect(projectsClient.getSourceMediaClockPage).toHaveBeenLastCalledWith(expect.objectContaining({ pageToken: "next", expectedClockSha256: timing.clockSha256 })));
-    expect(screen.getByLabelText(i18n.t(strings.shot.videoTrimEnd))).toHaveTextContent("5.000s");
+    expect(screen.getByRole("button", { name: i18n.t(strings.shot.videoTrimEnd) })).toHaveTextContent("5.000s");
   });
 
   it("refuses pages whose digest or timebase differs from the saved timing", async () => {
@@ -51,7 +51,7 @@ describe("VideoTimingEditor", () => {
     }));
     renderWithProviders(<VideoTimingEditor projectId="project-1" source={source} timing={timing} disabled={false} onChange={vi.fn()} />);
     expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.shot.videoClockMismatch));
-    expect(screen.getByLabelText(i18n.t(strings.shot.videoTrimStart))).toBeDisabled();
+    expect(screen.getByRole("button", { name: i18n.t(strings.shot.videoTrimStart) })).toBeDisabled();
   });
 
   it("shows the ten-second limit even when the source-rate frame count is below 300", async () => {
@@ -65,8 +65,7 @@ describe("VideoTimingEditor", () => {
     const customRate = create(VideoTimingSchema, { ...timing, playbackRateNum: 3, playbackRateDen: 2 });
     vi.mocked(projectsClient.getSourceMediaClockPage).mockResolvedValue(page([]));
     renderWithProviders(<VideoTimingEditor projectId="project-1" source={source} timing={customRate} disabled={false} onChange={vi.fn()} />);
-    const speed = await screen.findByLabelText(i18n.t(strings.shot.videoPlaybackRate));
-    expect(speed).toHaveValue("3/2");
+    const speed = await screen.findByRole("button", { name: i18n.t(strings.shot.videoPlaybackRate) });
     expect(speed).toHaveTextContent(i18n.t(strings.shot.videoSavedRate, { rate: "3/2" }));
   });
 

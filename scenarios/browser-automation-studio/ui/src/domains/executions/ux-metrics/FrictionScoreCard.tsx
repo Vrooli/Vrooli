@@ -1,6 +1,8 @@
 import clsx from 'clsx';
 import { TrendingDown, TrendingUp, Minus } from 'lucide-react';
 import { getFrictionScoreColor } from '@stores/uxMetricsStore';
+import { Progress } from '@vrooli/react-component-library/Progress/1';
+import './FrictionScoreCard.css';
 
 interface FrictionScoreCardProps {
   score: number;
@@ -18,12 +20,12 @@ export function FrictionScoreCard({ score, trend, className }: FrictionScoreCard
   const getTrendIcon = () => {
     switch (trend) {
       case 'improving':
-        return <TrendingDown className="w-4 h-4 text-green-400" />;
+        return <TrendingDown className="w-4 h-4 text-[color:var(--color-success-green-400)]" />;
       case 'degrading':
-        return <TrendingUp className="w-4 h-4 text-red-400" />;
+        return <TrendingUp className="w-4 h-4 text-[color:var(--color-danger-red-400)]" />;
       case 'stable':
       default:
-        return <Minus className="w-4 h-4 text-slate-400" />;
+        return <Minus className="w-4 h-4 text-[color:var(--color-neutral-slate-400)]" />;
     }
   };
 
@@ -37,31 +39,30 @@ export function FrictionScoreCard({ score, trend, className }: FrictionScoreCard
   return (
     <div
       className={clsx(
-        'bg-slate-900/50 rounded-xl p-4 border border-white/5',
+        'bg-[color:var(--color-neutral-slate-900)]/50 rounded-xl p-4 border border-[color:var(--color-contrast-light)]/5',
         className
       )}
     >
       <div className="flex items-center justify-between mb-1">
-        <span className="text-xs uppercase tracking-wider text-slate-400">
+        <span className="text-xs uppercase tracking-wider text-[color:var(--color-neutral-slate-400)]">
           Friction Score
         </span>
         {trend && getTrendIcon()}
       </div>
       <div className={clsx('text-3xl font-bold', scoreColorClass)}>
         {score.toFixed(0)}
-        <span className="text-lg text-slate-500">/100</span>
+        <span className="text-lg text-app-muted-foreground">/100</span>
       </div>
-      <div className="text-xs text-slate-500 mt-1">{getScoreLabel()}</div>
-      {/* Progress bar visualization */}
-      <div className="mt-3 h-2 bg-slate-800 rounded-full overflow-hidden">
-        <div
-          className={clsx(
-            'h-full rounded-full transition-all duration-500',
-            score >= 70 ? 'bg-red-500' : score >= 40 ? 'bg-yellow-500' : 'bg-green-500'
-          )}
-          style={{ width: `${Math.min(score, 100)}%` }}
-        />
-      </div>
+      <div className="text-xs text-app-muted-foreground mt-1">{getScoreLabel()}</div>
+      <Progress
+        className="friction-score-progress mt-3"
+        label={`Friction score ${score} of 100`}
+        value={score}
+        max={100}
+        showValue={false}
+        tone={score >= 70 ? 'danger' : score >= 40 ? 'warning' : 'success'}
+        size="md"
+      />
     </div>
   );
 }

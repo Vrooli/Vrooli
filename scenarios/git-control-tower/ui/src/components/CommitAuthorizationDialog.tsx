@@ -1,5 +1,7 @@
+import { useLayoutEffect, useRef } from "react";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { AlertTriangle, Clock3, FileCode2, GitBranch, ShieldCheck, Sparkles } from "lucide-react";
 import type { MutationPreviewResponse } from "../lib/api";
 export { readSkipPrecommitPreference, writeSkipPrecommitPreference } from "../lib/commitAuthorizationPreference";
@@ -21,6 +23,7 @@ interface Props {
   onDontAskAgainChange: (dontAskAgain: boolean) => void;
   onConfirm: () => void;
   onClose: () => void;
+  error?: string;
 }
 
 export function CommitAuthorizationDialog({
@@ -47,7 +50,7 @@ export function CommitAuthorizationDialog({
           </span>
           <span className="min-w-0">
             <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-300/80">Human approval</span>
-            <span className="mt-1 block text-lg font-semibold tracking-tight text-slate-50">Confirm exact repository mutation</span>
+            <span className="mt-1 block text-lg font-semibold tracking-tight text-app-foreground">Confirm exact repository mutation</span>
           </span>
         </span>
       }
@@ -80,7 +83,7 @@ export function CommitAuthorizationDialog({
         </p>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+          <div className="rounded-xl border border-slate-800 bg-app-background/40 p-3">
             <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
               <FileCode2 className="h-3.5 w-3.5" /> Repository
             </div>
@@ -88,7 +91,7 @@ export function CommitAuthorizationDialog({
               {pending.preview.repositoryPath}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+          <div className="rounded-xl border border-slate-800 bg-app-background/40 p-3">
             <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
               <GitBranch className="h-3.5 w-3.5" /> Branch
             </div>
@@ -98,7 +101,7 @@ export function CommitAuthorizationDialog({
           </div>
         </div>
 
-        <dl className="divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-950/25 text-xs">
+        <dl className="divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-app-background/25 text-xs">
           <div className="flex items-center justify-between gap-4 px-3 py-2.5">
             <dt className="flex shrink-0 items-center gap-2 text-slate-500"><Clock3 className="h-3.5 w-3.5" /> Revision</dt>
             <dd className="truncate text-right font-mono text-[11px] text-slate-300" title={pending.preview.expectedRevision}>{pending.preview.expectedRevision.slice(0, 12)}</dd>
@@ -109,14 +112,14 @@ export function CommitAuthorizationDialog({
           </div>
         </dl>
 
-        <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+        <div className="rounded-xl border border-slate-800 bg-app-background/50 p-3">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-semibold text-slate-100">Change snapshot</p>
             <span className="rounded-full bg-blue-500/10 px-2 py-1 text-[10px] font-medium text-blue-300">
               {pending.preview.fileCount} staged file{pending.preview.fileCount === 1 ? "" : "s"}
             </span>
           </div>
-          <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto rounded-lg border border-slate-800/80 bg-slate-950 p-2 font-mono text-[11px] text-slate-400">
+          <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto rounded-lg border border-slate-800/80 bg-app-background p-2 font-mono text-[11px] text-app-muted-foreground">
             {pending.preview.stagedFiles.map((file) => <li key={file} className="truncate">{file}</li>)}
           </ul>
           <p className="mt-2 truncate text-[10px] text-slate-600" title={pending.preview.subjectDigest}>Subject digest: {pending.preview.subjectDigest.slice(0, 16)}…</p>
@@ -130,7 +133,7 @@ export function CommitAuthorizationDialog({
                 checked={skipPrecommit}
                 onChange={(event) => onSkipPrecommitChange(event.target.checked)}
                 disabled={isAuthorizing}
-                className="mt-0.5 h-4 w-4 rounded border-amber-700 bg-slate-900 text-amber-500 focus:ring-amber-500 focus:ring-offset-0"
+                className="mt-0.5 h-4 w-4 rounded border-amber-700 bg-app-surface text-app-warning focus:ring-app-warning focus:ring-offset-0"
                 data-testid="skip-precommit-confirmation-checkbox"
               />
               <span>
@@ -139,13 +142,13 @@ export function CommitAuthorizationDialog({
               </span>
             </label>
           )}
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-800 bg-slate-950/30 p-3 transition hover:border-slate-700">
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-800 bg-app-background/30 p-3 transition hover:border-app-border">
             <input
               type="checkbox"
               checked={dontAskAgain}
               onChange={(event) => onDontAskAgainChange(event.target.checked)}
               disabled={isAuthorizing}
-              className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-0"
+              className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-app-surface-muted text-blue-500 focus:ring-blue-500 focus:ring-offset-0"
               data-testid="dont-ask-commit-confirmation-checkbox"
             />
             <span>
@@ -161,5 +164,71 @@ export function CommitAuthorizationDialog({
         </div>
       </div>
     </ResponsiveDialog>
+  );
+}
+
+export function InlineCommitReview({
+  pending,
+  activeRepositoryId,
+  isAuthorizing,
+  skipPrecommit,
+  dontAskAgain,
+  showPrecommitOption,
+  onSkipPrecommitChange,
+  onDontAskAgainChange,
+  onClose,
+  onConfirm,
+  error,
+}: Props) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  const { preview } = pending;
+  const repositoryMatches = preview.repositoryId === activeRepositoryId;
+
+  return (
+    <section aria-label="Review commit snapshot" className="max-h-[64dvh] shrink-0 overflow-y-auto border-t border-blue-400/40 bg-app-surface p-3 text-slate-100">
+      <h2 ref={heading} tabIndex={-1} className="text-sm font-semibold">Confirm this commit</h2>
+      <p className="mt-1 break-words text-sm">{pending.message.split("\n")[0] || "Amend previous message"}</p>
+      <p className="mt-1 break-all text-xs text-slate-300">
+        {preview.repositoryPath} · {preview.branch || "detached HEAD"} · {preview.expectedRevision.slice(0, 12)}
+      </p>
+      <details className="mt-2 text-xs">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-blue-200">
+          <span aria-hidden="true">›</span> Review {preview.fileCount} staged {preview.fileCount === 1 ? "file" : "files"}
+        </summary>
+        <ul className="max-h-24 overflow-y-auto break-all font-mono">
+          {preview.stagedFiles.map((file) => <li key={file}>{file}</li>)}
+        </ul>
+        <p className="mt-2 break-all">Revision {preview.expectedRevision} · Digest {preview.subjectDigest}</p>
+        <p className="mt-1 whitespace-pre-wrap break-words">{pending.message}</p>
+      </details>
+      <details className="text-xs">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-slate-300">
+          <span aria-hidden="true">›</span> Commit options
+        </summary>
+        {showPrecommitOption && (
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={skipPrecommit} disabled={isAuthorizing}
+              onChange={event => onSkipPrecommitChange(event.target.checked)} />
+            <span>Skip pre-commit checks for this commit. This preference is remembered on this device.</span>
+          </label>
+        )}
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" checked={dontAskAgain} disabled={isAuthorizing}
+            onChange={event => onDontAskAgainChange(event.target.checked)} />
+          <span>Don’t ask again on this device. Each commit still requires fresh server approval.</span>
+        </label>
+      </details>
+      {repositoryMatches ? (
+        <p className="mb-2 text-xs text-app-muted-foreground">If the staged files or revision change, review a fresh snapshot.</p>
+      ) : (
+        <p role="alert" className="mb-2 text-xs text-amber-200">The selected repository changed. Cancel and review the commit again.</p>
+      )}
+      {error && <p role="alert" className="mb-2 break-words text-xs text-red-200">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <Button size="lg" variant="secondary" onClick={onClose} disabled={isAuthorizing}>Cancel</Button>
+        <Button size="lg" variant="primary" onClick={onConfirm} disabled={isAuthorizing || !repositoryMatches} data-testid="confirm-commit-authorization">{isAuthorizing ? "Authorizing…" : "Authorize and commit"}</Button>
+      </div>
+    </section>
   );
 }

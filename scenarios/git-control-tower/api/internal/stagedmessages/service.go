@@ -33,22 +33,25 @@ const (
 )
 
 var (
-	ErrConflict         = errors.New("staged message conflict")
-	ErrNotFound         = errors.New("staged message not found")
-	ErrProviderNotReady = errors.New("runner provider readiness is not confirmed")
+	ErrConflict               = errors.New("staged message conflict")
+	ErrSavedSelectionMismatch = errors.New("selected content does not match saved snapshot")
+	ErrNotFound               = errors.New("staged message not found")
+	ErrProviderNotReady       = errors.New("runner provider readiness is not confirmed")
 )
 
 type Service struct {
-	store          *reviewjobs.Store
-	snapshots      Snapshotter
-	messages       MessageReader
-	provider       Provider
-	continuations  ContinuationFinder
-	now            func() time.Time
-	generateID     func(string) (string, error)
-	settleMu       sync.Mutex
-	settleCursor   string
-	beforeDispatch func(context.Context, reviewjobs.Job)
+	store           *reviewjobs.Store
+	snapshots       Snapshotter
+	messages        MessageReader
+	provider        Provider
+	continuations   ContinuationFinder
+	now             func() time.Time
+	generateID      func(string) (string, error)
+	settleMu        sync.Mutex
+	settleCursor    string
+	admissionMu     sync.Mutex
+	admissionCursor reviewjobs.AuthorizedSuggestionStart
+	beforeDispatch  func(context.Context, reviewjobs.Job)
 }
 
 func (s *Service) gitCommandReader() GitCommandReader {
@@ -57,7 +60,7 @@ func (s *Service) gitCommandReader() GitCommandReader {
 			return reader
 		}
 	}
-	return execGitCommandReader{}
+	return missingGitCommandReader{}
 }
 
 func New(store *reviewjobs.Store, snapshots Snapshotter, messages MessageReader, provider Provider) *Service {
@@ -411,19 +414,39 @@ func (s *Service) Start(ctx context.Context, repo, dir string, req *v1.StartStag
 	if mode != v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK && mode != v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP {
 		return nil, fmt.Errorf("unsupported staged message mode")
 	}
-	collection, e := s.store.Get(ctx, req.CollectionId)
-	if e != nil {
-		return nil, e
-	}
-	if collection.Operation != "staged-message-collection" || collection.RepositoryID != repo {
-		return nil, ErrNotFound
-	}
+	collectionID := req.GetCollectionId()
 	var c v1.StagedMessageCollection
-	if e = protojson.Unmarshal([]byte(collection.ResultJSON), &c); e != nil {
-		return nil, e
-	}
-	if c.Snapshot == nil || req.SnapshotDigest != c.Snapshot.Digest || len(c.Snapshot.Files) == 0 {
-		return nil, fmt.Errorf("%w: collection subject is absent or different", ErrConflict)
+	if strings.TrimSpace(collectionID) == "" {
+		collectionID = ""
+		// Empty collection id is the direct Quick path: freeze the staged index
+		// and admit its durable job without waiting for retained-message,
+		// proposal, or Agent Manager context collection. The captured manifest
+		// still binds the provider input to exact staged bytes.
+		if mode != v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK || len(req.GetSelectedContextIds()) != 0 {
+			return nil, fmt.Errorf("direct staged-message admission supports Quick without selected context")
+		}
+		captured, captureErr := s.snapshots.Capture(ctx, repo, dir)
+		if captureErr != nil {
+			return nil, captureErr
+		}
+		c.Snapshot = captured.Snapshot
+		if c.Snapshot == nil || len(c.Snapshot.Files) == 0 || (req.GetSnapshotDigest() != "" && req.GetSnapshotDigest() != c.Snapshot.Digest) {
+			return nil, fmt.Errorf("%w: direct staged selection is absent or changed", ErrConflict)
+		}
+	} else {
+		collection, getErr := s.store.Get(ctx, collectionID)
+		if getErr != nil {
+			return nil, getErr
+		}
+		if collection.Operation != "staged-message-collection" || collection.RepositoryID != repo {
+			return nil, ErrNotFound
+		}
+		if err := protojson.Unmarshal([]byte(collection.ResultJSON), &c); err != nil {
+			return nil, err
+		}
+		if c.Snapshot == nil || req.SnapshotDigest != c.Snapshot.Digest || len(c.Snapshot.Files) == 0 {
+			return nil, fmt.Errorf("%w: collection subject is absent or different", ErrConflict)
+		}
 	}
 	available := map[string]*v1.StagedMessageContext{}
 	for _, source := range c.Contexts {
@@ -450,7 +473,7 @@ func (s *Service) Start(ctx context.Context, repo, dir string, req *v1.StartStag
 		input.Contexts = append(input.Contexts, source)
 	}
 	if existing, e := s.store.GetByIdempotency(ctx, key(repo, req.RequestKey)); e == nil {
-		if !sameAdmissionIntent(existing, repo, req.CollectionId, input) {
+		if !sameAdmissionIntent(existing, repo, collectionID, input) {
 			return nil, fmt.Errorf("%w: request key reused for different input", ErrConflict)
 		}
 		return s.advanceRead(ctx, repo, dir, existing, "get", 0)
@@ -465,14 +488,18 @@ func (s *Service) Start(ctx context.Context, repo, dir string, req *v1.StartStag
 		return nil, fmt.Errorf("immutable manifest and selected context exceed %d bytes", MaxDraftInputBytes)
 	}
 	inputDigest := digest(raw)
-	standing, e := s.Check(ctx, repo, dir, req.SnapshotDigest)
+	snapshotDigest := req.GetSnapshotDigest()
+	if snapshotDigest == "" {
+		snapshotDigest = c.Snapshot.Digest
+	}
+	standing, e := s.Check(ctx, repo, dir, snapshotDigest)
 	if e != nil {
 		return nil, e
 	}
 	if !standing.Applicable {
 		return nil, fmt.Errorf("%w: %s", ErrConflict, standing.Reason)
 	}
-	job, _, e := s.store.Create(ctx, reviewjobs.Job{ID: jobID, IdempotencyKey: key(repo, req.RequestKey), InputDigest: inputDigest, InputJSON: string(raw), ResultRef: req.CollectionId, Operation: operation, RepositoryID: repo, PolicyVersion: "staged-message-v1", State: reviewjobs.Queued})
+	job, _, e := s.store.Create(ctx, reviewjobs.Job{ID: jobID, IdempotencyKey: key(repo, req.RequestKey), InputDigest: inputDigest, InputJSON: string(raw), ResultRef: collectionID, Operation: operation, RepositoryID: repo, PolicyVersion: "staged-message-v1", State: reviewjobs.Queued})
 	if e != nil {
 		return nil, e
 	}
@@ -516,7 +543,7 @@ func (s *Service) Retry(ctx context.Context, repo, dir string, req *v1.RetryStag
 	idempotencyKey := key(repo, req.RequestKey)
 	if existing, lookupErr := s.store.GetByIdempotency(ctx, idempotencyKey); lookupErr == nil {
 		existingInput, decodeErr := decodeDraftInput([]byte(existing.InputJSON))
-		if decodeErr != nil || existing.Operation != operation || existing.RepositoryID != repo || !sameRetryInput(existingInput, input) {
+		if decodeErr != nil || existing.Operation != operation || existing.RepositoryID != repo || !sameRetryInput(existingInput, input) || !retryMatchesParent(existing, previous) {
 			return nil, fmt.Errorf("%w: request key reused for a different saved draft", ErrConflict)
 		}
 		if existing.ID != previous.ID || !canResumeUnconfirmedDispatch(previous) {
@@ -567,14 +594,14 @@ func (s *Service) Retry(ctx context.Context, repo, dir string, req *v1.RetryStag
 	retried, created, err := s.store.Create(ctx, reviewjobs.Job{
 		ID: jobID, IdempotencyKey: idempotencyKey, InputDigest: digest(raw), InputJSON: string(raw),
 		ResultRef: previous.ResultRef, Operation: operation, RepositoryID: repo,
-		PolicyVersion: previous.PolicyVersion, State: reviewjobs.Queued,
+		PolicyVersion: previous.PolicyVersion, State: reviewjobs.Queued, RetryOfJobID: previous.ID,
 	})
 	if err != nil {
 		return nil, err
 	}
 	if !created {
 		existingInput, decodeErr := decodeDraftInput([]byte(retried.InputJSON))
-		if decodeErr != nil || !sameRetryInput(existingInput, input) {
+		if decodeErr != nil || !sameRetryInput(existingInput, input) || !retryMatchesParent(retried, previous) {
 			return nil, fmt.Errorf("%w: request key raced with a different saved draft", ErrConflict)
 		}
 	}
@@ -599,6 +626,15 @@ func (s *Service) ProviderReadiness(ctx context.Context) ProviderReadiness {
 func sameRetryInput(left, right DraftInput) bool {
 	left.JobID, right.JobID = "", ""
 	return reflect.DeepEqual(left, right)
+}
+
+func retryMatchesParent(candidate, parent reviewjobs.Job) bool {
+	if candidate.ID == parent.ID {
+		return true // Legacy in-place unconfirmed-dispatch recovery.
+	}
+	// Old retry rows predate lineage storage. Preserve their idempotent replay
+	// while keeping their lineage explicitly unknown in operational metrics.
+	return !candidate.RetryLineageKnown || candidate.RetryOfJobID == parent.ID
 }
 
 func canResumeUnconfirmedDispatch(job reviewjobs.Job) bool {
@@ -660,6 +696,9 @@ func validateResult(input DraftInput, r *v1.StagedMessageSuggestion) error {
 	}
 	semantics := input.semantics()
 	if semantics.synthesis {
+		if strings.TrimSpace(r.Body) == "" {
+			return fmt.Errorf("deep message body is empty")
+		}
 		if r.MessageScope != v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_WHOLE_SELECTION && r.MessageScope != v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_LIMITED {
 			return fmt.Errorf("synthesis must declare whole-selection or limited message scope")
 		}

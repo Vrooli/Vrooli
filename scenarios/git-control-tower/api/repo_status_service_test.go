@@ -15,6 +15,22 @@ type fakeCommitCheckReader struct {
 	runs map[string][]CommitCheckRun
 }
 
+// [REQ:GCT-P1-011] Cache misses split status-command time from parse and
+// enrichment time using a fake Git boundary.
+func TestRepoStatusCacheMeasuresStatusCommandAndPostStatusPhases(t *testing.T) {
+	cache := NewRepoStatusCache(time.Minute)
+	_, err := GetRepoStatus(context.Background(), RepoStatusDeps{
+		Git: NewFakeGitRunner(), RepoDir: "/fake/repo", StatusCache: cache, FastStatus: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := cache.MetricsSnapshot()
+	if got.LoadDurations.Samples != 1 || got.StatusCommandTimes.Samples != 1 || got.PostStatusTimes.Samples != 1 {
+		t.Fatalf("status-phase sample coverage = load %+v command %+v post-status %+v", got.LoadDurations, got.StatusCommandTimes, got.PostStatusTimes)
+	}
+}
+
 func (r fakeCommitCheckReader) ListForCommits(ctx context.Context, repoPath string, hashes []string) (map[string][]CommitCheckRun, error) {
 	out := map[string][]CommitCheckRun{}
 	for _, hash := range hashes {

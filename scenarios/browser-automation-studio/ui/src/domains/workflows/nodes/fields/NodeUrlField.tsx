@@ -53,15 +53,15 @@ export const NodeUrlField: FC<NodeUrlFieldProps> = ({
 
   return (
     <div className={className ?? 'mb-2'}>
-      <label className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-        <Globe size={12} className="text-blue-400" />
+      <label className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--color-neutral-gray-400)]">
+        <Globe size={12} className="text-[color:var(--color-primary-blue-400)]" />
         {label}
       </label>
       <div className="mt-1 flex items-center gap-2">
         <input
           type="text"
           placeholder={upstreamUrl ?? 'https://example.com'}
-          className="flex-1 px-2 py-1 bg-flow-bg rounded text-xs border border-gray-700 focus:border-flow-accent focus:outline-none"
+          className="flex-1 px-2 py-1 bg-flow-bg rounded text-xs border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
           value={urlDraft}
           onChange={(event) => setUrlDraft(event.target.value)}
           onBlur={commitUrl}
@@ -70,7 +70,7 @@ export const NodeUrlField: FC<NodeUrlFieldProps> = ({
         {hasCustomUrl && (
           <button
             type="button"
-            className="px-2 py-1 text-[11px] rounded border border-gray-700 text-gray-300 hover:bg-gray-700 transition-colors"
+            className="px-2 py-1 text-[11px] rounded border border-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] transition-colors"
             onClick={resetUrl}
           >
             Reset
@@ -78,12 +78,12 @@ export const NodeUrlField: FC<NodeUrlFieldProps> = ({
         )}
       </div>
       {!hasCustomUrl && upstreamUrl && (
-        <p className="mt-1 text-[10px] text-gray-500 truncate" title={upstreamUrl}>
+        <p className="mt-1 text-[10px] text-[color:var(--color-neutral-gray-500)] truncate" title={upstreamUrl}>
           Inherits {upstreamUrl}
         </p>
       )}
       {!effectiveUrl && !upstreamUrl && (
-        <p className="mt-1 text-[10px] text-red-400">{errorMessage}</p>
+        <p className="mt-1 text-[10px] text-[color:var(--color-danger-red-400)]">{errorMessage}</p>
       )}
     </div>
   );

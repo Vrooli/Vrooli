@@ -230,7 +230,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
     <div className="bg-flow-surface border border-flow-border/70 rounded-2xl p-5 space-y-4 h-full shadow-[0_12px_30px_rgba(0,0,0,0.2)]">
       <div className="flex items-start gap-3">
         <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[rgb(var(--flow-surface))] border border-[rgb(var(--flow-border))]">
-          <Sparkles size={20} className="text-purple-700" />
+          <Sparkles size={20} className="text-[color:var(--color-accent-purple-700)]" />
         </div>
         <div className="flex-1 space-y-1">
           <h2 className="text-base font-semibold text-flow-text">AI Build</h2>
@@ -252,7 +252,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             type="submit"
             disabled={!prompt.trim() || isGenerating || !aiCapability.available}
             aria-label={isGenerating ? "Generating workflow" : "Generate workflow"}
-            className="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-2 bg-flow-accent hover:bg-flow-accent/90 disabled:bg-flow-text-muted disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors flex items-center gap-2 text-sm"
+            className="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-2 bg-flow-accent hover:bg-flow-accent/90 disabled:bg-flow-text-muted disabled:cursor-not-allowed text-[color:var(--color-contrast-light)] font-medium rounded-lg transition-colors flex items-center gap-2 text-sm"
           >
             {isGenerating ? (
               <>
@@ -281,7 +281,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           <button
             type="button"
             onClick={() => setPrompt(defaultPrompt)}
-            className="px-3 py-1.5 text-[11px] text-purple-100 border border-purple-500/30 bg-purple-500/10 rounded-full hover:border-purple-400/60 transition-colors"
+            className="px-3 py-1.5 text-[11px] text-[color:var(--color-accent-purple-100)] border border-[color:var(--color-accent-purple-500)]/30 bg-[color:var(--color-accent-purple-500)]/10 rounded-full hover:border-[color:var(--color-accent-purple-400)]/60 transition-colors"
           >
             Use demo prompt
           </button>
@@ -290,7 +290,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
       {!aiCapability.available && (
         <div className="flex items-center gap-3 p-3 bg-[rgb(var(--flow-surface))] border border-[rgb(var(--flow-border))] rounded-lg">
-          <Sparkles size={18} className="text-purple-600 flex-shrink-0" />
+          <Sparkles size={18} className="text-[color:var(--color-accent-purple-600)] flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-xs text-flow-text-secondary">
               Enable AI to auto-build flows
@@ -303,7 +303,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </div>
           <button
             onClick={() => onOpenSettings(aiCapability.reason === 'no_credits' ? 'subscription' : 'apikeys')}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-flow-text bg-white hover:bg-flow-node-hover rounded-lg transition-colors border border-flow-border"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-flow-text bg-app-surface hover:bg-flow-node-hover rounded-lg transition-colors border border-flow-border"
           >
             {aiCapability.reason === 'no_credits' ? (
               <>
@@ -327,7 +327,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
     <div className="bg-flow-surface border border-flow-border/70 rounded-2xl p-5 space-y-4 h-full shadow-[0_12px_30px_rgba(0,0,0,0.2)]">
       <div className="flex items-start gap-3">
         <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[rgb(var(--flow-surface))] border border-[rgb(var(--flow-border))]">
-          <LayoutGrid size={20} className="text-blue-700" />
+          <LayoutGrid size={20} className="text-[color:var(--color-primary-blue-700)]" />
         </div>
         <div className="flex-1 space-y-1">
           <h2 className="text-base font-semibold text-flow-text">Visual Builder</h2>
@@ -341,7 +341,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           className="flex w-full items-center justify-between gap-3 p-4 bg-[rgb(var(--flow-surface))] hover:bg-flow-node-hover border border-flow-border/60 rounded-lg transition-colors text-left"
         >
           <div className="flex items-start gap-3">
-            <Plus size={18} className="text-blue-700 mt-0.5" />
+            <Plus size={18} className="text-[color:var(--color-primary-blue-700)] mt-0.5" />
             <div>
               <div className="font-medium text-flow-text">New workflow</div>
               <div className="text-xs text-flow-text-muted mt-1">
@@ -404,8 +404,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-semibold text-flow-text flex items-center gap-2">
             <div className="relative">
-              <Activity size={16} className="text-emerald-600" />
-              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
+              <Activity size={16} className="text-[color:var(--color-success-emerald-600)]" />
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-[color:var(--color-success-emerald-500)] rounded-full animate-pulse" />
             </div>
             Running now
             <span className="text-xs font-normal text-flow-text-muted bg-flow-node px-2 py-0.5 rounded-full border border-flow-border/60">
@@ -421,7 +421,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               className="flex items-center gap-3 p-3 bg-flow-node border border-flow-border/60 rounded-lg group"
             >
               <div className="flex-shrink-0">
-                <Loader2 size={16} className="text-emerald-600 animate-spin" />
+                <Loader2 size={16} className="text-[color:var(--color-success-emerald-600)] animate-spin" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="font-medium text-flow-text text-sm truncate">
@@ -442,7 +442,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 </button>
                 <button
                   onClick={() => handleStopExecution(execution.id)}
-                  className="p-2 text-flow-text-secondary hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors data-[theme=light]:hover:bg-red-100"
+                  className="p-2 text-flow-text-secondary hover:text-[color:var(--color-danger-red-300)] hover:bg-[color:var(--color-danger-red-500)]/10 rounded-lg transition-colors data-[theme=light]:hover:bg-[color:var(--color-danger-red-100)]"
                   title="Stop execution"
                 >
                   <Square size={14} />
@@ -475,7 +475,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         <div className="relative p-6 sm:p-8 space-y-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4">
-              <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-[rgb(var(--flow-surface))] border border-[rgb(var(--flow-border))] shadow-inner shadow-blue-500/10">
+              <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-[rgb(var(--flow-surface))] border border-[rgb(var(--flow-border))] shadow-inner shadow-[color:var(--color-primary-blue-500)]/10">
                 <Wand2 size={22} className="text-flow-text-secondary" />
               </div>
               <div className="space-y-2">
@@ -496,12 +496,12 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   )}
                   <span className="h-4 w-px bg-flow-border/70" />
                 <div className="inline-flex items-center gap-1.5 text-flow-text-secondary">
-                  <Activity size={12} className="text-emerald-600" />
+                  <Activity size={12} className="text-[color:var(--color-success-emerald-600)]" />
                   {runningExecutions.length > 0 ? `${runningExecutions.length} active run${runningExecutions.length > 1 ? 's' : ''}` : 'No active runs'}
                 </div>
                 <span className="h-4 w-px bg-flow-border/70" />
                 <div className="inline-flex items-center gap-1.5 text-flow-text-secondary">
-                  <Bot size={12} className="text-purple-600" />
+                  <Bot size={12} className="text-[color:var(--color-accent-purple-600)]" />
                   {aiCapability.available ? 'AI ready' : 'Connect AI to enable drafting'}
                 </div>
                 </div>
@@ -580,8 +580,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   onClick={() => handleToggleFavorite(workflow)}
                   className={`flex-shrink-0 transition-colors ${
                     workflow.isStarred
-                      ? 'text-amber-400 hover:text-amber-300'
-                      : 'text-flow-text-muted hover:text-amber-400'
+                      ? 'text-[color:var(--color-warning-amber-400)] hover:text-[color:var(--color-warning-amber-300)]'
+                      : 'text-flow-text-muted hover:text-[color:var(--color-warning-amber-400)]'
                   }`}
                   title={workflow.isStarred ? 'Remove from favorites' : 'Add to favorites'}
                 >
@@ -593,12 +593,12 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 >
                   <div className="flex items-center gap-2">
                     <span className={`font-medium truncate transition-colors ${
-                      workflow.isLastEdited ? 'text-flow-text group-hover:text-blue-500' : 'text-flow-text group-hover:text-blue-500'
+                      workflow.isLastEdited ? 'text-flow-text group-hover:text-[color:var(--color-primary-blue-500)]' : 'text-flow-text group-hover:text-[color:var(--color-primary-blue-500)]'
                     }`}>
                       {workflow.name}
                     </span>
                     {workflow.isLastEdited && (
-                      <span className="flex-shrink-0 px-1.5 py-0.5 text-[10px] font-medium text-flow-text-secondary bg-white rounded border border-flow-border/60">
+                      <span className="flex-shrink-0 px-1.5 py-0.5 text-[10px] font-medium text-flow-text-secondary bg-app-surface rounded border border-flow-border/60">
                         Last edited
                       </span>
                     )}
@@ -618,7 +618,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   </button>
                   <button
                     onClick={() => onRunWorkflow(workflow.id)}
-                    className="p-2 rounded-lg transition-colors text-flow-text-muted hover:text-green-300 hover:bg-flow-node"
+                    className="p-2 rounded-lg transition-colors text-flow-text-muted hover:text-[color:var(--color-success-green-300)] hover:bg-flow-node"
                     title="Run workflow"
                   >
                     <Play size={14} />

@@ -89,7 +89,7 @@ func (f *fixtureExportStream) Msg() *sourcev1.ExportChunk { return f.chunks[f.in
 func (f *fixtureExportStream) Err() error                 { return f.err }
 
 func testDistribution() *sourcev1.Distribution {
-	return &sourcev1.Distribution{DistributionId: "distribution-1", Scenario: "demo", SourceDigest: "sha256:source", ClosureDigest: "sha256:closure", RecipeDigest: "sha256:recipe", PolicyDigest: "sha256:policy", ArtifactId: "artifact-1", ArtifactDigest: "sha256:artifact", VerificationStatus: "passed", VerificationReceipt: "receipt-1", DeploymentManagerDecision: "decision-1", PublicationStatus: "awaiting_human", DestinationReference: "operator/repo", SourceOfTruth: "scenario-to-repository", Freshness: "current", DriftState: "up_to_date"}
+	return &sourcev1.Distribution{DistributionId: "distribution-1", Scenario: "demo", TargetKind: "scenario", TargetId: "demo", LayoutProfile: sourceMirrorVrooliWorkspaceSlice, SourceDigest: "sha256:source", ClosureDigest: "sha256:closure", RecipeDigest: "sha256:recipe", PolicyDigest: "sha256:policy", ArtifactId: "artifact-1", ArtifactDigest: "sha256:artifact", VerificationStatus: "passed", VerificationReceipt: "receipt-1", DeploymentManagerDecision: "decision-1", PublicationStatus: "awaiting_human", DestinationReference: "operator/repo", SourceOfTruth: "scenario-to-repository", Freshness: "current", DriftState: "up_to_date"}
 }
 
 func TestSourceDistributionConnectListProjectsExactIdentity(t *testing.T) {
@@ -99,7 +99,7 @@ func TestSourceDistributionConnectListProjectsExactIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !resp.Msg.GetAvailable() || len(resp.Msg.GetDistributions()) != 1 || resp.Msg.GetDistributions()[0].GetClosureDigest() != "sha256:closure" || resp.Msg.GetDistributions()[0].GetDeploymentManagerDecision() != "decision-1" {
+	if !resp.Msg.GetAvailable() || len(resp.Msg.GetDistributions()) != 1 || resp.Msg.GetDistributions()[0].GetClosureDigest() != "sha256:closure" || resp.Msg.GetDistributions()[0].GetDeploymentManagerDecision() != "decision-1" || resp.Msg.GetDistributions()[0].GetTargetKind() != "scenario" || resp.Msg.GetDistributions()[0].GetTargetId() != "demo" {
 		t.Fatalf("unexpected typed list response: %+v", resp.Msg)
 	}
 	if len(fake.calls) != 1 || fake.calls[0] != "list" {

@@ -54,17 +54,17 @@ export const RecentWorkflowsWidget: React.FC<RecentWorkflowsWidgetProps> = ({ on
 
   if (isLoading) {
     return (
-      <div className="bg-gray-800/50 border border-gray-700/50 rounded-lg p-4">
+      <div className="bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)]/50 rounded-lg p-4">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-medium text-gray-300">Recent Workflows</h3>
+          <h3 className="text-sm font-medium text-[color:var(--color-neutral-gray-300)]">Recent Workflows</h3>
         </div>
         <div className="space-y-2">
           {[1, 2, 3].map((i) => (
             <div key={i} className="animate-pulse flex items-center gap-3 p-2">
-              <div className="w-8 h-8 bg-gray-700 rounded" />
+              <div className="w-8 h-8 bg-[color:var(--color-neutral-gray-700)] rounded" />
               <div className="flex-1">
-                <div className="h-4 bg-gray-700 rounded w-3/4 mb-1" />
-                <div className="h-3 bg-gray-700/50 rounded w-1/2" />
+                <div className="h-4 bg-[color:var(--color-neutral-gray-700)] rounded w-3/4 mb-1" />
+                <div className="h-3 bg-[color:var(--color-neutral-gray-700)]/50 rounded w-1/2" />
               </div>
             </div>
           ))}
@@ -75,11 +75,11 @@ export const RecentWorkflowsWidget: React.FC<RecentWorkflowsWidgetProps> = ({ on
 
   if (displayWorkflows.length === 0) {
     return (
-      <div className="bg-gray-800/50 border border-gray-700/50 rounded-lg p-4">
+      <div className="bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)]/50 rounded-lg p-4">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-medium text-gray-300">Recent Workflows</h3>
+          <h3 className="text-sm font-medium text-[color:var(--color-neutral-gray-300)]">Recent Workflows</h3>
         </div>
-        <div className="text-center py-6 text-gray-500 text-sm">
+        <div className="text-center py-6 text-[color:var(--color-neutral-gray-500)] text-sm">
           <svg className="w-8 h-8 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
           </svg>
@@ -90,12 +90,12 @@ export const RecentWorkflowsWidget: React.FC<RecentWorkflowsWidgetProps> = ({ on
   }
 
   return (
-    <div className="bg-gray-800/50 border border-gray-700/50 rounded-lg p-4">
+    <div className="bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)]/50 rounded-lg p-4">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-medium text-gray-300">Recent Workflows</h3>
+        <h3 className="text-sm font-medium text-[color:var(--color-neutral-gray-300)]">Recent Workflows</h3>
         <button
           onClick={onViewAll}
-          className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
+          className="text-xs text-[color:var(--color-primary-blue-400)] hover:text-[color:var(--color-primary-blue-300)] transition-colors"
         >
           View all
         </button>
@@ -105,16 +105,16 @@ export const RecentWorkflowsWidget: React.FC<RecentWorkflowsWidgetProps> = ({ on
           <div
             key={workflow.id}
             onClick={() => onNavigate(workflow.projectId, workflow.id)}
-            className="group flex items-center gap-3 p-2 rounded-md hover:bg-gray-700/50 cursor-pointer transition-colors"
+            className="group flex items-center gap-3 p-2 rounded-md hover:bg-[color:var(--color-neutral-gray-700)]/50 cursor-pointer transition-colors"
           >
-            <div className="flex items-center justify-center w-8 h-8 bg-gray-700/50 rounded text-gray-400 group-hover:bg-gray-600/50 transition-colors">
+            <div className="flex items-center justify-center w-8 h-8 bg-[color:var(--color-neutral-gray-700)]/50 rounded text-[color:var(--color-neutral-gray-400)] group-hover:bg-[color:var(--color-neutral-gray-600)]/50 transition-colors">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
               </svg>
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-sm text-surface truncate">{workflow.name}</div>
-              <div className="text-xs text-gray-500 truncate">
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)] truncate">
                 {workflow.projectName} &middot; {formatRelativeTime(new Date(workflow.updatedAt))}
               </div>
             </div>
@@ -122,8 +122,8 @@ export const RecentWorkflowsWidget: React.FC<RecentWorkflowsWidgetProps> = ({ on
               onClick={(e) => handleToggleFavorite(e, workflow as RecentWorkflow)}
               className={`p-1 rounded transition-colors ${
                 isFavorite(workflow.id)
-                  ? 'text-yellow-400 hover:text-yellow-300'
-                  : 'text-gray-500 hover:text-yellow-400 opacity-0 group-hover:opacity-100'
+                  ? 'text-[color:var(--color-warning-yellow-400)] hover:text-[color:var(--color-warning-yellow-300)]'
+                  : 'text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-warning-yellow-400)] opacity-0 group-hover:opacity-100'
               }`}
               title={isFavorite(workflow.id) ? 'Remove from favorites' : 'Add to favorites'}
             >

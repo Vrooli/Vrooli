@@ -50,12 +50,6 @@ const literalSelectors = {
     retryButton: "error-boundary-retry",
   },
   shared: {
-    emptyState: {
-      root: "empty-state-root",
-      title: "empty-state-title",
-      description: "empty-state-description",
-      action: "empty-state-action",
-    },
     errorState: {
       root: "error-state-root",
       title: "error-state-title",

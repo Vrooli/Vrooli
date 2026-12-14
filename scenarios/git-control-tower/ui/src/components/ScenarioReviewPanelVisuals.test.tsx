@@ -98,7 +98,7 @@ describe("WorkflowsTab", () => {
     fireEvent.click(await screen.findByText("run-abc"));
     expect(document.querySelector("video")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /preview/i }));
-    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    expect(screen.getByTestId("overlays.responsive-dialog.close")).toBeInTheDocument();
     expect(document.querySelector("video")?.getAttribute("src")).toContain("/test-runs/run-abc/artifacts/opaque-video");
     expect(screen.getAllByText(/future-smoke-provider/).length).toBeGreaterThan(0);
   });

@@ -64,18 +64,18 @@ export const FILE_TYPE_INFO: Record<
   string,
   { label: string; color: string }
 > = {
-  'image/png': { label: 'PNG Image', color: 'text-blue-400' },
-  'image/jpeg': { label: 'JPEG Image', color: 'text-blue-400' },
-  'image/webp': { label: 'WebP Image', color: 'text-blue-400' },
-  'image/gif': { label: 'GIF Image', color: 'text-blue-400' },
-  'application/json': { label: 'JSON', color: 'text-yellow-400' },
-  'text/csv': { label: 'CSV', color: 'text-green-400' },
-  'text/plain': { label: 'Text', color: 'text-gray-400' },
-  'text/markdown': { label: 'Markdown', color: 'text-purple-400' },
+  'image/png': { label: 'PNG Image', color: 'text-[color:var(--color-primary-blue-400)]' },
+  'image/jpeg': { label: 'JPEG Image', color: 'text-[color:var(--color-primary-blue-400)]' },
+  'image/webp': { label: 'WebP Image', color: 'text-[color:var(--color-primary-blue-400)]' },
+  'image/gif': { label: 'GIF Image', color: 'text-[color:var(--color-primary-blue-400)]' },
+  'application/json': { label: 'JSON', color: 'text-[color:var(--color-warning-yellow-400)]' },
+  'text/csv': { label: 'CSV', color: 'text-[color:var(--color-success-green-400)]' },
+  'text/plain': { label: 'Text', color: 'text-[color:var(--color-neutral-gray-400)]' },
+  'text/markdown': { label: 'Markdown', color: 'text-[color:var(--color-accent-purple-400)]' },
 };
 
 /** Default file type info for fallback */
-const DEFAULT_FILE_TYPE_INFO = { label: 'File', color: 'text-gray-400' };
+const DEFAULT_FILE_TYPE_INFO = { label: 'File', color: 'text-[color:var(--color-neutral-gray-400)]' };
 
 /** Get file type info with fallback */
 export function getFileTypeInfo(file: File): { label: string; color: string } {

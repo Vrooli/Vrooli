@@ -45,6 +45,36 @@ type evidenceRunnerFixture struct {
 	input                  DraftInput
 }
 
+type transientBlobReader struct {
+	blobs             map[string][]byte
+	failOperation     string
+	failuresRemaining int
+	failedReadOnce    bool
+}
+
+func (r *transientBlobReader) Read(_ context.Context, _ string, _ []byte, args ...string) ([]byte, error) {
+	if len(args) != 3 || args[0] != "cat-file" {
+		return nil, fmt.Errorf("unexpected immutable blob read: %q", strings.Join(args, " "))
+	}
+	if args[1] == r.failOperation && r.failuresRemaining > 0 {
+		r.failedReadOnce = true
+		r.failuresRemaining--
+		return nil, errors.New("temporary object store read failure")
+	}
+	blob, ok := r.blobs[args[2]]
+	if !ok {
+		return nil, fmt.Errorf("unknown immutable blob %q", args[2])
+	}
+	switch args[1] {
+	case "-s":
+		return []byte(fmt.Sprint(len(blob))), nil
+	case "blob":
+		return append([]byte(nil), blob...), nil
+	default:
+		return nil, fmt.Errorf("unexpected immutable blob operation %q", args[1])
+	}
+}
+
 func (p *evidenceRunnerFixture) Cancel(_ context.Context, id string, _ DraftInput) (Execution, error) {
 	return Execution{ID: id, Status: "cancelled"}, nil
 }
@@ -98,7 +128,7 @@ func (p *evidenceRunnerFixture) Start(ctx context.Context, input DraftInput, _ s
 	for _, file := range input.Snapshot.Files {
 		coverage.CoveredPaths = append(coverage.CoveredPaths, file.Path)
 	}
-	result := &v1.StagedMessageSuggestion{Title: "Update behavior across the whole staged selection", Coverage: coverage}
+	result := &v1.StagedMessageSuggestion{Title: "Update behavior across the whole staged selection", Body: "Describe the changes across the complete staged selection.", Coverage: coverage}
 	if input.FormatVersion == 4 {
 		result.MessageScope = v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_WHOLE_SELECTION
 		result.MessageScopeExplanation = "Complete immutable inventory and all requested patches were supplied."
@@ -126,7 +156,7 @@ func continuationFixture(t *testing.T, count int) (*Service, *reviewjobs.Store, 
 	}
 	input := DraftInput{FormatVersion: 2, Snapshot: snapshot, OperatorNote: "Preserve this original intent", Contexts: []*v1.StagedMessageContext{{Id: "source-1", Revision: "revision-1"}}}
 	raw, _ := json.Marshal(input)
-	result, _ := protojson.Marshal(&v1.StagedMessageSuggestion{Title: "Previous partial draft", Coverage: coverage, SourceIds: []string{"source-1"}})
+	result, _ := protojson.Marshal(&v1.StagedMessageSuggestion{Title: "Previous partial draft", Body: "Describe the behavior shown by the original staged sample.", Coverage: coverage, SourceIds: []string{"source-1"}})
 	previous, _, err := store.Create(t.Context(), reviewjobs.Job{ID: "previous-draft", IdempotencyKey: "previous", InputDigest: digest(raw), InputJSON: string(raw), Operation: operation, RepositoryID: "repo", ResultRef: "original-collection", State: reviewjobs.Succeeded, ResultJSON: string(result)})
 	if err != nil {
 		t.Fatal(err)
@@ -294,6 +324,63 @@ func TestImmutableEvidenceReadsPinnedBlobsAfterIndexAndWorktreeDrift(t *testing.
 		limited, err := snapshotter.EvidenceFile(t.Context(), dir, &v1.StagedMessageFile{Path: "limited", NewBlobId: blob, NewMode: "100644"})
 		if err != nil || limited.CompletePatch || limited.Patch != "" || limited.OmissionReason == "" {
 			t.Fatal("unreadable whole file claimed as evidence", limited, err)
+		}
+	}
+}
+
+func TestTransientImmutableBlobReadFailureDoesNotBecomeSuccessfulOmission(t *testing.T) {
+	for _, failAt := range []string{"-s", "blob"} {
+		for _, failures := range []int{1, immutableBlobReadAttempts} {
+			t.Run(fmt.Sprintf("%s/failures-%d", failAt, failures), func(t *testing.T) {
+				s, store, _, _ := serviceFixture(t)
+				before := []byte("before\n")
+				after := []byte("staged behavior\n")
+				oldID, err := gitBlobID("sha1", before)
+				if err != nil {
+					t.Fatal(err)
+				}
+				newID, err := gitBlobID("sha1", after)
+				if err != nil {
+					t.Fatal(err)
+				}
+				snapshot := &v1.StagedMessageSnapshot{
+					RepositoryId: "repo", Digest: "immutable-transient-read-subject",
+					Files: []*v1.StagedMessageFile{{Path: "src/change.go", OldBlobId: oldID, NewBlobId: newID, OldMode: "100644", NewMode: "100644", Status: "M"}},
+				}
+				input := DraftInput{FormatVersion: 4, JobID: "transient-evidence-job", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP, Snapshot: snapshot}
+				raw, err := json.Marshal(input)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, _, err = store.Create(t.Context(), reviewjobs.Job{
+					ID: input.JobID, IdempotencyKey: "transient-evidence-request", InputDigest: digest(raw), InputJSON: string(raw),
+					Operation: operation, RepositoryID: "repo", ExecutionID: "deep-execution", State: reviewjobs.Running,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				reader := &transientBlobReader{blobs: map[string][]byte{oldID: before, newID: after}, failOperation: failAt, failuresRemaining: failures}
+				s.snapshots = GitSnapshotter{Reader: reader}
+				request := &v1.ReadStagedMessageEvidenceRequest{JobId: input.JobID, SnapshotDigest: snapshot.Digest, FileIds: []uint32{1}, MaxBytes: 16384}
+				page, err := s.ReadEvidence(t.Context(), "repo", "fixture", request, "deep-execution")
+				if failures == immutableBlobReadAttempts {
+					if connect.CodeOf(err) != connect.CodeUnavailable {
+						t.Fatalf("persistent transient object failure was not retryable: %v", err)
+					}
+					eligible, eligibilityErr := s.EvidenceEligibility(t.Context(), input.JobID, "repo", snapshot.Digest, "deep-execution")
+					if eligibilityErr != nil || len(eligible) != 0 {
+						t.Fatalf("failed page read produced an evidence receipt: eligible=%v err=%v", eligible, eligibilityErr)
+					}
+					page, err = s.ReadEvidence(t.Context(), "repo", "fixture", request, "deep-execution")
+				}
+				if err != nil || len(page.Files) != 1 || !page.Files[0].CompletePatch || !strings.Contains(page.Files[0].Patch, "staged behavior") || !reader.failedReadOnce {
+					t.Fatalf("bounded retry did not recover the same immutable patch: page=%+v err=%v", page, err)
+				}
+				eligible, err := s.EvidenceEligibility(t.Context(), input.JobID, "repo", snapshot.Digest, "deep-execution")
+				if err != nil || !eligible[1] {
+					t.Fatalf("successful retry did not persist its evidence receipt: eligible=%v err=%v", eligible, err)
+				}
+			})
 		}
 	}
 }

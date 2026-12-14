@@ -28,6 +28,7 @@ type GitRunner interface {
 	// Diff returns the diff output for the given path (or all files if empty).
 	// If staged is true, returns the staged diff (--cached).
 	Diff(ctx context.Context, repoDir string, path string, staged bool) ([]byte, error)
+	ReadStagedSelection(ctx context.Context, repoDir string, paths []string) ([]byte, error)
 
 	// Stage adds the specified paths to the git index.
 	// Returns warnings (e.g., for ignored files) and an error if staging failed.

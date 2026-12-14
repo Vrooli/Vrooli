@@ -86,13 +86,13 @@ export const NodeSelectorField: FC<NodeSelectorFieldProps> = ({
     <>
       <div className={className ?? 'mb-2'}>
         {label && (
-          <label className="text-gray-400 block mb-1 text-xs">{label}</label>
+          <label className="text-[color:var(--color-neutral-gray-400)] block mb-1 text-xs">{label}</label>
         )}
         <div className="flex items-center gap-1">
           <input
             type="text"
             placeholder={placeholder}
-            className="flex-1 px-2 py-1 bg-flow-bg rounded text-xs border border-gray-700 focus:border-flow-accent focus:outline-none"
+            className="flex-1 px-2 py-1 bg-flow-bg rounded text-xs border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
             value={field.value}
             onChange={textInputHandler(field.setValue)}
             onBlur={field.commit}
@@ -105,20 +105,20 @@ export const NodeSelectorField: FC<NodeSelectorFieldProps> = ({
               <button
                 type="button"
                 onClick={() => canUsePicker && setShowElementPicker(true)}
-                className={`p-1.5 bg-flow-bg rounded border border-gray-700 transition-colors ${
-                  canUsePicker ? 'hover:bg-gray-700 cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                className={`p-1.5 bg-flow-bg rounded border border-[color:var(--color-neutral-gray-700)] transition-colors ${
+                  canUsePicker ? 'hover:bg-[color:var(--color-neutral-gray-700)] cursor-pointer' : 'opacity-50 cursor-not-allowed'
                 }`}
                 title={canUsePicker ? `Pick element from ${effectiveUrl}` : undefined}
                 disabled={!canUsePicker}
               >
-                <Target size={14} className={canUsePicker ? 'text-gray-400' : 'text-gray-600'} />
+                <Target size={14} className={canUsePicker ? 'text-[color:var(--color-neutral-gray-400)]' : 'text-[color:var(--color-neutral-gray-600)]'} />
               </button>
             </div>
           )}
           {showClear && hasValue && (
             <button
               type="button"
-              className="p-1.5 rounded border border-gray-700 bg-flow-bg text-gray-300 hover:bg-gray-700 transition-colors"
+              className="p-1.5 rounded border border-[color:var(--color-neutral-gray-700)] bg-flow-bg text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] transition-colors"
               onClick={handleClear}
               title="Clear selector"
             >

@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 
@@ -16,15 +17,16 @@ import (
 )
 
 // An ask carries the questions, answers and notes the operator exchanged with
-// one requester, and the sender's host paths, so reading one is not open to
-// whoever can reach the API. A reader is the owner, the verified run that sent
-// the ask, or the verified service that raised it as an event; nobody else. The
-// service principal names, audience and scope are api-core's askreader contract,
-// shared with every scenario that reads its asks back.
+// one requester, and the sender's host paths. Readers are the owner, a verified
+// producer with its scoped audience, or a credential-free direct loopback
+// caller evaluated under the configured agent permission policy. The service
+// principal names, audience and scope are api-core's askreader contract, shared
+// with every scenario that reads its asks back.
 
 // Creator is the identity recorded on an ask a producer sends: "run:<run id>"
 // for a verified agent run, "owner:<subject>" for the owner, and "" for a
-// caller with no identity (and so for nobody who can read it back).
+// caller with no identity. Local-agent access is not a producer identity and
+// is not persisted as creator provenance.
 func (p Producer) Creator() string {
 	if p.Anonymous() {
 		return ""
@@ -34,8 +36,9 @@ func (p Producer) Creator() string {
 
 // Audience is the audience a verified producer reads back what it sent: the
 // owner reads everything, and a run reads its conversation and, naming the exact
-// subject key, the asks of the same owner. A producer with no identity reads
-// nothing.
+// subject key, the asks of the same owner. A credential-free loopback agent
+// receives the configured inbox audience; its permission is checked by the
+// handler.
 func (p Producer) Audience() hub.AskAudience {
 	switch {
 	case p.Anonymous():
@@ -52,17 +55,31 @@ func (p Producer) Audience() hub.AskAudience {
 // ReaderFor resolves which asks the caller of GetAsk, ListAsks or Wait may see.
 //
 // A request that presents an agent identity is that run and never the owner,
-// even where a loopback caller would otherwise be the owner: a run reads the
-// asks of its verified conversation (its own, and those of the runs recovered
-// from it or spawned by it), and, naming an exact subject key, the ask of that
-// key sent by a run of the same owner. Otherwise the owner's verified login, cookie or bearer makes an
+// even where a loopback caller would otherwise be the owner. A verified run may
+// request its configured inbox audience; a credential-free direct loopback
+// call receives the local-agent audience, and the handler applies the same
+// data-driven decision permission to both. Otherwise the owner's verified login,
+// cookie or bearer makes an
 // owner reader; otherwise a bearer that is a verified ask-reader service token
 // reads the asks that service raised as events; a bearer that is a verified
-// sender service token reads the asks that service sent directly. A caller with no identity, or whose
-// credential does not verify, gets owneridentity.ErrUnauthenticated.
+// sender service token reads the asks that service sent directly. A caller
+// with no identity outside direct loopback, or whose supplied credential does
+// not verify, gets owneridentity.ErrUnauthenticated.
 func ReaderFor(ctx context.Context, headers http.Header, owner Verifier, services ServiceVerifiers) (hub.AskAudience, error) {
+	return ReaderForPeer(ctx, headers, owner, services, "")
+}
+
+// ReaderForPeer resolves the caller's ask audience. A credential-free caller
+// connected directly from loopback is admitted as a local agent; its access is
+// still subject to the data-driven agent permission policy in the handler.
+// Supplied credentials, including invalid ones, are always verified and never
+// downgraded to the local-agent path.
+func ReaderForPeer(ctx context.Context, headers http.Header, owner Verifier, services ServiceVerifiers, peerAddr string) (hub.AskAudience, error) {
 	if ownerCtx, ok := ownerFromContext(ctx); ok && ownerCtx.refused {
 		return hub.AskAudience{}, owneridentity.ErrUnauthenticated
+	}
+	if !hasProducerCredential(headers) && strings.TrimSpace(headers.Get("X-Vrooli-Identity-Subject")) == "" && loopbackPeer(peerAddr) {
+		return hub.AskAudience{All: true}, nil
 	}
 	agent := provenance.FromContext(ctx)
 	if strings.TrimSpace(headers.Get(cliutil.HeaderAgentIdentityToken)) != "" || agent.IsAgent() {
@@ -75,7 +92,7 @@ func ReaderFor(ctx context.Context, headers http.Header, owner Verifier, service
 			Subject:      strings.TrimSpace(agent.Subject),
 		}, nil
 	}
-	if _, err := Subject(ctx, headers, owner); err == nil {
+	if _, err := ReadSubject(ctx, headers, owner); err == nil {
 		return hub.OwnerAudience(), nil
 	}
 	if source, err := askreader.VerifiedSource(ctx, services.AskReaders, headers); err == nil {
@@ -92,4 +109,13 @@ func ReaderFor(ctx context.Context, headers http.Header, owner Verifier, service
 		return hub.AskAudience{CreatedBy: serviceKeyPrefix + source, DirectSubjectSource: source}, nil
 	}
 	return hub.AskAudience{}, owneridentity.ErrUnauthenticated
+}
+
+func loopbackPeer(peerAddr string) bool {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(peerAddr))
+	if err != nil {
+		host = strings.Trim(strings.TrimSpace(peerAddr), "[]")
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

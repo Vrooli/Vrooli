@@ -1,4 +1,4 @@
-import { Badge } from "../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { verdictMeta } from "./model";
 import type { BaselineManifest } from "@vrooli/proto-types/git-control-tower/v1/baselines/baselines_pb";
 import type { PhaseDiff } from "@vrooli/proto-types/test-genie/v1/runs/runs_pb";
@@ -21,7 +21,7 @@ export function EntityList({
   const toneClass = {
     regression: "text-red-300",
     new: "text-amber-300",
-    preexisting: "text-slate-400",
+    preexisting: "text-app-muted-foreground",
     cleared: "text-emerald-300",
     default: "text-slate-300",
   }[tone];
@@ -43,7 +43,7 @@ export function PhaseDiffCard({ diff }: { diff: PhaseDiff }) {
   const enriched = diff as PhaseDiff & { behavior?: string; coverage?: string; compatibility?: string; provenance?: string; diagnostics?: Array<{ side?: string; code?: string; detail?: string; remediation?: string }> };
   const [expanded, setExpanded] = useState(diff.verdict !== "clean");
   return (
-    <section className="rounded-lg border border-slate-800 bg-slate-900/40">
+    <section className="rounded-lg border border-slate-800 bg-app-surface/40">
       <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500">
         <div className="flex min-w-0 items-center gap-2">
           {expanded ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />}
@@ -56,12 +56,12 @@ export function PhaseDiffCard({ diff }: { diff: PhaseDiff }) {
       </button>
       {expanded && <div className="space-y-2 border-t border-slate-800 px-3 pb-3 pt-2">
         <p className="text-xs text-slate-500">{diff.statusA || "absent"} → {diff.statusB || "absent"}</p>
-        {descriptor?.description && <p className="text-xs text-slate-400">{descriptor.description}</p>}
+        {descriptor?.description && <p className="text-xs text-app-muted-foreground">{descriptor.description}</p>}
         <EntityList title="Regressions" items={diff.regressions} tone="regression" />
         <EntityList title="New failures" items={diff.newFailures} tone="new" />
         <EntityList title="Preexisting" items={diff.preexistingFailures} tone="preexisting" />
         <EntityList title="Cleared" items={diff.clearedFailures} tone="cleared" />
-        <div className="flex flex-wrap gap-1 text-[11px] text-slate-400">
+        <div className="flex flex-wrap gap-1 text-[11px] text-app-muted-foreground">
           <span>Behavior: {enriched.behavior || "unknown"}</span><span>·</span>
           <span>Coverage: {enriched.coverage || "legacy"}</span><span>·</span>
           <span>Contract: {enriched.compatibility || "legacy"}</span><span>·</span>
@@ -77,7 +77,7 @@ export function PhaseDiffCard({ diff }: { diff: PhaseDiff }) {
 export function RunAnchorBadge({ manifest }: { manifest: BaselineManifest }) {
   if (!manifest.run?.runId) return <Badge variant="warning">Recapture required</Badge>;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded border border-slate-800 px-2 py-1 text-[11px] text-slate-400">
+    <span className="inline-flex items-center gap-1.5 rounded border border-slate-800 px-2 py-1 text-[11px] text-app-muted-foreground">
       run <span className="font-mono text-slate-200">{manifest.run.runId}</span>
       {manifest.run.evidenceTier && <span className={manifest.run.evidenceTier === "shared-scoped" ? "text-sky-300" : manifest.run.evidenceTier === "strict" ? "text-emerald-300" : "text-amber-400"}>{manifest.run.evidenceTier}</span>}
       {!manifest.run.sourceStable && <span className="text-amber-400">retry needed</span>}

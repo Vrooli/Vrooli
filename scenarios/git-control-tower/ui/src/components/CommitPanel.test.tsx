@@ -1,11 +1,35 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { AuthorityStatusSchema } from "@vrooli/proto-types/git-control-tower/v1/human_control/human_control_pb";
+import { StagedMessageJobSchema, StagedMessageSuggestionSchema } from "@vrooli/proto-types/git-control-tower/v1/advisory/advisory_pb";
+import * as draftApi from "../features/commit-message/api";
 import { CommitPanel } from "./CommitPanel";
 import { renderWithProviders } from "../test-utils/renderWithProviders";
 
 describe("CommitPanel", () => {
+  it("previews every path in the exact queued commit selection", () => {
+    const head = { id: "head", paths: ["src/head.ts", "src/head.test.ts"], queuedAt: "now", state: "staged" as const, snapshotDigest: "head-digest" };
+    const tail = { id: "tail", paths: ["src/tail.ts"], queuedAt: "now", state: "staged" as const, snapshotDigest: "tail-digest" };
+    renderWithProviders(<CommitPanel
+      stagedCount={3}
+      stagedPaths={[...head.paths, ...tail.paths]}
+      queuedStageSelections={[head, tail]}
+      commitMessage="fix: head"
+      onCommitMessageChange={() => {}}
+      onCommit={vi.fn()}
+      isCommitting={false}
+    />);
+
+    const preview = screen.getByTestId("commit-file-preview");
+    expect(preview).toHaveTextContent("Review 2 files in this commit");
+    fireEvent.click(within(preview).getByText("Review 2 files in this commit"));
+    const files = within(preview).getByRole("list", { name: "Files in this commit" });
+    expect(files).toHaveTextContent("src/head.ts");
+    expect(files).toHaveTextContent("src/head.test.ts");
+    expect(files).not.toHaveTextContent("src/tail.ts");
+  });
+
   it("requires a title when only an optional description is present", () => {
     renderWithProviders(<CommitPanel stagedCount={1} commitMessage={"\n\nDescription without a title"} onCommitMessageChange={() => {}} onCommit={vi.fn()} isCommitting={false} />);
     expect(screen.getByTestId("commit-button")).toBeDisabled();
@@ -61,7 +85,7 @@ describe("CommitPanel", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /advanced/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Commit options" }));
     const amendCheckbox = screen.getByTestId("amend-commit-checkbox");
     expect(amendCheckbox).toBeDisabled();
     expect(screen.getByText(/set upstream before amending/i)).toBeInTheDocument();
@@ -219,6 +243,8 @@ describe("CommitPanel", () => {
     expect(failure).toHaveTextContent(/Precommit checks failed/);
     expect(failure).toHaveTextContent(/drift detected/);
     expect(failure).toHaveTextContent(/exit 1/);
+    expect(screen.getByRole("button", { name: "Retry commit" }))
+      .toHaveAccessibleDescription(/Pre-commit checks did not pass/);
 
     fireEvent.click(screen.getByRole("button", { name: /Commit Anyway/i }));
     expect(onCommitAnyway).toHaveBeenCalledTimes(1);
@@ -325,7 +351,7 @@ describe("CommitPanel", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /advanced/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Commit options" }));
     fireEvent.click(screen.getByTestId("skip-hooks-checkbox"));
     fireEvent.click(screen.getByTestId("commit-button"));
 
@@ -426,17 +452,111 @@ it("offers explicit recovery choices when a commit outcome is unresolved", () =>
      onCommitMessageChange={() => {}}
      onCommit={vi.fn()}
      isCommitting={false}
-     queuedStageSelections={[{ id: "entry", paths: ["src/a.ts"], queuedAt: "now", state: "commit_pending", suggestionMode: "quick", requestKey: "request", jobId: "job" }]}
+     queuedStageSelections={[
+       { id: "earlier", paths: ["src/earlier.ts"], queuedAt: "now", state: "queued" },
+       { id: "entry", paths: ["src/a.ts"], queuedAt: "now", state: "commit_pending", suggestionMode: "quick", requestKey: "request", jobId: "job" },
+     ]}
      onResolveQueuedCommit={resolve}
    />,
  );
+ fireEvent.click(screen.getByRole("button", { name: "Review commit outcome" }));
  fireEvent.click(screen.getByRole("button", { name: "I committed these files" }));
  fireEvent.click(screen.getByRole("button", { name: "The commit did not happen" }));
  expect(resolve).toHaveBeenNthCalledWith(1, "entry", true);
  expect(resolve).toHaveBeenNthCalledWith(2, "entry", false);
 });
 
-it("turns the queue commit blocker into a way to inspect the group", () => {
+it("keeps queued work separate from commit submission and preserves the draft on return", () => {
+  const commit = vi.fn();
+  renderWithProviders(<CommitPanel
+    stagedCount={1} commitMessage="Reviewed draft" onCommitMessageChange={() => {}}
+    onCommit={commit} isCommitting={false}
+    queuedStageSelections={[{ id: "next", paths: ["next.ts"], queuedAt: "now", state: "queued" }]}
+  />);
+  const compose = screen.getByDisplayValue("Reviewed draft");
+  expect(compose).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Queue (1)" }));
+  expect(screen.getByTestId("queued-group-row")).toBeVisible();
+  expect(compose).not.toBeVisible();
+  expect(screen.queryByTestId("commit-button")).toBeNull();
+  const form = compose.closest("form");
+  if (!form) throw new Error("commit message editor should belong to the commit form");
+  fireEvent.submit(form);
+  expect(commit).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Back to commit" }));
+  expect(compose).toBeVisible();
+  expect(screen.getByTestId("queued-group-row")).not.toBeVisible();
+  fireEvent.click(screen.getByTestId("commit-button"));
+  expect(commit).toHaveBeenCalledWith("Reviewed draft", expect.any(Object));
+});
+
+it.each(["queue head", "operator message"])("keeps a tail draft out of the current commit and expires review when the %s changes", async (changed) => {
+  const draft = create(StagedMessageSuggestionSchema, { title: "Draft for selected files" });
+  const getJob = vi.spyOn(draftApi, "getMessageJob").mockImplementation(async (repositoryId, id) =>
+    create(StagedMessageJobSchema, { id, repositoryId, status: "succeeded", applicable: true, result: draft }));
+  try {
+    const head = { id: "head", snapshotDigest: "head-digest", jobId: "head-job",
+      paths: ["head.ts"], queuedAt: "2026-12-09T00:00:00Z", state: "staged", suggestionStatus: "succeeded" } as const;
+    const tail = { ...head, id: "tail", snapshotDigest: "tail-digest", jobId: "tail-job", paths: ["tail.ts"] } as const;
+    const onCommitMessageChange = vi.fn();
+    const props = { stagedCount: 2, commitMessage: "Operator draft", onCommitMessageChange, onCommit: vi.fn(), isCommitting: false, repoId: "repo" };
+    const rows = [{ ...head, paths: [...head.paths] }, { ...tail, paths: [...tail.paths] }];
+    const view = renderWithProviders(<CommitPanel {...props} queuedStageSelections={rows} />);
+    fireEvent.click(screen.getByRole("button", { name: "Queue (2)" }));
+    const [headRow, tailRow] = screen.getAllByTestId("queued-group-row");
+    if (!headRow || !tailRow) throw new Error("Expected both queued groups.");
+    fireEvent.click(within(tailRow).getByTestId("queued-group-details"));
+    expect(await within(tailRow).findByText("Draft for selected files")).toBeVisible();
+    expect(within(tailRow).queryByRole("button", { name: "Use suggestion" })).toBeNull();
+    expect(within(tailRow).getByText(/Draft saved for a later commit/)).toBeVisible();
+    fireEvent.click(within(headRow).getByTestId("queued-group-details"));
+    fireEvent.click(await within(headRow).findByRole("button", { name: "Use suggestion" }));
+    expect(screen.getByRole("dialog", { name: "Compare current commit message with queued suggestion" })).toBeVisible();
+    view.rerender(<CommitPanel {...props}
+      commitMessage={changed === "operator message" ? "Updated draft" : props.commitMessage}
+      queuedStageSelections={changed === "queue head" ? rows.slice(1) : rows}
+    />);
+    expect(screen.queryByRole("button", { name: "Replace with suggestion" })).toBeNull();
+    expect(screen.getByText(/Review the queued draft again/)).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Back to commit" })).toHaveFocus());
+    view.rerender(<CommitPanel {...props} queuedStageSelections={rows} />);
+    expect(screen.queryByRole("dialog", { name: /Compare current commit message/ })).toBeNull();
+    expect(onCommitMessageChange).not.toHaveBeenCalled();
+  } finally {
+    getJob.mockRestore();
+  }
+});
+
+it.each(["", "Operator draft"])("returns focus to the editor after adopting a queued draft (%j)", async (commitMessage) => {
+  const draft = create(StagedMessageSuggestionSchema, { title: "Reviewed queued draft" });
+  const getJob = vi.spyOn(draftApi, "getMessageJob").mockResolvedValue(
+    create(StagedMessageJobSchema, { id: "job", status: "succeeded", applicable: true, result: draft }),
+  );
+  try {
+    const onCommitMessageChange = vi.fn();
+    const onCommit = vi.fn();
+    renderWithProviders(<CommitPanel
+      stagedCount={1} commitMessage={commitMessage} onCommitMessageChange={onCommitMessageChange}
+      onCommit={onCommit} isCommitting={false} repoId="repo"
+      queuedStageSelections={[{ id: "head", snapshotDigest: "digest", jobId: "job",
+        paths: ["src/a.ts"], queuedAt: "2026-12-09T00:00:00Z", state: "staged", suggestionStatus: "succeeded" }]}
+    />);
+    fireEvent.click(screen.getByRole("button", { name: "Queue (1)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use suggestion" }));
+    if (commitMessage) {
+      expect(onCommitMessageChange).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Replace with suggestion" }));
+    }
+    expect(onCommitMessageChange).toHaveBeenCalledWith("Reviewed queued draft");
+    const editor = screen.getByRole("region", { name: "Commit message editor" });
+    await waitFor(() => expect(editor).toHaveFocus());
+    expect(onCommit).not.toHaveBeenCalled();
+  } finally {
+    getJob.mockRestore();
+  }
+});
+
+it("opens and focuses the exact blocked queue group", async () => {
  renderWithProviders(<CommitPanel
    stagedCount={1}
    commitMessage="source change"
@@ -445,12 +565,17 @@ it("turns the queue commit blocker into a way to inspect the group", () => {
    isCommitting={false}
    queueCommitBlockReason="Only part of a queued selection is staged."
    queueCommitBlocker={{ reason: "partial_selection", selection: { id: "entry", paths: ["src/a.ts"], queuedAt: "now", state: "queued" } }}
-   queuedStageSelections={[{ id: "entry", paths: ["src/a.ts"], queuedAt: "now", state: "queued" }]}
+   queuedStageSelections={[
+     { id: "earlier", paths: ["src/earlier.ts"], queuedAt: "now", state: "queued" },
+     { id: "entry", paths: ["src/a.ts"], queuedAt: "now", state: "queued" },
+   ]}
  />);
- const row = screen.getByTestId("queued-group-details");
- expect(row).toHaveAttribute("aria-expanded", "false");
+ const [earlier, target] = screen.getAllByTestId("queued-group-details");
+ expect(target).toHaveAttribute("aria-expanded", "false");
  fireEvent.click(screen.getByTestId("queue-blocker-review"));
- expect(row).toHaveAttribute("aria-expanded", "true");
+ expect(target).toHaveAttribute("aria-expanded", "true");
+ expect(earlier).toHaveAttribute("aria-expanded", "false");
+ await waitFor(() => expect(target).toHaveFocus());
 });
 
 it("resolves a stale blocker in place without opening the group", () => {
@@ -494,7 +619,7 @@ it("removes a stale blocker the current files cannot recover", () => {
 it("uses the shared remembered skip preference", () => {
  const change = vi.fn();
  renderWithProviders(<CommitPanel stagedCount={1} commitMessage="change" onCommitMessageChange={()=>{}} onCommit={vi.fn()} isCommitting={false} skipPrecommit onSkipPrecommitChange={change} />);
- fireEvent.click(screen.getByText("Advanced"));
+ fireEvent.click(screen.getByRole("button", { name: "Commit options" }));
  const skip = screen.getByTestId("skip-hooks-checkbox");
  expect(skip).toBeChecked();
  fireEvent.click(skip);

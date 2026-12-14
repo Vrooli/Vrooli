@@ -42,8 +42,8 @@ func (s *Service) Root() string { return s.root }
 // Reader validates the root and returns the typed manifest reader.
 func (s *Service) Reader() (*Reader, error) { return NewReader(s.root) }
 
-// Grid computes the whole capability grid.
-func (s *Service) Grid(ctx context.Context) (Grid, error) {
+// ManifestGrid reads the repository ledger without sampling the current host.
+func (s *Service) ManifestGrid(ctx context.Context) (Grid, error) {
 	if err := ctx.Err(); err != nil {
 		return Grid{}, err
 	}
@@ -51,7 +51,12 @@ func (s *Service) Grid(ctx context.Context) (Grid, error) {
 	if err != nil {
 		return Grid{}, err
 	}
-	grid, err := reader.Grid(s.now())
+	return reader.Grid(s.now())
+}
+
+// Grid adds current host observations to the repository ledger.
+func (s *Service) Grid(ctx context.Context) (Grid, error) {
+	grid, err := s.ManifestGrid(ctx)
 	if err != nil {
 		return Grid{}, err
 	}

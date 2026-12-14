@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,18 @@ import (
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 	safetyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/safety"
 )
+
+func TestWithoutEnvironmentKeys(t *testing.T) {
+	got := withoutEnvironmentKeys([]string{
+		"PATH=/usr/bin",
+		"VROOLI_AGENT_IDENTITY_TOKEN=expired-run-token",
+		"VROOLI_API_TOKEN=operator-token",
+	}, "VROOLI_AGENT_IDENTITY_TOKEN")
+	want := []string{"PATH=/usr/bin", "VROOLI_API_TOKEN=operator-token"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("filtered environment = %#v, want %#v", got, want)
+	}
+}
 
 // recordedCall captures one shell-out so tests can assert the argv the
 // engagement verbs build.
@@ -68,8 +81,15 @@ func (f *fakeRunner) run(_ context.Context, name string, args ...string) ([]byte
 
 func (f *fakeRunner) install() func() {
 	prev := runCommand
+	prevQuiesce := runQuiesceCommand
 	runCommand = f.run
-	return func() { runCommand = prev }
+	runQuiesceCommand = func(ctx context.Context, args ...string) ([]byte, error) {
+		return f.run(ctx, "agent-manager", args...)
+	}
+	return func() {
+		runCommand = prev
+		runQuiesceCommand = prevQuiesce
+	}
 }
 
 func (f *fakeRunner) sawCommand(substr string) bool {

@@ -37,7 +37,7 @@ import {
   searchCodeFacts,
 } from "../../api/facts";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -57,6 +57,11 @@ import {
   SurfaceKind,
   SurfaceStatus,
 } from "@vrooli/proto-types/code-facts/v1/facts/facts_pb";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 type TargetMode = "scenario" | "path" | "module" | "project";
 type FamilyLabelKey = (typeof strings.facts.family)[keyof typeof strings.facts.family];
@@ -185,19 +190,13 @@ function EvidenceSearchWorkspace() {
               <Input value={scenario} onChange={(event) => setScenario(event.currentTarget.value)} className="h-9 border-app-border bg-app-background" />
             </FilterField>
             <FilterField label="Scope">
-              <select value={scope} onChange={(event) => setScope(event.currentTarget.value)} className="h-9 w-full rounded-control border border-app-border bg-app-background px-3 text-sm text-app-foreground">
-                <option value="">Any scope</option><option value="api">API</option><option value="ui">UI</option><option value="cli">CLI</option>
-              </select>
+              <RclSelect options={[{ value: "", label: "Any scope" }, { value: "api", label: "API" }, { value: "ui", label: "UI" }, { value: "cli", label: "CLI" }]} value={scope} onValueChange={(selectedValue) => setScope(selectedValue)} className="h-9 w-full rounded-control border border-app-border bg-app-background px-3 text-sm text-app-foreground"></RclSelect>
             </FilterField>
             <FilterField label="Role">
-              <select value={role} onChange={(event) => setRole(event.currentTarget.value)} className="h-9 w-full rounded-control border border-app-border bg-app-background px-3 text-sm text-app-foreground">
-                <option value="">Any role</option><option value="definition">Definition</option><option value="reference">Reference</option><option value="proof">Proof</option>
-              </select>
+              <RclSelect options={[{ value: "", label: "Any role" }, { value: "definition", label: "Definition" }, { value: "reference", label: "Reference" }, { value: "proof", label: "Proof" }]} value={role} onValueChange={(selectedValue) => setRole(selectedValue)} className="h-9 w-full rounded-control border border-app-border bg-app-background px-3 text-sm text-app-foreground"></RclSelect>
             </FilterField>
             <FilterField label="Fact family">
-              <select value={family} onChange={(event) => setFamily(event.currentTarget.value === "all" ? "all" : Number(event.currentTarget.value) as FactFamily)} className="h-9 w-full rounded-control border border-app-border bg-app-background px-3 text-sm text-app-foreground">
-                <option value="all">All families</option><option value={FactFamily.SYMBOLS}>Symbols</option><option value={FactFamily.REFERENCES}>References</option><option value={FactFamily.CALLS}>Calls</option><option value={FactFamily.ENDPOINT_PROOFS}>Contract proofs</option>
-              </select>
+              <RclSelect options={[{ value: "all", label: "All families" }, { value: String(FactFamily.SYMBOLS), label: "Symbols" }, { value: String(FactFamily.REFERENCES), label: "References" }, { value: String(FactFamily.CALLS), label: "Calls" }, { value: String(FactFamily.ENDPOINT_PROOFS), label: "Contract proofs" }]} value={family} onValueChange={(selectedValue) => setFamily(selectedValue === "all" ? "all" : Number(selectedValue) as FactFamily)} className="h-9 w-full rounded-control border border-app-border bg-app-background px-3 text-sm text-app-foreground"></RclSelect>
             </FilterField>
           </div>
         </form>
@@ -311,17 +310,12 @@ function EvidenceReportWorkbench() {
           <div className="grid gap-3 md:grid-cols-[12rem_minmax(0,1fr)]">
             <label className="grid gap-1 text-xs font-medium text-app-muted-foreground">
               {t(strings.facts.targetKind)}
-              <select
+              <RclSelect options={[{ value: "scenario", label: String(t(strings.facts.target.scenario)) }, { value: "path", label: String(t(strings.facts.target.path)) }, { value: "module", label: String(t(strings.facts.target.module)) }, { value: "project", label: String(t(strings.facts.target.project)) }]}
                 data-testid={selectors.facts.targetKind}
                 className="h-10 rounded-control border border-app-border bg-app-surface-muted px-3 text-sm text-app-foreground"
                 value={targetMode}
-                onChange={(event) => setTargetMode(event.currentTarget.value as TargetMode)}
-              >
-                <option value="scenario">{t(strings.facts.target.scenario)}</option>
-                <option value="path">{t(strings.facts.target.path)}</option>
-                <option value="module">{t(strings.facts.target.module)}</option>
-                <option value="project">{t(strings.facts.target.project)}</option>
-              </select>
+                onValueChange={(selectedValue) => setTargetMode(selectedValue as TargetMode)}
+              ></RclSelect>
             </label>
             <label className="grid gap-1 text-xs font-medium text-app-muted-foreground">
               {t(strings.facts.targetValue)}
@@ -336,15 +330,7 @@ function EvidenceReportWorkbench() {
           </div>
 
           <div className="flex flex-wrap items-end gap-2">
-            <label className="inline-flex h-10 items-center gap-2 rounded-control border border-app-border bg-app-surface-muted px-3 text-sm text-app-foreground">
-              <input
-                data-testid={selectors.facts.cacheToggle}
-                type="checkbox"
-                checked={useCache}
-                onChange={(event) => setUseCache(event.currentTarget.checked)}
-              />
-              {t(strings.facts.useCache)}
-            </label>
+            <RclCheckbox className="inline-flex h-10 items-center gap-2 rounded-control border border-app-border bg-app-surface-muted px-3 text-sm text-app-foreground" label={<>{t(strings.facts.useCache)}</>} data-testid={selectors.facts.cacheToggle} checked={useCache} onChange={(event) => setUseCache(event.currentTarget.checked)} />
             <Button
               data-testid={selectors.facts.analyzeButton}
               type="submit"
@@ -369,7 +355,7 @@ function EvidenceReportWorkbench() {
           {FAMILY_OPTIONS.map((option) => {
             const active = selectedFamilies.has(option.family);
             return (
-              <button
+              <RclButton
                 key={option.family}
                 type="button"
                 data-testid={selectors.facts.familyToggle({ family: String(option.family) })}
@@ -382,7 +368,7 @@ function EvidenceReportWorkbench() {
                 onClick={() => toggleFamily(option.family)}
               >
                 {t(option.labelKey)}
-              </button>
+              </RclButton>
             );
           })}
         </div>
@@ -488,7 +474,7 @@ function CorpusStat({ label, value }: { label: string; value?: bigint | string }
 
 function ResultCard({ hit, rank, active, onSelect }: { hit: SearchHit; rank: number; active: boolean; onSelect: () => void }) {
   return (
-    <button
+    <RclButton
       type="button"
       data-testid={selectors.facts.resultCard}
       onClick={onSelect}
@@ -511,7 +497,7 @@ function ResultCard({ hit, rank, active, onSelect }: { hit: SearchHit; rank: num
           </div>
         </div>
       </div>
-    </button>
+    </RclButton>
   );
 }
 
@@ -524,7 +510,7 @@ function ProvenancePanel({ hit, onClose }: { hit?: SearchHit; onClose: () => voi
         <div className="grid gap-5">
           <div className="flex items-start justify-between gap-3">
             <div><p className="text-xs font-semibold uppercase tracking-wider text-app-primary">Evidence detail</p><h3 className="mt-1 break-words font-semibold text-app-foreground">{hit.title || hit.id}</h3></div>
-            <button type="button" aria-label="Close evidence detail" onClick={onClose} className="rounded-control p-2 text-app-muted-foreground hover:bg-app-background hover:text-app-foreground"><X aria-hidden="true" className="h-4 w-4" /></button>
+            <RclButton type="button" aria-label="Close evidence detail" onClick={onClose} className="rounded-control p-2 text-app-muted-foreground hover:bg-app-background hover:text-app-foreground"><X aria-hidden="true" className="h-4 w-4" /></RclButton>
           </div>
           <dl className="grid gap-3 text-xs">
             <Detail label="Source" value={sourceLabel(hit)} />
@@ -824,7 +810,7 @@ function DataTable({
         <p className="mt-2 text-sm text-app-muted-foreground">{empty}</p>
       ) : (
         <div className="mt-3 overflow-x-auto">
-          <table className="min-w-full table-fixed text-left text-xs">
+          <Table mode="semantic" className="min-w-full table-fixed text-left text-xs">
             <thead className="text-app-muted-foreground">
               <tr>
                 {headers.map((header) => (
@@ -845,7 +831,7 @@ function DataTable({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </section>

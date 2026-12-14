@@ -71,22 +71,22 @@ function DeskChooser({ repoId, onOpened, onExit, isMobile }: { repoId: string | 
   const body = (
     <div className="mx-auto w-full max-w-lg space-y-5 p-4 sm:p-8" data-testid="release-chooser">
       <div>
-        <h2 ref={heading} tabIndex={-1} className="flex items-center gap-2 text-lg font-semibold text-slate-100"><GitCompareArrows className="h-5 w-5 text-sky-400" />Compare two branches</h2>
-        <p className="mt-1 text-sm leading-relaxed text-slate-400">The desk pins both branches as they are on this machine, groups every changed file into areas and builds fact sheets without AI. It never fetches, checks out, merges, commits, pushes or publishes.</p>
+        <h2 ref={heading} tabIndex={-1} className="flex items-center gap-2 text-lg font-semibold text-slate-100"><GitCompareArrows className="h-5 w-5 text-app-info" />Compare two branches</h2>
+        <p className="mt-1 text-sm leading-relaxed text-app-muted-foreground">The desk pins both branches as they are on this machine, groups every changed file into areas and builds fact sheets without AI. It never fetches, checks out, merges, commits, pushes or publishes.</p>
       </div>
       {branches.isError ? <p role="alert" className="text-sm text-rose-300">Couldn’t load local branches. {errorMessage(branches.error)} <button type="button" className="underline" onClick={() => void branches.refetch()}>Retry branches</button></p>
-        : branches.isLoading ? <p role="status" className="text-sm text-slate-400">Loading local branches…</p>
-        : locals.length < 2 ? <p role="status" className="text-sm text-slate-400">This comparison needs two local branches. {locals.length === 1 ? "This repository has one." : "This repository has none."}</p>
+        : branches.isLoading ? <p role="status" className="text-sm text-app-muted-foreground">Loading local branches…</p>
+        : locals.length < 2 ? <p role="status" className="text-sm text-app-muted-foreground">This comparison needs two local branches. {locals.length === 1 ? "This repository has one." : "This repository has none."}</p>
         : base === head && <p role="status" className="text-sm text-amber-300">Choose two different branches.</p>}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
-        <label className="text-xs text-slate-400">Release into
-          <select disabled={opening.isPending || locals.length < 2} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-2 font-mono text-sm text-slate-100" value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base branch">
+        <label className="text-xs text-app-muted-foreground">Release into
+          <select disabled={opening.isPending || locals.length < 2} className="mt-1 w-full rounded-md border border-app-border bg-app-background px-2 py-2 font-mono text-sm text-slate-100" value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base branch">
             {locals.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </label>
-        <span className="pb-2 text-slate-400">←</span>
-        <label className="text-xs text-slate-400">New work from
-          <select disabled={opening.isPending || locals.length < 2} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-2 font-mono text-sm text-slate-100" value={head} onChange={(e) => setHead(e.target.value)} aria-label="Head branch">
+        <span className="pb-2 text-app-muted-foreground">←</span>
+        <label className="text-xs text-app-muted-foreground">New work from
+          <select disabled={opening.isPending || locals.length < 2} className="mt-1 w-full rounded-md border border-app-border bg-app-background px-2 py-2 font-mono text-sm text-slate-100" value={head} onChange={(e) => setHead(e.target.value)} aria-label="Head branch">
             {locals.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </label>
@@ -98,11 +98,11 @@ function DeskChooser({ repoId, onOpened, onExit, isMobile }: { repoId: string | 
       {desks.isError && <p role="alert" className="text-sm text-rose-300">Couldn’t load earlier desks. {errorMessage(desks.error)} <button type="button" className="underline" onClick={() => void desks.refetch()}>Retry earlier desks</button></p>}
       {desks.data && desks.data.length > 0 && (
         <div>
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.09em] text-slate-400">Earlier desks</div>
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.09em] text-app-muted-foreground">Earlier desks</div>
           <ul className="divide-y divide-slate-800 rounded-md border border-slate-800">
             {desks.data.map((d) => (
-              <li key={d.id}><button type="button" className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-slate-800/50" onClick={() => onOpened(d.id)}>
-                <span className="min-w-0 truncate font-mono text-slate-200">{d.baseRef} ← {d.headRef}</span><span className="text-xs text-slate-400">{new Date(d.updatedAt).toLocaleString()}</span>
+              <li key={d.id}><button type="button" className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-app-surface-muted/50" onClick={() => onOpened(d.id)}>
+                <span className="min-w-0 truncate font-mono text-slate-200">{d.baseRef} ← {d.headRef}</span><span className="text-xs text-app-muted-foreground">{new Date(d.updatedAt).toLocaleString()}</span>
               </button></li>
             ))}
           </ul>
@@ -111,9 +111,9 @@ function DeskChooser({ repoId, onOpened, onExit, isMobile }: { repoId: string | 
     </div>
   );
   if (isMobile) {
-    return <div className="gct-mobile-shell text-slate-50" data-testid="git-control-tower" role="application"><TopSafeArea>{header}</TopSafeArea><div className="gct-mobile-content"><div className="h-full overflow-auto">{body}</div></div></div>;
+    return <div className="gct-mobile-shell text-app-foreground" data-testid="git-control-tower" role="application"><TopSafeArea>{header}</TopSafeArea><div className="gct-mobile-content"><div className="h-full overflow-auto">{body}</div></div></div>;
   }
-  return <div className="flex h-full flex-col bg-slate-950 text-slate-50" data-testid="git-control-tower" role="application">{header}<div className="flex-1 overflow-auto">{body}</div></div>;
+  return <div className="flex h-full flex-col bg-app-background text-app-foreground" data-testid="git-control-tower" role="application">{header}<div className="flex-1 overflow-auto">{body}</div></div>;
 }
 
 const deskTabIds = TABS.map((item) => item.id);
@@ -121,14 +121,14 @@ const deskTabIds = TABS.map((item) => item.id);
 function DraftPaneTabs({ tab, onTab, desk }: { tab: DeskTab; onTab: (t: DeskTab) => void; desk?: { draft?: { title: string }; themes?: { themes: unknown[] } } }) {
   const tabs = useDeskTabs(deskTabIds, tab, onTab, "release-workspace-panel");
   return (
-    <div className="flex flex-wrap items-center gap-x-4 border-b border-slate-800 bg-slate-900/70 px-4">
-      <span className="flex items-center gap-1.5 pr-2 text-sm font-semibold text-slate-200"><GitCompareArrows className="h-3.5 w-3.5 text-slate-400" />Release draft</span>
+    <div className="flex flex-wrap items-center gap-x-4 border-b border-slate-800 bg-app-surface/70 px-4">
+      <span className="flex items-center gap-1.5 pr-2 text-sm font-semibold text-slate-200"><GitCompareArrows className="h-3.5 w-3.5 text-app-muted-foreground" />Release draft</span>
       <div role="tablist" aria-label="Release draft" onKeyDown={tabs.onKeyDown} className="flex items-center gap-1">
         {TABS.map((t) => (
           <button key={t.id} type="button" {...tabs.tabProps(t.id)} data-testid={`release-tab-${t.id}`}
-            className={`border-b-2 px-2.5 py-3 text-sm font-medium transition-colors ${tab === t.id ? "border-sky-400 text-sky-300" : "border-transparent text-slate-400 hover:text-slate-200"}`}>
+            className={`border-b-2 px-2.5 py-3 text-sm font-medium transition-colors ${tab === t.id ? "border-app-info text-sky-300" : "border-transparent text-app-muted-foreground hover:text-slate-200"}`}>
             {t.label}
-            {t.id === "handoff" && desk?.draft?.title ? <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-cyan-400 align-middle" aria-hidden="true" /> : null}
+            {t.id === "handoff" && desk?.draft?.title ? <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-app-primary align-middle" aria-hidden="true" /> : null}
           </button>
         ))}
       </div>
@@ -140,13 +140,13 @@ function DeskView({ deskRef, onExit, onChoose, isMobile, sidebarWidth = 320, sta
   const controller = useReleaseDesk(deskRef);
   const { desk } = controller;
   const [tab, changeTab] = useState<DeskTab>("area");
-  const [findingSection, setFindingSection] = useState<string | null>(null);
+  const [draftSection, setDraftSection] = useState<string | null>(null);
   const setTab = (next: DeskTab) => {
-    setFindingSection(null);
+    setDraftSection(null);
     changeTab(next);
   };
-  const editFinding = (sectionId: string) => {
-    setFindingSection(sectionId);
+  const openDraftSection = (sectionId: string) => {
+    setDraftSection(sectionId);
     changeTab("draft");
   };
   const [area, setArea] = useState<string | null>(null);
@@ -205,10 +205,10 @@ function DeskView({ deskRef, onExit, onChoose, isMobile, sidebarWidth = 320, sta
     const header = <ReleaseDeskHeader baseRef="" headRef="" onExit={onExit} onChangeBranches={onChoose} compact={isMobile} />;
     const state = controller.loadError
       ? <div className="p-6 text-sm text-rose-300" role="alert">{controller.loadError} <button type="button" className="ml-2 underline" onClick={onChoose}>Choose branches</button></div>
-      : <div className="flex items-center gap-2 p-6 text-sm text-slate-400"><Loader2 className="h-4 w-4 animate-spin" />Opening the desk…</div>;
+      : <div className="flex items-center gap-2 p-6 text-sm text-app-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Opening the desk…</div>;
     return isMobile
-      ? <div className="gct-mobile-shell text-slate-50" data-testid="git-control-tower" role="application"><TopSafeArea>{header}</TopSafeArea><div className="gct-mobile-content">{state}</div></div>
-      : <div className="flex h-full flex-col bg-slate-950 text-slate-50" data-testid="git-control-tower" role="application">{header}{state}</div>;
+      ? <div className="gct-mobile-shell text-app-foreground" data-testid="git-control-tower" role="application"><TopSafeArea>{header}</TopSafeArea><div className="gct-mobile-content">{state}</div></div>
+      : <div className="flex h-full flex-col bg-app-background text-app-foreground" data-testid="git-control-tower" role="application">{header}{state}</div>;
   }
 
   const actionError = controller.actionError && <div role="alert" className="flex items-center justify-between gap-3 bg-rose-950 px-3 py-2 text-sm text-rose-200">{controller.actionError}<button type="button" className="underline" onClick={controller.clearError}>Dismiss</button></div>;
@@ -234,7 +234,7 @@ function DeskView({ deskRef, onExit, onChoose, isMobile, sidebarWidth = 320, sta
       content = (
         <div className="flex h-full min-h-0 flex-col">
           {!reviewOrigin && <div className="flex items-center justify-between px-3">
-            <span className="flex items-center gap-2 text-base font-semibold text-slate-100">Areas <span className="rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">{desk.areas.length}</span></span>
+            <span className="flex items-center gap-2 text-base font-semibold text-slate-100">Areas <span className="rounded bg-app-surface-muted/80 px-1.5 py-0.5 font-mono text-[10px] text-app-muted-foreground">{desk.areas.length}</span></span>
             <button ref={snapshotControl} type="button" className="flex min-h-11 items-center gap-1.5 px-1 text-sm text-sky-300" onClick={() => navigateSnapshot(true)}><ChartNoAxesColumn className="h-4 w-4" />Snapshot</button>
           </div>}
           <AreaBrowser onExitFailures={reviewOrigin ? exitReview : undefined} desk={desk} selected={area} onSelect={setArea} browser={browser} compact />
@@ -244,12 +244,12 @@ function DeskView({ deskRef, onExit, onChoose, isMobile, sidebarWidth = 320, sta
     } else if (tab === "themes") {
       content = <div className="h-full overflow-auto"><ThemesTab controller={controller} compact /></div>;
     } else if (tab === "draft") {
-      content = <DraftTab findingSection={findingSection} controller={controller} compact />;
+      content = <DraftTab draftSection={draftSection} controller={controller} compact />;
     } else {
-      content = <HandoffTab onEditFinding={editFinding} controller={controller} compact />;
+      content = <HandoffTab onOpenSection={openDraftSection} controller={controller} compact />;
     }
     return (
-      <div className="gct-mobile-shell text-slate-50" data-testid="git-control-tower" data-mobile-shell="true" role="application">
+      <div className="gct-mobile-shell text-app-foreground" data-testid="git-control-tower" data-mobile-shell="true" role="application">
         <TopSafeArea><ReleaseDeskHeader desk={desk} baseRef={baseRef} headRef={headRef} onExit={onExit} onChangeBranches={onChoose} compact /></TopSafeArea>
         {actionError}
         <MovedBanner desk={desk} deskRef={deskRef} headRef={headRef} busy={controller.busy} run={controller.run} compact />
@@ -272,32 +272,32 @@ function DeskView({ deskRef, onExit, onChoose, isMobile, sidebarWidth = 320, sta
   if (tab === "area") {
     pane = area ? (
       <div className="h-full overflow-auto">
-        <button type="button" className="flex items-center gap-1 px-6 pt-4 text-xs text-slate-400 hover:text-slate-200" onClick={() => setArea(null)}><ChevronLeft className="h-3.5 w-3.5" />Snapshot</button>
+        <button type="button" className="flex items-center gap-1 px-6 pt-4 text-xs text-app-muted-foreground hover:text-slate-200" onClick={() => setArea(null)}><ChevronLeft className="h-3.5 w-3.5" />Snapshot</button>
         <AreaDetail key={area} controller={controller} areaKey={area} />
       </div>
     ) : <div className="h-full overflow-auto"><SnapshotOverview controller={controller} onSelect={selectArea} /></div>;
   } else if (tab === "themes") {
     pane = <div className="h-full overflow-auto"><ThemesTab controller={controller} compact={narrowPane} /></div>;
   } else if (tab === "draft") {
-    pane = <DraftTab findingSection={findingSection} controller={controller} compact={narrowPane} onEvidence={onEvidence} />;
+    pane = <DraftTab draftSection={draftSection} controller={controller} compact={narrowPane} onEvidence={onEvidence} />;
   } else {
-    pane = <HandoffTab onEditFinding={editFinding} controller={controller} compact={narrowPane} />;
+    pane = <HandoffTab onOpenSection={openDraftSection} controller={controller} compact={narrowPane} />;
   }
   const main = (
-    <section ref={paneRef} className="flex min-w-0 flex-1 flex-col overflow-hidden border-slate-800 bg-slate-950" data-testid="release-draft-pane">
+    <section ref={paneRef} className="flex min-w-0 flex-1 flex-col overflow-hidden border-slate-800 bg-app-background" data-testid="release-draft-pane">
       <DraftPaneTabs tab={tab} onTab={setTab} desk={desk} />
       <div role="tabpanel" id="release-workspace-panel" aria-labelledby={`release-workspace-panel-tab-${tab}`} tabIndex={0} className="min-h-0 flex-1 overflow-hidden">{pane}</div>
     </section>
   );
   return (
-    <div className="flex h-full flex-col bg-slate-950 text-slate-50" data-testid="git-control-tower" role="application">
+    <div className="flex h-full flex-col bg-app-background text-app-foreground" data-testid="git-control-tower" role="application">
       <ReleaseDeskHeader desk={desk} baseRef={baseRef} headRef={headRef} onExit={onExit} onChangeBranches={onChoose} />
       {actionError}
       <MovedBanner desk={desk} deskRef={deskRef} headRef={headRef} busy={controller.busy} run={controller.run} />
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {stackSide === "left" && <>{sidebar}<div className="w-px bg-slate-800" /></>}
+        {stackSide === "left" && <>{sidebar}<div className="w-px bg-app-surface-muted" /></>}
         {main}
-        {stackSide === "right" && <><div className="w-px bg-slate-800" />{sidebar}</>}
+        {stackSide === "right" && <><div className="w-px bg-app-surface-muted" />{sidebar}</>}
       </div>
     </div>
   );
@@ -314,7 +314,7 @@ export function ReleaseDeskWorkspace({ repoId, deskParam, onDeskChange, onExit, 
     return <div className="p-4" role="alert">{errorMessage(desks.error)} <button className={buttonClass.secondary} onClick={() => void desks.refetch()}>Retry</button> <button className={buttonClass.ghost} onClick={() => onDeskChange(CHOOSE_DESK)}>Choose branches</button></div>;
   }
   if (deskParam === "") {
-    return <div className="flex h-full items-center justify-center bg-slate-950 text-sm text-slate-400" data-testid="git-control-tower"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Opening the Release Desk…</div>;
+    return <div className="flex h-full items-center justify-center bg-app-background text-sm text-app-muted-foreground" data-testid="git-control-tower"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Opening the Release Desk…</div>;
   }
   if (deskParam === CHOOSE_DESK) {
     return <DeskChooser key={repoId ?? ""} repoId={repoId} onOpened={onDeskChange} onExit={onExit} isMobile={isMobile} />;

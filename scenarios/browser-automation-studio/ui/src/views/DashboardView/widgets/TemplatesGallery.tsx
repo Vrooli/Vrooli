@@ -11,10 +11,10 @@ interface TemplatesGalleryProps {
 
 
 const categoryColors = {
-  testing: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  scraping: 'bg-green-500/20 text-green-400 border-green-500/30',
-  forms: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
-  monitoring: 'bg-orange-500/20 text-orange-400 border-orange-500/30',
+  testing: 'bg-[color:var(--color-primary-blue-500)]/20 text-[color:var(--color-primary-blue-400)] border-[color:var(--color-primary-blue-500)]/30',
+  scraping: 'bg-[color:var(--color-success-green-500)]/20 text-[color:var(--color-success-green-400)] border-[color:var(--color-success-green-500)]/30',
+  forms: 'bg-[color:var(--color-accent-purple-500)]/20 text-[color:var(--color-accent-purple-400)] border-[color:var(--color-accent-purple-500)]/30',
+  monitoring: 'bg-[color:var(--color-warning-orange-500)]/20 text-[color:var(--color-warning-orange-400)] border-[color:var(--color-warning-orange-500)]/30',
 };
 
 const categoryLabels = {
@@ -69,7 +69,7 @@ export const TemplatesGallery: React.FC<TemplatesGalleryProps> = ({ onOpenSettin
             onClick={() => setSelectedCategory(null)}
             className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
               selectedCategory === null
-                ? 'bg-flow-accent text-white border-flow-accent'
+                ? 'bg-flow-accent text-[color:var(--color-contrast-light)] border-flow-accent'
                 : 'text-flow-text-secondary border-flow-border hover:border-flow-border-light hover:text-surface'
             }`}
           >
@@ -102,7 +102,7 @@ export const TemplatesGallery: React.FC<TemplatesGalleryProps> = ({ onOpenSettin
                 {template.icon}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-sm text-surface font-medium truncate group-hover:text-blue-300 transition-colors">
+                <div className="text-sm text-surface font-medium truncate group-hover:text-[color:var(--color-primary-blue-300)] transition-colors">
                   {template.name}
                 </div>
                 <div className="text-xs text-flow-text-muted line-clamp-2">

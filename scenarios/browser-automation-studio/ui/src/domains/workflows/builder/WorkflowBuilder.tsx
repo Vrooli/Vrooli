@@ -44,8 +44,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 // Edge marker colors by theme - darker for light mode, lighter for dark mode
 const EDGE_MARKER_COLORS = {
-  dark: "#6b7280",  // gray-500 - visible on dark backgrounds
-  light: "#4b5563", // gray-600 - visible on light backgrounds
+  dark: "var(--color-neutral-gray-500)",  // gray-500 - visible on dark backgrounds
+  light: "var(--color-neutral-gray-600)", // gray-600 - visible on light backgrounds
 } as const;
 
 const createEdgeOptions = (theme: "light" | "dark") => ({
@@ -569,16 +569,16 @@ function WorkflowBuilderInner({ projectId, onStartRecording }: WorkflowBuilderPr
       return null;
     }
     if (handleId === "ifTrue") {
-      return { condition: "if_true", label: "IF TRUE", stroke: "#4ade80" };
+      return { condition: "if_true", label: "IF TRUE", stroke: "var(--color-success-green-400)" };
     }
     if (handleId === "ifFalse") {
-      return { condition: "if_false", label: "IF FALSE", stroke: "#f87171" };
+      return { condition: "if_false", label: "IF FALSE", stroke: "var(--color-danger-red-400)" };
     }
     if (handleId === "loopBody") {
-      return { condition: "loop_body", label: "LOOP BODY", stroke: "#38bdf8" };
+      return { condition: "loop_body", label: "LOOP BODY", stroke: "var(--color-primary-sky-400)" };
     }
     if (handleId === "loopAfter") {
-      return { condition: "loop_next", label: "AFTER LOOP", stroke: "#7c3aed" };
+      return { condition: "loop_next", label: "AFTER LOOP", stroke: "var(--color-accent-violet-600)" };
     }
     return null;
   }, []);
@@ -592,11 +592,11 @@ function WorkflowBuilderInner({ projectId, onStartRecording }: WorkflowBuilderPr
         return {
           condition: "loop_continue",
           label: "CONTINUE",
-          stroke: "#22c55e",
+          stroke: "var(--color-success-green-500)",
         };
       }
       if (handleId === "loopBreak") {
-        return { condition: "loop_break", label: "BREAK", stroke: "#f43f5e" };
+        return { condition: "loop_break", label: "BREAK", stroke: "var(--color-danger-rose-500)" };
       }
       return null;
     },
@@ -827,10 +827,10 @@ function WorkflowBuilderInner({ projectId, onStartRecording }: WorkflowBuilderPr
         {onStartRecording && (
           <button
             onClick={onStartRecording}
-            className="toolbar-button flex items-center gap-1 bg-red-500/20 hover:bg-red-500/30 text-red-100 border border-red-500/40"
+            className="toolbar-button flex items-center gap-1 bg-[color:var(--color-danger-red-500)]/20 hover:bg-[color:var(--color-danger-red-500)]/30 text-[color:var(--color-danger-red-100)] border border-[color:var(--color-danger-red-500)]/40"
             title="Start Record Mode"
           >
-            <Circle size={14} className="text-red-300 fill-red-300" />
+            <Circle size={14} className="text-[color:var(--color-danger-red-300)] fill-[color:var(--color-danger-red-300)]" />
             <span className="text-xs font-medium">Record</span>
           </button>
         )}
@@ -864,8 +864,7 @@ function WorkflowBuilderInner({ projectId, onStartRecording }: WorkflowBuilderPr
           nodeTypes={nodeTypes}
           defaultEdgeOptions={defaultEdgeOptions}
           fitView
-          className="bg-flow-bg"
-          style={{ width: "100%", height: "100%" }}
+          className="w-full h-full bg-flow-bg"
           connectOnClick={false}
           connectionMode={ConnectionMode.Loose}
           connectionRadius={50}
@@ -901,7 +900,7 @@ function WorkflowBuilderInner({ projectId, onStartRecording }: WorkflowBuilderPr
                   Start building your workflow
                 </h3>
                 <p className="text-sm text-flow-text-muted mb-4">
-                  Drag a <span className="text-blue-400 font-medium">Navigate</span> node from the
+                  Drag a <span className="text-[color:var(--color-primary-blue-400)] font-medium">Navigate</span> node from the
                   sidebar to begin, then chain additional actions like Click, Type, or Screenshot.
                 </p>
                 <div className="flex items-center justify-center gap-2 text-xs text-flow-text-secondary">
@@ -919,21 +918,21 @@ function WorkflowBuilderInner({ projectId, onStartRecording }: WorkflowBuilderPr
             nodeStrokeColor={(node) => {
               switch (node.type) {
                 case "navigate":
-                  return "#3b82f6";
+                  return "var(--color-primary-blue-500)";
                 case "click":
-                  return "#10b981";
+                  return "var(--color-success-emerald-500)";
                 case "type":
-                  return "#f59e0b";
+                  return "var(--color-warning-amber-500)";
                 case "shortcut":
-                  return "#6366f1";
+                  return "var(--color-accent-indigo-500)";
                 case "screenshot":
-                  return "#8b5cf6";
+                  return "var(--color-accent-violet-500)";
                 case "extract":
-                  return "#ec4899";
+                  return "var(--color-accent-pink-500)";
                 case "wait":
-                  return "#6b7280";
+                  return "var(--color-neutral-gray-500)";
                 case "subflow":
-                  return "#a855f7";
+                  return "var(--color-accent-purple-500)";
                 default:
                   return "#4a5568";
               }
@@ -941,21 +940,21 @@ function WorkflowBuilderInner({ projectId, onStartRecording }: WorkflowBuilderPr
             nodeColor={(node) => {
               switch (node.type) {
                 case "navigate":
-                  return "#1e40af";
+                  return "var(--color-primary-blue-800)";
                 case "click":
-                  return "#065f46";
+                  return "var(--color-success-emerald-800)";
                 case "type":
-                  return "#92400e";
+                  return "var(--color-warning-amber-800)";
                 case "shortcut":
-                  return "#312e81";
+                  return "var(--color-accent-indigo-900)";
                 case "screenshot":
-                  return "#5b21b6";
+                  return "var(--color-accent-violet-800)";
                 case "extract":
-                  return "#9f1239";
+                  return "var(--color-danger-rose-800)";
                 case "wait":
-                  return "#374151";
+                  return "var(--color-neutral-gray-700)";
                 case "subflow":
-                  return "#7c3aed";
+                  return "var(--color-accent-violet-600)";
                 default:
                   return "#1a1d29";
               }

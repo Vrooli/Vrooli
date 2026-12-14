@@ -208,3 +208,14 @@ CREATE TABLE IF NOT EXISTS code_facts_generation_dirty_paths (
   PRIMARY KEY (generation_id, path)
 );
 `
+
+// Reconciliation deletes individual files. Without the complete child keys,
+// SQLite scans the whole generation for each parent while holding the writer lock.
+const cascadeIndexesSQL = `
+CREATE INDEX IF NOT EXISTS code_facts_search_source ON code_facts_search_documents(generation_id, source_file_id);
+CREATE INDEX IF NOT EXISTS code_facts_documents_source ON code_facts_documents(generation_id, source_file_id);
+CREATE INDEX IF NOT EXISTS code_facts_graph_source ON code_facts_graph_facts(generation_id, source_file_id);
+CREATE INDEX IF NOT EXISTS code_facts_cards_document ON code_facts_cards(generation_id, document_id);
+CREATE INDEX IF NOT EXISTS code_facts_semantic_document ON code_facts_semantic_vectors(generation_id, document_id);
+DROP INDEX IF EXISTS code_facts_semantic_generation;
+`

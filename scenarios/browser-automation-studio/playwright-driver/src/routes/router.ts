@@ -39,6 +39,7 @@ interface Route {
  */
 export class Router {
   private routes: Route[] = [];
+  guard?: (req: IncomingMessage, pathname: string) => boolean;
 
   /**
    * Register a GET route.
@@ -107,6 +108,10 @@ export class Router {
    */
   async handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const pathname = new URL(req.url || '/', `http://localhost`).pathname;
+    if (this.guard && !this.guard(req, pathname)) {
+      send404(res, pathname);
+      return true;
+    }
     const method = req.method || 'GET';
 
     // Find matching routes by path

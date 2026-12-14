@@ -225,14 +225,11 @@ func (s *Server) handleScenarioEnvelope(w http.ResponseWriter, r *http.Request) 
 	slug := mux.Vars(r)["slug"]
 	envelope, err := s.getScenarioEnvelope(r.Context(), slug)
 	if err != nil {
-		http.Error(w, err.message, err.status)
+		NewResponse(w).Error(err.status, err.message)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(envelope); err != nil {
-		s.logf("ERROR: encoding envelope for %q: %v", slug, err)
-	}
+	NewResponse(w).OK(envelope)
 }
 
 type scenarioEnvelopeLookupError struct {

@@ -79,10 +79,8 @@ describe("ScenariosPage", () => {
     renderWithProviders(<ScenariosPage />);
     await waitFor(() => expect(screen.getByTestId("scenario-table")).toBeInTheDocument());
     await user.type(screen.getByTestId("scenario-search"), "Beta");
-    await waitFor(() =>
-      expect(screen.queryByTestId("scenario-row-alpha")).not.toBeInTheDocument(),
-    );
-    expect(screen.getByTestId("scenario-row-beta")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Alpha" })).not.toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Beta" })).toBeInTheDocument();
   });
 
   it("filters by flows=has and by flows=empty", async () => {
@@ -96,16 +94,12 @@ describe("ScenariosPage", () => {
     await waitFor(() => expect(screen.getByTestId("scenario-table")).toBeInTheDocument());
 
     await user.selectOptions(screen.getByTestId("scenario-flows"), "has");
-    await waitFor(() =>
-      expect(screen.queryByTestId("scenario-row-beta")).not.toBeInTheDocument(),
-    );
-    expect(screen.getByTestId("scenario-row-alpha")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Beta" })).not.toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Alpha" })).toBeInTheDocument();
 
     await user.selectOptions(screen.getByTestId("scenario-flows"), "empty");
-    await waitFor(() =>
-      expect(screen.queryByTestId("scenario-row-alpha")).not.toBeInTheDocument(),
-    );
-    expect(screen.getByTestId("scenario-row-beta")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Alpha" })).not.toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Beta" })).toBeInTheDocument();
   });
 
   it("filters by errors=with to surface only scenarios with a discovery error", async () => {
@@ -118,10 +112,8 @@ describe("ScenariosPage", () => {
     renderWithProviders(<ScenariosPage />);
     await waitFor(() => expect(screen.getByTestId("scenario-table")).toBeInTheDocument());
     await user.selectOptions(screen.getByTestId("scenario-errors"), "with");
-    await waitFor(() =>
-      expect(screen.queryByTestId("scenario-row-alpha")).not.toBeInTheDocument(),
-    );
-    expect(screen.getByTestId("scenario-row-gamma")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Alpha" })).not.toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Gamma" })).toBeInTheDocument();
   });
 
   it("sorts by flowCount descending when key=flowCount + dir flipped", async () => {
@@ -135,9 +127,9 @@ describe("ScenariosPage", () => {
     await waitFor(() => expect(screen.getByTestId("scenario-table")).toBeInTheDocument());
     await user.selectOptions(screen.getByTestId("scenario-sort-key"), "flowCount");
     await user.click(screen.getByTestId("scenario-sort-dir"));
-    const rows = screen.getAllByTestId(/^scenario-row-(alpha|beta)$/);
-    expect(rows[0]).toHaveAttribute("data-testid", "scenario-row-alpha");
-    expect(rows[1]).toHaveAttribute("data-testid", "scenario-row-beta");
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("Alpha");
+    expect(rows[1]).toHaveTextContent("Beta");
   });
 
   it("invokes generateScenarioArtifacts for selected scenarios when Generate is clicked", async () => {
@@ -151,7 +143,7 @@ describe("ScenariosPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<ScenariosPage />);
     await waitFor(() => expect(screen.getByTestId("scenario-table")).toBeInTheDocument());
-    await user.click(screen.getByTestId("scenario-select-alpha"));
+    await user.click(screen.getByRole("checkbox", { name: "Select alpha" }));
     await user.click(screen.getByTestId("scenario-generate-all"));
     await waitFor(() => expect(generateScenarioArtifacts).toHaveBeenCalledWith("alpha"));
     expect(generateScenarioArtifacts).not.toHaveBeenCalledWith("beta");

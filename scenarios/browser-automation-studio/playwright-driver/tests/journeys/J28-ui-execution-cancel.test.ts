@@ -30,6 +30,8 @@ import {
   rpc,
   trackJourneySocketTraffic,
   withJourneyResources,
+  monitorJourney,
+  finishJourneyDiagnostics,
 } from './support';
 
 jest.setTimeout(120000);
@@ -57,6 +59,10 @@ describe('[REQ:BAS-RH-J28] BAS UI execution cancellation', () => {
       resources.add('close J28 UI browser', () => browser.close());
       await recordJourneyRuntimeIdentity('J28', browser.version());
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      const diagnostics = monitorJourney('J28', page.context());
+      resources.add('check J28 browser diagnostics', () =>
+        Promise.resolve(finishJourneyDiagnostics(diagnostics))
+      );
       const socketTraffic = trackJourneySocketTraffic(page);
       const definitionJson = JSON.stringify(
         toJson(

@@ -270,7 +270,8 @@
       "role": "api",
       "build": {
         "kind": "go_module",
-        "dir": "api"
+        "dir": "api",
+        "source_identity_symbol": "git-control-tower/internal/buildidentity.SourceIdentity"
       },
       "run": {
         "argv": [

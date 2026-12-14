@@ -12,6 +12,7 @@ import (
 	"time"
 
 	vroolicli "github.com/vrooli/vrooli-cli-go"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 )
 
@@ -33,10 +34,9 @@ type physicalBlenderProcess struct {
 	reaped             bool
 	finished           bool
 	exitErr            error
-	gpuLease           *vroolicli.GPUCapacityLease
-	gpuIdentity        vroolicli.GPUIdentity
-	stopHeartbeat      chan struct{}
-	heartbeatDone      chan error
+	gpuScope           *sharedcapacity.Scope
+	gpuIdentity        sharedcapacity.GPUIdentity
+	gpuClaimID         string
 	stopUsage          chan struct{}
 	usageDone          chan gpuProcessUsage
 	gpuUsage           gpuProcessUsage
@@ -91,30 +91,37 @@ func startPhysicalBlenderProcess(
 			cancel()
 			return nil, err
 		}
-		lease, err := vroolicli.New().AcquireGPUCapacity(ctx, vroolicli.GPUCapacityRequest{
-			OwnerID: "device-studio:physical-render:" + manifest.JobID + ":" + manifest.AttemptID,
-			GPUUUID: uuid, VRAMBytes: physicalGPUClaimBytes,
+		scope, err := sharedcapacity.AcquireScoped(ctx, sharedcapacity.Work{
+			OwnerID:   "device-studio:physical-render:" + manifest.JobID + ":" + manifest.AttemptID,
+			Tier:      "interactive",
+			NoReclaim: true,
+			Demand:    sharedcapacity.Demand{VRAMBytes: physicalGPUClaimBytes, GPUUUID: uuid},
 		})
 		if err != nil {
 			cancel()
 			return nil, fmt.Errorf("admit pinned GPU render: %w", err)
 		}
-		process.gpuLease, process.gpuIdentity = lease, lease.Identity()
+		gpu, ok := scope.Lease().(sharedcapacity.GPULease)
+		claimed, claimedOK := scope.Lease().(sharedcapacity.ClaimedLease)
+		if !ok || !claimedOK || len(claimed.Claims()) != 1 {
+			cancel()
+			return nil, errors.Join(errors.New("admit pinned GPU render: the grant did not name its device and claim"), scope.Release(ctx))
+		}
+		process.gpuScope, process.gpuIdentity, process.gpuClaimID = scope, gpu.Identity(), claimed.Claims()[0].ID
+		// Losing the lease cancels Blender; finish() reports why after reaping it.
+		context.AfterFunc(scope.Context(), cancel)
 		cmd.Env = append(cmd.Env,
 			"CUDA_VISIBLE_DEVICES="+process.gpuIdentity.UUID,
 			"NVIDIA_VISIBLE_DEVICES="+process.gpuIdentity.UUID,
 			"DEVICE_STUDIO_GPU_UUID="+process.gpuIdentity.UUID,
 		)
-		process.stopHeartbeat = make(chan struct{})
-		process.heartbeatDone = make(chan error, 1)
-		go process.heartbeat()
 	}
 	if err := cmd.Start(); err != nil {
 		process.exitErr = err
 		return nil, errors.Join(err, process.finish())
 	}
 	process.startedProc = true
-	if process.gpuLease != nil {
+	if process.gpuScope != nil {
 		process.stopUsage = make(chan struct{})
 		process.usageDone = make(chan gpuProcessUsage, 1)
 		go func() {
@@ -150,30 +157,6 @@ func physicalGPUUUIDFromInventory(gpus []*cliv1.HostGPU) (string, error) {
 	return "", fmt.Errorf("GPU render requires DEVICE_STUDIO_GPU_UUID or exactly one identified GPU in host inventory; observed %d GPU records: %s", len(gpus), strings.Join(observed, ", "))
 }
 
-func (p *physicalBlenderProcess) heartbeat() {
-	ticker := time.NewTicker(time.Minute)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-p.stopHeartbeat:
-			p.heartbeatDone <- nil
-			return
-		case <-p.ctx.Done():
-			p.heartbeatDone <- nil
-			return
-		case <-ticker.C:
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			err := p.gpuLease.Heartbeat(ctx)
-			cancel()
-			if err != nil {
-				p.cancel()
-				p.heartbeatDone <- err
-				return
-			}
-		}
-	}
-}
-
 func (p *physicalBlenderProcess) wait() error { return p.finish() }
 
 func (p *physicalBlenderProcess) abort() error {
@@ -199,28 +182,24 @@ func (p *physicalBlenderProcess) finish() error {
 		usage := <-p.usageDone
 		p.gpuUsage = usage
 	}
-	var heartbeatErr error
-	if p.stopHeartbeat != nil {
-		close(p.stopHeartbeat)
-		heartbeatErr = <-p.heartbeatDone
+	if p.gpuScope != nil {
+		p.gpuScope.StopRenew()
 	}
 	if p.cancel != nil {
 		p.cancel()
 	}
-	if heartbeatErr != nil {
-		p.exitErr = errors.Join(p.exitErr, fmt.Errorf("GPU capacity heartbeat failed; Blender was cancelled and reaped: %w", heartbeatErr))
-	}
-	if p.gpuLease != nil {
+	if p.gpuScope != nil {
+		if lost := p.gpuScope.Lost(); lost != nil {
+			p.exitErr = errors.Join(p.exitErr, fmt.Errorf("GPU capacity renewal failed; Blender was cancelled and reaped: %w", lost))
+		}
 		p.writeGPUProof()
 		if p.gpuUsage.Samples == 0 || p.gpuUsage.PeakBytes == 0 {
 			p.exitErr = errors.Join(p.exitErr, errors.New("GPU render lacks exact-process VRAM peak evidence"))
 		}
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		if err := p.gpuLease.Release(cleanupCtx); err != nil {
+		if err := p.gpuScope.Release(context.Background()); err != nil {
 			p.gpuReleaseErr = err.Error()
 			p.exitErr = errors.Join(p.exitErr, fmt.Errorf("release GPU capacity claim after Blender exited: %w", err))
 		}
-		cancel()
 	}
 	if err := p.writeDiagnostics(); err != nil {
 		p.exitErr = errors.Join(p.exitErr, err)
@@ -270,9 +249,9 @@ func (p *physicalBlenderProcess) writeDiagnostics() error {
 		StdoutTail: strings.ToValidUTF8(p.stdout.data.String(), "\uFFFD"),
 		StderrTail: strings.ToValidUTF8(p.stderr.data.String(), "\uFFFD"),
 	}
-	if p.gpuLease != nil {
+	if p.gpuScope != nil {
 		d.GPUUUID, d.GPUName, d.GPUIndex = p.gpuIdentity.UUID, p.gpuName, p.gpuIdentity.Index
-		d.GPUClaimID, d.GPUClaimBytes = p.gpuLease.ClaimID(), physicalGPUClaimBytes
+		d.GPUClaimID, d.GPUClaimBytes = p.gpuClaimID, physicalGPUClaimBytes
 		d.GPUBackendSelected, d.GPURenderCompleted = p.gpuBackendSelected, p.gpuRenderCompleted
 		d.GPUPeakProcessBytes, d.GPUSamples, d.GPUUsageProbeError = p.gpuUsage.PeakBytes, p.gpuUsage.Samples, p.gpuUsage.Error
 		d.GPUReleaseErr = p.gpuReleaseErr

@@ -400,26 +400,26 @@ func (h releaseDeskConnectServer) SaveReleaseFile(ctx context.Context, req *conn
 	if err := requireHumanPrincipal(ctx, "save release file"); err != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, err)
 	}
-	prepared, err := svc.PrepareReleaseFile(ctx, repoID, req.Msg.GetDeskId(), req.Msg.GetVersion(), req.Msg.GetExpectedBodyDigest())
-	if err != nil {
-		return nil, releaseError(err)
-	}
 	result, err := h.server.runFileMutation(ctx, repoID, req.Msg.GetIntentId(), releaseSaveOperation, "save release file", func(writeCtx context.Context, repoPath string) (any, error) {
 		if err := requireHumanMutation(writeCtx, "save release file"); err != nil {
 			return nil, err
+		}
+		prepared, err := svc.PrepareReleaseFile(writeCtx, repoID, req.Msg.GetDeskId(), req.Msg.GetVersion(), req.Msg.GetExpectedBodyDigest())
+		if err != nil {
+			return nil, releaseError(err)
 		}
 		if filepath.Clean(repoPath) != filepath.Clean(prepared.Repo.Dir) {
 			return nil, fmt.Errorf("the registered repository changed while saving")
 		}
 		if err := releasedesk.WriteReleaseFile(repoPath, prepared.Path, prepared.Content); err != nil {
+			if errors.Is(err, releasedesk.ErrReleaseExists) {
+				return nil, connect.NewError(connect.CodeAlreadyExists, err)
+			}
 			return nil, err
 		}
 		return &pb.SaveReleaseFileResponse{Path: prepared.Path, ContentHash: releasedesk.ContentDigest(prepared.Content), BytesWritten: int32(len(prepared.Content)), Staged: false, Timestamp: time.Now().UTC().Format(time.RFC3339)}, nil
 	})
 	if err != nil {
-		if errors.Is(err, releasedesk.ErrReleaseExists) {
-			return nil, connect.NewError(connect.CodeAlreadyExists, err)
-		}
 		return nil, err
 	}
 	return connect.NewResponse(result.(*pb.SaveReleaseFileResponse)), nil

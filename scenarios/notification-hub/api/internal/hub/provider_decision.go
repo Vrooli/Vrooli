@@ -13,6 +13,7 @@ const (
 	ProviderDecisionScopeRootRebaseline = "root_rebaseline"
 	AnswerIdentityKindUnknown           = "unknown"
 	AnswerIdentityKindHuman             = "verified_human"
+	AnswerIdentityKindAgent             = "verified_agent"
 	AnswerIdentitySourceAccess          = "cloudflare_access"
 	AnswerIdentitySourcePassword        = "scenario_authenticator_step_up"
 	AnswerIdentitySourceLocal           = "personal_local"

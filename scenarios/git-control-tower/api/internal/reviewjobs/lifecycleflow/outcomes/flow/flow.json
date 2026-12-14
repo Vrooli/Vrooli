@@ -1,0 +1,460 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.review-job-lifecycle.outcomes.api",
+  "domain": "reviewjobs",
+  "description": "Durable review-job lifecycle transition matrix for outcomes target events.",
+  "model": {
+    "module": "ReviewJobOutcomes",
+    "seed": "2026121001",
+    "maxSteps": 4,
+    "traceCount": 8,
+    "verify": {
+      "invariants": [
+        "TypeOK",
+        "TerminalClosure",
+        "IllegalTransitionsPreserveState"
+      ]
+    }
+  },
+  "states": [
+    {
+      "id": "queued",
+      "quint": "Queued",
+      "initial": true,
+      "terminal": false
+    },
+    {
+      "id": "dispatching",
+      "quint": "Dispatching",
+      "initial": false,
+      "terminal": false
+    },
+    {
+      "id": "running",
+      "quint": "Running",
+      "initial": false,
+      "terminal": false
+    },
+    {
+      "id": "awaiting_input",
+      "quint": "AwaitingInput",
+      "initial": false,
+      "terminal": false
+    },
+    {
+      "id": "awaiting_provider",
+      "quint": "AwaitingProvider",
+      "initial": false,
+      "terminal": false
+    },
+    {
+      "id": "partial",
+      "quint": "Partial",
+      "initial": false,
+      "terminal": false
+    },
+    {
+      "id": "succeeded",
+      "quint": "Succeeded",
+      "initial": false,
+      "terminal": true
+    },
+    {
+      "id": "failed",
+      "quint": "Failed",
+      "initial": false,
+      "terminal": true
+    },
+    {
+      "id": "cancelled",
+      "quint": "Cancelled",
+      "initial": false,
+      "terminal": true
+    },
+    {
+      "id": "interrupted",
+      "quint": "Interrupted",
+      "initial": false,
+      "terminal": true
+    },
+    {
+      "id": "cancelling",
+      "quint": "Cancelling",
+      "initial": false,
+      "terminal": false
+    },
+    {
+      "id": "stale",
+      "quint": "Stale",
+      "initial": false,
+      "terminal": true
+    }
+  ],
+  "events": [
+    {
+      "id": "to_cancelled",
+      "quint": "ToCancelled"
+    },
+    {
+      "id": "to_interrupted",
+      "quint": "ToInterrupted"
+    },
+    {
+      "id": "to_cancelling",
+      "quint": "ToCancelling"
+    },
+    {
+      "id": "to_stale",
+      "quint": "ToStale"
+    }
+  ],
+  "transitionDefaults": {
+    "invalid": {
+      "to": "self",
+      "wantError": true
+    }
+  },
+  "transitions": [
+    {
+      "from": "queued",
+      "event": "to_cancelled",
+      "to": "cancelled"
+    },
+    {
+      "from": "queued",
+      "event": "to_interrupted",
+      "to": "interrupted"
+    },
+    {
+      "from": "queued",
+      "event": "to_cancelling",
+      "to": "cancelling"
+    },
+    {
+      "from": "dispatching",
+      "event": "to_cancelled",
+      "to": "cancelled"
+    },
+    {
+      "from": "dispatching",
+      "event": "to_interrupted",
+      "to": "interrupted"
+    },
+    {
+      "from": "dispatching",
+      "event": "to_cancelling",
+      "to": "cancelling"
+    },
+    {
+      "from": "dispatching",
+      "event": "to_stale",
+      "to": "stale"
+    },
+    {
+      "from": "running",
+      "event": "to_cancelled",
+      "to": "cancelled"
+    },
+    {
+      "from": "running",
+      "event": "to_interrupted",
+      "to": "interrupted"
+    },
+    {
+      "from": "running",
+      "event": "to_cancelling",
+      "to": "cancelling"
+    },
+    {
+      "from": "running",
+      "event": "to_stale",
+      "to": "stale"
+    },
+    {
+      "from": "awaiting_input",
+      "event": "to_cancelled",
+      "to": "cancelled"
+    },
+    {
+      "from": "awaiting_input",
+      "event": "to_interrupted",
+      "to": "interrupted"
+    },
+    {
+      "from": "awaiting_input",
+      "event": "to_cancelling",
+      "to": "cancelling"
+    },
+    {
+      "from": "awaiting_input",
+      "event": "to_stale",
+      "to": "stale"
+    },
+    {
+      "from": "awaiting_provider",
+      "event": "to_cancelled",
+      "to": "cancelled"
+    },
+    {
+      "from": "partial",
+      "event": "to_cancelled",
+      "to": "cancelled"
+    },
+    {
+      "from": "partial",
+      "event": "to_interrupted",
+      "to": "interrupted"
+    },
+    {
+      "from": "partial",
+      "event": "to_cancelling",
+      "to": "cancelling"
+    },
+    {
+      "from": "cancelled",
+      "event": "to_cancelled",
+      "to": "cancelled"
+    },
+    {
+      "from": "interrupted",
+      "event": "to_interrupted",
+      "to": "interrupted"
+    },
+    {
+      "from": "cancelling",
+      "event": "to_cancelled",
+      "to": "cancelled"
+    },
+    {
+      "from": "cancelling",
+      "event": "to_cancelling",
+      "to": "cancelling"
+    },
+    {
+      "from": "cancelling",
+      "event": "to_stale",
+      "to": "stale"
+    },
+    {
+      "from": "stale",
+      "event": "to_stale",
+      "to": "stale"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "type_ok",
+      "quint": "TypeOK",
+      "description": "Statuses and target events remain inside the declared review-job lifecycle."
+    },
+    {
+      "id": "terminal_closure",
+      "quint": "TerminalClosure",
+      "description": "Terminal review jobs cannot change state."
+    },
+    {
+      "id": "illegal_transitions_preserve_state",
+      "quint": "IllegalTransitionsPreserveState",
+      "description": "Rejected transitions preserve the durable job status."
+    }
+  ],
+  "traces": [
+    {
+      "name": "matrix_queued",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_cancelled",
+          "want": "cancelled",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_dispatching",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "to_interrupted",
+          "want": "interrupted",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_running",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "to_cancelling",
+          "want": "cancelling",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_awaiting_input",
+      "initial": "awaiting_input",
+      "steps": [
+        {
+          "event": "to_stale",
+          "want": "stale",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_awaiting_provider",
+      "initial": "awaiting_provider",
+      "steps": [
+        {
+          "event": "to_cancelled",
+          "want": "cancelled",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_partial",
+      "initial": "partial",
+      "steps": [
+        {
+          "event": "to_interrupted",
+          "want": "interrupted",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_succeeded",
+      "initial": "succeeded",
+      "steps": [
+        {
+          "event": "to_cancelling",
+          "want": "succeeded",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "matrix_failed",
+      "initial": "failed",
+      "steps": [
+        {
+          "event": "to_stale",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "matrix_cancelled",
+      "initial": "cancelled",
+      "steps": [
+        {
+          "event": "to_cancelled",
+          "want": "cancelled",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_interrupted",
+      "initial": "interrupted",
+      "steps": [
+        {
+          "event": "to_interrupted",
+          "want": "interrupted",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_cancelling",
+      "initial": "cancelling",
+      "steps": [
+        {
+          "event": "to_cancelling",
+          "want": "cancelling",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "matrix_stale",
+      "initial": "stale",
+      "steps": [
+        {
+          "event": "to_stale",
+          "want": "stale",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "cancellation_requested",
+      "initial": "queued",
+      "steps": [
+        {
+          "event": "to_cancelling",
+          "want": "cancelling",
+          "wantError": false
+        },
+        {
+          "event": "to_cancelled",
+          "want": "cancelled",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "interrupted_execution",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "to_interrupted",
+          "want": "interrupted",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "stale_cancellation",
+      "initial": "cancelling",
+      "steps": [
+        {
+          "event": "to_stale",
+          "want": "stale",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "dispatch_stale",
+      "initial": "dispatching",
+      "steps": [
+        {
+          "event": "to_stale",
+          "want": "stale",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "runtime": {
+    "go": {
+      "package": "flow",
+      "statusType": "ReviewJobStatus",
+      "eventType": "ReviewJobEvent",
+      "constantPrefix": "ReviewJobOutcomes"
+    }
+  },
+  "replay": {
+    "transition": {
+      "function": "TransitionReviewJob",
+      "stateType": "ReviewJobState",
+      "statusField": "Status"
+    }
+  }
+}

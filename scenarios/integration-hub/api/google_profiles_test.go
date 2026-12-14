@@ -37,7 +37,7 @@ func TestGoogleProfileOwnerScopeAndCurrentCredentialVersion(t *testing.T) {
 	}
 	credentials := &profileCredentialFixture{configured: true, version: strings.Repeat("a", 32)}
 	profiles := googleProfiles{store: store, credentials: credentials}
-	if err = profiles.Put("owner", "work", googleauth.WebClient, "client-id", "https://example.test/oauth/callback"); err != nil {
+	if err = profiles.Put(t.Context(), "owner", "work", googleauth.WebClient, "client-id", "https://example.test/oauth/callback"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = profiles.Get("other", "work"); err == nil {
@@ -79,7 +79,7 @@ func TestGoogleProfileHandlerRequiresVerifiedHumanAndRejectsSecretInputs(t *test
 	}
 	h := googleProfileHandler(googleProfiles{store: store})
 	payload := `{"id":"work","kind":"web","client_id":"client","redirect_uri":"https://example.test/callback"}`
-	req := httptest.NewRequest(http.MethodPut, "/google/client-profile", strings.NewReader(payload))
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/integrations/google/client-profile", strings.NewReader(payload))
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusForbidden {
@@ -87,7 +87,7 @@ func TestGoogleProfileHandlerRequiresVerifiedHumanAndRejectsSecretInputs(t *test
 	}
 	p := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Issuer: "issuer", Verified: true, ExpiresAt: time.Now().Add(time.Hour)}
 	send := func(body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(http.MethodPut, "/google/client-profile", strings.NewReader(body))
+		r := httptest.NewRequest(http.MethodPut, "/api/v1/integrations/google/client-profile", strings.NewReader(body))
 		r = r.WithContext(identity.WithPrincipal(r.Context(), p))
 		out := httptest.NewRecorder()
 		h.ServeHTTP(out, r)

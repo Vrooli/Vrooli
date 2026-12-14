@@ -47,6 +47,7 @@ type DeployDesktopResponse struct {
 // DeployDesktop orchestrates the complete bundled desktop deployment workflow.
 func (c *Commands) DeployDesktop(args []string) error {
 	fs := flag.NewFlagSet("deploy-desktop", flag.ContinueOnError)
+	commit := fs.String("commit", "", "source Git commit hash (required even for a preview)")
 	profileID := fs.String("profile", "", "profile ID (required)")
 	outputDir := fs.String("output", "", "output directory for bundle (defaults to scenario/platforms/electron/bundle)")
 	platforms := fs.String("platforms", "", "comma-separated platforms to build (win,mac,linux)")
@@ -54,6 +55,8 @@ func (c *Commands) DeployDesktop(args []string) error {
 	skipValidation := fs.Bool("skip-validation", false, "skip profile validation")
 	skipPackaging := fs.Bool("skip-packaging", false, "skip Electron wrapper generation (manifest + binaries only)")
 	skipInstallers := fs.Bool("skip-installers", false, "skip building platform installers (MSI/PKG/AppImage)")
+	distribution := fs.String("distribution", "direct", "delivery channel (direct, apple-store, microsoft-store, google-play)")
+	bundleTunnel := fs.Bool("bundle-tunnel-manager", false, "require the embedded phone access services for a direct bundle (automatic for Web Console)")
 	deploymentMode := fs.String("mode", "bundled", "deployment mode: bundled (offline), external-server (thin client), cloud-api")
 	dryRun := fs.Bool("dry-run", false, "show what would be done without doing it")
 	format := fs.String("format", "", "output format (json)")
@@ -74,7 +77,27 @@ func (c *Commands) DeployDesktop(args []string) error {
 		return errors.New("--profile is required")
 	}
 
+	if strings.TrimSpace(*commit) == "" {
+		return errors.New("--commit is required")
+	}
+	switch *distribution {
+	case "direct":
+	case "apple-store", "google-play", "microsoft-store":
+		if *bundleTunnel {
+			return errors.New("store builds exclude Tunnel Manager")
+		}
+	default:
+		return fmt.Errorf("unsupported distribution %q", *distribution)
+	}
+	if *bundleTunnel && *deploymentMode != "bundled" {
+		return errors.New("--bundle-tunnel-manager requires --mode bundled")
+	}
 	payload := buildDeployPayload(*profileID, *outputDir, *platforms, *skipBuild, *skipValidation, *skipPackaging, *skipInstallers, *deploymentMode, *dryRun, timeout)
+	payload["git_commit_hash"] = strings.TrimSpace(*commit)
+	payload["distribution"] = *distribution
+	if *bundleTunnel {
+		payload["bundle_tunnel_manager"] = true
+	}
 
 	if *signingConfig != "" {
 		signingData, err := os.ReadFile(*signingConfig)
@@ -134,7 +157,7 @@ This command runs the full desktop deployment workflow:
   8. Return installer paths and next steps
 
 Usage:
-  deployment-manager deploy-desktop --profile <profile-id> [flags]
+  deployment-manager deploy-desktop --commit <sha> --profile <profile-id> [flags]
 
 Flags:
 `)
@@ -151,26 +174,29 @@ Signing Configuration:
   See 'scenario-to-desktop signing help' for config format.
 
 Examples:
+  # Omit phone setup and web checkout for a store release
+  deployment-manager deploy-desktop --commit <sha> --profile my-desktop-profile --distribution microsoft-store --platforms win
+
   # Full end-to-end deployment (assembles manifest, builds binaries, generates Electron, builds installers)
-  deployment-manager deploy-desktop --profile my-desktop-profile
+  deployment-manager deploy-desktop --commit <sha> --profile my-desktop-profile
 
   # Bundled offline app for specific platforms
-  deployment-manager deploy-desktop --profile my-profile --platforms win,mac
+  deployment-manager deploy-desktop --commit <sha> --profile my-profile --platforms win,mac
 
   # With signing configuration for signed installers
-  deployment-manager deploy-desktop --profile my-profile --signing-config ./signing.json
+  deployment-manager deploy-desktop --commit <sha> --profile my-profile --signing-config ./signing.json
 
   # Thin client mode (UI only, connects to server)
-  deployment-manager deploy-desktop --profile my-profile --mode external-server
+  deployment-manager deploy-desktop --commit <sha> --profile my-profile --mode external-server
 
   # Manifest + binaries only (no Electron packaging)
-  deployment-manager deploy-desktop --profile my-profile --skip-packaging
+  deployment-manager deploy-desktop --commit <sha> --profile my-profile --skip-packaging
 
   # Generate Electron wrapper but skip installer builds
-  deployment-manager deploy-desktop --profile my-profile --skip-installers
+  deployment-manager deploy-desktop --commit <sha> --profile my-profile --skip-installers
 
   # Dry run to preview all steps
-  deployment-manager deploy-desktop --profile my-profile --dry-run
+  deployment-manager deploy-desktop --commit <sha> --profile my-profile --dry-run
 `)
 	}
 }
@@ -190,8 +216,9 @@ func buildDeployPayload(profileID, outputDir, platforms string, skipBuild, skipV
 		payload["output_dir"] = outputDir
 	}
 	if platforms != "" {
-		platformList := strings.Split(platforms, ",")
-		for i, p := range platformList {
+		names := strings.Split(platforms, ",")
+		platformList := make([]any, len(names))
+		for i, p := range names {
 			platformList[i] = strings.TrimSpace(p)
 		}
 		payload["platforms"] = platformList

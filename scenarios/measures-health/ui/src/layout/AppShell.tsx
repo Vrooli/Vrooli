@@ -4,12 +4,13 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation } from "../i18n";
 import { NAV_ITEMS } from "./navItems";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 function LocaleUtility() {
   const { t } = useTranslation();
   const current = getCurrentLocale();
   return <div role="group" aria-label={t(strings.locale.switcherLabel)} data-testid={selectors.locale.switcher} className="flex gap-1">
-    {SUPPORTED_LOCALES.map((locale) => <button key={locale} type="button" data-testid={selectors.locale.toggle({ code: locale })} onClick={() => void setLocale(locale)} aria-pressed={current === locale}>{getLocaleConfig(locale).nativeLabel}</button>)}
+    {SUPPORTED_LOCALES.map((locale) => <RclButton key={locale} type="button" data-testid={selectors.locale.toggle({ code: locale })} onClick={() => void setLocale(locale)} aria-pressed={current === locale}>{getLocaleConfig(locale).nativeLabel}</RclButton>)}
   </div>;
 }
 

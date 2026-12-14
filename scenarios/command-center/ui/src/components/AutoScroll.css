@@ -38,7 +38,7 @@
 .cc-autoscroll__footer-position {
   align-self: center;
   padding: 0;
-  font: 500 var(--text-micro) var(--font-mono);
+  font: 500 var(--text-caption-size) var(--font-mono);
   letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
   color: var(--color-muted-foreground);

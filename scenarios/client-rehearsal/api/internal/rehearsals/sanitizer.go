@@ -12,7 +12,8 @@ import (
 	"strings"
 )
 
-const maxWorkflowBytes = 512 * 1024
+const MaxWorkflowBytes = 512 * 1024
+const maxWorkflowBytes = MaxWorkflowBytes
 
 type rawWorkflow struct {
 	ID          string

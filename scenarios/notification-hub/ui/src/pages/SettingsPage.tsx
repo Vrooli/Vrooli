@@ -17,6 +17,7 @@ const SECTION_BY_SEGMENT: Record<string, SectionKey> = {
   appearance: "appearance",
   session: "session",
   sources: "sources",
+  permissions: "permissions",
 };
 
 /** The first setting in the list; what a wide screen opens beside the list. */

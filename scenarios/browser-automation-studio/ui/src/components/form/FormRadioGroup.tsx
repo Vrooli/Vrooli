@@ -54,7 +54,7 @@ export function FormRadioGroup<T extends string = string>({
       {options.map((option) => (
         <label
           key={option.value}
-          className="flex items-start gap-3 p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer"
+          className="flex items-start gap-3 p-3 rounded-lg border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-[color:var(--color-neutral-gray-800)]/50 cursor-pointer"
         >
           <input
             type="radio"
@@ -66,11 +66,11 @@ export function FormRadioGroup<T extends string = string>({
             className="mt-0.5"
           />
           <div>
-            <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+            <span className="text-sm font-medium text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)]">
               {option.label}
             </span>
             {option.description && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-0.5">
                 {option.description}
               </p>
             )}

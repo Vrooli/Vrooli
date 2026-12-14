@@ -169,12 +169,12 @@ function getDomainInitial(domain: string): string {
 /** Generate a consistent color gradient based on domain name */
 function getDomainGradient(domain: string): string {
   const gradients = [
-    'from-blue-500 to-indigo-600',
-    'from-purple-500 to-pink-600',
-    'from-green-500 to-teal-600',
-    'from-orange-500 to-red-600',
-    'from-cyan-500 to-blue-600',
-    'from-rose-500 to-purple-600',
+    'from-[color:var(--color-primary-blue-500)] to-[color:var(--color-accent-indigo-600)]',
+    'from-[color:var(--color-accent-purple-500)] to-[color:var(--color-accent-pink-600)]',
+    'from-[color:var(--color-success-green-500)] to-[color:var(--color-info-teal-600)]',
+    'from-[color:var(--color-warning-orange-500)] to-[color:var(--color-danger-red-600)]',
+    'from-[color:var(--color-info-cyan-500)] to-app-primary',
+    'from-[color:var(--color-danger-rose-500)] to-[color:var(--color-accent-purple-600)]',
   ] as const;
   const hash = domain.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
   return gradients[hash % gradients.length] ?? gradients[0];
@@ -204,14 +204,14 @@ function SitePreviewCard({
   return (
     <button
       onClick={onClick}
-      className="group relative flex flex-col overflow-hidden rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 hover:shadow-lg transition-all duration-200"
+      className="group relative flex flex-col overflow-hidden rounded-xl bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-300)] dark:hover:border-[color:var(--color-neutral-gray-600)] hover:shadow-lg transition-all duration-200"
       title={preview?.description || url}
     >
       {/* Image or gradient placeholder */}
-      <div className="relative h-20 w-full overflow-hidden bg-gray-100 dark:bg-gray-700">
+      <div className="relative h-20 w-full overflow-hidden bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-700)]">
         {isLoading ? (
           <div className="absolute inset-0 flex items-center justify-center">
-            <Loader2 className="w-5 h-5 text-gray-400 animate-spin" />
+            <Loader2 className="w-5 h-5 text-[color:var(--color-neutral-gray-400)] animate-spin" />
           </div>
         ) : hasImage ? (
           <img
@@ -229,11 +229,11 @@ function SitePreviewCard({
           />
         ) : (
           <div className={`absolute inset-0 bg-gradient-to-br ${gradient} flex items-center justify-center`}>
-            <span className="text-2xl font-bold text-white/90">{getDomainInitial(domain)}</span>
+            <span className="text-2xl font-bold text-[color:var(--color-contrast-light)]/90">{getDomainInitial(domain)}</span>
           </div>
         )}
         {/* Hover overlay */}
-        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+        <div className="absolute inset-0 bg-[color:var(--color-contrast-dark)]/0 group-hover:bg-[color:var(--color-contrast-dark)]/10 transition-colors" />
       </div>
 
       {/* Content */}
@@ -250,11 +250,11 @@ function SitePreviewCard({
           />
         ) : (
           <div className={`w-4 h-4 rounded bg-gradient-to-br ${gradient} flex items-center justify-center flex-shrink-0`}>
-            <span className="text-[8px] font-bold text-white">{getDomainInitial(domain)}</span>
+            <span className="text-[8px] font-bold text-[color:var(--color-contrast-light)]">{getDomainInitial(domain)}</span>
           </div>
         )}
         {/* Title/Domain */}
-        <span className="text-xs font-medium text-gray-700 dark:text-gray-300 truncate group-hover:text-gray-900 dark:group-hover:text-gray-100 transition-colors">
+        <span className="text-xs font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] truncate group-hover:text-[color:var(--color-neutral-gray-900)] dark:group-hover:text-[color:var(--color-neutral-gray-100)] transition-colors">
           {title}
         </span>
       </div>
@@ -278,17 +278,17 @@ function StartRecordingState({ onNavigate }: { onNavigate?: (url: string) => voi
   return (
     <div className="h-full flex flex-col items-center justify-center text-center px-6">
       {/* Clock icon with full circle */}
-      <svg className="w-12 h-12 text-gray-300 dark:text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className="w-12 h-12 text-[color:var(--color-neutral-gray-300)] dark:text-[color:var(--color-neutral-gray-600)] mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="10" strokeWidth={1.5} />
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6v6l4 2" />
       </svg>
-      <p className="text-sm font-medium text-gray-800 dark:text-gray-200">Start a recording session</p>
-      <p className="text-xs text-gray-500 mt-1">Enter a URL above or select a recent site to begin</p>
+      <p className="text-sm font-medium text-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-200)]">Start a recording session</p>
+      <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-1">Enter a URL above or select a recent site to begin</p>
 
       {/* Recent domains grid */}
       {recentDomains.length > 0 && (
         <div className="mt-6 w-full max-w-lg">
-          <p className="text-xs text-gray-400 dark:text-gray-500 mb-3 uppercase tracking-wide font-medium">Recent Sites</p>
+          <p className="text-xs text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)] mb-3 uppercase tracking-wide font-medium">Recent Sites</p>
           <div className="grid grid-cols-3 gap-3">
             {recentDomains.map((item) => (
               <SitePreviewCard
@@ -307,7 +307,7 @@ function StartRecordingState({ onNavigate }: { onNavigate?: (url: string) => voi
 
       {/* Empty state when no history */}
       {recentDomains.length === 0 && (
-        <div className="mt-6 flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500">
+        <div className="mt-6 flex items-center gap-2 text-xs text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)]">
           <Globe size={14} />
           <span>Your recently visited sites will appear here</span>
         </div>

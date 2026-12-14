@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.commit-message.draft-session.ui",
+  "domain": "commit-message",
+  "description": "Explicit UI draft-session phase transitions. Async collection callbacks are accepted only while collecting; direct Quick admission does not wait for evidence collection.",
+  "model": {
+    "module": "DraftSessionWorkflow",
+    "seed": "2026121001",
+    "maxSteps": 8,
+    "traceCount": 12,
+    "verify": {
+      "invariants": ["TypeOK", "IllegalTransitionsPreserveState"]
+    }
+  },
+  "states": [
+    { "id": "idle", "quint": "Idle", "initial": true },
+    { "id": "collecting", "quint": "Collecting" },
+    { "id": "collected", "quint": "Collected" },
+    { "id": "admitting", "quint": "Admitting" },
+    { "id": "cancelled", "quint": "Cancelled" }
+  ],
+  "events": [
+    { "id": "begin_collection", "quint": "BeginCollection" },
+    { "id": "collection_complete", "quint": "CollectionComplete" },
+    { "id": "collection_failed", "quint": "CollectionFailed" },
+    { "id": "cancel_collection", "quint": "CancelCollection" },
+    { "id": "direct_quick_admit", "quint": "DirectQuickAdmit" },
+    { "id": "reset", "quint": "Reset" }
+  ],
+  "transitionDefaults": {
+    "invalid": { "to": "self", "wantError": false }
+  },
+  "transitions": [
+    { "from": ["idle", "collecting", "collected", "admitting", "cancelled"], "event": "begin_collection", "to": "collecting" },
+    { "from": "collecting", "event": "collection_complete", "to": "collected" },
+    { "from": "collecting", "event": "collection_failed", "to": "idle" },
+    { "from": "collecting", "event": "cancel_collection", "to": "cancelled" },
+    { "from": ["idle", "collecting", "collected", "admitting", "cancelled"], "event": "direct_quick_admit", "to": "admitting" },
+    { "from": ["idle", "collecting", "collected", "admitting", "cancelled"], "event": "reset", "to": "idle" }
+  ],
+  "invariants": [
+    { "id": "type_ok", "quint": "TypeOK", "description": "Session phases stay within the declared set." },
+    { "id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "Collection completions and cancellation outside collection preserve the current phase." }
+  ],
+  "traces": [
+    {
+      "name": "evidence_collection",
+      "initial": "idle",
+      "steps": [
+        { "event": "begin_collection", "want": "collecting", "wantError": false },
+        { "event": "collection_complete", "want": "collected", "wantError": false }
+      ]
+    },
+    {
+      "name": "quick_admission_skips_collection",
+      "initial": "idle",
+      "steps": [
+        { "event": "direct_quick_admit", "want": "admitting", "wantError": false }
+      ]
+    },
+    {
+      "name": "collection_failure_and_reset",
+      "initial": "idle",
+      "steps": [
+        { "event": "begin_collection", "want": "collecting", "wantError": false },
+        { "event": "collection_failed", "want": "idle", "wantError": false },
+        { "event": "reset", "want": "idle", "wantError": false }
+      ]
+    },
+    {
+      "name": "stale_completion_after_cancel_is_ignored",
+      "initial": "idle",
+      "steps": [
+        { "event": "begin_collection", "want": "collecting", "wantError": false },
+        { "event": "cancel_collection", "want": "cancelled", "wantError": false },
+        { "event": "collection_complete", "want": "cancelled", "wantError": false }
+      ]
+    }
+  ],
+  "runtime": {
+    "typescript": {
+      "statusType": "DraftSessionPhase",
+      "eventType": "DraftSessionPhaseEventType",
+      "statusesConst": "draftSessionPhases",
+      "eventsConst": "draftSessionEvents",
+      "formalExpectationConst": "draftSessionPhaseFormalExpectation",
+      "stateUnionType": "DraftSessionPhaseState",
+      "eventUnionType": "DraftSessionPhaseEvent",
+      "stateVariants": {
+        "idle": {},
+        "collecting": {},
+        "collected": {},
+        "admitting": {},
+        "cancelled": {}
+      },
+      "eventVariants": {
+        "begin_collection": {},
+        "collection_complete": {},
+        "collection_failed": {},
+        "cancel_collection": {},
+        "direct_quick_admit": {},
+        "reset": {}
+      }
+    }
+  },
+  "replay": {
+    "transition": {
+      "function": "transitionDraftSession",
+      "statusAccessor": "state.status"
+    }
+  }
+}

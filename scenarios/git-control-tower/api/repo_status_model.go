@@ -10,8 +10,9 @@ type RepoStatusDeps struct {
 	RepoDir         string
 	ConfigCache     *GitConfigCache  // optional; falls back to direct git calls if nil
 	StatusCache     *RepoStatusCache // optional; short-lived cache for polling callers
-	IncludeHotspots bool             // when false, skip the expensive LogFileFrequency call
-	FastStatus      bool             // path-list status only; detailed file statistics load on demand
+	statusMetrics   *repoStatusCacheMetrics
+	IncludeHotspots bool // when false, skip the expensive LogFileFrequency call
+	FastStatus      bool // path-list status only; detailed file statistics load on demand
 }
 
 type RepoHistoryDeps struct {

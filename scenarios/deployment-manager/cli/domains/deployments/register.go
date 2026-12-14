@@ -18,7 +18,10 @@ func Register(app *cliapp.ScenarioApp) cliapp.CommandGroup {
 		Title: "Deployments",
 		Commands: []cliapp.Command{
 			{Name: "deploy", NeedsAPI: true, Description: "Deploy a profile", Run: deployments.Deploy},
-			{Name: "deploy-desktop", NeedsAPI: true, Description: "Orchestrate complete bundled desktop deployment", Run: deployments.DeployDesktop},
+			{Name: "deploy-desktop", NeedsAPI: true, Description: "Orchestrate complete bundled desktop deployment",
+				Usage:           "deploy-desktop --commit <sha> --profile <id> [--platforms win,mac,linux] [--distribution direct|apple-store|microsoft-store|google-play] [--bundle-tunnel-manager] [--dry-run]",
+				LongDescription: "Direct Web Console bundles require Tunnel Manager. Use --bundle-tunnel-manager to require the embedded dependency in another direct bundle. Store channels omit phone setup and web checkout. Use --dry-run after the command to preview.",
+				DryRun:          cliapp.DryRunCommandLocal, Run: deployments.DeployDesktop},
 			{Name: "android-validate", NeedsAPI: true, Description: "Validate one immutable Android artifact on a physical device and record its verdict", Run: deployments.AndroidValidate},
 			{Name: "deployment", NeedsAPI: true, Description: "Manage deployment records", Run: deployments.Deployment},
 			{Name: "build", NeedsAPI: true, Description: "Cross-compile service binaries (retired)", Run: retired("build", "use the typed release preparation and candidate operations")},

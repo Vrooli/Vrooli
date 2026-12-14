@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { getRelease, listReleases, recordReleaseRightsDecision, recordReleaseReview, saveReleaseDraft, type ReleaseAssessment, type ReleasePage, type ReleaseTrackRights } from "../api/releases";
 import { sourceAudioUrl } from "../api/decompositions";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const controlClass = "mt-1 w-full rounded-md border border-app-border bg-app-background p-2";
 
@@ -131,29 +137,29 @@ export function ReleasesPage() {
     </header>
     {error && <p role="alert" className="mb-4 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
     <section className="mb-5 rounded-xl border border-app-border bg-app-surface p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">Release catalog</h2><button disabled={busy} onClick={() => void run(async () => setPage(await listReleases()))} className="rounded-md border px-3 py-2 text-sm">Refresh list</button></div>
-      {!page?.items.length ? <p className="mt-3 text-sm text-app-muted-foreground">No release drafts exist yet.</p> : <ul className="mt-3 grid gap-2 sm:grid-cols-2">{page.items.map(item => <li key={item.release_id} className="flex items-center justify-between gap-2 rounded-lg border border-app-border p-3"><span className="min-w-0"><span className="block truncate font-medium">{item.title}</span><span className="block break-all text-xs text-app-muted-foreground">{item.release_id} · revision {item.revision} · {item.track_count} tracks</span></span><button disabled={busy} onClick={() => { setReleaseID(item.release_id); void run(async () => populate(await getRelease(item.release_id, item.revision))); }} className="shrink-0 rounded border px-3 py-2 text-sm">Open</button></li>)}</ul>}
-      {!!page?.next_cursor && <button disabled={busy} onClick={() => void run(async () => setPage(await listReleases(page.next_cursor)))} className="mt-3 rounded-md border px-3 py-2 text-sm">Next page</button>}
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">Release catalog</h2><RclButton type="submit" disabled={busy} onClick={() => void run(async () => setPage(await listReleases()))} className="rounded-md border px-3 py-2 text-sm">Refresh list</RclButton></div>
+      {!page?.items.length ? <p className="mt-3 text-sm text-app-muted-foreground">No release drafts exist yet.</p> : <ul className="mt-3 grid gap-2 sm:grid-cols-2">{page.items.map(item => <li key={item.release_id} className="flex items-center justify-between gap-2 rounded-lg border border-app-border p-3"><span className="min-w-0"><span className="block truncate font-medium">{item.title}</span><span className="block break-all text-xs text-app-muted-foreground">{item.release_id} · revision {item.revision} · {item.track_count} tracks</span></span><RclButton type="submit" disabled={busy} onClick={() => { setReleaseID(item.release_id); void run(async () => populate(await getRelease(item.release_id, item.revision))); }} className="shrink-0 rounded border px-3 py-2 text-sm">Open</RclButton></li>)}</ul>}
+      {!!page?.next_cursor && <RclButton type="submit" disabled={busy} onClick={() => void run(async () => setPage(await listReleases(page.next_cursor)))} className="mt-3 rounded-md border px-3 py-2 text-sm">Next page</RclButton>}
     </section>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="rounded-xl border border-app-border bg-app-surface p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-semibold">Draft an EP</h2><button disabled={busy || !releaseID.trim()} onClick={() => void load()} className="rounded-md border px-3 py-2 text-sm">Load latest</button></div>
+        <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-semibold">Draft an EP</h2><RclButton type="submit" disabled={busy || !releaseID.trim()} onClick={() => void load()} className="rounded-md border px-3 py-2 text-sm">Load latest</RclButton></div>
         <div className="mt-4 grid gap-3">
-          <label className="text-sm">Release ID<input value={releaseID} onChange={event => setReleaseID(event.target.value)} className={controlClass} maxLength={160} /></label>
-          <label className="text-sm">Release title<input value={title} onChange={event => setTitle(event.target.value)} className={controlClass} maxLength={512} /></label>
-          <label className="text-sm">Japanese title (leave empty until operator-written)<input value={jaTitle} onChange={event => setJaTitle(event.target.value)} className={controlClass} maxLength={512} /></label>
+          <label className="text-sm">Release ID<RclInput value={releaseID} onChange={event => setReleaseID(event.target.value)} className={controlClass} maxLength={160} /></label>
+          <label className="text-sm">Release title<RclInput value={title} onChange={event => setTitle(event.target.value)} className={controlClass} maxLength={512} /></label>
+          <label className="text-sm">Japanese title (leave empty until operator-written)<RclInput value={jaTitle} onChange={event => setJaTitle(event.target.value)} className={controlClass} maxLength={512} /></label>
           <fieldset className="grid gap-3 rounded-lg border border-app-border p-3 sm:grid-cols-3"><legend className="px-1 text-sm font-medium">Pinned fictional artist subject</legend>
-            <label className="text-xs">Owner<input value={artistOwner} onChange={event => setArtistOwner(event.target.value)} className={controlClass} /></label>
-            <label className="text-xs">Subject ID<input value={artistSubjectID} onChange={event => setArtistSubjectID(event.target.value)} className={controlClass} /></label>
-            <label className="text-xs">Version<input value={artistSubjectVersion} onChange={event => setArtistSubjectVersion(event.target.value)} className={controlClass} /></label>
+            <label className="text-xs">Owner<RclInput value={artistOwner} onChange={event => setArtistOwner(event.target.value)} className={controlClass} /></label>
+            <label className="text-xs">Subject ID<RclInput value={artistSubjectID} onChange={event => setArtistSubjectID(event.target.value)} className={controlClass} /></label>
+            <label className="text-xs">Version<RclInput value={artistSubjectVersion} onChange={event => setArtistSubjectVersion(event.target.value)} className={controlClass} /></label>
           </fieldset>
-          <label className="text-sm">Ordered track SHA-256 values, one per line<textarea value={hashes} onChange={event => setHashes(event.target.value)} rows={7} spellCheck={false} className={controlClass + " font-mono text-xs"} placeholder="Paste exact catalog hashes in release order" /></label>
-          <label className="text-sm">Credits JSON<textarea value={creditsJSON} onChange={event => setCreditsJSON(event.target.value)} rows={4} spellCheck={false} className={controlClass + " font-mono text-xs"} /></label>
-          <label className="text-sm">Existing owner artwork references JSON<textarea value={assetsJSON} onChange={event => setAssetsJSON(event.target.value)} rows={4} spellCheck={false} className={controlClass + " font-mono text-xs"} /></label>
-          <label className="text-sm">Operator rights decisions JSON<textarea value={rightsJSON} onChange={event => setRightsJSON(event.target.value)} rows={4} spellCheck={false} className={controlClass + " font-mono text-xs"} /></label>
-          <label className="text-sm">Existing transformation lineage JSON<textarea value={derivationsJSON} onChange={event => setDerivationsJSON(event.target.value)} rows={4} spellCheck={false} className={controlClass + " font-mono text-xs"} /></label>
+          <label className="text-sm">Ordered track SHA-256 values, one per line<RclTextarea value={hashes} onChange={event => setHashes(event.target.value)} rows={7} spellCheck={false} className={controlClass + " font-mono text-xs"} placeholder="Paste exact catalog hashes in release order" /></label>
+          <label className="text-sm">Credits JSON<RclTextarea value={creditsJSON} onChange={event => setCreditsJSON(event.target.value)} rows={4} spellCheck={false} className={controlClass + " font-mono text-xs"} /></label>
+          <label className="text-sm">Existing owner artwork references JSON<RclTextarea value={assetsJSON} onChange={event => setAssetsJSON(event.target.value)} rows={4} spellCheck={false} className={controlClass + " font-mono text-xs"} /></label>
+          <label className="text-sm">Operator rights decisions JSON<RclTextarea value={rightsJSON} onChange={event => setRightsJSON(event.target.value)} rows={4} spellCheck={false} className={controlClass + " font-mono text-xs"} /></label>
+          <label className="text-sm">Existing transformation lineage JSON<RclTextarea value={derivationsJSON} onChange={event => setDerivationsJSON(event.target.value)} rows={4} spellCheck={false} className={controlClass + " font-mono text-xs"} /></label>
           <p className="text-xs text-app-muted-foreground">The EP assessment requires four to six distinct exact hashes. Every track hash must already exist in the local catalog. Nested JSON is evidence input, not proof: artist and asset adapters must resolve their owner references before operator review.</p>
-          <button disabled={busy} onClick={() => void save()} className="rounded-md bg-app-primary px-4 py-2 font-semibold text-app-primary-foreground">Save next immutable draft revision</button>
+          <RclButton type="submit" disabled={busy} onClick={() => void save()} className="rounded-md bg-app-primary px-4 py-2 font-semibold text-app-primary-foreground">Save next immutable draft revision</RclButton>
         </div>
       </section>
       <section className="rounded-xl border border-app-border bg-app-surface p-4 sm:p-5">
@@ -173,8 +179,8 @@ export function ReleasesPage() {
               <code className="block break-all">{item.track_sha256}</code><p className="mt-1">{item.decision_status} {item.decision_id ? `· ${item.decision_id}` : "· no operator decision"}</p>
               <p>License: {item.source_license || "missing"} · use: {item.usage_scope}</p><p className="break-all">Receipt: {item.evidence_ref || "missing"}</p>
             </li>)}</ul>
-            <label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" checked={reviewedSourceRights} onChange={event => setReviewedSourceRights(event.target.checked)} className="mt-1" /><span>I inspected each pinned source receipt and confirm the listed license and usage scope for this exact release revision.</span></label>
-            <button disabled={busy || !reviewedSourceRights || !assessment.edition.track_rights.length} onClick={() => void confirmRights()} className="mt-3 rounded-md border px-4 py-2 text-sm font-semibold">Record exact-hash rights decisions</button>
+            <RclCheckbox className="mt-4 flex items-start gap-2 text-sm" label={<><span>I inspected each pinned source receipt and confirm the listed license and usage scope for this exact release revision.</span></>} checked={reviewedSourceRights} onChange={event => setReviewedSourceRights(event.target.checked)} />
+            <RclButton type="submit" disabled={busy || !reviewedSourceRights || !assessment.edition.track_rights.length} onClick={() => void confirmRights()} className="mt-3 rounded-md border px-4 py-2 text-sm font-semibold">Record exact-hash rights decisions</RclButton>
             {!!assessment.edition.rights_decisions?.length && <ul className="mt-3 space-y-1">{assessment.edition.rights_decisions.map(item => <li key={item.decision_id} className="text-xs">{item.decision} · {item.track_sha256} · {item.source_license} · {item.usage_scope} · {item.reviewer_source}</li>)}</ul>}
           </section>
           <section className="mt-5 rounded-lg border border-app-border p-4">
@@ -185,10 +191,10 @@ export function ReleasesPage() {
               <code className="mt-1 block break-all text-xs text-app-muted-foreground">SHA-256 {track.track_sha256}</code>
               <audio controls preload="none" className="mt-2 w-full" src={sourceAudioUrl(track.track_sha256)} aria-label={`Listen to release track ${track.order}, exact hash ${track.track_sha256}`} />
             </li>)}</ol>
-            <label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" checked={heardAllTracks} onChange={event => setHeardAllTracks(event.target.checked)} disabled={!assessment.eligibility.ready_for_operator_judgment} className="mt-1" /><span>I listened to every track in this exact ordered revision and am recording one decision for the assembled EP.</span></label>
-            <label className="mt-4 block text-sm">Batch decision<select value={reviewDecision} onChange={event => setReviewDecision(event.target.value as "approved" | "changes_requested")} disabled={!assessment.eligibility.ready_for_operator_judgment} className={controlClass}><option value="approved">Approve this EP version</option><option value="changes_requested">Request changes</option></select></label>
-            <label className="mt-3 block text-sm">Operator note<textarea value={reviewNote} onChange={event => setReviewNote(event.target.value)} maxLength={4000} rows={3} disabled={!assessment.eligibility.ready_for_operator_judgment} className={controlClass} /></label>
-            <button disabled={busy || !assessment.eligibility.ready_for_operator_judgment || !heardAllTracks} onClick={() => void review()} className="mt-3 rounded-md bg-app-primary px-4 py-2 font-semibold text-app-primary-foreground">Record one-batch operator decision</button>
+            <RclCheckbox className="mt-4 flex items-start gap-2 text-sm" label={<><span>I listened to every track in this exact ordered revision and am recording one decision for the assembled EP.</span></>} checked={heardAllTracks} onChange={event => setHeardAllTracks(event.target.checked)} disabled={!assessment.eligibility.ready_for_operator_judgment} />
+            <label className="mt-4 block text-sm">Batch decision<RclSelect options={[{ value: "approved", label: "Approve this EP version" }, { value: "changes_requested", label: "Request changes" }]} value={reviewDecision} onValueChange={selectedValue => setReviewDecision(selectedValue as "approved" | "changes_requested")} disabled={!assessment.eligibility.ready_for_operator_judgment} className={controlClass}></RclSelect></label>
+            <label className="mt-3 block text-sm">Operator note<RclTextarea value={reviewNote} onChange={event => setReviewNote(event.target.value)} maxLength={4000} rows={3} disabled={!assessment.eligibility.ready_for_operator_judgment} className={controlClass} /></label>
+            <RclButton type="submit" disabled={busy || !assessment.eligibility.ready_for_operator_judgment || !heardAllTracks} onClick={() => void review()} className="mt-3 rounded-md bg-app-primary px-4 py-2 font-semibold text-app-primary-foreground">Record one-batch operator decision</RclButton>
             {!!assessment.reviews.length && <ul className="mt-4 space-y-2">{assessment.reviews.map(item => <li key={item.review_id} className="rounded-md bg-app-surface-muted p-3 text-sm"><strong>{item.decision}</strong> · revision {item.revision} · {new Date(item.created_at).toLocaleString()}<p className="mt-1">{item.note || "No note recorded."}</p></li>)}</ul>}
           </section>
         </>}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router-dom";
-import { ExperienceSurface } from "@vrooli/react-component-library/ExperienceSurface/1.0.3";
+import { ExperienceSurface } from "@vrooli/react-component-library/ExperienceSurface/1";
 import { AmbientShell } from "../components/AmbientShell";
 import { RoomVisual } from "../components/RoomVisual";
 import { useBoardController } from "../lib/boardContext";

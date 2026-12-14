@@ -185,7 +185,7 @@ describe('UnifiedSidebar', () => {
       const resizeHandle = screen.getByRole('separator', { name: 'Resize sidebar' });
       fireEvent.mouseDown(resizeHandle, { clientX: 360 });
 
-      // The resize handle should be active (would have bg-blue-500 class)
+      // The resize handle should be active (would have bg-[color:var(--color-primary-blue-500)] class)
       // We can verify by checking the handle is still there and the component is functional
       expect(resizeHandle).toBeInTheDocument();
     });
@@ -196,6 +196,26 @@ describe('UnifiedSidebar', () => {
       const resizeHandle = screen.getByRole('separator', { name: 'Resize sidebar' });
       // Default width is 360
       expect(resizeHandle).toHaveAttribute('aria-valuenow', '360');
+    });
+
+    it('keyboard-resizes the focused separator and clamps at both bounds', () => {
+      render(<UnifiedSidebar {...defaultProps} initialWidth={360} />);
+      const handle = screen.getByRole('separator', { name: 'Resize sidebar' });
+
+      expect(handle).toHaveAttribute('tabindex', '0');
+      expect(handle).toHaveAttribute('aria-valuemin');
+      expect(handle).toHaveAttribute('aria-valuemax');
+      handle.focus();
+      fireEvent.keyDown(handle, { key: 'ArrowRight' });
+      expect(handle).toHaveAttribute('aria-valuenow', '376');
+      expect(document.activeElement).toBe(handle);
+      fireEvent.keyDown(handle, { key: 'Home' });
+      const minWidth = Number(handle.getAttribute('aria-valuemin'));
+      expect(handle).toHaveAttribute('aria-valuenow', String(minWidth));
+      fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+      expect(handle).toHaveAttribute('aria-valuenow', String(minWidth));
+      fireEvent.keyDown(handle, { key: 'End' });
+      expect(handle).toHaveAttribute('aria-valuenow', handle.getAttribute('aria-valuemax'));
     });
   });
 

@@ -73,7 +73,7 @@ export function PlaybackSection({
         <div className="space-y-5">
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm text-gray-300">Frame Duration</label>
+              <label className="text-sm text-[color:var(--color-neutral-gray-300)]">Frame Duration</label>
               <span className="text-sm font-medium text-flow-accent">{(frameDuration / 1000).toFixed(1)}s</span>
             </div>
             <RangeSlider
@@ -84,7 +84,7 @@ export function PlaybackSection({
               onChange={onFrameDurationChange}
               ariaLabel="Frame duration"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
               <span>Fast (0.8s)</span>
               <span>Slow (6s)</span>
             </div>

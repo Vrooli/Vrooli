@@ -51,17 +51,17 @@ export function WatermarkNotice({ onOpenSettings }: WatermarkNoticeProps) {
     : `${LANDING_PAGE_URL}/pricing`;
 
   return (
-    <div className="bg-gradient-to-r from-purple-900/20 to-blue-900/20 border border-purple-500/30 rounded-lg px-4 py-3">
+    <div className="bg-gradient-to-r from-[color:var(--color-accent-purple-900)]/20 to-[color:var(--color-primary-blue-900)]/20 border border-[color:var(--color-accent-purple-500)]/30 rounded-lg px-4 py-3">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Crown size={18} className="text-purple-400 flex-shrink-0" />
+          <Crown size={18} className="text-[color:var(--color-accent-purple-400)] flex-shrink-0" />
           <div className="text-sm">
-            <span className="text-gray-300">
+            <span className="text-[color:var(--color-neutral-gray-300)]">
               Your exports include a{' '}
-              <span className="text-purple-300 font-medium">Browser Automation Studio</span>{' '}
+              <span className="text-[color:var(--color-accent-purple-300)] font-medium">Browser Automation Studio</span>{' '}
               watermark.
             </span>
-            <span className="text-gray-400 ml-1">
+            <span className="text-[color:var(--color-neutral-gray-400)] ml-1">
               ({tierConfig.label} plan)
             </span>
           </div>
@@ -74,8 +74,8 @@ export function WatermarkNotice({ onOpenSettings }: WatermarkNoticeProps) {
             rel="noopener noreferrer"
             className="
               flex items-center gap-1.5 px-3 py-1.5 rounded-lg
-              bg-purple-600/30 hover:bg-purple-600/50
-              text-purple-200 hover:text-purple-100
+              bg-[color:var(--color-accent-purple-600)]/30 hover:bg-[color:var(--color-accent-purple-600)]/50
+              text-[color:var(--color-accent-purple-200)] hover:text-[color:var(--color-accent-purple-100)]
               text-xs font-medium
               transition-colors
             "
@@ -89,7 +89,7 @@ export function WatermarkNotice({ onOpenSettings }: WatermarkNoticeProps) {
               onClick={onOpenSettings}
               className="
                 px-2 py-1.5 rounded-lg
-                text-gray-400 hover:text-gray-300 hover:bg-gray-700
+                text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)]
                 text-xs
                 transition-colors
               "
@@ -100,7 +100,7 @@ export function WatermarkNotice({ onOpenSettings }: WatermarkNoticeProps) {
 
           <button
             onClick={handleDismiss}
-            className="p-1 text-gray-500 hover:text-gray-300 transition-colors"
+            className="p-1 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] transition-colors"
             aria-label="Dismiss notice"
           >
             <X size={16} />

@@ -4,7 +4,7 @@ import { Archive, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { AsyncSection } from "../components/AsyncSection";
-import { ConfirmDialog } from "../components/ConfirmDialog";
+import { AlertDialog as ConfirmDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { StatusChip } from "../components/ui/status-chip";
 import { VerifiedChip } from "../components/ui/verified-chip";
@@ -20,6 +20,7 @@ import { formatAge } from "../lib/format";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 function groupByOwner(rows: CoverageRow[], fallback: string): Map<string, CoverageRow[]> {
   const groups = new Map<string, CoverageRow[]>();
@@ -114,7 +115,7 @@ export function TargetsPage() {
                       data-testid={selectors.targets.row({ id: row.target.id })}
                       className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3"
                     >
-                      <button
+                      <RclButton
                         type="button"
                         onClick={() => setInspecting(row)}
                         className="min-w-0 flex-1 text-start"
@@ -128,7 +129,7 @@ export function TargetsPage() {
                           </span>
                           <span className="truncate font-mono">{row.target.locator}</span>
                         </span>
-                      </button>
+                      </RclButton>
                       {row.target.critical && (
                         <StatusChip tone="warning" labelKey={strings.targets.critical} />
                       )}
@@ -161,14 +162,14 @@ export function TargetsPage() {
       <TargetInspector row={inspecting} onClose={() => setInspecting(null)} />
       <ConfirmDialog
         open={deregistering !== null}
-        onClose={() => setDeregistering(null)}
+        onCancel={() => setDeregistering(null)}
         onConfirm={confirmDeregister}
         title={t(strings.targets.deregisterTitle)}
-        body={t(strings.targets.deregisterBody, { name: deregistering?.target.name ?? "" })}
+        description={t(strings.targets.deregisterBody, { name: deregistering?.target.name ?? "" })}
         confirmLabel={t(strings.targets.deregister)}
-        danger
+        destructive
         busy={deregister.isPending}
-        confirmTestId={selectors.targets.deregisterConfirm}
+        testIdPrefix={selectors.targets.deregisterConfirmPrefix}
       />
     </section>
   );

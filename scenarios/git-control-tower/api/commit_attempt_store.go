@@ -2,18 +2,22 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	commitattemptflow "git-control-tower/internal/commitattempt/flow"
+	commitattemptflowgen "git-control-tower/internal/commitattempt/flow/generated"
 	"git-control-tower/internal/dbschema"
 )
 
 const (
-	commitAttemptRunning   = "running"
-	commitAttemptCommitted = "committed"
-	commitAttemptUnknown   = "unknown"
+	commitAttemptRunning   = string(commitattemptflowgen.CommitAttemptLifecycleRunning)
+	commitAttemptCommitted = string(commitattemptflowgen.CommitAttemptLifecycleCommitted)
+	commitAttemptFailed    = string(commitattemptflowgen.CommitAttemptLifecycleFailed)
+	commitAttemptUnknown   = string(commitattemptflowgen.CommitAttemptLifecycleUnknown)
 )
 
 var (
@@ -36,6 +40,18 @@ type CommitAttempt struct {
 	MutationMS    int64
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	Queue         *CommitQueueSubject
+}
+
+type CommitQueueSubject struct {
+	RepositoryID   string
+	EntryID        string
+	SnapshotDigest string
+}
+
+type CommitQueueCompletion struct {
+	IntentID string
+	CommitQueueSubject
 }
 
 type CommitAttemptRecorder interface {
@@ -122,24 +138,86 @@ func (s *SQLiteCommitAttemptStore) Begin(ctx context.Context, attempt CommitAtte
 		return errors.New("complete commit attempt identity is required")
 	}
 	now := time.Now().UTC()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO git_commit_attempts (intent_id,repository,base_head,candidate_tree,message_digest,amend,state,created_at,updated_at)
+	var executor interface {
+		ExecContext(context.Context, string, ...any) (sql.Result, error)
+	} = s.db
+	var tx *sql.Tx
+	if attempt.Queue != nil {
+		if attempt.Queue.RepositoryID == "" || attempt.Queue.EntryID == "" || attempt.Queue.SnapshotDigest == "" {
+			return errors.New("complete queue subject is required")
+		}
+		var err error
+		tx, err = s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		executor = tx
+	}
+	_, err := executor.ExecContext(ctx, `INSERT INTO git_commit_attempts (intent_id,repository,base_head,candidate_tree,message_digest,amend,state,created_at,updated_at)
 		VALUES (?,?,?,?,?,?,?,?,?)`, attempt.IntentID, attempt.Repository, attempt.BaseHead, attempt.CandidateTree, attempt.MessageDigest, attempt.Amend, commitAttemptRunning, now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano))
 	if err != nil {
+		if tx != nil {
+			_ = tx.Rollback()
+		}
 		var existing CommitAttempt
 		if readErr := s.read(ctx, attempt.IntentID, &existing); readErr == nil {
 			return ErrCommitAttemptConflict
 		}
 		return fmt.Errorf("persist commit attempt before Git mutation: %w", err)
 	}
+	if tx != nil {
+		q := attempt.Queue
+		if _, err := tx.ExecContext(ctx, `INSERT INTO git_commit_queue_completions (intent_id,repository_id,entry_id,snapshot_digest) VALUES (?,?,?,?)`,
+			attempt.IntentID, q.RepositoryID, q.EntryID, q.SnapshotDigest); err != nil {
+			return fmt.Errorf("persist commit queue subject: %w", err)
+		}
+		return tx.Commit()
+	}
 	return nil
+}
+
+func (s *SQLiteCommitAttemptStore) PendingQueueCompletions(ctx context.Context, after string, limit int) ([]CommitQueueCompletion, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT q.intent_id,q.repository_id,q.entry_id,q.snapshot_digest
+		FROM git_commit_queue_completions q JOIN git_commit_attempts a USING(intent_id)
+		WHERE a.state=? AND q.intent_id>? ORDER BY q.intent_id LIMIT ?`, commitAttemptCommitted, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var pending []CommitQueueCompletion
+	for rows.Next() {
+		var item CommitQueueCompletion
+		if err := rows.Scan(&item.IntentID, &item.RepositoryID, &item.EntryID, &item.SnapshotDigest); err != nil {
+			return nil, err
+		}
+		pending = append(pending, item)
+	}
+	return pending, rows.Err()
+}
+
+func (s *SQLiteCommitAttemptStore) AcknowledgeQueueCompletion(ctx context.Context, intentID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM git_commit_queue_completions WHERE intent_id=?`, intentID)
+	return err
 }
 
 func (s *SQLiteCommitAttemptStore) Settle(ctx context.Context, intentID, state, commitHash string, outcome ...CommitAttemptOutcome) error {
 	if s == nil || s.db == nil {
 		return errors.New("commit attempt store is not configured")
 	}
-	if state != commitAttemptCommitted && state != commitAttemptUnknown {
+	var event commitattemptflow.Event
+	switch state {
+	case commitAttemptCommitted:
+		event = commitattemptflowgen.CommitAttemptLifecycleSettleCommitted
+	case commitAttemptFailed:
+		event = commitattemptflowgen.CommitAttemptLifecycleSettleFailed
+	case commitAttemptUnknown:
+		event = commitattemptflowgen.CommitAttemptLifecycleSettleUnknown
+	default:
 		return fmt.Errorf("invalid terminal commit attempt state %q", state)
+	}
+	if _, err := commitattemptflow.TransitionCommitAttemptLifecycle(commitattemptflowgen.CommitAttemptLifecycleRunning, event); err != nil {
+		return fmt.Errorf("commit attempt transition rejected: %w", err)
 	}
 	if state == commitAttemptCommitted && strings.TrimSpace(commitHash) == "" {
 		return errors.New("committed attempt requires a commit hash")

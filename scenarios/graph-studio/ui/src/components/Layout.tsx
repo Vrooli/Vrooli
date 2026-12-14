@@ -5,7 +5,7 @@ import {
 } from '@vrooli/react-component-library/AppShell/2'
 import { LayoutDashboard, FolderTree, Puzzle, Settings, PanelsTopLeft, Plus } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Button } from '@vrooli/react-component-library/Button/2.2.17'
+import { Button } from '@vrooli/react-component-library/Button/2'
 
 interface LayoutProps { children: ReactNode }
 

@@ -19,8 +19,10 @@ func (s *Service) applyStage(ctx context.Context, d *Desk, snap *Snapshot, name 
 		return nil
 	}
 	if !job.State.Terminal() {
+		run.Error, run.ErrorCode, run.Retryable = job.Error, job.ErrorCode, job.Retryable
 		return nil
 	}
+	run.Error, run.ErrorCode, run.Retryable = "", "", false
 	run.FinishedAt = s.now()
 	switch job.State {
 	case reviewjobs.Succeeded:
@@ -29,7 +31,7 @@ func (s *Service) applyStage(ctx context.Context, d *Desk, snap *Snapshot, name 
 		run.State = "cancelled"
 		return nil
 	default:
-		run.State, run.Error, run.Retryable = "failed", job.Error, job.Retryable
+		run.State, run.Error, run.ErrorCode, run.Retryable = "failed", job.Error, job.ErrorCode, job.Retryable
 		return nil
 	}
 	if run.Applied {

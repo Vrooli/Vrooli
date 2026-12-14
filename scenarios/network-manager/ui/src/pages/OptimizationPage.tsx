@@ -10,6 +10,7 @@ import {
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const panelClass = "rounded-panel border border-app-border bg-app-surface p-4";
 const buttonClass = "rounded-control bg-app-primary px-3 py-2 text-sm font-medium text-app-primary-foreground";
@@ -40,25 +41,25 @@ export function OptimizationPage() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={buttonClass} onClick={() => createRun.mutate()}>
+        <RclButton type="button" className={buttonClass} onClick={() => createRun.mutate()}>
           {t(strings.pages.optimization.start)}
-        </button>
-        <button
+        </RclButton>
+        <RclButton
           type="button"
           className={secondaryButtonClass}
           disabled={!run}
           onClick={() => run && scoreRun.mutate(run.id)}
         >
           {t(strings.pages.optimization.score)}
-        </button>
-        <button
+        </RclButton>
+        <RclButton
           type="button"
           className={secondaryButtonClass}
           disabled={!run || !topCandidate}
           onClick={() => run && topCandidate && approveCandidate.mutate({ runId: run.id, candidateId: topCandidate.id })}
         >
           {t(strings.pages.optimization.approve)}
-        </button>
+        </RclButton>
       </div>
 
       {!run && (

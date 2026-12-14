@@ -9,7 +9,7 @@ import { conversationsClient, deliveryClient } from "../api/notifications";
 import { ListGroup, ListItem } from "../components/ListRow";
 import { Page } from "../components/Page";
 import { EmptyNotice, InlineNote, QueryError } from "../components/QueryNotice";
-import { SkeletonRows } from "../components/Skeleton";
+import { SkeletonRows } from "../components/SkeletonRows";
 import { SourceLink } from "../components/SourceLink";
 import { Time } from "../components/Time";
 import { selectors } from "../consts/selectors";

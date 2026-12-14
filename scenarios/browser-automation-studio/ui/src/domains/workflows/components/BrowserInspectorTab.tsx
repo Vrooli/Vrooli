@@ -177,10 +177,10 @@ const BrowserInspectorTab: React.FC<BrowserInspectorTabProps> = ({ url, onSelect
     return (
       <div key={node.selector} className="select-none">
         <div 
-          className={`flex items-center gap-1 px-2 py-1 hover:bg-gray-700 rounded cursor-pointer ${
-            isSelected ? 'bg-blue-900/30 border-l-2 border-blue-400' : ''
-          } ${isInteractive ? 'text-blue-300' : 'text-gray-300'}`}
-          style={{ paddingLeft: `${depth * 20 + 8}px` }}
+          ref={(element) => element?.style.setProperty("--tree-depth", String(depth))}
+          className={`flex items-center gap-1 pl-[calc(var(--tree-depth)_*_20px_+_8px)] py-1 pr-2 hover:bg-[color:var(--color-neutral-gray-700)] rounded cursor-pointer ${
+            isSelected ? 'bg-[color:var(--color-primary-blue-900)]/30 border-l-2 border-[color:var(--color-primary-blue-400)]' : ''
+          } ${isInteractive ? 'text-[color:var(--color-primary-blue-300)]' : 'text-[color:var(--color-neutral-gray-300)]'}`}
           onClick={() => selectNode(node)}
         >
           {hasChildren && (
@@ -189,7 +189,7 @@ const BrowserInspectorTab: React.FC<BrowserInspectorTabProps> = ({ url, onSelect
                 e.stopPropagation();
                 toggleNode(node.selector);
               }}
-              className="p-0.5 hover:bg-gray-600 rounded"
+              className="p-0.5 hover:bg-[color:var(--color-neutral-gray-600)] rounded"
             >
               {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </button>
@@ -198,13 +198,13 @@ const BrowserInspectorTab: React.FC<BrowserInspectorTabProps> = ({ url, onSelect
           
           <span className="font-mono text-xs">
             &lt;{node.tagName ? node.tagName.toLowerCase() : 'unknown'}
-            {node.id && <span className="text-green-400"> id="{node.id}"</span>}
-            {node.className && <span className="text-yellow-400"> class="{node.className.substring(0, 30)}..."</span>}
+            {node.id && <span className="text-[color:var(--color-success-green-400)]"> id="{node.id}"</span>}
+            {node.className && <span className="text-[color:var(--color-warning-yellow-400)]"> class="{node.className.substring(0, 30)}..."</span>}
             &gt;
           </span>
           
           {node.text && (
-            <span className="text-xs text-gray-500 ml-2 truncate max-w-[200px]">
+            <span className="text-xs text-[color:var(--color-neutral-gray-500)] ml-2 truncate max-w-[200px]">
               {node.text.substring(0, 50)}
             </span>
           )}
@@ -224,19 +224,19 @@ const BrowserInspectorTab: React.FC<BrowserInspectorTabProps> = ({ url, onSelect
       <div className="space-y-4">
         <div className="flex gap-2">
           <div className="flex-1 relative">
-            <Search size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+            <Search size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[color:var(--color-neutral-gray-400)]" />
             <input
               type="text"
               placeholder="Search elements by tag, id, class, or text..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-10 py-2 bg-flow-bg border border-gray-700 rounded-lg text-sm focus:border-blue-400 focus:outline-none"
+              className="w-full pl-10 pr-10 py-2 bg-flow-bg border border-[color:var(--color-neutral-gray-700)] rounded-lg text-sm focus:border-[color:var(--color-primary-blue-400)] focus:outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] transition-colors"
                 aria-label="Clear element search"
               >
                 <X size={16} />
@@ -246,7 +246,7 @@ const BrowserInspectorTab: React.FC<BrowserInspectorTabProps> = ({ url, onSelect
           <button
             onClick={fetchDOMTree}
             disabled={isLoading || !url}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            className="px-4 py-2 bg-app-primary text-[color:var(--color-contrast-light)] rounded-lg hover:bg-[color:var(--color-primary-blue-700)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
           >
             {isLoading ? (
               <>
@@ -263,13 +263,13 @@ const BrowserInspectorTab: React.FC<BrowserInspectorTabProps> = ({ url, onSelect
         </div>
 
         {domTree ? (
-          <div className="bg-flow-bg border border-gray-700 rounded-lg">
-            <div className="p-3 border-b border-gray-700">
+          <div className="bg-flow-bg border border-[color:var(--color-neutral-gray-700)] rounded-lg">
+            <div className="p-3 border-b border-[color:var(--color-neutral-gray-700)]">
               <h3 className="text-sm font-medium text-surface flex items-center gap-2">
                 <Code size={16} />
                 DOM Tree Inspector
               </h3>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-[color:var(--color-neutral-gray-400)] mt-1">
                 Click on any element to select it. Interactive elements are highlighted in blue.
               </p>
             </div>
@@ -279,26 +279,26 @@ const BrowserInspectorTab: React.FC<BrowserInspectorTabProps> = ({ url, onSelect
             </div>
             
             {selectedNode && (
-              <div className="p-3 border-t border-gray-700">
+              <div className="p-3 border-t border-[color:var(--color-neutral-gray-700)]">
                 <h4 className="text-sm font-medium text-surface mb-2">Selected Element</h4>
                 <div className="space-y-1 text-xs">
-                  <p><span className="text-gray-400">Tag:</span> {selectedNode.tagName.toLowerCase()}</p>
-                  <p><span className="text-gray-400">Selector:</span> <code className="text-blue-300">{selectedNode.selector}</code></p>
+                  <p><span className="text-[color:var(--color-neutral-gray-400)]">Tag:</span> {selectedNode.tagName.toLowerCase()}</p>
+                  <p><span className="text-[color:var(--color-neutral-gray-400)]">Selector:</span> <code className="text-[color:var(--color-primary-blue-300)]">{selectedNode.selector}</code></p>
                   {selectedNode.text && (
-                    <p><span className="text-gray-400">Text:</span> "{selectedNode.text.substring(0, 100)}"</p>
+                    <p><span className="text-[color:var(--color-neutral-gray-400)]">Text:</span> "{selectedNode.text.substring(0, 100)}"</p>
                   )}
                   {selectedNode.id && (
-                    <p><span className="text-gray-400">ID:</span> {selectedNode.id}</p>
+                    <p><span className="text-[color:var(--color-neutral-gray-400)]">ID:</span> {selectedNode.id}</p>
                   )}
                   {selectedNode.className && (
-                    <p><span className="text-gray-400">Classes:</span> {selectedNode.className}</p>
+                    <p><span className="text-[color:var(--color-neutral-gray-400)]">Classes:</span> {selectedNode.className}</p>
                   )}
                 </div>
               </div>
             )}
           </div>
         ) : (
-          <div className="text-center py-8 text-gray-500">
+          <div className="text-center py-8 text-[color:var(--color-neutral-gray-500)]">
             <Monitor size={32} className="mx-auto mb-2 opacity-50" />
             <p className="text-sm">Click "Fetch DOM Tree" to inspect the page structure</p>
             <p className="text-xs mt-2">This will extract all interactive elements from the page</p>

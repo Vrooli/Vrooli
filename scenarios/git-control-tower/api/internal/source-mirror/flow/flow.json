@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.source-mirror.operation.api",
+  "domain": "git-control-tower",
+  "description": "A durable source mirror operation is prepared before applying, records uncertain outcomes, and can only be retried or settled from states whose evidence permits it.",
+  "model": {
+    "module": "SourceMirrorOperationFlow",
+    "seed": "2026121003",
+    "maxSteps": 7,
+    "traceCount": 12,
+    "verify": {
+      "invariants": ["TypeOK", "TerminalClosure", "IllegalTransitionsPreserveState"]
+    }
+  },
+  "states": [
+    { "id": "prepared", "quint": "Prepared", "initial": true },
+    { "id": "applying", "quint": "Applying" },
+    { "id": "unknown", "quint": "Unknown" },
+    { "id": "applied", "quint": "Applied", "terminal": true }
+  ],
+  "events": [
+    { "id": "begin_apply", "quint": "BeginApply" },
+    { "id": "prove_no_write", "quint": "ProveNoWrite" },
+    { "id": "apply_uncertain", "quint": "ApplyUncertain" },
+    { "id": "apply_confirmed", "quint": "ApplyConfirmed" },
+    { "id": "retry_unknown", "quint": "RetryUnknown" }
+  ],
+  "transitionDefaults": {
+    "invalid": { "to": "self", "wantError": true },
+    "terminal": { "to": "self", "wantError": true }
+  },
+  "transitions": [
+    { "from": "prepared", "event": "begin_apply", "to": "applying" },
+    { "from": "applying", "event": "prove_no_write", "to": "prepared" },
+    { "from": "applying", "event": "apply_uncertain", "to": "unknown" },
+    { "from": "applying", "event": "apply_confirmed", "to": "applied" },
+    { "from": "unknown", "event": "retry_unknown", "to": "applying" }
+  ],
+  "invariants": [
+    { "id": "type_ok", "quint": "TypeOK", "description": "Persisted statuses and lifecycle events stay in their declared finite domains." },
+    { "id": "terminal_closure", "quint": "TerminalClosure", "description": "An applied source mirror operation cannot be reopened." },
+    { "id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "Rejected lifecycle events preserve the durable operation status." }
+  ],
+  "traces": [
+    {
+      "name": "interrupted_apply_proven_to_have_written_nothing",
+      "initial": "prepared",
+      "steps": [
+        { "event": "begin_apply", "want": "applying", "wantError": false },
+        { "event": "prove_no_write", "want": "prepared", "wantError": false }
+      ]
+    },
+    {
+      "name": "uncertain_apply_requires_explicit_retry",
+      "initial": "prepared",
+      "steps": [
+        { "event": "begin_apply", "want": "applying", "wantError": false },
+        { "event": "apply_uncertain", "want": "unknown", "wantError": false },
+        { "event": "retry_unknown", "want": "applying", "wantError": false },
+        { "event": "apply_confirmed", "want": "applied", "wantError": false },
+        { "event": "retry_unknown", "want": "applied", "wantError": true }
+      ]
+    },
+    {
+      "name": "confirmed_apply_is_terminal",
+      "initial": "prepared",
+      "steps": [
+        { "event": "begin_apply", "want": "applying", "wantError": false },
+        { "event": "apply_confirmed", "want": "applied", "wantError": false },
+        { "event": "prove_no_write", "want": "applied", "wantError": true }
+      ]
+    }
+  ],
+  "runtime": {
+    "go": {
+      "package": "flow",
+      "statusType": "Status",
+      "eventType": "Event",
+      "constantPrefix": "SourceMirrorOperation"
+    }
+  },
+  "replay": {
+    "transition": {
+      "function": "TransitionSourceMirrorOperation",
+      "stateType": "State",
+      "statusField": "Status"
+    }
+  }
+}

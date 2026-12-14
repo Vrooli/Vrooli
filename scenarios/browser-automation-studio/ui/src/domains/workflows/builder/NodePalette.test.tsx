@@ -54,6 +54,19 @@ describe(
       expect(uniqueTypes.size).toBe(ALL_NODE_TYPES.length);
     });
 
+    it('opens node help in the shared responsive dialog and closes through its accessible control', async () => {
+      render(<NodePalette />);
+
+      fireEvent.click(screen.getByTestId('node-palette-navigate-help-button'));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Navigate' });
+      expect(dialog).toBeInTheDocument();
+      expect(screen.getByText(/Type:/)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('node-palette.help-dialog.backdrop'));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigate' })).not.toBeInTheDocument());
+    });
+
     it('organizes nodes into exactly seven categories with deterministic defaults [REQ:BAS-UX-PALETTE-CATEGORIES]', () => {
       const { container } = render(<NodePalette />);
 

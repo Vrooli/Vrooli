@@ -7,7 +7,7 @@ import { FormSection } from "@vrooli/react-component-library/FormSection/1";
 import { DirtyStateGuard } from "@vrooli/react-component-library/DirtyStateGuard/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { Select } from "@vrooli/react-component-library/Select/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { useSurfaceState } from "../hooks/useSurfaceState";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -18,6 +18,7 @@ import { formatDate } from "../i18n/format";
 import { errorMessage } from "../lib/errorMessage";
 import { WriteFieldset } from "../features/access/WriteFieldset";
 import { useCanWrite } from "../features/access/useWriteAccess";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const timestampLabel = (timestamp?: { seconds: bigint | number; nanos?: number }) => timestamp ? formatDate(new Date(Number(timestamp.seconds) * 1000 + Math.floor((timestamp.nanos ?? 0) / 1_000_000))) : "—";
 const operatorFields = [
@@ -151,9 +152,9 @@ export function AdaptersPage() {
         <CardContent className="grid gap-4">
           <p className="text-sm text-app-muted-foreground">{t(strings.pages.adapters.operatorInputDescription)}</p>
           <div className="overflow-x-auto rounded border">
-            <table data-testid="operator-input-status" className="w-full text-left text-sm"><caption className="sr-only">{t(strings.pages.adapters.operatorInputStatusCaption)}</caption><thead><tr><th className="p-2">{t(strings.pages.adapters.field)}</th><th className="p-2">{t(strings.pages.adapters.status)}</th><th className="p-2">{t(strings.pages.adapters.observed)}</th><th className="p-2">{t(strings.pages.adapters.reason)}</th></tr></thead><tbody>
+            <Table mode="semantic" data-testid="operator-input-status" className="w-full text-left text-sm"><caption className="sr-only">{t(strings.pages.adapters.operatorInputStatusCaption)}</caption><thead><tr><th className="p-2">{t(strings.pages.adapters.field)}</th><th className="p-2">{t(strings.pages.adapters.status)}</th><th className="p-2">{t(strings.pages.adapters.observed)}</th><th className="p-2">{t(strings.pages.adapters.reason)}</th></tr></thead><tbody>
               {(operatorStatus.data?.fields ?? operatorFields.map(([path, , kind]) => ({ path, status: kind === "derived-rate" ? "rejected" : "absent", observedAt: undefined, reason: kind === "derived-rate" ? "Derived rate; not a journal input." : "" }))).map((field) => <tr key={field.path}><td className="p-2 font-medium">{field.path}</td><td className="p-2">{field.status}</td><td className="p-2">{timestampLabel(field.observedAt)}</td><td className="p-2">{field.reason || "—"}</td></tr>)}
-            </tbody></table>
+            </tbody></Table>
           </div>
           <WriteFieldset>
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); operatorMutation.mutate(false); }}>

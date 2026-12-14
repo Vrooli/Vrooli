@@ -40,6 +40,16 @@ describe("draft store", () => {
     expect(readAskAttempt("owner-2", "ask-1")).toBeNull();
   });
 
+  it("restores response file metadata on an uncertain attempt after reload", () => {
+    const attachment = { name: "notes.csv", sha256: "a".repeat(64), mediaType: "application/octet-stream", sizeBytes: 10 };
+    writeAskAttempt("owner-1", "ask-1", { subject: "owner-1", answer: "close", note: "", responses: [], attachmentNotes: [], changes: {}, images: [], attachments: [attachment] });
+    const key = window.sessionStorage.key(0) ?? "";
+    const saved = window.sessionStorage.getItem(key) ?? "";
+    clearAskDrafts();
+    window.sessionStorage.setItem(key, saved);
+    expect(readAskAttempt("owner-1", "ask-1")?.attachments).toEqual([attachment]);
+  });
+
   it("clears one draft without touching another", () => {
     writeAskDraft("owner-1", "ask-1", { ...emptyDraft(), answer: "a" });
     writeAskDraft("owner-1", "ask-2", { ...emptyDraft(), answer: "b" });

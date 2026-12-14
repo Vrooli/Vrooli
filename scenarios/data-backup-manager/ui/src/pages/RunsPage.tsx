@@ -15,6 +15,7 @@ import { tsToDate } from "../lib/proto";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 function RunRow({ run, planName }: { run: Run; planName: string }) {
   const { t } = useTranslation();
@@ -24,7 +25,7 @@ function RunRow({ run, planName }: { run: Run; planName: string }) {
 
   return (
     <li data-testid={selectors.runs.row({ id: run.id })} className="flex flex-col">
-      <button
+      <RclButton
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3 text-start hover:bg-app-surface-muted"
@@ -41,7 +42,7 @@ function RunRow({ run, planName }: { run: Run; planName: string }) {
         <span className="text-xs text-app-muted-foreground">
           {formatDuration(tsToDate(run.startedAt), tsToDate(run.finishedAt))}
         </span>
-      </button>
+      </RclButton>
 
       {open && (
         <div className="border-t border-app-border bg-app-surface-muted/40 px-3 py-2">

@@ -89,10 +89,11 @@ func main() {
 	}
 	tuning := loadSearchTuning(searchJSONPath, commandsProviderID)
 	discovery := aisearch.NewFilesystemDiscoverySource(repoRoot)
-	// Index the top-level vrooli CLI alongside scenario CLIs. The
-	// records carry Origin="vrooli"; the validation handler rejects
-	// "vrooli" because no proto contract exists for it.
-	discovery.ExternalCLIs = []aisearch.ExternalCLI{{Name: "vrooli", Binary: "vrooli"}}
+	// Index the top-level CLI from its repository manifest so command-reference
+	// validation stays aligned with the source contract even when the installed
+	// root binary is stale. Runtime help remains available to external CLIs that
+	// do not publish a manifest.
+	discovery.ExternalCLIs = []aisearch.ExternalCLI{{Name: "vrooli", Binary: "vrooli", Manifest: "cli/manifest.json"}}
 	// NewTunedService assembles the engine FROM the tuning (engine shape, embed
 	// recipe, rerank policy, floor band) and retains the builder so the search
 	// control plane's WriteConfig can re-assemble + re-embed in place when a sweep

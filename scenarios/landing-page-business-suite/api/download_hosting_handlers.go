@@ -41,3 +41,13 @@ func downloadAdminAssetDependencies(downloads *delivery.CatalogService, hosting 
 	deps.IsAssetNotFound = func(err error) bool { return errors.Is(err, delivery.ErrAssetNotFound) }
 	return deps
 }
+
+func componentRegistrationDependencies(downloads *delivery.CatalogService, hosting *delivery.Service, plans *commerce.PlanService) downloadhttp.ComponentRegistrationDependencies {
+	return downloadhttp.ComponentRegistrationDependencies{
+		BundleKey: plans.BundleKey, GetArtifact: hosting.GetArtifact,
+		UpsertAsset: func(ctx context.Context, asset delivery.Asset) (*delivery.Asset, error) {
+			return downloads.UpsertAsset(ctx, asset)
+		},
+		DecodeJSON: decodeJSONBody, WriteError: writeJSONError, WriteData: writeJSONSuccessData,
+	}
+}

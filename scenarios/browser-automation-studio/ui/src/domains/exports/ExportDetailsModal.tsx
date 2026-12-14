@@ -150,17 +150,17 @@ export const ExportDetailsModal: React.FC<ExportDetailsModalProps> = ({
       className="!p-0"
     >
       <div
-        className="bg-gray-900 rounded-xl max-h-[90vh] overflow-y-auto"
+        className="bg-[color:var(--color-neutral-gray-900)] rounded-xl max-h-[90vh] overflow-y-auto"
         data-testid={selectors.exports.detailsModal.root}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-800">
-          <h2 className="text-lg font-semibold text-white truncate pr-4" title={export_.name}>
+        <div className="flex items-center justify-between p-4 border-b border-[color:var(--color-neutral-gray-800)]">
+          <h2 className="text-lg font-semibold text-[color:var(--color-contrast-light)] truncate pr-4" title={export_.name}>
             {export_.name}
           </h2>
           <button
             onClick={onClose}
-            className="p-1 text-gray-400 hover:text-white transition-colors"
+            className="p-1 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] transition-colors"
             data-testid={selectors.exports.detailsModal.closeButton}
           >
             <X size={20} />
@@ -183,7 +183,7 @@ export const ExportDetailsModal: React.FC<ExportDetailsModalProps> = ({
           )}
 
           {/* Status badge */}
-          <div className={`absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gray-900/80 backdrop-blur-sm ${statusCfg.color} text-sm`}>
+          <div className={`absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[color:var(--color-neutral-gray-900)]/80 backdrop-blur-sm ${statusCfg.color} text-sm`}>
             <StatusIcon size={14} className={export_.status === 'processing' ? 'animate-spin' : ''} />
             {statusCfg.label}
           </div>
@@ -236,26 +236,26 @@ export const ExportDetailsModal: React.FC<ExportDetailsModalProps> = ({
               icon={<FolderOpen size={14} />}
               label="Location"
               value={export_.storageUrl ? truncatePath(export_.storageUrl) : 'Downloaded to browser'}
-              valueClass={export_.storageUrl ? "text-gray-300 font-mono text-xs" : "text-gray-400 italic"}
+              valueClass={export_.storageUrl ? "text-[color:var(--color-neutral-gray-300)] font-mono text-xs" : "text-[color:var(--color-neutral-gray-400)] italic"}
               title={export_.storageUrl || 'File was downloaded directly to your browser'}
             />
           </div>
 
           {/* Error section (for failed exports) */}
           {export_.status === 'failed' && export_.error && (
-            <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
-              <div className="flex items-center gap-2 text-red-400 mb-1">
+            <div className="p-3 bg-[color:var(--color-danger-red-500)]/10 border border-[color:var(--color-danger-red-500)]/30 rounded-lg">
+              <div className="flex items-center gap-2 text-[color:var(--color-danger-red-400)] mb-1">
                 <AlertTriangle size={14} />
                 <span className="text-sm font-medium">Export Failed</span>
               </div>
-              <p className="text-xs text-red-300">{export_.error}</p>
+              <p className="text-xs text-[color:var(--color-danger-red-300)]">{export_.error}</p>
             </div>
           )}
 
           {/* AI Caption section */}
-          <div className="p-3 bg-gray-800/50 rounded-lg border border-gray-700/50">
+          <div className="p-3 bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg border border-[color:var(--color-neutral-gray-700)]/50">
             <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2 text-sm text-purple-400">
+              <div className="flex items-center gap-2 text-sm text-[color:var(--color-accent-purple-400)]">
                 <Sparkles size={14} />
                 <span>AI Caption</span>
               </div>
@@ -263,7 +263,7 @@ export const ExportDetailsModal: React.FC<ExportDetailsModalProps> = ({
                 <button
                   onClick={handleGenerateCaption}
                   disabled={isGeneratingCaption}
-                  className="text-xs text-flow-accent hover:text-blue-400 transition-colors disabled:opacity-50"
+                  className="text-xs text-flow-accent hover:text-[color:var(--color-primary-blue-400)] transition-colors disabled:opacity-50"
                   data-testid={selectors.exports.detailsModal.generateCaptionButton}
                 >
                   {isGeneratingCaption ? (
@@ -280,10 +280,10 @@ export const ExportDetailsModal: React.FC<ExportDetailsModalProps> = ({
 
             {aiCaption ? (
               <div>
-                <p className="text-sm text-gray-300 mb-2">{aiCaption}</p>
+                <p className="text-sm text-[color:var(--color-neutral-gray-300)] mb-2">{aiCaption}</p>
                 <button
                   onClick={handleCopyCaption}
-                  className="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition-colors"
+                  className="flex items-center gap-1 text-xs text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] transition-colors"
                   data-testid={selectors.exports.detailsModal.copyCaptionButton}
                 >
                   <Copy size={12} />
@@ -291,7 +291,7 @@ export const ExportDetailsModal: React.FC<ExportDetailsModalProps> = ({
                 </button>
               </div>
             ) : (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)]">
                 Generate an AI caption to help share this export on social media or in presentations.
               </p>
             )}
@@ -299,20 +299,20 @@ export const ExportDetailsModal: React.FC<ExportDetailsModalProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="p-4 border-t border-gray-800 space-y-3">
+        <div className="p-4 border-t border-[color:var(--color-neutral-gray-800)] space-y-3">
           {/* Primary action */}
           <div>
             <button
               onClick={handleOpenFolder}
               disabled={!canOpenFolder}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-flow-accent text-white rounded-lg hover:bg-blue-600 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-app-primary transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
               data-testid={selectors.exports.detailsModal.downloadButton}
             >
               <FolderOpen size={16} />
               Show in Folder
             </button>
             {openFolderDisabledReason && (
-              <p className="text-xs text-gray-500 text-center mt-1">{openFolderDisabledReason}</p>
+              <p className="text-xs text-[color:var(--color-neutral-gray-500)] text-center mt-1">{openFolderDisabledReason}</p>
             )}
           </div>
 
@@ -320,7 +320,7 @@ export const ExportDetailsModal: React.FC<ExportDetailsModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={onEdit}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-gray-300 hover:text-white border border-gray-700 hover:border-gray-600 rounded-lg transition-colors"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)] border border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)] rounded-lg transition-colors"
               data-testid={selectors.exports.detailsModal.editButton}
             >
               <Pencil size={14} />
@@ -329,7 +329,7 @@ export const ExportDetailsModal: React.FC<ExportDetailsModalProps> = ({
             <button
               onClick={handleCopyPath}
               disabled={!hasStorageUrl}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-gray-300 hover:text-white border border-gray-700 hover:border-gray-600 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)] border border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)] rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               data-testid={selectors.exports.detailsModal.copyLinkButton}
             >
               <Copy size={14} />
@@ -337,7 +337,7 @@ export const ExportDetailsModal: React.FC<ExportDetailsModalProps> = ({
             </button>
             <button
               onClick={onDelete}
-              className="flex items-center justify-center gap-2 px-4 py-2 text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-500/50 rounded-lg transition-colors"
+              className="flex items-center justify-center gap-2 px-4 py-2 text-[color:var(--color-danger-red-400)] hover:text-[color:var(--color-danger-red-300)] border border-[color:var(--color-danger-red-500)]/30 hover:border-[color:var(--color-danger-red-500)]/50 rounded-lg transition-colors"
               data-testid={selectors.exports.detailsModal.deleteButton}
             >
               <Trash2 size={14} />
@@ -360,11 +360,11 @@ interface DetailItemProps {
 
 const DetailItem: React.FC<DetailItemProps> = ({ icon, label, value, valueClass, title }) => (
   <div className="flex items-start gap-2">
-    <div className="text-gray-500 mt-0.5">{icon}</div>
+    <div className="text-[color:var(--color-neutral-gray-500)] mt-0.5">{icon}</div>
     <div className="min-w-0 flex-1">
-      <div className="text-xs text-gray-500">{label}</div>
+      <div className="text-xs text-[color:var(--color-neutral-gray-500)]">{label}</div>
       <div
-        className={`text-sm truncate ${valueClass ?? 'text-gray-300'}`}
+        className={`text-sm truncate ${valueClass ?? 'text-[color:var(--color-neutral-gray-300)]'}`}
         title={title}
       >
         {value}

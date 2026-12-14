@@ -3,6 +3,10 @@ import type { ZoneCapability, ZoneState } from "@vrooli/proto-types/lighting-con
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { lightingApi } from "./api";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
 
 type Props = {
   controllerId: string;
@@ -40,26 +44,31 @@ export function ManualZoneEditor({ controllerId, zone, desired, maxBrightness, d
   };
   return <div className="lightdesk-zone-controls">
     {zone.supportsLedCountConfiguration ? <div className="lightdesk-zone-configuration">
-      <label>{t(strings.lightDesk.manualUi.ledCount)}<input type="number" min={Math.max(1, zone.minLedCount)} max={zone.maxLedCount} step="1" value={ledCount} aria-label={`${t(strings.lightDesk.manualUi.ledCount)} ${zone.name}`} onChange={(event) => setLEDCount(Number(event.target.value))}/></label>
+      <label>{t(strings.lightDesk.manualUi.ledCount)}<RclInput type="number" min={Math.max(1, zone.minLedCount)} max={zone.maxLedCount} step="1" value={ledCount} aria-label={`${t(strings.lightDesk.manualUi.ledCount)} ${zone.name}`} onChange={(event) => setLEDCount(Number(event.target.value))}/></label>
       <p className="lightdesk-meta">{t(strings.lightDesk.manualUi.lengthHelp, { min: Math.max(1, zone.minLedCount), max: zone.maxLedCount })}</p>
       {zone.setupNeeded ? <p className="lightdesk-warning" role="status">{t(strings.lightDesk.manualUi.setupNeeded)}</p> : null}
-      <button className="lightdesk-button" disabled={disabled || !Number.isInteger(ledCount) || ledCount < Math.max(1, zone.minLedCount) || ledCount > zone.maxLedCount} onClick={() => { void act(() => lightingApi.configureZone(controllerId, zone.zoneId, ledCount), t(strings.lightDesk.manualUi.lengthSaved)); }}>{t(strings.lightDesk.manualUi.saveLength)}</button>
+      <RclButton type="submit" className="lightdesk-button" disabled={disabled || !Number.isInteger(ledCount) || ledCount < Math.max(1, zone.minLedCount) || ledCount > zone.maxLedCount} onClick={() => { void act(() => lightingApi.configureZone(controllerId, zone.zoneId, ledCount), t(strings.lightDesk.manualUi.lengthSaved)); }}>{t(strings.lightDesk.manualUi.saveLength)}</RclButton>
     </div> : null}
     {detail ? <div className="lightdesk-preview-strip" aria-label={t(strings.lightDesk.controllerUi.illustrativePreview)}><i style={{ background: color }}/><i style={{ background: color }}/><i style={{ background: color }}/><i style={{ background: color }}/><span>{t(strings.lightDesk.controllerUi.previewOnly)}</span></div> : null}
     <label>{t(strings.lightDesk.manualUi.mode)}
-      <select aria-label={`${t(strings.lightDesk.manualUi.mode)} ${zone.name}`} value={mode} onChange={(event) => setMode(event.target.value)}>
-        {zone.supportsStaticColor ? <option value="static">{t(strings.lightDesk.staticColor)}</option> : null}
-        {effects.map((effect) => <option key={effect} value={`effect:${effect}`}>{effect}</option>)}
-        {!supported ? <option value={mode}>{effectId ?? t(strings.lightDesk.staticColor)} · {t(strings.lightDesk.unsupported)}</option> : null}
-      </select>
+      <RclSelect
+        aria-label={`${t(strings.lightDesk.manualUi.mode)} ${zone.name}`}
+        value={mode}
+        onChange={(event) => setMode(event.target.value)}
+        options={[
+          ...(zone.supportsStaticColor ? [{ value: "static", label: t(strings.lightDesk.staticColor) }] : []),
+          ...effects.map((effect) => ({ value: `effect:${effect}`, label: effect })),
+          ...(!supported ? [{ value: mode, label: `${effectId ?? t(strings.lightDesk.staticColor)} · ${t(strings.lightDesk.unsupported)}` }] : []),
+        ]}
+      />
     </label>
-    <label>{t(strings.lightDesk.color)}<input type="color" aria-label={`${t(strings.lightDesk.color)} ${zone.name}`} value={color} onChange={(event) => setColor(event.target.value)}/></label>
+    <label>{t(strings.lightDesk.color)}<RclInput type="color" aria-label={`${t(strings.lightDesk.color)} ${zone.name}`} value={color} onChange={(event) => setColor(event.target.value)}/></label>
     {detail ? <code>{color.toUpperCase()}</code> : null}
-    <label>{t(strings.lightDesk.brightness)} {outputBrightness}%<input type="range" min="0" max={cap} value={outputBrightness} aria-label={`${t(strings.lightDesk.brightness)} ${zone.name}`} onChange={(event) => setBrightness(Number(event.target.value))}/></label>
+    <RclSlider label={<>{t(strings.lightDesk.brightness)} {outputBrightness}%</>} min={0} max={cap} value={outputBrightness} aria-label={`${t(strings.lightDesk.brightness)} ${zone.name}`} onChange={setBrightness}/>
     <p className="lightdesk-meta">{maxBrightness === undefined ? t(strings.lightDesk.policyUnavailable) : `${t(strings.lightDesk.presetsUi.maximumBrightness)} · ${cap}%`}</p>
     {!supported ? <p className="lightdesk-warning">{t(strings.lightDesk.manualUi.unsupported)}</p> : null}
     <p className="lightdesk-muted">{t(strings.lightDesk.manualUi.ownership)}</p>
-    <button className="lightdesk-button lightdesk-button--primary" aria-label={detail ? `${t(strings.lightDesk.controllerUi.saveApply)} · ${zone.name}` : undefined} disabled={disabled || zone.setupNeeded || !supported || maxBrightness === undefined} onClick={apply}>{t(detail || effectId !== undefined ? strings.lightDesk.controllerUi.saveApply : strings.lightDesk.applyStatic)}</button>
-    {detail ? <button className="lightdesk-button" onClick={() => { setColor(initialColor); setBrightness(saved?.brightnessPercent ?? 20); setMode(initialMode); }}>{t(strings.lightDesk.presetsUi.cancelEdits)}</button> : null}
+    <RclButton type="submit" className="lightdesk-button lightdesk-button--primary" aria-label={detail ? `${t(strings.lightDesk.controllerUi.saveApply)} · ${zone.name}` : undefined} disabled={disabled || zone.setupNeeded || !supported || maxBrightness === undefined} onClick={apply}>{t(detail || effectId !== undefined ? strings.lightDesk.controllerUi.saveApply : strings.lightDesk.applyStatic)}</RclButton>
+    {detail ? <RclButton type="submit" className="lightdesk-button" onClick={() => { setColor(initialColor); setBrightness(saved?.brightnessPercent ?? 20); setMode(initialMode); }}>{t(strings.lightDesk.presetsUi.cancelEdits)}</RclButton> : null}
   </div>;
 }

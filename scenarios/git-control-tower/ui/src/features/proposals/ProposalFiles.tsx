@@ -68,7 +68,7 @@ export function ProposalFiles({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-slate-800 px-4 py-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">
           Proposed files · {proposal.files.length}
         </h2>
         <p className="mt-1 text-[11px] text-slate-500">
@@ -103,7 +103,7 @@ export function ProposalFiles({
                 <div
                   key={`dir-${row.directory}`}
                   style={style}
-                  className="truncate bg-slate-900/60 px-3 py-2 text-[11px] text-slate-500"
+                  className="truncate bg-app-surface/60 px-3 py-2 text-[11px] text-slate-500"
                   title={row.directory}
                 >
                   {row.directory}
@@ -115,7 +115,7 @@ export function ProposalFiles({
               <div
                 key={file.path}
                 style={style}
-                className={`flex items-center gap-1 border-b border-slate-800/60 px-2 ${selectedPath === file.path ? "bg-blue-950/40" : "hover:bg-slate-900/70"}`}
+                className={`flex items-center gap-1 border-b border-slate-800/60 px-2 ${selectedPath === file.path ? "bg-blue-950/40" : "hover:bg-app-surface/70"}`}
               >
                 <span
                   className={`w-4 shrink-0 text-center font-mono text-xs ${marker.className}`}

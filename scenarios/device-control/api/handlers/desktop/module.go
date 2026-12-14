@@ -9,6 +9,7 @@ import (
 	"device-control/internal/module"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
+	"github.com/vrooli/platform-go/desktopowner"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	desktopconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
 )
@@ -137,7 +138,7 @@ func (h *handler) CloseSession(ctx context.Context, req *connect.Request[desktop
 	}
 	closed, err := h.manager.Close(ctx, req.Msg)
 	if err != nil {
-		return nil, mapError(err)
+		return nil, mapCloseSessionError(err)
 	}
 	return connect.NewResponse(closed), nil
 }
@@ -179,4 +180,16 @@ func mapError(err error) error {
 		code = connect.CodeFailedPrecondition
 	}
 	return connect.NewError(code, err)
+}
+
+func mapCloseSessionError(err error) error {
+	mapped := mapError(err)
+	connectErr, ok := mapped.(*connect.Error)
+	if !ok {
+		return mapped
+	}
+	if semanticCode := desktopowner.CloseSessionErrorCode(connectErr.Code().String(), connectErr.Message()); semanticCode != "" {
+		connectErr.Meta().Set(desktopowner.ErrorCodeHeader, semanticCode)
+	}
+	return connectErr
 }

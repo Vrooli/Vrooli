@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import { CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import type { StepMetrics } from '@stores/uxMetricsStore';
 import { formatDuration, getFrictionScoreColor } from '@stores/uxMetricsStore';
 
@@ -21,7 +22,7 @@ export function StepMetricsTimeline({
 }: StepMetricsTimelineProps) {
   if (steps.length === 0) {
     return (
-      <div className={clsx('text-sm text-slate-500 italic', className)}>
+      <div className={clsx('text-sm text-app-muted-foreground italic', className)}>
         No step metrics available
       </div>
     );
@@ -56,6 +57,7 @@ function StepMetricRow({ step, maxDuration, isSelected, onClick }: StepMetricRow
   const hasHighFriction = step.frictionScore >= 50;
   const hasMediumFriction = step.frictionScore >= 25 && step.frictionScore < 50;
   const durationPercent = (step.totalDurationMs / maxDuration) * 100;
+  const durationStyle = { '--step-progress-width': `${durationPercent}%` } as CSSProperties;
   const frictionColor = getFrictionScoreColor(step.frictionScore);
 
   return (
@@ -64,10 +66,10 @@ function StepMetricRow({ step, maxDuration, isSelected, onClick }: StepMetricRow
       onClick={onClick}
       className={clsx(
         'w-full text-left px-3 py-2 rounded-lg border transition-all',
-        'hover:bg-slate-800/50',
+        'hover:bg-[color:var(--color-neutral-slate-800)]/50',
         isSelected
-          ? 'border-flow-accent bg-slate-800/30'
-          : 'border-transparent hover:border-slate-700'
+          ? 'border-flow-accent bg-[color:var(--color-neutral-slate-800)]/30'
+          : 'border-transparent hover:border-[color:var(--color-neutral-slate-700)]'
       )}
     >
       <div className="flex items-center gap-3">
@@ -82,38 +84,38 @@ function StepMetricRow({ step, maxDuration, isSelected, onClick }: StepMetricRow
         {/* Step info */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-white">
+            <span className="text-sm font-medium text-[color:var(--color-contrast-light)]">
               Step {step.stepIndex + 1}
             </span>
             {step.stepType && (
-              <span className="text-xs text-slate-500 capitalize">{step.stepType}</span>
+              <span className="text-xs text-app-muted-foreground capitalize">{step.stepType}</span>
             )}
             {step.retryCount > 0 && (
-              <span className="text-xs text-yellow-400">
+              <span className="text-xs text-[color:var(--color-warning-yellow-400)]">
                 {step.retryCount} {step.retryCount === 1 ? 'retry' : 'retries'}
               </span>
             )}
           </div>
 
           {/* Duration bar */}
-          <div className="mt-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div className="mt-1 h-1.5 bg-[color:var(--color-neutral-slate-800)] rounded-full overflow-hidden">
             <div
               className={clsx(
-                'h-full rounded-full transition-all',
+                'h-full w-[var(--step-progress-width)] rounded-full transition-all',
                 hasHighFriction
-                  ? 'bg-red-500'
+                  ? 'bg-[color:var(--color-danger-red-500)]'
                   : hasMediumFriction
-                    ? 'bg-yellow-500'
-                    : 'bg-green-500'
+                    ? 'bg-[color:var(--color-warning-yellow-500)]'
+                    : 'bg-[color:var(--color-success-green-500)]'
               )}
-              style={{ width: `${durationPercent}%` }}
+              style={durationStyle}
             />
           </div>
         </div>
 
         {/* Metrics */}
         <div className="flex-shrink-0 text-right">
-          <div className="text-sm text-slate-300">
+          <div className="text-sm text-[color:var(--color-neutral-slate-300)]">
             {formatDuration(step.totalDurationMs)}
           </div>
           {step.frictionScore > 0 && (
@@ -130,8 +132,8 @@ function StepMetricRow({ step, maxDuration, isSelected, onClick }: StepMetricRow
               className={clsx(
                 'inline-flex items-center justify-center w-5 h-5 text-[10px] font-medium rounded-full',
                 hasHighFriction
-                  ? 'bg-red-500/30 text-red-300'
-                  : 'bg-yellow-500/30 text-yellow-300'
+                  ? 'bg-[color:var(--color-danger-red-500)]/30 text-[color:var(--color-danger-red-300)]'
+                  : 'bg-[color:var(--color-warning-yellow-500)]/30 text-[color:var(--color-warning-yellow-300)]'
               )}
             >
               {step.frictionSignals.length}
@@ -150,10 +152,10 @@ interface StepIndicatorProps {
 
 function StepIndicator({ hasHighFriction, hasMediumFriction }: StepIndicatorProps) {
   if (hasHighFriction) {
-    return <XCircle className="w-5 h-5 text-red-400" />;
+    return <XCircle className="w-5 h-5 text-[color:var(--color-danger-red-400)]" />;
   }
   if (hasMediumFriction) {
-    return <AlertTriangle className="w-5 h-5 text-yellow-400" />;
+    return <AlertTriangle className="w-5 h-5 text-[color:var(--color-warning-yellow-400)]" />;
   }
-  return <CheckCircle className="w-5 h-5 text-green-400" />;
+  return <CheckCircle className="w-5 h-5 text-[color:var(--color-success-green-400)]" />;
 }

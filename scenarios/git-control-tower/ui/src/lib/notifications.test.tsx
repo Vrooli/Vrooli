@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 // Canonical helper (wraps a QueryClient). Aliased to render so the toast harness
 // below still reads naturally; the direct @testing-library render import is banned.
@@ -100,6 +100,46 @@ describe("notifications", () => {
       // The manager re-announces a patched notice, so these words also land in the live
       // region. Assert against the toast's own title rather than any matching text.
       expect(document.querySelector("[data-rcl-toast-title]")).toHaveTextContent("Push failed");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps verbatim push failure output in a sticky RCL alert", () => {
+    vi.useFakeTimers();
+    try {
+      const gitOutput = "git push timed out before the transfer finished: context deadline exceeded";
+
+      function Driver() {
+        const { notifySync } = useNotifications();
+        return (
+          <button
+            type="button"
+            onClick={() => notifySync({
+              tone: "error",
+              title: "Push to origin/agi failed",
+              message: gitOutput,
+              durationMs: STICKY
+            })}
+          >
+            report push failure
+          </button>
+        );
+      }
+
+      render(<Harness><Driver /></Harness>);
+      act(() => fireEvent.click(screen.getByText("report push failure")));
+
+      const toastTitle = screen.getByText("Push to origin/agi failed", { selector: "[data-rcl-toast-title]" });
+      const toast = toastTitle.closest("[data-rcl-toast]") as HTMLElement;
+      expect(within(toast).getByText(gitOutput, { selector: "[data-rcl-toast-message]" })).toBeInTheDocument();
+      expect(toast).toHaveAttribute("role", "alert");
+
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(document.querySelector("[data-rcl-toast-title]")).toHaveTextContent("Push to origin/agi failed");
+      act(() => fireEvent.click(within(toast).getByRole("button", { name: "Dismiss notification" })));
+      act(() => vi.advanceTimersByTime(250));
+      expect(document.querySelector("[data-rcl-toast-title]")).toBeNull();
     } finally {
       vi.useRealTimers();
     }

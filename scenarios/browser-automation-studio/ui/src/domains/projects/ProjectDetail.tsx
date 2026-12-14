@@ -104,7 +104,7 @@ function ProjectDetail({
   // Dialog hook for delete project confirmation
   const {
     dialogState: deleteDialogState,
-    confirm: requestDeleteConfirm,
+    requestConfirmation: requestDeleteConfirm,
     setDeleteFiles,
     close: closeDeleteDialog,
   } = useDeleteProjectDialog();
@@ -225,13 +225,13 @@ function ProjectDetail({
     if (!error) return null;
 
     return (
-      <div className="bg-red-900/20 border-l-4 border-red-500 p-4 mx-6 mb-4 rounded-r-lg">
+      <div className="bg-[color:var(--color-danger-red-900)]/20 border-l-4 border-[color:var(--color-danger-red-500)] p-4 mx-6 mb-4 rounded-r-lg">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <WifiOff size={20} className="text-red-400" />
+            <WifiOff size={20} className="text-[color:var(--color-danger-red-400)]" />
             <div>
-              <div className="text-red-400 font-medium">API Connection Failed</div>
-              <div className="text-red-300/80 text-sm">{error}</div>
+              <div className="text-[color:var(--color-danger-red-400)] font-medium">API Connection Failed</div>
+              <div className="text-[color:var(--color-danger-red-300)]/80 text-sm">{error}</div>
             </div>
           </div>
           <button
@@ -239,7 +239,7 @@ function ProjectDetail({
               setError(null);
               fetchWorkflows(project.id);
             }}
-            className="px-3 py-1 bg-red-500 text-white text-sm rounded-lg hover:bg-red-600 transition-colors"
+            className="px-3 py-1 bg-[color:var(--color-danger-red-500)] text-[color:var(--color-contrast-light)] text-sm rounded-lg hover:bg-[color:var(--color-danger-red-600)] transition-colors"
           >
             Retry
           </button>
@@ -263,7 +263,7 @@ function ProjectDetail({
         />
 
         {/* Tab navigation and search */}
-        <div className="px-6 pb-4 border-b border-gray-800">
+        <div className="px-6 pb-4 border-b border-[color:var(--color-neutral-gray-800)]">
           <ProjectDetailTabs workflowCount={workflows.length} />
         </div>
 
@@ -318,7 +318,7 @@ function ProjectDetail({
       <button
         data-testid={selectors.workflows.newButtonFab}
         onClick={onCreateWorkflow}
-        className="md:hidden fixed bottom-6 right-6 z-40 w-14 h-14 bg-flow-accent text-white rounded-full shadow-lg hover:bg-blue-600 transition-all hover:shadow-xl flex items-center justify-center"
+        className="md:hidden fixed bottom-6 right-6 z-40 w-14 h-14 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-full shadow-lg hover:bg-app-primary transition-all hover:shadow-xl flex items-center justify-center"
         aria-label="New Workflow"
       >
         <Plus size={24} />

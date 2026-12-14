@@ -3,13 +3,11 @@ import {
   memo,
   useEffect,
   useMemo,
-  useCallback,
   useState,
   useRef,
   type ReactNode,
 } from "react";
 import {
-  X,
   BarChart3,
   Loader2,
   Info,
@@ -28,7 +26,7 @@ import {
   GitBranch,
   ShieldCheck,
 } from "lucide-react";
-import { useIsMobile } from "../hooks";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { cn } from "../lib/utils";
 import type { DiffStats, RepoFileStats } from "../lib/api";
 import {
@@ -93,9 +91,9 @@ const toneStyles: Record<Tone, ToneStyle> = {
     text: "text-emerald-300",
   },
   info: {
-    card: "border-cyan-400/25 bg-cyan-400/[0.06]",
-    icon: "bg-cyan-400/15 text-cyan-300",
-    pill: "border-cyan-400/35 bg-cyan-400/10 text-cyan-300",
+    card: "border-app-primary/25 bg-app-primary/[0.06]",
+    icon: "bg-app-primary/15 text-cyan-300",
+    pill: "border-app-primary/35 bg-app-primary/10 text-cyan-300",
     text: "text-cyan-300",
   },
   warning: {
@@ -105,9 +103,9 @@ const toneStyles: Record<Tone, ToneStyle> = {
     text: "text-amber-300",
   },
   neutral: {
-    card: "border-slate-700/70 bg-slate-900/40",
-    icon: "bg-slate-800 text-slate-300",
-    pill: "border-slate-700 bg-slate-800/70 text-slate-300",
+    card: "border-app-border/70 bg-app-surface/40",
+    icon: "bg-app-surface-muted text-slate-300",
+    pill: "border-app-border bg-app-surface-muted/70 text-slate-300",
     text: "text-slate-300",
   },
 };
@@ -120,7 +118,7 @@ function DensityBar({ density }: { density?: number }) {
   const label = densityLabel(density);
   return (
     <div className="space-y-1 pt-1" data-testid="density-bar">
-      <div className="flex items-center justify-between text-[11px] text-slate-400">
+      <div className="flex items-center justify-between text-[11px] text-app-muted-foreground">
         <span className="flex items-center gap-1">
           Density
           <button
@@ -140,7 +138,7 @@ function DensityBar({ density }: { density?: number }) {
       </div>
       {showHelp && (
         <div
-          className="rounded-lg border border-slate-800/80 bg-slate-950/70 px-2.5 py-2 text-[10.5px] leading-relaxed text-slate-400"
+          className="rounded-lg border border-slate-800/80 bg-app-background/70 px-2.5 py-2 text-[10.5px] leading-relaxed text-app-muted-foreground"
           data-testid="density-help-text"
         >
           <p>
@@ -149,36 +147,25 @@ function DensityBar({ density }: { density?: number }) {
           </p>
           <ul className="mt-1.5 space-y-0.5 list-none">
             <li>
-              <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ backgroundColor: "#34d399" }} />
+              <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle bg-emerald-400" />
               <strong className="text-slate-300">&le; 0.10 &mdash; Focused:</strong>{" "}
               changes are in a few contiguous blocks.
             </li>
             <li>
-              <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ backgroundColor: "#fbbf24" }} />
+              <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle bg-amber-400" />
               <strong className="text-slate-300">&le; 0.30 &mdash; Moderate:</strong>{" "}
               edits touch several areas of the file.
             </li>
             <li>
-              <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ backgroundColor: "#fb7185" }} />
+              <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle bg-rose-400" />
               <strong className="text-slate-300">&gt; 0.30 &mdash; Scattered:</strong>{" "}
               many small edits spread across the file.
             </li>
           </ul>
         </div>
       )}
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-        <div
-          className="h-full rounded-full transition-all"
-          style={{
-            width: `${pct}%`,
-            backgroundColor:
-              density <= 0.1
-                ? "#34d399"
-                : density <= 0.3
-                  ? "#fbbf24"
-                  : "#fb7185",
-          }}
-        />
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-app-surface-muted">
+        <svg aria-hidden="true" className="h-full w-full" viewBox="0 0 100 1" preserveAspectRatio="none"><rect className={`transition-all ${density <= 0.1 ? "fill-emerald-400" : density <= 0.3 ? "fill-amber-400" : "fill-rose-400"}`} width={`${String(pct)}%`} height="1" /></svg>
       </div>
     </div>
   );
@@ -195,7 +182,7 @@ export function MetricRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 py-1">
-      <span className="text-[11px] text-slate-400">{label}</span>
+      <span className="text-[11px] text-app-muted-foreground">{label}</span>
       <span className="text-right text-[11px] font-medium text-slate-200" data-testid={testId}>
         {value}
       </span>
@@ -219,7 +206,7 @@ export function CategoryRow({
   if (count === 0) return null;
   return (
     <div className="flex items-center justify-between gap-2 py-1.5">
-      <span className="text-[11px] text-slate-400">
+      <span className="text-[11px] text-app-muted-foreground">
         {label} ({count})
       </span>
       <div className="flex items-center gap-2.5 font-mono text-[10.5px] tabular-nums">
@@ -480,10 +467,10 @@ function CopyActionButton({
       type="button"
       onClick={handleCopy}
       className={cn(
-        "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 sm:min-h-9 sm:flex-none",
+        "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/60 sm:min-h-9 sm:flex-none",
         variant === "primary"
-          ? "border-cyan-400/60 bg-cyan-400 text-slate-950 hover:bg-cyan-300"
-          : "border-slate-700 bg-slate-900/40 text-slate-200 hover:bg-slate-800",
+          ? "border-app-primary/60 bg-app-primary text-slate-950 hover:bg-cyan-300"
+          : "border-app-border bg-app-surface/40 text-slate-200 hover:bg-app-surface-muted",
       )}
     >
       {copied ? <Check className="h-3.5 w-3.5" /> : icon ?? <Copy className="h-3.5 w-3.5" />}
@@ -523,7 +510,7 @@ function ChangeHero({
 
   return (
     <section className="relative overflow-hidden rounded-xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 to-slate-950/90 p-4">
-      <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-cyan-400/10 blur-2xl" />
+      <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-app-primary/10 blur-2xl" />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-slate-500">
@@ -559,7 +546,7 @@ function ChangeHero({
         </span>
       </div>
       <div
-        className="mt-3 flex h-2 overflow-hidden rounded-full bg-slate-950 ring-1 ring-inset ring-slate-800/80"
+        className="mt-3 flex h-2 overflow-hidden rounded-full bg-app-background ring-1 ring-inset ring-slate-800/80"
         role="img"
         aria-label={`${addPct.toFixed(1)} percent additions, ${delPct.toFixed(1)} percent deletions`}
       >
@@ -594,7 +581,7 @@ function StatTile({
   tone?: Tone;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-slate-800/70 bg-slate-900/35 p-3">
+    <div className="min-w-0 rounded-xl border border-slate-800/70 bg-app-surface/35 p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[8px] font-semibold uppercase tracking-[0.06em] text-slate-500 min-[380px]:text-[9px] min-[380px]:tracking-[0.08em]">
           {label}
@@ -611,7 +598,7 @@ function StatTile({
       <div className="mt-1 truncate font-mono text-xl font-semibold leading-none tracking-tight text-slate-100 tabular-nums">
         {value}
       </div>
-      <div className="mt-1 truncate text-[10px] text-slate-400">{detail}</div>
+      <div className="mt-1 truncate text-[10px] text-app-muted-foreground">{detail}</div>
     </div>
   );
 }
@@ -659,7 +646,7 @@ function CompositionRow({
           <span className="text-rose-300">−{formatCount(deletions)}</span>
         </span>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-950 ring-1 ring-inset ring-slate-800/70">
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-app-background ring-1 ring-inset ring-slate-800/70">
         <div
           className={cn("h-full rounded-full bg-gradient-to-r", barClass)}
           style={{ width: `${width}%` }}
@@ -685,11 +672,11 @@ function TypeRow({
     <div>
       <div className="flex items-baseline justify-between gap-2 text-[11px]">
         <span className="font-mono text-slate-300">{extension}</span>
-        <span className="font-mono text-[10px] tabular-nums text-slate-400">
+        <span className="font-mono text-[10px] tabular-nums text-app-muted-foreground">
           {formatCount(count)}
         </span>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-950 ring-1 ring-inset ring-slate-800/70">
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-app-background ring-1 ring-inset ring-slate-800/70">
         <div
           className={cn("h-full rounded-full bg-gradient-to-r", barClass)}
           style={{ width: `${width}%` }}
@@ -729,7 +716,7 @@ function ReviewSignalCard({ signal }: { signal: ReviewSignal }) {
 
 function AllMetricsDetails({ children }: { children: ReactNode }) {
   return (
-    <details className="group mt-3 rounded-xl border border-slate-800/70 bg-slate-900/25">
+    <details className="group mt-3 rounded-xl border border-slate-800/70 bg-app-surface/25">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-[11px] font-medium text-slate-300 [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-2">
           <Layers className="h-3.5 w-3.5 text-slate-500" />
@@ -745,10 +732,10 @@ function AllMetricsDetails({ children }: { children: ReactNode }) {
 function EmptyMetrics() {
   return (
     <div
-      className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700/80 bg-slate-900/20 px-6 py-10 text-center"
+      className="flex flex-col items-center justify-center rounded-xl border border-dashed border-app-border/80 bg-app-surface/20 px-6 py-10 text-center"
       data-testid="metrics-empty"
     >
-      <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-800/80 text-slate-400">
+      <span className="grid h-10 w-10 place-items-center rounded-full bg-app-surface-muted/80 text-app-muted-foreground">
         <BarChart3 className="h-5 w-5" />
       </span>
       <p className="mt-3 text-sm font-medium text-slate-200">No changes to measure</p>
@@ -762,13 +749,13 @@ function EmptyMetrics() {
 function LoadingState() {
   return (
     <div className="space-y-3 py-1" data-testid="metrics-loading" role="status">
-      <div className="h-28 animate-pulse rounded-xl bg-slate-900/70" />
+      <div className="h-28 animate-pulse rounded-xl bg-app-surface/70" />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className="h-20 animate-pulse rounded-xl bg-slate-900/50" />
+          <div key={index} className="h-20 animate-pulse rounded-xl bg-app-surface/50" />
         ))}
       </div>
-      <div className="h-24 animate-pulse rounded-xl bg-slate-900/40" />
+      <div className="h-24 animate-pulse rounded-xl bg-app-surface/40" />
       <p className="text-[11px] text-slate-500">Loading change metrics…</p>
     </div>
   );
@@ -787,7 +774,7 @@ function UnavailableState({ onRetry }: { onRetry?: () => void }) {
         </span>
         <div>
           <p className="text-sm font-medium text-slate-200">Change metrics could not be loaded.</p>
-          <p className="mt-1 text-[11.5px] text-slate-400">
+          <p className="mt-1 text-[11.5px] text-app-muted-foreground">
             The file list is still current; retry to load its line totals.
           </p>
         </div>
@@ -795,7 +782,7 @@ function UnavailableState({ onRetry }: { onRetry?: () => void }) {
       {onRetry && (
         <button
           type="button"
-          className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+          className="min-h-11 rounded-lg border border-app-border px-3 text-xs font-semibold text-slate-200 hover:bg-app-surface-muted"
           onClick={onRetry}
         >
           Retry metrics
@@ -807,7 +794,7 @@ function UnavailableState({ onRetry }: { onRetry?: () => void }) {
 
 function RefreshingPill() {
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.05] px-2.5 py-1.5 text-[10.5px] text-cyan-200">
+    <div className="flex items-center gap-2 rounded-lg border border-app-primary/20 bg-app-primary/[0.05] px-2.5 py-1.5 text-[10.5px] text-cyan-200">
       <Loader2 className="h-3 w-3 animate-spin" />
       Updating current change metrics…
     </div>
@@ -840,7 +827,7 @@ function AggregateFlightDeck({ fileStats }: { fileStats?: RepoFileStats }) {
   const typeColors = [
     "from-cyan-500 to-cyan-300",
     "from-violet-500 to-violet-300",
-    "from-amber-500 to-amber-300",
+    "from-app-warning to-amber-300",
     "from-emerald-500 to-emerald-300",
     "from-blue-500 to-blue-300",
   ];
@@ -901,9 +888,9 @@ function AggregateFlightDeck({ fileStats }: { fileStats?: RepoFileStats }) {
       </div>
 
       <div className="grid gap-2 md:grid-cols-2">
-        <section className="flex h-full flex-col rounded-xl border border-slate-800/70 bg-slate-900/25 p-3">
+        <section className="flex h-full flex-col rounded-xl border border-slate-800/70 bg-app-surface/25 p-3">
           <div className="mb-2 flex items-baseline justify-between gap-2">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.09em] text-app-muted-foreground">
               By state
             </h3>
             <span className="text-[9.5px] text-slate-500">
@@ -938,9 +925,9 @@ function AggregateFlightDeck({ fileStats }: { fileStats?: RepoFileStats }) {
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-800/70 bg-slate-900/25 p-3">
+        <section className="rounded-xl border border-slate-800/70 bg-app-surface/25 p-3">
           <div className="mb-2 flex items-baseline justify-between gap-2">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.09em] text-app-muted-foreground">
               By file type
             </h3>
             <span className="text-[9.5px] text-slate-500">
@@ -1087,7 +1074,7 @@ function RiskRing({ score, label }: { score: number; label: string }) {
 function ShapeRow({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex items-center justify-between gap-2 py-1 text-[11px]">
-      <span className="text-slate-400">{label}</span>
+      <span className="text-app-muted-foreground">{label}</span>
       <span className="font-mono text-[10.5px] tabular-nums text-slate-200">{value}</span>
     </div>
   );
@@ -1151,7 +1138,7 @@ function FileFlightDeck({
 
       {enhancedLoading && showEnhanced && (
         <div
-          className="flex items-center gap-2 rounded-lg border border-slate-800/70 bg-slate-900/40 px-2.5 py-1.5 text-[10.5px] text-slate-400"
+          className="flex items-center gap-2 rounded-lg border border-slate-800/70 bg-app-surface/40 px-2.5 py-1.5 text-[10.5px] text-app-muted-foreground"
           data-testid="enhanced-loading"
         >
           <Loader2 className="h-3 w-3 animate-spin text-slate-500" />
@@ -1205,9 +1192,9 @@ function FileFlightDeck({
       </div>
 
       <div className="grid gap-2 md:grid-cols-[1.1fr_1fr]">
-        <section className="rounded-xl border border-slate-800/70 bg-slate-900/25 p-3">
+        <section className="rounded-xl border border-slate-800/70 bg-app-surface/25 p-3">
           <div className="mb-1.5 flex items-baseline justify-between gap-2">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.09em] text-app-muted-foreground">
               Risk weight
             </h3>
             <span className="text-[9.5px] text-slate-500">hunks × largest hunk</span>
@@ -1228,7 +1215,7 @@ function FileFlightDeck({
                           ? "Moderate review weight"
                           : "Nothing unusual"}
               </p>
-              <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-400">
+              <p className="mt-0.5 text-[10.5px] leading-relaxed text-app-muted-foreground">
                 {isUntracked
                   ? "No committed version to compare."
                   : enhancedLoading
@@ -1243,9 +1230,9 @@ function FileFlightDeck({
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-800/70 bg-slate-900/25 p-3">
+        <section className="rounded-xl border border-slate-800/70 bg-app-surface/25 p-3">
           <div className="mb-1 flex items-baseline justify-between gap-2">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.09em] text-app-muted-foreground">
               Change shape
             </h3>
             <span className="text-[9.5px] text-slate-500">this file</span>
@@ -1375,20 +1362,7 @@ export const ChangeMetricsModal = memo(function ChangeMetricsModal({
   isUntracked,
   fileHotspots,
 }: ChangeMetricsModalProps) {
-  const isMobile = useIsMobile();
-
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    },
-    [onClose],
-  );
-
-  useEffect(() => {
-    if (!isOpen || isMobile) return;
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isMobile, handleKeyDown]);
+  const isMobile = useMediaQuery("(max-width: 639px), (max-width: 939px) and (max-height: 480px)");
 
   const aggregate = useMemo(
     () => (mode === "aggregate" ? aggregateFileStats(fileStats) : null),
@@ -1503,88 +1477,26 @@ export const ChangeMetricsModal = memo(function ChangeMetricsModal({
       />
     );
 
-  // Mobile: full-screen drawer with the shared RCL surface.
-  if (isMobile) {
-    return (
-      <FullPageDrawer
-        open={isOpen}
-        onClose={onClose}
-        title={displayTitle}
-        ariaLabel="Change metrics"
-        closeLabel="Close"
-        dismissAffordance="close"
-        contentClassName="px-3 py-3"
-        headerExtra={
-          <span className="mt-0.5 block max-w-[64vw] truncate text-[11px] font-normal text-slate-400">
-            {subtitle}
-          </span>
-        }
-        footer={actionBar}
-      >
-        <div
-          className="space-y-3"
-          data-testid="metrics-modal"
-          aria-busy={refreshing || undefined}
-        >
-          {refreshing && <RefreshingPill />}
-          {body}
-        </div>
-      </FullPageDrawer>
-    );
-  }
-
-  // Desktop: centered overlay with a wider Flight Deck surface.
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-4 py-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Change metrics"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <FullPageDrawer
+      open={isOpen}
+      onClose={onClose}
+      title={<span className="inline-flex items-center gap-2">{mode === "file" ? <FileText className="h-4 w-4 text-cyan-300" /> : <BarChart3 className="h-4 w-4 text-cyan-300" />}{displayTitle}</span>}
+      ariaLabel="Change metrics"
+      closeLabel="Close change metrics"
+      dismissAffordance="close"
+      contentClassName="px-3 py-3"
+      headerExtra={
+        <span className="mt-0.5 block max-w-[64vw] truncate text-[11px] font-normal text-app-muted-foreground">
+          <span className="mr-2 uppercase tracking-wide">{overline}</span>{subtitle}
+        </span>
+      }
+      footer={actionBar}
     >
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl">
-        <header className="flex items-start gap-3 border-b border-slate-800/80 px-5 py-4">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-cyan-400/25 bg-cyan-400/10 text-cyan-300">
-            {mode === "file" ? (
-              <FileText className="h-5 w-5" />
-            ) : (
-              <BarChart3 className="h-5 w-5" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-              {overline}
-            </p>
-            <h2 className="mt-0.5 truncate text-lg font-semibold text-slate-50">
-              {displayTitle}
-            </h2>
-            <p className="mt-0.5 truncate text-[11px] text-slate-400">{subtitle}</p>
-          </div>
-          <button
-            type="button"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </header>
-
-        <div
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4"
-          data-testid="metrics-modal"
-          aria-busy={refreshing || undefined}
-        >
-          {refreshing && <RefreshingPill />}
-          {body}
-        </div>
-
-        {actionBar ? (
-          <footer className="border-t border-slate-800/80 px-5 py-3">{actionBar}</footer>
-        ) : null}
+      <div className="space-y-3" data-testid="metrics-modal" aria-busy={refreshing || undefined}>
+        {refreshing && <RefreshingPill />}
+        {body}
       </div>
-    </div>
+    </FullPageDrawer>
   );
 });

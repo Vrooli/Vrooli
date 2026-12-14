@@ -33,20 +33,9 @@
 
   /* The quiet edges and the one signal, for local surfaces. */
   --color-hull: #080d15;
-  --color-line: #1c2734;
   --color-line-strong: #2b3a4b;
   --color-signal: #3ad8f2;
   --color-signal-ink: #03222a;
-  --color-signal-wash: color-mix(in srgb, #3ad8f2 10%, transparent);
-
-  --surface-app: var(--color-background);
-  --surface-elevated: var(--color-surface);
-  --surface-muted: var(--color-surface-muted);
-  --text-primary: var(--color-foreground);
-  --text-muted: var(--color-muted-foreground);
-  --border-subtle: var(--color-border);
-  --accent: var(--color-primary);
-  --accent-foreground: var(--color-primary-foreground);
   --scrollbar-thumb: #2a3a4d;
   --scrollbar-thumb-hover: #3b4f65;
 }
@@ -76,11 +65,9 @@
   --color-focus: #3ad8f2;
 
   --color-hull: #080d15;
-  --color-line: #1c2734;
   --color-line-strong: #2b3a4b;
   --color-signal: #3ad8f2;
   --color-signal-ink: #03222a;
-  --color-signal-wash: color-mix(in srgb, #3ad8f2 10%, transparent);
 
   --scrollbar-thumb: #2a3a4d;
   --scrollbar-thumb-hover: #3b4f65;
@@ -109,20 +96,9 @@
   --color-focus: #0a6d81;
 
   --color-hull: #ffffff;
-  --color-line: #d7e0ea;
   --color-line-strong: #bccbdb;
   --color-signal: #0a6d81;
   --color-signal-ink: #ffffff;
-  --color-signal-wash: color-mix(in srgb, #0a6d81 9%, transparent);
-
-  --surface-app: var(--color-background);
-  --surface-elevated: var(--color-surface);
-  --surface-muted: var(--color-surface-muted);
-  --text-primary: var(--color-foreground);
-  --text-muted: var(--color-muted-foreground);
-  --border-subtle: var(--color-border);
-  --accent: var(--color-primary);
-  --accent-foreground: var(--color-primary-foreground);
   --scrollbar-thumb: #a9b8c8;
   --scrollbar-thumb-hover: #8496aa;
 }
@@ -153,11 +129,9 @@
     --color-focus: #3ad8f2;
 
     --color-hull: #080d15;
-    --color-line: #1c2734;
     --color-line-strong: #2b3a4b;
     --color-signal: #3ad8f2;
     --color-signal-ink: #03222a;
-    --color-signal-wash: color-mix(in srgb, #3ad8f2 10%, transparent);
 
     --scrollbar-thumb: #2a3a4d;
     --scrollbar-thumb-hover: #3b4f65;
@@ -189,11 +163,9 @@
     --color-focus: #0a6d81;
 
     --color-hull: #ffffff;
-    --color-line: #d7e0ea;
     --color-line-strong: #bccbdb;
     --color-signal: #0a6d81;
     --color-signal-ink: #ffffff;
-    --color-signal-wash: color-mix(in srgb, #0a6d81 9%, transparent);
 
     --scrollbar-thumb: #a9b8c8;
     --scrollbar-thumb-hover: #8496aa;

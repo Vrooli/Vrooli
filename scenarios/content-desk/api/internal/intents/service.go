@@ -48,7 +48,7 @@ type transactionBeginner interface {
 func NewService(db SQLExecutor, revisions RevisionSource) Service {
 	return &service{db: db, revisions: revisions}
 }
-func Schema() string { return schema }
+func Schema() string { return schema + workIntentSchema }
 
 func (s *service) List(ctx context.Context, draftID, destination string) ([]PublicationIntent, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT id,draft_id,source_revision_id,body_sha256,destination,desired_local_date,time_zone,daypart,status,version,created_at FROM publication_intents WHERE (? = '' OR draft_id = ?) AND (? = '' OR destination = ?) ORDER BY desired_local_date,created_at,id", draftID, draftID, destination, destination)

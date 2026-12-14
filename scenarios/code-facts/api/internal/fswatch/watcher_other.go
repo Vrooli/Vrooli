@@ -21,6 +21,8 @@ type Watcher struct {
 	done     chan struct{}
 	once     sync.Once
 	wg       sync.WaitGroup
+	mu       sync.Mutex
+	fullScan bool
 }
 
 func New(roots []string) (*Watcher, error) {
@@ -42,6 +44,35 @@ func newWithInterval(roots []string, interval time.Duration) (*Watcher, error) {
 
 func (w *Watcher) Events() <-chan struct{} { return w.events }
 
+// DrainChanges asks callers to reconcile the full manifest. Portable targets
+// use a bounded metadata fingerprint instead of path-level OS events.
+func (w *Watcher) DrainChanges() ([]string, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	fullScan := w.fullScan
+	w.fullScan = false
+	return nil, fullScan
+}
+
+func (w *Watcher) RequestFullScan() {
+	w.mu.Lock()
+	w.fullScan = true
+	w.mu.Unlock()
+	select {
+	case w.events <- struct{}{}:
+	default:
+	}
+}
+
+// RequestRefresh wakes the index loop to continue already discovered work
+// without turning that continuation into another whole-repository scan.
+func (w *Watcher) RequestRefresh() {
+	select {
+	case w.events <- struct{}{}:
+	default:
+	}
+}
+
 func (w *Watcher) loop() {
 	defer w.wg.Done()
 	ticker := time.NewTicker(w.interval)
@@ -54,6 +85,9 @@ func (w *Watcher) loop() {
 		case <-ticker.C:
 			current := metadataFingerprint(w.roots)
 			if previous != "" && current != previous {
+				w.mu.Lock()
+				w.fullScan = true
+				w.mu.Unlock()
 				select {
 				case w.events <- struct{}{}:
 				default:

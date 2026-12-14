@@ -287,7 +287,11 @@ func (s *service) ReadTrace(ctx context.Context, req *connect.Request[agentacces
 	}
 	response := &agentaccessv1.ReadTraceResponse{TraceId: trace.ID, SessionId: trace.SessionID}
 	for _, event := range trace.Events {
-		row := &agentaccessv1.TraceEvent{Sequence: event.Sequence, Kind: event.Kind, Url: event.URL, Title: event.Title, UnpromotableReason: event.UnpromotableReason}
+		row := &agentaccessv1.TraceEvent{
+			Sequence: event.Sequence, Kind: event.Kind, Url: event.URL, Title: event.Title,
+			UnpromotableReason: event.UnpromotableReason, PermissionClass: event.PermissionClass,
+			EffectClass: event.EffectClass, TargetOrigin: event.TargetOrigin,
+		}
 		if !event.OccurredAt.IsZero() {
 			row.OccurredAt = timestamppb.New(event.OccurredAt)
 		}

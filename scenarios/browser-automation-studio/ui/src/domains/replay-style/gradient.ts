@@ -5,8 +5,8 @@ export const DEFAULT_REPLAY_GRADIENT_SPEC: ReplayGradientSpec = {
   type: 'linear',
   angle: 135,
   stops: [
-    { color: '#38bdf8', position: 0 },
-    { color: '#818cf8', position: 100 },
+    { color: 'var(--color-primary-sky-400)', position: 0 },
+    { color: 'var(--color-accent-indigo-400)', position: 100 },
   ],
 };
 

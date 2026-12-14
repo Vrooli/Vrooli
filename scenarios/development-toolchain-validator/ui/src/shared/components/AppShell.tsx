@@ -1,6 +1,6 @@
 import { FileCog, PlayCircle, Settings as SettingsIcon, Target, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2";
 
 import { selectors } from "../../consts/selectors";
@@ -62,17 +62,6 @@ export function AppShell(): ReactNode {
         current: patternPrefix === "/" ? pathname === "/" : pathname.startsWith(patternPrefix),
         testId,
       }))}
-      renderLink={(item, props) => (
-        <NavLink
-          to={props.href}
-          end={item.id === "goldens"}
-          aria-current={props["aria-current"]}
-          aria-disabled={props["aria-disabled"]}
-          data-testid={props["data-testid"]}
-        >
-          {props.children}
-        </NavLink>
-      )}
       // The phone tab bar selects rather than links; route it through the
       // router so a tap is a client-side transition, not a page load.
       onNavigate={(item) => void navigate(item.href)}

@@ -10,6 +10,7 @@ import { Select } from "@vrooli/react-component-library/Select/1";
 import { artifactsClient } from "../api/artifacts";
 import { projectsClient } from "../api/projects";
 import { relationshipsClient } from "../api/relationships";
+import { getMarketingWorkIntentSnapshot, type MarketingWorkIntent } from "../api/workIntents";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { DraftAssetAttachments } from "./DraftAssetAttachments";
@@ -48,6 +49,10 @@ export function ContentPage() {
   const [collectionBusy, setCollectionBusy] = useState(false);
   const [projectError, setProjectError] = useState(false);
   const [collectionsError, setCollectionsError] = useState(false);
+  const workIntentID = searchParams.get("workIntentId")?.trim() ?? "";
+  const [workIntent, setWorkIntent] = useState<MarketingWorkIntent | null>(null);
+  const [workIntentState, setWorkIntentState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [workIntentError, setWorkIntentError] = useState("");
   const search = searchParams.get("q") ?? "";
   const requestedStatus = searchParams.get("status") as StatusFilter | null;
   const status = requestedStatus && STATUS_OPTIONS.includes(requestedStatus) ? requestedStatus : "all";
@@ -70,6 +75,29 @@ export function ContentPage() {
   }, [t]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!workIntentID) {
+      setWorkIntent(null);
+      setWorkIntentState("idle");
+      setWorkIntentError("");
+      return;
+    }
+    const controller = new AbortController();
+    setWorkIntent(null);
+    setWorkIntentState("loading");
+    setWorkIntentError("");
+    void getMarketingWorkIntentSnapshot(controller.signal).then((snapshot) => {
+      if (controller.signal.aborted) return;
+      const found = snapshot.items.find((item) => item.id === workIntentID);
+      setWorkIntent(found ?? null);
+      setWorkIntentState("ready");
+    }).catch((caught: unknown) => {
+      if (controller.signal.aborted) return;
+      setWorkIntentError(caught instanceof Error ? caught.message : t(strings.pages.content.workIntentLoadError));
+      setWorkIntentState("error");
+    });
+    return () => controller.abort();
+  }, [t, workIntentID]);
   useEffect(() => {
     void projectsClient.listProjects({}).then(async (response) => {
       const loadedProjects = response.projects.map(({ id, name }) => ({ id, name }));
@@ -170,11 +198,14 @@ export function ContentPage() {
 
   const filteredDrafts = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
-    return drafts.filter((draft) => matchesStatus(draft, status)
+    return drafts.filter((draft) => (!workIntentID || (workIntent && draft.id === workIntent.draft_id))
+      && matchesStatus(draft, status)
       && (projectFilter === "all" || (projectFilter === "unassigned" ? !draft.projectId || draft.projectId === "unassigned" : draft.projectId === projectFilter))
       && (collectionFilter === "all" || collectionItems.some((item) => item.collectionId === collectionFilter && item.draftId === draft.id))
       && (!query || searchableText(draft).includes(query)));
-  }, [collectionFilter, collectionItems, drafts, projectFilter, search, status]);
+  }, [collectionFilter, collectionItems, drafts, projectFilter, search, status, workIntent, workIntentID]);
+
+  const workIntentAction = workIntent ? strings.pages.content.workIntentActions[workIntent.semantic_type] : undefined;
 
   const projectOptions = useMemo(() => {
     const names = new Map(projects.map((project) => [project.id, project.name || project.id]));
@@ -188,6 +219,23 @@ export function ContentPage() {
       <h1 className="mt-1 font-serif text-4xl font-medium tracking-tight">{t(strings.pages.content.title)}</h1>
       <p className="mt-2 max-w-2xl text-sm text-app-muted-foreground">{t(strings.pages.content.description)}</p>
     </header>
+    {workIntentID ? <Card aria-label={t(strings.pages.content.workIntentTitle)} data-testid="work-intent-detail">
+      <CardHeader><CardTitle as="h2">{t(strings.pages.content.workIntentTitle)}</CardTitle></CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {workIntentState === "loading" ? <p role="status">{t(strings.pages.content.workIntentLoading)}</p> : null}
+        {workIntentState === "error" ? <p role="alert">{t(strings.pages.content.workIntentLoadError)} {workIntentError}</p> : null}
+        {workIntentState === "ready" && !workIntent ? <p role="alert">{t(strings.pages.content.workIntentNotFound, { id: workIntentID })}</p> : null}
+        {workIntent ? <>
+          <p className="font-medium">{workIntentAction ? t(workIntentAction) : ""} · {workIntent.status}{workIntent.tombstone ? ` · ${t(strings.pages.content.workIntentWithdrawn)}` : ""}</p>
+          <p className="break-all text-xs text-app-muted-foreground">{t(strings.pages.content.workIntentIdentity, { id: workIntent.id, revision: workIntent.revision, draft: workIntent.draft_id })}</p>
+          <p>{t(strings.pages.content.workIntentWantedBy)}: {workIntent.wanted_by_date ? `${workIntent.wanted_by_date}${workIntent.time_zone ? ` · ${workIntent.time_zone}` : ""}` : t(strings.pages.content.workIntentDateUnknown)}</p>
+          <p className="text-app-muted-foreground">{t(strings.pages.content.workIntentCompletion)}: {workIntent.completion_meaning}</p>
+          <p className="text-xs text-app-muted-foreground">{t(strings.pages.content.workIntentTimeUnknown)}</p>
+          <p className="text-xs text-app-muted-foreground">{t(strings.pages.content.workIntentObservedAt, { observedAt: workIntent.observed_at })}</p>
+          {state === "ready" && !drafts.some((draft) => draft.id === workIntent.draft_id) ? <p role="status" className="text-app-muted-foreground">{t(strings.pages.content.workIntentDraftUnavailable)}</p> : null}
+        </> : null}
+      </CardContent>
+    </Card> : null}
     <Card>
       <CardHeader><CardTitle as="h2">{t(strings.pages.content.collectionTitle)}</CardTitle></CardHeader>
       <CardContent className="space-y-4">

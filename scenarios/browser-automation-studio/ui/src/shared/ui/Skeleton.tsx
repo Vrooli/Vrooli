@@ -19,7 +19,7 @@ function Skeleton({
   variant = "text",
   animation = "pulse",
 }: SkeletonProps) {
-  const baseClasses = "bg-gray-700";
+  const baseClasses = "bg-[color:var(--color-neutral-gray-700)]";
 
   const variantClasses = {
     text: "rounded",
@@ -53,7 +53,7 @@ function Skeleton({
  */
 export function CardSkeleton({ className = "" }: { className?: string }) {
   return (
-    <div className={`bg-flow-node border border-gray-700 rounded-lg p-6 ${className}`}>
+    <div className={`bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg p-6 ${className}`}>
       <div className="flex items-start gap-3 mb-4">
         <Skeleton variant="circular" width={32} height={32} />
         <div className="flex-1">

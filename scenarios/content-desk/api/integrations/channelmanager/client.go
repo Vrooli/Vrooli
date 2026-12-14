@@ -25,9 +25,9 @@ const (
 // a durable release action. The body and platform credentials remain in their
 // respective owning scenarios.
 type Submission struct {
-	IdentityID, Lane, DraftID, IdempotencyKey string
-	AssetIDs                                  []string
-	DisclosureVisible                         bool
+	IdentityID, Lane, DraftID, DraftRevisionID, IdempotencyKey string
+	AssetIDs                                                   []string
+	DisclosureVisible                                          bool
 }
 
 // Receipt is a projected Channel Manager release record. A scheduled receipt
@@ -57,8 +57,8 @@ func NewClient() *Client {
 }
 
 func (c *Client) SubmitRelease(ctx context.Context, submission Submission) (Receipt, error) {
-	if submission.IdentityID == "" || submission.Lane == "" || submission.DraftID == "" || submission.IdempotencyKey == "" {
-		return Receipt{}, fmt.Errorf("channel manager release requires identity, lane, draft, and idempotency key")
+	if submission.IdentityID == "" || submission.Lane == "" || submission.DraftID == "" || submission.DraftRevisionID == "" || submission.IdempotencyKey == "" {
+		return Receipt{}, fmt.Errorf("channel manager release requires identity, lane, draft, approved draft revision, and idempotency key")
 	}
 	if c == nil || c.resolver == nil || c.http == nil {
 		return Receipt{}, fmt.Errorf("channel manager integration is not configured")
@@ -69,7 +69,7 @@ func (c *Client) SubmitRelease(ctx context.Context, submission Submission) (Rece
 		baseURL, err := c.resolver.ResolveScenarioURLDefault(callCtx, scenarioID)
 		if err == nil {
 			client := channelmanagerconnect.NewChannelManagerServiceClient(c.http, strings.TrimRight(baseURL, "/"))
-			response, callErr := client.SubmitRelease(callCtx, connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: submission.IdentityID, Lane: submission.Lane, DraftId: submission.DraftID, IdempotencyKey: submission.IdempotencyKey, AssetIds: submission.AssetIDs, DisclosureVisible: submission.DisclosureVisible}))
+			response, callErr := client.SubmitRelease(callCtx, connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: submission.IdentityID, Lane: submission.Lane, DraftId: submission.DraftID, DraftRevisionId: submission.DraftRevisionID, IdempotencyKey: submission.IdempotencyKey, AssetIds: submission.AssetIDs, DisclosureVisible: submission.DisclosureVisible}))
 			if callErr == nil && response != nil && response.Msg != nil && response.Msg.Receipt != nil {
 				cancel()
 				return Receipt{ID: response.Msg.Receipt.Id, ActionID: response.Msg.Receipt.ActionId, Status: response.Msg.Receipt.Status}, nil

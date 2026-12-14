@@ -366,3 +366,41 @@ func fixtureSource(path string) SourceFile {
 		Hash: "sha256:fixture", Size: 10, ModTime: time.Unix(50, 0), Searchable: true,
 	}
 }
+
+func TestReconcileCascadeUsesBothForeignKeyColumns(t *testing.T) {
+	db := openCatalogDB(t)
+	if err := Migrate(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ parent, child, key string }{
+		{"source_files", "search_documents", "source_file_id"},
+		{"source_files", "documents", "source_file_id"},
+		{"source_files", "graph_facts", "source_file_id"},
+		{"documents", "cards", "document_id"},
+		{"search_documents", "semantic_vectors", "document_id"},
+	} {
+		t.Run(test.child, func(t *testing.T) {
+			rows, err := db.Query("EXPLAIN QUERY PLAN DELETE FROM code_facts_"+test.parent+" WHERE generation_id=? AND id=?", "active", "file")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rows.Close()
+			var plan []string
+			for rows.Next() {
+				var id, parent, unused int
+				var detail string
+				if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+					t.Fatal(err)
+				}
+				plan = append(plan, detail)
+				if strings.Contains(detail, "code_facts_"+test.child+" ") && strings.Contains(detail, "generation_id=? AND "+test.key+"=?") {
+					return
+				}
+			}
+			if err := rows.Err(); err != nil {
+				t.Fatal(err)
+			}
+			t.Fatalf("cascade must avoid scanning a generation for each deleted parent: %v", plan)
+		})
+	}
+}

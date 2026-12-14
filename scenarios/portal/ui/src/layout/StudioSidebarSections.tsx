@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { MessageSquare } from "lucide-react";
@@ -38,7 +39,7 @@ export function StudioSidebarSections() {
       {!pinsRequireAuthentication && !pinsLoading && !pinsError && pinned.length === 0 && <p className="studio-sidebar-empty">{t(strings.studio.noPinnedApps)}</p>}
       {pinned.length > 0 && <ul>{pinned.slice(0, 3).map(scenario => {
         const app = catalog.data?.applications.find(application => application.scenario === scenario);
-        return <li key={scenario} className="studio-sidebar-pinned-item"><Link to={`/apps/${encodeURIComponent(scenario)}`} aria-label={app?.label ?? scenario}>{app?.label ?? scenario}</Link><span>{app ? t(app.runtimeState === "running" ? strings.appLibrary.running : app.runtimeState === "stopped" ? strings.appLibrary.stopped : strings.appLibrary.unknown) : t(strings.studio.pinnedUnavailable)}</span><button type="button" aria-label={t(strings.studio.unpinApp, { name: app?.label ?? scenario })} onClick={() => toggle(scenario)} disabled={pinsLoading || pinsUpdating || pinsRequireAuthentication || Boolean(pinsError)}>−</button></li>;
+        return <li key={scenario} className="studio-sidebar-pinned-item"><Link to={`/apps/${encodeURIComponent(scenario)}`} aria-label={app?.label ?? scenario}>{app?.label ?? scenario}</Link><span>{app ? t(app.runtimeState === "running" ? strings.appLibrary.running : app.runtimeState === "stopped" ? strings.appLibrary.stopped : strings.appLibrary.unknown) : t(strings.studio.pinnedUnavailable)}</span><RclButton type="button" aria-label={t(strings.studio.unpinApp, { name: app?.label ?? scenario })} onClick={() => toggle(scenario)} disabled={pinsLoading || pinsUpdating || pinsRequireAuthentication || Boolean(pinsError)}>−</RclButton></li>;
       })}</ul>}
     </section>
 

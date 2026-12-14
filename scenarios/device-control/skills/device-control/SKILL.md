@@ -9,12 +9,12 @@ metadata:
   tags: ["tv", "turn-on-tv", "press-home", "home-screen", "google-tv", "android", "phone", "screenshot", "screen-recording", "open-app", "wake-tv", "test-on-device", "adb", "volume"]
   icon: "play"
   status: "active"
-  revision: 64
+  revision: 65
   createdAt: "2026-09-04T00:00:00Z"
-  updatedAt: "2026-12-06T00:58:43Z"
+  updatedAt: "2026-12-08T00:00:00Z"
   requires:
     scenarios: ["device-control", "program-runtime", "vrooli-memory"]
-    commands: ["device-control", "program-runtime", "vrooli-memory"]
+    commands: ["device-control", "program-runtime", "vrooli-memory", "ajv"]
   learning:
     scope: "device-control-usage"
     capture: "every attempt"
@@ -31,6 +31,27 @@ phones, and other declared strategies. Repairing the capability belongs to
 `path:docs/agent-system/SKILL_AUTHORING.md`.
 Read `path:scenarios/device-control/docs/reference/capabilities.md` when the
 selected task needs an unfamiliar modality.
+
+### Physical test access
+
+Before asking Connect or Defer, read
+`path:scenarios/device-control/.vrooli/device-test-access-policy.json` and
+validate it with
+`ajv validate -s scenarios/device-control/.vrooli/schemas/device-test-access-policy.schema.json -d scenarios/device-control/.vrooli/device-test-access-policy.json`.
+Match only the exact stable `id` from current Device Control inventory.
+Use the policy table below; a missing file, invalid JSON/schema, unavailable
+validator, or missing device entry requires an explicit Connect/Defer answer.
+
+| Policy | Availability question | Scope |
+|---|---|---|
+| `required` | Ask before physical tests. Defer means do independent work. | No test access until Connect. |
+| `skip_for_reversible_tests` | Do not ask again for that device. | Only the listed reversible tests; still run live connect, identity, health, capability, and lease checks. |
+
+The current policy skips the repeated question for Moto G7
+`android-6affcac615a281a2` for read-only inspection and reversible UI testing.
+All unlisted devices require an explicit answer. Pairing or OS consent,
+destructive changes, and high-load tests always need separate authorization.
+A Connect answer or test-purpose label never grants those actions.
 
 ### One call for the common asks
 

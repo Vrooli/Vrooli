@@ -28,6 +28,8 @@ type scenarioPortResolver interface {
 
 var captureScenarioSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
+const rclAuthoringCaptureVariant = "authoring-api"
+
 // MountScenarioHTTP adds the one-session capture entry for running local scenarios.
 // The API resolves the scenario slug through the control plane; the browser never
 // accepts an arbitrary local URL from the CLI.
@@ -39,6 +41,7 @@ func MountScenarioHTTP(r chi.Router, client ScenarioCaptureClient, resolver Scen
 		}
 		var input struct {
 			Scenario           string   `json:"scenario"`
+			ScenarioVariant    string   `json:"scenario_variant,omitempty"`
 			Route              string   `json:"route,omitempty"`
 			Steps              []string `json:"steps,omitempty"`
 			WaitSelector       string   `json:"wait_selector,omitempty"`
@@ -63,6 +66,10 @@ func MountScenarioHTTP(r chi.Router, client ScenarioCaptureClient, resolver Scen
 		}
 		if !captureScenarioSlug.MatchString(input.Scenario) {
 			writeError(w, http.StatusBadRequest, "scenario must be a valid scenario slug")
+			return
+		}
+		if input.ScenarioVariant != "" && (input.Scenario != "react-component-library" || input.ScenarioVariant != rclAuthoringCaptureVariant) {
+			writeError(w, http.StatusBadRequest, "scenario_variant is only supported for the React Component Library authoring API")
 			return
 		}
 		route, err := cleanCaptureRoute(input.Route)
@@ -104,7 +111,7 @@ func MountScenarioHTTP(r chi.Router, client ScenarioCaptureClient, resolver Scen
 			writeError(w, http.StatusBadRequest, "region_selector must be a CSS selector up to 256 characters")
 			return
 		}
-		base, err := resolveScenarioCaptureURL(req.Context(), resolver, input.Scenario)
+		base, err := resolveScenarioCaptureURL(req.Context(), resolver, input.Scenario, input.ScenarioVariant)
 		if err != nil {
 			writeError(w, http.StatusFailedDependency, "Could not resolve the running scenario UI: "+err.Error())
 			return
@@ -178,11 +185,17 @@ func redactRouteQuery(route string) string {
 	return parsed.Path + "?" + parsed.RawQuery
 }
 
-func resolveScenarioCaptureURL(ctx context.Context, resolver ScenarioURLResolver, slug string) (string, error) {
+func resolveScenarioCaptureURL(ctx context.Context, resolver ScenarioURLResolver, slug, variant string) (string, error) {
 	if ports, ok := resolver.(scenarioPortResolver); ok {
+		if variant != "" {
+			return ports.ResolveScenarioURL(ctx, slug+"@"+variant, "API_PORT")
+		}
 		if value, err := ports.ResolveScenarioURL(ctx, slug, "UI_PORT"); err == nil && strings.TrimSpace(value) != "" {
 			return value, nil
 		}
+	}
+	if variant != "" {
+		return "", errors.New("selected RCL authoring API resolver is unavailable")
 	}
 	return resolver.ResolveScenarioURLDefault(ctx, slug)
 }

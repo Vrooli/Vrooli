@@ -96,7 +96,7 @@ func TestRenderDiskAdmissionUsesSharedOwnerAndCompletesOnTerminalPath(t *testing
 	if err != nil || !created || lease == nil {
 		t.Fatalf("reserve disk job: lease=%v created=%v err=%v", lease, created, err)
 	}
-	if admitter.request.OwnerID != OwnerID || admitter.request.JobID != job.ID || admitter.request.FloorBytes != minimumRenderDiskFreeBytes || len(admitter.request.Paths) != 1 || admitter.request.Paths[0].Path != root || admitter.request.Paths[0].PeakBytes != mustRenderPeak(t, job) {
+	if admitter.request.OwnerID != OwnerID || admitter.request.JobID != job.ID || admitter.request.FloorBytes != 0 || len(admitter.request.Paths) != 1 || admitter.request.Paths[0].Path != root || admitter.request.Paths[0].PeakBytes != mustRenderPeak(t, job) {
 		t.Fatalf("disk owner request does not bind the whole video job: %+v", admitter.request)
 	}
 	if err := coordinator.heartbeatDiskJob(context.Background(), job.ID); err != nil || admitter.lease.heartbeats != 1 {

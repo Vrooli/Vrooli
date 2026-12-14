@@ -36,8 +36,13 @@ and share the `anonymous` source bucket. When present, verified run or owner
 identity selects a separate source bucket; an invalid supplied credential is
 still rejected. A dedicated Treasury identity is not required.
 
-Answers, dismissals, preferences, subscriptions and other recipient mutations
-stay owner-only; creating a notification or ask does not grant those rights.
+Creating a notification or ask does not grant read or answer rights. Agent
+decision reads and answers use the configured `agent` permission policy for
+verified runs and credential-free direct loopback callers; an enabled answer
+grant implies decision-read access. Supplied invalid credentials fail closed.
+Owner-only dismissals, preferences, subscriptions and other recipient
+mutations retain their existing checks. See the canonical
+[Permission Policy](../concepts/PERMISSIONS.md).
 
 All direct sends, relays and asks share one in-memory leaky bucket per source:
 

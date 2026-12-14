@@ -73,6 +73,7 @@ type StageRun struct {
 	RequestKey string    `json:"request_key,omitempty"`
 	Note       string    `json:"note,omitempty"`
 	Error      string    `json:"error,omitempty"`
+	ErrorCode  string    `json:"error_code,omitempty"`
 	Retryable  bool      `json:"retryable,omitempty"`
 	StartedAt  time.Time `json:"started_at,omitempty"`
 	FinishedAt time.Time `json:"finished_at,omitempty"`

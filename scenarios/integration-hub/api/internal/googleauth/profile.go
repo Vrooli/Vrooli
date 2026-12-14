@@ -34,43 +34,59 @@ var ErrInvalidProfile = errors.New("invalid Google client profile")
 // and public reachability must be checked separately; valid syntax is not proof
 // that a callback is registered or reachable.
 func (p Profile) Validate() error {
-	if strings.TrimSpace(p.ClientID) == "" || p.ClientID != strings.TrimSpace(p.ClientID) {
+	if !validClientConfiguration(p) {
 		return ErrInvalidProfile
 	}
-	if p.Kind != WebClient && p.Kind != DesktopClient {
-		return ErrInvalidProfile
-	}
-	if p.Kind == WebClient && (strings.TrimSpace(p.ClientSecretRef) == "" || strings.TrimSpace(p.ClientSecretVersion) == "") {
-		return ErrInvalidProfile
-	}
-	if p.Kind == DesktopClient && (p.ClientSecretRef != "" || p.ClientSecretVersion != "") {
-		return ErrInvalidProfile
-	}
-	u, err := url.Parse(p.RedirectURI)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || u.Path == "" {
-		return ErrInvalidProfile
-	}
-	host := strings.ToLower(u.Hostname())
-	if host == "" || strings.HasSuffix(host, ".") {
-		return ErrInvalidProfile
-	}
-	if port := u.Port(); port != "" {
-		n, err := strconv.Atoi(port)
-		if err != nil || n < 1 || n > 65535 {
-			return ErrInvalidProfile
-		}
-	}
-	loopback := host == "localhost"
-	if ip := net.ParseIP(host); ip != nil {
-		loopback = ip.IsLoopback()
-	}
-	if p.Kind == DesktopClient {
-		// Desktop callbacks are served on a loopback IP by the local runtime.
-		if u.Scheme != "http" || net.ParseIP(host) == nil || !loopback || u.Port() == "" {
-			return ErrInvalidProfile
-		}
-	} else if u.Scheme != "https" && !(u.Scheme == "http" && loopback) {
+	if !validRedirectURI(p.Kind, p.RedirectURI) {
 		return ErrInvalidProfile
 	}
 	return nil
+}
+
+func validClientConfiguration(p Profile) bool {
+	if strings.TrimSpace(p.ClientID) == "" || p.ClientID != strings.TrimSpace(p.ClientID) {
+		return false
+	}
+	switch p.Kind {
+	case WebClient:
+		return strings.TrimSpace(p.ClientSecretRef) != "" && strings.TrimSpace(p.ClientSecretVersion) != ""
+	case DesktopClient:
+		return p.ClientSecretRef == "" && p.ClientSecretVersion == ""
+	default:
+		return false
+	}
+}
+
+func validRedirectURI(kind ClientKind, raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || !wellFormedRedirect(u) {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" || strings.HasSuffix(host, ".") || !validRedirectPort(u.Port()) {
+		return false
+	}
+	return validRedirectTransport(kind, u, host)
+}
+
+func wellFormedRedirect(u *url.URL) bool {
+	return u != nil && u.Host != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && u.Opaque == "" && u.Path != ""
+}
+
+func validRedirectPort(port string) bool {
+	if port == "" {
+		return true
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n >= 1 && n <= 65535
+}
+
+func validRedirectTransport(kind ClientKind, u *url.URL, host string) bool {
+	ip := net.ParseIP(host)
+	loopback := host == "localhost" || ip != nil && ip.IsLoopback()
+	if kind == DesktopClient {
+		// Desktop callbacks are served on a loopback IP by the local runtime.
+		return u.Scheme == "http" && ip != nil && loopback && u.Port() != ""
+	}
+	return kind == WebClient && (u.Scheme == "https" || u.Scheme == "http" && loopback)
 }

@@ -8,6 +8,7 @@ import App from './App'
 import './index.css'
 import type { AppMonitorProxyInfo } from './utils/apiClient'
 import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 declare global {
   interface Window {
@@ -122,14 +123,14 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                 {icon}
                 <div className="flex-1 text-sm text-gray-900">{message}</div>
                 {t.type !== 'loading' && (
-                  <button
+                  <RclButton
                     type="button"
                     onClick={() => toast.dismiss(t.id)}
                     className="ml-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-transparent text-gray-500 transition hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1"
                     aria-label="Close notification"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                  </RclButton>
                 )}
               </div>
             )}

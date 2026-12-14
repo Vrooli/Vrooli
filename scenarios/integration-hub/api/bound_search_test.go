@@ -50,7 +50,7 @@ func TestBoundSearch(t *testing.T) {
 	send := func(ctx context.Context, body string, want int) {
 		t.Helper()
 		w := httptest.NewRecorder()
-		r := httptest.NewRequest("POST", "/bound-search", strings.NewReader(body)).WithContext(ctx)
+		r := httptest.NewRequest("POST", "/api/v1/integrations/bound-search", strings.NewReader(body)).WithContext(ctx)
 		r.Header.Set("Cf-Access-Jwt-Assertion", "signed")
 		r.Header.Set("Content-Type", "application/json")
 		v.boundSearch(w, r)
@@ -76,6 +76,7 @@ func TestBoundSearch(t *testing.T) {
 	if calls != 0 {
 		t.Fatal("unapproved provider call")
 	}
+	send(owner, strings.Replace(payload, "firecrawl", "serpapi", 1), 400)
 	send(owner, payload, 200)
 	req.Msg.CredentialValue = "fixture-two"
 	if _, err := h.RotateConnection(owner, req); err != nil {
@@ -114,11 +115,25 @@ func TestBoundSearchRequiresProviderScope(t *testing.T) {
 	}
 }
 
+func TestBoundSearchRejectsCatalogConnectorsWithoutSearchAdapters(t *testing.T) {
+	for id, scope := range map[string]string{"openalex": "papers", "serpapi": "search", "notion": "knowledge"} {
+		r := ConnectionRecord{
+			ConnectorID: id,
+			Scopes:      []*commonv1.ConnectionScope{{Name: scope, Granted: true}},
+			Bindings:    []*commonv1.ConnectionBinding{{ScenarioSlug: "web-search", Context: "live-search"}},
+		}
+		if searchBound(r) {
+			t.Errorf("%s has no hosted search adapter but was treated as searchable", id)
+		}
+	}
+}
+
 func TestDiscoverySearchLifecycle(t *testing.T) {
 	for _, tc := range []struct {
 		name, scope, host, body, credit string
 	}{
 		{"perplexity", "search", "api.perplexity.ai", `{"results":[{"url":"https://example.org","snippet":"Overview"}]}`, "Overview"},
+		{"jina", "search", "s.jina.ai", `{"data":[{"url":"https://example.org","title":"Jina result","content":"Overview"}]}`, "Overview"},
 		{"semantic-scholar", "papers", "api.semanticscholar.org", `{"data":[{"url":"https://www.semanticscholar.org/paper/example","abstract":"Evidence"}]}`, "Evidence"},
 		{"pexels", "media", "api.pexels.com", `{"photos":[{"url":"https://www.pexels.com/photo/1","photographer":"Toni"}]}`, "Photo by Toni on Pexels"},
 		{"unsplash", "media", "api.unsplash.com", `{"results":[{"links":{"html":"https://unsplash.com/photos/test"},"user":{"name":"Ari","links":{"html":"https://unsplash.com/@ari"}}}]}`, "Photo by Ari on Unsplash"},
@@ -145,7 +160,7 @@ func TestDiscoverySearchLifecycle(t *testing.T) {
 			})}
 			search := func(want int) {
 				t.Helper()
-				r := httptest.NewRequestWithContext(owner, "POST", "/bound-search", strings.NewReader(`{"connector":"`+tc.name+`","id":"source","query":"design","limit":5}`))
+				r := httptest.NewRequestWithContext(owner, "POST", "/api/v1/integrations/bound-search", strings.NewReader(`{"connector":"`+tc.name+`","id":"source","query":"design","limit":5}`))
 				r.Header.Set("Content-Type", "application/json")
 				r.Header.Set("Cf-Access-Jwt-Assertion", "signed-fixture")
 				w := httptest.NewRecorder()

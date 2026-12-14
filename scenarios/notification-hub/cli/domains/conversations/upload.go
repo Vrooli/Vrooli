@@ -22,10 +22,11 @@ const (
 	// uploadTimeout bounds one Stat or Put request. It must cover a 64 MiB blob
 	// over a slow link; the scenario's short default timeout would not.
 	uploadTimeout = 5 * time.Minute
-	// uploadConcurrency is how many blobs travel at once.
-	uploadConcurrency = 4
+	// uploadConcurrency stays within the Hub's two upload slots so one sender
+	// does not queue its own puts at the server's admission gate.
+	uploadConcurrency = 2
 	// uploadInFlightBytes caps the file bytes held in memory at once. A blob
-	// travels as one message, so concurrency alone could hold 4 x 64 MiB.
+	// travels as one message, so two maximum-size blobs use the full budget.
 	uploadInFlightBytes int64 = 128 << 20
 	// statBatch is how many hashes one StatAttachmentBlobs call carries.
 	statBatch = 500

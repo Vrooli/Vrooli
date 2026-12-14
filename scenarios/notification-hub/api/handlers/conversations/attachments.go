@@ -63,8 +63,9 @@ func (h *handler) connectHandlers() (path string, general, upload http.Handler) 
 
 // gateUploads admits an upload before its body is read when a slot is free.
 // Sending a decision packet does not require an identity; reading and answering
-// the resulting ask still require the configured owner identity. Reading is
-// what costs memory, so the slot check happens before Connect decodes the body.
+// the resulting ask follow the configured permission policy and verified reader
+// scope. Reading is what costs memory, so the slot check happens before Connect
+// decodes the body.
 func (h *handler) gateUploads(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		wait := time.NewTimer(h.uploadWait)
@@ -131,18 +132,21 @@ func attachmentError(err error) error {
 func (h *handler) serveAttachment(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	entryPath := r.URL.Query().Get("path")
-	owner, ownerErr := identity.Subject(r.Context(), r.Header, h.verifier)
+	audience, audienceOK := h.readAudienceHTTP(w, r)
+	if !audienceOK {
+		return
+	}
 	var content hub.AttachmentContent
 	var err error
-	if ownerErr == nil && owner != "" {
-		content, err = h.service.OpenAskAttachment(r.Context(), vars["ask_id"], owner, vars["name"], entryPath)
-	} else {
-		audience, audienceErr := identity.ReaderFor(r.Context(), r.Header, h.verifier, h.services)
-		if audienceErr != nil {
-			http.Error(w, "verified owner or portfolio steward identity is required", http.StatusUnauthorized)
+	if audience.Owner {
+		owner, ownerErr := identity.ReadSubject(r.Context(), r.Header, h.verifier)
+		if ownerErr != nil || owner == "" {
+			http.Error(w, "verified owner identity is required", http.StatusUnauthorized)
 			return
 		}
-		if audience.DirectSubjectSource != "portfolio-steward" {
+		content, err = h.service.OpenAskAttachment(r.Context(), vars["ask_id"], owner, vars["name"], entryPath)
+	} else {
+		if !audience.All && audience.DirectSubjectSource != "portfolio-steward" {
 			notFound(w)
 			return
 		}
@@ -187,13 +191,24 @@ func (h *handler) serveAttachment(w http.ResponseWriter, r *http.Request) {
 
 // serveAnswerImage streams an image attached to the owner's sent answer.
 func (h *handler) serveAnswerImage(w http.ResponseWriter, r *http.Request) {
-	owner, err := identity.Subject(r.Context(), r.Header, h.verifier)
-	if err != nil || owner == "" {
-		http.Error(w, "verified owner identity is required", http.StatusUnauthorized)
+	vars := mux.Vars(r)
+	audience, audienceOK := h.readAudienceHTTP(w, r)
+	if !audienceOK {
 		return
 	}
-	vars := mux.Vars(r)
-	image, content, err := h.service.AnswerImage(r.Context(), vars["ask_id"], owner, vars["name"])
+	var image hub.AnswerImage
+	var content []byte
+	var err error
+	if audience.Owner {
+		owner, ownerErr := identity.ReadSubject(r.Context(), r.Header, h.verifier)
+		if ownerErr != nil || owner == "" {
+			http.Error(w, "verified reader identity is required", http.StatusUnauthorized)
+			return
+		}
+		image, content, err = h.service.AnswerImage(r.Context(), vars["ask_id"], owner, vars["name"])
+	} else {
+		image, content, err = h.service.AnswerImageFor(r.Context(), vars["ask_id"], h.service.ResolveRecipient(r.Context()), vars["name"], audience)
+	}
 	if errors.Is(err, hub.ErrNotFound) {
 		notFound(w)
 		return
@@ -213,13 +228,24 @@ func (h *handler) serveAnswerImage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) serveAnswerFile(w http.ResponseWriter, r *http.Request) {
-	owner, err := identity.Subject(r.Context(), r.Header, h.verifier)
-	if err != nil || owner == "" {
-		http.Error(w, "verified owner identity is required", http.StatusUnauthorized)
+	vars := mux.Vars(r)
+	var file hub.AnswerAttachment
+	var content []byte
+	var err error
+	audience, audienceOK := h.readAudienceHTTP(w, r)
+	if !audienceOK {
 		return
 	}
-	vars := mux.Vars(r)
-	file, content, err := h.service.AnswerFile(r.Context(), vars["ask_id"], owner, vars["name"])
+	if audience.Owner {
+		owner, ownerErr := identity.ReadSubject(r.Context(), r.Header, h.verifier)
+		if ownerErr != nil || owner == "" {
+			http.Error(w, "verified reader identity is required", http.StatusUnauthorized)
+			return
+		}
+		file, content, err = h.service.AnswerFile(r.Context(), vars["ask_id"], owner, vars["name"])
+	} else {
+		file, content, err = h.service.AnswerFileFor(r.Context(), vars["ask_id"], h.service.ResolveRecipient(r.Context()), vars["name"], audience)
+	}
 	if errors.Is(err, hub.ErrNotFound) {
 		notFound(w)
 		return
@@ -240,6 +266,24 @@ func (h *handler) serveAnswerFile(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(transferTimeout))
 	http.ServeContent(w, r, file.Name, time.Time{}, bytes.NewReader(content))
+}
+
+func (h *handler) readAudienceHTTP(w http.ResponseWriter, r *http.Request) (hub.AskAudience, bool) {
+	audience, err := h.readerFromPeer(r.Context(), r.Header, r.RemoteAddr)
+	if err == nil {
+		return audience, true
+	}
+	status := http.StatusForbidden
+	switch connect.CodeOf(err) {
+	case connect.CodeUnauthenticated:
+		status = http.StatusUnauthorized
+	case connect.CodeNotFound:
+		status = http.StatusNotFound
+	case connect.CodeUnavailable:
+		status = http.StatusServiceUnavailable
+	}
+	http.Error(w, err.Error(), status)
+	return hub.AskAudience{}, false
 }
 
 func notFound(w http.ResponseWriter) { http.Error(w, "not found", http.StatusNotFound) }
@@ -267,13 +311,13 @@ var attachmentContentEndpoint = module.EndpointDescriptor{
 var answerImageContentEndpoint = module.EndpointDescriptor{
 	ID: "conversations_answer_image_content", Path: answerImageContentPath, Method: http.MethodGet,
 	Summary: "Read one image sent with an answer", Category: "conversations",
-	RESTException: &module.RESTException{Reason: module.RESTReasonBrowserSurface, Note: "Streams one image attached to the owner's stored answer. Requires verified owner identity; unknown or foreign answers return 404."},
+	RESTException: &module.RESTException{Reason: module.RESTReasonBrowserSurface, Note: "Streams one image attached to a stored answer for a verified reader of the ask; unknown or foreign answers return 404."},
 }
 
 var answerFileContentEndpoint = module.EndpointDescriptor{
 	ID: "conversations_answer_file_content", Path: answerFileContentPath, Method: http.MethodGet,
 	Summary: "Download one file sent with an answer", Category: "conversations",
-	RESTException: &module.RESTException{Reason: module.RESTReasonBrowserSurface, Note: "Downloads one file attached to the owner's stored answer. Requires verified owner identity; unknown or foreign answers return 404."},
+	RESTException: &module.RESTException{Reason: module.RESTReasonBrowserSurface, Note: "Downloads one file attached to a stored answer for a verified reader of the ask; unknown or foreign answers return 404."},
 }
 
 func attachmentsFromProto(in []*v1.AskAttachment) []hub.AskAttachment {

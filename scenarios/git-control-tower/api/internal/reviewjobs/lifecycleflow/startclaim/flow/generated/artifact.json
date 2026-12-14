@@ -1,0 +1,872 @@
+{
+  "schemaVersion": 6,
+  "flowId": "git-control-tower.worktree-suggestion-start-claim.api",
+  "source": {
+    "contractPath": "api/internal/reviewjobs/lifecycleflow/startclaim/flow/flow.json",
+    "contractSha256": "0d8930fb33fcb9ee1f40be220b802b105fa0658e4e49ae0e09a38d9c7413c7d9",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/reviewjobs/lifecycleflow/startclaim/flow/generated/model.qnt",
+    "modelSha256": "28a7388a2c1766fe28b97e2f31695f113f5e9047459c8e1d7e74fd4a3edc424f",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/reviewjobs/lifecycleflow/startclaim/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121001",
+      "--max-samples",
+      "8",
+      "--n-traces",
+      "8",
+      "--max-steps",
+      "8",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/reviewjobs/lifecycleflow/startclaim/flow/generated/model.qnt",
+      "--seed",
+      "2026121001"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/reviewjobs/lifecycleflow/startclaim/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/reviewjobs/lifecycleflow/startclaim/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "TerminalClosure",
+      "IllegalTransitionsPreserveState",
+      "TakeoverFenced",
+      "--max-steps",
+      "8"
+    ]
+  },
+  "states": [
+    "unclaimed",
+    "claimed",
+    "expired",
+    "consumed",
+    "released"
+  ],
+  "events": [
+    "claim",
+    "resume_same_key",
+    "different_key_conflict",
+    "expire_lease",
+    "takeover",
+    "cleanup_expired",
+    "consume",
+    "release"
+  ],
+  "transitions": [
+    {
+      "from": "unclaimed",
+      "event": "claim",
+      "to": "claimed",
+      "wantError": false
+    },
+    {
+      "from": "unclaimed",
+      "event": "resume_same_key",
+      "to": "unclaimed",
+      "wantError": true
+    },
+    {
+      "from": "unclaimed",
+      "event": "different_key_conflict",
+      "to": "unclaimed",
+      "wantError": true
+    },
+    {
+      "from": "unclaimed",
+      "event": "expire_lease",
+      "to": "unclaimed",
+      "wantError": true
+    },
+    {
+      "from": "unclaimed",
+      "event": "takeover",
+      "to": "unclaimed",
+      "wantError": true
+    },
+    {
+      "from": "unclaimed",
+      "event": "cleanup_expired",
+      "to": "unclaimed",
+      "wantError": true
+    },
+    {
+      "from": "unclaimed",
+      "event": "consume",
+      "to": "unclaimed",
+      "wantError": true
+    },
+    {
+      "from": "unclaimed",
+      "event": "release",
+      "to": "unclaimed",
+      "wantError": true
+    },
+    {
+      "from": "claimed",
+      "event": "claim",
+      "to": "claimed",
+      "wantError": true
+    },
+    {
+      "from": "claimed",
+      "event": "resume_same_key",
+      "to": "claimed",
+      "wantError": false
+    },
+    {
+      "from": "claimed",
+      "event": "different_key_conflict",
+      "to": "claimed",
+      "wantError": true
+    },
+    {
+      "from": "claimed",
+      "event": "expire_lease",
+      "to": "expired",
+      "wantError": false
+    },
+    {
+      "from": "claimed",
+      "event": "takeover",
+      "to": "claimed",
+      "wantError": true
+    },
+    {
+      "from": "claimed",
+      "event": "cleanup_expired",
+      "to": "claimed",
+      "wantError": true
+    },
+    {
+      "from": "claimed",
+      "event": "consume",
+      "to": "consumed",
+      "wantError": false
+    },
+    {
+      "from": "claimed",
+      "event": "release",
+      "to": "released",
+      "wantError": false
+    },
+    {
+      "from": "expired",
+      "event": "claim",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "resume_same_key",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "different_key_conflict",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "expire_lease",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "takeover",
+      "to": "claimed",
+      "wantError": false
+    },
+    {
+      "from": "expired",
+      "event": "cleanup_expired",
+      "to": "released",
+      "wantError": false
+    },
+    {
+      "from": "expired",
+      "event": "consume",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "release",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "consumed",
+      "event": "claim",
+      "to": "consumed",
+      "wantError": true
+    },
+    {
+      "from": "consumed",
+      "event": "resume_same_key",
+      "to": "consumed",
+      "wantError": true
+    },
+    {
+      "from": "consumed",
+      "event": "different_key_conflict",
+      "to": "consumed",
+      "wantError": true
+    },
+    {
+      "from": "consumed",
+      "event": "expire_lease",
+      "to": "consumed",
+      "wantError": true
+    },
+    {
+      "from": "consumed",
+      "event": "takeover",
+      "to": "consumed",
+      "wantError": true
+    },
+    {
+      "from": "consumed",
+      "event": "cleanup_expired",
+      "to": "consumed",
+      "wantError": true
+    },
+    {
+      "from": "consumed",
+      "event": "consume",
+      "to": "consumed",
+      "wantError": true
+    },
+    {
+      "from": "consumed",
+      "event": "release",
+      "to": "consumed",
+      "wantError": true
+    },
+    {
+      "from": "released",
+      "event": "claim",
+      "to": "released",
+      "wantError": true
+    },
+    {
+      "from": "released",
+      "event": "resume_same_key",
+      "to": "released",
+      "wantError": true
+    },
+    {
+      "from": "released",
+      "event": "different_key_conflict",
+      "to": "released",
+      "wantError": true
+    },
+    {
+      "from": "released",
+      "event": "expire_lease",
+      "to": "released",
+      "wantError": true
+    },
+    {
+      "from": "released",
+      "event": "takeover",
+      "to": "released",
+      "wantError": true
+    },
+    {
+      "from": "released",
+      "event": "cleanup_expired",
+      "to": "released",
+      "wantError": true
+    },
+    {
+      "from": "released",
+      "event": "consume",
+      "to": "released",
+      "wantError": true
+    },
+    {
+      "from": "released",
+      "event": "release",
+      "to": "released",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "first_claim_same_key_resume_and_consume",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "claim",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "resume_same_key",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "consume",
+          "want": "consumed",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "different_key_conflicts_until_expiry_then_takeover",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "claim",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "different_key_conflict",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "expire_lease",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "takeover",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "different_key_conflict",
+          "want": "claimed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "release_only_before_consume",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "claim",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "release",
+          "want": "released",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "released",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "expired_claim_can_be_cleaned_by_queue_mutation",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "claim",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "expire_lease",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_expired",
+          "want": "released",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "different_key_conflict",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "release",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "takeover",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "different_key_conflict",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "takeover",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_expired",
+          "want": "claimed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "resume_same_key",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "consume",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "consume",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "different_key_conflict",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "different_key_conflict",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "release",
+          "want": "released",
+          "wantError": false
+        },
+        {
+          "event": "release",
+          "want": "released",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "takeover",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "consume",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "consume",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "different_key_conflict",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "resume_same_key",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_expired",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_expired",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "release",
+          "want": "unclaimed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "release",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "expire_lease",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "expire_lease",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "different_key_conflict",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "release",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "release",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "consume",
+          "want": "expired",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "cleanup_expired",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "resume_same_key",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "consume",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "resume_same_key",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "release",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "different_key_conflict",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "takeover",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "release",
+          "want": "unclaimed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "resume_same_key",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "consume",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "resume_same_key",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "takeover",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "resume_same_key",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_expired",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "expire_lease",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "different_key_conflict",
+          "want": "unclaimed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_007",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "takeover",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "consume",
+          "want": "consumed",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_expired",
+          "want": "consumed",
+          "wantError": true
+        },
+        {
+          "event": "resume_same_key",
+          "want": "consumed",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "consumed",
+          "wantError": true
+        },
+        {
+          "event": "takeover",
+          "want": "consumed",
+          "wantError": true
+        },
+        {
+          "event": "resume_same_key",
+          "want": "consumed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_008",
+      "initial": "unclaimed",
+      "steps": [
+        {
+          "event": "takeover",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "release",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_expired",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "release",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "consume",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "expire_lease",
+          "want": "unclaimed",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "resume_same_key",
+          "want": "claimed",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "TerminalClosure",
+    "IllegalTransitionsPreserveState",
+    "TakeoverFenced"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "unclaimed",
+        "claimed",
+        "expired",
+        "consumed",
+        "released"
+      ],
+      "coveredEvents": [
+        "claim",
+        "resume_same_key",
+        "different_key_conflict",
+        "expire_lease",
+        "takeover",
+        "cleanup_expired",
+        "consume",
+        "release"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "unclaimed",
+        "claimed",
+        "expired",
+        "consumed",
+        "released"
+      ],
+      "coveredEvents": [
+        "claim",
+        "resume_same_key",
+        "different_key_conflict",
+        "expire_lease",
+        "takeover",
+        "cleanup_expired",
+        "consume",
+        "release"
+      ],
+      "coveredPairs": [
+        "unclaimed/claim",
+        "unclaimed/resume_same_key",
+        "unclaimed/different_key_conflict",
+        "unclaimed/expire_lease",
+        "unclaimed/takeover",
+        "unclaimed/cleanup_expired",
+        "unclaimed/consume",
+        "unclaimed/release",
+        "claimed/claim",
+        "claimed/resume_same_key",
+        "claimed/different_key_conflict",
+        "claimed/expire_lease",
+        "claimed/takeover",
+        "claimed/cleanup_expired",
+        "claimed/consume",
+        "claimed/release",
+        "expired/different_key_conflict",
+        "expired/expire_lease",
+        "expired/consume",
+        "expired/release",
+        "consumed/claim",
+        "consumed/resume_same_key",
+        "consumed/takeover",
+        "consumed/cleanup_expired",
+        "released/release"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

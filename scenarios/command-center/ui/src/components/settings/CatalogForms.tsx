@@ -1,6 +1,11 @@
 import { useMemo, useState } from "react";
 import type { CatalogEntry, Catalogs } from "../../lib/api";
 import "./AdvancedJson.css";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
 const obj = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
@@ -17,7 +22,7 @@ function TextField({ label, value, onChange, hint }: { label: string; value: str
   return (
     <label className="cc-field">
       <span className="cc-field-label">{label}{hint ? <em>{hint}</em> : null}</span>
-      <input type="text" value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} />
+      <RclInput type="text" value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} />
     </label>
   );
 }
@@ -26,7 +31,7 @@ function TextAreaField({ label, value, onChange, hint, rows = 3 }: { label: stri
   return (
     <label className="cc-field">
       <span className="cc-field-label">{label}{hint ? <em>{hint}</em> : null}</span>
-      <textarea value={value} onChange={(event) => onChange(event.target.value)} rows={rows} spellCheck={false} />
+      <RclTextarea value={value} onChange={(event) => onChange(event.target.value)} rows={rows} spellCheck={false} />
     </label>
   );
 }
@@ -45,10 +50,7 @@ function SelectField({ label, value, onChange, options, hint }: { label: string;
 
 function CheckboxField({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (value: boolean) => void; hint?: string }) {
   return (
-    <label className="cc-field cc-field-check">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      <span className="cc-field-label">{label}{hint ? <em>{hint}</em> : null}</span>
-    </label>
+    <RclCheckbox className="cc-field cc-field-check" label={<><span className="cc-field-label">{label}{hint ? <em>{hint}</em> : null}</span></>} checked={checked} onChange={(event) => onChange(event.target.checked)} />
   );
 }
 
@@ -60,9 +62,9 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
       <span className="cc-field-label">{label}</span>
       <span className="cc-field-color-row">
         {isHex
-          ? <input type="color" value={value} onChange={(event) => onChange(event.target.value)} aria-label={`${label} colour`} />
+          ? <RclInput type="color" value={value} onChange={(event) => onChange(event.target.value)} aria-label={`${label} colour`} />
           : <span className="cc-field-color-swatch" style={{ background: value || "transparent" }} aria-hidden="true" />}
-        <input type="text" value={value} onChange={(event) => onChange(event.target.value)} aria-label={label} spellCheck={false} />
+        <RclInput type="text" value={value} onChange={(event) => onChange(event.target.value)} aria-label={label} spellCheck={false} />
       </span>
     </label>
   );
@@ -101,11 +103,11 @@ export function AdvancedJson({ draft, onReplace }: { draft: CatalogEntry; onRepl
     <details className="cc-settings-advanced">
       <summary>Advanced · raw JSON</summary>
       <p className="cc-settings-advanced__help">Edit freely, then apply valid JSON. Form-field edits replace this pending text with the latest draft.</p>
-      <textarea aria-label="Advanced JSON editor" value={value} onChange={(event) => setPending({ draft, value: event.target.value })} spellCheck={false} />
+      <RclTextarea aria-label="Advanced JSON editor" value={value} onChange={(event) => setPending({ draft, value: event.target.value })} spellCheck={false} />
       {error ? <p className="cc-settings-error" role="alert">{error}</p> : null}
       <div className="cc-settings-advanced__actions">
-        <button type="button" onClick={() => setPending(null)} disabled={buffer === null}>Discard JSON edits</button>
-        <button type="button" onClick={apply} disabled={!parsed?.entry || buffer === canonical}>Apply JSON</button>
+        <RclButton type="button" onClick={() => setPending(null)} disabled={buffer === null}>Discard JSON edits</RclButton>
+        <RclButton type="button" onClick={apply} disabled={!parsed?.entry || buffer === canonical}>Apply JSON</RclButton>
       </div>
     </details>
   );

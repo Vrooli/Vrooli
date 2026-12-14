@@ -4,24 +4,27 @@ import { HardDrive, Pencil, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { AsyncSection } from "../components/AsyncSection";
-import { ConfirmDialog } from "../components/ConfirmDialog";
+import { AlertDialog as ConfirmDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { DestinationFormDialog } from "../features/destinations/DestinationFormDialog";
 import { DestinationUsageChip, DestinationUsageMeter } from "../features/destinations/DestinationUsage";
 import { useDeleteDestination, useDestinations } from "../hooks/useDestinations";
 import type { Destination } from "../api/destinations";
+import { errorMessage } from "../lib/errorMessage";
 import { backendSlug, capPolicySlug } from "../lib/status";
 import { BACKEND_STRINGS, CAP_POLICY_STRINGS } from "../consts/statusStrings";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 /**
  * Destinations surface — create / edit / delete encrypted repositories and
  * watch storage usage approach each cap. Encryption algorithm and secret
  * reference are shown read-only (reassurance that storage is encrypted), never
- * editable. Delete optionally drops the underlying repository, behind a
- * confirmation.
+ * editable. Deletion can also clear local metadata and credential references.
+ * Stored backup data stays intact.
  */
 export function DestinationsPage() {
   const { t } = useTranslation();
@@ -34,16 +37,17 @@ export function DestinationsPage() {
   const [deleting, setDeleting] = useState<Destination | null>(null);
   const [deleteRepo, setDeleteRepo] = useState(false);
 
+  const closeDelete = () => {
+    setDeleting(null);
+    setDeleteRepo(false);
+    del.reset();
+  };
+
   const confirmDelete = () => {
-    if (!deleting) return;
+    if (!deleting || del.isPending) return;
     del.mutate(
       { id: deleting.id, deleteRepository: deleteRepo },
-      {
-        onSuccess: () => {
-          setDeleting(null);
-          setDeleteRepo(false);
-        },
-      },
+      { onSuccess: closeDelete },
     );
   };
 
@@ -153,31 +157,26 @@ export function DestinationsPage() {
 
       <ConfirmDialog
         open={deleting !== null}
-        onClose={() => {
-          setDeleting(null);
-          setDeleteRepo(false);
-        }}
+        onCancel={() => { if (!del.isPending) closeDelete(); }}
+        cancelLabel={t(strings.common.cancel)}
+        status={del.isError ? "error" : "default"}
+        errorMessage={del.isError ? errorMessage(del.error, t) : undefined}
         onConfirm={confirmDelete}
         title={t(strings.destinations.deleteTitle)}
-        body={t(strings.destinations.deleteBody, { name: deleting?.name ?? "" })}
+        description={t(strings.destinations.deleteBody, { name: deleting?.name ?? "" })}
         confirmLabel={t(strings.destinations.delete)}
-        danger
+        destructive
         busy={del.isPending}
-        confirmTestId={selectors.destinations.deleteConfirm}
+        testIdPrefix={selectors.destinations.deleteConfirmPrefix}
       >
-        <label className="mt-3 flex items-start gap-2 text-sm text-app-foreground">
-          <input
-            type="checkbox"
-            data-testid={selectors.destinations.deleteRepoToggle}
-            checked={deleteRepo}
-            onChange={(e) => setDeleteRepo(e.target.checked)}
-            className="mt-0.5 h-4 w-4"
-          />
-          <span>
-            {t(strings.destinations.deleteRepo)}
-            <span className="block text-xs text-app-muted-foreground">{t(strings.destinations.deleteRepoHint)}</span>
-          </span>
-        </label>
+        <RclCheckbox
+          label={t(strings.destinations.deleteRepo)}
+          description={t(strings.destinations.deleteRepoHint)}
+          data-testid={selectors.destinations.deleteRepoToggle}
+          checked={deleteRepo}
+          disabled={del.isPending}
+          onChange={(event) => setDeleteRepo(event.target.checked)}
+        />
       </ConfirmDialog>
     </section>
   );

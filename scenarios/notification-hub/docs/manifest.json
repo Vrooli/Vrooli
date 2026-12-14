@@ -321,6 +321,46 @@
           }
         },
         {
+          "path": "concepts/PERMISSIONS.md",
+          "docType": "permission-policy",
+          "title": "Permission Policy",
+          "aliases": [
+            "permissions",
+            "permission-catalog",
+            "steward-permissions"
+          ],
+          "description": "Owner-managed permission catalog, durable policy state, and the Portfolio Steward approval boundary",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "permission-policy",
+            "portfolio-steward-authority",
+            "permission-change-approval"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Catalog",
+              "Steward approval boundary",
+              "Failure signals",
+              "Change flow"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../../api/internal/permissionpolicy/defaults.json"
+            ]
+          }
+        },
+        {
           "path": "concepts/DOMAINS.md",
           "docType": "domains",
           "title": "Domains",

@@ -137,13 +137,13 @@ const SUB_TYPE_CONFIGS: SubTypeConfig[] = [
 function getLogLevelConfig(level: LogEntry['level']) {
   switch (level) {
     case 'error':
-      return { icon: AlertCircle, color: 'text-red-400', bgColor: 'bg-red-500/10' };
+      return { icon: AlertCircle, color: 'text-[color:var(--color-danger-red-400)]', bgColor: 'bg-[color:var(--color-danger-red-500)]/10' };
     case 'warning':
-      return { icon: AlertTriangle, color: 'text-yellow-400', bgColor: 'bg-yellow-500/10' };
+      return { icon: AlertTriangle, color: 'text-[color:var(--color-warning-yellow-400)]', bgColor: 'bg-[color:var(--color-warning-yellow-500)]/10' };
     case 'success':
-      return { icon: CheckCircle, color: 'text-green-400', bgColor: 'bg-green-500/10' };
+      return { icon: CheckCircle, color: 'text-[color:var(--color-success-green-400)]', bgColor: 'bg-[color:var(--color-success-green-500)]/10' };
     default:
-      return { icon: Info, color: 'text-gray-400', bgColor: 'bg-gray-500/10' };
+      return { icon: Info, color: 'text-[color:var(--color-neutral-gray-400)]', bgColor: 'bg-[color:var(--color-neutral-gray-500)]/10' };
   }
 }
 
@@ -151,34 +151,34 @@ function getLogLevelConfig(level: LogEntry['level']) {
 function getConsoleLevelConfig(level: ConsoleLogEntry['level']) {
   switch (level) {
     case 'error':
-      return { icon: XCircle, color: 'text-red-400', bgColor: 'bg-red-500/10' };
+      return { icon: XCircle, color: 'text-[color:var(--color-danger-red-400)]', bgColor: 'bg-[color:var(--color-danger-red-500)]/10' };
     case 'warn':
-      return { icon: AlertTriangle, color: 'text-yellow-400', bgColor: 'bg-yellow-500/10' };
+      return { icon: AlertTriangle, color: 'text-[color:var(--color-warning-yellow-400)]', bgColor: 'bg-[color:var(--color-warning-yellow-500)]/10' };
     case 'debug':
-      return { icon: Terminal, color: 'text-purple-400', bgColor: 'bg-purple-500/10' };
+      return { icon: Terminal, color: 'text-[color:var(--color-accent-purple-400)]', bgColor: 'bg-[color:var(--color-accent-purple-500)]/10' };
     default:
-      return { icon: Info, color: 'text-blue-400', bgColor: 'bg-blue-500/10' };
+      return { icon: Info, color: 'text-[color:var(--color-primary-blue-400)]', bgColor: 'bg-[color:var(--color-primary-blue-500)]/10' };
   }
 }
 
 /** Get status color for network request */
 function getNetworkStatusConfig(status?: number, ok?: boolean, failure?: string) {
   if (failure) {
-    return { color: 'text-red-400', bgColor: 'bg-red-500/10' };
+    return { color: 'text-[color:var(--color-danger-red-400)]', bgColor: 'bg-[color:var(--color-danger-red-500)]/10' };
   }
   if (!status) {
-    return { color: 'text-gray-400', bgColor: 'bg-gray-500/10' };
+    return { color: 'text-[color:var(--color-neutral-gray-400)]', bgColor: 'bg-[color:var(--color-neutral-gray-500)]/10' };
   }
   if (ok || (status >= 200 && status < 300)) {
-    return { color: 'text-green-400', bgColor: 'bg-green-500/10' };
+    return { color: 'text-[color:var(--color-success-green-400)]', bgColor: 'bg-[color:var(--color-success-green-500)]/10' };
   }
   if (status >= 300 && status < 400) {
-    return { color: 'text-blue-400', bgColor: 'bg-blue-500/10' };
+    return { color: 'text-[color:var(--color-primary-blue-400)]', bgColor: 'bg-[color:var(--color-primary-blue-500)]/10' };
   }
   if (status >= 400 && status < 500) {
-    return { color: 'text-yellow-400', bgColor: 'bg-yellow-500/10' };
+    return { color: 'text-[color:var(--color-warning-yellow-400)]', bgColor: 'bg-[color:var(--color-warning-yellow-500)]/10' };
   }
-  return { color: 'text-red-400', bgColor: 'bg-red-500/10' };
+  return { color: 'text-[color:var(--color-danger-red-400)]', bgColor: 'bg-[color:var(--color-danger-red-500)]/10' };
 }
 
 // ============================================================================
@@ -220,14 +220,14 @@ function ScreenshotsView({
           {isLoading ? (
             <>
               <Loader2 size={32} className="mx-auto mb-3 text-flow-accent animate-spin" />
-              <div className="text-sm text-gray-400 mb-1">Waiting for screenshots...</div>
-              <div className="text-xs text-gray-500">Screenshots will appear as the workflow executes</div>
+              <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-1">Waiting for screenshots...</div>
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)]">Screenshots will appear as the workflow executes</div>
             </>
           ) : (
             <>
-              <Image size={32} className="mx-auto mb-3 text-gray-600" />
-              <div className="text-sm text-gray-400 mb-1">No screenshots captured</div>
-              <div className="text-xs text-gray-500">This execution did not capture any screenshots</div>
+              <Image size={32} className="mx-auto mb-3 text-[color:var(--color-neutral-gray-600)]" />
+              <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-1">No screenshots captured</div>
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)]">This execution did not capture any screenshots</div>
             </>
           )}
         </div>
@@ -239,10 +239,10 @@ function ScreenshotsView({
     <>
       <div data-testid={selectors.executions.viewer.screenshots} className="flex-1 p-3 overflow-auto">
         {selectedScreenshot && (
-          <div className="rounded-xl border border-gray-700 overflow-hidden bg-gray-900">
-            <div className="bg-gray-800/80 px-3 py-2 flex items-center justify-between text-xs border-b border-gray-700">
-              <span className="truncate font-medium text-gray-300">{selectedScreenshot.stepName}</span>
-              <span className="text-gray-500 flex-shrink-0 ml-2">
+          <div className="rounded-xl border border-[color:var(--color-neutral-gray-700)] overflow-hidden bg-[color:var(--color-neutral-gray-900)]">
+            <div className="bg-[color:var(--color-neutral-gray-800)]/80 px-3 py-2 flex items-center justify-between text-xs border-b border-[color:var(--color-neutral-gray-700)]">
+              <span className="truncate font-medium text-[color:var(--color-neutral-gray-300)]">{selectedScreenshot.stepName}</span>
+              <span className="text-[color:var(--color-neutral-gray-500)] flex-shrink-0 ml-2">
                 {format(selectedScreenshot.timestamp, 'HH:mm:ss.SSS')}
               </span>
             </div>
@@ -252,7 +252,7 @@ function ScreenshotsView({
       </div>
 
       {screenshots.length > 1 && (
-        <div className="border-t border-gray-700 p-2">
+        <div className="border-t border-[color:var(--color-neutral-gray-700)] p-2">
           <div ref={thumbnailContainerRef} className="flex gap-2 overflow-x-auto pb-1">
             {screenshots.map((screenshot, index) => {
               const isSelected = index === selectedIndex;
@@ -264,7 +264,7 @@ function ScreenshotsView({
                   onClick={() => onSelectScreenshot?.(index)}
                   className={clsx(
                     'flex-shrink-0 w-16 h-12 rounded-lg overflow-hidden border-2 transition-all duration-150',
-                    isSelected ? 'border-flow-accent shadow-lg shadow-flow-accent/20' : 'border-gray-700 hover:border-gray-600'
+                    isSelected ? 'border-flow-accent shadow-lg shadow-flow-accent/20' : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)]'
                   )}
                   title={`${screenshot.stepName} - ${format(screenshot.timestamp, 'HH:mm:ss')}`}
                 >
@@ -273,7 +273,7 @@ function ScreenshotsView({
               );
             })}
           </div>
-          <div className="text-xs text-gray-500 text-center mt-1">
+          <div className="text-xs text-[color:var(--color-neutral-gray-500)] text-center mt-1">
             {selectedIndex + 1} of {screenshots.length}
           </div>
         </div>
@@ -339,14 +339,14 @@ function ExecutionLogsView({
           {isLoading ? (
             <>
               <Loader2 size={32} className="mx-auto mb-3 text-flow-accent animate-spin" />
-              <div className="text-sm text-gray-400 mb-1">Waiting for logs...</div>
-              <div className="text-xs text-gray-500">Logs will appear as the workflow executes</div>
+              <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-1">Waiting for logs...</div>
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)]">Logs will appear as the workflow executes</div>
             </>
           ) : (
             <>
-              <FileText size={32} className="mx-auto mb-3 text-gray-600" />
-              <div className="text-sm text-gray-400 mb-1">No logs recorded</div>
-              <div className="text-xs text-gray-500">This execution did not produce any log entries</div>
+              <FileText size={32} className="mx-auto mb-3 text-[color:var(--color-neutral-gray-600)]" />
+              <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-1">No logs recorded</div>
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)]">This execution did not produce any log entries</div>
             </>
           )}
         </div>
@@ -358,8 +358,8 @@ function ExecutionLogsView({
 
   return (
     <>
-      <div className="border-b border-gray-700 px-3 py-2 flex items-center gap-1 flex-shrink-0">
-        <Filter size={14} className="text-gray-500 mr-1" />
+      <div className="border-b border-[color:var(--color-neutral-gray-700)] px-3 py-2 flex items-center gap-1 flex-shrink-0">
+        <Filter size={14} className="text-[color:var(--color-neutral-gray-500)] mr-1" />
         {filters.map((f) => (
           <button
             key={f}
@@ -367,12 +367,12 @@ function ExecutionLogsView({
             onClick={() => onFilterChange?.(f)}
             className={clsx(
               'px-2 py-1 text-xs rounded-md transition-colors flex items-center gap-1',
-              filter === f ? 'bg-flow-accent/20 text-flow-accent' : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800'
+              filter === f ? 'bg-flow-accent/20 text-flow-accent' : 'text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-800)]'
             )}
           >
             {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
             {(counts[f] ?? 0) > 0 && (
-              <span className={clsx('text-[10px] px-1 rounded', filter === f ? 'bg-flow-accent/30' : 'bg-gray-700')}>
+              <span className={clsx('text-[10px] px-1 rounded', filter === f ? 'bg-flow-accent/30' : 'bg-[color:var(--color-neutral-gray-700)]')}>
                 {counts[f] ?? 0}
               </span>
             )}
@@ -382,7 +382,7 @@ function ExecutionLogsView({
 
       <div ref={logsContainerRef} onScroll={handleScroll} className="flex-1 overflow-auto p-3 font-mono text-xs">
         {filteredLogs.length === 0 ? (
-          <div className="text-center text-gray-500 py-4">No {filter} logs</div>
+          <div className="text-center text-[color:var(--color-neutral-gray-500)] py-4">No {filter} logs</div>
         ) : (
           <div className="space-y-1">
             {filteredLogs.map((log) => {
@@ -393,7 +393,7 @@ function ExecutionLogsView({
                   <Icon size={14} className={clsx('flex-shrink-0 mt-0.5', config.color)} />
                   <div className="flex-1 min-w-0">
                     <div className={clsx('break-words', config.color)}>{log.message}</div>
-                    <div className="text-gray-600 mt-0.5">{format(log.timestamp, 'HH:mm:ss.SSS')}</div>
+                    <div className="text-[color:var(--color-neutral-gray-600)] mt-0.5">{format(log.timestamp, 'HH:mm:ss.SSS')}</div>
                   </div>
                 </div>
               );
@@ -422,14 +422,14 @@ function ConsoleLogsView({
           {isLoading ? (
             <>
               <Loader2 size={32} className="mx-auto mb-3 text-flow-accent animate-spin" />
-              <div className="text-sm text-gray-400 mb-1">Waiting for console output...</div>
-              <div className="text-xs text-gray-500">Console logs will appear as the workflow executes</div>
+              <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-1">Waiting for console output...</div>
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)]">Console logs will appear as the workflow executes</div>
             </>
           ) : (
             <>
-              <Terminal size={32} className="mx-auto mb-3 text-gray-600" />
-              <div className="text-sm text-gray-400 mb-1">No console output</div>
-              <div className="text-xs text-gray-500">This execution did not produce any console logs</div>
+              <Terminal size={32} className="mx-auto mb-3 text-[color:var(--color-neutral-gray-600)]" />
+              <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-1">No console output</div>
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)]">This execution did not produce any console logs</div>
             </>
           )}
         </div>
@@ -448,8 +448,8 @@ function ConsoleLogsView({
               <Icon size={14} className={clsx('flex-shrink-0 mt-0.5', config.color)} />
               <div className="flex-1 min-w-0">
                 <div className={clsx('break-words whitespace-pre-wrap', config.color)}>{log.text}</div>
-                {log.location && <div className="text-gray-600 mt-0.5 text-[10px]">{log.location}</div>}
-                <div className="text-gray-600 mt-0.5">{format(log.timestamp, 'HH:mm:ss.SSS')}</div>
+                {log.location && <div className="text-[color:var(--color-neutral-gray-600)] mt-0.5 text-[10px]">{log.location}</div>}
+                <div className="text-[color:var(--color-neutral-gray-600)] mt-0.5">{format(log.timestamp, 'HH:mm:ss.SSS')}</div>
               </div>
             </div>
           );
@@ -476,14 +476,14 @@ function NetworkView({
           {isLoading ? (
             <>
               <Loader2 size={32} className="mx-auto mb-3 text-flow-accent animate-spin" />
-              <div className="text-sm text-gray-400 mb-1">Waiting for network activity...</div>
-              <div className="text-xs text-gray-500">Network requests will appear as the workflow executes</div>
+              <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-1">Waiting for network activity...</div>
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)]">Network requests will appear as the workflow executes</div>
             </>
           ) : (
             <>
-              <Network size={32} className="mx-auto mb-3 text-gray-600" />
-              <div className="text-sm text-gray-400 mb-1">No network activity</div>
-              <div className="text-xs text-gray-500">This execution did not capture any network requests</div>
+              <Network size={32} className="mx-auto mb-3 text-[color:var(--color-neutral-gray-600)]" />
+              <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-1">No network activity</div>
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)]">This execution did not capture any network requests</div>
             </>
           )}
         </div>
@@ -502,27 +502,27 @@ function NetworkView({
           return (
             <div key={event.id} className={clsx('flex items-start gap-2 px-2 py-1.5 rounded-md', statusConfig.bgColor)}>
               {isRequest ? (
-                <ArrowUpRight size={14} className="flex-shrink-0 mt-0.5 text-blue-400" />
+                <ArrowUpRight size={14} className="flex-shrink-0 mt-0.5 text-[color:var(--color-primary-blue-400)]" />
               ) : isFailure ? (
-                <XCircle size={14} className="flex-shrink-0 mt-0.5 text-red-400" />
+                <XCircle size={14} className="flex-shrink-0 mt-0.5 text-[color:var(--color-danger-red-400)]" />
               ) : (
                 <ArrowDownLeft size={14} className={clsx('flex-shrink-0 mt-0.5', statusConfig.color)} />
               )}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   {event.method && (
-                    <span className="px-1.5 py-0.5 bg-gray-700 rounded text-gray-300 font-medium">{event.method}</span>
+                    <span className="px-1.5 py-0.5 bg-[color:var(--color-neutral-gray-700)] rounded text-[color:var(--color-neutral-gray-300)] font-medium">{event.method}</span>
                   )}
                   {event.status && (
                     <span className={clsx('font-medium', statusConfig.color)}>{event.status}</span>
                   )}
                   {event.resourceType && (
-                    <span className="text-gray-500">{event.resourceType}</span>
+                    <span className="text-[color:var(--color-neutral-gray-500)]">{event.resourceType}</span>
                   )}
                 </div>
-                <div className="text-gray-300 break-all mt-1">{event.url}</div>
-                {event.failure && <div className="text-red-400 mt-1">{event.failure}</div>}
-                <div className="text-gray-600 mt-0.5 flex items-center gap-2">
+                <div className="text-[color:var(--color-neutral-gray-300)] break-all mt-1">{event.url}</div>
+                {event.failure && <div className="text-[color:var(--color-danger-red-400)] mt-1">{event.failure}</div>}
+                <div className="text-[color:var(--color-neutral-gray-600)] mt-0.5 flex items-center gap-2">
                   <span>{format(event.timestamp, 'HH:mm:ss.SSS')}</span>
                   {event.durationMs != null && <span>{event.durationMs}ms</span>}
                 </div>
@@ -552,14 +552,14 @@ function DomSnapshotsView({
           {isLoading ? (
             <>
               <Loader2 size={32} className="mx-auto mb-3 text-flow-accent animate-spin" />
-              <div className="text-sm text-gray-400 mb-1">Waiting for DOM snapshots...</div>
-              <div className="text-xs text-gray-500">DOM snapshots will appear as the workflow executes</div>
+              <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-1">Waiting for DOM snapshots...</div>
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)]">DOM snapshots will appear as the workflow executes</div>
             </>
           ) : (
             <>
-              <Code2 size={32} className="mx-auto mb-3 text-gray-600" />
-              <div className="text-sm text-gray-400 mb-1">No DOM snapshots</div>
-              <div className="text-xs text-gray-500">This execution did not capture any DOM snapshots</div>
+              <Code2 size={32} className="mx-auto mb-3 text-[color:var(--color-neutral-gray-600)]" />
+              <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-1">No DOM snapshots</div>
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)]">This execution did not capture any DOM snapshots</div>
             </>
           )}
         </div>
@@ -580,13 +580,13 @@ function DomSnapshotsView({
         {domSnapshots.map((snapshot) => (
           <div
             key={snapshot.id}
-            className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/50 border border-gray-700 hover:bg-gray-800 transition-colors"
+            className="flex items-center justify-between px-3 py-2 rounded-lg bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] hover:bg-[color:var(--color-neutral-gray-800)] transition-colors"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <Code2 size={16} className="flex-shrink-0 text-gray-400" />
+              <Code2 size={16} className="flex-shrink-0 text-[color:var(--color-neutral-gray-400)]" />
               <div className="min-w-0">
-                <div className="text-sm text-gray-300 truncate">{snapshot.stepName}</div>
-                <div className="text-xs text-gray-500 flex items-center gap-2">
+                <div className="text-sm text-[color:var(--color-neutral-gray-300)] truncate">{snapshot.stepName}</div>
+                <div className="text-xs text-[color:var(--color-neutral-gray-500)] flex items-center gap-2">
                   <span>{format(snapshot.timestamp, 'HH:mm:ss.SSS')}</span>
                   {snapshot.sizeBytes && <span>{formatSize(snapshot.sizeBytes)}</span>}
                 </div>
@@ -640,7 +640,7 @@ export function ArtifactsTab({
   return (
     <div className={clsx('flex flex-col h-full', className)}>
       {/* Segmented control */}
-      <div className="border-b border-gray-700 px-2 py-2 flex-shrink-0">
+      <div className="border-b border-[color:var(--color-neutral-gray-700)] px-2 py-2 flex-shrink-0">
         <div className="flex gap-1 overflow-x-auto">
           {SUB_TYPE_CONFIGS.map((config) => {
             const isActive = activeSubType === config.id;
@@ -656,7 +656,7 @@ export function ArtifactsTab({
                   'flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-md transition-colors whitespace-nowrap',
                   isActive
                     ? 'bg-flow-accent/20 text-flow-accent'
-                    : 'text-gray-400 hover:text-gray-300 hover:bg-gray-800'
+                    : 'text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-800)]'
                 )}
                 title={config.label}
               >
@@ -666,7 +666,7 @@ export function ArtifactsTab({
                   <span
                     className={clsx(
                       'text-[10px] px-1 rounded min-w-[16px] text-center',
-                      isActive ? 'bg-flow-accent/30' : 'bg-gray-700'
+                      isActive ? 'bg-flow-accent/30' : 'bg-[color:var(--color-neutral-gray-700)]'
                     )}
                   >
                     {count > 99 ? '99+' : count}

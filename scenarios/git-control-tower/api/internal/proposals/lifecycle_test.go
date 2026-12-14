@@ -5,6 +5,9 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"git-control-tower/internal/proposals/lifecycleflow/flow"
+	"git-control-tower/internal/proposals/lifecycleflow/flow/generated"
 )
 
 func TestProposalTransitionOwnerRejectsInvalidAndTerminalReversal(t *testing.T) {
@@ -38,6 +41,20 @@ func TestProposalTransitionOwnerAllowsOnlyOpenLifecycleEdges(t *testing.T) {
 			t.Fatalf("open -> %s = %#v, err=%v", target, p, err)
 		}
 	}
+}
+
+func TestProposalLifecycleFormalReplayAgainstProductionOwner(t *testing.T) {
+	generated.RunReplay(t, func(state generated.State, event generated.Event) (generated.State, error) {
+		target, ok := flow.TargetForEvent(event)
+		if !ok {
+			return state, errors.New("unknown proposal lifecycle event")
+		}
+		proposal := Proposal{State: State(state)}
+		if err := transitionState(&proposal, State(target)); err != nil {
+			return state, err
+		}
+		return generated.State(proposal.State), nil
+	})
 }
 
 func TestProposalStoreRejectsInvalidStateAndStaleUpdate(t *testing.T) {

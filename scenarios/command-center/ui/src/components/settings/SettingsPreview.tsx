@@ -44,10 +44,12 @@ export function SettingsPreview({ catalogs, room, theme, beatIndex = 0 }: { cata
   return (
     <div ref={stageRef} className="cc-settings-stage" style={style} data-theme={str(theme?.id) || undefined} data-testid="settings-preview-stage">
       <div
-        className="cc-settings-stage-viewport"
+        className="cc-settings-stage-viewport w-[1440px] h-[900px]"
         data-fixed-viewport="desktop"
         data-testid="settings-preview-viewport"
-        style={{ width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT, transform: `scale(${scale})` }}
+        style={{
+          transform: `scale(${scale})`,
+        }}
       >
         <AmbientDisplayShell
           theme={str(theme?.id) || str(previewRoom.theme) || "ground-control"}

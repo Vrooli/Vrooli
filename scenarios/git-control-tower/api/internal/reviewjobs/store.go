@@ -52,37 +52,41 @@ type Check struct {
 	Detail       string `json:"detail,omitempty"`
 }
 type Job struct {
-	Operation              string    `json:"operation,omitempty"`
-	RepositoryID           string    `json:"repository_id,omitempty"`
-	InputJSON              string    `json:"input_json,omitempty"`
-	ExecutionID            string    `json:"execution_id,omitempty"`
-	CancelRequested        bool      `json:"cancel_requested,omitempty"`
-	DispatchAttempted      bool      `json:"dispatch_attempted,omitempty"`
-	DispatchAttemptedKnown bool      `json:"dispatch_attempted_known,omitempty"`
-	ID                     string    `json:"id"`
-	IdempotencyKey         string    `json:"idempotency_key"`
-	InputDigest            string    `json:"input_digest"`
-	PolicyVersion          string    `json:"policy_version"`
-	State                  State     `json:"state"`
-	Phase                  string    `json:"phase,omitempty"`
-	Checks                 []Check   `json:"checks"`
-	ResultRef              string    `json:"result_ref,omitempty"`
-	ResultJSON             string    `json:"result_json,omitempty"`
-	Error                  string    `json:"error,omitempty"`
-	ErrorCode              string    `json:"error_code,omitempty"`
-	Retryable              bool      `json:"retryable,omitempty"`
-	ExecutionStarted       bool      `json:"execution_started,omitempty"`
-	ExecutionStartedKnown  bool      `json:"execution_started_known,omitempty"`
-	TokensUsed             int64     `json:"tokens_used,omitempty"`
-	TokensKnown            bool      `json:"tokens_known,omitempty"`
-	ChargeMicroUSD         int64     `json:"charge_micro_usd,omitempty"`
-	ChargeKnown            bool      `json:"charge_known,omitempty"`
-	CreatedAt              time.Time `json:"created_at"`
-	UpdatedAt              time.Time `json:"updated_at"`
-	ScenarioName           string    `json:"scenario_name,omitempty"`
-	DetailCount            int       `json:"detail_count,omitempty"`
-	DuplicateRetries       int64     `json:"duplicate_retries,omitempty"`
-	ThresholdsJSON         string    `json:"thresholds_json,omitempty"`
+	Operation                   string     `json:"operation,omitempty"`
+	RepositoryID                string     `json:"repository_id,omitempty"`
+	InputJSON                   string     `json:"input_json,omitempty"`
+	ExecutionID                 string     `json:"execution_id,omitempty"`
+	CancelRequested             bool       `json:"cancel_requested,omitempty"`
+	DispatchAttempted           bool       `json:"dispatch_attempted,omitempty"`
+	DispatchAttemptedKnown      bool       `json:"dispatch_attempted_known,omitempty"`
+	ProviderStartCallStartedAt  *time.Time `json:"provider_start_call_started_at,omitempty"`
+	ProviderStartCallReturnedAt *time.Time `json:"provider_start_call_returned_at,omitempty"`
+	ID                          string     `json:"id"`
+	IdempotencyKey              string     `json:"idempotency_key"`
+	InputDigest                 string     `json:"input_digest"`
+	PolicyVersion               string     `json:"policy_version"`
+	State                       State      `json:"state"`
+	Phase                       string     `json:"phase,omitempty"`
+	Checks                      []Check    `json:"checks"`
+	ResultRef                   string     `json:"result_ref,omitempty"`
+	ResultJSON                  string     `json:"result_json,omitempty"`
+	Error                       string     `json:"error,omitempty"`
+	ErrorCode                   string     `json:"error_code,omitempty"`
+	Retryable                   bool       `json:"retryable,omitempty"`
+	ExecutionStarted            bool       `json:"execution_started,omitempty"`
+	ExecutionStartedKnown       bool       `json:"execution_started_known,omitempty"`
+	TokensUsed                  int64      `json:"tokens_used,omitempty"`
+	TokensKnown                 bool       `json:"tokens_known,omitempty"`
+	ChargeMicroUSD              int64      `json:"charge_micro_usd,omitempty"`
+	ChargeKnown                 bool       `json:"charge_known,omitempty"`
+	CreatedAt                   time.Time  `json:"created_at"`
+	UpdatedAt                   time.Time  `json:"updated_at"`
+	ScenarioName                string     `json:"scenario_name,omitempty"`
+	DetailCount                 int        `json:"detail_count,omitempty"`
+	DuplicateRetries            int64      `json:"duplicate_retries,omitempty"`
+	RetryOfJobID                string     `json:"retry_of_job_id,omitempty"`
+	RetryLineageKnown           bool       `json:"retry_lineage_known,omitempty"`
+	ThresholdsJSON              string     `json:"thresholds_json,omitempty"`
 }
 
 type Store struct{ db dbschema.DB }
@@ -118,7 +122,7 @@ func (s *Store) ensureSchema(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_gct_review_jobs_updated ON gct_review_jobs(updated_at)`); err != nil {
 		return err
 	}
-	for _, column := range []string{"operation TEXT NOT NULL DEFAULT ''", "repository_id TEXT NOT NULL DEFAULT ''", "input_json TEXT NOT NULL DEFAULT ''", "execution_id TEXT NOT NULL DEFAULT ''", "cancel_requested INTEGER NOT NULL DEFAULT 0", "dispatch_attempted INTEGER NOT NULL DEFAULT 0", "dispatch_attempted_known INTEGER NOT NULL DEFAULT 0", "scenario_name TEXT NOT NULL DEFAULT ''", "detail_count INTEGER NOT NULL DEFAULT 0", "thresholds_json TEXT NOT NULL DEFAULT ''", "result_json TEXT NOT NULL DEFAULT ''", "error_code TEXT NOT NULL DEFAULT ''", "retryable INTEGER NOT NULL DEFAULT 0", "execution_started INTEGER NOT NULL DEFAULT 0", "execution_started_known INTEGER NOT NULL DEFAULT 0", "tokens_used INTEGER NOT NULL DEFAULT 0", "tokens_known INTEGER NOT NULL DEFAULT 0", "charge_micro_usd INTEGER NOT NULL DEFAULT 0", "charge_known INTEGER NOT NULL DEFAULT 0", "phase TEXT NOT NULL DEFAULT ''", "duplicate_retries INTEGER NOT NULL DEFAULT 0"} {
+	for _, column := range []string{"operation TEXT NOT NULL DEFAULT ''", "repository_id TEXT NOT NULL DEFAULT ''", "input_json TEXT NOT NULL DEFAULT ''", "execution_id TEXT NOT NULL DEFAULT ''", "cancel_requested INTEGER NOT NULL DEFAULT 0", "dispatch_attempted INTEGER NOT NULL DEFAULT 0", "dispatch_attempted_known INTEGER NOT NULL DEFAULT 0", "provider_start_call_started_at TEXT NOT NULL DEFAULT ''", "provider_start_call_returned_at TEXT NOT NULL DEFAULT ''", "scenario_name TEXT NOT NULL DEFAULT ''", "detail_count INTEGER NOT NULL DEFAULT 0", "thresholds_json TEXT NOT NULL DEFAULT ''", "result_json TEXT NOT NULL DEFAULT ''", "error_code TEXT NOT NULL DEFAULT ''", "retryable INTEGER NOT NULL DEFAULT 0", "execution_started INTEGER NOT NULL DEFAULT 0", "execution_started_known INTEGER NOT NULL DEFAULT 0", "tokens_used INTEGER NOT NULL DEFAULT 0", "tokens_known INTEGER NOT NULL DEFAULT 0", "charge_micro_usd INTEGER NOT NULL DEFAULT 0", "charge_known INTEGER NOT NULL DEFAULT 0", "phase TEXT NOT NULL DEFAULT ''", "duplicate_retries INTEGER NOT NULL DEFAULT 0", "retry_of_job_id TEXT NOT NULL DEFAULT ''", "retry_lineage_known INTEGER NOT NULL DEFAULT 0"} {
 		if _, alterErr := s.db.ExecContext(ctx, "ALTER TABLE gct_review_jobs ADD COLUMN "+column); alterErr != nil && !strings.Contains(strings.ToLower(alterErr.Error()), "duplicate column") {
 			return alterErr
 		}
@@ -139,6 +143,9 @@ func (s *Store) Create(ctx context.Context, job Job) (Job, bool, error) {
 	if AdvisoryOperation(job.Operation) && job.State == Queued && !job.DispatchAttemptedKnown {
 		job.DispatchAttemptedKnown = true
 	}
+	if AdvisoryOperation(job.Operation) {
+		job.RetryLineageKnown = true
+	}
 	if job.CreatedAt.IsZero() {
 		job.CreatedAt = time.Now().UTC()
 	}
@@ -147,7 +154,7 @@ func (s *Store) Create(ctx context.Context, job Job) (Job, bool, error) {
 	if err != nil {
 		return Job{}, false, err
 	}
-	result, err := s.db.ExecContext(ctx, `INSERT INTO gct_review_jobs (id,idempotency_key,input_digest,policy_version,state,checks_json,result_ref,result_json,error,created_at,updated_at,scenario_name,detail_count,thresholds_json,operation,repository_id,input_json,execution_id,cancel_requested,dispatch_attempted,dispatch_attempted_known,error_code,retryable,execution_started,execution_started_known,tokens_used,tokens_known,charge_micro_usd,charge_known,phase,duplicate_retries) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(idempotency_key) DO NOTHING`, job.ID, job.IdempotencyKey, job.InputDigest, job.PolicyVersion, job.State, string(data), job.ResultRef, job.ResultJSON, job.Error, job.CreatedAt.Format(time.RFC3339Nano), job.UpdatedAt.Format(time.RFC3339Nano), job.ScenarioName, job.DetailCount, job.ThresholdsJSON, job.Operation, job.RepositoryID, job.InputJSON, job.ExecutionID, job.CancelRequested, job.DispatchAttempted, job.DispatchAttemptedKnown, job.ErrorCode, job.Retryable, job.ExecutionStarted, job.ExecutionStartedKnown, job.TokensUsed, job.TokensKnown, job.ChargeMicroUSD, job.ChargeKnown, job.Phase, job.DuplicateRetries)
+	result, err := s.db.ExecContext(ctx, `INSERT INTO gct_review_jobs (id,idempotency_key,input_digest,policy_version,state,checks_json,result_ref,result_json,error,created_at,updated_at,scenario_name,detail_count,thresholds_json,operation,repository_id,input_json,execution_id,cancel_requested,dispatch_attempted,dispatch_attempted_known,provider_start_call_started_at,provider_start_call_returned_at,error_code,retryable,execution_started,execution_started_known,tokens_used,tokens_known,charge_micro_usd,charge_known,phase,duplicate_retries,retry_of_job_id,retry_lineage_known) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(idempotency_key) DO NOTHING`, job.ID, job.IdempotencyKey, job.InputDigest, job.PolicyVersion, job.State, string(data), job.ResultRef, job.ResultJSON, job.Error, job.CreatedAt.Format(time.RFC3339Nano), job.UpdatedAt.Format(time.RFC3339Nano), job.ScenarioName, job.DetailCount, job.ThresholdsJSON, job.Operation, job.RepositoryID, job.InputJSON, job.ExecutionID, job.CancelRequested, job.DispatchAttempted, job.DispatchAttemptedKnown, optionalTimeText(job.ProviderStartCallStartedAt), optionalTimeText(job.ProviderStartCallReturnedAt), job.ErrorCode, job.Retryable, job.ExecutionStarted, job.ExecutionStartedKnown, job.TokensUsed, job.TokensKnown, job.ChargeMicroUSD, job.ChargeKnown, job.Phase, job.DuplicateRetries, job.RetryOfJobID, job.RetryLineageKnown)
 	if err != nil {
 		return Job{}, false, storageFailure("create", err)
 	}
@@ -172,8 +179,8 @@ func (s *Store) GetByIdempotency(ctx context.Context, key string) (Job, error) {
 
 func (s *Store) get(ctx context.Context, clause string, arg string) (Job, error) {
 	var j Job
-	var checks, created, updated string
-	err := s.db.QueryRowContext(ctx, `SELECT id,idempotency_key,input_digest,policy_version,state,checks_json,result_ref,result_json,error,created_at,updated_at,scenario_name,detail_count,thresholds_json,operation,repository_id,input_json,execution_id,cancel_requested,dispatch_attempted,dispatch_attempted_known,error_code,retryable,execution_started,execution_started_known,tokens_used,tokens_known,charge_micro_usd,charge_known,phase,duplicate_retries FROM gct_review_jobs `+clause, arg).Scan(&j.ID, &j.IdempotencyKey, &j.InputDigest, &j.PolicyVersion, &j.State, &checks, &j.ResultRef, &j.ResultJSON, &j.Error, &created, &updated, &j.ScenarioName, &j.DetailCount, &j.ThresholdsJSON, &j.Operation, &j.RepositoryID, &j.InputJSON, &j.ExecutionID, &j.CancelRequested, &j.DispatchAttempted, &j.DispatchAttemptedKnown, &j.ErrorCode, &j.Retryable, &j.ExecutionStarted, &j.ExecutionStartedKnown, &j.TokensUsed, &j.TokensKnown, &j.ChargeMicroUSD, &j.ChargeKnown, &j.Phase, &j.DuplicateRetries)
+	var checks, created, updated, startCallStarted, startCallReturned string
+	err := s.db.QueryRowContext(ctx, `SELECT id,idempotency_key,input_digest,policy_version,state,checks_json,result_ref,result_json,error,created_at,updated_at,scenario_name,detail_count,thresholds_json,operation,repository_id,input_json,execution_id,cancel_requested,dispatch_attempted,dispatch_attempted_known,provider_start_call_started_at,provider_start_call_returned_at,error_code,retryable,execution_started,execution_started_known,tokens_used,tokens_known,charge_micro_usd,charge_known,phase,duplicate_retries,retry_of_job_id,retry_lineage_known FROM gct_review_jobs `+clause, arg).Scan(&j.ID, &j.IdempotencyKey, &j.InputDigest, &j.PolicyVersion, &j.State, &checks, &j.ResultRef, &j.ResultJSON, &j.Error, &created, &updated, &j.ScenarioName, &j.DetailCount, &j.ThresholdsJSON, &j.Operation, &j.RepositoryID, &j.InputJSON, &j.ExecutionID, &j.CancelRequested, &j.DispatchAttempted, &j.DispatchAttemptedKnown, &startCallStarted, &startCallReturned, &j.ErrorCode, &j.Retryable, &j.ExecutionStarted, &j.ExecutionStartedKnown, &j.TokensUsed, &j.TokensKnown, &j.ChargeMicroUSD, &j.ChargeKnown, &j.Phase, &j.DuplicateRetries, &j.RetryOfJobID, &j.RetryLineageKnown)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Job{}, err
@@ -191,7 +198,31 @@ func (s *Store) get(ctx context.Context, clause string, arg string) (Job, error)
 		return Job{}, err
 	}
 	j.UpdatedAt, err = time.Parse(time.RFC3339Nano, updated)
+	if err == nil {
+		j.ProviderStartCallStartedAt, err = parseOptionalTime(startCallStarted)
+	}
+	if err == nil {
+		j.ProviderStartCallReturnedAt, err = parseOptionalTime(startCallReturned)
+	}
 	return j, err
+}
+
+func optionalTimeText(value *time.Time) string {
+	if value == nil || value.IsZero() {
+		return ""
+	}
+	return value.UTC().Format(time.RFC3339Nano)
+}
+
+func parseOptionalTime(value string) (*time.Time, error) {
+	if value == "" {
+		return nil, nil
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil {
+		return nil, err
+	}
+	return &parsed, nil
 }
 
 func (s *Store) List(ctx context.Context) ([]Job, error) {
@@ -223,6 +254,55 @@ func (s *Store) List(ctx context.Context) ([]Job, error) {
 			return nil, err
 		}
 		jobs = append(jobs, job)
+	}
+	return jobs, nil
+}
+
+// ListMetrics returns only the durable fields used by staged-message
+// operational metrics. Keeping payload columns out of this projection avoids
+// decoding large inputs and results, and keeps aggregation to one query.
+func (s *Store) ListMetrics(ctx context.Context, operation string) ([]Job, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id,operation,state,error,error_code,retryable,created_at,updated_at,execution_id,dispatch_attempted,dispatch_attempted_known,provider_start_call_started_at,provider_start_call_returned_at,execution_started,execution_started_known,tokens_used,tokens_known,charge_micro_usd,charge_known,duplicate_retries,retry_of_job_id,retry_lineage_known FROM gct_review_jobs WHERE operation=? ORDER BY created_at ASC`, operation)
+	if err != nil {
+		return nil, storageFailure("list metrics", err)
+	}
+	defer rows.Close()
+
+	jobs := make([]Job, 0)
+	for rows.Next() {
+		var job Job
+		var state, createdAt, updatedAt, startCallStarted, startCallReturned string
+		if err := rows.Scan(&job.ID, &job.Operation, &state, &job.Error, &job.ErrorCode, &job.Retryable,
+			&createdAt, &updatedAt, &job.ExecutionID, &job.DispatchAttempted, &job.DispatchAttemptedKnown,
+			&startCallStarted, &startCallReturned, &job.ExecutionStarted, &job.ExecutionStartedKnown,
+			&job.TokensUsed, &job.TokensKnown, &job.ChargeMicroUSD, &job.ChargeKnown,
+			&job.DuplicateRetries, &job.RetryOfJobID, &job.RetryLineageKnown); err != nil {
+			return nil, storageFailure("scan metrics", err)
+		}
+		job.State = State(state)
+		if !job.State.Valid() {
+			return nil, fmt.Errorf("decode review job %q: unknown state %q", job.ID, job.State)
+		}
+		job.CreatedAt, err = time.Parse(time.RFC3339Nano, createdAt)
+		if err != nil {
+			return nil, storageFailure("parse metrics creation time", err)
+		}
+		job.UpdatedAt, err = time.Parse(time.RFC3339Nano, updatedAt)
+		if err != nil {
+			return nil, storageFailure("parse metrics update time", err)
+		}
+		job.ProviderStartCallStartedAt, err = parseOptionalTime(startCallStarted)
+		if err != nil {
+			return nil, storageFailure("parse metrics start time", err)
+		}
+		job.ProviderStartCallReturnedAt, err = parseOptionalTime(startCallReturned)
+		if err != nil {
+			return nil, storageFailure("parse metrics return time", err)
+		}
+		jobs = append(jobs, job)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, storageFailure("read metrics", err)
 	}
 	return jobs, nil
 }
@@ -377,6 +457,9 @@ func (s *Store) MarkAdvisoryDispatchAttempt(ctx context.Context, previous Job) (
 	if !updatedAt.After(previous.UpdatedAt) {
 		updatedAt = previous.UpdatedAt.Add(time.Nanosecond)
 	}
+	startedAt := updatedAt
+	next.ProviderStartCallStartedAt = &startedAt
+	next.ProviderStartCallReturnedAt = nil
 	changed, err := s.updateAdvisory(ctx, previous, next, updatedAt)
 	if err != nil || !changed {
 		return next, changed, err
@@ -393,7 +476,7 @@ func (s *Store) updateAdvisory(ctx context.Context, previous Job, next Job, upda
 	if err := transition.Transition(next.State); err != nil {
 		return false, err
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE gct_review_jobs SET state=?,execution_id=?,cancel_requested=?,dispatch_attempted=?,dispatch_attempted_known=?,result_json=?,error=?,error_code=?,retryable=?,execution_started=?,execution_started_known=?,tokens_used=?,tokens_known=?,charge_micro_usd=?,charge_known=?,phase=?,updated_at=? WHERE id=? AND operation=? AND repository_id=? AND state=? AND updated_at=?`, next.State, next.ExecutionID, next.CancelRequested, next.DispatchAttempted, next.DispatchAttemptedKnown, next.ResultJSON, next.Error, next.ErrorCode, next.Retryable, next.ExecutionStarted, next.ExecutionStartedKnown, next.TokensUsed, next.TokensKnown, next.ChargeMicroUSD, next.ChargeKnown, next.Phase, updatedAt.Format(time.RFC3339Nano), previous.ID, previous.Operation, previous.RepositoryID, previous.State, previous.UpdatedAt.Format(time.RFC3339Nano))
+	res, err := s.db.ExecContext(ctx, `UPDATE gct_review_jobs SET state=?,execution_id=?,cancel_requested=?,dispatch_attempted=?,dispatch_attempted_known=?,provider_start_call_started_at=?,provider_start_call_returned_at=?,result_json=?,error=?,error_code=?,retryable=?,execution_started=?,execution_started_known=?,tokens_used=?,tokens_known=?,charge_micro_usd=?,charge_known=?,phase=?,updated_at=? WHERE id=? AND operation=? AND repository_id=? AND state=? AND updated_at=?`, next.State, next.ExecutionID, next.CancelRequested, next.DispatchAttempted, next.DispatchAttemptedKnown, optionalTimeText(next.ProviderStartCallStartedAt), optionalTimeText(next.ProviderStartCallReturnedAt), next.ResultJSON, next.Error, next.ErrorCode, next.Retryable, next.ExecutionStarted, next.ExecutionStartedKnown, next.TokensUsed, next.TokensKnown, next.ChargeMicroUSD, next.ChargeKnown, next.Phase, updatedAt.Format(time.RFC3339Nano), previous.ID, previous.Operation, previous.RepositoryID, previous.State, previous.UpdatedAt.Format(time.RFC3339Nano))
 	if err != nil {
 		return false, storageFailure("update lifecycle", err)
 	}

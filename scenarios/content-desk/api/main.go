@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"path/filepath"
+	"strings"
 
 	"content-desk/internal/modules"
 	"content-desk/internal/server"
@@ -13,6 +15,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
@@ -121,6 +124,7 @@ func main() {
 		WithCampaigns(internalcampaigns.NewSQLiteRepository(db)).
 		WithClaims(internalclaims.NewLibrary(db, internalclaims.LocalRunner{}))
 	searcher := aisearch.Start(searchCtx, searchSource, searchJSONPath, log.Default())
+	workIntentAuth := workIntentAuthenticationConfig(os.Getenv)
 
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
@@ -135,7 +139,7 @@ func main() {
 		projectsH.Module(db),
 		relationshipsH.Module(db),
 		reviewH.Module(db),
-		intentsH.Module(db),
+		intentsH.Module(db, workIntentAuth),
 		intakeH.Module(db),
 		searchH.Module(db, searcher),
 	)
@@ -173,4 +177,40 @@ func main() {
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
+}
+
+func workIntentAuthenticationConfig(getenv func(string) string) authn.Config {
+	if getenv == nil {
+		getenv = func(string) string { return "" }
+	}
+	providers := strings.ToLower(strings.TrimSpace(getenv("VROOLI_AUTH_PROVIDERS")))
+	if providers == "" {
+		// No opt-in auth configuration means this cross-scenario route has no
+		// credential provider and rejects every request.
+		return authn.Config{}
+	}
+	scenarioAuthenticatorConfigured := false
+	for _, provider := range strings.Split(providers, ",") {
+		if strings.TrimSpace(provider) == "scenario_authenticator" {
+			scenarioAuthenticatorConfigured = true
+			break
+		}
+	}
+	if scenarioAuthenticatorConfigured && strings.TrimSpace(getenv("VROOLI_AUTH_SCENARIO_AUDIENCE")) == "" {
+		original := getenv
+		getenv = func(key string) string {
+			if key == "VROOLI_AUTH_SCENARIO_AUDIENCE" {
+				return "scenario-authenticator:content-desk"
+			}
+			return original(key)
+		}
+	}
+	config, err := authn.FromEnvironment(getenv)
+	if err != nil {
+		// Keep existing Content Desk paths available on auth config failure while
+		// the work-intent routes fail closed.
+		log.Printf("work-intent authentication unavailable: %v", err)
+		return authn.Config{}
+	}
+	return config.WithScenarioAuthenticator("content-desk")
 }

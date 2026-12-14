@@ -89,7 +89,7 @@ func (p *synthesisRunnerFixture) Start(ctx context.Context, input DraftInput, _ 
 			coverage.UncoveredPaths = append(coverage.UncoveredPaths, file.Path)
 		}
 	}
-	return Execution{ID: "deep-execution", Status: "succeeded", Result: &v1.StagedMessageSuggestion{Title: "Summarize all staged themes using selective evidence", Coverage: coverage, MessageScope: v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_WHOLE_SELECTION, MessageScopeExplanation: "Reviewed the complete immutable inventory and representative changes; other patches were not inspected."}}, nil
+	return Execution{ID: "deep-execution", Status: "succeeded", Result: &v1.StagedMessageSuggestion{Title: "Summarize all staged themes using selective evidence", Body: "Describe the staged changes across the selected themes.", Coverage: coverage, MessageScope: v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_WHOLE_SELECTION, MessageScopeExplanation: "Reviewed the complete immutable inventory and representative changes; other patches were not inspected."}}, nil
 }
 
 func TestWholeSelectionSynthesisUsesCompleteInventoryAndTwoTargetedPatches(t *testing.T) {
@@ -228,6 +228,48 @@ func TestSynthesisNoProgressKeepsPriorDraftWithExplicitLimitedExplanation(t *tes
 	job.Result.MessageScopeExplanation = ""
 	if validateResult(input, job.Result) == nil {
 		t.Fatal("unexplained unchanged synthesis accepted")
+	}
+}
+
+func TestCapturedWorkflowEvidenceIsDurableAndProjectedAsInspected(t *testing.T) {
+	s, store, _, _ := serviceFixture(t)
+	input := DraftInput{
+		FormatVersion: 4, Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP,
+		Snapshot: &v1.StagedMessageSnapshot{RepositoryId: "repo", Digest: "captured-evidence-subject", Files: []*v1.StagedMessageFile{
+			{Path: "src/one.go", Patch: "@@ -1 +1 @@\n-old behavior\n+new behavior\n", EditCount: 1},
+			{Path: "src/two.go", OmissionReason: "captured patch unavailable", EditCount: 1},
+		}},
+		PriorResult: &v1.StagedMessageSuggestion{Title: "Previous draft", Body: "Preserve the earlier behavior summary.", Coverage: &v1.StagedMessageCoverage{Partial: true}},
+	}
+	input.JobID = "captured-evidence-job"
+	input.ContinuationOfJobID = "previous-job"
+	rawInput, _ := json.Marshal(input)
+	current, _, err := store.Create(t.Context(), reviewjobs.Job{
+		ID: input.JobID, IdempotencyKey: key("repo", "captured-evidence-key"), InputDigest: digest(rawInput), InputJSON: string(rawInput),
+		Operation: operation, RepositoryID: "repo", State: reviewjobs.Running, ExecutionID: "deep-execution",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	covered := []string{input.Snapshot.Files[0].Path}
+	result := &v1.StagedMessageSuggestion{
+		Title: "Update the staged behavior", Body: "Describe the behavior change shown by the captured patch.",
+		Coverage:     &v1.StagedMessageCoverage{TotalEdits: 2, MatchedEdits: 1, CoveredPaths: covered, UncoveredPaths: []string{input.Snapshot.Files[1].Path}, Partial: true},
+		MessageScope: v1.StagedMessageScope_STAGED_MESSAGE_SCOPE_LIMITED, MessageScopeExplanation: "The supplied patch explains one change while the second remains unknown.",
+	}
+	next, err := s.applyExecutionReceipt(t.Context(), current, &input, Execution{
+		ID: "deep-execution", Status: "succeeded", Result: result,
+		SuppliedEvidenceIDs: []int{1}, SuppliedInventoryIDs: []int{1, 2},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := store.UpdateAdvisory(t.Context(), current, next); err != nil || !changed {
+		t.Fatalf("successful receipt was not persisted: changed=%t err=%v", changed, err)
+	}
+	projected, err := s.Job(t.Context(), "repo", "fixture", input.JobID, "", "get", 0)
+	if err != nil || projected.EvidenceFilesRead != 1 || projected.EvidenceFilesTotal != 2 || len(projected.Result.GetCoverage().GetCoveredPaths()) != 1 {
+		t.Fatalf("captured workflow evidence did not survive as a durable inspected-file receipt: read=%d total=%d result=%+v err=%v", projected.GetEvidenceFilesRead(), projected.GetEvidenceFilesTotal(), projected.GetResult(), err)
 	}
 }
 

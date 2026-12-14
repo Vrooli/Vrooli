@@ -94,7 +94,7 @@ export function ProjectDetailTabs({ workflowCount }: ProjectDetailTabsProps) {
   return (
     <div>
       {/* Tab buttons */}
-      <div className="flex items-center gap-3 border-b border-gray-700 pb-2">
+      <div className="flex items-center gap-3 border-b border-[color:var(--color-neutral-gray-700)] pb-2">
         <button
           data-testid={selectors.workflows.tab}
           onClick={() => handleTabChange("workflows")}
@@ -138,7 +138,7 @@ export function ProjectDetailTabs({ workflowCount }: ProjectDetailTabsProps) {
           <div className="relative flex-1">
             <Search
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)]"
             />
             <input
               type="text"
@@ -146,14 +146,14 @@ export function ProjectDetailTabs({ workflowCount }: ProjectDetailTabsProps) {
               placeholder="Search workflows..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-10 py-2 bg-flow-node border border-gray-700 rounded-lg text-surface placeholder-gray-500 focus:outline-none focus:border-flow-accent"
+              className="w-full pl-10 pr-10 py-2 bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg text-surface placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent"
             />
             {searchTerm && (
               <button
                 type="button"
                 data-testid={selectors.workflowBuilder.search.clearButton}
                 onClick={() => setSearchTerm("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] transition-colors"
                 aria-label="Clear workflow search"
               >
                 <X size={16} />
@@ -162,13 +162,13 @@ export function ProjectDetailTabs({ workflowCount }: ProjectDetailTabsProps) {
           </div>
 
           {/* Desktop: Toggle buttons */}
-          <div className="hidden md:flex items-center gap-2 bg-flow-node border border-gray-700 rounded-lg p-1">
+          <div className="hidden md:flex items-center gap-2 bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg p-1">
             <button
               onClick={() => handleViewModeChange("card")}
               data-testid={selectors.workflows.cardViewToggle}
               className={`px-3 py-1.5 rounded flex items-center gap-2 transition-colors ${
                 viewMode === "card"
-                  ? "bg-flow-accent text-white"
+                  ? "bg-flow-accent text-[color:var(--color-contrast-light)]"
                   : "text-subtle hover:text-surface"
               }`}
               title="Card View"
@@ -181,7 +181,7 @@ export function ProjectDetailTabs({ workflowCount }: ProjectDetailTabsProps) {
               data-testid={selectors.projects.fileTree.viewModeToggle}
               className={`px-3 py-1.5 rounded flex items-center gap-2 transition-colors ${
                 viewMode === "tree"
-                  ? "bg-flow-accent text-white"
+                  ? "bg-flow-accent text-[color:var(--color-contrast-light)]"
                   : "text-subtle hover:text-surface"
               }`}
               title="File Tree View"
@@ -196,7 +196,7 @@ export function ProjectDetailTabs({ workflowCount }: ProjectDetailTabsProps) {
             <button
               ref={viewModeButtonRef}
               onClick={() => setShowViewModeDropdown(!showViewModeDropdown)}
-              className="p-2 bg-flow-node border border-gray-700 rounded-lg text-subtle hover:border-flow-accent hover:text-surface transition-colors"
+              className="p-2 bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg text-subtle hover:border-flow-accent hover:text-surface transition-colors"
               title={viewMode === "card" ? "Card View" : "File Tree"}
             >
               {viewMode === "card" ? (
@@ -209,13 +209,13 @@ export function ProjectDetailTabs({ workflowCount }: ProjectDetailTabsProps) {
               <div
                 ref={viewModeDropdownRef}
                 style={viewModeDropdownStyles}
-                className="z-30 w-48 rounded-lg border border-gray-700 bg-flow-node shadow-lg overflow-hidden"
+                className="z-30 w-48 rounded-lg border border-[color:var(--color-neutral-gray-700)] bg-flow-node shadow-lg overflow-hidden"
               >
                 <button
                   onClick={() => handleViewModeChange("card")}
                   className={`w-full flex items-center gap-3 px-4 py-3 transition-colors ${
                     viewMode === "card"
-                      ? "bg-flow-accent text-white"
+                      ? "bg-flow-accent text-[color:var(--color-contrast-light)]"
                       : "text-subtle hover:bg-flow-node-hover hover:text-surface"
                   }`}
                 >
@@ -226,7 +226,7 @@ export function ProjectDetailTabs({ workflowCount }: ProjectDetailTabsProps) {
                   onClick={() => handleViewModeChange("tree")}
                   className={`w-full flex items-center gap-3 px-4 py-3 transition-colors ${
                     viewMode === "tree"
-                      ? "bg-flow-accent text-white"
+                      ? "bg-flow-accent text-[color:var(--color-contrast-light)]"
                       : "text-subtle hover:bg-flow-node-hover hover:text-surface"
                   }`}
                 >

@@ -30,6 +30,21 @@ describe("PacketCover title", () => {
     expect(screen.getByText(strings.packet.cover.history)).toBeInTheDocument();
   });
 
+  it("keeps the decision context in a compact embedded document", () => {
+    const ask = makeAsk({
+      title: "Archive release", question: "Ship this version?", sender: "Web Console",
+      deadline: "2099-12-14T10:00:00Z",
+    });
+    renderWithProviders(<PacketCover embeddedDocument ask={ask}
+      links={{ attachments: [], onOpenAttachment: vi.fn() }} onOpenAttachment={vi.fn()} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(ask.title);
+    expect(screen.getByText(ask.question)).toBeInTheDocument();
+    expect(screen.getByText(ask.sender)).toBeInTheDocument();
+    expect(document.querySelector("time")).toHaveAttribute("datetime", ask.deadline);
+    expect(screen.getByText(strings.packet.cover.history)).toBeInTheDocument();
+    expect(screen.queryByText(strings.packet.cover.decision)).not.toBeInTheDocument();
+  });
+
   it("omits the internal prompt from a briefing with optional steering", () => {
     const ask = makeAsk({
       kind: "status", templateName: "daily-briefing", title: "Daily briefing",

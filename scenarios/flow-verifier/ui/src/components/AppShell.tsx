@@ -1,14 +1,13 @@
 import {
   AppShell as LibraryAppShell,
-  type AppShellLinkProps,
   type AppShellNavItem,
 } from "@vrooli/react-component-library/AppShell/2";
 import { Activity, Boxes, GaugeCircle, Layers, Settings as SettingsIcon } from "lucide-react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useTranslation } from "../i18n";
 import { ROUTES } from "../routes.generated";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { ErrorBoundary } from "./AppErrorBoundary";
 import { HealthPill } from "./HealthPill";
 import { SidebarFlowList } from "./SidebarFlowList";
 import { ThemeToggle } from "./ThemeToggle";
@@ -18,6 +17,7 @@ const SIDEBAR_STORAGE = "flow-verifier.sidebar.width.v1";
 export function AppShell() {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const items: AppShellNavItem[] = [
     {
@@ -54,26 +54,13 @@ export function AppShell() {
     },
   ];
 
-  const renderLink = (item: AppShellNavItem, props: AppShellLinkProps) => (
-    <NavLink
-      to={item.href}
-      className={props.className}
-      aria-current={props["aria-current"]}
-      aria-disabled={props["aria-disabled"]}
-      data-testid={props["data-testid"]}
-      onClick={props.onClick}
-    >
-      {props.children}
-    </NavLink>
-  );
-
   return (
     <LibraryAppShell
       brand={t("app.brand", { defaultValue: "Flow Studio" })}
       brandMark={<Activity aria-hidden className="h-4 w-4" />}
       brandHref={ROUTES.dashboard}
       items={items}
-      renderLink={renderLink}
+      onNavigate={(item) => void navigate(item.href)}
       density="sidebar"
       mobileNav="drawer"
       header={

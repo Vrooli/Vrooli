@@ -24,10 +24,10 @@ export function ReleaseDeskHeader({ desk, baseRef, headRef, onExit, onChangeBran
     return (
       <header className="gct-mobile-header relative z-40 flex items-center justify-between gap-2 border-b border-sky-800/50 px-3 py-2" data-testid="release-desk-header">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <GitCompareArrows className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+          <GitCompareArrows className="h-4 w-4 shrink-0 text-app-info" aria-hidden="true" />
           <span className="shrink-0 font-semibold text-sky-200">Release</span>
           <button type="button" onClick={onChangeBranches} disabled={!onChangeBranches} className="flex min-h-11 min-w-0 items-center gap-1 text-left font-mono text-xs text-slate-200" title="Compare other branches">
-            <span className="truncate">{baseRef} ← {headRef}</span>{onChangeBranches && <ChevronDown className="h-3 w-3 shrink-0 text-slate-400" />}
+            <span className="truncate">{baseRef} ← {headRef}</span>{onChangeBranches && <ChevronDown className="h-3 w-3 shrink-0 text-app-muted-foreground" />}
           </button>
         </div>
         <button type="button" onClick={onExit} className={`${buttonClass.mode} px-2`} aria-label="Back to Working Directory">
@@ -39,18 +39,18 @@ export function ReleaseDeskHeader({ desk, baseRef, headRef, onExit, onChangeBran
   return (
     <header className="relative z-30 flex items-center justify-between gap-4 border-b border-sky-800/50 bg-sky-950/30 px-4 py-2.5 backdrop-blur-sm" data-testid="release-desk-header">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <GitCompareArrows className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+        <GitCompareArrows className="h-4 w-4 shrink-0 text-app-info" aria-hidden="true" />
         <span className="shrink-0 text-sm font-semibold text-sky-200">Release Desk</span>
-        <button type="button" onClick={onChangeBranches} disabled={!onChangeBranches} className="flex min-w-0 items-center gap-2 rounded px-1 enabled:hover:bg-slate-800/60" title="Compare other branches">
+        <button type="button" onClick={onChangeBranches} disabled={!onChangeBranches} className="flex min-w-0 items-center gap-2 rounded px-1 enabled:hover:bg-app-surface-muted/60" title="Compare other branches">
           <span className="min-w-0 truncate font-mono text-sm text-slate-100">{baseRef}</span>
-          {base?.version && <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-slate-300">{base.version}</span>}
-          <span className="text-slate-400" aria-label="receives">←</span>
+          {base?.version && <span className="rounded border border-app-border bg-app-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-slate-300">{base.version}</span>}
+          <span className="text-app-muted-foreground" aria-label="receives">←</span>
           <span className="min-w-0 truncate font-mono text-sm text-slate-100">{headRef}</span>
-          {head?.commit && <span className="font-mono text-xs text-slate-400">· {short(head.commit)}</span>}
-          {onChangeBranches && <ChevronDown className="h-3 w-3 shrink-0 text-slate-400" />}
+          {head?.commit && <span className="font-mono text-xs text-app-muted-foreground">· {short(head.commit)}</span>}
+          {onChangeBranches && <ChevronDown className="h-3 w-3 shrink-0 text-app-muted-foreground" />}
         </button>
         {desk?.totals && (
-          <div className="hidden min-w-0 items-center gap-3 border-l border-slate-700 pl-3 text-xs text-slate-400 lg:flex">
+          <div className="hidden min-w-0 items-center gap-3 border-l border-app-border pl-3 text-xs text-app-muted-foreground lg:flex">
             <span><b className="font-semibold text-slate-200">{formatCount(desk.totals.commits)}</b> commits</span>
             <span><b className="font-semibold text-slate-200">{formatCount(desk.totals.areas)}</b> areas</span>
             {merges ? (
@@ -62,7 +62,7 @@ export function ReleaseDeskHeader({ desk, baseRef, headRef, onExit, onChangeBran
         )}
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        {desk?.pinnedAt && <span className="hidden text-xs text-slate-400 xl:inline">Pinned {clockTime(desk.pinnedAt)} · nothing fetched</span>}
+        {desk?.pinnedAt && <span className="hidden text-xs text-app-muted-foreground xl:inline">Pinned {clockTime(desk.pinnedAt)} · nothing fetched</span>}
         <button type="button" onClick={onExit} className={buttonClass.mode} data-testid="exit-release-desk">
           <X className="h-3.5 w-3.5" /> Back to Working Directory
         </button>

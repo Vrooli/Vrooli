@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Reading } from "../lib/api";
-import { formatAge, qualify, resolveReading, type Resolution } from "@vrooli/react-component-library/ProvenanceInk/0.1.3";
+import { formatAge, qualify, resolveReading, type Resolution } from "@vrooli/react-component-library/ProvenanceInk/0";
 import "./ReadingTrustLine.css";
 
 interface Props {

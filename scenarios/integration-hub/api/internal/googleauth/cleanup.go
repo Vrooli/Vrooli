@@ -20,20 +20,31 @@ func CleanupExpired(ctx context.Context, attempts ExpiredAttempts, vault Verifie
 	}
 	completed := 0
 	for completed < limit {
-		attempt, err := attempts.ExpireOne(ctx, now)
-		if errors.Is(err, ErrAttemptUnavailable) {
-			return completed, nil
-		}
+		done, err := cleanupExpiredAttempt(ctx, attempts, vault, now)
 		if err != nil {
 			return completed, err
 		}
-		if err = vault.Delete(ctx, attempt.SecretRef); err != nil {
-			return completed, err
-		}
-		if err = attempts.ForgetExpired(ctx, attempt.ID); err != nil {
-			return completed, err
+		if !done {
+			return completed, nil
 		}
 		completed++
 	}
 	return completed, nil
+}
+
+func cleanupExpiredAttempt(ctx context.Context, attempts ExpiredAttempts, vault VerifierVault, now time.Time) (bool, error) {
+	attempt, err := attempts.ExpireOne(ctx, now)
+	if errors.Is(err, ErrAttemptUnavailable) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err = vault.Delete(ctx, attempt.SecretRef); err != nil {
+		return false, err
+	}
+	if err = attempts.ForgetExpired(ctx, attempt.ID); err != nil {
+		return false, err
+	}
+	return true, nil
 }

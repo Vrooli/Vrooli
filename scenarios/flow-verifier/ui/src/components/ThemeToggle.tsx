@@ -4,6 +4,7 @@ import { type Theme } from "./theme/theme-context";
 import { useTheme } from "./theme/useTheme";
 import { useTranslation } from "../i18n";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 const ORDER: Theme[] = ["light", "dark", "system"];
 
 export function ThemeToggle() {
@@ -15,7 +16,7 @@ export function ThemeToggle() {
   });
 
   return (
-    <button
+    <Button
       type="button"
       data-testid="theme-toggle"
       onClick={() => {
@@ -28,6 +29,6 @@ export function ThemeToggle() {
       className="touch-target inline-flex items-center justify-center rounded-control text-app-muted-foreground hover:bg-app-surface-muted hover:text-app-foreground"
     >
       <Icon aria-hidden className="h-5 w-5" />
-    </button>
+    </Button>
   );
 }

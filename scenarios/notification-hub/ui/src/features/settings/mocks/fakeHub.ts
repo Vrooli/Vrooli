@@ -226,6 +226,7 @@ export function quietWindow(weekday: number, over: Partial<FakeWindow> = {}): Fa
  *     vi.mock("../../api/notifications", async () => (await import("./mocks/fakeHub")).notificationsModule());
  */
 export const notificationsModule = async () => ({
+  sessionFetch: vi.fn(),
   PushWorkerNotReadyError: (await vi.importActual<typeof import("../../../api/notifications")>("../../../api/notifications")).PushWorkerNotReadyError,
   sendBrowserPushTest: async () => "accepted",
   identityClient: hub.identityClient,

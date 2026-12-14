@@ -23,7 +23,8 @@
     "escalation": "ترتيب التصعيد",
     "appearance": "المظهر واللغة",
     "session": "الجلسة",
-    "sources": "مصادر الأحداث"
+    "sources": "مصادر الأحداث",
+    "permissions": "الأذونات"
   },
   "summary": {
     "signInToView": "سجّل الدخول للعرض",
@@ -50,7 +51,8 @@
     "sources_two": "مصدران",
     "sources_few": "{{count}} مصادر",
     "sources_many": "{{count}} مصدرًا",
-    "sources": "{{count}} مصدر"
+    "sources": "{{count}} مصدر",
+    "permissions": "{{count}} أذونات"
   },
   "days": {
     "every": "كل يوم",
@@ -169,5 +171,53 @@
       "high": "مرتفع",
       "critical": "حرج"
     }
+  },
+  "permissions": {
+    "description": "راجع قائمة الأذونات وغيّر الإمكانات النشطة. كل طلب من أمين المحفظة يحتاج إلى موافقتك.",
+    "loadFailed": "تعذّر تحميل سياسة الأذونات",
+    "loadFailedDetail": "لم تُجرَ أي تغييرات على السياسة.",
+    "refreshFailed": "تعذّر تحديث السياسة",
+    "refreshFailedDetail": "نعرض آخر سياسة تم استلامها. حدّث قبل إجراء تغيير آخر.",
+    "policyStatus": "حالة السياسة",
+    "statusUnknown": "الحالة غير معروفة",
+    "revision": "المراجعة {{revision}}",
+    "updated": "آخر تحديث",
+    "updatedBy": "تم التغيير بواسطة",
+    "catalogDigest": "بصمة القائمة",
+    "notRecorded": "غير مسجّل",
+    "notScheduled": "لا يوجد تاريخ انتهاء",
+    "stewardPaused": "تغييرات أذونات أمين المحفظة متوقفة",
+    "stewardPausedUntil": "تظل مقترحات الأذونات معطّلة حتى {{date}}؛ ويتعين على المالك تفعيلها يدويًا بعد ذلك.",
+    "stewardBoundary": "يمكن لأمين المحفظة اقتراح تغييرات الأذونات فقط. يحتاج كل اقتراح إلى موافقتك؛ ولا يمكنه قراءة الإشعارات أو القرارات أو إدارتها.",
+    "catalog": "قائمة الأذونات",
+    "catalogDescription": "يعرض كل بند من يمكنه فعل ماذا، ومستوى القراءة أو الكتابة، وسبب الإذن، وحالته، وتاريخ انتهائه. إذن الكتابة يمنح القراءة للمورد نفسه.",
+    "permissionCount": "{{count}} أذونات",
+    "empty": "لا تحتوي السياسة على أذونات.",
+    "enabled": "مفعّل",
+    "disabled": "معطّل",
+    "approvalRequired": "موافقة المالك مطلوبة",
+    "rationale": "السبب",
+    "actor": "الفاعل",
+    "resource": "المورد",
+    "action": "الإجراء",
+    "accessLevel": "مستوى الوصول",
+    "inheritedFromWrite": "القراءة موروثة من إذن الكتابة",
+    "disabledUntil": "معطّل حتى",
+    "permissionId": "معرّف الإذن",
+    "enabledLabel": "تفعيل {{title}}",
+    "revisionConflict": "تغيّرت السياسة في مكان آخر",
+    "revisionConflictDetail": "ما زالت مسودتك محفوظة. راجع السياسة المحدّثة ثم احفظ مجددًا لتطبيق اختياراتك.",
+    "saveFailed": "تعذّر حفظ تغييرات الأذونات",
+    "saveFailedDetail": "فئة الخطأ: {{code}} ({{reason}}). {{message}} ما زالت مسودتك محفوظة.",
+    "errorCategory": "فئة الخطأ: {{code}} · السبب: {{reason}}.",
+    "noReason": "لم يُقدّم سبب",
+    "unsavedChange": "غير محفوظ",
+    "saved": "تم حفظ سياسة الأذونات.",
+    "saveChanges": "حفظ {{count}} تغييرات",
+    "history": "سجل التغييرات",
+    "noHistory": "لم تُسجّل أي تغييرات على السياسة بعد.",
+    "changeAtRevision": "تغيير السياسة في المراجعة {{revision}}",
+    "historyMeta": "{{date}} · {{actor}} · المراجعة {{revision}}",
+    "approvalAsk": "قرار الموافقة: {{askId}}"
   }
 }

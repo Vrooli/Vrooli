@@ -57,6 +57,10 @@ func captureWorktreeSnapshot(ctx context.Context, repo, dir string, paths []stri
 }
 
 func captureWorktreeSnapshotWithReader(ctx context.Context, repo, dir string, paths []string, now func() time.Time, reader GitCommandReader) (Captured, error) {
+	return readWorktreeSnapshot(ctx, repo, dir, paths, now, reader, true)
+}
+
+func readWorktreeSnapshot(ctx context.Context, repo, dir string, paths []string, now func() time.Time, reader GitCommandReader, captureDetail bool) (Captured, error) {
 	selected, err := normalizeWorktreePaths(paths)
 	if err != nil {
 		return Captured{}, err
@@ -70,7 +74,7 @@ func captureWorktreeSnapshotWithReader(ctx context.Context, repo, dir string, pa
 		headBytes = nil
 	}
 	snap := &v1.StagedMessageSnapshot{RepositoryId: repo, BaseHead: strings.TrimSpace(string(headBytes))}
-	captured := Captured{Snapshot: snap, Bytes: map[string]FileBytes{}}
+	captured := Captured{Snapshot: snap}
 	// Read index identities in bounded batches. This keeps large selections
 	// from launching one Git process per path while retaining exact path/stage
 	// validation for every selected file.
@@ -114,7 +118,10 @@ func captureWorktreeSnapshotWithReader(ctx context.Context, repo, dir string, pa
 	}
 
 	total := 0
-	afterByPath := make(map[string][]byte, len(selected))
+	var afterByPath map[string][]byte
+	if captureDetail {
+		afterByPath = make(map[string][]byte, len(selected))
+	}
 	oldOIDs := make([]string, 0, len(selected))
 	for _, path := range selected {
 		parts := strings.Split(filepath.FromSlash(path), string(os.PathSeparator))
@@ -170,12 +177,20 @@ func captureWorktreeSnapshotWithReader(ctx context.Context, repo, dir string, pa
 			}
 		}
 		f := &v1.StagedMessageFile{Path: path, OldPath: path, OldMode: oldMode, NewMode: newMode, OldBlobId: oldID, NewBlobId: newID, Status: status}
-		if oldID != "" {
-			oldOIDs = append(oldOIDs, oldID)
+		if captureDetail {
+			if oldID != "" {
+				oldOIDs = append(oldOIDs, oldID)
+			}
+			afterByPath[path] = after
 		}
-		afterByPath[path] = after
 		snap.Files = append(snap.Files, f)
 	}
+	// A second pass verifies blob IDs and modes. Only the first pass
+	// needs retained preimages, new bytes, or explanatory patches.
+	if !captureDetail {
+		return captured, nil
+	}
+	captured.Bytes = make(map[string]FileBytes, len(selected))
 	oldBlobs, _, err := readQueuedBlobsWithinWithReader(ctx, dir, oldOIDs, maxQueuedCaptureBytes-total, reader)
 	if err != nil {
 		return Captured{}, err
@@ -611,6 +626,17 @@ type GitCommandReader interface {
 
 type execGitCommandReader struct{}
 
+type missingGitCommandReader struct{}
+
+func (missingGitCommandReader) Read(context.Context, string, []byte, ...string) ([]byte, error) {
+	return nil, errors.New("Git command reader is required")
+}
+
+// ExecGitCommandReader explicitly opts into the production Git subprocess
+// adapter. Callers that need an isolated topology can provide a fixture-backed
+// GitCommandReader instead.
+func ExecGitCommandReader() GitCommandReader { return execGitCommandReader{} }
+
 func (execGitCommandReader) Read(ctx context.Context, dir string, input []byte, args ...string) ([]byte, error) {
 	return execGitReadInput(ctx, dir, input, args...)
 }
@@ -629,7 +655,7 @@ func (g GitSnapshotter) reader() GitCommandReader {
 	if g.Reader != nil {
 		return g.Reader
 	}
-	return execGitCommandReader{}
+	return missingGitCommandReader{}
 }
 
 func (g GitSnapshotter) CommandReader() GitCommandReader { return g.reader() }

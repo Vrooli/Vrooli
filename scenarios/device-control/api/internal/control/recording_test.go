@@ -47,6 +47,24 @@ func TestCaptureUsesProbedObserverAndPreservesFullFrame(t *testing.T) {
 	require.Empty(t, svc.ListLiveSessions())
 }
 
+func TestCaptureHomeNavigatesWithoutChangingDefaultLauncher(t *testing.T) {
+	adapter := &flowAuthStrategy{Strategy: fakes.New("capture-fixture", strategy.StatusAvailable, strategy.CapScreenshot, strategy.CapInput, strategy.CapScreenControl)}
+	svc := New(strategyregistry.New(adapter))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "physical", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+
+	result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "screenshot", Wake: true, Home: true, Actor: "test"})
+	require.NoError(t, err)
+	require.Equal(t, "passed", result.Disposition)
+	var homePresses int
+	for _, call := range adapter.Calls() {
+		if call.Key != nil && call.Key.Key == "HOME" {
+			homePresses++
+		}
+		require.NotEqual(t, "home-set", call.Action)
+	}
+	require.Equal(t, 1, homePresses)
+}
+
 func TestCapturePrefersSelectedWirelessTransportOverUSB(t *testing.T) {
 	adapter := fakes.New("capture-fixture", strategy.StatusAvailable, strategy.CapScreenshot)
 	svc := New(strategyregistry.New(adapter))

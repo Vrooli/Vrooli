@@ -16,7 +16,7 @@ function VariableSuggestionList({
   if (!variables || variables.length === 0) {
     return (
       <p
-        className="mt-1 text-[10px] text-gray-500"
+        className="mt-1 text-[10px] text-[color:var(--color-neutral-gray-500)]"
         data-testid={selectors.variables.suggestionsEmpty}
       >
         {emptyHint ??
@@ -34,7 +34,7 @@ function VariableSuggestionList({
         <button
           key={`${variable.name}-${variable.sourceNodeId}`}
           type="button"
-          className="px-2 py-0.5 text-[10px] rounded border border-gray-700 text-gray-300 hover:text-surface hover:border-flow-accent transition-colors"
+          className="px-2 py-0.5 text-[10px] rounded border border-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-300)] hover:text-surface hover:border-flow-accent transition-colors"
           title={variable.sourceLabel}
           onClick={() => onSelect?.(variable.name)}
         >

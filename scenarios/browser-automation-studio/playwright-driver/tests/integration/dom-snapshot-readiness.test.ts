@@ -46,4 +46,5 @@ describe('DOM snapshot readiness', () => {
       await settledPage.close();
     }
   });
+
 });

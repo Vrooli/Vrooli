@@ -29,7 +29,6 @@ interface FeatureCardProps {
   icon: React.ReactNode;
   title: string;
   description: string;
-  delay: number;
   gradient: string;
   accentColor: string;
   isActive: boolean;
@@ -44,7 +43,6 @@ const FeatureCard: React.FC<FeatureCardProps> = ({
   icon,
   title,
   description,
-  delay,
   gradient,
   accentColor,
   isActive,
@@ -57,7 +55,6 @@ const FeatureCard: React.FC<FeatureCardProps> = ({
       className={`feature-card feature-card-active accent-${accentColor} animate-fade-in-up group h-full ${
         isActive ? 'is-active' : ''
       }`}
-      style={{ animationDelay: `${delay}ms` }}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -102,11 +99,11 @@ const FeatureCard: React.FC<FeatureCardProps> = ({
 
 function getAccentDotClass(accentColor: string) {
   const classes: Record<string, string> = {
-    purple: 'bg-purple-400',
-    red: 'bg-red-400',
-    blue: 'bg-blue-400',
-    green: 'bg-emerald-400',
-    amber: 'bg-amber-400',
+    purple: 'bg-[color:var(--color-accent-purple-400)]',
+    red: 'bg-[color:var(--color-danger-red-400)]',
+    blue: 'bg-[color:var(--color-primary-blue-400)]',
+    green: 'bg-[color:var(--color-success-emerald-400)]',
+    amber: 'bg-[color:var(--color-warning-amber-400)]',
   };
   return classes[accentColor] ?? 'bg-flow-accent';
 }
@@ -117,38 +114,38 @@ function getAccentDotClass(accentColor: string) {
 
 const FEATURES = [
   {
-    icon: <Sparkles size={24} className="text-white" />,
+    icon: <Sparkles size={24} className="text-[color:var(--color-contrast-light)]" />,
     title: 'AI-Powered',
     description: 'Describe tasks in plain English and let AI build the workflow for you automatically.',
-    gradient: 'from-purple-500/20 to-pink-500/20',
+    gradient: 'from-[color:var(--color-accent-purple-500)]/20 to-[color:var(--color-accent-pink-500)]/20',
     accentColor: 'purple',
   },
   {
-    icon: <Video size={24} className="text-white" />,
+    icon: <Video size={24} className="text-[color:var(--color-contrast-light)]" />,
     title: 'Record Mode',
     description: 'Browse naturally while your actions are tracked. Select a range and instantly create a workflow.',
-    gradient: 'from-red-500/20 to-orange-500/20',
+    gradient: 'from-[color:var(--color-danger-red-500)]/20 to-[color:var(--color-warning-orange-500)]/20',
     accentColor: 'red',
   },
   {
-    icon: <LayoutGrid size={24} className="text-white" />,
+    icon: <LayoutGrid size={24} className="text-[color:var(--color-contrast-light)]" />,
     title: 'Visual Builder',
     description: 'Drag-and-drop nodes to create complex automations without writing any code.',
-    gradient: 'from-blue-500/20 to-cyan-500/20',
+    gradient: 'from-[color:var(--color-primary-blue-500)]/20 to-[color:var(--color-info-cyan-500)]/20',
     accentColor: 'blue',
   },
   {
-    icon: <BarChart3 size={24} className="text-white" />,
+    icon: <BarChart3 size={24} className="text-[color:var(--color-contrast-light)]" />,
     title: 'Test & Monitor',
     description: 'Run automations in real-time and watch live results with detailed logging.',
-    gradient: 'from-green-500/20 to-emerald-500/20',
+    gradient: 'from-[color:var(--color-success-green-500)]/20 to-[color:var(--color-success-emerald-500)]/20',
     accentColor: 'green',
   },
   {
-    icon: <ArrowDownToLine size={24} className="text-white" />,
+    icon: <ArrowDownToLine size={24} className="text-[color:var(--color-contrast-light)]" />,
     title: 'Exports',
     description: 'Style replays with themes, watermarks, captions, and CTAs—then export MP4, GIF, JSON, or HTML.',
-    gradient: 'from-amber-500/20 to-orange-500/20',
+    gradient: 'from-[color:var(--color-warning-amber-500)]/20 to-[color:var(--color-warning-orange-500)]/20',
     accentColor: 'amber',
   },
 ];
@@ -190,7 +187,7 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
       <div className="hero-background" />
 
       {/* Radial gradient overlay */}
-      <div className="absolute inset-0 bg-gradient-radial from-blue-500/5 via-transparent to-transparent" />
+      <div className="absolute inset-0 bg-gradient-radial from-[color:var(--color-primary-blue-500)]/5 via-transparent to-transparent" />
 
       {/* Content container */}
       <div className="relative z-10 w-full max-w-5xl mx-auto">
@@ -200,10 +197,10 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
           <div className="relative inline-flex items-center justify-center mb-8">
             {/* Glow rings */}
             <div className="absolute inset-0 w-24 h-24 rounded-2xl bg-flow-accent/20 blur-xl animate-pulse-slow" />
-            <div className="absolute inset-0 w-24 h-24 rounded-2xl bg-purple-500/10 blur-2xl animate-pulse-slower" />
+            <div className="absolute inset-0 w-24 h-24 rounded-2xl bg-[color:var(--color-accent-purple-500)]/10 blur-2xl animate-pulse-slower" />
 
             {/* Icon container */}
-            <div className="relative w-20 h-20 flex items-center justify-center bg-gradient-to-br from-flow-accent/20 to-purple-500/20 rounded-2xl border border-flow-accent/30 shadow-lg shadow-flow-accent/20 overflow-hidden">
+            <div className="relative w-20 h-20 flex items-center justify-center bg-gradient-to-br from-flow-accent/20 to-[color:var(--color-accent-purple-500)]/20 rounded-2xl border border-flow-accent/30 shadow-lg shadow-flow-accent/20 overflow-hidden">
               <img
                 src="/manifest-icon-192.maskable.png"
                 alt="Vrooli Ascension logo"
@@ -242,9 +239,9 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
               <button
                 data-testid={selectors.dashboard.startRecordingButton}
                 onClick={onStartRecording}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-red-500/40 bg-red-500/15 text-red-100 hover:bg-red-500/25 transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-[color:var(--color-danger-red-500)]/40 bg-[color:var(--color-danger-red-500)]/15 text-[color:var(--color-danger-red-100)] hover:bg-[color:var(--color-danger-red-500)]/25 transition-colors"
               >
-                <Circle size={18} className="text-red-300 fill-red-300" />
+                <Circle size={18} className="text-[color:var(--color-danger-red-300)] fill-[color:var(--color-danger-red-300)]" />
                 <span>Start Recording</span>
               </button>
             )}
@@ -271,7 +268,6 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
               icon={feature.icon}
               title={feature.title}
               description={feature.description}
-              delay={100 + index * 100}
               gradient={feature.gradient}
               accentColor={feature.accentColor}
               isActive={index === activeFeatureIndex}
@@ -281,7 +277,7 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
         </div>
 
         {/* Feature showcase with cycling previews */}
-        <div className="animate-fade-in-up" style={{ animationDelay: '600ms' }}>
+        <div className="animate-fade-in-up [animation-delay:600ms]">
         <Suspense
           fallback={
             <div className="w-full max-w-2xl mx-auto min-h-[270px] rounded-xl border border-flow-border/40 bg-flow-node/40" />
@@ -299,15 +295,15 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
         {/* Stats section */}
         <div className="mt-16 pt-8 border-t border-flow-border/30">
           <div className="grid grid-cols-3 gap-8 max-w-2xl mx-auto">
-            <div className="text-center animate-fade-in-up" style={{ animationDelay: '800ms' }}>
+            <div className="text-center animate-fade-in-up [animation-delay:800ms]">
               <div className="text-3xl font-bold hero-gradient-text mb-1">50+</div>
               <div className="text-sm text-flow-text-muted">Workflow Templates</div>
             </div>
-            <div className="text-center animate-fade-in-up" style={{ animationDelay: '900ms' }}>
+            <div className="text-center animate-fade-in-up [animation-delay:900ms]">
               <div className="text-3xl font-bold hero-gradient-text mb-1">10x</div>
               <div className="text-sm text-flow-text-muted">Faster Than Manual</div>
             </div>
-            <div className="text-center animate-fade-in-up" style={{ animationDelay: '1000ms' }}>
+            <div className="text-center animate-fade-in-up [animation-delay:1000ms]">
               <div className="text-3xl font-bold hero-gradient-text mb-1">Zero</div>
               <div className="text-sm text-flow-text-muted">Code Required</div>
             </div>

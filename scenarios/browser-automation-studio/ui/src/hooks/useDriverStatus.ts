@@ -174,17 +174,17 @@ export function getStatusLabel(status: DriverHealthStatus): string {
 export function getStatusColor(status: DriverHealthStatus): string {
   switch (status) {
     case 'healthy':
-      return 'text-green-500';
+      return 'text-[color:var(--color-success-green-500)]';
     case 'degraded':
-      return 'text-yellow-500';
+      return 'text-[color:var(--color-warning-yellow-500)]';
     case 'unhealthy':
-      return 'text-red-500';
+      return 'text-[color:var(--color-danger-red-500)]';
     case 'restarting':
-      return 'text-yellow-500';
+      return 'text-[color:var(--color-warning-yellow-500)]';
     case 'unrecoverable':
-      return 'text-red-600';
+      return 'text-[color:var(--color-danger-red-600)]';
     default:
-      return 'text-gray-500';
+      return 'text-[color:var(--color-neutral-gray-500)]';
   }
 }
 

@@ -1,7 +1,7 @@
 import { renderWithProviders } from "../../test-utils/renderWithProviders";
 import { create } from "@bufbuild/protobuf";
 import { act, fireEvent, screen } from "@testing-library/react";
-import { ReleaseDeskSchema, ReleaseSectionProposalSchema } from "@vrooli/proto-types/git-control-tower/v1/release/release_pb";
+import { ReleaseDeskSchema, ReleaseRunSchema, ReleaseSectionProposalSchema, ReleaseStageSchema } from "@vrooli/proto-types/git-control-tower/v1/release/release_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DraftTab } from "./DraftTab";
 import type { DeskController } from "./useReleaseDesk";
@@ -56,6 +56,22 @@ describe("Draft editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await vi.waitFor(() => expect(desk.run).toHaveBeenCalledOnce());
     expect(screen.getByLabelText("Release title")).toHaveValue("Local title");
+  });
+
+  it("shows a draft execution read failure even when an older draft is available", () => {
+    const desk = controller();
+    if (!desk.desk) throw new Error("Expected release desk");
+    desk.desk.run = create(ReleaseRunSchema, { draft: create(ReleaseStageSchema, {
+      state: "running",
+      error: "The release text provider could not confirm this execution's status. GCT will check the same execution again.",
+      errorCode: "execution_status_unavailable",
+      retryable: true,
+    }) });
+    expect(desk.desk.run?.draft?.errorCode).toBe("execution_status_unavailable");
+    renderWithProviders(<DraftTab controller={desk} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("execution_status_unavailable");
+    expect(screen.getByRole("alert")).toHaveTextContent("GCT will keep checking this execution.");
+    expect(screen.getByText("Notes")).toBeVisible();
   });
 
   it("keeps separate local section edits across navigation and a remount", () => {

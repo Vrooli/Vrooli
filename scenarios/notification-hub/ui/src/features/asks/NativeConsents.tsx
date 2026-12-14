@@ -2,7 +2,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { ShieldQuestion } from "lucide-react";
 
 import { ListGroup, ListItem } from "../../components/ListRow";
-import { SkeletonRows } from "../../components/Skeleton";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { strings } from "../../consts/strings";
 import { useNow } from "../../hooks/useNow";
 import { useTranslation } from "../../i18n";

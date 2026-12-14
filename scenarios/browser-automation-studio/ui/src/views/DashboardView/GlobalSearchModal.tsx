@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { fetchProjectsList } from '@/domains/projects/services/projectApi';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 
 interface SearchResult {
   id: string;
@@ -61,9 +62,6 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       setQuery('');
       setResults([]);
       setSelectedIndex(0);
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 50);
     }
   }, [isOpen]);
 
@@ -213,9 +211,6 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       if (!isOpen) return;
 
       switch (e.key) {
-        case 'Escape':
-          onClose();
-          break;
         case 'ArrowDown':
           e.preventDefault();
           setSelectedIndex((prev) => Math.min(prev + 1, results.length - 1));
@@ -256,21 +251,21 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh]">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="relative w-full max-w-xl bg-gray-900 border border-gray-700 rounded-xl shadow-2xl overflow-hidden">
-        {/* Search input */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-700">
-          <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <ResponsiveDialog
+      open={isOpen}
+      onClose={onClose}
+      title="Search"
+      ariaLabel="Search workflows, projects, and executions"
+      closeLabel="Close search"
+      initialFocusRef={inputRef}
+      size="md"
+      panelClassName="!bg-[color:var(--color-neutral-gray-900)]"
+      contentClassName="!p-0"
+      headerActions={<><kbd className="px-1.5 py-0.5 text-xs text-[color:var(--color-neutral-gray-500)] bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] rounded">esc</kbd></>}
+      subheader={
+        <div className="flex items-center gap-3 px-4 py-3">
+          <svg className="w-5 h-5 text-[color:var(--color-neutral-gray-400)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input
@@ -279,20 +274,26 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search workflows, projects, executions..."
-            className="flex-1 bg-transparent text-surface placeholder-gray-500 outline-none text-base"
+            className="flex-1 bg-transparent text-surface placeholder-[color:var(--color-neutral-gray-500)] outline-none text-base"
           />
           {isLoading && (
-            <div className="w-4 h-4 border-2 border-gray-600 border-t-gray-300 rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-[color:var(--color-neutral-gray-600)] border-t-gray-300 rounded-full animate-spin" />
           )}
-          <kbd className="px-1.5 py-0.5 text-xs text-gray-500 bg-gray-800 border border-gray-700 rounded">
-            esc
-          </kbd>
         </div>
-
-        {/* Results */}
+      }
+      footer={
+        <div className="flex items-center justify-between gap-3 text-xs text-[color:var(--color-neutral-gray-500)]">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1"><kbd className="px-1 py-0.5 bg-[color:var(--color-neutral-gray-700)] rounded">↑</kbd><kbd className="px-1 py-0.5 bg-[color:var(--color-neutral-gray-700)] rounded">↓</kbd>to navigate</span>
+            <span className="flex items-center gap-1"><kbd className="px-1 py-0.5 bg-[color:var(--color-neutral-gray-700)] rounded">↵</kbd>to select</span>
+          </div>
+          <span><kbd className="px-1.5 py-0.5 bg-[color:var(--color-neutral-gray-700)] rounded">⌘K</kbd> to search</span>
+        </div>
+      }
+    >
         <div ref={resultsRef} className="max-h-80 overflow-y-auto">
           {query && results.length === 0 && !isLoading && (
-            <div className="px-4 py-8 text-center text-gray-500">
+            <div className="px-4 py-8 text-center text-[color:var(--color-neutral-gray-500)]">
               No results found for "{query}"
             </div>
           )}
@@ -302,14 +303,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               key={`${result.type}-${result.id}`}
               onClick={() => handleSelect(result)}
               className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors ${
-                index === selectedIndex ? 'bg-gray-800' : 'hover:bg-gray-800/50'
+                index === selectedIndex ? 'bg-[color:var(--color-neutral-gray-800)]' : 'hover:bg-[color:var(--color-neutral-gray-800)]/50'
               }`}
             >
               {/* Icon */}
               <div className={`flex items-center justify-center w-8 h-8 rounded-lg ${
-                result.type === 'workflow' ? 'bg-blue-500/20 text-blue-400' :
-                result.type === 'project' ? 'bg-purple-500/20 text-purple-400' :
-                'bg-green-500/20 text-green-400'
+                result.type === 'workflow' ? 'bg-[color:var(--color-primary-blue-500)]/20 text-[color:var(--color-primary-blue-400)]' :
+                result.type === 'project' ? 'bg-[color:var(--color-accent-purple-500)]/20 text-[color:var(--color-accent-purple-400)]' :
+                'bg-[color:var(--color-success-green-500)]/20 text-[color:var(--color-success-green-400)]'
               }`}>
                 {result.type === 'workflow' && (
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -333,20 +334,20 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-surface font-medium truncate">{result.name}</span>
-                  <span className="text-xs text-gray-500 capitalize">{result.type}</span>
+                  <span className="text-xs text-[color:var(--color-neutral-gray-500)] capitalize">{result.type}</span>
                   {result.type === 'execution' && result.status && (
                     <span className={`text-xs px-1.5 py-0.5 rounded ${
-                      result.status === 'completed' ? 'bg-green-500/20 text-green-400' :
-                      result.status === 'failed' ? 'bg-red-500/20 text-red-400' :
-                      result.status === 'running' ? 'bg-blue-500/20 text-blue-400' :
-                      'bg-gray-500/20 text-gray-400'
+                      result.status === 'completed' ? 'bg-[color:var(--color-success-green-500)]/20 text-[color:var(--color-success-green-400)]' :
+                      result.status === 'failed' ? 'bg-[color:var(--color-danger-red-500)]/20 text-[color:var(--color-danger-red-400)]' :
+                      result.status === 'running' ? 'bg-[color:var(--color-primary-blue-500)]/20 text-[color:var(--color-primary-blue-400)]' :
+                      'bg-[color:var(--color-neutral-gray-500)]/20 text-[color:var(--color-neutral-gray-400)]'
                     }`}>
                       {result.status}
                     </span>
                   )}
                 </div>
                 {result.projectName && (
-                  <div className="text-xs text-gray-500 truncate">
+                  <div className="text-xs text-[color:var(--color-neutral-gray-500)] truncate">
                     in {result.projectName}
                   </div>
                 )}
@@ -356,7 +357,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               {result.type === 'workflow' && (
                 <button
                   onClick={(e) => handleRun(e, result)}
-                  className="px-2 py-1 text-xs text-green-400 hover:text-green-300 hover:bg-green-500/10 rounded transition-colors"
+                  className="px-2 py-1 text-xs text-[color:var(--color-success-green-400)] hover:text-[color:var(--color-success-green-300)] hover:bg-[color:var(--color-success-green-500)]/10 rounded transition-colors"
                   title="Run workflow"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -365,31 +366,13 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 </button>
               )}
 
-              <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 text-[color:var(--color-neutral-gray-500)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
               </svg>
             </div>
           ))}
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between px-4 py-2 border-t border-gray-700 bg-gray-800/50 text-xs text-gray-500">
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1">
-              <kbd className="px-1 py-0.5 bg-gray-700 rounded">↑</kbd>
-              <kbd className="px-1 py-0.5 bg-gray-700 rounded">↓</kbd>
-              to navigate
-            </span>
-            <span className="flex items-center gap-1">
-              <kbd className="px-1 py-0.5 bg-gray-700 rounded">↵</kbd>
-              to select
-            </span>
-          </div>
-          <span>
-            <kbd className="px-1.5 py-0.5 bg-gray-700 rounded">⌘K</kbd> to search
-          </span>
-        </div>
-      </div>
-    </div>
+    </ResponsiveDialog>
   );
 };

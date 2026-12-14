@@ -32,7 +32,18 @@ func (s *Service) Revision(ctx context.Context, repo Repo, id string, revision i
 	if p.RepositoryID != repo.ID {
 		return View{}, ErrNotFound
 	}
-	return View{Proposal: p, Freshness: Freshness{State: FreshnessNotApplicable, Detail: "immutable captured revision", CheckedAt: s.now()}}, nil
+	current, err := s.store.Get(ctx, id)
+	if err != nil {
+		return View{}, err
+	}
+	return View{
+		Proposal: p, CurrentRevision: current.Revision,
+		Freshness: Freshness{State: FreshnessNotApplicable, Detail: "immutable captured revision", CheckedAt: s.now()},
+		Review: ProjectReview(EligibilityFacts{
+			State: p.State, SubjectRevision: p.Revision, CurrentRevision: current.Revision,
+			Historical: p.Revision != current.Revision, Captured: Captured(p),
+		}),
+	}, nil
 }
 
 func (s *Service) ReviewFile(ctx context.Context, repo Repo, id string, revision int, path string) (File, []byte, []byte, error) {

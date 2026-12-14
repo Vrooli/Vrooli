@@ -8,7 +8,7 @@ import { BackLink } from "../components/BackLink";
 import { Facts } from "../components/Facts";
 import { Page } from "../components/Page";
 import { InlineNote, QueryError } from "../components/QueryNotice";
-import { SkeletonRows } from "../components/Skeleton";
+import { SkeletonRows } from "../components/SkeletonRows";
 import { SourceLink } from "../components/SourceLink";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";

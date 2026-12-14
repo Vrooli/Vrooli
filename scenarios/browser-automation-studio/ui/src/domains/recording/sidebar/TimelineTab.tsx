@@ -130,7 +130,7 @@ export function TimelineTab({
   return (
     <div className={`h-full flex flex-col ${className}`}>
       {/* Header: Selection controls and status */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
         <div className="flex items-center gap-2">
           {/* Select button - checkbox icon that toggles selection mode */}
           <button
@@ -138,8 +138,8 @@ export function TimelineTab({
             disabled={itemCount === 0}
             className={`p-1.5 rounded-md transition-colors ${
               isSelectionMode
-                ? 'text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/50'
-                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
+                ? 'text-app-primary dark:text-[color:var(--color-primary-blue-400)] bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/50'
+                : 'text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-700)] dark:hover:text-[color:var(--color-neutral-gray-200)] hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-800)]'
             } disabled:opacity-50`}
             title={isSelectionMode ? 'Exit selection mode' : 'Select steps'}
             aria-label={isSelectionMode ? 'Exit selection mode' : 'Select steps'}
@@ -168,14 +168,14 @@ export function TimelineTab({
             <div className="flex items-center gap-1">
               <button
                 onClick={onSelectAll}
-                className="px-2 py-1 text-xs text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+                className="px-2 py-1 text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-800)] dark:hover:text-[color:var(--color-neutral-gray-200)]"
                 aria-label="Select all"
               >
                 All
               </button>
               <button
                 onClick={onSelectNone}
-                className="px-2 py-1 text-xs text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+                className="px-2 py-1 text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-800)] dark:hover:text-[color:var(--color-neutral-gray-200)]"
                 aria-label="Deselect all"
               >
                 None
@@ -186,7 +186,7 @@ export function TimelineTab({
           {mode === 'recording' && itemCount > 0 && !isSelectionMode && (
             <button
               onClick={onClearRequested}
-              className="text-xs text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 px-2 py-1"
+              className="text-xs text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-800)] dark:hover:text-[color:var(--color-neutral-gray-200)] px-2 py-1"
               aria-label="Clear timeline"
             >
               Clear
@@ -198,7 +198,7 @@ export function TimelineTab({
             <button
               data-testid="timeline-add-step-button"
               onClick={handleOpenInsertModal}
-              className="flex items-center gap-1 text-xs text-blue-500 hover:text-blue-400 px-2 py-1 transition-colors"
+              className="flex items-center gap-1 text-xs text-[color:var(--color-primary-blue-500)] hover:text-[color:var(--color-primary-blue-400)] px-2 py-1 transition-colors"
               aria-label="Add step"
             >
               <Plus size={12} />
@@ -207,20 +207,20 @@ export function TimelineTab({
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-gray-500">
+        <div className="flex items-center gap-2 text-xs text-[color:var(--color-neutral-gray-500)]">
           {isSelectionMode && selectionCount > 0 && (
-            <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full font-medium">
+            <span className="px-2 py-0.5 bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/30 text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-300)] rounded-full font-medium">
               {selectionCount} selected
             </span>
           )}
           {!isSelectionMode && itemCount > 0 && hasUnstableSelectors && (
-            <span className="px-2 py-0.5 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300 rounded-full">
+            <span className="px-2 py-0.5 bg-[color:var(--color-warning-yellow-50)] dark:bg-[color:var(--color-warning-yellow-900)]/20 text-[color:var(--color-warning-yellow-700)] dark:text-[color:var(--color-warning-yellow-300)] rounded-full">
               Review selectors
             </span>
           )}
           {/* Mode indicator for execution */}
           {mode === 'execution' && (
-            <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full">
+            <span className="px-2 py-0.5 bg-[color:var(--color-primary-blue-100)] dark:bg-[color:var(--color-primary-blue-900)]/30 text-[color:var(--color-primary-blue-700)] dark:text-[color:var(--color-primary-blue-300)] rounded-full">
               Executing
             </span>
           )}
@@ -266,12 +266,12 @@ export function TimelineTab({
 
       {/* Footer: Action buttons (recording mode only) */}
       {mode === 'recording' && (
-        <div className="px-3 py-2 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 space-y-2">
+        <div className="px-3 py-2 border-t border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/50 space-y-2">
           {/* AI Navigation button */}
           {onAINavigation && (
             <button
               onClick={onAINavigation}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-purple-500 rounded-lg hover:bg-purple-600 transition-colors"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[color:var(--color-contrast-light)] bg-[color:var(--color-accent-purple-500)] rounded-lg hover:bg-[color:var(--color-accent-purple-600)] transition-colors"
               aria-label="AI Navigation"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -293,7 +293,7 @@ export function TimelineTab({
                 data-testid="timeline-create-workflow-button"
                 onClick={onCreateWorkflow}
                 disabled={isReplaying || isLoading || (isSelectionMode && selectionCount === 0)}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-500 rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[color:var(--color-contrast-light)] bg-[color:var(--color-primary-blue-500)] rounded-lg hover:bg-app-primary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 aria-label={
                   isSelectionMode && selectionCount > 0
                     ? `Create Workflow with ${selectionCount} steps`
@@ -329,7 +329,7 @@ export function TimelineTab({
                 )}
               </button>
               {!isSelectionMode && (
-                <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+                <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] text-center">
                   Use <span className="font-medium">Select</span> to choose specific steps
                 </p>
               )}

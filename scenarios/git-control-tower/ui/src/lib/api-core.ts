@@ -69,6 +69,8 @@ import {
   type SaveFileContentResponse,
 } from "./api-types-operations";
 
+const repoStatusPagesChanged = new Error("repository status pages changed during fetch");
+
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
   const url = buildApiUrl("/health", { baseUrl: API_BASE });
   const res = await fetch(url, {
@@ -118,7 +120,7 @@ export async function fetchRepoStatus(repoId?: string, hotspots = false, signal?
         const next = await repoClient.getRepoStatus(create(GetRepoStatusRequestSchema, {
           repositoryId: repoId ?? "", includeHotspots: hotspots, pageSize: 512, pageToken: token,
         }), ...(signal ? [{ signal }] : []));
-        if (!next.page || next.page.snapshotId !== initial.page?.snapshotId || next.page.totalEntries !== initial.page?.totalEntries) throw new Error("repository status changed between pages");
+        if (!next.page || next.page.snapshotId !== initial.page?.snapshotId || next.page.totalEntries !== initial.page?.totalEntries) throw repoStatusPagesChanged;
         const files = initial.files ??= create(FilesStatusSchema);
         for (const key of ["staged", "unstaged", "untracked", "conflicts", "ignored"] as const) {
           files[key].push(...(next.files?.[key] ?? []));
@@ -135,11 +137,11 @@ export async function fetchRepoStatus(repoId?: string, hotspots = false, signal?
         returnedEntries += next.page.returnedEntries;
         token = next.page.nextPageToken;
       }
-      if (initial.page && returnedEntries !== initial.page.totalEntries) throw new Error("repository status page sequence was incomplete");
+      if (initial.page && returnedEntries !== initial.page.totalEntries) throw repoStatusPagesChanged;
       response = initial;
       break;
     } catch (error) {
-      if (!(error instanceof ConnectError && error.code === Code.FailedPrecondition) && !(error instanceof Error && error.message === "repository status changed between pages")) throw error;
+      if (error !== repoStatusPagesChanged && !(error instanceof ConnectError && error.code === Code.FailedPrecondition)) throw error;
       if (attempt === 2) throw new Error("repository status kept changing while loading pages; retry status");
     }
   }

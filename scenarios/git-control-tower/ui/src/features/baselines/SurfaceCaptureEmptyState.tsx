@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 import { Anchor, Camera, Loader2 } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 export function SurfaceCaptureEmptyState({
   label,
@@ -51,8 +51,7 @@ export function SurfaceCaptureEmptyState({
               size="sm"
               onClick={onCaptureLoose}
               disabled={isCapturing}
-              className="h-7 text-xs gap-1.5"
-              style={{ background: "transparent" }}
+              className="h-7 text-xs gap-1.5 !bg-transparent"
             >
               {isCapturing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
               {looseLabel}

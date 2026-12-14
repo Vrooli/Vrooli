@@ -36,7 +36,7 @@ func TestSubcommandGroupsRegistersExpectedDomains(t *testing.T) {
 		"review":   3,
 		"audit":    1,
 		"baseline": 15, // 6 record/lifecycle verbs + collection/path evidence + 7 engagement verbs
-		"message":  10, // collection/check, staged/worktree drafting, retry, paged evidence, and typed metrics
+		"message":  11, // collection/check, staged/worktree drafting, retry, paged evidence, metrics, and selection timeline
 		"release":  18, // Release Desk: open/read/check/refresh, staged AI text jobs, edits and handoff; no save or publish
 	}
 	for name, count := range want {

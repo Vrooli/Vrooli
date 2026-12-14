@@ -146,7 +146,7 @@ export function MobileHeader({
             surface="ghost"
             data-testid="mobile-menu-button"
           >
-            <Menu className="h-5 w-5 text-slate-400" />
+            <Menu className="h-5 w-5 text-app-muted-foreground" />
           </IconButton>
         </div>
       </header>
@@ -159,7 +159,7 @@ export function MobileHeader({
       >
         <div className="space-y-2">
           {/* Repository info section */}
-          <div className="rounded-xl border border-slate-800/60 bg-slate-900/40 p-4 mb-4">
+          <div className="rounded-xl border border-slate-800/60 bg-app-surface/40 p-4 mb-4">
             <div className="text-xs text-slate-500 uppercase tracking-wide mb-2">
               Repository
             </div>
@@ -173,7 +173,7 @@ export function MobileHeader({
               {status?.branch.oid && (
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-300">Commit</span>
-                  <span className="font-mono text-xs text-slate-400">
+                  <span className="font-mono text-xs text-app-muted-foreground">
                     {status.branch.oid.substring(0, 7)}
                   </span>
                 </div>
@@ -181,7 +181,7 @@ export function MobileHeader({
               {status?.branch.upstream && (
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-300">Upstream</span>
-                  <span className="font-mono text-xs text-slate-400 truncate max-w-[150px]">
+                  <span className="font-mono text-xs text-app-muted-foreground truncate max-w-[150px]">
                     {status.branch.upstream}
                   </span>
                 </div>
@@ -191,7 +191,7 @@ export function MobileHeader({
 
           {/* File stats */}
           {!isClean && (
-            <div className="rounded-xl border border-slate-800/60 bg-slate-900/40 p-4 mb-4">
+            <div className="rounded-xl border border-slate-800/60 bg-app-surface/40 p-4 mb-4">
               <div className="text-xs text-slate-500 uppercase tracking-wide mb-2">
                 Changes
               </div>
@@ -207,7 +207,7 @@ export function MobileHeader({
           )}
 
           {/* Health status */}
-          <div className="rounded-xl border border-slate-800/60 bg-slate-900/40 p-4 mb-4">
+          <div className="rounded-xl border border-slate-800/60 bg-app-surface/40 p-4 mb-4">
             <div className="text-xs text-slate-500 uppercase tracking-wide mb-2">
               System Health
             </div>
@@ -215,7 +215,7 @@ export function MobileHeader({
               {isHealthy ? (
                 <CheckCircle className="h-4 w-4 text-emerald-500" />
               ) : currentHealth ? (
-                <AlertCircle className="h-4 w-4 text-amber-500" />
+                <AlertCircle className="h-4 w-4 text-app-warning" />
               ) : (
                 <Circle className="h-4 w-4 text-slate-600" />
               )}
@@ -241,7 +241,7 @@ export function MobileHeader({
 
           {onOpenReleaseDesk && (
             <BottomSheetAction
-              icon={<GitCompareArrows className="h-5 w-5 text-sky-400" />}
+              icon={<GitCompareArrows className="h-5 w-5 text-app-info" />}
               label="Release Desk"
               description="Draft the pull request and release notes for two branches"
               onClick={() => {
@@ -254,7 +254,7 @@ export function MobileHeader({
 
           {onOpenSourceDistributions && (
             <BottomSheetAction
-              icon={<Share2 className="h-5 w-5 text-cyan-400" />}
+              icon={<Share2 className="h-5 w-5 text-app-primary" />}
               label="Source distributions"
               description="Manage source package distributions"
               onClick={() => {

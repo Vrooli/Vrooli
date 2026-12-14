@@ -1,3 +1,7 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -80,14 +84,12 @@ function MaterialEditor({ candidate, onComplete }: { candidate: IntakeCandidateR
   return <div className="physical-shot__material-editor" data-testid={`intake-material-editor-${candidate.id}`}>
     {inventory.error && <ReadFailureNotice message={t(strings.physical.intakeMaterialUnavailable)} retryLabel={t(strings.physical.intakeReadRetry)} retrying={inventory.isFetching} onRetry={() => { void inventory.refetch(); }} />}
     {inventory.data && <>
-    <label>{t(strings.physical.intakeMaterialSelect)}<select className="physical-shot__input" value={selectedIndex} disabled={Boolean(pending)} onChange={(event) => { const material = inventory.data.materials.find((item) => item.index === Number(event.target.value)); if (material) { setSelectedIndex(material.index); setRoughness(""); setMetallic(""); setBaseColor(""); setEmissive(""); } }}>
-      {inventory.data.materials.map((material) => <option key={material.index} value={material.index}>[{material.index}] {material.name || `Material ${material.index}`} {material.editable ? "" : "· unsupported"}</option>)}
-    </select></label>
+    <label>{t(strings.physical.intakeMaterialSelect)}<RclSelect className="physical-shot__input" value={String(selectedIndex)} disabled={Boolean(pending)} onValueChange={(value) => { const material = inventory.data.materials.find((item) => item.index === Number(value)); if (material) { setSelectedIndex(material.index); setRoughness(""); setMetallic(""); setBaseColor(""); setEmissive(""); } }} options={inventory.data.materials.map((material) => ({ value: String(material.index), label: `[${material.index}] ${material.name || `Material ${material.index}`} ${material.editable ? "" : "· unsupported"}` }))} /></label>
     {selected && <p>{t(strings.physical.intakeMaterialCurrent, { roughness: selected.roughness_factor, metallic: selected.metallic_factor })}</p>}
-    <label>{t(strings.physical.intakeMaterialRoughness)}<input className="physical-shot__input" type="number" min="0" max="1" step="0.01" disabled={Boolean(pending)} value={roughness} onChange={(event) => setRoughness(event.target.value)} /></label>
-    <label>{t(strings.physical.intakeMaterialMetallic)}<input className="physical-shot__input" type="number" min="0" max="1" step="0.01" disabled={Boolean(pending)} value={metallic} onChange={(event) => setMetallic(event.target.value)} /></label>
-    <label>{t(strings.physical.intakeMaterialBaseColor)}<input className="physical-shot__input" disabled={Boolean(pending)} placeholder="R, G, B, A" value={baseColor} onChange={(event) => setBaseColor(event.target.value)} /></label>
-    <label>{t(strings.physical.intakeMaterialEmissive)}<input className="physical-shot__input" disabled={Boolean(pending)} placeholder="R, G, B" value={emissive} onChange={(event) => setEmissive(event.target.value)} /></label>
+    <label>{t(strings.physical.intakeMaterialRoughness)}<RclInput className="physical-shot__input" type="number" min="0" max="1" step="0.01" disabled={Boolean(pending)} value={roughness} onChange={(event) => setRoughness(event.target.value)} /></label>
+    <label>{t(strings.physical.intakeMaterialMetallic)}<RclInput className="physical-shot__input" type="number" min="0" max="1" step="0.01" disabled={Boolean(pending)} value={metallic} onChange={(event) => setMetallic(event.target.value)} /></label>
+    <label>{t(strings.physical.intakeMaterialBaseColor)}<RclInput className="physical-shot__input" disabled={Boolean(pending)} placeholder="R, G, B, A" value={baseColor} onChange={(event) => setBaseColor(event.target.value)} /></label>
+    <label>{t(strings.physical.intakeMaterialEmissive)}<RclInput className="physical-shot__input" disabled={Boolean(pending)} placeholder="R, G, B" value={emissive} onChange={(event) => setEmissive(event.target.value)} /></label>
     </>}
     {pending && <p>{t(strings.physical.intakeMaterialPending)}</p>}
     {error && <p role="alert">{error}</p>}
@@ -189,12 +191,12 @@ export function LibraryIntakePanel() {
       <section className="physical-shot__fields" aria-labelledby="prepared-photo-import-title" data-testid="prepared-photo-import">
         <h4 id="prepared-photo-import-title">{t(strings.physical.preparedPhotoImportTitle)}</h4>
         <p>{t(strings.physical.preparedPhotoImportHelp)}</p>
-        <label>{t(strings.physical.preparedPhotoID)}<input className="physical-shot__input" value={preparationID} maxLength={64} autoCapitalize="off" spellCheck={false} onChange={(event) => setPreparationID(event.target.value.trim().toLowerCase())} /></label>
-        <label>{t(strings.physical.intakeSource)}<input className="physical-shot__input" value={preparationSource} maxLength={512} onChange={(event) => setPreparationSource(event.target.value)} /></label>
-        <label>{t(strings.physical.intakeLicense)}<input className="physical-shot__input" value={preparationLicense} maxLength={128} onChange={(event) => setPreparationLicense(event.target.value)} /></label>
-        <label>{t(strings.physical.intakeAttribution)}<input className="physical-shot__input" value={preparationAttribution} maxLength={1024} onChange={(event) => setPreparationAttribution(event.target.value)} /></label>
-        <label className="flex items-start gap-2"><input type="checkbox" checked={allowPhotoLocalRender} onChange={(event) => setAllowPhotoLocalRender(event.target.checked)} />{t(strings.physical.preparedPhotoAllowLocalRender)}</label>
-        {allowPhotoLocalRender && <label>{t(strings.physical.preparedPhotoUseRationale)}<textarea className="physical-shot__input min-h-20" value={photoUseRationale} maxLength={1024} onChange={(event) => setPhotoUseRationale(event.target.value)} /></label>}
+        <label>{t(strings.physical.preparedPhotoID)}<RclInput className="physical-shot__input" value={preparationID} maxLength={64} autoCapitalize="off" spellCheck={false} onChange={(event) => setPreparationID(event.target.value.trim().toLowerCase())} /></label>
+        <label>{t(strings.physical.intakeSource)}<RclInput className="physical-shot__input" value={preparationSource} maxLength={512} onChange={(event) => setPreparationSource(event.target.value)} /></label>
+        <label>{t(strings.physical.intakeLicense)}<RclInput className="physical-shot__input" value={preparationLicense} maxLength={128} onChange={(event) => setPreparationLicense(event.target.value)} /></label>
+        <label>{t(strings.physical.intakeAttribution)}<RclInput className="physical-shot__input" value={preparationAttribution} maxLength={1024} onChange={(event) => setPreparationAttribution(event.target.value)} /></label>
+        <label className="flex items-start gap-2"><RclCheckbox checked={allowPhotoLocalRender} onChange={(event) => setAllowPhotoLocalRender(event.target.checked)} />{t(strings.physical.preparedPhotoAllowLocalRender)}</label>
+        {allowPhotoLocalRender && <label>{t(strings.physical.preparedPhotoUseRationale)}<RclTextarea className="physical-shot__input min-h-20" value={photoUseRationale} maxLength={1024} onChange={(event) => setPhotoUseRationale(event.target.value)} /></label>}
         <p className="physical-shot__candidate">{t(strings.physical.preparedPhotoLocalRenderLimit)}</p>
         <p className="physical-shot__candidate">{t(strings.physical.preparedPhotoCandidateOnly)}</p>
         <Button type="button" className="min-h-11" disabled={!/^[0-9a-f]{64}$/.test(preparationID.trim()) || !preparationSource.trim() || !preparationLicense.trim() || !preparationAttribution.trim() || (allowPhotoLocalRender && !photoUseRationale.trim()) || photoImport.isPending} onClick={() => photoImport.mutate()}>{photoImport.isPending ? t(strings.physical.preparedPhotoImporting) : t(strings.physical.preparedPhotoImportAction)}</Button>
@@ -207,15 +209,15 @@ export function LibraryIntakePanel() {
       </section>
       <label>{t(strings.physical.intakeFile)}<input ref={fileInput} className="physical-shot__input" type="file" accept=".glb,model/gltf-binary" onChange={(event) => setFile(event.currentTarget.files?.[0])} /></label>
       {file && <p>{file.name} · {file.size.toLocaleString()} bytes</p>}
-      <label>{t(strings.physical.intakeDisplayName)}<input className="physical-shot__input" value={displayName} maxLength={120} onChange={(event) => setDisplayName(event.target.value)} /></label>
-      <label>{t(strings.physical.intakeSource)}<input className="physical-shot__input" value={sourceLabel} maxLength={200} onChange={(event) => setSourceLabel(event.target.value)} /></label>
-      <label>{t(strings.physical.intakeLicense)}<input className="physical-shot__input" value={licenseClaim} maxLength={200} onChange={(event) => setLicenseClaim(event.target.value)} /></label>
-      <label>{t(strings.physical.intakeAttribution)}<input className="physical-shot__input" value={attribution} maxLength={200} onChange={(event) => setAttribution(event.target.value)} /></label>
+      <label>{t(strings.physical.intakeDisplayName)}<RclInput className="physical-shot__input" value={displayName} maxLength={120} onChange={(event) => setDisplayName(event.target.value)} /></label>
+      <label>{t(strings.physical.intakeSource)}<RclInput className="physical-shot__input" value={sourceLabel} maxLength={200} onChange={(event) => setSourceLabel(event.target.value)} /></label>
+      <label>{t(strings.physical.intakeLicense)}<RclInput className="physical-shot__input" value={licenseClaim} maxLength={200} onChange={(event) => setLicenseClaim(event.target.value)} /></label>
+      <label>{t(strings.physical.intakeAttribution)}<RclInput className="physical-shot__input" value={attribution} maxLength={200} onChange={(event) => setAttribution(event.target.value)} /></label>
       <p className="physical-shot__candidate">{t(strings.physical.intakeUnreviewed)}</p>
       <Button type="button" className="studio-primary min-h-11" disabled={!importReady || upload.isPending} onClick={() => upload.mutate()}>{upload.isPending ? t(strings.physical.intakeUploading) : t(strings.physical.intakeImport)}</Button>
       <details>
         <summary>{t(strings.physical.intakeTechnicalDetails)}</summary>
-        <label>{t(strings.physical.intakeCandidateId)}<input className="physical-shot__input" value={candidateId} maxLength={128} onChange={(event) => setCandidateId(event.target.value)} /></label>
+        <label>{t(strings.physical.intakeCandidateId)}<RclInput className="physical-shot__input" value={candidateId} maxLength={128} onChange={(event) => setCandidateId(event.target.value)} /></label>
       </details>
       {upload.error && <p role="alert">{upload.error.message}</p>}
       {candidates.error && <ReadFailureNotice message={t(strings.physical.intakeListUnavailable)} retryLabel={t(strings.physical.intakeReadRetry)} retrying={candidates.isFetching} onRetry={() => { void candidates.refetch(); }} />}

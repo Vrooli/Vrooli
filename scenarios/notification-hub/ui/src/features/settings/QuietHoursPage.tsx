@@ -4,7 +4,7 @@ import { Moon } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { EmptyNotice, QueryError } from "../../components/QueryNotice";
 import { ListGroup, ListItem } from "../../components/ListRow";
-import { SkeletonRows } from "../../components/Skeleton";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { strings } from "../../consts/strings";
 import { deviceTimeZone } from "./format";
 import { useTranslation } from "../../i18n";

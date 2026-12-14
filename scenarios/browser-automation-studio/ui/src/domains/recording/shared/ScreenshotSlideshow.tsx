@@ -51,7 +51,7 @@ export function ScreenshotSlideshow({
     return (
       <div
         className={clsx(
-          'h-full w-full flex flex-col items-center justify-center bg-gray-900 text-gray-400',
+          'h-full w-full flex flex-col items-center justify-center bg-[color:var(--color-neutral-gray-900)] text-[color:var(--color-neutral-gray-400)]',
           className
         )}
       >
@@ -64,7 +64,7 @@ export function ScreenshotSlideshow({
   return (
     <div
       data-testid={selectors.replay.player}
-      className={clsx('h-full w-full relative bg-gray-900', className)}
+      className={clsx('h-full w-full relative bg-[color:var(--color-neutral-gray-900)]', className)}
     >
       {/* Screenshot image */}
       <img
@@ -81,7 +81,7 @@ export function ScreenshotSlideshow({
 
       {/* Step info overlay (optional) */}
       {showStepInfo && currentScreenshot.stepLabel && (
-        <div className="absolute bottom-3 left-3 px-2 py-1 bg-black/60 rounded text-white text-xs">
+        <div className="absolute bottom-3 left-3 px-2 py-1 bg-[color:var(--color-contrast-dark)]/60 rounded text-[color:var(--color-contrast-light)] text-xs">
           {currentScreenshot.stepLabel}
         </div>
       )}

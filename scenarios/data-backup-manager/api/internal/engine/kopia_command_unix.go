@@ -10,8 +10,8 @@ import (
 )
 
 func configureKopiaConnectProcess(cmd *exec.Cmd) {
-	// A timed-out connection must stop the resource CLI and its native Kopia
-	// child. A private group keeps cancellation away from concurrent jobs.
+	// Cancellation must stop the resource CLI and its native Kopia child. A
+	// private process group keeps cancellation away from concurrent jobs.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {
 		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
@@ -21,3 +21,7 @@ func configureKopiaConnectProcess(cmd *exec.Cmd) {
 		return err
 	}
 }
+
+// ProcessTreeCancellationSupported reports whether command cancellation also
+// terminates subprocesses spawned by resource-kopia.
+func ProcessTreeCancellationSupported() bool { return true }

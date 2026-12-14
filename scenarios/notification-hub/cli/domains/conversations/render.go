@@ -148,6 +148,13 @@ func askDetailReport(ask *v1.Ask) cliapp.ListReport {
 		}
 		add("Page images", lines)
 	}
+	if files := ask.GetAnswerAttachments(); len(files) > 0 {
+		lines := make([]string, 0, len(files))
+		for _, file := range files {
+			lines = append(lines, fmt.Sprintf("%s (%s, %d bytes, sha256 %s)", file.GetName(), file.GetMediaType(), file.GetSizeBytes(), file.GetSha256()))
+		}
+		add("Answer attachments", lines)
+	}
 	if recurrence := ask.GetRecurrence(); recurrence != nil {
 		parts := []string{fmt.Sprintf("%d time(s)", recurrence.GetCount())}
 		if len(recurrence.GetDates()) > 0 {

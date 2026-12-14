@@ -48,7 +48,7 @@ export function PresentationWrapper({
     <div
       className={clsx(
         'h-full w-full flex',
-        showReplayStyle ? 'bg-slate-950/95' : 'bg-transparent',
+        showReplayStyle ? 'bg-[color:var(--color-neutral-slate-950)]/95' : 'bg-transparent',
         showReplayStyle ? 'items-center justify-center p-4' : 'items-stretch justify-stretch',
         className,
       )}

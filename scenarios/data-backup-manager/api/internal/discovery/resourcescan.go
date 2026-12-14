@@ -110,13 +110,13 @@ func (s *ResourceDataScanner) Scan(ctx context.Context) ([]TargetCandidate, erro
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			locator, resolveErr := storage.ResolveOwnerStoragePath(s.repoRoot, owner, entry, platform, s.platformSeams)
+			locators, resolveErr := storage.ResolveOwnerStorageLocations(s.repoRoot, owner, entry, platform, s.platformSeams)
 			if resolveErr != nil {
 				// Inventory already records declaration-level failures. A path
 				// that cannot be resolved at scan time is not a safe target.
 				continue
 			}
-			candidate, ok := s.candidateFor(ctx, owner.ID, entry, locator)
+			candidate, ok := s.candidateFromLocations(ctx, owner.ID, entry, locators)
 			if !ok {
 				continue
 			}
@@ -138,6 +138,20 @@ func (s *ResourceDataScanner) Scan(ctx context.Context) ([]TargetCandidate, erro
 		}
 	}
 	return out, nil
+}
+
+// candidateFromLocations checks the canonical owner path first, then declared
+// lifecycle aliases. This lets backup discovery find data written by a live
+// scenario whose lifecycle supplies SCENARIO_DATA_DIR, without inventing a
+// path or changing the storage contract's canonical location.
+func (s *ResourceDataScanner) candidateFromLocations(ctx context.Context, owner string, entry storage.StorageEntry, locators []string) (TargetCandidate, bool) {
+	for _, locator := range locators {
+		candidate, ok := s.candidateFor(ctx, owner, entry, locator)
+		if ok {
+			return candidate, true
+		}
+	}
+	return TargetCandidate{}, false
 }
 
 func matchingRetention(owner storage.OwnerManifest, entry storage.StorageEntry) string {

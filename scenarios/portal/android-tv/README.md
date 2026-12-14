@@ -1,5 +1,49 @@
 # Portal Android TV launcher
 
+## Home button recovery — 11 December 2026
+
+The TV's package-manager Home still resolves to Google TV, and a checked
+`home-set` was accepted without matching readback, so it was not retried. The
+operator enabled Portal's existing Home override in Android Accessibility
+settings. Device Control then observed the service configured/enabled and
+verified two physical HOME presses: from Android Settings to
+`com.vrooli.portal.tv.home/com.vrooli.portal.tv.HomeActivity`, then again while
+Portal was already foregrounded. The effective Home route works through the
+override; Device Control did not independently report runtime service binding.
+No screenshot was captured.
+
+## Daily 0.4.49 — surface lifecycle fallback
+
+Surface destruction now resets the first-frame state and restores the seasonal
+wallpaper until the replacement scene frame is posted. Failed/partial draws no
+longer count as a presented frame. The final daily artifact is
+`android-release:90a51faf23afafca1326a71faee381da43449aa9106228e74c74f3c1edb8152a`
+(APK SHA-256 is the same digest). Device Control installed and verified
+`com.vrooli.portal.tv.home` at version 0.4.49/code67 with the established
+signing certificate, verified it foregrounded, and confirmed a minimize/restore
+cycle returns to Portal. On the physical TV, the matched scene surface held
+30.12 fps with a 33.88 ms p95 interval in a 4.18-second sample; its associated
+graphics counters reported three missed vsyncs. No screenshot was captured.
+
+## Daily 0.4.48 — white inactive icons and smooth scene rendering
+
+Inactive navigation icons now use the white text token. Living-scene animation
+runs on a dedicated `SurfaceView` worker using a hardware canvas, with display
+thread priority and a static seasonal wallpaper held underneath until the first
+scene frame is posted. Animated lake lines use a rectangular clip inside the
+shoreline, avoiding a per-frame complex-path clip. The worker pauses with the
+view/activity lifecycle and redraws the complete surface after changes.
+
+The signed daily artifact is
+`android-release:6db3aad71ee27d71756ef4fd4e54d032479c92f850b8eed0476df36d4bf481b8`
+(APK SHA-256 is the same digest). Device Control installed and verified
+`com.vrooli.portal.tv.home` at version 0.4.48/code66 with the established
+signing certificate, then verified it foregrounded. No screenshot was captured.
+On the physical TV, the matched scene surface held 30.13 fps with a 33.95 ms
+p95 interval in a 4.18-second Home sample. The main
+window's 50th-percentile frame time was 5 ms. The sample is short and does not
+qualify cold-boot behavior.
+
 ## Native TV visual language
 
 The launcher uses a calm, cinematic presentation built around its app artwork.
@@ -22,6 +66,38 @@ chrome.
 - Weather/time: the anchored panel needs a substantial visual and interaction
   refinement while keeping detailed weather, clock face, timer, and customization
   available.
+
+## Daily 0.4.42 — navigation focus and icon spacing
+
+Selected tabs now use the bright accent icon color; inactive tabs use a quieter
+blue-gray. The selection underline is gone. Remote focus draws a clean accented
+circle around the icon. The TV Apps grid now has enough horizontal and vertical
+space for each stroked square to remain distinct. Accessible tab names and DPAD
+order remain unchanged.
+
+The daily build is `android-release:5aceb8f38a697f237fa4338074d95d188e6b7765bd676c55fbcff4dd74db4462`
+(APK checksum `sha256:d624172638bf258bb67cc6b200996ed701656441434b5a8a71d8c97ad0839ebc`).
+Device Control run `872f3e25-4179-4a44-bb56-4861fc43e350` installed and verified
+package `com.vrooli.portal.tv.home`, version 0.4.42/code60, and the established
+signing certificate. Device Control then verified the app in the TV foreground.
+No screenshot was captured.
+
+## Daily 0.4.41 — navigation icons and terrain opacity
+
+Navigation tabs use a shared 28dp monochrome icon treatment with retained
+accessible names and DPAD order. Home, TV Apps,
+and Inputs use matching rounded glyphs. Vrooli uses the existing transparent
+standalone rabbit mark from `assets/public/safari-pinned-tab.svg`, rather than
+the square app logo. Terrain base fills explicitly restore full Paint alpha
+before drawing mountain ranges, snowy caps, and foothills. Clouds and birds stay
+free to cross the ridges.
+
+The daily build is `android-release:c92f80ec376538a849c16fa80fc64f46c58660b09d0c6a48e4fd69e66c843bc7`
+(APK checksum `sha256:a15112fd3a96fcc80ac73f718ed4a2ea21776f3654f55de3489d4c3b7d28a733`).
+Device Control run `51747606-e062-4d2c-aa8c-2f36601ff059` installed and verified
+package `com.vrooli.portal.tv.home`, version 0.4.41/code59, and the established
+signing certificate. Device Control then verified the app in the TV foreground.
+No screenshot was retained; final visual polish was not re-inspected on a frame.
 
 Previously recorded daily release: **0.4.31/code49**, built as
 `android-release:a8b183acd9fe6769bdb7dfa865f47be8fa9f1b41abcbd67ceab0a417ea604daa`
@@ -48,6 +124,16 @@ Header temperature and time were also confirmed with matching size and vertical
 alignment. The weather/time panel exposed its weather details, clock controls,
 and a separately focusable Open timer action. Timer activation itself was not
 confirmed in this qualification. No screenshots were captured.
+
+The 0.4.37/code55 daytime refresh fix is installed from
+`android-release:a9ee13de845e9e4c6f3f5ebc8918395620f195229e9e705dfedb66a294d8aa1e`
+through Device Control run `e23d73ea-1ec3-488d-b1bb-e6506ba0ef7c`. Its APK
+checksum is `sha256:5ccd2bac28d7bd446f66ccd0f814f42cb40695ed4e4e4c848c678e2b5655534b`;
+the package and signing certificate were verified after install. The scene now
+invalidates on minute and system-clock refreshes, so daylight changes even when
+animation frames are paused by reduced-motion settings. Device Control launched
+the installed package and confirmed Portal foreground at 10:57 AM. No screenshots
+were captured.
 
 ## Launcher startup and Home scene — 10 December 2026
 
@@ -100,7 +186,7 @@ adb shell content query --uri content://com.vrooli.portal.tv.home.vrooli.status/
 
 An Android process exit is evidence of process termination, not necessarily
 the reason a Home intent failed. Use system log/Device Control evidence for
-stack traces and OEM/system-server startup failures. The 0.4.36 update has been
+stack traces and OEM/system-server startup failures. The 0.4.37 update has been
 installed and its awake Home surface verified on the physical TV. The
 weather/time details panel has also been opened and inspected. Cold boot,
 reboot, sleep/wake persistence, and timer-view activation remain separate

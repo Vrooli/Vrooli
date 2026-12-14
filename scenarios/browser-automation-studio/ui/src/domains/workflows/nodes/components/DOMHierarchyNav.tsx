@@ -31,9 +31,9 @@ const DOMHierarchyNav: FC<DOMHierarchyNavProps> = ({ candidates, selectedIndex, 
   const canSelectChild = selectedIndex > 0;
 
   return (
-    <div className="mb-3 rounded-md border border-gray-800 bg-flow-bg/70 px-2 py-2">
+    <div className="mb-3 rounded-md border border-[color:var(--color-neutral-gray-800)] bg-flow-bg/70 px-2 py-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--color-neutral-gray-400)]">
           DOM context
         </span>
         <div className="flex items-center gap-1">
@@ -43,8 +43,8 @@ const DOMHierarchyNav: FC<DOMHierarchyNavProps> = ({ candidates, selectedIndex, 
             disabled={!canSelectParent}
             className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] transition-colors ${
               canSelectParent
-                ? 'border-gray-700 text-gray-300 hover:border-flow-accent hover:text-white'
-                : 'border-gray-800 text-gray-600 cursor-not-allowed'
+                ? 'border-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-300)] hover:border-flow-accent hover:text-[color:var(--color-contrast-light)]'
+                : 'border-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-600)] cursor-not-allowed'
             }`}
             title="Select parent element"
           >
@@ -57,8 +57,8 @@ const DOMHierarchyNav: FC<DOMHierarchyNavProps> = ({ candidates, selectedIndex, 
             disabled={!canSelectChild}
             className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] transition-colors ${
               canSelectChild
-                ? 'border-gray-700 text-gray-300 hover:border-flow-accent hover:text-white'
-                : 'border-gray-800 text-gray-600 cursor-not-allowed'
+                ? 'border-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-300)] hover:border-flow-accent hover:text-[color:var(--color-contrast-light)]'
+                : 'border-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-600)] cursor-not-allowed'
             }`}
             title="Select child element"
           >
@@ -67,17 +67,17 @@ const DOMHierarchyNav: FC<DOMHierarchyNavProps> = ({ candidates, selectedIndex, 
           </button>
         </div>
       </div>
-      <div className="mt-1 text-[10px] text-gray-500">
+      <div className="mt-1 text-[10px] text-[color:var(--color-neutral-gray-500)]">
         Depth {selectedIndex + 1} / {candidates.length}
       </div>
       <div
-        className="mt-1 text-[12px] text-gray-200 truncate"
+        className="mt-1 text-[12px] text-[color:var(--color-neutral-gray-200)] truncate"
         title={summarizeElement(selectedEntry)}
       >
         {summarizeElement(selectedEntry)}
       </div>
       <div
-        className="mt-1 text-[10px] font-mono text-gray-500 break-words"
+        className="mt-1 text-[10px] font-mono text-[color:var(--color-neutral-gray-500)] break-words"
         title={stringifyPath(selectedEntry)}
       >
         {stringifyPath(selectedEntry)}

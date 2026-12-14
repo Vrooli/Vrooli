@@ -5,6 +5,7 @@ package preflight
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -93,6 +94,11 @@ type Result struct {
 	BlockedDestinations map[string]failures.Cause
 	BlockedTargets      map[string]failures.Cause
 }
+
+// RepositoryProbeTimeout bounds the read-only Kopia work required before a
+// backup can safely start. A repository may be large, so this is deliberately
+// generous; the bound prevents blocked media from pinning a run indefinitely.
+const RepositoryProbeTimeout = 2 * time.Minute
 
 func (r Result) Summary() string {
 	if len(r.Incidents) == 0 {
@@ -196,7 +202,8 @@ func Check(ctx context.Context, in Input) Result {
 			r.add(failures.Cause{Code: "destination_ephemeral", Category: failures.CategoryDestination, Scope: failures.ScopeDestination, DestinationID: id, TargetIDs: append([]string(nil), in.Plan.TargetIDs...), Message: "backup destination uses temporary storage; durable protection is unavailable", NextAction: "select a permanent destination; preserve existing repository bytes and credentials"})
 			continue
 		}
-		gateErr := in.Destinations.WithResolvedDestinationForRead(ctx, id, func(current Destination) error {
+		probeCtx, cancelProbe := context.WithTimeout(ctx, RepositoryProbeTimeout)
+		gateErr := in.Destinations.WithResolvedDestinationForRead(probeCtx, id, func(current Destination) error {
 			if current.ID != dest.ID || current.Name != dest.Name || current.BackendKind != dest.BackendKind {
 				return fmt.Errorf("destination identity changed during preflight")
 			}
@@ -205,7 +212,7 @@ func Check(ctx context.Context, in Input) Result {
 				r.add(failures.Cause{Code: failures.RepositoryInvalid, Category: failures.CategoryRepository, Scope: failures.ScopeDestination, DestinationID: id, Message: "backup engine is unavailable", NextAction: "restore resource-kopia availability before retrying"})
 				return nil
 			}
-			if _, err := in.Engine.RepoStatus(ctx, current.Name); err != nil {
+			if _, err := in.Engine.RepoStatus(probeCtx, current.Name); err != nil {
 				cause := failures.Classify(err)
 				cause.DestinationID, cause.Scope = id, failures.ScopeDestination
 				if cause.Code == failures.Unknown {
@@ -213,18 +220,22 @@ func Check(ctx context.Context, in Input) Result {
 				}
 				cause.TargetIDs = append([]string(nil), in.Plan.TargetIDs...)
 				r.add(cause)
-			} else if _, err := in.Engine.RepoStats(ctx, current.Name); err != nil {
+			} else if _, err := in.Engine.RepoStats(probeCtx, current.Name); err != nil {
 				// Capacity and retention safety depend on a complete repository usage
 				// read. A passing status and snapshot list do not prove that Kopia can
 				// enumerate the content/index shards used by stats; do not start source
 				// capture when the destination's current footprint cannot be measured.
 				message := "repository usage could not be measured"
 				next := "preserve repository bytes and credentials; resolve the repository usage error before writing backups"
-				if owner, ok := in.Engine.(engine.RepoDamageScanner); ok {
-					if scan, scanErr := owner.RepoDamageScan(ctx, current.Name); scanErr == nil && len(scan.Unreadable) > 0 {
+				if owner, ok := in.Engine.(engine.RepoDamageScanner); ok && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
+					if scan, scanErr := owner.RepoDamageScan(probeCtx, current.Name); scanErr == nil && len(scan.Unreadable) > 0 {
 						message = summarizeRepositoryDamage(scan)
 						next = "preserve repository bytes and credentials; use Kopia's typed damage evidence to select a verified recovery path before writing backups"
 					}
+				}
+				if errors.Is(err, context.DeadlineExceeded) {
+					message = "repository usage probe exceeded its time limit"
+					next = "check destination media responsiveness and retry readiness before writing backups"
 				}
 				r.add(failures.Cause{
 					Code: failures.RepositoryInvalid, Category: failures.CategoryRepository,
@@ -233,7 +244,7 @@ func Check(ctx context.Context, in Input) Result {
 					Message:    message,
 					NextAction: next,
 				})
-			} else if _, err := in.Engine.SnapshotList(ctx, current.Name, ""); err != nil {
+			} else if _, err := in.Engine.SnapshotList(probeCtx, current.Name, ""); err != nil {
 				// A repository status proves Kopia can open the repository and its
 				// credential. Enumerating manifests catches missing or unreadable
 				// snapshot metadata before we capture sources or attempt a new write
@@ -250,6 +261,7 @@ func Check(ctx context.Context, in Input) Result {
 			}
 			return nil
 		})
+		cancelProbe()
 		if gateErr != nil {
 			cause := failures.Classify(gateErr)
 			cause.DestinationID, cause.Scope = id, failures.ScopeDestination

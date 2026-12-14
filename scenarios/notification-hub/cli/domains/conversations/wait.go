@@ -272,13 +272,20 @@ func waitReport(msg *v1.WaitResponse) cliapp.ListReport {
 				results = append(results, "Page selections:\n"+string(encoded))
 			}
 		}
-		if images := msg.GetImages(); len(images) > 0 {
-			lines := make([]string, 0, len(images))
-			for _, image := range images {
-				lines = append(lines, fmt.Sprintf("%s (%s, %d bytes, sha256 %s)", image.GetName(), image.GetMediaType(), image.GetSizeBytes(), image.GetSha256()))
-			}
-			results = append(results, "Page images:\n  "+strings.Join(lines, "\n  "))
+	}
+	if images := msg.GetImages(); len(images) > 0 {
+		lines := make([]string, 0, len(images))
+		for _, image := range images {
+			lines = append(lines, fmt.Sprintf("%s (%s, %d bytes, sha256 %s)", image.GetName(), image.GetMediaType(), image.GetSizeBytes(), image.GetSha256()))
 		}
+		results = append(results, "Page images:\n  "+strings.Join(lines, "\n  "))
+	}
+	if files := msg.GetAttachments(); len(files) > 0 {
+		lines := make([]string, 0, len(files))
+		for _, file := range files {
+			lines = append(lines, fmt.Sprintf("%s (%s, %d bytes, sha256 %s)", file.GetName(), file.GetMediaType(), file.GetSizeBytes(), file.GetSha256()))
+		}
+		results = append(results, "Answer attachments:\n  "+strings.Join(lines, "\n  "))
 	}
 	if packet := msg.GetPacket(); packet != "" && (msg.GetState() == "answered" || msg.GetState() == "defaulted") {
 		results = append(results, "Packet: "+packet, "Start the executor with: "+executorMessage(packet, msg.GetAnswer()))

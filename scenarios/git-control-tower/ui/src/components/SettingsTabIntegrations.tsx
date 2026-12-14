@@ -4,9 +4,10 @@ import {
   IntegrationsOverview,
   type IntegrationGroup,
   type IntegrationItem,
-} from "@vrooli/react-component-library/IntegrationsOverview/1.1.1";
+} from "@vrooli/react-component-library/IntegrationsOverview/1";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { useCapabilities } from "../lib/hooks";
 import { useCredentials, useDeleteCredential, useTestCredential } from "../lib/hooks-settings";
 import { queryKeys } from "../lib/hooks-query-keys";
@@ -65,8 +66,32 @@ function CredentialActions({ credential, repoId, onMessage }: {
   const testMutation = useTestCredential(repoId);
   const deleteMutation = useDeleteCredential(repoId);
   const busy = testMutation.isPending || deleteMutation.isPending;
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const removeCredential = async () => {
+    setConfirmDelete(false);
+    onMessage(undefined);
+    try {
+      await deleteMutation.mutateAsync(credential.id);
+      onMessage({ text: "Credential removed.", tone: "success" });
+    } catch (error) {
+      onMessage({ text: error instanceof Error ? error.message : "Credential could not be removed.", tone: "danger" });
+    }
+  };
 
   return (
+    <>
+    <AlertDialog
+      open={confirmDelete}
+      title="Remove repository credential?"
+      description="The saved credential will be removed from this repository."
+      destructive
+      busy={deleteMutation.isPending}
+      confirmLabel="Remove"
+      busyLabel="Removing…"
+      onCancel={() => setConfirmDelete(false)}
+      onConfirm={removeCredential}
+    />
     <div className="flex flex-wrap items-center gap-2">
       <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={async () => {
         onMessage(undefined);
@@ -80,16 +105,10 @@ function CredentialActions({ credential, repoId, onMessage }: {
         }
       }}>{testMutation.isPending ? "Testing…" : "Test connection"}</Button>
       <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={async () => {
-        if (!window.confirm("Remove this repository credential?")) return;
-        onMessage(undefined);
-        try {
-          await deleteMutation.mutateAsync(credential.id);
-          onMessage({ text: "Credential removed.", tone: "success" });
-        } catch (error) {
-          onMessage({ text: error instanceof Error ? error.message : "Credential could not be removed.", tone: "danger" });
-        }
+        setConfirmDelete(true);
       }}>{deleteMutation.isPending ? "Removing…" : "Remove"}</Button>
     </div>
+    </>
   );
 }
 

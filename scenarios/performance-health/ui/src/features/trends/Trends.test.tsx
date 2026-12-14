@@ -1,5 +1,6 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+import { cleanup, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 
 import { renderWithProviders } from "../../test-utils";
 import { selectors } from "../../consts/selectors";
@@ -24,9 +25,11 @@ vi.mock("../../api/perf", async (importOriginal) => {
 
 const renderTrends = () =>
   renderWithProviders(
-    <ScenarioProvider>
-      <TrendsView />
-    </ScenarioProvider>,
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <ScenarioProvider>
+        <TrendsView />
+      </ScenarioProvider>
+    </MemoryRouter>,
   );
 
 beforeEach(() => {
@@ -41,6 +44,7 @@ beforeEach(() => {
   });
   getStartupTrend.mockResolvedValue({ measurements: [] });
 });
+afterEach(cleanup);
 
 describe("TrendsView (cimode — copy-independent)", () => {
   it("renders metric cards + samples table from GetTrend", async () => {

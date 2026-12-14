@@ -60,7 +60,7 @@ export function ExecutionPanel() {
       <div
         className={`${
           isExecutionViewerOpen
-            ? "hidden md:block md:w-1/2 md:border-r md:border-gray-800"
+            ? "hidden md:block md:w-1/2 md:border-r md:border-[color:var(--color-neutral-gray-800)]"
             : "block w-full"
         } h-full relative`}
       >

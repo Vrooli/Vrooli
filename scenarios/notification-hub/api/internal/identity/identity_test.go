@@ -211,6 +211,21 @@ func TestReaderForAdmitsASenderOnlyToItsOwnAsks(t *testing.T) {
 	}
 }
 
+func TestReaderForPeerUsesConfiguredAgentPolicyOnlyForCredentialFreeLoopback(t *testing.T) {
+	local, err := ReaderForPeer(context.Background(), http.Header{}, nil, ServiceVerifiers{}, "127.0.0.1:4567")
+	if err != nil || local != (hub.AskAudience{All: true}) {
+		t.Fatalf("local CLI reader = %+v, err=%v", local, err)
+	}
+	if _, err := ReaderForPeer(context.Background(), http.Header{}, nil, ServiceVerifiers{}, "192.0.2.1:4567"); err == nil {
+		t.Fatal("a credential-free remote caller must not become an agent")
+	}
+	invalid := http.Header{}
+	invalid.Set(cliutil.HeaderAgentIdentityToken, "expired-run-token")
+	if _, err := ReaderForPeer(context.Background(), invalid, nil, ServiceVerifiers{}, "127.0.0.1:4567"); err == nil {
+		t.Fatal("an invalid supplied identity must not fall back to local permissions")
+	}
+}
+
 func TestOwnerMapsOnlyExactBoundAuthenticatorSubject(t *testing.T) {
 	t.Setenv("VROOLI_AUTH_OWNER_BINDINGS", `[{"source":"scenario_authenticator","subject":"account","canonical_subject":"owner","scopes":["*"]}]`)
 	verifier := verifierFunc(func(_ context.Context, _ string) (owneridentity.Identity, error) {
@@ -232,6 +247,34 @@ func TestOwnerMapsOnlyExactBoundAuthenticatorSubject(t *testing.T) {
 	got, err = Owner(context.Background(), headers, verifier)
 	if err != nil || got.Subject != "other" {
 		t.Fatalf("unbound owner = %+v, %v", got, err)
+	}
+}
+
+func TestReadSubjectMapsReadOrWriteBindingsWithoutGrantingWriteAuthority(t *testing.T) {
+	verifier := verifierFunc(func(_ context.Context, token string) (owneridentity.Identity, error) {
+		if token != "valid" {
+			return owneridentity.Identity{}, owneridentity.ErrUnauthenticated
+		}
+		return owneridentity.Identity{Subject: "account"}, nil
+	})
+	headers := http.Header{"Authorization": []string{"Bearer valid"}}
+	t.Setenv("VROOLI_AUTH_OWNER_BINDINGS", `[{"source":"scenario_authenticator","subject":"account","canonical_subject":"owner","scopes":["notification-hub:read"]}]`)
+	readSubject, err := ReadSubject(context.Background(), headers, verifier)
+	if err != nil || readSubject != "owner" {
+		t.Fatalf("read-scoped subject = %q, %v; want owner", readSubject, err)
+	}
+	writeIdentity, err := Owner(context.Background(), headers, verifier)
+	if err != nil || writeIdentity.Subject != "account" {
+		t.Fatalf("read-scoped binding acquired write authority: %+v, %v", writeIdentity, err)
+	}
+	t.Setenv("VROOLI_AUTH_OWNER_BINDINGS", `[{"source":"scenario_authenticator","subject":"account","canonical_subject":"owner","scopes":["notification-hub:write"]}]`)
+	readSubject, err = ReadSubject(context.Background(), headers, verifier)
+	if err != nil || readSubject != "owner" {
+		t.Fatalf("write-scoped subject = %q, %v; want owner", readSubject, err)
+	}
+	t.Setenv("VROOLI_AUTH_OWNER_BINDINGS", `[]`)
+	if _, err := ReadSubject(context.Background(), headers, verifier); !errors.Is(err, owneridentity.ErrUnauthenticated) {
+		t.Fatalf("unbound bearer read error = %v, want unauthenticated", err)
 	}
 }
 

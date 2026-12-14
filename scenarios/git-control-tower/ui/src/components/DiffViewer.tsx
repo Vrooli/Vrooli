@@ -1,20 +1,20 @@
-import { DiffLine } from "./DiffLine";
 import { lazy, Profiler, Suspense, useEffect, useState, useRef, useCallback, useMemo, type CSSProperties } from "react";
 import { onProfilerRender } from "../lib/profiler";
 import type * as Monaco from "monaco-editor";
-import { FileDiff, Plus, Minus, Loader2, AlertTriangle, Copy, Check, ChevronLeft, ChevronRight, Upload, Download, Trash2, X, Link2, Pencil, Save, RotateCcw, MoreVertical, Maximize2, Minimize2, SlidersHorizontal, Search, ClipboardCheck } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
-import { Badge } from "./ui/badge";
+import { FileDiff, Plus, Minus, Loader2, AlertTriangle, Copy, Check, ChevronLeft, ChevronRight, Trash2, X, Link2, Pencil, Save, RotateCcw, MoreVertical, Maximize2, Minimize2, SlidersHorizontal, Search, ClipboardCheck } from "lucide-react";
+import { DiffViewer as RCLDiffViewer, type UnifiedPatch } from "@vrooli/react-component-library/DiffViewer/1";
+import { Card, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { ScrollArea } from "./ui/scroll-area";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { ViewModeSelector } from "./ViewModeSelector";
 import { FilePath } from "@vrooli/react-component-library/FilePath/1";
 import { ImagePreview } from "./ImagePreview";
-import { useIsMobile } from "../hooks";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import {
   FileContentConflictError,
   type DiffResponse,
-  type DiffHunk,
   type SaveFileContentResponse,
   type ViewMode,
   type AnnotatedLine,
@@ -24,7 +24,8 @@ import { highlightCode, getLanguageFromPath, type HighlightToken, type Highlight
 import { buildImagePreviewSrc, getFileTypeInfo } from "../lib/fileTypes";
 import { ChangeMetricsModal } from "./ChangeMetricsModal";
 import { BottomSheet, BottomSheetAction } from "./ui/bottom-sheet";
-import { Popover } from "./ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1";
+import { WorkspacePaneHeader } from "./WorkspacePaneHeader";
 
 const MonacoEditor = lazy(() => import("@monaco-editor/react"));
 const LazyMarkdownPreview = lazy(() =>
@@ -158,7 +159,7 @@ function getMinimapMarkerClass(change: Exclude<LineChange, "">): string {
     case "added":
       return "bg-emerald-400/80";
     case "deleted":
-      return "bg-red-400/80";
+      return "bg-app-danger/80";
     case "modified":
       return "bg-amber-400/80";
     default:
@@ -421,7 +422,7 @@ function HighlightedCodeLine({
   const isDeleted = change === "deleted";
 
   return (
-    <div className={`flex font-mono ${bgColor}`} style={{ fontSize: "var(--code-font-size, 12px)" }} data-testid="code-line">
+    <div className={`flex font-mono text-[length:var(--code-font-size,12px)] ${bgColor}`} data-testid="code-line">
       {/* Line number gutter */}
       <span
         className={`w-12 flex-shrink-0 px-2 py-0.5 text-right select-none border-r border-slate-800 ${lineNumColor}`}
@@ -439,40 +440,6 @@ function HighlightedCodeLine({
       <pre className="flex-1 px-2 py-0.5 whitespace-pre text-slate-300">
         {tokens ? <HighlightedTokens tokens={tokens} /> : " "}
       </pre>
-    </div>
-  );
-}
-
-// Hunk display for diff mode
-function HunkDisplay({ hunk, index }: { hunk: DiffHunk; index: number }) {
-  let currentLine = hunk.new_start;
-
-  return (
-    <div className="border-b border-slate-800 last:border-b-0" data-testid={`diff-hunk-${index}`}>
-      {/* Hunk header */}
-      <div className="bg-slate-800/50 px-3 py-1.5 font-mono text-slate-500" style={{ fontSize: "var(--code-font-size, 12px)" }}>
-        {hunk.header}
-      </div>
-
-      {/* Hunk lines */}
-      <div className="divide-y divide-slate-800/30">
-        {hunk.lines.map((line, lineIdx) => {
-          const isDeletion = line.startsWith("-") && !line.startsWith("---");
-          const lineNum = isDeletion ? undefined : currentLine;
-
-          if (!isDeletion && !line.startsWith("@@")) {
-            currentLine++;
-          }
-
-          return (
-            <DiffLine
-              key={`${index}-${lineIdx}`}
-              line={line}
-              lineNumber={lineNum}
-            />
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -577,7 +544,7 @@ function DiffViewerImpl({
   onDeletePath,
   isDeleting = false
 }: DiffViewerProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 639px), (max-width: 939px) and (max-height: 480px)");
   const isReadOnly = readOnlyProp || isProposalMode;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const minimapRailRef = useRef<HTMLDivElement>(null);
@@ -687,6 +654,32 @@ function DiffViewerImpl({
   // Determine what content to show
   const annotatedLines = useMemo(() => diff?.annotated_lines ?? [], [diff?.annotated_lines]);
   const hunks = useMemo(() => diff?.hunks ?? [], [diff?.hunks]);
+  const patch = useMemo<UnifiedPatch | undefined>(() => {
+    if (!selectedFile || hunks.length === 0) return undefined;
+    // The API already parsed the ranges. Its header is only the optional
+    // function context after @@, and content such as "+++ value" is a row.
+    return {
+      state: "changes",
+      files: [{
+        oldPath: selectedFile, newPath: selectedFile, headers: [], status: "changed",
+        hunks: hunks.map(({ old_start, old_lines, new_start, new_lines, header, lines }) => {
+          let oldLine = old_start;
+          let newLine = new_start;
+          return {
+            header: `@@ -${old_start},${old_lines} +${new_start},${new_lines} @@ ${header}`.trimEnd(),
+            oldStart: old_start, oldCount: old_lines, newStart: new_start, newCount: new_lines,
+            metadata: lines.filter(line => line.startsWith("\\")),
+            lines: lines.filter(line => /^[+ -]/.test(line)).map(line => {
+              const text = line.slice(1);
+              if (line[0] === "+") return { kind: "added" as const, text, newLine: newLine++ };
+              if (line[0] === "-") return { kind: "removed" as const, text, oldLine: oldLine++ };
+              return { kind: "context" as const, text, oldLine: oldLine++, newLine: newLine++ };
+            }),
+          };
+        }),
+      }],
+    };
+  }, [hunks, selectedFile]);
   const fullContent = diff?.full_content ?? "";
   const hasAnnotatedLines = annotatedLines.length > 0;
   const hasFullContent = diff?.full_content !== undefined;
@@ -948,25 +941,41 @@ function DiffViewerImpl({
     }
   }, []);
 
+  const changeStage = isStaged ? onUnstage : onStage;
+  const stageAction = selectedFile && changeStage && !isReadOnly && !isHistoryMode && !isEditing && !isLoading && !error && (
+    <Button
+      variant={isStaged ? "secondary" : "primary"}
+      size="sm"
+      className={isMobile ? "flex-1" : undefined}
+      onClick={() => changeStage(selectedFile)}
+      disabled={isStaging}
+      data-testid="diff-stage-file"
+    >
+      {isStaged ? (isStaging ? "Unstaging…" : "Unstage") : (isStaging ? "Staging…" : "Stage")}
+    </Button>
+  );
+
   const diffViewerStyle: CSSProperties & Record<"--code-font-size", string> = {
     "--code-font-size": `${codeFontSize}px`
   };
 
   return (
-    <Card className={`flex flex-col ${isFullscreen ? "fixed inset-0 z-50 rounded-none border-0 bg-slate-950" : "h-full"}`} style={diffViewerStyle} role="region" aria-label="File diff" data-testid="diff-viewer-panel">
-      <CardHeader className={`space-y-0 ${isFullscreen ? "py-2 px-3" : isMobile ? "py-3 px-4" : "py-3 flex-row items-center justify-between"}`}>
+    <Card className={`flex min-h-0 min-w-0 flex-col ${isFullscreen ? "fixed inset-0 z-50 rounded-none border-0 bg-app-background" : "h-full"}`} style={diffViewerStyle} role="region" aria-label="File diff" data-testid="diff-viewer-panel">
+      <WorkspacePaneHeader className={isMobile && !isFullscreen ? "flex-col items-stretch px-4 py-3" : undefined}>
         {/* Row 1: Title + primary indicators */}
-        <div className={`flex w-full min-w-0 items-center ${isMobile ? "gap-2" : "gap-3"}`}>
-          <div className={`flex items-center min-w-0 flex-1 ${isMobile ? "gap-2" : "gap-3"}`}>
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-[1_1_10rem] items-center gap-2">
             <CardTitle className={`flex items-center gap-2 min-w-0 ${isMobile ? "flex-1" : ""}`}>
-              {!isMobile && (
+              {!isMobile && !selectedFile && (
                 <FileDiff className="flex-shrink-0 text-slate-500 h-4 w-4" />
               )}
               {selectedFile ? (
                 <FilePath
                   path={absolutePath || selectedFile}
+                  presentation="inline"
+                  displayText={selectedFile.split("/").pop()}
                   showCopyButton={!isMobile && !isFullscreen}
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 [&_[data-rcl-file-path-inline]]:!flex-nowrap"
                   testId="file-path-header"
                   copyButtonTestId="copy-absolute-path"
                 />
@@ -976,16 +985,18 @@ function DiffViewerImpl({
             </CardTitle>
             {/* Desktop-only related-file action remains adjacent to the shared path control. */}
             {!isMobile && !isFullscreen && selectedFile && onShowRelatedFiles && (
-              <button
+              <IconButton
                 type="button"
-                className="inline-flex items-center justify-center rounded-full border border-white/20 text-slate-300 transition-colors hover:bg-white/10 active:bg-white/20 flex-shrink-0 h-7 w-7"
+                size="xs"
+                surface="ghost"
+                className="shrink-0"
                 onClick={() => onShowRelatedFiles(selectedFile)}
                 title="Related files"
                 aria-label="Show related files"
                 data-testid="related-files-button"
               >
                 <Link2 className="h-3.5 w-3.5" />
-              </button>
+              </IconButton>
             )}
             {selectedFile && !isMobile && !isFullscreen && (
               isProposalMode ? <Badge variant="info">Proposed</Badge> : isHistoryMode ? (
@@ -1001,7 +1012,7 @@ function DiffViewerImpl({
           </div>
 
           {/* Right side of row 1 */}
-          <div className={`flex items-center flex-shrink-0 ${isMobile ? "gap-2" : "gap-3"}`}>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {/* Mobile: colored dot status indicator (hidden in fullscreen) */}
             {selectedFile && isMobile && !isFullscreen && !isHistoryMode && !isProposalMode && (
               <span
@@ -1051,7 +1062,7 @@ function DiffViewerImpl({
             {isFullscreen && selectedFile && !isLoading && !error && canEdit && !isEditing && (
               <button
                 type="button"
-                className={`inline-flex items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-800/70 active:bg-slate-700 flex-shrink-0 ${isMobile ? "h-10 w-10" : "h-7 w-7"}`}
+                className={`inline-flex items-center justify-center rounded-full text-app-muted-foreground transition-colors hover:bg-app-surface-muted/70 active:bg-slate-700 flex-shrink-0 ${isMobile ? "h-10 w-10" : "h-7 w-7"}`}
                 onClick={handleStartEditing}
                 title="Edit file"
                 aria-label="Edit file"
@@ -1066,10 +1077,9 @@ function DiffViewerImpl({
                   variant="secondary"
                   size="sm"
                   onClick={handleCancelEditing}
-                  className={isMobile ? "h-9 px-3" : "h-7 px-2"}
+                  className={`${isMobile ? "h-9 px-3" : "h-7 px-2"} !bg-transparent`}
                   disabled={isSavingFile}
                   data-testid="cancel-editing-button"
-                  style={{ background: "transparent" }}
                 >
                   <RotateCcw className="h-3.5 w-3.5 mr-1" />
                   Cancel
@@ -1090,41 +1100,41 @@ function DiffViewerImpl({
 
             {/* Display settings popover (before ellipsis so ellipsis stays last) */}
             {selectedFile && (
-              <Popover
-                align="end"
-                trigger={
-                  <span
-                    className={`inline-flex items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-800/70 active:bg-slate-700 flex-shrink-0 ${isMobile ? "h-10 w-10" : "h-7 w-7"}`}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className={`inline-flex items-center justify-center rounded-full text-app-muted-foreground transition-colors hover:bg-app-surface-muted/70 active:bg-slate-700 flex-shrink-0 ${isMobile ? "h-10 w-10" : "h-7 w-7"}`}
                     title="Display settings"
                     aria-label="Display settings"
                     data-testid="display-settings-trigger"
                   >
-                    <SlidersHorizontal className={isMobile ? "h-5 w-5" : "h-3.5 w-3.5"} />
-                  </span>
-                }
-              >
+                    <SlidersHorizontal className={isMobile ? "h-5 w-5" : "h-3.5 w-3.5"} aria-hidden />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent placement="bottom-end" initialFocus="none">
                 <div className="p-3 flex flex-col gap-3 min-w-[200px]">
                   {/* Fullscreen toggle */}
                   <button
                     type="button"
-                    className="flex items-center gap-3 w-full text-left text-sm text-slate-200 hover:bg-slate-800/70 rounded-md px-2 py-1.5 transition-colors"
+                    className="flex items-center gap-3 w-full text-left text-sm text-slate-200 hover:bg-app-surface-muted/70 rounded-md px-2 py-1.5 transition-colors"
                     onClick={() => setIsFullscreen((v) => !v)}
                     data-testid="fullscreen-toggle"
                   >
                     {isFullscreen ? (
-                      <Minimize2 className="h-4 w-4 text-slate-400 flex-shrink-0" />
+                      <Minimize2 className="h-4 w-4 text-app-muted-foreground flex-shrink-0" />
                     ) : (
-                      <Maximize2 className="h-4 w-4 text-slate-400 flex-shrink-0" />
+                      <Maximize2 className="h-4 w-4 text-app-muted-foreground flex-shrink-0" />
                     )}
                     {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
                   </button>
                   {/* Font size controls */}
                   <div className="flex items-center gap-2 px-2">
-                    <span className="text-sm text-slate-400 flex-shrink-0">Font</span>
+                    <span className="text-sm text-app-muted-foreground flex-shrink-0">Font</span>
                     <div className="flex items-center gap-1 ml-auto">
                       <button
                         type="button"
-                        className="inline-flex items-center justify-center rounded-md border border-slate-700 text-slate-300 hover:bg-slate-800 active:bg-slate-700 h-7 w-7 text-xs font-bold transition-colors disabled:opacity-40"
+                        className="inline-flex items-center justify-center rounded-md border border-app-border text-slate-300 hover:bg-app-surface-muted active:bg-slate-700 h-7 w-7 text-xs font-bold transition-colors disabled:opacity-40"
                         onClick={() => handleFontSizeChange(-1)}
                         disabled={codeFontSize <= 8}
                         title="Decrease font size"
@@ -1135,7 +1145,7 @@ function DiffViewerImpl({
                       <span className="text-xs text-slate-300 w-8 text-center tabular-nums">{codeFontSize}px</span>
                       <button
                         type="button"
-                        className="inline-flex items-center justify-center rounded-md border border-slate-700 text-slate-300 hover:bg-slate-800 active:bg-slate-700 h-7 w-7 text-xs font-bold transition-colors disabled:opacity-40"
+                        className="inline-flex items-center justify-center rounded-md border border-app-border text-slate-300 hover:bg-app-surface-muted active:bg-slate-700 h-7 w-7 text-xs font-bold transition-colors disabled:opacity-40"
                         onClick={() => handleFontSizeChange(1)}
                         disabled={codeFontSize >= 24}
                         title="Increase font size"
@@ -1146,13 +1156,14 @@ function DiffViewerImpl({
                     </div>
                   </div>
                 </div>
+                </PopoverContent>
               </Popover>
             )}
             {/* Mobile overflow menu trigger (hidden in fullscreen) */}
             {isMobile && !isFullscreen && selectedFile && (
               <button
                 type="button"
-                className="h-10 w-10 inline-flex items-center justify-center rounded-full text-slate-400 hover:bg-slate-800/70 active:bg-slate-700 touch-target"
+                className="h-10 w-10 inline-flex items-center justify-center rounded-full text-app-muted-foreground hover:bg-app-surface-muted/70 active:bg-slate-700 touch-target"
                 onClick={() => setMobileActionsOpen(true)}
                 title="More actions"
                 aria-label="More actions"
@@ -1167,7 +1178,7 @@ function DiffViewerImpl({
                   <ViewModeSelector
                     mode={viewMode}
                     onChange={onViewModeChange}
-                    compact={false}
+                    compact
                     disabled={isLoading}
                     filePath={selectedFile}
                     hasDiff={!isReadOnly && diff?.has_diff}
@@ -1176,7 +1187,7 @@ function DiffViewerImpl({
                 {selectedFile && !isLoading && !error && canEdit && !isEditing && (
                   <button
                     type="button"
-                    className="inline-flex items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-800/70 active:bg-slate-700 flex-shrink-0 h-7 w-7"
+                    className="inline-flex items-center justify-center rounded-full text-app-muted-foreground transition-colors hover:bg-app-surface-muted/70 active:bg-slate-700 flex-shrink-0 h-7 w-7"
                     onClick={handleStartEditing}
                     title="Edit file"
                     aria-label="Edit file"
@@ -1191,10 +1202,9 @@ function DiffViewerImpl({
                       variant="secondary"
                       size="sm"
                       onClick={handleCancelEditing}
-                      className="h-7 px-2"
+                      className="h-7 px-2 !bg-transparent"
                       disabled={isSavingFile}
                       data-testid="cancel-editing-button"
-                      style={{ background: "transparent" }}
                     >
                       <RotateCcw className="h-3.5 w-3.5 mr-1" />
                       Cancel
@@ -1213,19 +1223,20 @@ function DiffViewerImpl({
                   </>
                 )}
                 {selectedFile && !isLoading && !error && !isEditing && onDeletePath && (
-                  <Button
-                    variant="secondary"
+                  <IconButton
+                    aria-label="Delete file"
+                    title="Delete file"
+                    surface="ghost"
                     size="sm"
                     onClick={() => onDeletePath(selectedFile, false)}
-                    className="h-7 px-2 text-red-400 border-red-400/50 hover:bg-red-950/50 hover:text-red-300"
+                    className="text-app-danger"
                     disabled={isDeleting}
                     data-testid="delete-file-button"
-                    style={{ background: "transparent" }}
                   >
-                    <Trash2 className="h-3.5 w-3.5 mr-1" />
-                    Delete
-                  </Button>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </IconButton>
                 )}
+                {stageAction}
               </>
             )}
 
@@ -1247,7 +1258,7 @@ function DiffViewerImpl({
             {canEdit && !isEditing && (
               <button
                 type="button"
-                className="inline-flex items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-800/70 active:bg-slate-700 flex-shrink-0 h-10 w-10"
+                className="inline-flex items-center justify-center rounded-full text-app-muted-foreground transition-colors hover:bg-app-surface-muted/70 active:bg-slate-700 flex-shrink-0 h-10 w-10"
                 onClick={handleStartEditing}
                 title="Edit file"
                 aria-label="Edit file"
@@ -1262,10 +1273,9 @@ function DiffViewerImpl({
                   variant="secondary"
                   size="sm"
                   onClick={handleCancelEditing}
-                  className="h-9 px-3"
+                  className="h-9 px-3 !bg-transparent"
                   disabled={isSavingFile}
                   data-testid="cancel-editing-button"
-                  style={{ background: "transparent" }}
                 >
                   <RotateCcw className="h-3.5 w-3.5 mr-1" />
                   Cancel
@@ -1285,7 +1295,7 @@ function DiffViewerImpl({
             )}
           </div>
         )}
-      </CardHeader>
+      </WorkspacePaneHeader>
 
       <CardContent className="flex min-h-0 flex-1 flex-col p-0 overflow-hidden relative">
         {/* Mobile horizontal scroll hints */}
@@ -1298,7 +1308,7 @@ function DiffViewerImpl({
                 className="absolute left-0 top-1/2 -translate-y-1/2 z-10 h-12 w-8 flex items-center justify-center bg-gradient-to-r from-slate-950 to-transparent touch-target"
                 aria-label="Scroll left"
               >
-                <ChevronLeft className="h-5 w-5 text-slate-400" />
+                <ChevronLeft className="h-5 w-5 text-app-muted-foreground" />
               </button>
             )}
             {canScrollRight && (
@@ -1308,7 +1318,7 @@ function DiffViewerImpl({
                 className="absolute right-0 top-1/2 -translate-y-1/2 z-10 h-12 w-8 flex items-center justify-center bg-gradient-to-l from-slate-950 to-transparent touch-target"
                 aria-label="Scroll right"
               >
-                <ChevronRight className="h-5 w-5 text-slate-400" />
+                <ChevronRight className="h-5 w-5 text-app-muted-foreground" />
               </button>
             )}
           </>
@@ -1325,12 +1335,12 @@ function DiffViewerImpl({
           {/* Error State */}
           {error && !isLoading && (
             <div className="flex flex-col items-center justify-center py-12 text-center px-4" data-testid="diff-error">
-              <p className={`text-red-400 ${isMobile ? "text-base" : "text-sm"}`}>{error.message}</p>
+              <p className={`text-app-danger ${isMobile ? "text-base" : "text-sm"}`}>{error.message}</p>
             </div>
           )}
 
           {saveError && !isLoading && (
-            <div className="mx-3 mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200" data-testid="save-error">
+            <div className="mx-3 mt-3 rounded-md border border-app-warning/40 bg-app-warning/10 px-3 py-2 text-xs text-amber-200" data-testid="save-error">
               <p>{saveError}</p>
               {conflictHash && (
                 <p className="mt-1 font-mono text-[11px] text-amber-300">Current hash: {conflictHash}</p>
@@ -1351,7 +1361,7 @@ function DiffViewerImpl({
                   {onOpenSearch && (
                     <button
                       onClick={onOpenSearch}
-                      className={`inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-slate-200 transition-colors ${isMobile ? "px-4 py-2.5 text-sm justify-center" : "px-3 py-1.5 text-xs"}`}
+                      className={`inline-flex items-center gap-1.5 rounded-md border border-app-border bg-app-surface-muted text-slate-300 hover:bg-slate-700 hover:text-slate-200 transition-colors ${isMobile ? "px-4 py-2.5 text-sm justify-center" : "px-3 py-1.5 text-xs"}`}
                     >
                       <Search className={isMobile ? "h-4 w-4" : "h-3.5 w-3.5"} />
                       Find a file
@@ -1360,7 +1370,7 @@ function DiffViewerImpl({
                   {onOpenReview && (
                     <button
                       onClick={onOpenReview}
-                      className={`inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-slate-200 transition-colors ${isMobile ? "px-4 py-2.5 text-sm justify-center" : "px-3 py-1.5 text-xs"}`}
+                      className={`inline-flex items-center gap-1.5 rounded-md border border-app-border bg-app-surface-muted text-slate-300 hover:bg-slate-700 hover:text-slate-200 transition-colors ${isMobile ? "px-4 py-2.5 text-sm justify-center" : "px-3 py-1.5 text-xs"}`}
                     >
                       <ClipboardCheck className={isMobile ? "h-4 w-4" : "h-3.5 w-3.5"} />
                       Open review
@@ -1384,7 +1394,7 @@ function DiffViewerImpl({
 
           {/* Monaco edit mode */}
           {selectedFile && !isLoading && !error && isEditing && canEditMode && hasFullContent && (
-            <div className="monaco-diff-editor h-full min-h-[360px] border-y border-slate-800 bg-slate-950" data-testid="monaco-editor-container">
+            <div className="monaco-diff-editor h-full min-h-[360px] border-y border-slate-800 bg-app-background" data-testid="monaco-editor-container">
               <Suspense fallback={<div className="flex h-full min-h-[360px] items-center justify-center text-sm text-slate-500">Loading editor…</div>}>
                 <MonacoEditor
                   height="100%"
@@ -1430,11 +1440,9 @@ function DiffViewerImpl({
           )}
 
           {/* Diff mode - traditional hunk view */}
-          {selectedFile && !isLoading && !isHighlighting && !error && viewMode === "diff" && hasHunks && (
+          {selectedFile && !isLoading && !isHighlighting && !error && viewMode === "diff" && patch && (
             <div data-testid="diff-content">
-              {hunks.map((hunk, index) => (
-                <HunkDisplay key={index} hunk={hunk} index={index} />
-              ))}
+              <RCLDiffViewer patch={patch} mode="unified" className="w-full" />
             </div>
           )}
 
@@ -1468,9 +1476,8 @@ function DiffViewerImpl({
               <Button
                 variant="secondary"
                 size="sm"
-                className="mt-4"
+                className="mt-4 !bg-transparent"
                 onClick={() => setShowBinary(true)}
-                style={{ background: "transparent" }}
               >
                 Show Anyway
               </Button>
@@ -1487,8 +1494,7 @@ function DiffViewerImpl({
             diff.raw &&
             (!isBinaryDiff || showBinary) && (
             <pre
-              className="p-4 font-mono text-slate-300 whitespace-pre overflow-x-auto"
-              style={{ fontSize: "var(--code-font-size, 12px)" }}
+              className="p-4 whitespace-pre overflow-x-auto font-mono text-[length:var(--code-font-size,12px)] text-slate-300"
               data-testid="diff-raw"
             >
               {diff.raw}
@@ -1499,7 +1505,7 @@ function DiffViewerImpl({
 
         {showMinimap && (
           <aside
-            className="absolute right-2 top-2 bottom-2 w-10 rounded-md border border-slate-700/70 bg-slate-900/90 shadow-lg"
+            className="absolute right-2 top-2 bottom-2 w-10 rounded-md border border-app-border/70 bg-app-surface/90 shadow-lg"
             data-testid="diff-minimap"
           >
             <div
@@ -1542,7 +1548,7 @@ function DiffViewerImpl({
                 />
               ))}
               <div
-                className="pointer-events-none absolute left-0 right-0 rounded-sm border border-sky-300/40 bg-sky-400/20"
+                className="pointer-events-none absolute left-0 right-0 rounded-sm border border-sky-300/40 bg-app-info/20"
                 style={{
                   top: `${viewportTopPercent}%`,
                   height: `${viewportHeightPercent}%`
@@ -1555,15 +1561,14 @@ function DiffViewerImpl({
 
         {/* Mobile Action Bar - history mode: delete only (hidden in fullscreen) */}
         {isMobile && !isFullscreen && selectedFile && !isLoading && isHistoryMode && !isEditing && onDeletePath && (
-          <div className="sticky bottom-0 z-20 flex-none p-3 bg-slate-900/95 backdrop-blur-sm border-t border-slate-800" data-testid="diff-mobile-actions-history">
+          <div className="sticky bottom-0 z-20 flex-none p-3 bg-app-surface/95 backdrop-blur-sm border-t border-slate-800" data-testid="diff-mobile-actions-history">
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
                 size="sm"
-                className="flex-1 h-10 touch-target text-red-400 border-red-400/50 hover:bg-red-950/50"
+                className="flex-1 h-10 touch-target text-app-danger border-app-danger/50 hover:bg-red-950/50 !bg-transparent"
                 onClick={() => onDeletePath(selectedFile, false)}
                 disabled={isDeleting}
-                style={{ background: "transparent" }}
               >
                 <Trash2 className="h-4 w-4 mr-2" />
                 {isDeleting ? "Deleting..." : "Delete"}
@@ -1573,8 +1578,8 @@ function DiffViewerImpl({
         )}
 
         {/* Mobile Action Bar - normal mode (hidden in fullscreen) */}
-        {isMobile && !isFullscreen && selectedFile && !isLoading && !isHistoryMode && !isProposalMode && !isEditing && (
-          <div className="sticky bottom-0 z-20 flex-none p-3 bg-slate-900/95 backdrop-blur-sm border-t border-slate-800" data-testid="diff-mobile-actions">
+        {isMobile && !isFullscreen && selectedFile && !isLoading && !isHistoryMode && !isReadOnly && !isEditing && (
+          <div className="sticky bottom-0 z-20 flex-none p-3 bg-app-surface/95 backdrop-blur-sm border-t border-slate-800" data-testid="diff-mobile-actions">
             {confirmingDiscard ? (
               <div className="flex items-center gap-2">
                 <span className="text-sm text-amber-400 flex-1">
@@ -1583,10 +1588,9 @@ function DiffViewerImpl({
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="h-10 px-4 touch-target"
+                  className="h-10 px-4 touch-target !bg-transparent"
                   onClick={() => setConfirmingDiscard(false)}
                   disabled={isDiscarding}
-                  style={{ background: "transparent" }}
                 >
                   <X className="h-4 w-4 mr-1" />
                   Cancel
@@ -1594,13 +1598,12 @@ function DiffViewerImpl({
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="h-10 px-4 touch-target bg-red-600 border-red-600 hover:bg-red-700 text-white"
+                  className="h-10 px-4 touch-target bg-red-600 border-red-600 hover:bg-red-700 text-white !bg-transparent"
                   onClick={() => {
                     onDiscard?.(selectedFile, isUntracked);
                     setConfirmingDiscard(false);
                   }}
                   disabled={isDiscarding}
-                  style={{ background: "transparent" }}
                 >
                   <Trash2 className="h-4 w-4 mr-1" />
                   {isDiscarding ? "..." : isUntracked ? "Delete" : "Discard"}
@@ -1608,43 +1611,16 @@ function DiffViewerImpl({
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                {/* Stage/Unstage button */}
-                {isStaged ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="flex-1 h-10 touch-target"
-                    onClick={() => onUnstage?.(selectedFile)}
-                    disabled={isStaging}
-                    style={{ background: "transparent" }}
-                  >
-                    <Download className="h-4 w-4 mr-2" />
-                    {isStaging ? "Unstaging..." : "Unstage"}
-                  </Button>
-                ) : (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="flex-1 h-10 touch-target bg-emerald-600 hover:bg-emerald-700"
-                    onClick={() => onStage?.(selectedFile)}
-                    disabled={isStaging}
-                  >
-                    <Upload className="h-4 w-4 mr-2" />
-                    {isStaging ? "Staging..." : "Stage"}
-                  </Button>
-                )}
-
+                {stageAction}
                 {/* Discard button - only for unstaged/untracked files */}
                 {!isStaged && (
                   <Button
                     variant="secondary"
                     size="sm"
-                    className="h-10 px-4 touch-target text-red-400 border-red-400/50 hover:bg-red-950/50"
+                    className="h-10 px-4 touch-target text-app-danger border-app-danger/50 hover:bg-red-950/50 !bg-transparent"
                     onClick={() => setConfirmingDiscard(true)}
                     disabled={isDiscarding}
-                    style={{ background: "transparent" }}
                   >
-                    <Trash2 className="h-4 w-4 mr-2" />
                     {isUntracked ? "Delete" : "Discard"}
                   </Button>
                 )}
@@ -1690,7 +1666,7 @@ function DiffViewerImpl({
             )}
             {onDeletePath && selectedFile && (
               <BottomSheetAction
-                icon={<Trash2 className="h-5 w-5 text-red-400" />}
+                icon={<Trash2 className="h-5 w-5 text-app-danger" />}
                 label="Delete file"
                 description="Delete this file from the working tree"
                 onClick={() => {

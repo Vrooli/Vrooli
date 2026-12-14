@@ -28,7 +28,9 @@ export function ControllerColorReport({ controller, statuses, compact = false }:
       const color = reported.color;
       const hex = colorHex(color);
       return <li key={reported.index ?? index}>
-        {color && hex ? <span className="lightdesk-color-sample" style={{ backgroundColor: hex }} aria-hidden="true"/> : <span className="lightdesk-color-sample lightdesk-color-sample--unknown" aria-hidden="true"/>}
+        {color && hex ? <span className="lightdesk-color-sample" style={{
+          backgroundColor: hex,
+        }} aria-hidden="true"/> : <span className="lightdesk-color-sample lightdesk-color-sample--unknown" aria-hidden="true"/>}
         <span><strong>{reported.displayName || t(strings.lightDesk.unknownLed, { index: reported.index ?? index + 1 })}</strong><small>{color && hex ? `${hex} · ${t(strings.lightDesk.rgbChannels, { channels: rgbLabel(color) })}` : t(strings.lightDesk.noColorValue)}</small></span>
       </li>;
     })}{colors.length > 16 ? <li className="lightdesk-meta">+{colors.length - 16}</li> : null}</ul> : <p className="lightdesk-muted">{t(strings.lightDesk.reportedColorUnavailable)}</p>}

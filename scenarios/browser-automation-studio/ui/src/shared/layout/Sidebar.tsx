@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense, type MouseEvent as ReactMouseEvent } from 'react';
+import { useState, lazy, Suspense, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 const NodePalette = lazy(() => import('@/domains/workflows/builder/NodePalette'));
@@ -21,6 +21,9 @@ function Sidebar() {
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_WIDTH);
   const [savedWidth, setSavedWidth] = useState(DEFAULT_WIDTH);
   const [isResizing, setIsResizing] = useState(false);
+  const sidebarSizeStyle = {
+    '--recording-sidebar-width': `${isCollapsed ? COLLAPSED_WIDTH : sidebarWidth}px`,
+  } as CSSProperties;
 
   const handleToggleCollapse = () => {
     setIsCollapsed((prev) => {
@@ -68,14 +71,28 @@ function Sidebar() {
     window.addEventListener('mouseup', onMouseUp);
   };
 
+  const handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 64 : 16;
+    const nextWidth = event.key === 'ArrowLeft' ? sidebarWidth - step
+      : event.key === 'ArrowRight' ? sidebarWidth + step
+      : event.key === 'Home' ? MIN_WIDTH
+      : event.key === 'End' ? MAX_WIDTH
+      : null;
+    if (nextWidth === null || isCollapsed) return;
+    event.preventDefault();
+    const boundedWidth = clampWidth(nextWidth);
+    setSidebarWidth(boundedWidth);
+    setSavedWidth(boundedWidth);
+  };
+
   return (
     <div
-      className={`bg-flow-node border-r border-gray-800 flex flex-col transition-[width] duration-150 ${
+      className={`w-[var(--recording-sidebar-width)] bg-flow-node border-r border-[color:var(--color-neutral-gray-800)] flex flex-col transition-[width] duration-150 ${
         isResizing ? 'select-none' : ''
       }`}
-      style={{ width: isCollapsed ? COLLAPSED_WIDTH : sidebarWidth }}
+      style={sidebarSizeStyle}
     >
-      <div className="flex items-center justify-between border-b border-gray-800 px-3 py-2">
+      <div className="flex items-center justify-between border-b border-[color:var(--color-neutral-gray-800)] px-3 py-2">
         {!isCollapsed && (
           <span className="text-sm font-semibold text-surface uppercase tracking-wide">
           Node Palette
@@ -84,7 +101,7 @@ function Sidebar() {
         <button
           type="button"
           onClick={handleToggleCollapse}
-          className="p-2 text-subtle hover:text-surface hover:bg-gray-700 rounded-md transition-colors"
+          className="p-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-md transition-colors"
           title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
@@ -108,11 +125,16 @@ function Sidebar() {
           <div
             role="separator"
             aria-orientation="vertical"
-            className={`w-1 cursor-col-resize transition-colors ${
+            className={`w-1 cursor-col-resize transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-flow-accent focus-visible:outline-offset-2 ${
               isResizing ? 'bg-flow-accent/50' : 'bg-transparent hover:bg-flow-accent/40'
             }`}
             onMouseDown={handleResizeMouseDown}
+            onKeyDown={handleResizeKeyDown}
             aria-label="Resize node palette sidebar"
+            aria-valuemin={MIN_WIDTH}
+            aria-valuemax={MAX_WIDTH}
+            aria-valuenow={sidebarWidth}
+            tabIndex={0}
           />
         </div>
       )}

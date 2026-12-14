@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, PanelsTopLeft } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -22,7 +23,7 @@ export function ApplicationTiles() {
 
   return <section className="studio-app-tiles" data-testid={selectors.studio.homeAppTiles} aria-labelledby="studio-home-apps-heading">
     {catalog.isPending ? <p className="studio-inline-state" role="status">{t(strings.appLibrary.loading)}</p> : null}
-    {catalog.isError ? <div className="studio-inline-state" role="status"><span>{t(strings.appLibrary.loadFailed)}</span><button type="button" onClick={() => void catalog.refetch()} disabled={catalog.isFetching}>{t(strings.appLibrary.retry)}</button></div> : null}
+    {catalog.isError ? <div className="studio-inline-state" role="status"><span>{t(strings.appLibrary.loadFailed)}</span><RclButton type="button" onClick={() => void catalog.refetch()} disabled={catalog.isFetching}>{t(strings.appLibrary.retry)}</RclButton></div> : null}
     {!catalog.isPending && !catalog.isError && applications.length === 0 ? <p className="studio-inline-state" role="status">{t(strings.appLibrary.empty)}</p> : null}
     {applications.length > 0 ? <ul className="studio-app-tiles-grid" data-testid={selectors.studio.homeAppTilesList}>
       {applications.map(app => <li key={app.scenario}>

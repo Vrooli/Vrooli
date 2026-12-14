@@ -1,3 +1,4 @@
+@import "./design-tokens.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -12,6 +13,7 @@ body,
   /* Dark theme (default) - RGB values for Tailwind opacity support */
   :root,
   [data-theme="dark"] {
+    --tw-gradient-stops: transparent, transparent;
     --flow-bg: 13 14 20;
     --flow-bg-secondary: 17 19 24;
     --flow-node: 26 29 41;
@@ -120,7 +122,6 @@ body,
     --font-size-lg: 1.125rem;
     --font-size-xl: 1.25rem;
     --font-size-2xl: 1.5rem;
-    --spacing-scale: 1;
   }
 
   [data-font-size="small"] {
@@ -130,7 +131,6 @@ body,
     --font-size-lg: 1rem;
     --font-size-xl: 1.125rem;
     --font-size-2xl: 1.25rem;
-    --spacing-scale: 0.9;
   }
 
   [data-font-size="large"] {
@@ -140,7 +140,6 @@ body,
     --font-size-lg: 1.25rem;
     --font-size-xl: 1.5rem;
     --font-size-2xl: 1.75rem;
-    --spacing-scale: 1.1;
   }
 
   /* Font family */
@@ -184,7 +183,6 @@ body,
   }
 
   [data-compact="true"] {
-    --spacing-scale: 0.85;
     /* Tighter spacing for compact mode */
     --space-1: 0.1875rem;  /* 3px */
     --space-2: 0.375rem;   /* 6px */
@@ -241,7 +239,7 @@ body,
   }
 
   .workflow-node {
-    @apply bg-flow-node border border-gray-700 rounded-lg min-w-[200px] shadow-lg hover:shadow-xl transition-all hover:border-flow-accent;
+    @apply bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg min-w-[200px] shadow-lg hover:shadow-xl transition-all hover:border-flow-accent;
     padding: var(--space-3);
   }
 
@@ -262,11 +260,11 @@ body,
   }
 
   .screenshot-viewer {
-    @apply bg-gray-900 rounded-lg overflow-hidden;
+    @apply bg-[color:var(--color-neutral-gray-900)] rounded-lg overflow-hidden;
   }
 
   .workflow-toolbar {
-    @apply bg-flow-node/90 backdrop-blur-sm border border-gray-700 rounded-lg flex;
+    @apply bg-flow-node/90 backdrop-blur-sm border border-[color:var(--color-neutral-gray-700)] rounded-lg flex;
     padding: var(--space-2);
     gap: var(--space-2);
   }
@@ -277,7 +275,7 @@ body,
   }
 
   .toolbar-button.active {
-    @apply bg-flow-accent text-white;
+    @apply bg-flow-accent text-[color:var(--color-contrast-light)];
   }
 
   .folder-tree {
@@ -361,15 +359,15 @@ body,
 }
 
 .react-flow__controls {
-  @apply bg-flow-node border border-gray-700 rounded-lg;
+  @apply bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg;
 }
 
 .react-flow__controls-button {
-  @apply bg-flow-bg border-gray-700 text-subtle hover:bg-flow-node-hover hover:text-surface;
+  @apply bg-flow-bg border-[color:var(--color-neutral-gray-700)] text-subtle hover:bg-flow-node-hover hover:text-surface;
 }
 
 .react-flow__minimap {
-  @apply bg-flow-node border border-gray-700 rounded-lg;
+  @apply bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg;
 }
 
 .react-flow__minimap-mask {
@@ -378,7 +376,7 @@ body,
 }
 
 .split-pane-divider {
-  @apply bg-gray-800 hover:bg-gray-700 transition-colors;
+  @apply bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-700)] transition-colors;
   width: 3px !important;
   cursor: col-resize;
 }
@@ -465,29 +463,29 @@ body,
 /* Improved button states */
 @layer components {
   .btn-primary {
-    @apply bg-flow-accent hover:bg-blue-600 active:bg-blue-700 text-white rounded-lg font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-flow-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-flow-bg disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply bg-flow-accent hover:bg-[color:var(--color-primary-blue-600)] active:bg-[color:var(--color-primary-blue-700)] text-[color:var(--color-contrast-light)] rounded-lg font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-flow-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-flow-bg disabled:opacity-50 disabled:cursor-not-allowed;
     padding: var(--space-2) var(--space-4);
   }
 
   .btn-secondary {
-    @apply bg-flow-node hover:bg-flow-node-hover active:bg-gray-700 text-gray-200 rounded-lg font-medium border border-gray-700 transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-flow-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-flow-bg disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply bg-flow-node hover:bg-flow-node-hover active:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-200)] rounded-lg font-medium border border-[color:var(--color-neutral-gray-700)] transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-flow-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-flow-bg disabled:opacity-50 disabled:cursor-not-allowed;
     padding: var(--space-2) var(--space-4);
   }
 
   .btn-ghost {
-    @apply hover:bg-gray-800 active:bg-gray-700 text-gray-400 hover:text-surface rounded-lg transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-flow-accent/60 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply hover:bg-[color:var(--color-neutral-gray-800)] active:bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-400)] hover:text-surface rounded-lg transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-flow-accent/60 disabled:opacity-50 disabled:cursor-not-allowed;
     padding: var(--space-2) var(--space-3);
   }
 
   /* Input focus states */
   .input-field {
-    @apply bg-flow-node border border-gray-700 rounded-lg text-surface placeholder-gray-500 transition-all duration-150 focus:outline-none focus:border-flow-accent focus:ring-2 focus:ring-flow-accent/30 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg text-surface placeholder-[color:var(--color-neutral-gray-500)] transition-all duration-150 focus:outline-none focus:border-flow-accent focus:ring-2 focus:ring-flow-accent/30 disabled:opacity-50 disabled:cursor-not-allowed;
     padding: var(--space-2) var(--space-3);
   }
 
   /* Card styles */
   .card {
-    @apply bg-flow-node border border-gray-700 rounded-lg transition-all duration-200;
+    @apply bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg transition-all duration-200;
     padding: var(--card-padding);
   }
 
@@ -1090,11 +1088,11 @@ body,
     rgb(var(--flow-accent)) 100%
   );
   -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
+    linear-gradient(var(--color-contrast-light) 0 0) content-box,
+    linear-gradient(var(--color-contrast-light) 0 0);
   mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
+    linear-gradient(var(--color-contrast-light) 0 0) content-box,
+    linear-gradient(var(--color-contrast-light) 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   opacity: 0;

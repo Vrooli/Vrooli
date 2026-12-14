@@ -115,10 +115,7 @@ export interface ThemeTokens {
   primaryHover: string
   primaryPressed: string
   primarySoft: string
-  primarySoftAlt: string
   primaryBorder: string
-  badgeBackground: string
-  badgeText: string
   ring: string
   borderRadius: string
   fontFamily: string
@@ -133,10 +130,7 @@ export const buildThemeTokens = (theme: FunnelTheme | null | undefined): ThemeTo
   const primaryHover = lightenColor(primaryColor, 0.12)
   const primaryPressed = darkenColor(primaryColor, 0.18)
   const primarySoft = lightenColor(primaryColor, 0.76)
-  const primarySoftAlt = lightenColor(primaryColor, 0.62)
   const primaryBorder = darkenColor(primaryColor, 0.32)
-  const badgeBackground = lightenColor(primaryColor, 0.68)
-  const badgeText = darkenColor(primaryColor, 0.45)
   const ring = lightenColor(primaryColor, 0.24)
   const gradientStart = lightenColor(primaryColor, 0.88)
   const gradientEnd = lightenColor(primaryColor, 0.7)
@@ -146,10 +140,7 @@ export const buildThemeTokens = (theme: FunnelTheme | null | undefined): ThemeTo
     primaryHover,
     primaryPressed,
     primarySoft,
-    primarySoftAlt,
     primaryBorder,
-    badgeBackground,
-    badgeText,
     ring,
     borderRadius,
     fontFamily,

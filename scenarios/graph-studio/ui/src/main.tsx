@@ -6,7 +6,7 @@ import { installChunkReloadGuard } from '@vrooli/api-base'
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child'
 import App from './App'
 import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
-import { BaseStyles } from '@vrooli/react-component-library/BaseStyles/1.3.3'
+import { BaseStyles } from '@vrooli/react-component-library/BaseStyles/1'
 import './index.css'
 
 // Code-split routes use lazy(); after a rebuild the old hashed chunks are

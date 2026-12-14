@@ -6,6 +6,8 @@ import { ListToolbar } from "../listing/ListToolbar";
 import type { SortDir } from "../listing/types";
 import { useTranslation } from "../../i18n";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Select } from "@vrooli/react-component-library/Select/2";
 export type ScenarioFlowsKey = "any" | "has" | "empty";
 export type ScenarioErrorsKey = "any" | "with" | "clean";
 export type ScenarioSortKey = "name" | "flowCount" | "id";
@@ -55,29 +57,31 @@ export function ScenarioFilters({
         <>
           <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
             <span>{t("scenarios.flowsFilter", { defaultValue: "Flows" })}</span>
-            <select
+            <Select
+              variant="compact"
               data-testid="scenario-flows"
               value={value.flows}
               onChange={(e) => onChange({ ...value, flows: e.target.value as ScenarioFlowsKey })}
-              className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground"
-            >
-              <option value="any">{t("scenarios.flowsAny", { defaultValue: "Any" })}</option>
-              <option value="has">{t("scenarios.flowsHas", { defaultValue: "Has flows" })}</option>
-              <option value="empty">{t("scenarios.flowsEmpty", { defaultValue: "Empty" })}</option>
-            </select>
+              options={[
+                { value: "any", label: t("scenarios.flowsAny", { defaultValue: "Any" }) },
+                { value: "has", label: t("scenarios.flowsHas", { defaultValue: "Has flows" }) },
+                { value: "empty", label: t("scenarios.flowsEmpty", { defaultValue: "Empty" }) },
+              ]}
+            />
           </label>
           <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
             <span>{t("scenarios.errorsFilter", { defaultValue: "Errors" })}</span>
-            <select
+            <Select
+              variant="compact"
               data-testid="scenario-errors"
               value={value.errors}
               onChange={(e) => onChange({ ...value, errors: e.target.value as ScenarioErrorsKey })}
-              className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground"
-            >
-              <option value="any">{t("scenarios.errorsAny", { defaultValue: "Any" })}</option>
-              <option value="with">{t("scenarios.errorsWith", { defaultValue: "Has errors" })}</option>
-              <option value="clean">{t("scenarios.errorsClean", { defaultValue: "Clean" })}</option>
-            </select>
+              options={[
+                { value: "any", label: t("scenarios.errorsAny", { defaultValue: "Any" }) },
+                { value: "with", label: t("scenarios.errorsWith", { defaultValue: "Has errors" }) },
+                { value: "clean", label: t("scenarios.errorsClean", { defaultValue: "Clean" }) },
+              ]}
+            />
           </label>
         </>
       }
@@ -93,15 +97,15 @@ export function ScenarioFilters({
       }}
       actions={
         <>
-          <button
+          <Button
             type="button"
             data-testid="scenario-reload"
             onClick={onReload}
             className="inline-flex h-9 items-center rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground hover:bg-app-surface-muted"
           >
             {t("scenarios.reload", { defaultValue: "Reload" })}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             data-testid="scenario-generate-all"
             onClick={onGenerateAll}
@@ -113,8 +117,8 @@ export function ScenarioFilters({
               : bulkActive
                 ? t("scenarios.generateSelected", { defaultValue: "Generate selected" })
                 : t("scenarios.generateAll", { defaultValue: "Generate all" })}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             data-testid="scenario-clear-all"
             onClick={onClearAll}
@@ -126,7 +130,7 @@ export function ScenarioFilters({
               : bulkActive
                 ? t("scenarios.clearSelected", { defaultValue: "Clear selected" })
                 : t("scenarios.clearAll", { defaultValue: "Clear all" })}
-          </button>
+          </Button>
         </>
       }
       summary={

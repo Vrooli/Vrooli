@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   FolderOpen,
   FolderTree,
@@ -188,12 +188,12 @@ export function ProjectFileTree({
   // Dialog hooks
   const {
     dialogState: confirmDialogState,
-    confirm: requestConfirm,
+    requestConfirmation: requestConfirm,
     close: closeConfirmDialog,
   } = useConfirmDialog();
   const {
     dialogState: promptDialogState,
-    prompt: requestPrompt,
+    requestText,
     setValue: setPromptValue,
     close: closePromptDialog,
     submit: submitPrompt,
@@ -721,6 +721,27 @@ export function ProjectFileTree({
     resizeStartWidthRef.current = treeWidthPercent;
   }, [treeWidthPercent]);
 
+  const handleDividerResizeKeyDown = useCallback((e: React.KeyboardEvent) => {
+    const containerWidth = containerRef.current?.getBoundingClientRect().width ?? 0;
+    if (containerWidth < TREE_MIN_WIDTH / (TREE_MAX_WIDTH_PERCENT / 100)) return;
+    const minimumPercent = Math.max(30, (TREE_MIN_WIDTH / containerWidth) * 100);
+    const stepPercent = ((e.shiftKey ? 64 : 16) / containerWidth) * 100;
+    const nextPercent = e.key === "ArrowLeft" ? treeWidthPercent - stepPercent
+      : e.key === "ArrowRight" ? treeWidthPercent + stepPercent
+      : e.key === "Home" ? minimumPercent
+      : e.key === "End" ? TREE_MAX_WIDTH_PERCENT
+      : null;
+    if (nextPercent === null) return;
+    e.preventDefault();
+    const boundedPercent = Math.min(TREE_MAX_WIDTH_PERCENT, Math.max(minimumPercent, nextPercent));
+    setTreeWidthPercent(boundedPercent);
+    try {
+      localStorage.setItem(STORAGE_KEY_TREE_WIDTH, String(boundedPercent));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [treeWidthPercent]);
+
   // Resize divider mouse move and up effect
   useEffect(() => {
     if (!isResizingDivider) return;
@@ -768,7 +789,7 @@ export function ProjectFileTree({
   if (projectEntriesLoading) {
     return (
       <div className="flex-1 overflow-auto" data-testid={selectors.projects.fileTree.container}>
-        <div className="text-center text-gray-400 py-8">
+        <div className="text-center text-[color:var(--color-neutral-gray-400)] py-8">
           <Loader size={24} className="mx-auto mb-3 animate-spin" />
           <p>Loading project files…</p>
         </div>
@@ -780,12 +801,12 @@ export function ProjectFileTree({
   if (projectEntriesError) {
     return (
       <div className="flex-1 overflow-auto" data-testid={selectors.projects.fileTree.container}>
-        <div className="text-center text-gray-400 py-8">
+        <div className="text-center text-[color:var(--color-neutral-gray-400)] py-8">
           <WifiOff size={40} className="mx-auto mb-3 opacity-50" />
           <p className="mb-3">{projectEntriesError}</p>
           <button
             onClick={() => fetchProjectEntries(project.id)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-flow-accent text-white hover:bg-blue-600 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-flow-accent text-[color:var(--color-contrast-light)] hover:bg-app-primary transition-colors"
           >
             <RefreshCw size={16} />
             <span>Retry</span>
@@ -812,12 +833,12 @@ export function ProjectFileTree({
   if (filteredFileTree.length === 0) {
     return (
       <div className="flex-1 overflow-auto" data-testid={selectors.projects.fileTree.container}>
-        <div className="text-center text-gray-400 py-8">
+        <div className="text-center text-[color:var(--color-neutral-gray-400)] py-8">
           <FolderTree size={48} className="mx-auto mb-4 opacity-50" />
           <p>No files match &ldquo;{searchTerm}&rdquo;.</p>
           <button
             onClick={() => setSearchTerm("")}
-            className="mt-3 text-flow-accent hover:text-blue-400 text-sm font-medium transition-colors"
+            className="mt-3 text-flow-accent hover:text-[color:var(--color-primary-blue-400)] text-sm font-medium transition-colors"
           >
             Clear search
           </button>
@@ -827,6 +848,12 @@ export function ProjectFileTree({
   }
 
   // Render file tree with preview pane
+  const treeWidthStyle = { '--project-tree-width': `${treeWidthPercent}%` } as CSSProperties;
+  const addMenuPositionStyle = inlineAddMenuAnchor ? {
+    '--inline-add-menu-top': `${inlineAddMenuAnchor.y}px`,
+    '--inline-add-menu-left': `${inlineAddMenuAnchor.x}px`,
+  } as CSSProperties : undefined;
+
   return (
     <div
       ref={containerRef}
@@ -836,8 +863,8 @@ export function ProjectFileTree({
       {/* Left: File Tree */}
       <div
         ref={treeContainerRef}
-        className="overflow-auto flex-shrink-0 h-full min-h-0"
-        style={{ width: `${treeWidthPercent}%` }}
+        className="overflow-auto flex-shrink-0 h-full min-h-0 w-[var(--project-tree-width)]"
+        style={treeWidthStyle}
         tabIndex={0}
       >
         <div className="p-2">
@@ -872,9 +899,9 @@ export function ProjectFileTree({
                 void fileOps.handleDropMove(e, "");
               }}
             >
-              <FolderOpen size={16} className="text-yellow-500 flex-shrink-0" />
-              <span className="text-base text-gray-300">{project.name}</span>
-              <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 flex-shrink-0">
+              <FolderOpen size={16} className="text-[color:var(--color-warning-yellow-500)] flex-shrink-0" />
+              <span className="text-base text-[color:var(--color-neutral-gray-300)]">{project.name}</span>
+              <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-400)] flex-shrink-0">
                 root
               </span>
               <button
@@ -884,7 +911,7 @@ export function ProjectFileTree({
                     toast.error(err instanceof Error ? err.message : "Failed to open project folder");
                   });
                 }}
-                className="ml-2 p-1 rounded text-gray-500 hover:text-gray-300 hover:bg-gray-700 opacity-0 group-hover:opacity-100 transition-all"
+                className="ml-2 p-1 rounded text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] opacity-0 group-hover:opacity-100 transition-all"
                 title="Open project folder"
                 aria-label="Open project folder"
               >
@@ -896,7 +923,7 @@ export function ProjectFileTree({
                   e.stopPropagation();
                   handleShowInlineAddMenu("", e);
                 }}
-                className="ml-3 p-1 rounded text-gray-500 hover:text-gray-300 hover:bg-gray-700 opacity-0 group-hover:opacity-100 transition-all"
+                className="ml-3 p-1 rounded text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] opacity-0 group-hover:opacity-100 transition-all"
                 title="Add new item"
               >
                 <Plus size={14} />
@@ -941,14 +968,11 @@ export function ProjectFileTree({
         {inlineAddMenuFolder !== null && inlineAddMenuAnchor && (
           <div
             ref={inlineAddMenuRef}
-            className="fixed z-50 bg-flow-node border border-gray-700 rounded-lg shadow-xl overflow-hidden"
-            style={{
-              top: inlineAddMenuAnchor.y,
-              left: inlineAddMenuAnchor.x,
-            }}
+            className="fixed top-[var(--inline-add-menu-top)] left-[var(--inline-add-menu-left)] z-50 bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg shadow-xl overflow-hidden"
+            style={addMenuPositionStyle}
           >
-            <div className="px-4 py-2 border-b border-gray-700 flex items-center justify-between">
-              <span className="text-sm font-medium text-gray-300">
+            <div className="px-4 py-2 border-b border-[color:var(--color-neutral-gray-700)] flex items-center justify-between">
+              <span className="text-sm font-medium text-[color:var(--color-neutral-gray-300)]">
                 Add to {inlineAddMenuFolder || "root"}
               </span>
               <button
@@ -956,7 +980,7 @@ export function ProjectFileTree({
                   setInlineAddMenuFolder(null);
                   setInlineAddMenuAnchor(null);
                 }}
-                className="p-1 text-gray-500 hover:text-gray-300 rounded transition-colors"
+                className="p-1 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] rounded transition-colors"
               >
                 <X size={14} />
               </button>
@@ -964,23 +988,23 @@ export function ProjectFileTree({
             <div className="p-2">
               <button
                 onClick={handleCreateFolder}
-                className="w-full flex items-center gap-3 px-3 py-2 text-left text-gray-300 hover:bg-gray-700 rounded transition-colors"
+                className="w-full flex items-center gap-3 px-3 py-2 text-left text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] rounded transition-colors"
               >
-                <FolderOpen size={16} className="text-yellow-500" />
+                <FolderOpen size={16} className="text-[color:var(--color-warning-yellow-500)]" />
                 <span className="text-sm">New Folder</span>
               </button>
               <button
                 onClick={handleCreateWorkflow}
-                className="w-full flex items-center gap-3 px-3 py-2 text-left text-gray-300 hover:bg-gray-700 rounded transition-colors"
+                className="w-full flex items-center gap-3 px-3 py-2 text-left text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] rounded transition-colors"
               >
-                <WorkflowIcon size={16} className="text-blue-400" />
+                <WorkflowIcon size={16} className="text-[color:var(--color-primary-blue-400)]" />
                 <span className="text-sm">New Workflow</span>
               </button>
               <button
                 onClick={handleUploadAsset}
-                className="w-full flex items-center gap-3 px-3 py-2 text-left text-gray-300 hover:bg-gray-700 rounded transition-colors"
+                className="w-full flex items-center gap-3 px-3 py-2 text-left text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] rounded transition-colors"
               >
-                <Upload size={16} className="text-green-400" />
+                <Upload size={16} className="text-[color:var(--color-success-green-400)]" />
                 <span className="text-sm">Upload Asset</span>
               </button>
             </div>
@@ -990,13 +1014,19 @@ export function ProjectFileTree({
 
       {/* Resize Handle */}
       <div
-        className={`w-1 flex-shrink-0 cursor-col-resize hover:bg-flow-accent/50 active:bg-flow-accent transition-colors ${
-          isResizingDivider ? "bg-flow-accent" : "bg-gray-700"
+        className={`w-1 flex-shrink-0 cursor-col-resize hover:bg-flow-accent/50 active:bg-flow-accent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-flow-accent focus-visible:outline-offset-2 ${
+          isResizingDivider ? "bg-flow-accent" : "bg-[color:var(--color-neutral-gray-700)]"
         }`}
         onMouseDown={handleDividerResizeStart}
+        onKeyDown={handleDividerResizeKeyDown}
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize preview pane"
+        aria-valuemin={30}
+        aria-valuemax={TREE_MAX_WIDTH_PERCENT}
+        aria-valuenow={treeWidthPercent}
+        aria-valuetext={`${Math.round(treeWidthPercent)} percent tree width`}
+        tabIndex={0}
       />
 
       {/* Right: Preview Pane - Always visible with conditional content */}
@@ -1009,7 +1039,7 @@ export function ProjectFileTree({
           />
         ) : isFallbackLoading ? (
           <div className="bg-flow-node h-full flex items-center justify-center">
-            <div className="text-center text-gray-400">
+            <div className="text-center text-[color:var(--color-neutral-gray-400)]">
               <Loader size={24} className="mx-auto mb-3 animate-spin" />
               <p>Loading workflow…</p>
             </div>

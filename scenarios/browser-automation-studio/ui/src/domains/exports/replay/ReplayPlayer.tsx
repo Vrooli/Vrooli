@@ -216,8 +216,14 @@ function ReplayOverlayLayer({
     return regions.map((region, index) => {
       const style = resolveRectStyle(region.boundingBox);
       if (!style) return null;
-      const color = region.color || '#38bdf8';
+      const color = region.color || 'var(--color-primary-sky-400)';
       const opacity = typeof region.opacity === 'number' ? region.opacity : variant === 'mask' ? 0.45 : 0.15;
+      const regionStyle: CSSProperties = {
+        ...style,
+        borderColor: variant === 'highlight' ? color : undefined,
+        background: variant === 'highlight' ? 'rgba(56, 189, 248, 0.14)' : `rgba(15, 23, 42, ${opacity})`,
+        boxShadow: variant === 'highlight' ? '0 16px 48px rgba(56, 189, 248, 0.35)' : undefined,
+      };
 
       return (
         <div
@@ -225,12 +231,7 @@ function ReplayOverlayLayer({
           className={clsx('absolute rounded-xl pointer-events-none transition-all duration-500', {
             'border-2 shadow-[0_0_35px_rgba(56,189,248,0.45)]': variant === 'highlight',
           })}
-          style={{
-            ...style,
-            borderColor: variant === 'highlight' ? color : undefined,
-            background: variant === 'highlight' ? 'rgba(56, 189, 248, 0.14)' : `rgba(15, 23, 42, ${opacity})`,
-            boxShadow: variant === 'highlight' ? '0 16px 48px rgba(56, 189, 248, 0.35)' : undefined,
-          }}
+          style={regionStyle}
         />
       );
     });
@@ -247,7 +248,7 @@ function ReplayOverlayLayer({
       {overlayRegions(frame.highlightRegions, 'highlight')}
       {focusedElementStyle && (
         <div
-          className="absolute rounded-2xl border border-sky-400/70 bg-sky-400/10 shadow-[0_0_60px_rgba(56,189,248,0.35)]"
+          className="absolute rounded-2xl border border-[color:var(--color-primary-sky-400)]/70 bg-[color:var(--color-primary-sky-400)]/10 shadow-[0_0_60px_rgba(56,189,248,0.35)]"
           style={focusedElementStyle}
         />
       )}
@@ -559,17 +560,24 @@ export function ReplayPlayer({
       ? rgbaWithAlpha(rgbaComponents, 0.82)
       : rgbaWithAlpha(rgbaComponents, 0.68);
     const haloColor = rgbaWithAlpha(rgbaComponents, cursorClickAnimation === 'pulse' ? 0.18 : 0.12);
+    const clickStyles = {
+      pulse: {
+        borderColor: strokeColor,
+        backgroundColor: rgbaWithAlpha(rgbaComponents, 0.22),
+        boxShadow: `0 0 0 0.35rem ${haloColor}`,
+      },
+      ripple: {
+        borderColor: strokeColor,
+        boxShadow: `0 0 0 0.45rem ${haloColor}`,
+      },
+    };
 
     if (cursorClickAnimation === 'pulse') {
       clickEffectElement = (
         <span
           key={activeClickEffect.key}
           className="pointer-events-none absolute -inset-3 rounded-full border-2 cursor-click-pulse"
-          style={{
-            borderColor: strokeColor,
-            backgroundColor: rgbaWithAlpha(rgbaComponents, 0.22),
-            boxShadow: `0 0 0 0.35rem ${haloColor}`,
-          }}
+          style={clickStyles.pulse}
         />
       );
     } else if (cursorClickAnimation === 'ripple') {
@@ -577,10 +585,7 @@ export function ReplayPlayer({
         <span
           key={activeClickEffect.key}
           className="pointer-events-none absolute -inset-4 rounded-full border cursor-click-ripple"
-          style={{
-            borderColor: strokeColor,
-            boxShadow: `0 0 0 0.45rem ${haloColor}`,
-          }}
+          style={clickStyles.ripple}
         />
       );
     }
@@ -658,18 +663,18 @@ export function ReplayPlayer({
       </ReplayPresentation>
 
       {cursorReviewIssue && (
-        <div role="alert" data-testid="cursor-review-warning" className="rounded-md border border-amber-500/50 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+        <div role="alert" data-testid="cursor-review-warning" className="rounded-md border border-[color:var(--color-warning-amber-500)]/50 bg-[color:var(--color-warning-amber-950)]/40 px-3 py-2 text-sm text-[color:var(--color-warning-amber-100)]">
           Cursor review is incomplete: one or more frames have no observed pointer telemetry.
         </div>
       )}
       {!cursorRequired && isCursorEnabled && currentCursorMissing && (
-        <div role="status" data-testid="cursor-telemetry-status" className="text-xs text-slate-400">
+        <div role="status" data-testid="cursor-telemetry-status" className="text-xs text-[color:var(--color-neutral-slate-400)]">
           Pointer overlay unavailable for this frame: no observed pointer telemetry.
         </div>
       )}
 
       {showInterfaceChrome && (
-        <div className="flex items-center justify-between px-2 text-xs uppercase tracking-[0.2em] text-slate-200/80">
+        <div className="flex items-center justify-between px-2 text-xs uppercase tracking-[0.2em] text-[color:var(--color-neutral-slate-200)]/80">
           <span>Replay</span>
           <span>Step {currentIndex + 1} / {normalizedFrames.length}</span>
         </div>
@@ -708,11 +713,11 @@ export function ReplayPlayer({
       )}
 
       {showInterfaceChrome && executionStatus === 'failed' && frames.length > 0 && (
-        <div className="mt-6 mx-4 p-6 rounded-lg border border-dashed border-gray-600 bg-gray-900/30 text-center">
-          <div className="text-sm text-gray-400 mb-2">
+        <div className="mt-6 mx-4 p-6 rounded-lg border border-dashed border-[color:var(--color-neutral-gray-600)] bg-[color:var(--color-neutral-gray-900)]/30 text-center">
+          <div className="text-sm text-[color:var(--color-neutral-gray-400)] mb-2">
             Workflow execution stopped at step {frames.length}
           </div>
-          <div className="text-xs text-gray-500">
+          <div className="text-xs text-[color:var(--color-neutral-gray-500)]">
             Subsequent steps were not executed due to failure
           </div>
         </div>

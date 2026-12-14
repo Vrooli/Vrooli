@@ -20,21 +20,21 @@ export interface StoryboardPage {
 
 /** Color palette for page indicators (consistent colors per page). */
 const PAGE_COLORS = [
-  { bg: 'bg-blue-500', hex: '#3b82f6' },
-  { bg: 'bg-emerald-500', hex: '#10b981' },
-  { bg: 'bg-purple-500', hex: '#8b5cf6' },
-  { bg: 'bg-orange-500', hex: '#f97316' },
-  { bg: 'bg-pink-500', hex: '#ec4899' },
-  { bg: 'bg-cyan-500', hex: '#06b6d4' },
-  { bg: 'bg-yellow-500', hex: '#eab308' },
-  { bg: 'bg-rose-500', hex: '#f43f5e' },
+  { bg: 'bg-[color:var(--color-primary-blue-500)]', hex: 'var(--color-primary-blue-500)' },
+  { bg: 'bg-[color:var(--color-success-emerald-500)]', hex: 'var(--color-success-emerald-500)' },
+  { bg: 'bg-[color:var(--color-accent-purple-500)]', hex: 'var(--color-accent-violet-500)' },
+  { bg: 'bg-[color:var(--color-warning-orange-500)]', hex: 'var(--color-warning-orange-500)' },
+  { bg: 'bg-[color:var(--color-accent-pink-500)]', hex: 'var(--color-accent-pink-500)' },
+  { bg: 'bg-[color:var(--color-info-cyan-500)]', hex: 'var(--color-info-cyan-500)' },
+  { bg: 'bg-[color:var(--color-warning-yellow-500)]', hex: 'var(--color-warning-yellow-500)' },
+  { bg: 'bg-[color:var(--color-danger-rose-500)]', hex: 'var(--color-danger-rose-500)' },
 ];
 
 /** Get consistent color for a page based on its index. */
 function getPageColor(pageIndex: number): { bg: string; hex: string } {
   const color = PAGE_COLORS[pageIndex % PAGE_COLORS.length];
   // Modulo guarantees valid index, but TypeScript needs assertion
-  return color ?? { bg: 'bg-gray-500', hex: '#6b7280' };
+  return color ?? { bg: 'bg-[color:var(--color-neutral-gray-500)]', hex: 'var(--color-neutral-gray-500)' };
 }
 
 export interface ReplayStoryboardProps {
@@ -69,9 +69,9 @@ export function ReplayStoryboard({
   }
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-slate-950/70 p-3">
+    <div className="rounded-3xl border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-950)]/70 p-3">
       <div className="mb-2 flex items-center justify-between">
-        <div className="text-xs uppercase tracking-[0.2em] text-slate-500">Storyboard</div>
+        <div className="text-xs uppercase tracking-[0.2em] text-app-muted-foreground">Storyboard</div>
         {hasMultiplePages && (
           <div className="flex items-center gap-2">
             {pages.map((page, index) => {
@@ -79,7 +79,7 @@ export function ReplayStoryboard({
               return (
                 <div
                   key={page.id}
-                  className="flex items-center gap-1 text-[10px] text-slate-400"
+                  className="flex items-center gap-1 text-[10px] text-[color:var(--color-neutral-slate-400)]"
                   title={page.title || page.url}
                 >
                   <span className={`w-2 h-2 rounded-full ${color.bg}`} />
@@ -94,19 +94,20 @@ export function ReplayStoryboard({
         {frames.map((frame, index) => {
           const pageIndex = frame.pageId ? pageIndexMap.get(frame.pageId) : undefined;
           const pageColor = pageIndex !== undefined ? getPageColor(pageIndex) : null;
+          const aspectStyle = { paddingTop: `${aspectRatio}%` };
 
           return (
             <button
               key={frame.id}
               className={clsx(
-                'group relative overflow-hidden rounded-2xl border border-white/5 bg-white/5 text-left transition-all duration-200',
+                'group relative overflow-hidden rounded-2xl border border-[color:var(--color-contrast-light)]/5 bg-app-surface/5 text-left transition-all duration-200',
                 currentIndex === index
                   ? 'border-flow-accent shadow-[0_12px_40px_rgba(37,99,235,0.35)]'
                   : 'hover:border-flow-accent/60 hover:shadow-[0_10px_30px_rgba(59,130,246,0.18)]'
               )}
               onClick={() => onSelectFrame(index)}
             >
-              <div className="relative" style={{ paddingTop: `${aspectRatio}%` }}>
+              <div className="relative" style={aspectStyle}>
                 <img
                   src={frame.screenshot?.thumbnailUrl || frame.screenshot?.url}
                   alt={`Timeline frame ${index + 1}`}
@@ -114,7 +115,7 @@ export function ReplayStoryboard({
                   className="absolute inset-0 h-full w-full object-cover"
                 />
                 <div
-                  className={clsx('absolute inset-0 bg-black/40 transition-opacity duration-200', {
+                  className={clsx('absolute inset-0 bg-[color:var(--color-contrast-dark)]/40 transition-opacity duration-200', {
                     'opacity-0': currentIndex === index,
                     'opacity-70 group-hover:opacity-40': currentIndex !== index,
                   })}
@@ -127,16 +128,16 @@ export function ReplayStoryboard({
                   />
                 )}
               </div>
-              <div className="px-3 py-2 text-[11px] text-slate-300">
+              <div className="px-3 py-2 text-[11px] text-[color:var(--color-neutral-slate-300)]">
                 <div className="flex items-center gap-1.5">
                   {hasMultiplePages && pageColor && (
                     <span className={`flex-shrink-0 w-1.5 h-1.5 rounded-full ${pageColor.bg}`} />
                   )}
-                  <span className="truncate font-medium text-slate-100">
+                  <span className="truncate font-medium text-[color:var(--color-neutral-slate-100)]">
                     {frame.nodeId || frame.stepType || `Step ${frame.stepIndex + 1}`}
                   </span>
                 </div>
-                <div className="text-[10px] uppercase tracking-[0.2em] text-slate-500">
+                <div className="text-[10px] uppercase tracking-[0.2em] text-app-muted-foreground">
                   {formatDurationSeconds(clampDuration(frame.durationMs))}
                 </div>
               </div>

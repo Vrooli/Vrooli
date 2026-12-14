@@ -26,20 +26,20 @@ function getDomain(url: string): string {
  */
 function getPlaceholderColor(domain: string): string {
   const colors = [
-    'bg-blue-500',
-    'bg-green-500',
-    'bg-purple-500',
-    'bg-orange-500',
-    'bg-pink-500',
-    'bg-teal-500',
-    'bg-indigo-500',
-    'bg-red-500',
+    'bg-[color:var(--color-primary-blue-500)]',
+    'bg-[color:var(--color-success-green-500)]',
+    'bg-[color:var(--color-accent-purple-500)]',
+    'bg-[color:var(--color-warning-orange-500)]',
+    'bg-[color:var(--color-accent-pink-500)]',
+    'bg-[color:var(--color-info-teal-500)]',
+    'bg-[color:var(--color-accent-indigo-500)]',
+    'bg-[color:var(--color-danger-red-500)]',
   ];
   let hash = 0;
   for (let i = 0; i < domain.length; i++) {
     hash = domain.charCodeAt(i) + ((hash << 5) - hash);
   }
-  return colors[Math.abs(hash) % colors.length] ?? 'bg-blue-500';
+  return colors[Math.abs(hash) % colors.length] ?? 'bg-[color:var(--color-primary-blue-500)]';
 }
 
 /**
@@ -71,11 +71,11 @@ function TabRow({ tab, deleting, onDelete }: TabRowProps) {
   }, [tab.order, onDelete]);
 
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden hover:border-gray-300 dark:hover:border-gray-600 transition-colors">
+    <div className="border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] rounded-lg overflow-hidden hover:border-[color:var(--color-neutral-gray-300)] dark:hover:border-[color:var(--color-neutral-gray-600)] transition-colors">
       <div className="flex items-center p-3 gap-3">
         {/* Favicon placeholder */}
         <div
-          className={`flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm font-semibold ${placeholderColor}`}
+          className={`flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-[color:var(--color-contrast-light)] text-sm font-semibold ${placeholderColor}`}
         >
           {firstLetter}
         </div>
@@ -86,17 +86,17 @@ function TabRow({ tab, deleting, onDelete }: TabRowProps) {
           <div className="flex items-center gap-2">
             {tab.isActive && (
               <span title="Active tab">
-                <Star size={14} className="flex-shrink-0 text-yellow-500 fill-yellow-500" />
+                <Star size={14} className="flex-shrink-0 text-[color:var(--color-warning-yellow-500)] fill-[color:var(--color-warning-yellow-500)]" />
               </span>
             )}
-            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate" title={tab.url}>
+            <p className="text-sm font-medium text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] truncate" title={tab.url}>
               {domain}
             </p>
           </div>
 
           {/* Title */}
           {tab.title && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5" title={tab.title}>
+            <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] truncate mt-0.5" title={tab.title}>
               {tab.title}
             </p>
           )}
@@ -108,7 +108,7 @@ function TabRow({ tab, deleting, onDelete }: TabRowProps) {
             <button
               onClick={() => setConfirmDelete(true)}
               disabled={deleting}
-              className="p-1.5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-50"
+              className="p-1.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-danger-red-500)] dark:hover:text-[color:var(--color-danger-red-400)] disabled:opacity-50"
               title="Delete this tab"
             >
               <Trash2 size={14} />
@@ -136,9 +136,9 @@ export function TabsTable({ tabs, deleting, onDelete }: TabsTableProps) {
   if (!tabs || tabs.length === 0) {
     return (
       <div className="py-8 text-center">
-        <Globe size={32} className="mx-auto text-gray-300 dark:text-gray-600 mb-3" />
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">No saved tabs</p>
-        <p className="text-xs text-gray-400 dark:text-gray-500">
+        <Globe size={32} className="mx-auto text-[color:var(--color-neutral-gray-300)] dark:text-[color:var(--color-neutral-gray-600)] mb-3" />
+        <p className="text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mb-1">No saved tabs</p>
+        <p className="text-xs text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)]">
           Start a recording session and close it to save your open tabs.
         </p>
       </div>

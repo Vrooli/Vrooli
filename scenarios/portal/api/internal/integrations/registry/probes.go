@@ -34,7 +34,7 @@ type ScenarioProbe struct {
 }
 
 func (p ScenarioProbe) Probe(ctx context.Context) ProbeResult {
-	baseURL, err := p.resolveBaseURL(ctx)
+	baseURL, err := p.ResolveBaseURL(ctx)
 	if err != nil {
 		return ProbeResult{OK: false, Reason: err.Error()}
 	}
@@ -57,7 +57,7 @@ func (p ScenarioProbe) Probe(ctx context.Context) ProbeResult {
 	return ProbeResult{OK: true}
 }
 
-func (p ScenarioProbe) resolveBaseURL(ctx context.Context) (string, error) {
+func (p ScenarioProbe) ResolveBaseURL(ctx context.Context) (string, error) {
 	if p.EnvVar != "" {
 		if value := strings.TrimSpace(os.Getenv(p.EnvVar)); value != "" {
 			return strings.TrimRight(value, "/"), nil

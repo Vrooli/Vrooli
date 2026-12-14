@@ -12,6 +12,7 @@
     "@vrooli/ui-selectors": "file:../../../packages/ui-selectors",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
+    "compression": "1.8.2",
     "express": "^5.3.0",
     "i18next": "^23.16.4",
     "lucide-react": "^0.424.0",
@@ -23,6 +24,7 @@
   },
   "description": "React + Vite front-end for Code Facts",
   "devDependencies": {
+    "@vrooli/string-registry": "file:../../../packages/string-registry",
     "@eslint/js": "^9.39.2",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",

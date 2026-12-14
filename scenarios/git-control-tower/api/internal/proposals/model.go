@@ -253,8 +253,10 @@ type Freshness struct {
 // validation issues of its message.
 type View struct {
 	Proposal
-	Freshness Freshness        `json:"freshness"`
-	Issues    []trailers.Issue `json:"issues,omitempty"`
+	Freshness       Freshness        `json:"freshness"`
+	CurrentRevision int              `json:"current_revision"`
+	Review          ReviewProjection `json:"review"`
+	Issues          []trailers.Issue `json:"issues,omitempty"`
 }
 
 // Content is the working-tree identity of one path.

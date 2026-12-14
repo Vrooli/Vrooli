@@ -218,7 +218,7 @@ export function ExecutionPreviewPanel({
         ) : (
           <div className="h-full w-full flex flex-col items-center justify-center text-center px-6">
             <Loader2 className="w-12 h-12 text-flow-accent animate-spin mb-4" />
-            <p className="text-sm font-medium text-gray-800 dark:text-gray-200">Loading execution...</p>
+            <p className="text-sm font-medium text-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-200)]">Loading execution...</p>
           </div>
         )}
       </div>
@@ -229,14 +229,14 @@ export function ExecutionPreviewPanel({
   if (error && !(isStreaming && hasFrame)) {
     return (
       <div className="h-full w-full flex flex-col items-center justify-center text-center px-6">
-        <AlertCircle className="w-12 h-12 text-red-500 mb-4" />
-        <p className="text-sm font-medium text-gray-800 dark:text-gray-200">
+        <AlertCircle className="w-12 h-12 text-[color:var(--color-danger-red-500)] mb-4" />
+        <p className="text-sm font-medium text-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-200)]">
           Failed to load execution
         </p>
-        <p className="text-xs text-gray-500 mt-1">{error}</p>
+        <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-1">{error}</p>
         <button
           onClick={handleRetry}
-          className="mt-4 flex items-center gap-2 px-4 py-2 bg-flow-accent text-white rounded-lg hover:bg-flow-accent/90 transition-colors"
+          className="mt-4 flex items-center gap-2 px-4 py-2 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-flow-accent/90 transition-colors"
         >
           <RefreshCw size={16} />
           Retry
@@ -249,11 +249,11 @@ export function ExecutionPreviewPanel({
   if (!currentExecution && !(isStreaming && hasFrame)) {
     return (
       <div className="h-full w-full flex flex-col items-center justify-center text-center px-6">
-        <AlertCircle className="w-12 h-12 text-amber-500 mb-4" />
-        <p className="text-sm font-medium text-gray-800 dark:text-gray-200">
+        <AlertCircle className="w-12 h-12 text-[color:var(--color-warning-amber-500)] mb-4" />
+        <p className="text-sm font-medium text-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-200)]">
           Execution not found
         </p>
-        <p className="text-xs text-gray-500 mt-1">
+        <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
           The execution may have been deleted or expired
         </p>
       </div>
@@ -286,7 +286,7 @@ export function ExecutionPreviewPanel({
         // Fallback for edge case where we have no execution and no streaming
         <div className="h-full w-full flex flex-col items-center justify-center text-center px-6">
           <Loader2 className="w-12 h-12 text-flow-accent animate-spin mb-4" />
-          <p className="text-sm font-medium text-gray-800 dark:text-gray-200">
+          <p className="text-sm font-medium text-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-200)]">
             Waiting for execution...
           </p>
         </div>
@@ -333,7 +333,7 @@ function ExecutionContent({
               fill="none"
               stroke="currentColor"
               strokeWidth="8"
-              className="text-gray-200 dark:text-gray-700"
+              className="text-[color:var(--color-neutral-gray-200)] dark:text-[color:var(--color-neutral-gray-700)]"
             />
             <circle
               cx="50"
@@ -348,17 +348,17 @@ function ExecutionContent({
             />
           </svg>
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+            <span className="text-2xl font-bold text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)]">
               {Math.round(progress || 0)}%
             </span>
           </div>
         </div>
 
-        <p className="text-sm font-medium text-gray-800 dark:text-gray-200">
+        <p className="text-sm font-medium text-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-200)]">
           Execution in progress
         </p>
         {currentStep && (
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1">
             {currentStep}
           </p>
         )}
@@ -367,13 +367,13 @@ function ExecutionContent({
           const lastScreenshot = screenshots[screenshots.length - 1];
           return lastScreenshot ? (
             <div className="mt-6 w-full max-w-md">
-              <p className="text-xs text-gray-400 dark:text-gray-500 mb-2 uppercase tracking-wide font-medium">
+              <p className="text-xs text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)] mb-2 uppercase tracking-wide font-medium">
                 Latest Screenshot
               </p>
               <img
                 src={lastScreenshot.url}
                 alt="Latest step screenshot"
-                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm"
+                className="w-full rounded-lg border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] shadow-sm"
               />
             </div>
           ) : null;
@@ -387,11 +387,11 @@ function ExecutionContent({
     const stepCount = timeline?.length || 0;
     return (
       <div className="h-full flex flex-col items-center justify-center text-center px-6">
-        <CheckCircle className="w-16 h-16 text-green-500 mb-4" />
-        <p className="text-lg font-medium text-gray-800 dark:text-gray-200">
+        <CheckCircle className="w-16 h-16 text-[color:var(--color-success-green-500)] mb-4" />
+        <p className="text-lg font-medium text-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-200)]">
           Execution Completed
         </p>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+        <p className="text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1">
           {stepCount} step{stepCount !== 1 ? 's' : ''} executed successfully
         </p>
 
@@ -402,7 +402,7 @@ function ExecutionContent({
               <img
                 src={lastScreenshot.url}
                 alt="Final screenshot"
-                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm"
+                className="w-full rounded-lg border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] shadow-sm"
               />
             </div>
           ) : null;
@@ -425,17 +425,17 @@ function ExecutionContent({
   if (status === 'failed') {
     return (
       <div className="h-full flex flex-col items-center justify-center text-center px-6">
-        <XCircle className="w-16 h-16 text-red-500 mb-4" />
-        <p className="text-lg font-medium text-gray-800 dark:text-gray-200">
+        <XCircle className="w-16 h-16 text-[color:var(--color-danger-red-500)] mb-4" />
+        <p className="text-lg font-medium text-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-200)]">
           Execution Failed
         </p>
         {error && (
-          <p className="text-sm text-red-500 dark:text-red-400 mt-2 max-w-md">
+          <p className="text-sm text-[color:var(--color-danger-red-500)] dark:text-[color:var(--color-danger-red-400)] mt-2 max-w-md">
             {error}
           </p>
         )}
         {currentStep && (
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+          <p className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-2">
             Failed at: {currentStep}
           </p>
         )}
@@ -444,13 +444,13 @@ function ExecutionContent({
           const lastScreenshot = screenshots[screenshots.length - 1];
           return lastScreenshot ? (
             <div className="mt-6 w-full max-w-md">
-              <p className="text-xs text-gray-400 dark:text-gray-500 mb-2 uppercase tracking-wide font-medium">
+              <p className="text-xs text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)] mb-2 uppercase tracking-wide font-medium">
                 Screenshot at Failure
               </p>
               <img
                 src={lastScreenshot.url}
                 alt="Failure screenshot"
-                className="w-full rounded-lg border border-red-200 dark:border-red-800 shadow-sm"
+                className="w-full rounded-lg border border-[color:var(--color-danger-red-200)] dark:border-[color:var(--color-danger-red-800)] shadow-sm"
               />
             </div>
           ) : null;
@@ -473,11 +473,11 @@ function ExecutionContent({
   if (status === 'cancelled') {
     return (
       <div className="h-full flex flex-col items-center justify-center text-center px-6">
-        <XCircle className="w-16 h-16 text-amber-500 mb-4" />
-        <p className="text-lg font-medium text-gray-800 dark:text-gray-200">
+        <XCircle className="w-16 h-16 text-[color:var(--color-warning-amber-500)] mb-4" />
+        <p className="text-lg font-medium text-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-200)]">
           Execution Cancelled
         </p>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+        <p className="text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1">
           The execution was stopped before completion
         </p>
 
@@ -500,17 +500,17 @@ function ExecutionContent({
       <div className="w-20 h-20 rounded-full bg-flow-accent/10 flex items-center justify-center mb-6">
         <Play className="w-10 h-10 text-flow-accent" />
       </div>
-      <p className="text-lg font-medium text-gray-800 dark:text-gray-200">
+      <p className="text-lg font-medium text-[color:var(--color-neutral-gray-800)] dark:text-[color:var(--color-neutral-gray-200)]">
         Ready to Execute
       </p>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-sm">
+      <p className="text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1 max-w-sm">
         The workflow is ready to run. Click the button below to start execution.
       </p>
 
       {onStart && (
         <button
           onClick={onStart}
-          className="mt-6 flex items-center gap-2 px-6 py-3 bg-flow-accent text-white rounded-lg hover:bg-flow-accent/90 transition-colors shadow-lg shadow-flow-accent/25"
+          className="mt-6 flex items-center gap-2 px-6 py-3 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-flow-accent/90 transition-colors shadow-lg shadow-flow-accent/25"
         >
           <Play size={18} />
           Start Execution
@@ -533,7 +533,7 @@ function LiveStreamView({
   isConnected: boolean;
 }) {
   return (
-    <div className="h-full w-full flex flex-col items-center justify-center bg-gray-900">
+    <div className="h-full w-full flex flex-col items-center justify-center bg-[color:var(--color-neutral-gray-900)]">
       <div className="relative w-full h-full flex items-center justify-center">
         <canvas
           ref={canvasRef}
@@ -542,16 +542,16 @@ function LiveStreamView({
           className="max-w-full max-h-full object-contain"
         />
         {!hasFrame && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-white/80">
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-[color:var(--color-contrast-light)]/80">
             <Loader2 className="mb-2 h-6 w-6 animate-spin" />
             <span>{isConnected ? 'Waiting for browser frames…' : 'Connecting to live preview…'}</span>
           </div>
         )}
-        <div className="absolute top-3 left-3 flex items-center gap-2 px-2 py-1 bg-red-600/90 rounded text-white text-xs font-medium">
-          <span className="w-2 h-2 bg-white rounded-full animate-pulse" />
+        <div className="absolute top-3 left-3 flex items-center gap-2 px-2 py-1 bg-[color:var(--color-danger-red-600)]/90 rounded text-[color:var(--color-contrast-light)] text-xs font-medium">
+          <span className="w-2 h-2 bg-app-surface rounded-full animate-pulse" />
           LIVE
         </div>
-        <div className="absolute bottom-3 right-3 px-2 py-1 bg-black/60 rounded text-white text-xs">
+        <div className="absolute bottom-3 right-3 px-2 py-1 bg-[color:var(--color-contrast-dark)]/60 rounded text-[color:var(--color-contrast-light)] text-xs">
           Frame {frameCount}
         </div>
       </div>

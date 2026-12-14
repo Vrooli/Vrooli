@@ -2,7 +2,7 @@
 
 ## Availability and planned product commands
 
-Health/configuration, `projects`, `media`, `shots`, `renders`, immutable `devices` / `scenes` / `motions` candidate revisions, and the reviewed `library starter` initializer are exposed through generated Connect clients. These component revisions remain candidates; saving or publishing bytes does not grant render qualification. Physical still, draft-preview and motion submit modes are available. Arbitrary bundle import and qualification review are not CLI operations. AI creation/review and accounts remain delivery work. The CLI manifest defines available commands; help alone does not establish full release acceptance. See `../internal/goal/QUEUE.md` for exact photographic and physical rendering evidence.
+Health/configuration, `projects`, `media`, `shots`, `renders`, immutable `devices` / `scenes` / `motions` candidate revisions, and the reviewed `library starter` initializer are exposed through generated Connect clients. These component revisions remain candidates; saving or publishing bytes does not grant render qualification. Physical still, draft-preview and motion submit modes are available. `shots export-bundle`, `shots verify-bundle`, and `shots import-bundle` provide an owner-native, hash-verified shot package route; see [`shot-package-v1.md`](../contracts/shot-package-v1.md). Qualification review remains outside the CLI. AI creation/review and accounts remain delivery work. The CLI manifest declares package actions as local bindings alongside the generated API bindings. Help alone does not establish full release acceptance. See `../internal/goal/QUEUE.md` for exact photographic and physical rendering evidence.
 
 ## Immutable component candidates
 

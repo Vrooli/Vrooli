@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowUpRight, PanelsTopLeft } from "lucide-react";
 import { ApplicationLibrary } from "../features/surfaces/ApplicationLibrary";
@@ -27,7 +28,7 @@ export function AppsPage() {
             block: "start",
           }));
         }}>{t(strings.studio.connectedSurfaces)} <ArrowUpRight size={15} aria-hidden /></Link>
-        <button type="button" className="studio-text-link" data-testid={selectors.studio.appsChatAction} onClick={() => navigate("/chat")}>{t(strings.studio.continueChat)}</button>
+        <RclButton type="button" className="studio-text-link" data-testid={selectors.studio.appsChatAction} onClick={() => navigate("/chat")}>{t(strings.studio.continueChat)}</RclButton>
       </div>
     </header>
     <ApplicationLibrary onOpenInChat={openInChat} layout="gallery" />

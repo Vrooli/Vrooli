@@ -1,7 +1,7 @@
 import type { PanelRow, Reading } from "../lib/api";
-import { RollingNumber } from "@vrooli/react-component-library/RollingNumber/0.1.6";
+import { RollingNumber } from "@vrooli/react-component-library/RollingNumber/0";
 import { AutoScroll } from "./AutoScroll";
-import { resolveReading, figureValue } from "@vrooli/react-component-library/ProvenanceInk/0.1.3";
+import { resolveReading, figureValue } from "@vrooli/react-component-library/ProvenanceInk/0";
 import { panelEmptyMessage } from "../lib/panelEmptyState";
 import { ReadingTrustLine } from "./ReadingTrustLine";
 
@@ -35,7 +35,9 @@ export function PanelReadout({ reading, maxRows = MAX_ROWS }: Props) {
               <div className="cc-panel-readout__label">{row.label}</div>
               <div className="cc-panel-readout__value"><RollingNumber value={row.value} format="compact" ink={row.ink === "hollow" ? "hollow" : row.ink === "dotted" ? "dotted" : row.ink === "reduced" ? "dimmed" : "solid"} scale="display" /></div>
                 {row.detail ? <small className="cc-panel-readout__detail">{row.detail}</small> : null}
-              <div className="cc-panel-readout__bar" style={{ width: `${Math.max(0, Math.min(100, row.share * 100))}%` }} />
+              <div className="cc-panel-readout__bar" style={{
+                width: `${Math.max(0, Math.min(100, row.share * 100))}%`,
+              }} />
             </div>
           ))}
         </AutoScroll>

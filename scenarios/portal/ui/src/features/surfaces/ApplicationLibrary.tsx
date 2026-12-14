@@ -1,3 +1,4 @@
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -178,7 +179,7 @@ export function ApplicationLibrary({ onOpenInChat, layout, targetMode = "direct"
     </section>}
     <label className="mt-3 block text-sm font-medium">
       <span>{t(strings.appLibrary.search)}</span>
-      <input data-testid={selectors.appLibrary.searchInput} type="search" value={search} onChange={event => updateSearch(event.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-background px-3 py-2 text-app-foreground" />
+      <RclInput data-testid={selectors.appLibrary.searchInput} type="search" value={search} onChange={event => updateSearch(event.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-background px-3 py-2 text-app-foreground" />
     </label>
     {!query.isPending && eligible.length > 0 && applications.length === 0 ? <p role="status" className="mt-3 text-sm">{t(strings.appLibrary.noMatches)}</p> : null}
     <ul data-testid={selectors.appLibrary.list} className={`mt-3 ${compact ? "flex gap-3 overflow-x-auto" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}`}>

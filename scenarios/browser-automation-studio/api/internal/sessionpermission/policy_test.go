@@ -320,6 +320,58 @@ func TestProfileURLScopeIsDenyByDefaultAndDenyWins(t *testing.T) {
 	}
 }
 
+func TestProfileRejectsUnknownOrDuplicateApprovalRequirements(t *testing.T) {
+	for _, requirements := range [][]string{{"observe"}, {"control", "control"}} {
+		if _, err := New(Profile{Effect: EffectAct, Approval: ApprovalNone, Control: true, View: true, URLAllow: []string{"https://example.test/*"}, RequireApprovalFor: requirements}, nil); !errors.Is(err, ErrInvalidProfile) {
+			t.Errorf("approval requirements %v accepted with error %v", requirements, err)
+		}
+	}
+}
+
+func TestProfileURLScopeSupportsOptInHostWildcardAndExactPorts(t *testing.T) {
+	allHTTPS := Profile{URLAllow: []string{"https://*/*"}}
+	for _, tc := range []struct {
+		url     string
+		allowed bool
+	}{
+		{"https://example.test/path", true},
+		{"https://localhost:8443/path", true},
+		{"http://example.test/path", false},
+		{"https://user:pass@example.test/path", false},
+		{"javascript:alert(1)", false},
+	} {
+		if got := allHTTPS.AllowsURL(tc.url); got != tc.allowed {
+			t.Errorf("all-HTTPS scope AllowsURL(%q)=%v, want %v", tc.url, got, tc.allowed)
+		}
+	}
+
+	for _, tc := range []struct {
+		name    string
+		pattern string
+		url     string
+		allowed bool
+	}{
+		{"configured local port", "https://localhost:3000/*", "https://localhost:3000/app", true},
+		{"different local port", "https://localhost:3000/*", "https://localhost:3001/app", false},
+		{"default port implicit", "https://localhost/*", "https://localhost/app", true},
+		{"default port explicit", "https://localhost/*", "https://localhost:443/app", true},
+		{"non-default port denied by exact origin", "https://localhost/*", "https://localhost:3000/app", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			profile := Profile{URLAllow: []string{tc.pattern}}
+			if got := profile.AllowsURL(tc.url); got != tc.allowed {
+				t.Errorf("AllowsURL(%q)=%v, want %v", tc.url, got, tc.allowed)
+			}
+		})
+	}
+	if err := validatePattern("https://*/*"); err != nil {
+		t.Fatalf("explicit host wildcard rejected: %v", err)
+	}
+	if err := validatePattern("https://shop*.example.test/*"); err == nil {
+		t.Fatal("embedded host wildcard accepted")
+	}
+}
+
 func TestAuthorizerEnforcesObserveScopeApprovalAndRawCDP(t *testing.T) {
 	request := ActionRequest{SessionID: "s1", LeaseID: "l1", OwnerID: "o1", CallerID: "caller-1", Kind: "click", CurrentURL: "https://shop.example.test/app/home"}
 	observe, err := New(Profile{Effect: EffectObserve, Approval: ApprovalNone, URLAllow: []string{"https://shop.example.test/*"}}, nil)
@@ -345,6 +397,38 @@ func TestAuthorizerEnforcesObserveScopeApprovalAndRawCDP(t *testing.T) {
 	request.Kind, request.ApprovalReceipt = "raw_cdp", ""
 	if err := approval.Authorize(context.Background(), request); !errors.Is(err, ErrDenied) {
 		t.Fatalf("raw CDP should require unrestricted, got %v", err)
+	}
+}
+
+func TestControlApprovalRequirementDoesNotGateReadOnlyActions(t *testing.T) {
+	profile := Profile{
+		Effect: EffectAct, Approval: ApprovalNone, RequireApprovalFor: []string{"control"},
+		View: true, Control: true, URLAllow: []string{"https://shop.example.test/*"},
+	}
+	policy, err := New(profile, receiptVerifier{accepted: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := ActionRequest{SessionID: "s1", LeaseID: "l1", OwnerID: "o1", CallerID: "caller-1", Kind: "observe", CurrentURL: "https://shop.example.test/app"}
+	if err := policy.Authorize(context.Background(), read); err != nil {
+		t.Fatalf("control approval requirement blocked read-only observation: %v", err)
+	}
+	control := read
+	control.Kind = "click"
+	if err := policy.Authorize(context.Background(), control); !errors.Is(err, ErrDenied) {
+		t.Fatalf("control action without receipt = %v, want denial", err)
+	}
+	control.ApprovalReceipt = "approved"
+	if err := policy.Authorize(context.Background(), control); err != nil {
+		t.Fatalf("control action with a verified receipt was denied: %v", err)
+	}
+	got := policy.ProfileSnapshot().RequireApprovalFor
+	if len(got) != 1 || got[0] != "control" {
+		t.Fatalf("approval requirements were not preserved in the session snapshot: %v", got)
+	}
+	got[0] = "observe"
+	if policy.ProfileSnapshot().RequireApprovalFor[0] != "control" {
+		t.Fatal("snapshot mutation changed the active approval policy")
 	}
 }
 

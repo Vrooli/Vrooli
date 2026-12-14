@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { LoginRequestSchema } from "@vrooli/proto-types/git-control-tower/v1/auth/auth_pb";
 import { authClient } from "../lib/connect";
 
@@ -43,9 +43,9 @@ export function AuthenticatorSignIn({ onSignedIn, onContinueReadOnly }: Authenti
   }
 
   return (
-    <div className="mt-3 rounded-md border border-slate-700 bg-slate-950/50 p-3" data-testid="authenticator-sign-in">
+    <div className="mt-3 rounded-md border border-app-border bg-app-background/50 p-3" data-testid="authenticator-sign-in">
       <p className="text-xs font-medium text-slate-200">Sign in through Scenario Authenticator</p>
-      <p className="mt-1 text-xs text-slate-400">Sign-in is required only for repository mutations. Browsing remains available without it.</p>
+      <p className="mt-1 text-xs text-app-muted-foreground">Sign-in is required only for repository mutations. Browsing remains available without it.</p>
       <div
         className="mt-3 space-y-2"
         role="group"
@@ -53,7 +53,7 @@ export function AuthenticatorSignIn({ onSignedIn, onContinueReadOnly }: Authenti
         <input
           aria-label="Email"
           autoComplete="username"
-          className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 outline-none focus:border-cyan-500"
+          className="w-full rounded border border-app-border bg-app-surface px-2 py-1.5 text-xs text-slate-100 outline-none focus:border-cyan-500"
           onChange={(event) => setEmail(event.target.value)}
           placeholder="you@example.com"
           type="email"
@@ -62,7 +62,7 @@ export function AuthenticatorSignIn({ onSignedIn, onContinueReadOnly }: Authenti
         <input
           aria-label="Password"
           autoComplete="current-password"
-          className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 outline-none focus:border-cyan-500"
+          className="w-full rounded border border-app-border bg-app-surface px-2 py-1.5 text-xs text-slate-100 outline-none focus:border-cyan-500"
           onChange={(event) => setPassword(event.target.value)}
           placeholder="Password"
           type="password"
@@ -78,7 +78,7 @@ export function AuthenticatorSignIn({ onSignedIn, onContinueReadOnly }: Authenti
             size="sm"
             type="button"
             variant="secondary"
-            style={{ background: "transparent" }}
+            className="!bg-transparent"
           >
             Continue read-only
           </Button>

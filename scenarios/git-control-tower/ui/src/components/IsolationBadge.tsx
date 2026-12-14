@@ -28,13 +28,13 @@ const VISUAL: Record<ScenarioIsolation["status"], BadgeVisual> = {
   },
   unknown: {
     Icon: ShieldQuestion,
-    className: "bg-slate-800/60 border-slate-700/60 text-slate-200",
+    className: "bg-app-surface-muted/60 border-app-border/60 text-slate-200",
     headline: "Isolation status unavailable",
     detail: "GCT could not reach test-genie or the scenario is unknown to the auditor. Workflow runs may touch live state.",
   },
   loading: {
     Icon: Loader2,
-    className: "bg-slate-800/40 border-slate-700/40 text-slate-300",
+    className: "bg-app-surface-muted/40 border-app-border/40 text-slate-300",
     headline: "Checking isolation status…",
     detail: "Asking test-genie whether this scenario qualifies for the routed test-db path.",
   },

@@ -404,7 +404,7 @@ func (r *FileWriter) recordStepOutcomeLocked(ctx context.Context, plan contracts
 
 	// Console logs - controlled by CollectConsoleLogs
 	// Add as TimelineArtifact with inline payload for UI access, and also persist to storage
-	if cfg.CollectConsoleLogs && len(outcome.ConsoleLogs) > 0 {
+	if cfg.CollectConsoleLogs {
 		// Add each console log as a TimelineArtifact with inline payload
 		for i, log := range outcome.ConsoleLogs {
 			id := uuid.New()
@@ -434,7 +434,14 @@ func (r *FileWriter) recordStepOutcomeLocked(ctx context.Context, plan contracts
 		}
 
 		// Also persist to storage for TelemetryArtifact reference
-		payload, err := json.Marshal(outcome.ConsoleLogs)
+		// Persist an explicit empty array when capture was requested and the
+		// browser reported no console messages. Without this receipt, downstream
+		// reviewers cannot distinguish a quiet capture from an omitted capture.
+		consoleLogs := outcome.ConsoleLogs
+		if consoleLogs == nil {
+			consoleLogs = []contracts.ConsoleLogEntry{}
+		}
+		payload, err := json.Marshal(consoleLogs)
 		if err != nil && r.log != nil {
 			r.log.WithError(err).Warn("Failed to serialize console logs")
 		} else if err == nil {
@@ -450,7 +457,7 @@ func (r *FileWriter) recordStepOutcomeLocked(ctx context.Context, plan contracts
 
 	// Network events - controlled by CollectNetworkEvents
 	// Add as TimelineArtifact with inline payload for UI access, and also persist to storage
-	if cfg.CollectNetworkEvents && len(outcome.Network) > 0 {
+	if cfg.CollectNetworkEvents {
 		// Add each network event as a TimelineArtifact with inline payload
 		for i, event := range outcome.Network {
 			id := uuid.New()
@@ -483,7 +490,14 @@ func (r *FileWriter) recordStepOutcomeLocked(ctx context.Context, plan contracts
 		}
 
 		// Also persist to storage for TelemetryArtifact reference
-		payload, err := json.Marshal(outcome.Network)
+		// Keep a receipt for quiet windows too. An empty array means network
+		// observation ran and saw no events; no artifact means it was not
+		// requested or could not be persisted.
+		networkEvents := outcome.Network
+		if networkEvents == nil {
+			networkEvents = []contracts.NetworkEvent{}
+		}
+		payload, err := json.Marshal(networkEvents)
 		if err != nil && r.log != nil {
 			r.log.WithError(err).Warn("Failed to serialize network events")
 		} else if err == nil {

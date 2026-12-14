@@ -49,7 +49,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Welcome to Browser Automation Studio",
       description:
         "Let's take a quick tour to help you create your first automated workflow. You can drag this panel anywhere on the screen.",
-      icon: <Sparkles size={24} className="text-amber-400" />,
+      icon: <Sparkles size={24} className="text-[color:var(--color-warning-amber-400)]" />,
     },
 
     // Step 2: Explain workflows and 3 creation methods
@@ -60,7 +60,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Three Ways to Create Workflows",
       description:
         "You can create workflows by Recording browser actions, using AI to navigate for you, or building visually with drag-and-drop. We'll start with Recording - the easiest way to get started.",
-      icon: <Sparkles size={24} className="text-purple-400" />,
+      icon: <Sparkles size={24} className="text-[color:var(--color-accent-purple-400)]" />,
       anchorSelector: "[data-testid='dashboard-feature-cards']",
       anchorPosition: "bottom",
     },
@@ -72,7 +72,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Open Record Mode",
       description:
         "Let's open Record Mode to start capturing browser actions. When you navigate to a page, every click, scroll, and input will be recorded automatically.",
-      icon: <Circle size={24} className="text-red-400 fill-red-400" />,
+      icon: <Circle size={24} className="text-[color:var(--color-danger-red-400)] fill-[color:var(--color-danger-red-400)]" />,
       actionHint: "Press Next to open Record Mode",
       requiredUrl: "/",
       navigateTo: "/record/new",
@@ -84,7 +84,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Enter a URL",
       description:
         "Type or paste the URL of the website you want to automate. We'll use vrooli.com as an example - it's our landing page!",
-      icon: <Globe size={24} className="text-blue-400" />,
+      icon: <Globe size={24} className="text-[color:var(--color-primary-blue-400)]" />,
       anchorSelector: "[data-testid='browser-url-input']",
       anchorPosition: "bottom",
       actionHint: "Enter a URL (or we'll use vrooli.com)",
@@ -136,7 +136,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Watch the Timeline",
       description:
         "As you scroll and click around the page, each action appears in the timeline on the left. Try interacting with the page to see how actions are captured!",
-      icon: <FileText size={24} className="text-green-400" />,
+      icon: <FileText size={24} className="text-[color:var(--color-success-green-400)]" />,
       anchorSelector: "[data-testid='sidebar-timeline-tab']",
       anchorPosition: "right",
       actionHint: "Scroll or click on the page to see actions appear",
@@ -149,7 +149,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Add Advanced Steps",
       description:
         "Use 'Add Step' to insert complex behaviors like data extraction, assertions, and branching. These are great for building composable workflows and testing website behavior.",
-      icon: <Plus size={24} className="text-blue-400" />,
+      icon: <Plus size={24} className="text-[color:var(--color-primary-blue-400)]" />,
       anchorSelector: "[data-testid='timeline-add-step-button']",
       anchorPosition: "right",
       actionHint: "Click to see available step types",
@@ -173,7 +173,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "AI Navigation",
       description:
         "Let AI navigate for you! Describe what you want to accomplish in natural language, and AI will perform the actions automatically.",
-      icon: <Bot size={24} className="text-purple-400" />,
+      icon: <Bot size={24} className="text-[color:var(--color-accent-purple-400)]" />,
       anchorSelector: "[data-testid='sidebar-auto-tab']",
       anchorPosition: "right",
       actionHint: "Click to see AI navigation",
@@ -204,7 +204,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Replay Style Settings",
       description:
         "Enable replay styling to create polished exports for marketing, demos, and documentation. You can customize the style in Settings anytime.",
-      icon: <Palette size={24} className="text-pink-400" />,
+      icon: <Palette size={24} className="text-[color:var(--color-accent-pink-400)]" />,
       anchorSelector: "[data-testid='browser-replay-style-button']",
       anchorPosition: "bottom",
       actionHint: "Click to toggle replay styling",
@@ -234,7 +234,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Create Your Workflow",
       description:
         "When you're done recording, click 'Create Workflow' to save your recorded actions as a reusable workflow.",
-      icon: <ArrowRight size={24} className="text-blue-400" />,
+      icon: <ArrowRight size={24} className="text-[color:var(--color-primary-blue-400)]" />,
       anchorSelector: "[data-testid='timeline-create-workflow-button']",
       anchorPosition: "top",
       actionHint: "Click 'Create Workflow' to continue",
@@ -257,7 +257,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Name Your Workflow",
       description:
         "Give your workflow a descriptive name and select a project to save it in. Then click 'Generate Workflow' to create it.",
-      icon: <FileText size={24} className="text-blue-400" />,
+      icon: <FileText size={24} className="text-[color:var(--color-primary-blue-400)]" />,
       anchorSelector: "[data-testid='workflow-creation-name-input']",
       anchorPosition: "left",
       actionHint: "Enter a name and click 'Generate Workflow'",
@@ -304,7 +304,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Your Project",
       description:
         "Welcome to your project! The file tree on the left shows all your workflows organized in folders. Click any workflow to see its details.",
-      icon: <FolderTree size={24} className="text-amber-400" />,
+      icon: <FolderTree size={24} className="text-[color:var(--color-warning-amber-400)]" />,
       anchorSelector: "[data-testid='project-file-tree']",
       anchorPosition: "right",
       requiredUrl: /^\/projects/,
@@ -316,7 +316,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Workflow Details",
       description:
         "This panel shows the selected workflow's details - its steps, execution stats, and settings. You can quickly run, edit, or schedule workflows from here.",
-      icon: <FileText size={24} className="text-blue-400" />,
+      icon: <FileText size={24} className="text-[color:var(--color-primary-blue-400)]" />,
       anchorSelector: "[data-testid='workflow-preview-pane']",
       anchorPosition: "left",
       requiredUrl: /^\/projects/,
@@ -328,7 +328,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Run Your Workflow",
       description:
         "Click 'Run' to execute your workflow. You'll see a live preview of each step as it runs, just like during recording!",
-      icon: <Play size={24} className="text-green-400" />,
+      icon: <Play size={24} className="text-[color:var(--color-success-green-400)]" />,
       anchorSelector: "[data-testid='workflow-preview-run-button']",
       anchorPosition: "left",
       actionHint: "We'll try it after a few more tips",
@@ -341,7 +341,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Visual Editor",
       description:
         "For more advanced editing, click 'Open Editor' to use the visual workflow builder. Add conditional logic, loops, and complex branching.",
-      icon: <Sparkles size={24} className="text-purple-400" />,
+      icon: <Sparkles size={24} className="text-[color:var(--color-accent-purple-400)]" />,
       anchorSelector: "[data-testid='workflow-preview-open-editor-button']",
       anchorPosition: "left",
       requiredUrl: /^\/projects/,
@@ -353,7 +353,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Schedule Automation",
       description:
         "Set up schedules to run your workflows automatically - daily reports, hourly checks, or custom cron expressions. Perfect for monitoring and automation.",
-      icon: <Clock size={24} className="text-cyan-400" />,
+      icon: <Clock size={24} className="text-[color:var(--color-info-cyan-400)]" />,
       anchorSelector: "[data-testid='workflow-preview-schedule-section']",
       anchorPosition: "left",
       requiredUrl: /^\/projects/,
@@ -365,7 +365,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "Try Running It!",
       description:
         "Go ahead and click 'Run' to see your workflow in action. Watch as each recorded step is replayed automatically. After running, you can export the replay as video, GIF, or JSON!",
-      icon: <Play size={24} className="text-green-400" />,
+      icon: <Play size={24} className="text-[color:var(--color-success-green-400)]" />,
       anchorSelector: "[data-testid='workflow-preview-run-button']",
       anchorPosition: "left",
       actionHint: "Click 'Run' to execute your workflow",
@@ -380,7 +380,7 @@ function getDefaultTourSteps(): TourStep[] {
       title: "You're All Set!",
       description:
         "Congratulations! You now know the basics of Browser Automation Studio. Explore AI-assisted recording, visual editing, and scheduling to unlock even more power. Happy automating!",
-      icon: <CheckCircle2 size={24} className="text-emerald-400" />,
+      icon: <CheckCircle2 size={24} className="text-[color:var(--color-success-emerald-400)]" />,
     },
   ];
 
@@ -575,8 +575,23 @@ export function GuidedTour({
 
   // Refs
   const panelRef = useRef<HTMLDivElement>(null);
+  const highlightRef = useRef<HTMLDivElement>(null);
   const hasInitializedRef = useRef(false);
   const previousStepRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    panelRef.current?.style.setProperty("--tour-x", `${position.x}px`);
+    panelRef.current?.style.setProperty("--tour-y", `${position.y}px`);
+  }, [position]);
+
+  useEffect(() => {
+    const highlight = highlightRef.current;
+    if (!highlight || !anchorRect || isPaused) return;
+    highlight.style.setProperty("--anchor-left", `${anchorRect.left - 6}px`);
+    highlight.style.setProperty("--anchor-top", `${anchorRect.top - 6}px`);
+    highlight.style.setProperty("--anchor-width", `${anchorRect.width + 12}px`);
+    highlight.style.setProperty("--anchor-height", `${anchorRect.height + 12}px`);
+  }, [anchorRect, isPaused]);
 
   // Derived state (currentStep can be undefined if index is out of range)
   const currentStep = resolvedSteps[currentStepIndex] ?? null;
@@ -1000,31 +1015,6 @@ export function GuidedTour({
   // Highlight Styles (with pulsing glow effect)
   // ============================================================================
 
-  const highlightStyles = useMemo(() => {
-    if (!anchorRect || isPaused) return null;
-
-    const padding = 6;
-    return {
-      position: "fixed" as const,
-      left: anchorRect.left - padding,
-      top: anchorRect.top - padding,
-      width: anchorRect.width + padding * 2,
-      height: anchorRect.height + padding * 2,
-      borderRadius: 12,
-      border: "3px solid rgba(59, 130, 246, 0.9)",
-      boxShadow: `
-        0 0 0 4000px rgba(0, 0, 0, 0.25),
-        0 0 0 6px rgba(59, 130, 246, 0.3),
-        0 0 20px rgba(59, 130, 246, 0.5),
-        0 0 40px rgba(59, 130, 246, 0.3)
-      `,
-      pointerEvents: "none" as const,
-      zIndex: 9998,
-      transition: "all 0.3s ease-out",
-      animation: "tour-pulse 2s ease-in-out infinite",
-    };
-  }, [anchorRect, isPaused]);
-
   // ============================================================================
   // Render
   // ============================================================================
@@ -1048,16 +1038,15 @@ export function GuidedTour({
           }
         `}</style>
         <div
-          className="fixed bottom-4 right-4 z-[9999] bg-gray-900/95 backdrop-blur-md border border-gray-700 rounded-xl p-4 shadow-2xl max-w-sm"
-          style={{ animation: "tour-slide-in 0.3s ease-out" }}
+          className="fixed bottom-4 right-4 z-[9999] bg-[color:var(--color-neutral-gray-900)]/95 backdrop-blur-md border border-[color:var(--color-neutral-gray-700)] rounded-xl p-4 shadow-2xl max-w-sm animate-[tour-slide-in_0.3s_ease-out]"
         >
           <div className="flex items-start gap-3">
-            <div className="p-2 bg-blue-500/20 rounded-lg">
-              <Sparkles size={20} className="text-blue-400" />
+            <div className="p-2 bg-[color:var(--color-primary-blue-500)]/20 rounded-lg">
+              <Sparkles size={20} className="text-[color:var(--color-primary-blue-400)]" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-medium text-white">Continue tutorial?</p>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <p className="text-sm font-medium text-[color:var(--color-contrast-light)]">Continue tutorial?</p>
+              <p className="text-xs text-[color:var(--color-neutral-gray-400)] mt-0.5">
                 Step {currentStepIndex + 1}: {currentStep?.title ?? 'Loading...'}
               </p>
             </div>
@@ -1065,14 +1054,14 @@ export function GuidedTour({
           <div className="flex gap-2 mt-3">
             <button
               onClick={handleResume}
-              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
+              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium bg-app-primary hover:bg-[color:var(--color-primary-blue-500)] text-[color:var(--color-contrast-light)] rounded-lg transition-colors"
             >
               <Play size={14} />
               Resume
             </button>
             <button
               onClick={handleRestart}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 text-sm text-gray-300 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 text-sm text-[color:var(--color-neutral-gray-300)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
               title="Start tutorial from the beginning"
             >
               <RotateCcw size={14} />
@@ -1080,7 +1069,7 @@ export function GuidedTour({
             </button>
             <button
               onClick={handleSkip}
-              className="px-3 py-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+              className="px-3 py-2 text-sm text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
             >
               Skip
             </button>
@@ -1113,7 +1102,13 @@ export function GuidedTour({
       `}</style>
 
       {/* Highlight around anchor element */}
-      {highlightStyles && <div style={highlightStyles} aria-hidden="true" />}
+      {anchorRect && !isPaused && (
+        <div
+          ref={highlightRef}
+          className="fixed left-[var(--anchor-left)] top-[var(--anchor-top)] h-[var(--anchor-height)] w-[var(--anchor-width)] pointer-events-none z-[9998] rounded-xl border-[3px] border-[rgba(59,130,246,0.9)] shadow-[0_0_0_4000px_rgba(0,0,0,0.25),0_0_0_6px_rgba(59,130,246,0.3),0_0_20px_rgba(59,130,246,0.5),0_0_40px_rgba(59,130,246,0.3)] transition-all duration-300 animate-[tour-pulse_2s_ease-in-out_infinite]"
+          aria-hidden="true"
+        />
+      )}
 
       {/* Tour panel */}
       <div
@@ -1121,28 +1116,23 @@ export function GuidedTour({
         role="dialog"
         aria-modal="false"
         aria-label="Guided Tour"
-        className={`fixed z-[9999] w-[360px] bg-gray-900/95 backdrop-blur-md border border-gray-700 rounded-xl shadow-2xl ${
+        className={`fixed left-[var(--tour-x)] top-[var(--tour-y)] z-[9999] w-[360px] bg-[color:var(--color-neutral-gray-900)]/95 backdrop-blur-md border border-[color:var(--color-neutral-gray-700)] rounded-xl shadow-2xl ${
           isDragging ? "cursor-grabbing" : ""
-        }`}
-        style={{
-          left: position.x,
-          top: position.y,
-          transition: isDragging ? "none" : "left 0.3s ease-out, top 0.3s ease-out",
-        }}
+        } ${isDragging ? "[transition:none]" : "transition-[left,top] duration-300 ease-out"}`}
       >
         {/* Drag handle */}
         <div
           onMouseDown={handleMouseDown}
-          className="flex items-center justify-between px-4 py-2.5 border-b border-gray-800 cursor-grab active:cursor-grabbing bg-gray-800/50 rounded-t-xl"
+          className="flex items-center justify-between px-4 py-2.5 border-b border-[color:var(--color-neutral-gray-800)] cursor-grab active:cursor-grabbing bg-[color:var(--color-neutral-gray-800)]/50 rounded-t-xl"
         >
-          <div className="flex items-center gap-2 text-gray-400">
+          <div className="flex items-center gap-2 text-[color:var(--color-neutral-gray-400)]">
             <GripHorizontal size={16} className="opacity-50" />
             <span className="text-xs font-medium">Tutorial</span>
           </div>
           <div className="flex items-center gap-1">
             <button
               onClick={handlePause}
-              className="p-1.5 text-gray-500 hover:text-gray-300 hover:bg-gray-700 rounded-md transition-colors"
+              className="p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-md transition-colors"
               aria-label="Pause tour"
               title="Pause tour"
             >
@@ -1150,7 +1140,7 @@ export function GuidedTour({
             </button>
             <button
               onClick={handleSkip}
-              className="p-1.5 text-gray-500 hover:text-gray-300 hover:bg-gray-700 rounded-md transition-colors"
+              className="p-1.5 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-md transition-colors"
               aria-label="Close tour"
             >
               <X size={14} />
@@ -1162,39 +1152,39 @@ export function GuidedTour({
         <div className="p-5">
           {/* Icon and title */}
           <div className="flex items-start gap-3 mb-3">
-            <div className="flex-shrink-0 p-2.5 bg-gray-800 rounded-lg border border-gray-700">
+            <div className="flex-shrink-0 p-2.5 bg-[color:var(--color-neutral-gray-800)] rounded-lg border border-[color:var(--color-neutral-gray-700)]">
               {currentStep?.icon}
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="text-base font-semibold text-white leading-tight">
+              <h3 className="text-base font-semibold text-[color:var(--color-contrast-light)] leading-tight">
                 {currentStep?.title}
               </h3>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <p className="text-xs text-[color:var(--color-neutral-gray-400)] mt-0.5">
                 Step {currentStepIndex + 1} of {resolvedSteps.length}
               </p>
             </div>
           </div>
 
           {/* Description */}
-          <p className="text-sm text-gray-300 leading-relaxed mb-4">
+          <p className="text-sm text-[color:var(--color-neutral-gray-300)] leading-relaxed mb-4">
             {currentStep?.description}
           </p>
 
           {/* Action hint */}
           {currentStep?.actionHint && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-blue-500/10 border border-blue-500/30 rounded-lg mb-4">
-              <Circle size={10} className="text-blue-400 fill-blue-400 flex-shrink-0" />
-              <span className="text-xs text-blue-300">{currentStep.actionHint}</span>
+            <div className="flex items-center gap-2 px-3 py-2 bg-[color:var(--color-primary-blue-500)]/10 border border-[color:var(--color-primary-blue-500)]/30 rounded-lg mb-4">
+              <Circle size={10} className="text-[color:var(--color-primary-blue-400)] fill-[color:var(--color-primary-blue-400)] flex-shrink-0" />
+              <span className="text-xs text-[color:var(--color-primary-blue-300)]">{currentStep.actionHint}</span>
             </div>
           )}
 
           {/* Progress bar */}
-          <div className="h-1.5 bg-gray-800 rounded-full mb-4 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-300"
-              style={{
-                width: `${((currentStepIndex + 1) / resolvedSteps.length) * 100}%`,
-              }}
+          <div className="h-1.5 bg-[color:var(--color-neutral-gray-800)] rounded-full mb-4 overflow-hidden">
+            <progress
+              className="block h-full w-full appearance-none rounded-full accent-[color:var(--color-primary-blue-500)]"
+              value={currentStepIndex + 1}
+              max={resolvedSteps.length}
+              aria-label="Tour progress"
             />
           </div>
 
@@ -1205,8 +1195,8 @@ export function GuidedTour({
               disabled={isFirstStep || pendingAutoAction}
               className={`flex items-center gap-1 px-3 py-1.5 text-sm rounded-lg transition-colors ${
                 isFirstStep || pendingAutoAction
-                  ? "text-gray-600 cursor-not-allowed"
-                  : "text-gray-400 hover:text-white hover:bg-gray-800"
+                  ? "text-[color:var(--color-neutral-gray-600)] cursor-not-allowed"
+                  : "text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)]"
               }`}
             >
               <ChevronLeft size={16} />
@@ -1219,7 +1209,7 @@ export function GuidedTour({
                 <button
                   onClick={handleRestart}
                   disabled={pendingAutoAction}
-                  className="flex items-center gap-1 px-3 py-1.5 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+                  className="flex items-center gap-1 px-3 py-1.5 text-sm text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
                   title="Start the tutorial again"
                 >
                   <RotateCcw size={14} />
@@ -1230,7 +1220,7 @@ export function GuidedTour({
               <button
                 onClick={handleNext}
                 disabled={pendingAutoAction}
-                className="flex items-center gap-1 px-4 py-1.5 text-sm font-medium bg-blue-600 hover:bg-blue-500 disabled:bg-blue-600/50 text-white rounded-lg transition-colors min-w-[100px] justify-center"
+                className="flex items-center gap-1 px-4 py-1.5 text-sm font-medium bg-app-primary hover:bg-[color:var(--color-primary-blue-500)] disabled:bg-app-primary/50 text-[color:var(--color-contrast-light)] rounded-lg transition-colors min-w-[100px] justify-center"
               >
                 {pendingAutoAction ? (
                   <>
@@ -1254,8 +1244,8 @@ export function GuidedTour({
         </div>
 
         {/* Keyboard hint */}
-        <div className="px-4 py-2 border-t border-gray-800 text-center">
-          <span className="text-[10px] text-gray-500">
+        <div className="px-4 py-2 border-t border-[color:var(--color-neutral-gray-800)] text-center">
+          <span className="text-[10px] text-[color:var(--color-neutral-gray-500)]">
             Arrow keys to navigate · Esc to close · Drag to move
           </span>
         </div>

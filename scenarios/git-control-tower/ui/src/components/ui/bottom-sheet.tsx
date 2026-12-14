@@ -43,7 +43,7 @@ export function BottomSheetAction({
   testId,
 }: BottomSheetActionProps) {
   const variantClasses = {
-    default: "text-slate-200 hover:bg-slate-800/60 active:bg-slate-700",
+    default: "text-slate-200 hover:bg-app-surface-muted/60 active:bg-slate-700",
     danger: "text-red-300 hover:bg-red-950/40 active:bg-red-900/40",
     success: "text-emerald-300 hover:bg-emerald-950/40 active:bg-emerald-900/40"
   };
@@ -57,7 +57,7 @@ export function BottomSheetAction({
       className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${variantClasses[variant]}`}
     >
       {icon && (
-        <span className="flex-shrink-0 h-9 w-9 flex items-center justify-center rounded-full bg-slate-800/60">
+        <span className="flex-shrink-0 h-9 w-9 flex items-center justify-center rounded-full bg-app-surface-muted/60">
           {icon}
         </span>
       )}

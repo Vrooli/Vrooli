@@ -24,8 +24,9 @@ var clientFactory = func(core *cliapp.ScenarioApp) advisory_v1connect.AdvisorySe
 
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	bindings := map[string]cliapp.PrimitiveHandler{
-		"AdvisoryService.CollectStagedMessage":    cliapp.ProtoOperational(collect, collectionReport),
-		"AdvisoryService.GetStagedMessageMetrics": cliapp.ProtoOperational(metrics, metricsReport),
+		"AdvisoryService.CollectStagedMessage":         cliapp.ProtoOperational(collect, collectionReport),
+		"AdvisoryService.GetStagedMessageMetrics":      cliapp.ProtoOperational(metrics, metricsReport),
+		"AdvisoryService.GetWorktreeSelectionTimeline": cliapp.ProtoOperational(timeline, timelineReport),
 		"AdvisoryService.CheckStagedMessage": cliapp.ProtoOperational(check, func(_ cliapp.OperationContext, r *v1.CheckStagedMessageResponse) cliapp.OperationalReport {
 			return cliapp.OperationalReport{Status: []string{fmt.Sprintf("Applicable: %t", r.GetApplicable()), "Current snapshot: " + r.GetCurrentSnapshotDigest(), r.GetReason()}}
 		}),
@@ -217,8 +218,31 @@ func metricsReport(_ cliapp.OperationContext, r *v1.StagedMessageMetrics) cliapp
 	report := cliapp.OperationalReport{Status: []string{
 		"Observed at: " + r.GetObservedAt(),
 		fmt.Sprintf("Jobs: %d; terminal: %d; awaiting provider: %d; failed: %d", r.GetJobs(), r.GetTerminalJobs(), r.GetAwaitingProviderJobs(), r.GetFailedJobs()),
-		fmt.Sprintf("Terminal duration: %d samples / %d ms total", r.GetTerminalDurationCount(), r.GetTerminalDurationMillisTotal()),
+		fmt.Sprintf("Terminal duration: %d known of %d terminal jobs / %d ms total; %d samples (unknown %d, capped %t), p50 %s, p95 %s, p99 %s",
+			r.GetTerminalDurationCount(), r.GetTerminalJobs(), r.GetTerminalDurationMillisTotal(),
+			r.GetTerminalDurationSampleCount(), r.GetTerminalDurationUnknownCount(), r.GetTerminalDurationSamplesCapped(),
+			metricPercentile(r.TerminalDurationP50Millis), metricPercentile(r.TerminalDurationP95Millis), metricPercentile(r.TerminalDurationP99Millis)),
+		fmt.Sprintf("Active queue age: %d samples (unknown %d), p50 %s, p95 %s, p99 %s",
+			r.GetActiveQueueAgeCount(), r.GetActiveQueueAgeUnknownCount(),
+			metricPercentile(r.ActiveQueueAgeP50Millis), metricPercentile(r.ActiveQueueAgeP95Millis), metricPercentile(r.ActiveQueueAgeP99Millis)),
+		fmt.Sprintf("Queue capture to first stage: %d samples (unknown %d, capped %t), p50 %s, p95 %s, p99 %s",
+			r.GetQueueToStageCount(), r.GetQueueToStageUnknownCount(), r.GetQueueToStageSamplesCapped(),
+			metricPercentile(r.QueueToStageP50Millis), metricPercentile(r.QueueToStageP95Millis), metricPercentile(r.QueueToStageP99Millis)),
+		fmt.Sprintf("Queue capture to suggestion job: %d samples (unknown %d, capped %t), p50 %s, p95 %s, p99 %s",
+			r.GetQueueToAttachedJobCount(), r.GetQueueToAttachedJobUnknownCount(), r.GetQueueToAttachedJobSamplesCapped(),
+			metricPercentile(r.QueueToAttachedJobP50Millis), metricPercentile(r.QueueToAttachedJobP95Millis), metricPercentile(r.QueueToAttachedJobP99Millis)),
+		fmt.Sprintf("Agent Manager Start call: %d samples (unknown %d, pending %d, capped %t), p50 %s, p95 %s, p99 %s",
+			r.GetProviderStartCallSampleCount(), r.GetProviderStartCallUnknownCount(), r.GetProviderStartCallPendingCount(), r.GetProviderStartCallSamplesCapped(),
+			metricPercentile(r.ProviderStartCallP50Millis), metricPercentile(r.ProviderStartCallP95Millis), metricPercentile(r.ProviderStartCallP99Millis)),
 		fmt.Sprintf("Proven zero-work refusals: %d; duplicate retries: %d", r.GetProvenZeroWorkRefusals(), r.GetDuplicateRetries()),
+		fmt.Sprintf("AI usage: %d tokens across %d known jobs (%d unknown); charge %d micro-USD across %d known jobs (%d unknown)",
+			r.GetTokensUsedTotal(), r.GetTokenUsageKnownJobs(), r.GetTokenUsageUnknownJobs(),
+			r.GetChargeMicroUsdTotal(), r.GetChargeKnownJobs(), r.GetChargeUnknownJobs()),
+		fmt.Sprintf("Execution start known: %d jobs (%d unknown); ambiguous owner outcomes: %d of %d jobs (%s); jobs with duplicate retries: %d",
+			r.GetExecutionStartKnownJobs(), r.GetExecutionStartUnknownJobs(), r.GetAmbiguousOutcomeJobs(), r.GetJobs(), metricRatio(r.AmbiguousOutcomeRate), r.GetJobsWithDuplicateRetries()),
+		fmt.Sprintf("Actual retries: %d attempts; %d of %d retry-eligible jobs retried (%s); lineage known for %d jobs (%d unknown)",
+			r.GetRetryAttempts(), r.GetRetriedEligibleJobs(), r.GetRetryEligibleJobs(), metricRatio(r.RetryRate),
+			r.GetRetryLineageKnownJobs(), r.GetRetryLineageUnknownJobs()),
 		fmt.Sprintf("Stuck dispatch: %d; stuck reconciliation: %d (threshold %d seconds)", r.GetStuckDispatch(), r.GetStuckReconciliation(), r.GetStuckThresholdSeconds()),
 	}}
 	if r.FailureRate != nil {
@@ -233,6 +257,20 @@ func metricsReport(_ cliapp.OperationContext, r *v1.StagedMessageMetrics) cliapp
 		report.Status = append(report.Status, fmt.Sprintf("Failures %s: %d", code, r.GetFailuresByCode()[code]))
 	}
 	return report
+}
+
+func metricPercentile(value *int64) string {
+	if value == nil {
+		return "unavailable"
+	}
+	return fmt.Sprintf("%d ms", *value)
+}
+
+func metricRatio(value *float64) string {
+	if value == nil {
+		return "unavailable"
+	}
+	return fmt.Sprintf("%.2f%%", *value*100)
 }
 
 func jobReport(_ cliapp.OperationContext, r *v1.StagedMessageJob) cliapp.OperationalReport {

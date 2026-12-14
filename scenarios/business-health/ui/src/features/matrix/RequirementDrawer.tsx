@@ -3,8 +3,8 @@ import { X } from "lucide-react";
 import type { MatrixRow } from "@vrooli/proto-types/business-health/v1/contract/contract_pb";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { StatusBadge as StatusChip } from "@vrooli/react-component-library/StatusBadge/1";
 import { EvidenceSummary } from "./EvidenceSummary";
 import { selectors } from "../../consts/selectors";
@@ -12,6 +12,7 @@ import { strings } from "../../consts/strings";
 import { errorMessage } from "../../lib/errorMessage";
 import { useLogAttestation } from "./useMatrix";
 import { useTranslation } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export interface RequirementDrawerProps {
   readonly scenario: string;
@@ -60,7 +61,7 @@ export function RequirementDrawer({ scenario, row, onClose }: RequirementDrawerP
             {row.requirementTitle || row.otTitle || t(strings.matrix.drawer.title)}
           </h3>
         </div>
-        <button
+        <RclButton
           type="button"
           data-testid={selectors.matrix.drawerClose}
           onClick={onClose}
@@ -68,7 +69,7 @@ export function RequirementDrawer({ scenario, row, onClose }: RequirementDrawerP
           className="rounded-control p-1 text-app-muted-foreground hover:bg-app-surface-muted hover:text-app-foreground"
         >
           <X aria-hidden="true" className="h-4 w-4" />
-        </button>
+        </RclButton>
       </header>
 
       <div className="flex flex-col gap-4 px-4 py-4">

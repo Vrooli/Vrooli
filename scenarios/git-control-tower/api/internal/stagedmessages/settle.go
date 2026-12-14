@@ -2,8 +2,10 @@ package stagedmessages
 
 import (
 	"context"
+	"sync"
 
 	"git-control-tower/internal/reviewjobs"
+	"golang.org/x/sync/errgroup"
 )
 
 // MaxSettledPerPass bounds owner reads in one background pass.
@@ -39,42 +41,56 @@ func (s *Service) Settle(ctx context.Context, directory func(context.Context, st
 	}
 	s.settleCursor = active[len(active)-1].ID
 	settled := 0
+	var resultsMu sync.Mutex
+	var workers errgroup.Group
+	workers.SetLimit(maxConcurrentSuggestionAdvances)
 	for _, row := range active {
 		if ctx.Err() != nil {
-			return settled, ctx.Err()
+			break
 		}
-		job, err := s.store.Get(ctx, row.ID)
-		if err != nil {
-			continue
-		}
-		input, err := decodeDraftInput([]byte(job.InputJSON))
-		if err != nil {
-			continue
-		}
-		if row.ExecutionID != "" && !row.CancelRequested {
-			execution, ownerErr := s.provider.Get(ctx, job.ExecutionID, input)
-			if ownerErr != nil || !terminal(reviewjobs.State(execution.Status)) {
-				continue
+		row := row
+		workers.Go(func() error {
+			if ctx.Err() != nil {
+				return nil
 			}
-		}
-		dir, err := directory(ctx, job.RepositoryID)
-		if err != nil {
-			continue
-		}
-		// Background settlement is an explicit lifecycle advance; public GETs
-		// remain observational and cannot dispatch or mutate owner state.
-		action := "get"
-		if row.ExecutionID == "" && !row.CancelRequested {
-			action = "advance"
-		} else if row.CancelRequested && row.ExecutionID == "" {
-			action = "advance"
-		} else if row.CancelRequested {
-			action = "cancel"
-		}
-		projected, err := s.advanceRead(ctx, job.RepositoryID, dir, job, action, 0)
-		if err == nil && terminal(reviewjobs.State(projected.Status)) {
-			settled++
-		}
+			job, err := s.store.Get(ctx, row.ID)
+			if err != nil {
+				return nil
+			}
+			input, err := decodeDraftInput([]byte(job.InputJSON))
+			if err != nil {
+				return nil
+			}
+			if row.ExecutionID != "" && !row.CancelRequested {
+				execution, ownerErr := s.provider.Get(ctx, job.ExecutionID, input)
+				if ownerErr != nil || !terminal(reviewjobs.State(execution.Status)) {
+					return nil
+				}
+			}
+			dir, err := directory(ctx, job.RepositoryID)
+			if err != nil {
+				return nil
+			}
+			// Background settlement is an explicit lifecycle advance; public GETs
+			// remain observational and cannot dispatch or mutate owner state.
+			action := "get"
+			if row.ExecutionID == "" {
+				action = "advance"
+			} else if row.CancelRequested {
+				action = "cancel"
+			}
+			projected, err := s.advanceRead(ctx, job.RepositoryID, dir, job, action, 0)
+			if err == nil && terminal(reviewjobs.State(projected.Status)) {
+				resultsMu.Lock()
+				settled++
+				resultsMu.Unlock()
+			}
+			return nil
+		})
+	}
+	_ = workers.Wait()
+	if ctx.Err() != nil {
+		return settled, ctx.Err()
 	}
 	return settled, nil
 }

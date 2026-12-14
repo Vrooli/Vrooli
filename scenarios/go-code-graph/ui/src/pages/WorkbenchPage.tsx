@@ -4,17 +4,19 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { EmptyState } from "../components/EmptyState";
-import { ErrorState } from "../components/ErrorState";
-import { LoadingState } from "../components/LoadingState";
-import { Tabs } from "@vrooli/react-component-library/Tabs/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { RequestErrorNotice as ErrorState } from "../components/RequestErrorNotice";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { useExtract } from "../features/explorer/controllers/useExtract";
 import { summarizeGraph } from "../features/explorer/lib/graphAdapter";
 import { ExplorerTab } from "../features/explorer/ExplorerTab";
 import { WarningsTab } from "../features/warnings/WarningsTab";
 import { RewriteTab } from "../features/rewrite/RewriteTab";
 import { FixturesTab } from "../features/fixtures/FixturesTab";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const TAB_GRAPH = "graph";
 const TAB_WARNINGS = "warnings";
@@ -119,16 +121,7 @@ export function WorkbenchPage() {
             placeholder={t(strings.workbench.extract.projectDirPlaceholder)}
           />
         </label>
-        <label className="flex items-center gap-2 text-sm md:pb-3">
-          <input
-            type="checkbox"
-            data-testid={selectors.workbench.extractBar.includeVendor}
-            checked={includeVendor}
-            onChange={(e) => setIncludeVendor(e.target.checked)}
-            className="h-4 w-4 rounded border-app-border"
-          />
-          <span>{t(strings.workbench.extract.includeVendor)}</span>
-        </label>
+        <RclCheckbox className="flex items-center gap-2 text-sm md:pb-3" label={<><span>{t(strings.workbench.extract.includeVendor)}</span></>} data-testid={selectors.workbench.extractBar.includeVendor} checked={includeVendor} onChange={(e) => setIncludeVendor(e.target.checked)} />
         <Button
           type="submit"
           data-testid={selectors.workbench.extractBar.submit}
@@ -146,6 +139,7 @@ export function WorkbenchPage() {
           <EmptyState
             title={t(strings.workbench.status.idleTitle)}
             description={t(strings.workbench.status.idleDescription)}
+            density="compact"
           />
         </div>
       ) : extract.isPending ? (

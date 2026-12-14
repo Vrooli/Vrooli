@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { LANDING_PAGE_URL as LPBS_URL } from '@shared/upgradeDestination';
-import { AuthClient } from '@vrooli/react-component-library/AuthClient/1.0.0';
+import { AuthClient } from '@vrooli/react-component-library/AuthClient/1';
 
 const WEB_ACCESS_TOKEN_KEY = 'vrooli.web.access-token';
 const AUTH_STATE_KEY = 'auth_state';

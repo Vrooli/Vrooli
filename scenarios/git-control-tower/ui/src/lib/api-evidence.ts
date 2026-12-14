@@ -44,7 +44,7 @@ export function startRun(input: StartRunInput): Promise<StartRunResponse> {
   return evidenceClient.startRun(input);
 }
 
-export function listRuns(scenario: string, filters: RunFilters = {}, signal?: AbortSignal): Promise<ListRunsResponse> {
+export async function listRuns(scenario: string, filters: RunFilters = {}, signal?: AbortSignal): Promise<ListRunsResponse> {
   return evidenceClient.listRuns({
     scenario,
     status: filters.status,
@@ -57,7 +57,7 @@ export function listRuns(scenario: string, filters: RunFilters = {}, signal?: Ab
   }, ...(signal ? [{ signal }] : []));
 }
 
-export function getRun(scenario: string, runId: string, filters: ArtifactFilters = {}, signal?: AbortSignal): Promise<GetRunResponse> {
+export async function getRun(scenario: string, runId: string, filters: ArtifactFilters = {}, signal?: AbortSignal): Promise<GetRunResponse> {
   return evidenceClient.getRun({
     scenario,
     runId,
@@ -68,7 +68,7 @@ export function getRun(scenario: string, runId: string, filters: ArtifactFilters
   }, ...(signal ? [{ signal }] : []));
 }
 
-export function listEvidence(scenario: string, filters: EvidenceFilters = {}, signal?: AbortSignal): Promise<ListEvidenceResponse> {
+export async function listEvidence(scenario: string, filters: EvidenceFilters = {}, signal?: AbortSignal): Promise<ListEvidenceResponse> {
   return evidenceClient.listEvidence({
     scenario,
     kinds: filters.kinds,

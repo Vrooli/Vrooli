@@ -29,27 +29,27 @@ interface ExecutionListItemProps {
 const StatusIcon: React.FC<{ status: ExecutionStatus; size?: number }> = ({ status, size = 16 }) => {
   switch (status) {
     case 'completed':
-      return <CheckCircle size={size} className="text-green-400" />;
+      return <CheckCircle size={size} className="text-[color:var(--color-success-green-400)]" />;
     case 'failed':
-      return <XCircle size={size} className="text-red-400" />;
+      return <XCircle size={size} className="text-[color:var(--color-danger-red-400)]" />;
     case 'running':
-      return <Loader size={size} className="text-blue-400 animate-spin" />;
+      return <Loader size={size} className="text-[color:var(--color-primary-blue-400)] animate-spin" />;
     case 'pending':
-      return <Clock size={size} className="text-yellow-400" />;
+      return <Clock size={size} className="text-[color:var(--color-warning-yellow-400)]" />;
     case 'cancelled':
-      return <Ban size={size} className="text-gray-400" />;
+      return <Ban size={size} className="text-[color:var(--color-neutral-gray-400)]" />;
     default:
-      return <AlertCircle size={size} className="text-gray-400" />;
+      return <AlertCircle size={size} className="text-[color:var(--color-neutral-gray-400)]" />;
   }
 };
 
 const StatusBadge: React.FC<{ status: ExecutionStatus }> = ({ status }) => {
   const config = {
-    completed: { bg: 'bg-green-500/20', text: 'text-green-400', label: 'Completed' },
-    failed: { bg: 'bg-red-500/20', text: 'text-red-400', label: 'Failed' },
-    running: { bg: 'bg-blue-500/20', text: 'text-blue-400', label: 'Running' },
-    pending: { bg: 'bg-yellow-500/20', text: 'text-yellow-400', label: 'Pending' },
-    cancelled: { bg: 'bg-gray-500/20', text: 'text-gray-400', label: 'Cancelled' },
+    completed: { bg: 'bg-[color:var(--color-success-green-500)]/20', text: 'text-[color:var(--color-success-green-400)]', label: 'Completed' },
+    failed: { bg: 'bg-[color:var(--color-danger-red-500)]/20', text: 'text-[color:var(--color-danger-red-400)]', label: 'Failed' },
+    running: { bg: 'bg-[color:var(--color-primary-blue-500)]/20', text: 'text-[color:var(--color-primary-blue-400)]', label: 'Running' },
+    pending: { bg: 'bg-[color:var(--color-warning-yellow-500)]/20', text: 'text-[color:var(--color-warning-yellow-400)]', label: 'Pending' },
+    cancelled: { bg: 'bg-[color:var(--color-neutral-gray-500)]/20', text: 'text-[color:var(--color-neutral-gray-400)]', label: 'Cancelled' },
   };
   const { bg, text, label } = config[status] ?? config.cancelled;
 
@@ -68,9 +68,9 @@ const ExecutionListItem = React.memo(function ExecutionListItem({
   return (
     <div
       onClick={() => onViewExecution(execution.id, execution.workflowId)}
-      className="group flex items-center gap-3 p-3 rounded-lg hover:bg-gray-700/50 cursor-pointer transition-colors border border-transparent hover:border-gray-600"
+      className="group flex items-center gap-3 p-3 rounded-lg hover:bg-[color:var(--color-neutral-gray-700)]/50 cursor-pointer transition-colors border border-transparent hover:border-[color:var(--color-neutral-gray-600)]"
     >
-      <div className="flex items-center justify-center w-10 h-10 bg-gray-700/50 rounded-lg transition-colors">
+      <div className="flex items-center justify-center w-10 h-10 bg-[color:var(--color-neutral-gray-700)]/50 rounded-lg transition-colors">
         <StatusIcon status={execution.status} size={20} />
       </div>
       <div className="flex-1 min-w-0">
@@ -78,7 +78,7 @@ const ExecutionListItem = React.memo(function ExecutionListItem({
           <span className="text-sm font-medium text-surface truncate">{execution.workflowName}</span>
           <StatusBadge status={execution.status} />
         </div>
-        <div className="text-xs text-gray-500 truncate">
+        <div className="text-xs text-[color:var(--color-neutral-gray-500)] truncate">
           {execution.projectName && <span>{execution.projectName} &middot; </span>}
           <Clock className="inline w-3 h-3 mr-1" />
           {formatRelativeTime(execution.startedAt)}
@@ -87,10 +87,10 @@ const ExecutionListItem = React.memo(function ExecutionListItem({
           )}
         </div>
         {execution.error && (
-          <div className="text-xs text-red-400 truncate mt-1">{execution.error}</div>
+          <div className="text-xs text-[color:var(--color-danger-red-400)] truncate mt-1">{execution.error}</div>
         )}
       </div>
-      <svg className="w-4 h-4 text-gray-500 group-hover:text-gray-300 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className="w-4 h-4 text-[color:var(--color-neutral-gray-500)] group-hover:text-[color:var(--color-neutral-gray-300)] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
       </svg>
     </div>
@@ -174,20 +174,20 @@ export const GlobalExecutionsView: React.FC<GlobalExecutionsViewProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-[100svh] overflow-hidden bg-flow-bg">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-gray-800 bg-flow-bg/95 backdrop-blur supports-[backdrop-filter]:bg-flow-bg/90">
+      <header className="sticky top-0 z-30 border-b border-[color:var(--color-neutral-gray-800)] bg-flow-bg/95 backdrop-blur supports-[backdrop-filter]:bg-flow-bg/90">
         <div className="px-4 py-4 sm:px-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
                 onClick={onBack}
-                className="p-2 text-subtle hover:text-surface hover:bg-gray-700 rounded-lg transition-colors"
+                className="p-2 text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
                 title="Back to Dashboard"
               >
                 <ChevronLeft size={20} />
               </button>
               <div>
                 <h1 className="text-xl font-bold text-surface">All Executions</h1>
-                <p className="text-sm text-gray-400">
+                <p className="text-sm text-[color:var(--color-neutral-gray-400)]">
                   {isLoading ? 'Loading...' : `${filteredExecutions.length} of ${stats.total} execution${stats.total !== 1 ? 's' : ''}`}
                 </p>
               </div>
@@ -195,7 +195,7 @@ export const GlobalExecutionsView: React.FC<GlobalExecutionsViewProps> = ({
             <button
               onClick={() => fetchAllExecutions(true)}
               disabled={isRefreshing}
-              className="flex items-center gap-2 px-3 py-1.5 text-subtle hover:text-surface bg-gray-800/50 hover:bg-gray-700 border border-gray-700 rounded-lg transition-colors disabled:opacity-50"
+              className="flex items-center gap-2 px-3 py-1.5 text-subtle hover:text-surface bg-[color:var(--color-neutral-gray-800)]/50 hover:bg-[color:var(--color-neutral-gray-700)] border border-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors disabled:opacity-50"
               title="Refresh"
             >
               <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
@@ -208,17 +208,17 @@ export const GlobalExecutionsView: React.FC<GlobalExecutionsViewProps> = ({
             <div className="mt-3 flex items-center gap-4">
               {stats.running > 0 && (
                 <div className="flex items-center gap-1.5 text-sm">
-                  <span className="w-2 h-2 bg-blue-400 rounded-full animate-pulse" />
-                  <span className="text-blue-400 font-medium">{stats.running} running</span>
+                  <span className="w-2 h-2 bg-[color:var(--color-primary-blue-400)] rounded-full animate-pulse" />
+                  <span className="text-[color:var(--color-primary-blue-400)] font-medium">{stats.running} running</span>
                 </div>
               )}
-              <div className="flex items-center gap-1.5 text-sm text-gray-500">
-                <CheckCircle size={14} className="text-green-400" />
+              <div className="flex items-center gap-1.5 text-sm text-[color:var(--color-neutral-gray-500)]">
+                <CheckCircle size={14} className="text-[color:var(--color-success-green-400)]" />
                 <span>{stats.completed} completed</span>
               </div>
               {stats.failed > 0 && (
-                <div className="flex items-center gap-1.5 text-sm text-gray-500">
-                  <XCircle size={14} className="text-red-400" />
+                <div className="flex items-center gap-1.5 text-sm text-[color:var(--color-neutral-gray-500)]">
+                  <XCircle size={14} className="text-[color:var(--color-danger-red-400)]" />
                   <span>{stats.failed} failed</span>
                 </div>
               )}
@@ -228,18 +228,18 @@ export const GlobalExecutionsView: React.FC<GlobalExecutionsViewProps> = ({
           {/* Search and Filters */}
           <div className="mt-4 flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)]" />
               <input
                 type="text"
                 placeholder="Search executions..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-10 py-2 bg-flow-node border border-gray-700 rounded-lg text-surface placeholder-gray-500 focus:outline-none focus:border-flow-accent focus:ring-2 focus:ring-flow-accent/50"
+                className="w-full pl-10 pr-10 py-2 bg-flow-node border border-[color:var(--color-neutral-gray-700)] rounded-lg text-surface placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent focus:ring-2 focus:ring-flow-accent/50"
               />
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)]"
                 >
                   <X size={16} />
                 </button>
@@ -250,7 +250,7 @@ export const GlobalExecutionsView: React.FC<GlobalExecutionsViewProps> = ({
               className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors ${
                 showFilters || statusFilter !== 'all'
                   ? 'bg-flow-accent/20 border-flow-accent text-flow-accent'
-                  : 'bg-gray-800/50 border-gray-700 text-subtle hover:text-surface'
+                  : 'bg-[color:var(--color-neutral-gray-800)]/50 border-[color:var(--color-neutral-gray-700)] text-subtle hover:text-surface'
               }`}
             >
               <Filter size={16} />
@@ -263,8 +263,8 @@ export const GlobalExecutionsView: React.FC<GlobalExecutionsViewProps> = ({
 
           {/* Filter Options */}
           {showFilters && (
-            <div className="mt-3 p-3 bg-gray-800/50 rounded-lg border border-gray-700">
-              <label className="block text-xs text-gray-400 mb-2">Status</label>
+            <div className="mt-3 p-3 bg-[color:var(--color-neutral-gray-800)]/50 rounded-lg border border-[color:var(--color-neutral-gray-700)]">
+              <label className="block text-xs text-[color:var(--color-neutral-gray-400)] mb-2">Status</label>
               <div className="flex flex-wrap gap-2">
                 {[
                   { value: 'all', label: 'All' },
@@ -279,8 +279,8 @@ export const GlobalExecutionsView: React.FC<GlobalExecutionsViewProps> = ({
                     onClick={() => setStatusFilter(option.value as StatusFilter)}
                     className={`px-3 py-1.5 rounded-md text-sm transition-colors ${
                       statusFilter === option.value
-                        ? 'bg-flow-accent text-white'
-                        : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                        ? 'bg-flow-accent text-[color:var(--color-contrast-light)]'
+                        : 'bg-[color:var(--color-neutral-gray-700)] text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-600)]'
                     }`}
                   >
                     {option.label}
@@ -297,24 +297,24 @@ export const GlobalExecutionsView: React.FC<GlobalExecutionsViewProps> = ({
         {isLoading ? (
           <div className="space-y-4">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="animate-pulse flex items-center gap-3 p-3 bg-gray-800/30 rounded-lg">
-                <div className="w-10 h-10 bg-gray-700 rounded-lg" />
+              <div key={i} className="animate-pulse flex items-center gap-3 p-3 bg-[color:var(--color-neutral-gray-800)]/30 rounded-lg">
+                <div className="w-10 h-10 bg-[color:var(--color-neutral-gray-700)] rounded-lg" />
                 <div className="flex-1">
-                  <div className="h-4 bg-gray-700 rounded w-1/3 mb-2" />
-                  <div className="h-3 bg-gray-700/50 rounded w-1/2" />
+                  <div className="h-4 bg-[color:var(--color-neutral-gray-700)] rounded w-1/3 mb-2" />
+                  <div className="h-3 bg-[color:var(--color-neutral-gray-700)]/50 rounded w-1/2" />
                 </div>
               </div>
             ))}
           </div>
         ) : filteredExecutions.length === 0 ? (
           <div className="text-center py-12">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-800 flex items-center justify-center">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[color:var(--color-neutral-gray-800)] flex items-center justify-center">
               {statusFilter !== 'all' ? (
-                <Filter size={28} className="text-gray-500" />
+                <Filter size={28} className="text-[color:var(--color-neutral-gray-500)]" />
               ) : searchTerm ? (
-                <Search size={28} className="text-gray-500" />
+                <Search size={28} className="text-[color:var(--color-neutral-gray-500)]" />
               ) : (
-                <Clock size={28} className="text-gray-500" />
+                <Clock size={28} className="text-[color:var(--color-neutral-gray-500)]" />
               )}
             </div>
             <h3 className="text-lg font-semibold text-surface mb-2">
@@ -324,7 +324,7 @@ export const GlobalExecutionsView: React.FC<GlobalExecutionsViewProps> = ({
                 ? 'No executions found'
                 : 'No executions yet'}
             </h3>
-            <p className="text-gray-400">
+            <p className="text-[color:var(--color-neutral-gray-400)]">
               {statusFilter !== 'all'
                 ? `There are no executions with status "${statusFilter}"`
                 : searchTerm
@@ -337,7 +337,7 @@ export const GlobalExecutionsView: React.FC<GlobalExecutionsViewProps> = ({
                   setSearchTerm('');
                   setStatusFilter('all');
                 }}
-                className="mt-4 text-flow-accent hover:text-blue-400 text-sm"
+                className="mt-4 text-flow-accent hover:text-[color:var(--color-primary-blue-400)] text-sm"
               >
                 Clear filters
               </button>

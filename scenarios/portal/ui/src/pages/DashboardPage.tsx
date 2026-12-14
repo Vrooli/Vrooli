@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useState } from "react";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -31,8 +32,8 @@ export function DashboardPage() {
         <ModeIndicator />
       </div>
       <div className="companion-tabs" role="group" aria-label={t(strings.companion.workspace)}>
-        <button type="button" aria-pressed={compactTab === "chat"} onClick={() => setCompactTab("chat")}>{t(strings.companion.chat)}</button>
-        <button type="button" aria-pressed={compactTab === "desktop"} onClick={() => setCompactTab("desktop")}>{t(strings.companion.desktop)}</button>
+        <RclButton type="button" aria-pressed={compactTab === "chat"} onClick={() => setCompactTab("chat")}>{t(strings.companion.chat)}</RclButton>
+        <RclButton type="button" aria-pressed={compactTab === "desktop"} onClick={() => setCompactTab("desktop")}>{t(strings.companion.desktop)}</RclButton>
       </div>
       <div className="companion-desktop-workspace"><SurfaceCatalog /></div>
       <div className="companion-chat-workspace"><ChatWorkspace /></div>

@@ -685,6 +685,39 @@
           "architecture": {
             "primitive": "proto_list"
           }
+        },
+        {
+          "name": "export-bundle",
+          "description": "Export an exact immutable shot revision with its referenced project media",
+          "positionals": [{ "name": "id", "required": true, "description": "Shot id" }],
+          "flags": [
+            { "name": "revision", "required": true, "description": "Exact immutable revision" },
+            { "name": "out", "required": true, "description": "New package directory path" }
+          ],
+          "binding": { "kind": "local", "handler": "export-bundle" },
+          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal", "filesystem:write"] },
+          "architecture": { "primitive": "action" }
+        },
+        {
+          "name": "verify-bundle",
+          "description": "Verify a shot package and all referenced media offline",
+          "needs_api": false,
+          "flags": [{ "name": "bundle", "required": true, "description": "Shot package directory" }],
+          "binding": { "kind": "local", "handler": "verify-bundle" },
+          "governance": { "effect": "read", "run_eligible": true, "permissions": ["filesystem:read"] },
+          "architecture": { "primitive": "action" }
+        },
+        {
+          "name": "import-bundle",
+          "description": "Restore package media and create a remapped shot in a project",
+          "flags": [
+            { "name": "bundle", "required": true, "description": "Shot package directory" },
+            { "name": "project-id", "required": true, "description": "Target project id" },
+            { "name": "name", "required": true, "description": "Name for the imported shot" }
+          ],
+          "binding": { "kind": "local", "handler": "import-bundle" },
+          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal", "filesystem:read"] },
+          "architecture": { "primitive": "action" }
         }
       ]
     },

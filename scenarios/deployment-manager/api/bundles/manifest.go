@@ -16,6 +16,7 @@ type Manifest struct {
 	ToolProfiles        []runtimeManifest.ToolProfilePackage     `json:"tool_profiles,omitempty"`
 	CatalogRequirements []string                                 `json:"catalog_requirements,omitempty"`
 	SchemaVersion       string                                   `json:"schema_version"`
+	Distribution        string                                   `json:"distribution,omitempty"`
 	Target              string                                   `json:"target"`
 	App                 ManifestApp                              `json:"app"`
 	IPC                 ManifestIPC                              `json:"ipc"`

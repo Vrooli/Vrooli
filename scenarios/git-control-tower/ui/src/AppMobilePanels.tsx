@@ -8,7 +8,7 @@ import { ScenarioReviewPanel } from "./components/ScenarioReviewPanel";
 import type { LayoutSection } from "./components/LayoutSettingsModal";
 import type { PanelDeps } from "./AppPanels";
 
-/** Mobile variant of renderPanel with mobile-specific behaviors (auto-navigate, collapsed=false, etc.) */
+/** Mobile panel renderer with mobile-specific navigation and sizing behavior. */
 export function renderMobilePanel(
   deps: PanelDeps,
   panel: LayoutSection,
@@ -81,6 +81,7 @@ export function renderMobilePanel(
           groupingAvailable={deps.groupingAvailable}
           onCycleViewMode={deps.onCycleViewMode}
           onStagePaths={deps.onStagePaths}
+          onQueueWorkAhead={deps.onQueueWorkAhead}
           onDiscardPaths={deps.onDiscardPaths}
           scrollToFile={deps.scrollToFile}
           onScrollComplete={deps.onScrollComplete}

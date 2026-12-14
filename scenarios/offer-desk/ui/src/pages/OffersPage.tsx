@@ -8,13 +8,14 @@ import { FormSection } from "@vrooli/react-component-library/FormSection/1";
 import { DirtyStateGuard } from "@vrooli/react-component-library/DirtyStateGuard/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { Select } from "@vrooli/react-component-library/Select/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { DataTable } from "@vrooli/react-component-library/DataTable/1";
 import { useSurfaceState } from "../hooks/useSurfaceState";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { createEdge, createNode, fetchBoard, fetchCatalogVerification, fetchEdges, fetchNodes, mergeNodes, promoteNode, transition } from "../api/offers";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const nodeKinds = [NodeKind.OFFER, NodeKind.VARIANT, NodeKind.CHANNEL, NodeKind.REVENUE_LINE, NodeKind.DELIVERABLE];
 const statuses = [Status.IDEA, Status.CANDIDATE, Status.TRIGGER_MET, Status.PROPOSED, Status.ACTIVE, Status.SHIPPED, Status.RETIRED];
@@ -231,7 +232,7 @@ export function OffersPage() {
             {groupedNodes.map(([kind, group], groupIndex) => <section data-testid={selectors.pages.catalogKindGroup} key={kind} role="group" aria-label={kind} className="w-full min-w-0 max-w-full overflow-hidden rounded-md border p-3">
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h4 className="font-semibold">{kind}</h4><span className="text-sm text-app-muted-foreground">{t(strings.pages.offers.groupedNodeCount, { count: group.length })}</span></div>
               <div className="min-w-0 max-w-full overflow-x-auto">
-                <table data-testid={groupIndex === 0 ? selectors.pages.offerTable : selectors.pages.catalogNodeEdgeCounts} className="w-full table-fixed border-collapse text-sm"><caption className="sr-only">{kind}</caption><thead><tr className="border-b text-left"><th className="break-words p-2">{t(strings.pages.offers.offerLabel)}</th>{edgeKinds.map((edgeKind) => <th className="break-words p-2" key={edgeKind}>{edgeLabel(edgeKind, t)}</th>)}<th className="w-12 break-words p-2">{t(strings.pages.offers.transitionAction)}</th></tr></thead><tbody>{group.map((node) => { const counts = edgeCounts.get(node.id) ?? {}; return <tr key={node.id} className="border-b"><th scope="row" className="break-words p-2 text-left font-normal">{node.name}</th>{edgeKinds.map((edgeKind) => <td className="break-words p-2 tabular-nums" key={edgeKind}>{counts[edgeKind] ?? 0}</td>)}<td className="w-12 break-words p-2"><Button type="button" data-testid={selectors.pages.offerPromote} size="sm" className="min-h-11 min-w-11 whitespace-normal break-words" disabled={promotionPending} onClick={() => void handlePromotion(node.id)}>{t(strings.pages.offers.promoteAction)}</Button></td></tr>; })}</tbody></table>
+                <Table mode="semantic" data-testid={groupIndex === 0 ? selectors.pages.offerTable : selectors.pages.catalogNodeEdgeCounts} className="w-full table-fixed border-collapse text-sm"><caption className="sr-only">{kind}</caption><thead><tr className="border-b text-left"><th className="break-words p-2">{t(strings.pages.offers.offerLabel)}</th>{edgeKinds.map((edgeKind) => <th className="break-words p-2" key={edgeKind}>{edgeLabel(edgeKind, t)}</th>)}<th className="w-12 break-words p-2">{t(strings.pages.offers.transitionAction)}</th></tr></thead><tbody>{group.map((node) => { const counts = edgeCounts.get(node.id) ?? {}; return <tr key={node.id} className="border-b"><th scope="row" className="break-words p-2 text-left font-normal">{node.name}</th>{edgeKinds.map((edgeKind) => <td className="break-words p-2 tabular-nums" key={edgeKind}>{counts[edgeKind] ?? 0}</td>)}<td className="w-12 break-words p-2"><Button type="button" data-testid={selectors.pages.offerPromote} size="sm" className="min-h-11 min-w-11 whitespace-normal break-words" disabled={promotionPending} onClick={() => void handlePromotion(node.id)}>{t(strings.pages.offers.promoteAction)}</Button></td></tr>; })}</tbody></Table>
               </div>
               {group.every((node) => !edgeRows.some((edge) => edge.fromId === node.id || edge.toId === node.id)) && <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.pages.offers.groupedNoEdges)}</p>}
             </section>)}

@@ -18,6 +18,7 @@ var recognized = []string{
 	"element-present",
 	"error-association",
 	"font-size",
+	"inline-control-alignment",
 	"focus-contained",
 	"focus-containment",
 	"focus-order",

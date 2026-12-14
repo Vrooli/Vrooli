@@ -7,6 +7,10 @@ import { API_BASE } from "../api/client";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 type Level = { id: string; family: string; family_name: string; difficulty: number; title: string; task: string; tags: string[]; target_url: string };
 type Score = { tool: string; level_id: string; family: string; correct: number; submitted: number; expected: number; precision: number; recall: number; f1: number; passed: boolean };
@@ -34,7 +38,7 @@ function useNarrowScreen() {
 function StateMessage({ kind, children, retry }: { kind: "loading" | "error" | "empty"; children: ReactNode; retry?: () => void }) {
   return <div className={`range-state range-state-${kind}`} role={kind === "error" ? "alert" : "status"}>
     {kind === "loading" && <LoaderCircle size={18} className="range-spin" aria-hidden="true" />}
-    <span>{children}</span>{retry && <button className="range-link-button" onClick={retry}>Try again</button>}
+    <span>{children}</span>{retry && <RclButton type="submit" className="range-link-button" onClick={retry}>Try again</RclButton>}
   </div>;
 }
 
@@ -96,12 +100,12 @@ export function DashboardPage() {
 
   const catalogPanel = <section className="range-panel range-catalog" aria-label="Challenge catalog" data-testid={selectors.range.catalog}>
     <div className="range-panel-heading"><div><p className="range-eyebrow">PRACTICE RANGE</p><h2>Challenges <span className="range-count">{visibleLevels.length}</span></h2></div>
-      <label className="range-filter"><span>Family</span><select value={family} onChange={(event) => chooseFamily(event.target.value)} aria-label="Filter challenges by family" data-testid={selectors.range.familyFilter}><option value="all">All families</option>{families.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <label className="range-filter"><span>Family</span><RclSelect options={[{ value: "all", label: "All families" }, ...families.map(([id, name]) => ({ value: String(id), label: String(name) }))]} value={family} onValueChange={(selectedValue) => chooseFamily(selectedValue)} aria-label="Filter challenges by family" data-testid={selectors.range.familyFilter}></RclSelect></label>
     </div>
     <div className="range-level-list" role="listbox" aria-label="Challenges" data-testid={selectors.range.levelList}>
-      {visibleLevels.map((level) => <button key={level.id} role="option" aria-selected={level.id === selected?.id} className={`range-level-row${level.id === selected?.id ? " is-selected" : ""}`} onClick={() => selectLevel(level.id)} data-testid={selectors.range.level({ key: level.id })}>
+      {visibleLevels.map((level) => <RclButton type="submit" key={level.id} role="option" aria-selected={level.id === selected?.id} className={`range-level-row${level.id === selected?.id ? " is-selected" : ""}`} onClick={() => selectLevel(level.id)} data-testid={selectors.range.level({ key: level.id })}>
         <span className="range-level-index">{String(level.difficulty).padStart(2, "0")}</span><span className="range-level-copy"><strong>{level.title}</strong><small>{level.family_name} · {level.id}</small></span><ChevronRight size={16} aria-hidden="true" />
-      </button>)}
+      </RclButton>)}
       {!loading && visibleLevels.length === 0 && <StateMessage kind="empty">No challenges in this family yet.</StateMessage>}
     </div>
   </section>;
@@ -113,18 +117,18 @@ export function DashboardPage() {
       <div className="range-tags">{selected.tags?.map((tag) => <span key={tag}>{tag}</span>)}</div>
       <div className="range-submit-head"><div><h3>Submit extracted records</h3><p>Send the completed result to the known-answer grader.</p></div></div>
       <form className="range-submit-form" onSubmit={submit}>
-        <label className="range-tool-field">Tool or version<input value={tool} onChange={(event) => setTool(event.target.value)} placeholder="e.g. scrapy-toolkit 0.3" maxLength={120} data-testid={selectors.range.toolInput} /></label>
-        <label className="range-payload-field">Extracted records <span>JSON array</span><textarea value={recordsText} onChange={(event) => setRecordsText(event.target.value)} spellCheck={false} rows={8} aria-describedby="range-payload-help" data-testid={selectors.range.recordsInput} /></label>
+        <label className="range-tool-field">Tool or version<RclInput value={tool} onChange={(event) => setTool(event.target.value)} placeholder="e.g. scrapy-toolkit 0.3" maxLength={120} data-testid={selectors.range.toolInput} /></label>
+        <label className="range-payload-field">Extracted records <span>JSON array</span><RclTextarea value={recordsText} onChange={(event) => setRecordsText(event.target.value)} spellCheck={false} rows={8} aria-describedby="range-payload-help" data-testid={selectors.range.recordsInput} /></label>
         <p id="range-payload-help" className="range-help">Use the exact field names and values from the practice page. The grader reports precision, recall and F1.</p>
         {submitError && <p className="range-inline-error" role="alert">{submitError}</p>}
         {result && <div className={`range-result ${result.passed ? "is-pass" : "is-partial"}`} role="status"><CheckCircle2 size={17} aria-hidden="true"/><strong>{result.passed ? "Passed" : "Scored"}</strong><span>{result.correct}/{result.expected} correct · F1 {(result.f1 * 100).toFixed(1)}%</span></div>}
-        <button className="range-submit" type="submit" disabled={submitting} data-testid={selectors.range.submitButton}>{submitting ? <LoaderCircle size={17} className="range-spin" /> : <Activity size={17} />} {submitting ? "Scoring…" : "Score extraction"}</button>
+        <RclButton className="range-submit" type="submit" disabled={submitting} data-testid={selectors.range.submitButton}>{submitting ? <LoaderCircle size={17} className="range-spin" /> : <Activity size={17} />} {submitting ? "Scoring…" : "Score extraction"}</RclButton>
       </form>
     </> : <StateMessage kind="empty">Select a challenge to view its instructions.</StateMessage>}
   </section>;
 
   const scoreboardPanel = <section className="range-panel range-scoreboard" aria-label="Persistent scoreboard" data-testid={selectors.range.scoreboard}>
-    <div className="range-panel-heading"><div><p className="range-eyebrow">BEST RESULT PER TOOL</p><h2><Trophy size={19} aria-hidden="true" /> Scoreboard</h2></div><button className="range-icon-button" onClick={() => void refresh()} aria-label="Refresh scoreboard" title="Refresh scoreboard"><RefreshCw size={16} /></button></div>
+    <div className="range-panel-heading"><div><p className="range-eyebrow">BEST RESULT PER TOOL</p><h2><Trophy size={19} aria-hidden="true" /> Scoreboard</h2></div><RclButton type="submit" className="range-icon-button" onClick={() => void refresh()} aria-label="Refresh scoreboard" title="Refresh scoreboard"><RefreshCw size={16} /></RclButton></div>
     <div className="range-score-summary"><strong>{passedCount}</strong><span>passing results</span><small>{scores.length} saved best scores</small></div>
     <div className="range-score-list" data-testid={selectors.range.scoreList}>
       {visibleScores.map((score) => <article className="range-score-row" key={`${score.tool}:${score.level_id}`}>
@@ -145,10 +149,10 @@ export function DashboardPage() {
     <header className="range-header"><div><p className="range-eyebrow">EXTRACTION RANGE <span className="range-status-dot" /> API CONNECTED</p><h1>Extraction workbench</h1><p>Run your extractor against owned challenges, then compare its best result.</p></div>
       <div className="range-header-stats"><span><strong>{levels.length}</strong> challenges</span><span><strong>{families.length}</strong> families</span><span><strong>{passedCount}</strong> passes</span></div>
     </header>
-    {narrow && <div className="range-mobile-switch" role="tablist" aria-label="Workbench view"><button role="tab" aria-selected={mobileView === "challenges" || mobileView === "detail"} onClick={() => setMobileView("challenges")}>Challenges <span>{visibleLevels.length}</span></button><button role="tab" aria-selected={mobileView === "scores"} onClick={() => setMobileView("scores")}>Scoreboard <span>{visibleScores.length}</span></button></div>}
+    {narrow && <div className="range-mobile-switch" role="tablist" aria-label="Workbench view"><RclButton type="submit" role="tab" aria-selected={mobileView === "challenges" || mobileView === "detail"} onClick={() => setMobileView("challenges")}>Challenges <span>{visibleLevels.length}</span></RclButton><RclButton type="submit" role="tab" aria-selected={mobileView === "scores"} onClick={() => setMobileView("scores")}>Scoreboard <span>{visibleScores.length}</span></RclButton></div>}
     <div className={narrow ? "range-mobile-stage" : "range-desktop-grid"}>
       {(!narrow || mobileView === "challenges") && catalogPanel}
-      {(!narrow || mobileView === "detail") && <>{narrow && <button className="range-back" onClick={() => setMobileView("challenges")}><ArrowLeft size={16} /> All challenges</button>}{challengePanel}</>}
+      {(!narrow || mobileView === "detail") && <>{narrow && <RclButton type="submit" className="range-back" onClick={() => setMobileView("challenges")}><ArrowLeft size={16} /> All challenges</RclButton>}{challengePanel}</>}
       {(!narrow || mobileView === "scores") && scoreboardPanel}
     </div>
     </AsyncPanel>

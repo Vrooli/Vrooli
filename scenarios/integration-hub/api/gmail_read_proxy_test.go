@@ -100,7 +100,7 @@ func TestGmailHandlersRequireSeparateScopedServices(t *testing.T) {
 			unscoped := p
 			unscoped.Scopes = nil
 			invoke := func(principal identity.Principal, fields string) *httptest.ResponseRecorder {
-				req := httptest.NewRequest(http.MethodPost, "/internal/mail/"+tc.name, strings.NewReader("{"+binding+","+fields+"}"))
+				req := httptest.NewRequest(http.MethodPost, "/api/v1/internal/mail/"+tc.name, strings.NewReader("{"+binding+","+fields+"}"))
 				w := httptest.NewRecorder()
 				tc.handler.ServeHTTP(w, req.WithContext(identity.WithPrincipal(req.Context(), principal)))
 				return w
@@ -151,7 +151,7 @@ func newGmailBrokerFixture(t *testing.T) (*Store, ConnectionRecord, func(http.Ro
 	version := authority.Status(key, googleRefreshField).Version
 	creds := readCredFixture{ref: ref, version: version}
 	profiles := googleProfiles{store: store, credentials: creds}
-	if err = profiles.Put(owner, "profile", googleauth.DesktopClient, "client", "http://127.0.0.1:5555/callback"); err != nil {
+	if err = profiles.Put(t.Context(), owner, "profile", googleauth.DesktopClient, "client", "http://127.0.0.1:5555/callback"); err != nil {
 		t.Fatal(err)
 	}
 	record := ConnectionRecord{ID: "connection", Owner: owner, ConnectorID: "gmail", Status: commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, MailBindingID: "binding", AccountIdentity: "google-sub", AccountLabel: "x@example.test", CredentialAuthorityRef: ref, CredentialVersion: version, GoogleCandidateID: id, GoogleProfileID: "profile", Scopes: []*commonv1.ConnectionScope{{Name: "https://www.googleapis.com/auth/gmail.readonly", Granted: true}}, Bindings: []*commonv1.ConnectionBinding{{ScenarioSlug: "vrooli-mail", Context: "mailbox"}}}

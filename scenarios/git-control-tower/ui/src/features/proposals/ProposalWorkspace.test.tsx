@@ -1,14 +1,14 @@
 // [REQ:GCT-PROPOSAL-WORKSPACE]
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ProposalState } from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
+import { ProposalReviewAction, ProposalReviewBlockerCode, ProposalState } from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
 import { renderWithProviders } from "../../test-utils/renderWithProviders";
 import { proposalFixture } from "../../test-utils/proposals";
 import * as api from "../../lib/api-proposals";
 import { ProposalWorkspace } from "./ProposalWorkspace";
 
 const device = vi.hoisted(() => ({ mobile: false }));
-vi.mock("../../hooks", () => ({ useIsMobile: () => device.mobile }));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => device.mobile, useBreakpoint: () => true }));
 vi.mock("../../components/DiffViewer", () => ({
   DiffViewer: ({
     diff,
@@ -110,6 +110,46 @@ describe("ProposalWorkspace", () => {
     expect(
       screen.queryByRole("button", { name: /^discard/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("keeps the stale review recoverable after a failed reload and restores keyboard focus", async () => {
+    const fresh = proposalFixture({ revision: 3, files: [{ path: "scenarios/bas/api/replay.go" }] });
+    const stale = proposalFixture({
+      review: {
+        operatorAuthorized: true,
+        subjectRevision: 2,
+        currentRevision: 3,
+        nextAction: ProposalReviewAction.RELOAD_PROPOSAL,
+        availableActions: [ProposalReviewAction.RELOAD_PROPOSAL],
+        blockers: [{
+          code: ProposalReviewBlockerCode.PROPOSAL_REVIEW_BLOCKER_STALE_REVISION,
+          detail: "A newer revision is available.",
+          recoveryAction: ProposalReviewAction.RELOAD_PROPOSAL,
+        }],
+      },
+    });
+    vi.mocked(api.getProposal).mockResolvedValueOnce(stale)
+      .mockRejectedValueOnce(new Error("connection unavailable"))
+      .mockResolvedValueOnce(fresh);
+    renderWithProviders(<ProposalWorkspace {...props} />);
+    await screen.findByText(/retained reviewed contents/);
+    fireEvent.click(screen.getByRole("button", { name: "Compare later edits" }));
+    await screen.findByText(/unreviewed current contents/);
+    const reload = await screen.findByRole("button", { name: "Review latest version" });
+    reload.focus();
+    fireEvent.click(reload);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not reload the proposal");
+    expect(reload).toHaveFocus();
+    expect(screen.queryByTestId("proposal-approve")).not.toBeInTheDocument();
+
+    fireEvent.click(reload);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Review & commit" })).toHaveFocus());
+    expect(screen.queryByText("Could not reload the proposal", { exact: false })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("proposal-approve")).toBeEnabled());
+    expect(vi.mocked(api.getProposalDiff).mock.calls.map(([, , revision, , working]) => [revision, working])).toEqual([
+      [2, false], [2, true], [3, false],
+    ]);
+    expect(api.listProposals).toHaveBeenCalledOnce();
   });
 
   it("makes comparing current work explicit and blocks approval while comparing", async () => {

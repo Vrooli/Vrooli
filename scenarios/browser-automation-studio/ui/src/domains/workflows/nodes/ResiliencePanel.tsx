@@ -89,23 +89,23 @@ const ResiliencePanel: FC<ResiliencePanelProps> = ({ value, onChange }) => {
   const clearDisabled = useMemo(() => isEmptyConfig(value), [value]);
 
   return (
-    <div className="border border-gray-800 rounded-lg bg-flow-bg/60 mt-3" data-testid="node-resilience-panel">
+    <div className="border border-[color:var(--color-neutral-gray-800)] rounded-lg bg-flow-bg/60 mt-3" data-testid="node-resilience-panel">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="w-full flex items-center justify-between px-3 py-2 text-xs text-gray-300 border-b border-gray-800 bg-flow-bg/60 hover:bg-flow-bg/80 transition-colors"
+        className="w-full flex items-center justify-between px-3 py-2 text-xs text-[color:var(--color-neutral-gray-300)] border-b border-[color:var(--color-neutral-gray-800)] bg-flow-bg/60 hover:bg-flow-bg/80 transition-colors"
       >
         <span className="flex items-center gap-2">
           {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          <ShieldCheck size={14} className="text-emerald-400" />
+          <ShieldCheck size={14} className="text-[color:var(--color-success-emerald-400)]" />
           Resilience
         </span>
         <button
           type="button"
           className={`text-[11px] ${
             clearDisabled
-              ? "text-gray-600 cursor-not-allowed"
-              : "text-gray-400 hover:text-gray-100"
+              ? "text-[color:var(--color-neutral-gray-600)] cursor-not-allowed"
+              : "text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-100)]"
           }`}
           onClick={(event) => {
             event.stopPropagation();
@@ -120,18 +120,18 @@ const ResiliencePanel: FC<ResiliencePanelProps> = ({ value, onChange }) => {
       </button>
 
       {expanded && (
-        <div className="px-3 py-3 space-y-3 text-[11px] text-gray-300">
-          <p className="text-[10px] text-gray-500 leading-relaxed">
+        <div className="px-3 py-3 space-y-3 text-[11px] text-[color:var(--color-neutral-gray-300)]">
+          <p className="text-[10px] text-[color:var(--color-neutral-gray-500)] leading-relaxed">
             Without overrides, BAS automatically waits for the node selector, retries up to three attempts with a 750 ms pause, and reuses the node timeout for gating. Override any field below—or set max attempts to 1—to change that behavior.
           </p>
           <div>
-            <p className="uppercase tracking-wide text-[10px] text-gray-500 mb-1">Retry policy</p>
+            <p className="uppercase tracking-wide text-[10px] text-[color:var(--color-neutral-gray-500)] mb-1">Retry policy</p>
             <div className="grid grid-cols-3 gap-2">
               <input
                 type="number"
                 min={1}
                 placeholder="Max attempts"
-                className="px-2 py-1 bg-flow-bg rounded border border-gray-700 focus:border-flow-accent focus:outline-none"
+                className="px-2 py-1 bg-flow-bg rounded border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
                 value={numberInputValue(value?.maxAttempts)}
                 onChange={handleIntegerChange("maxAttempts", 1)}
               />
@@ -139,7 +139,7 @@ const ResiliencePanel: FC<ResiliencePanelProps> = ({ value, onChange }) => {
                 type="number"
                 min={0}
                 placeholder="Delay (ms)"
-                className="px-2 py-1 bg-flow-bg rounded border border-gray-700 focus:border-flow-accent focus:outline-none"
+                className="px-2 py-1 bg-flow-bg rounded border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
                 value={numberInputValue(value?.delayMs)}
                 onChange={handleIntegerChange("delayMs", 0)}
               />
@@ -148,7 +148,7 @@ const ResiliencePanel: FC<ResiliencePanelProps> = ({ value, onChange }) => {
                 step="0.1"
                 min={0}
                 placeholder="Backoff"
-                className="px-2 py-1 bg-flow-bg rounded border border-gray-700 focus:border-flow-accent focus:outline-none"
+                className="px-2 py-1 bg-flow-bg rounded border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
                 value={numberInputValue(value?.backoffFactor)}
                 onChange={handleFloatChange("backoffFactor", 0)}
               />
@@ -156,12 +156,12 @@ const ResiliencePanel: FC<ResiliencePanelProps> = ({ value, onChange }) => {
           </div>
 
           <div>
-            <p className="uppercase tracking-wide text-[10px] text-gray-500 mb-1">Precondition</p>
+            <p className="uppercase tracking-wide text-[10px] text-[color:var(--color-neutral-gray-500)] mb-1">Precondition</p>
             <div className="space-y-2">
               <input
                 type="text"
                 placeholder="Wait for selector before running"
-                className="w-full px-2 py-1 bg-flow-bg rounded border border-gray-700 focus:border-flow-accent focus:outline-none"
+                className="w-full px-2 py-1 bg-flow-bg rounded border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
                 value={value?.preconditionSelector ?? ""}
                 onChange={handleStringChange("preconditionSelector")}
               />
@@ -170,7 +170,7 @@ const ResiliencePanel: FC<ResiliencePanelProps> = ({ value, onChange }) => {
                   type="number"
                   min={0}
                   placeholder="Timeout (ms)"
-                  className="px-2 py-1 bg-flow-bg rounded border border-gray-700 focus:border-flow-accent focus:outline-none"
+                  className="px-2 py-1 bg-flow-bg rounded border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
                   value={numberInputValue(value?.preconditionTimeoutMs)}
                   onChange={handleIntegerChange("preconditionTimeoutMs", 0)}
                 />
@@ -178,7 +178,7 @@ const ResiliencePanel: FC<ResiliencePanelProps> = ({ value, onChange }) => {
                   type="number"
                   min={0}
                   placeholder="Wait after ready (ms)"
-                  className="px-2 py-1 bg-flow-bg rounded border border-gray-700 focus:border-flow-accent focus:outline-none"
+                  className="px-2 py-1 bg-flow-bg rounded border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
                   value={numberInputValue(value?.preconditionWaitMs)}
                   onChange={handleIntegerChange("preconditionWaitMs", 0)}
                 />
@@ -187,12 +187,12 @@ const ResiliencePanel: FC<ResiliencePanelProps> = ({ value, onChange }) => {
           </div>
 
           <div>
-            <p className="uppercase tracking-wide text-[10px] text-gray-500 mb-1">Success validation</p>
+            <p className="uppercase tracking-wide text-[10px] text-[color:var(--color-neutral-gray-500)] mb-1">Success validation</p>
             <div className="space-y-2">
               <input
                 type="text"
                 placeholder="Verify selector after action"
-                className="w-full px-2 py-1 bg-flow-bg rounded border border-gray-700 focus:border-flow-accent focus:outline-none"
+                className="w-full px-2 py-1 bg-flow-bg rounded border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
                 value={value?.successSelector ?? ""}
                 onChange={handleStringChange("successSelector")}
               />
@@ -201,7 +201,7 @@ const ResiliencePanel: FC<ResiliencePanelProps> = ({ value, onChange }) => {
                   type="number"
                   min={0}
                   placeholder="Timeout (ms)"
-                  className="px-2 py-1 bg-flow-bg rounded border border-gray-700 focus:border-flow-accent focus:outline-none"
+                  className="px-2 py-1 bg-flow-bg rounded border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
                   value={numberInputValue(value?.successTimeoutMs)}
                   onChange={handleIntegerChange("successTimeoutMs", 0)}
                 />
@@ -209,7 +209,7 @@ const ResiliencePanel: FC<ResiliencePanelProps> = ({ value, onChange }) => {
                   type="number"
                   min={0}
                   placeholder="Wait after success (ms)"
-                  className="px-2 py-1 bg-flow-bg rounded border border-gray-700 focus:border-flow-accent focus:outline-none"
+                  className="px-2 py-1 bg-flow-bg rounded border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none"
                   value={numberInputValue(value?.successWaitMs)}
                   onChange={handleIntegerChange("successWaitMs", 0)}
                 />

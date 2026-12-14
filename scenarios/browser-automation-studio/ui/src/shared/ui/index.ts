@@ -9,8 +9,8 @@ export { default as LoadingSpinner, LoadingOverlay, InlineLoading, ContentLoadin
 export { default as RangeSlider } from './RangeSlider';
 export { default as UsageMeter } from './UsageMeter';
 export type { UsageMeterProps } from './UsageMeter';
-export { PlanBadge } from '@components/MonetizationAccount';
-export type { PlanTier } from '@components/MonetizationAccount';
+export { PlanBadge } from '@vrooli/react-component-library/MonetizationAccount/2';
+export type { PlanTier } from '@vrooli/react-component-library/MonetizationAccount/2';
 export { ConfirmDialog } from './ConfirmDialog';
 export { PromptDialog } from './PromptDialog';
 export { ViewportPicker } from './ViewportPicker';

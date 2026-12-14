@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"git-control-tower/internal/reviewjobs"
@@ -18,6 +19,8 @@ import (
 )
 
 const MaxEvidencePageBytes = 49152
+
+const immutableBlobReadAttempts = 3
 
 type EvidenceSnapshotter interface {
 	EvidenceFile(context.Context, string, *v1.StagedMessageFile) (*v1.StagedMessageEvidenceFile, error)
@@ -52,22 +55,48 @@ func (g GitSnapshotter) EvidenceFile(ctx context.Context, dir string, file *v1.S
 				return nil, errors.New("immutable blob identity is invalid")
 			}
 		}
-		size, err := g.read(ctx, dir, "cat-file", "-s", item.id)
+		size, err := g.readImmutableObject(ctx, dir, "cat-file", "-s", item.id)
 		if err != nil {
-			out.OmissionReason = "recorded immutable blob is no longer available"
-			return out, nil
+			return nil, err
 		}
 		n, err := strconv.Atoi(strings.TrimSpace(string(size)))
 		if err != nil || n > maxFileBytes {
 			out.OmissionReason = "immutable file exceeds 128 KiB read bound"
 			return out, nil
 		}
-		*item.dst, err = g.read(ctx, dir, "cat-file", "blob", item.id)
+		*item.dst, err = g.readImmutableObject(ctx, dir, "cat-file", "blob", item.id)
 		if err != nil {
 			return nil, err
 		}
 	}
 	return evidencePatch(ctx, file, out, before, after, true, g.render)
+}
+
+// readImmutableObject retries short transient failures and then fails closed.
+// In particular, an unsuccessful Git read is never converted into a successful
+// omission: only a confirmed size limit or content classification can do that.
+func (g GitSnapshotter) readImmutableObject(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	for attempt := 0; attempt < immutableBlobReadAttempts; attempt++ {
+		data, err := g.read(ctx, dir, args...)
+		if err == nil {
+			return data, nil
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if attempt+1 == immutableBlobReadAttempts {
+			break
+		}
+		delay := time.Duration(attempt+1) * 15 * time.Millisecond
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		}
+	}
+	return nil, connect.NewError(connect.CodeUnavailable, errors.New("immutable staged object could not be read after bounded retries; retry this evidence page"))
 }
 
 func capturedWorktreeEvidence(ctx context.Context, dir string, file *v1.StagedMessageFile, captured FileBytes) (*v1.StagedMessageEvidenceFile, error) {

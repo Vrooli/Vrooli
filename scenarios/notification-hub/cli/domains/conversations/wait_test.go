@@ -206,7 +206,7 @@ func TestWaitShowsAttachmentNotesWhenThereIsNoSummary(t *testing.T) {
 	require.Contains(t, stdout, "shots/a.png: Crop.")
 }
 
-func TestReadsExplainWhatToDoWhenTheHubRefusesAnUnidentifiedShell(t *testing.T) {
+func TestReadsExplainLocalPolicyAndRemoteIdentityRequirements(t *testing.T) {
 	t.Setenv(cliutil.EnvIdentityToken, "")
 	stub := &hubStub{readErr: connect.NewError(connect.CodeUnauthenticated, nil)}
 	svc := newTestService(t, stub)
@@ -220,7 +220,7 @@ func TestReadsExplainWhatToDoWhenTheHubRefusesAnUnidentifiedShell(t *testing.T) 
 	} {
 		err := run()
 		require.Error(t, err, name)
-		for _, want := range []string{"no verified identity", "agent run that sent the ask", "NOTIFICATION_HUB_API_TOKEN"} {
+		for _, want := range []string{"remote ask reads", "configured agent decision-read permission", "owner's credential"} {
 			require.ErrorContains(t, err, want, name)
 		}
 		require.NotContains(t, err.Error(), "goroutine", name+": a clear message, never a stack trace")
@@ -385,7 +385,7 @@ func TestWaitGivesUpOnAConnectionFailureOnlyAtTheDeadlineAndNeverOnARefusal(t *t
 	svc = newTestService(t, refused)
 	svc.sleep = func(time.Duration) { t.Fatal("a refusal must not be retried") }
 	_, _, err = runCommand(t, svc, "wait", "ask-7", "--timeout", "10m")
-	require.ErrorContains(t, err, "no verified identity")
+	require.ErrorContains(t, err, "configured agent decision-read permission")
 }
 
 func TestWaitRetriesUnauthenticatedRunIdentityOnlyWhileItsBrokerIsUnavailable(t *testing.T) {
@@ -422,7 +422,7 @@ func TestWaitRetriesUnauthenticatedRunIdentityOnlyWhileItsBrokerIsUnavailable(t 
 		svc.sleep = func(time.Duration) { t.Fatal("a live broker makes this refusal authoritative") }
 
 		_, _, err := runCommand(t, svc, "wait", "ask-7", "--timeout", "10m")
-		require.ErrorContains(t, err, "no verified identity")
+		require.ErrorContains(t, err, "rejected the supplied agent identity")
 		require.Len(t, stub.waits, 1, "a foreign-owner refusal is not retried")
 	})
 }

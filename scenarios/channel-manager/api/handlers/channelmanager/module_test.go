@@ -18,6 +18,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/scheduletest"
 	channelmanagerv1 "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager"
 	channelmanagerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager/channelmanager_v1connect"
 	_ "modernc.org/sqlite"
@@ -79,7 +80,9 @@ func (d *deliveryStub) DeliverMetric(_ context.Context, sample contentdesk.Metri
 // [REQ:CHANMGR-P0-013] [REQ:CHANMGR-P0-014] Content Desk's typed seam
 // returns fail-closed eligibility and a replay-safe release receipt.
 func TestEligibilityAndReleaseOverConnect(t *testing.T) {
-	service, err := core.New([]core.Platform{{ID: "x", DailyCeiling: 2, ActionKinds: []string{"publish"}, Formats: testFormats()}}, nil)
+	fixedNow := time.Date(2026, 12, 11, 15, 4, 5, 123, time.FixedZone("test", -5*60*60))
+	clock := scheduletest.New(fixedNow)
+	service, err := core.NewWithClock([]core.Platform{{ID: "x", DailyCeiling: 2, ActionKinds: []string{"publish"}, Formats: testFormats()}}, nil, clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +99,7 @@ func TestEligibilityAndReleaseOverConnect(t *testing.T) {
 		t.Fatal(err)
 	}
 	router := mux.NewRouter()
-	Module(service, core.NewStore(db)).Mount(router)
+	moduleWithClock(service, core.NewStore(db), nil, nil, nil, clock).Mount(router)
 	server := httptest.NewServer(router)
 	defer server.Close()
 	client := channelmanagerconnect.NewChannelManagerServiceClient(http.DefaultClient, server.URL)
@@ -104,13 +107,24 @@ func TestEligibilityAndReleaseOverConnect(t *testing.T) {
 	if err != nil || eligibility.Msg.Eligibility != "eligible" {
 		t.Fatalf("eligibility=%v err=%v", eligibility, err)
 	}
-	first, err := client.SubmitRelease(t.Context(), connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-connect", IdempotencyKey: "connect-key"}))
-	if err != nil || first.Msg.Receipt.ActionId == "" {
+	missingRevision, err := client.SubmitRelease(t.Context(), connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-connect", IdempotencyKey: "missing-revision"}))
+	if err == nil || missingRevision != nil {
+		t.Fatal("release admission accepted a missing approved draft revision")
+	}
+	first, err := client.SubmitRelease(t.Context(), connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-connect", DraftRevisionId: "approved-rev-1", IdempotencyKey: "connect-key"}))
+	if err != nil || first.Msg.Receipt.ActionId == "" || first.Msg.Receipt.DraftRevisionId != "approved-rev-1" {
 		t.Fatalf("release=%v err=%v", first, err)
 	}
-	second, err := client.SubmitRelease(t.Context(), connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-connect", IdempotencyKey: "connect-key"}))
+	if got := service.Releases["connect-key"].CreatedAt; !got.Equal(fixedNow.UTC()) {
+		t.Fatalf("release created_at=%s, want injected clock time %s", got, fixedNow.UTC())
+	}
+	second, err := client.SubmitRelease(t.Context(), connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-connect", DraftRevisionId: "approved-rev-1", IdempotencyKey: "connect-key"}))
 	if err != nil || second.Msg.Receipt.Id != first.Msg.Receipt.Id {
 		t.Fatalf("retry=%v err=%v", second, err)
+	}
+	conflict, err := client.SubmitRelease(t.Context(), connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-connect", DraftRevisionId: "approved-rev-2", IdempotencyKey: "connect-key"}))
+	if err == nil || conflict != nil {
+		t.Fatal("same idempotency key accepted a different approved revision")
 	}
 }
 
@@ -138,7 +152,7 @@ func TestSubmitReleaseFailsClosedWhenAssetVerificationCannotBeProven(t *testing.
 	server := httptest.NewServer(router)
 	defer server.Close()
 	client := channelmanagerconnect.NewChannelManagerServiceClient(http.DefaultClient, server.URL)
-	request := connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-asset", IdempotencyKey: "asset-key", AssetIds: []string{"asset-1"}})
+	request := connect.NewRequest(&channelmanagerv1.SubmitReleaseRequest{IdentityId: "active", Lane: "main", DraftId: "draft-asset", DraftRevisionId: "approved-rev-asset", IdempotencyKey: "asset-key", AssetIds: []string{"asset-1"}})
 	if _, err = client.SubmitRelease(t.Context(), request); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("unverified release error=%v", err)
 	}

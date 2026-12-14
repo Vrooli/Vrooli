@@ -13,8 +13,6 @@
 
 export const strings = {
   app: {
-    description: "app.description",
-    eyebrow: "app.eyebrow",
     title: "app.title",
   },
   errorBoundary: {
@@ -158,7 +156,6 @@ export const strings = {
   },
   layout: {
     bottomNavLabel: "layout.bottomNavLabel",
-    mainLabel: "layout.mainLabel",
     nav: {
       evidence: "layout.nav.evidence",
       explorer: "layout.nav.explorer",

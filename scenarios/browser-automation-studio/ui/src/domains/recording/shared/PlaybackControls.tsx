@@ -5,7 +5,7 @@
  * Adapts appearance based on content type (video vs slideshow).
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -155,16 +155,21 @@ export function PlaybackControls(props: PlaybackControlsProps) {
     };
   }, [isDragging, onSeek]);
 
+  const progressStyle = {
+    '--playback-progress-width': `${progress * 100}%`,
+    '--playback-handle-left': `calc(${progress * 100}% - 6px)`,
+  } as CSSProperties;
+
   return (
     <div
       className={clsx(
-        'flex items-center gap-3 px-4 py-3 bg-slate-900/95 backdrop-blur-sm border-t border-white/10',
+        'flex items-center gap-3 px-4 py-3 bg-[color:var(--color-neutral-slate-900)]/95 backdrop-blur-sm border-t border-[color:var(--color-contrast-light)]/10',
         className
       )}
     >
       {/* Previous button */}
       <button
-        className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white hover:bg-white/10 transition-colors"
+        className="flex h-8 w-8 items-center justify-center rounded-full border border-[color:var(--color-contrast-light)]/10 bg-app-surface/5 text-[color:var(--color-contrast-light)] hover:bg-app-surface/10 transition-colors"
         onClick={onPrevious}
         aria-label={contentType === 'slideshow' ? 'Previous frame' : 'Skip back'}
       >
@@ -173,7 +178,7 @@ export function PlaybackControls(props: PlaybackControlsProps) {
 
       {/* Play/Pause button */}
       <button
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-flow-accent text-white hover:bg-blue-500 transition-colors"
+        className="flex h-8 w-8 items-center justify-center rounded-full bg-flow-accent text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-primary-blue-500)] transition-colors"
         onClick={onPlayPause}
         aria-label={isPlaying ? 'Pause' : 'Play'}
       >
@@ -182,7 +187,7 @@ export function PlaybackControls(props: PlaybackControlsProps) {
 
       {/* Next button */}
       <button
-        className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white hover:bg-white/10 transition-colors"
+        className="flex h-8 w-8 items-center justify-center rounded-full border border-[color:var(--color-contrast-light)]/10 bg-app-surface/5 text-[color:var(--color-contrast-light)] hover:bg-app-surface/10 transition-colors"
         onClick={onNext}
         aria-label={contentType === 'slideshow' ? 'Next frame' : 'Skip forward'}
       >
@@ -193,7 +198,7 @@ export function PlaybackControls(props: PlaybackControlsProps) {
       <div
         ref={progressBarRef}
         className={clsx(
-          'flex-1 h-1.5 rounded-full bg-white/10 cursor-pointer relative',
+          'flex-1 h-1.5 rounded-full bg-app-surface/10 cursor-pointer relative',
           onSeek && 'hover:h-2 transition-[height]'
         )}
         onClick={handleProgressClick}
@@ -201,26 +206,27 @@ export function PlaybackControls(props: PlaybackControlsProps) {
       >
         {/* Filled portion */}
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-flow-accent transition-[width] duration-75"
-          style={{ width: `${progress * 100}%` }}
+          className="absolute inset-y-0 left-0 w-[var(--playback-progress-width)] rounded-full bg-flow-accent transition-[width] duration-75"
+          style={progressStyle}
         />
         {/* Seek handle (shown on hover/drag) */}
         {onSeek && (
           <div
             className={clsx(
-              'absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white shadow-md transition-opacity',
+              'absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-app-surface shadow-md transition-opacity',
+              'left-[var(--playback-handle-left)]',
               isDragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
             )}
-            style={{ left: `calc(${progress * 100}% - 6px)` }}
+            style={progressStyle}
           />
         )}
       </div>
 
       {/* Time/Frame indicator */}
-      <div className="text-xs text-slate-300 font-mono min-w-[80px] text-right">
+      <div className="text-xs text-[color:var(--color-neutral-slate-300)] font-mono min-w-[80px] text-right">
         <span>{displayInfo.current}</span>
-        <span className="text-slate-500 mx-1">{displayInfo.separator}</span>
-        <span className="text-slate-400">{displayInfo.total}</span>
+        <span className="text-app-muted-foreground mx-1">{displayInfo.separator}</span>
+        <span className="text-[color:var(--color-neutral-slate-400)]">{displayInfo.total}</span>
       </div>
     </div>
   );

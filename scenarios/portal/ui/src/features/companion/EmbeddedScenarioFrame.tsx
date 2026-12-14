@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useState } from "react";
 
 import { strings } from "../../consts/strings";
@@ -31,9 +32,9 @@ export function EmbeddedScenarioFrame({ src, title, className }: Props) {
     return (
       <div role="alert" className={className} data-testid="embedded-scenario-unavailable">
         <p>{t(strings.companion.embeddedUnavailable)}</p>
-        <button type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>
+        <RclButton type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>
           {t(strings.companion.retryEmbedded)}
-        </button>
+        </RclButton>
       </div>
     );
   }

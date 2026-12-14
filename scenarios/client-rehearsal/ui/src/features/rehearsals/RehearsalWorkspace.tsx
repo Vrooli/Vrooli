@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { FileUpload } from "@vrooli/react-component-library/FileUpload/0";
 import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { ExperienceSurface, type ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1";
 import { selectors } from "../../consts/selectors";
@@ -10,6 +12,10 @@ import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
 import { rehearsalClient, type Rehearsal } from "../../api/rehearsals";
 import { RehearsalState, ReviewDecision } from "@vrooli/proto-types/client-rehearsal/v1/rehearsals/rehearsals_pb";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const QUERY_KEY = ["rehearsals"] as const;
 type TriggerOption = { id: string; name: string; kind: string };
@@ -165,34 +171,31 @@ export function RehearsalWorkspace() {
           <CardHeader><CardTitle as="h2">{t(strings.rehearsals.importTitle)}</CardTitle></CardHeader>
           <CardContent className="flex flex-col gap-space-sm">
             <p className="text-sm text-app-muted-foreground">{t(strings.rehearsals.syntheticNotice)}</p>
-            <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="workflow-export">{t(strings.rehearsals.workflowFile)}
-              <input id="workflow-export" data-testid={selectors.rehearsals.fileInput} type="file" accept="application/json,.json" onChange={async (event) => {
-                const nextFile = event.currentTarget.files?.[0] ?? null;
+            <div className="flex flex-col gap-1 text-sm font-medium">
+              <FileUpload accept="application/json,.json" onFiles={async (files) => {
+                const nextFile = files[0];
+                if (!nextFile) return;
                 setFile(nextFile);
-                const options = nextFile ? workflowTriggers(await nextFile.text()) : [];
+                const options = workflowTriggers(await nextFile.text());
                 setTriggerOptions(options);
                 setSelectedTriggerNodeId(options[0]?.id ?? "");
-              }} className="rounded-control border border-app-border bg-app-background p-2 text-sm" />
-            </label>
+              }}>{t(strings.rehearsals.workflowFile)}</FileUpload>
+              {file && <span role="status" className="text-sm text-app-muted-foreground">{file.name}</span>}
+            </div>
             {triggerOptions.length > 1 && <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="workflow-trigger">{t(strings.rehearsals.triggerLabel)}
-              <select id="workflow-trigger" data-testid={selectors.rehearsals.triggerSelect} value={selectedTriggerNodeId} onChange={(event) => setSelectedTriggerNodeId(event.currentTarget.value)} className="rounded-control border border-app-border bg-app-background px-3 py-2">
-                {triggerOptions.map((trigger) => <option key={trigger.id} value={trigger.id}>{trigger.name} · {trigger.kind}</option>)}
-              </select>
+              <RclSelect options={[...triggerOptions.map((trigger) => ({ value: String(trigger.id), label: String(trigger.name) + "·" + String(trigger.kind) }))]} id="workflow-trigger" data-testid={selectors.rehearsals.triggerSelect} value={selectedTriggerNodeId} onValueChange={(selectedValue) => setSelectedTriggerNodeId(selectedValue)} className="rounded-control border border-app-border bg-app-background px-3 py-2"></RclSelect>
             </label>}
             <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="workflow-title">{t(strings.rehearsals.titleLabel)}
-              <input id="workflow-title" value={title} onChange={(event) => setTitle(event.currentTarget.value)} maxLength={120} className="rounded-control border border-app-border bg-app-background px-3 py-2" />
+              <RclInput id="workflow-title" value={title} onChange={(event) => setTitle(event.currentTarget.value)} maxLength={120} className="rounded-control border border-app-border bg-app-background px-3 py-2" />
             </label>
             <div className="flex flex-col gap-1 rounded-panel border border-app-border p-3">
-              <label className="flex items-center gap-2 text-sm font-medium" htmlFor="task-scoped">
-                <input id="task-scoped" type="checkbox" checked={taskScoped} onChange={(event) => setTaskScoped(event.currentTarget.checked)} />
-                {t(strings.rehearsals.taskScopeLabel)}
-              </label>
+              <RclCheckbox id="task-scoped" label={t(strings.rehearsals.taskScopeLabel)} className="flex items-center gap-2 text-sm font-medium" checked={taskScoped} onChange={(event) => setTaskScoped(event.currentTarget.checked)} />
               <p className="text-xs text-app-muted-foreground">{t(strings.rehearsals.taskScopeHint)}</p>
             </div>
             <details>
               <summary className="cursor-pointer text-sm text-app-muted-foreground">{t(strings.rehearsals.simulatorAdvanced)}</summary>
               <label className="mt-2 flex flex-col gap-1 text-sm font-medium" htmlFor="simulator-source">{t(strings.rehearsals.simulatorSource)}
-                <textarea id="simulator-source" data-testid={selectors.rehearsals.simulatorSource} rows={5} value={simulatorSource} onChange={(event) => setSimulatorSource(event.currentTarget.value)} placeholder={t(strings.rehearsals.simulatorDefault)} className="w-full rounded-control border border-app-border bg-app-background p-2 font-mono text-xs" />
+                <RclTextarea id="simulator-source" data-testid={selectors.rehearsals.simulatorSource} rows={5} value={simulatorSource} onChange={(event) => setSimulatorSource(event.currentTarget.value)} placeholder={t(strings.rehearsals.simulatorDefault)} className="w-full rounded-control border border-app-border bg-app-background p-2 font-mono text-xs" />
               </label>
             </details>
             <Button data-testid={selectors.rehearsals.runButton} onClick={() => create.mutate()} disabled={!file || create.isPending}>
@@ -207,10 +210,10 @@ export function RehearsalWorkspace() {
           <CardContent className="flex flex-col gap-space-sm">
             {rows.length === 0 && <div data-testid={selectors.rehearsals.empty}><EmptyState title={t(strings.rehearsals.emptyTitle)} description={t(strings.rehearsals.emptyDescription)} /></div>}
             {rows.map((item) => (
-              <button key={item.id} type="button" data-testid={selectors.rehearsals.rehearsalRow} onClick={() => setSelectedId(item.id)} aria-pressed={selectedId === item.id} className="flex min-w-0 flex-col gap-1 rounded-panel border border-app-border p-3 text-left hover:border-app-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+              <RclButton key={item.id} type="button" data-testid={selectors.rehearsals.rehearsalRow} onClick={() => setSelectedId(item.id)} aria-pressed={selectedId === item.id} className="flex min-w-0 flex-col gap-1 rounded-panel border border-app-border p-3 text-left hover:border-app-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                 <span className="break-words font-medium">{item.title}</span>
                 <span className="text-xs text-app-muted-foreground">{stateLabel(item, t)} · {item.trace.length} {t(strings.rehearsals.events)}</span>
-              </button>
+              </RclButton>
             ))}
           </CardContent>
         </Card>

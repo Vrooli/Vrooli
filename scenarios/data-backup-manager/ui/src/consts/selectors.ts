@@ -86,7 +86,7 @@ const literalSelectors = {
     inspector: "targets-inspector",
     verifyLatest: "targets-verify-latest",
     deregisterButton: "targets-deregister-button",
-    deregisterConfirm: "targets-deregister-confirm",
+    deregisterConfirmPrefix: "targets-deregister",
   },
   destinations: {
     list: "destinations-list",
@@ -101,7 +101,7 @@ const literalSelectors = {
     formSubmit: "destinations-form-submit",
     editButton: "destinations-edit-button",
     deleteButton: "destinations-delete-button",
-    deleteConfirm: "destinations-delete-confirm",
+    deleteConfirmPrefix: "destinations-delete",
     deleteRepoToggle: "destinations-delete-repo-toggle",
   },
   plans: {

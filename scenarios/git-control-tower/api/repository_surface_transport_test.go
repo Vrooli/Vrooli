@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -23,6 +25,9 @@ import (
 // Default-valued protobuf fields need not appear on the wire.
 func TestRepositoryReadSurface(t *testing.T) {
 	r := newReleaseTransport(t)
+	if err := os.Mkdir(filepath.Join(r.dir, ".git"), 0700); err != nil {
+		t.Fatal(err)
+	}
 	r.write("scenarios/alpha/README.md", "# Alpha\n\nStaged content.\n")
 	r.git("add", "--", "scenarios/alpha/README.md")
 	r.write("scenarios/alpha/README.md", "# Alpha\n\nWorking content.\n")

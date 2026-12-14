@@ -408,7 +408,15 @@ func drainLiveRuns(ctx context.Context, scenario string, p promoteParams) (bool,
 		args = append(args, "--force")
 	}
 
-	out, err := runCommand(ctx, "agent-manager", args...)
+	var out []byte
+	var err error
+	if p.force {
+		// Forced drains intentionally retain the caller's verified run or human
+		// identity; only the default read-and-wait drain is identity-free.
+		out, err = runCommand(ctx, "agent-manager", args...)
+	} else {
+		out, err = runQuiesceCommand(ctx, args...)
+	}
 	if err != nil {
 		// The drain command failing (incl. the self-deadlock guard's validation
 		// rejection) is a hard stop — promote must not proceed blind.
@@ -515,8 +523,8 @@ func probeLiveHealth(ctx context.Context, scenario string) (bool, string) {
 // tolerating the top-level, scenario-wrapped, and details-wrapped shapes.
 func extractStatus(out []byte) string {
 	var v struct {
-		Status   string `json:"status"`
-		Runtime  struct {
+		Status  string `json:"status"`
+		Runtime struct {
 			Status string `json:"status"`
 		} `json:"runtime"`
 		Scenario struct {

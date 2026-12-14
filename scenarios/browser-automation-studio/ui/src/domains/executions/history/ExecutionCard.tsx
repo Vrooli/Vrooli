@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { selectors } from '@/constants/selectors';
+import { Progress } from '@vrooli/react-component-library/Progress/1';
+import './ExecutionCard.css';
 
 /** Safely check if a Date is valid */
 const isValidDate = (date: Date): boolean => {
@@ -92,47 +94,47 @@ const statusConfig: Record<ExecutionStatus, {
 }> = {
   pending: {
     icon: Clock,
-    color: 'text-gray-400',
-    textColor: 'text-gray-400',
-    bgColor: 'bg-gray-500/10',
-    borderColor: 'border-gray-500/30',
+    color: 'text-[color:var(--color-neutral-gray-400)]',
+    textColor: 'text-[color:var(--color-neutral-gray-400)]',
+    bgColor: 'bg-[color:var(--color-neutral-gray-500)]/10',
+    borderColor: 'border-[color:var(--color-neutral-gray-500)]/30',
     leftBorderColor: 'border-l-gray-500',
     label: 'Pending',
   },
   running: {
     icon: Loader2,
-    color: 'text-green-400',
-    textColor: 'text-green-400',
-    bgColor: 'bg-green-500/10',
-    borderColor: 'border-green-500/30',
+    color: 'text-[color:var(--color-success-green-400)]',
+    textColor: 'text-[color:var(--color-success-green-400)]',
+    bgColor: 'bg-[color:var(--color-success-green-500)]/10',
+    borderColor: 'border-[color:var(--color-success-green-500)]/30',
     leftBorderColor: 'border-l-green-500',
     label: 'Running',
     animate: true,
   },
   completed: {
     icon: CheckCircle2,
-    color: 'text-emerald-400',
-    textColor: 'text-emerald-400',
-    bgColor: 'bg-emerald-500/10',
-    borderColor: 'border-emerald-500/30',
+    color: 'text-[color:var(--color-success-emerald-400)]',
+    textColor: 'text-[color:var(--color-success-emerald-400)]',
+    bgColor: 'bg-[color:var(--color-success-emerald-500)]/10',
+    borderColor: 'border-[color:var(--color-success-emerald-500)]/30',
     leftBorderColor: 'border-l-emerald-500',
     label: 'Completed',
   },
   failed: {
     icon: XCircle,
-    color: 'text-red-400',
-    textColor: 'text-red-400',
-    bgColor: 'bg-red-500/10',
-    borderColor: 'border-red-500/30',
+    color: 'text-[color:var(--color-danger-red-400)]',
+    textColor: 'text-[color:var(--color-danger-red-400)]',
+    bgColor: 'bg-[color:var(--color-danger-red-500)]/10',
+    borderColor: 'border-[color:var(--color-danger-red-500)]/30',
     leftBorderColor: 'border-l-red-500',
     label: 'Failed',
   },
   cancelled: {
     icon: AlertTriangle,
-    color: 'text-amber-400',
-    textColor: 'text-amber-400',
-    bgColor: 'bg-amber-500/10',
-    borderColor: 'border-amber-500/30',
+    color: 'text-[color:var(--color-warning-amber-400)]',
+    textColor: 'text-[color:var(--color-warning-amber-400)]',
+    bgColor: 'bg-[color:var(--color-warning-amber-500)]/10',
+    borderColor: 'border-[color:var(--color-warning-amber-500)]/30',
     leftBorderColor: 'border-l-amber-500',
     label: 'Cancelled',
   },
@@ -201,12 +203,12 @@ export const ExecutionCard: React.FC<ExecutionCardProps> = React.memo(({
         p-4 rounded-lg border-l-4 border transition-all
         ${config.leftBorderColor}
         ${isSelected
-          ? 'bg-gray-700/80 border-flow-accent ring-1 ring-flow-accent/50'
+          ? 'bg-[color:var(--color-neutral-gray-700)]/80 border-flow-accent ring-1 ring-flow-accent/50'
           : effectiveIsRunning
-            ? 'bg-gray-800/80 border-gray-700/50 shadow-lg shadow-green-500/5'
-            : 'bg-gray-800/50 border-gray-700/50'
+            ? 'bg-[color:var(--color-neutral-gray-800)]/80 border-[color:var(--color-neutral-gray-700)]/50 shadow-lg shadow-[color:var(--color-success-green-500)]/5'
+            : 'bg-[color:var(--color-neutral-gray-800)]/50 border-[color:var(--color-neutral-gray-700)]/50'
         }
-        ${onClick ? 'cursor-pointer hover:bg-gray-700/60 hover:border-gray-600' : ''}
+        ${onClick ? 'cursor-pointer hover:bg-[color:var(--color-neutral-gray-700)]/60 hover:border-[color:var(--color-neutral-gray-600)]' : ''}
       `}
     >
       <div className="flex items-start justify-between gap-4">
@@ -225,14 +227,14 @@ export const ExecutionCard: React.FC<ExecutionCardProps> = React.memo(({
 
             {/* Project name with folder icon */}
             {showProjectName && execution.projectName && (
-              <div className="flex items-center gap-1 text-xs text-gray-500 truncate mt-0.5">
+              <div className="flex items-center gap-1 text-xs text-[color:var(--color-neutral-gray-500)] truncate mt-0.5">
                 <Folder size={10} className="flex-shrink-0" />
                 <span className="truncate">{execution.projectName}</span>
               </div>
             )}
 
             {/* Metadata row: time, duration, steps */}
-            <div className="flex items-center gap-2 mt-1.5 text-xs text-gray-400 flex-wrap">
+            <div className="flex items-center gap-2 mt-1.5 text-xs text-[color:var(--color-neutral-gray-400)] flex-wrap">
               <span>
                 {effectiveIsRunning
                   ? formatTimeAgo(execution.startedAt)
@@ -242,8 +244,8 @@ export const ExecutionCard: React.FC<ExecutionCardProps> = React.memo(({
               </span>
               {durationLabel && (
                 <>
-                  <span className="text-gray-600">·</span>
-                  <span className="inline-flex items-center gap-1 text-gray-300">
+                  <span className="text-[color:var(--color-neutral-gray-600)]">·</span>
+                  <span className="inline-flex items-center gap-1 text-[color:var(--color-neutral-gray-300)]">
                     <Timer size={11} />
                     {durationLabel}
                   </span>
@@ -251,8 +253,8 @@ export const ExecutionCard: React.FC<ExecutionCardProps> = React.memo(({
               )}
               {stepCountLabel && (
                 <>
-                  <span className="text-gray-600">·</span>
-                  <span className="text-gray-300">{stepCountLabel}</span>
+                  <span className="text-[color:var(--color-neutral-gray-600)]">·</span>
+                  <span className="text-[color:var(--color-neutral-gray-300)]">{stepCountLabel}</span>
                 </>
               )}
             </div>
@@ -260,7 +262,7 @@ export const ExecutionCard: React.FC<ExecutionCardProps> = React.memo(({
             {/* Error message or current step (not generic success message) */}
             {logSnippet && (
               <div className={`mt-2 text-xs line-clamp-1 ${
-                execution.error ? 'text-red-400' : 'text-gray-400'
+                execution.error ? 'text-[color:var(--color-danger-red-400)]' : 'text-[color:var(--color-neutral-gray-400)]'
               }`}>
                 {logSnippet}
               </div>
@@ -268,12 +270,14 @@ export const ExecutionCard: React.FC<ExecutionCardProps> = React.memo(({
 
             {/* Progress bar for running executions */}
             {showProgressBar && effectiveIsRunning && execution.progress !== undefined && execution.progress > 0 && (
-              <div className="mt-2 w-full bg-gray-700 rounded-full h-1.5">
-                <div
-                  className="bg-flow-accent h-1.5 rounded-full transition-all duration-300"
-                  style={{ width: `${execution.progress}%` }}
-                />
-              </div>
+              <Progress
+                className="execution-progress mt-2"
+                label={`Execution ${execution.id} progress`}
+                value={execution.progress}
+                max={100}
+                showValue={false}
+                size="sm"
+              />
             )}
           </div>
         </div>
@@ -286,7 +290,7 @@ export const ExecutionCard: React.FC<ExecutionCardProps> = React.memo(({
                 e.stopPropagation();
                 onStop(execution.id);
               }}
-              className="p-1.5 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-md transition-colors"
+              className="p-1.5 text-[color:var(--color-danger-red-400)] hover:text-[color:var(--color-danger-red-300)] hover:bg-[color:var(--color-danger-red-500)]/10 rounded-md transition-colors"
               title="Stop execution"
             >
               <Square size={14} />
@@ -298,7 +302,7 @@ export const ExecutionCard: React.FC<ExecutionCardProps> = React.memo(({
                 e.stopPropagation();
                 onRerun(execution.id, execution.workflowId);
               }}
-              className="p-1.5 text-gray-400 hover:text-surface hover:bg-gray-700 rounded-md transition-colors"
+              className="p-1.5 text-[color:var(--color-neutral-gray-400)] hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-md transition-colors"
               title="Re-run workflow"
             >
               <RotateCcw size={14} />
@@ -310,7 +314,7 @@ export const ExecutionCard: React.FC<ExecutionCardProps> = React.memo(({
                 e.stopPropagation();
                 onView(execution.id, execution.workflowId);
               }}
-              className="p-1.5 text-gray-400 hover:text-surface hover:bg-gray-700 rounded-md transition-colors"
+              className="p-1.5 text-[color:var(--color-neutral-gray-400)] hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-md transition-colors"
               title="View details"
               data-testid={selectors.executions.actions.viewButton}
             >

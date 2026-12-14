@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"database/sql"
-	"fmt"
+	"net/http"
+	"os"
+
+	"git-control-tower/internal/buildidentity"
+
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/provenance"
-	"net/http"
-	"strings"
 )
 
 // DOC: docs/reference/api-endpoints.md
@@ -71,20 +73,24 @@ func (s *Server) setupRoutes() {
 // dependency is degraded. Database and Git availability gate core operations.
 func (s *Server) repositoryHealthHandler(db *sql.DB) http.HandlerFunc {
 	return health.New().Version("1.0.0").
+		BuildIdentity(os.Getenv("VROOLI_BUILD_IDENTITY")).
+		ArtifactBuildIdentity(buildidentity.SourceIdentity).
 		Check(health.DB(db), health.Critical).
 		Check(health.Func("git", func(ctx context.Context) error {
 			_, err := s.git.LookPath()
 			return err
 		}), health.Critical).
 		Check(health.Func("repository", func(ctx context.Context) error {
-			repo, err := s.repos.ResolveID(ctx, 0)
+			if s.repos == nil || s.repos.store == nil {
+				return nil
+			}
+			repo, err := s.repos.store.GetActive(ctx)
 			if err != nil {
 				return err
 			}
-			out, err := s.git.RevParse(ctx, repo.Path, "--is-inside-work-tree")
-			if err == nil && strings.TrimSpace(string(out)) != "true" {
-				return fmt.Errorf("active repository is outside a work tree")
+			if repo == nil {
+				return nil
 			}
-			return err
+			return checkWorktreeMetadata(repo.Path)
 		}), health.Optional).Handler()
 }

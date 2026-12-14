@@ -324,11 +324,11 @@ export function BrowserUrlBar({
       <div
         className={`
           flex items-center gap-2 px-3 py-1.5
-          bg-gray-100 dark:bg-gray-800
-          border border-gray-200 dark:border-gray-700
+          bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)]
+          border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]
           rounded-full
           transition-all duration-150
-          ${isFocused ? 'bg-white dark:bg-gray-900 ring-2 ring-blue-500 border-transparent shadow-sm' : 'hover:bg-gray-200/50 dark:hover:bg-gray-700/50'}
+          ${isFocused ? 'bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)] ring-2 ring-[color:var(--color-primary-blue-500)] border-transparent shadow-sm' : 'hover:bg-[color:var(--color-neutral-gray-200)]/50 dark:hover:bg-[color:var(--color-neutral-gray-700)]/50'}
           ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
         `}
       >
@@ -336,17 +336,17 @@ export function BrowserUrlBar({
         {value && !isFocused ? (
           <div className="flex-shrink-0">
             {parsedUrl.isSecure ? (
-              <svg className="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
             ) : (
-              <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
               </svg>
             )}
           </div>
         ) : (
-          <svg className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         )}
@@ -359,8 +359,8 @@ export function BrowserUrlBar({
           className={`
             flex-1 min-w-0
             bg-transparent
-            text-sm text-gray-900 dark:text-gray-100
-            placeholder-gray-400 dark:placeholder-gray-500
+            text-sm text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)]
+            placeholder-[color:var(--color-neutral-gray-400)] dark:placeholder-[color:var(--color-neutral-gray-500)]
             focus:outline-none
             ${disabled ? 'cursor-not-allowed' : ''}
           `}
@@ -382,7 +382,7 @@ export function BrowserUrlBar({
       {isOpen && suggestions.length > 0 && (
         <div
           ref={dropdownRef}
-          className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden z-50"
+          className="absolute left-0 right-0 top-full mt-1 bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] rounded-lg shadow-lg border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] overflow-hidden z-50"
         >
           {suggestions.map((suggestion, index) => {
             const parsed = parseUrlForDisplay(suggestion.url);
@@ -394,7 +394,7 @@ export function BrowserUrlBar({
                 className={`
                   flex items-center gap-3 px-3 py-2 cursor-pointer
                   transition-colors
-                  ${isSelected ? 'bg-blue-50 dark:bg-blue-900/30' : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'}
+                  ${isSelected ? 'bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/30' : 'hover:bg-[color:var(--color-neutral-gray-50)] dark:hover:bg-[color:var(--color-neutral-gray-700)]/50'}
                 `}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSuggestionClick(suggestion.url)}
@@ -403,11 +403,11 @@ export function BrowserUrlBar({
                 {/* Icon based on type */}
                 <div className="flex-shrink-0">
                   {suggestion.type === 'normalized' ? (
-                    <svg className="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4 text-[color:var(--color-primary-blue-500)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
                     </svg>
                   ) : (
-                    <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4 text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                   )}
@@ -418,24 +418,24 @@ export function BrowserUrlBar({
                   <div className="flex items-center gap-1 text-sm">
                     {suggestion.type === 'normalized' ? (
                       <>
-                        <span className="text-gray-400 dark:text-gray-500">{parsed.protocol}//</span>
-                        <span className="text-gray-900 dark:text-gray-100 font-medium truncate">{parsed.host}</span>
+                        <span className="text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)]">{parsed.protocol}//</span>
+                        <span className="text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] font-medium truncate">{parsed.host}</span>
                         {parsed.path && parsed.path !== '/' && (
-                          <span className="text-gray-500 dark:text-gray-400 truncate">{parsed.path}</span>
+                          <span className="text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] truncate">{parsed.path}</span>
                         )}
                       </>
                     ) : (
-                      <span className="text-gray-700 dark:text-gray-200 truncate">{suggestion.displayUrl}</span>
+                      <span className="text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-200)] truncate">{suggestion.displayUrl}</span>
                     )}
                   </div>
                   {suggestion.title && (
-                    <div className="text-xs text-gray-500 dark:text-gray-400 truncate">{suggestion.title}</div>
+                    <div className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] truncate">{suggestion.title}</div>
                   )}
                 </div>
 
                 {/* Type label or remove button for history */}
                 {suggestion.type === 'normalized' ? (
-                  <span className="flex-shrink-0 text-xs text-blue-500 dark:text-blue-400 font-medium">
+                  <span className="flex-shrink-0 text-xs text-[color:var(--color-primary-blue-500)] dark:text-[color:var(--color-primary-blue-400)] font-medium">
                     Go
                   </span>
                 ) : (
@@ -443,9 +443,8 @@ export function BrowserUrlBar({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => handleRemoveHistoryItem(e, suggestion.url)}
-                    className="flex-shrink-0 p-1 text-gray-400 hover:text-red-500 dark:text-gray-500 dark:hover:text-red-400 opacity-0 group-hover:opacity-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-all"
+                    className={`flex-shrink-0 p-1 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-danger-red-500)] dark:text-[color:var(--color-neutral-gray-500)] dark:hover:text-[color:var(--color-danger-red-400)] opacity-0 group-hover:opacity-100 hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-700)] rounded transition-all ${isSelected ? 'opacity-100' : ''}`}
                     title="Remove from history"
-                    style={{ opacity: isSelected ? 1 : undefined }}
                   >
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -457,12 +456,12 @@ export function BrowserUrlBar({
           })}
 
           {/* Keyboard hint */}
-          <div className="px-3 py-1.5 bg-gray-50 dark:bg-gray-800/50 border-t border-gray-100 dark:border-gray-700">
-            <div className="flex items-center gap-3 text-[10px] text-gray-400 dark:text-gray-500">
-              <span><kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">↑↓</kbd> Navigate</span>
-              <span><kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">Enter</kbd> Go</span>
-              <span><kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">Tab</kbd> Complete</span>
-              <span><kbd className="px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded text-[9px]">Esc</kbd> Cancel</span>
+          <div className="px-3 py-1.5 bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-800)]/50 border-t border-[color:var(--color-neutral-gray-100)] dark:border-[color:var(--color-neutral-gray-700)]">
+            <div className="flex items-center gap-3 text-[10px] text-[color:var(--color-neutral-gray-400)] dark:text-[color:var(--color-neutral-gray-500)]">
+              <span><kbd className="px-1 py-0.5 bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)] rounded text-[9px]">↑↓</kbd> Navigate</span>
+              <span><kbd className="px-1 py-0.5 bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)] rounded text-[9px]">Enter</kbd> Go</span>
+              <span><kbd className="px-1 py-0.5 bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)] rounded text-[9px]">Tab</kbd> Complete</span>
+              <span><kbd className="px-1 py-0.5 bg-[color:var(--color-neutral-gray-200)] dark:bg-[color:var(--color-neutral-gray-700)] rounded text-[9px]">Esc</kbd> Cancel</span>
             </div>
           </div>
         </div>

@@ -344,7 +344,7 @@ edge authentication.
 - [Control Surface](docs/CONTROL_SURFACE.md)
 - [Environment & Setup](docs/ENVIRONMENT.md)
 - [Workflow Node Index](docs/NODE_INDEX.md)
-- [Rehabilitation goal home](docs/internal/goal/GOAL.md)
+- [Rehabilitation verification](docs/internal/TESTING.md)
 
 ## 🤝 Contributing
 

@@ -11,13 +11,14 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 
 /** Navigation follows the same filters and ordering as the list that opened the packet. */
-export function usePacketNavigation(currentId: string, returnTo: string) {
+export function usePacketNavigation(currentId: string, returnTo: string, enabled = true) {
   const navigate = useNavigate();
   const location = useLocation();
   const queue = !returnTo.startsWith("/history");
   const params = new URLSearchParams(returnTo.split("?")[1] ?? "");
   const list = useQuery({
     queryKey: ["asks", "packet-navigation", returnTo],
+    enabled,
     retry: false,
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
@@ -35,13 +36,16 @@ export function usePacketNavigation(currentId: string, returnTo: string) {
       return [...new Set(ids)];
     },
   });
-  const ids = list.data ?? [];
+  // Disabled queries can still expose a previously cached queue.
+  const ids = enabled ? list.data ?? [] : [];
   const index = ids.indexOf(currentId);
   const move = (offset: number) => {
     const id = index < 0 ? undefined : ids[index + offset];
     if (id) navigate(preserveRoutedTestMode(`/asks/${encodeURIComponent(id)}`, location.search), { state: { from: returnTo } });
   };
-  return { index, total: ids.length, previous: () => move(-1), next: () => move(1), hasPrevious: index > 0, hasNext: index >= 0 && index < ids.length - 1 };
+  const navigation = { index, total: ids.length, previous: () => move(-1), next: () => move(1), hasPrevious: index > 0, hasNext: index >= 0 && index < ids.length - 1 };
+  usePacketSwipe(navigation, enabled);
+  return navigation;
 }
 
 export type PacketNavigationState = ReturnType<typeof usePacketNavigation>;
@@ -63,10 +67,11 @@ export function PacketNavigation({ navigation, showPosition = true }: { navigati
 }
 
 /** Horizontal gestures on the host page move only after a deliberate swipe. */
-export function usePacketSwipe(navigation: PacketNavigationState) {
+function usePacketSwipe(navigation: Pick<PacketNavigationState, "previous" | "next">, enabled: boolean) {
   const latest = useRef(navigation);
   latest.current = navigation;
   useEffect(() => {
+    if (!enabled) return;
     let start: { x: number; y: number } | null = null;
     const onStart = (event: TouchEvent) => {
       const target = event.target;
@@ -93,5 +98,5 @@ export function usePacketSwipe(navigation: PacketNavigationState) {
     };
     window.addEventListener("notification-hub:packet-swipe", onFrameSwipe);
     return () => { document.removeEventListener("touchstart", onStart); document.removeEventListener("touchend", onEnd); window.removeEventListener("notification-hub:packet-swipe", onFrameSwipe); };
-  }, []);
+  }, [enabled]);
 }

@@ -57,8 +57,8 @@ export function StatusBadge({ success, label, warningLabel, className = '' }: St
     <div
       className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${
         success
-          ? 'bg-green-500/10 border border-green-500/30 text-green-300'
-          : 'bg-yellow-500/10 border border-yellow-500/30 text-yellow-300'
+          ? 'bg-[color:var(--color-success-green-500)]/10 border border-[color:var(--color-success-green-500)]/30 text-[color:var(--color-success-green-300)]'
+          : 'bg-[color:var(--color-warning-yellow-500)]/10 border border-[color:var(--color-warning-yellow-500)]/30 text-[color:var(--color-warning-yellow-300)]'
       } ${className}`}
     >
       {success ? <Check size={14} /> : <AlertTriangle size={14} />}
@@ -87,23 +87,23 @@ export function ValidationBadge({
 }: ValidationBadgeProps) {
   const styles = {
     success: {
-      bg: 'bg-green-500/10 border-green-500/30',
-      text: 'text-green-300',
+      bg: 'bg-[color:var(--color-success-green-500)]/10 border-[color:var(--color-success-green-500)]/30',
+      text: 'text-[color:var(--color-success-green-300)]',
       icon: <Check size={14} />,
     },
     error: {
-      bg: 'bg-red-500/10 border-red-500/30',
-      text: 'text-red-300',
+      bg: 'bg-[color:var(--color-danger-red-500)]/10 border-[color:var(--color-danger-red-500)]/30',
+      text: 'text-[color:var(--color-danger-red-300)]',
       icon: <AlertCircle size={14} />,
     },
     warning: {
-      bg: 'bg-yellow-500/10 border-yellow-500/30',
-      text: 'text-yellow-300',
+      bg: 'bg-[color:var(--color-warning-yellow-500)]/10 border-[color:var(--color-warning-yellow-500)]/30',
+      text: 'text-[color:var(--color-warning-yellow-300)]',
       icon: <AlertTriangle size={14} />,
     },
     info: {
-      bg: 'bg-blue-500/10 border-blue-500/30',
-      text: 'text-blue-300',
+      bg: 'bg-[color:var(--color-primary-blue-500)]/10 border-[color:var(--color-primary-blue-500)]/30',
+      text: 'text-[color:var(--color-primary-blue-300)]',
       icon: <Info size={14} />,
     },
   };
@@ -120,7 +120,7 @@ export function ValidationBadge({
         <button
           type="button"
           onClick={onDismiss}
-          className="p-0.5 hover:bg-white/10 rounded transition-colors"
+          className="p-0.5 hover:bg-app-surface/10 rounded transition-colors"
           aria-label="Dismiss"
         >
           <X size={12} />
@@ -150,35 +150,35 @@ export function AlertBox({
 }: AlertBoxProps) {
   const styles = {
     success: {
-      bg: 'bg-green-500/10 border-green-500/30',
-      title: 'text-green-300',
-      text: 'text-green-300/70',
-      iconBg: 'bg-green-500/20',
-      iconColor: 'text-green-400',
+      bg: 'bg-[color:var(--color-success-green-500)]/10 border-[color:var(--color-success-green-500)]/30',
+      title: 'text-[color:var(--color-success-green-300)]',
+      text: 'text-[color:var(--color-success-green-300)]/70',
+      iconBg: 'bg-[color:var(--color-success-green-500)]/20',
+      iconColor: 'text-[color:var(--color-success-green-400)]',
       icon: <Check size={16} />,
     },
     error: {
-      bg: 'bg-red-500/10 border-red-500/30',
-      title: 'text-red-300',
-      text: 'text-red-300/70',
-      iconBg: 'bg-red-500/20',
-      iconColor: 'text-red-400',
+      bg: 'bg-[color:var(--color-danger-red-500)]/10 border-[color:var(--color-danger-red-500)]/30',
+      title: 'text-[color:var(--color-danger-red-300)]',
+      text: 'text-[color:var(--color-danger-red-300)]/70',
+      iconBg: 'bg-[color:var(--color-danger-red-500)]/20',
+      iconColor: 'text-[color:var(--color-danger-red-400)]',
       icon: <AlertCircle size={16} />,
     },
     warning: {
-      bg: 'bg-yellow-500/10 border-yellow-500/30',
-      title: 'text-yellow-300',
-      text: 'text-yellow-300/70',
-      iconBg: 'bg-yellow-500/20',
-      iconColor: 'text-yellow-400',
+      bg: 'bg-[color:var(--color-warning-yellow-500)]/10 border-[color:var(--color-warning-yellow-500)]/30',
+      title: 'text-[color:var(--color-warning-yellow-300)]',
+      text: 'text-[color:var(--color-warning-yellow-300)]/70',
+      iconBg: 'bg-[color:var(--color-warning-yellow-500)]/20',
+      iconColor: 'text-[color:var(--color-warning-yellow-400)]',
       icon: <AlertTriangle size={16} />,
     },
     info: {
-      bg: 'bg-blue-500/10 border-blue-500/30',
-      title: 'text-blue-300',
-      text: 'text-blue-300/70',
-      iconBg: 'bg-blue-500/20',
-      iconColor: 'text-blue-400',
+      bg: 'bg-[color:var(--color-primary-blue-500)]/10 border-[color:var(--color-primary-blue-500)]/30',
+      title: 'text-[color:var(--color-primary-blue-300)]',
+      text: 'text-[color:var(--color-primary-blue-300)]/70',
+      iconBg: 'bg-[color:var(--color-primary-blue-500)]/20',
+      iconColor: 'text-[color:var(--color-primary-blue-400)]',
       icon: <Info size={16} />,
     },
   };
@@ -198,7 +198,7 @@ export function AlertBox({
         <button
           type="button"
           onClick={onDismiss}
-          className={`p-1 hover:bg-white/10 rounded transition-colors ${style.iconColor}`}
+          className={`p-1 hover:bg-app-surface/10 rounded transition-colors ${style.iconColor}`}
           aria-label="Dismiss"
         >
           <X size={14} />

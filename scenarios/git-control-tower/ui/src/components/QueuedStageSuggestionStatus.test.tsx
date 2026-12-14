@@ -163,6 +163,18 @@ describe("QueuedSuggestionCard", () => {
     expect(onUse).toHaveBeenCalledWith(suggestion);
   });
 
+  it("shows a verification state for a saved draft while checking the exact group", async () => {
+    let finish!: (job: ReturnType<typeof makeJob>) => void;
+    vi.mocked(getMessageJob).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    renderWithProviders(<QueuedStageSuggestionStatus repositoryId="repo-1"
+      selection={{ ...selection, snapshotDigest: "captured-subject", suggestionStatus: "succeeded" }}
+      isStaged onUse={vi.fn()} />);
+    expect(await screen.findByText("Checking the draft against the staged files…")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Use suggestion" })).toBeNull();
+    await act(async () => finish(makeJob()));
+    expect(await screen.findByRole("button", { name: "Use suggestion" })).toBeVisible();
+  });
+
   it("keeps an inapplicable result visible and waits for file status before offering recovery", async () => {
     const onRefresh = vi.fn();
     vi.mocked(getMessageJob).mockResolvedValue(makeJob("succeeded", false));

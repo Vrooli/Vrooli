@@ -31,7 +31,7 @@ func main() {
 	os.Exit(1)
 }
 
-var errUsage = errors.New("integration-hub find|connectors|google|mcp|status|list|get|verify|create|probe|refresh|rotate|bind|unbind|revoke|delete")
+var errUsage = errors.New("integration-hub find|connectors|google|mcp|scrape|status|list|get|verify|create|probe|refresh|rotate|bind|unbind|revoke|delete")
 
 func run(ctx context.Context, args []string, assertion string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 {
@@ -40,8 +40,7 @@ func run(ctx context.Context, args []string, assertion string, in io.Reader, out
 	op := args[0]
 	switch op {
 	case "--help", "-h", "help":
-		_, err := fmt.Fprintln(out, errUsage.Error()+"\n"+findHelp)
-		return err
+		return printHelp(out)
 	case "find":
 		return findCommand(args[1:], out, time.Now)
 	case "connectors":
@@ -51,12 +50,29 @@ func run(ctx context.Context, args []string, assertion string, in io.Reader, out
 		return json.NewEncoder(out).Encode(keycatalog.All())
 	case "mcp":
 		return publicCommand(ctx, args[1:], in, out, time.Now)
+	case "scrape":
+		if len(args) == 1 {
+			return errUsage
+		}
+		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h" || args[1] == "help") {
+			return printScrapeHelp(out)
+		}
+		return runHubOperation(ctx, op, args, assertion, in, out)
 	case "status":
 		return statusCommand(ctx, args[1:], out, assertion, time.Now)
 	case "google", "list", "get", "verify", "create", "probe", "refresh", "rotate", "bind", "unbind", "revoke", "delete":
 	default:
 		return errUsage
 	}
+	return runHubOperation(ctx, op, args, assertion, in, out)
+}
+
+func printHelp(out io.Writer) error {
+	_, err := fmt.Fprintln(out, errUsage.Error()+"\n"+findHelp)
+	return err
+}
+
+func runHubOperation(ctx context.Context, op string, args []string, assertion string, in io.Reader, out io.Writer) error {
 	base, client, err := hubTransport(ctx)
 	if err != nil {
 		return err
@@ -64,88 +80,136 @@ func run(ctx context.Context, args []string, assertion string, in io.Reader, out
 	var result any
 	if op == "google" {
 		result, err = googleCommand(ctx, client, base, assertion, args[1:])
+	} else if op == "scrape" {
+		result, err = scrapeCommand(ctx, client, base, assertion, args[1:])
 	} else {
 		result, err = connectionCommand(ctx, client, base, assertion, args, in)
 	}
 	if err != nil {
 		return err
 	}
+	return encodeOperationResult(out, op, result)
+}
+
+func encodeOperationResult(out io.Writer, op string, result any) error {
 	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(result); err != nil {
 		return err
 	}
-	if op == "verify" {
-		check, ok := result.(map[string]any)
-		if !ok || check["state"] != "accepted" {
-			return errors.New("provider acceptance was not confirmed")
-		}
+	if op == "verify" && !providerAccepted(result) {
+		return errors.New("provider acceptance was not confirmed")
 	}
 	return nil
 }
 
+func providerAccepted(result any) bool {
+	check, ok := result.(map[string]any)
+	return ok && check["state"] == "accepted"
+}
+
 func connectionCommand(ctx context.Context, transport *http.Client, base, assertion string, args []string, in io.Reader) (any, error) {
 	op := args[0]
-	fs := flag.NewFlagSet(op, flag.ContinueOnError)
-	var msg commonv1.ConnectionMutationRequest
+	msg, scopes, err := parseConnectionArgs(op, args[1:])
+	if err != nil {
+		return nil, err
+	}
+	if err := validateConnectionArgs(op, msg, in); err != nil {
+		return nil, err
+	}
+	return executeConnection(ctx, transport, base, assertion, op, msg, scopes)
+}
 
+func parseConnectionArgs(op string, args []string) (*commonv1.ConnectionMutationRequest, stringList, error) {
+	fs := flag.NewFlagSet(op, flag.ContinueOnError)
+	msg := &commonv1.ConnectionMutationRequest{}
 	var stdin bool
 	var scopes stringList
+	bindConnectionFlags(fs, op, msg, &scopes, &stdin)
+	if err := fs.Parse(args); err != nil {
+		return msg, nil, err
+	}
+	if fs.NArg() != 0 {
+		return msg, nil, errors.New("unexpected positional argument")
+	}
+	if err := connectionInputFlag(op, stdin); err != nil {
+		return msg, nil, err
+	}
+	return msg, scopes, nil
+}
+
+func bindConnectionFlags(fs *flag.FlagSet, op string, msg *commonv1.ConnectionMutationRequest, scopes *stringList, stdin *bool) {
+	bindConnectionIdentityFlags(fs, op, msg)
+	if op == "create" || op == "rotate" {
+		fs.BoolVar(stdin, "credential-stdin", false, "read a write-only key from stdin")
+	}
+	bindConnectionDetailsFlags(fs, op, msg, scopes)
+}
+
+func bindConnectionIdentityFlags(fs *flag.FlagSet, op string, msg *commonv1.ConnectionMutationRequest) {
 	if op != "list" {
 		fs.StringVar(&msg.ConnectionId, "id", "", "connection id")
 	}
 	if op != "get" {
-		defaultConnector := ""
-		if op == "create" {
-			defaultConnector = "openrouter"
-		}
-		fs.StringVar(&msg.ConnectorId, "connector", defaultConnector, "provider id")
+		fs.StringVar(&msg.ConnectorId, "connector", defaultConnectionConnector(op), "provider id")
 	}
 	if op != "get" && op != "list" && op != "verify" {
 		fs.StringVar(&msg.RequestId, "request-id", "", "stable request ID for retry-safe operations")
 	}
-	if op == "create" || op == "rotate" {
-		fs.BoolVar(&stdin, "credential-stdin", false, "read a write-only key from stdin")
+}
+
+func defaultConnectionConnector(op string) string {
+	if op == "create" {
+		return "openrouter"
 	}
+	return ""
+}
+
+func bindConnectionDetailsFlags(fs *flag.FlagSet, op string, msg *commonv1.ConnectionMutationRequest, scopes *stringList) {
 	switch op {
 	case "create":
 		fs.StringVar(&msg.DisplayName, "display-name", "", "display name")
 	case "bind", "unbind":
 		fs.StringVar(&msg.BindingScenarioSlug, "scenario", "", "scenario slug")
 		fs.StringVar(&msg.BindingContext, "context", "", "binding context")
-		fs.Var(&scopes, "required-scope", "scope required by the target scenario (repeatable)")
+		fs.Var(scopes, "required-scope", "scope required by the target scenario (repeatable)")
 	}
-	if err := fs.Parse(args[1:]); err != nil {
-		return nil, err
+}
+
+func connectionInputFlag(op string, stdin bool) error {
+	if (op == "create" || op == "rotate") && !stdin {
+		return errors.New("--credential-stdin is required")
 	}
-	if fs.NArg() != 0 {
-		return nil, errors.New("unexpected positional argument")
-	}
+	return nil
+}
+
+func validateConnectionArgs(op string, msg *commonv1.ConnectionMutationRequest, in io.Reader) error {
 	if op != "list" && strings.TrimSpace(msg.ConnectionId) == "" {
-		return nil, errors.New("--id is required")
+		return errors.New("--id is required")
 	}
 	if op == "create" || op == "rotate" {
 		if op == "create" || msg.ConnectorId != "" {
 			if _, ok := keycatalog.Lookup(msg.ConnectorId); !ok {
-				return nil, errors.New("unsupported API key connector")
+				return errors.New("unsupported API key connector")
 			}
-		}
-		if !stdin {
-			return nil, errors.New("--credential-stdin is required")
 		}
 		key, err := credentialValue(in)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		msg.CredentialValue = key
 	}
+	return nil
+}
+
+func executeConnection(ctx context.Context, transport *http.Client, base, assertion, op string, msg *commonv1.ConnectionMutationRequest, scopes stringList) (any, error) {
 	client := commonv1connect.NewConnectionServiceClient(transport, base)
 	switch op {
 	case "verify":
 		if _, ok := keycatalog.CheckFor(msg.ConnectorId); !ok {
 			return nil, errors.New("verify requires a supported --connector")
 		}
-		return hubJSON(ctx, transport, http.MethodPost, strings.TrimRight(base, "/")+"/provider-checks", assertion, map[string]string{"id": msg.ConnectionId, "connector": msg.ConnectorId})
+		return hubJSON(ctx, transport, http.MethodPost, strings.TrimRight(base, "/")+"/api/v1/integrations/provider-checks", assertion, map[string]string{"id": msg.ConnectionId, "connector": msg.ConnectorId})
 	case "list":
 		req := connect.NewRequest(&commonv1.ListConnectionsRequest{ConnectorId: msg.ConnectorId})
 		withAccessAssertion(req, assertion)
@@ -155,7 +219,7 @@ func connectionCommand(ctx context.Context, transport *http.Client, base, assert
 		}
 		return resp.Msg, nil
 	case "create":
-		req := connect.NewRequest(&msg)
+		req := connect.NewRequest(msg)
 		withAccessAssertion(req, assertion)
 		resp, err := client.CreateConnection(ctx, req)
 		if err != nil {
@@ -164,7 +228,7 @@ func connectionCommand(ctx context.Context, transport *http.Client, base, assert
 		return resp.Msg, nil
 	}
 	msg.RequiredScopes = scopes
-	req := connect.NewRequest(&msg)
+	req := connect.NewRequest(msg)
 	withAccessAssertion(req, assertion)
 	return mutation(ctx, client, op, req)
 }
@@ -217,56 +281,35 @@ func withAccessAssertion[T any](request *connect.Request[T], assertion string) {
 func mutation(ctx context.Context, client commonv1connect.ConnectionServiceClient, operation string, request *connect.Request[commonv1.ConnectionMutationRequest]) (any, error) {
 	switch operation {
 	case "probe":
-		response, err := client.ProbeConnection(ctx, request)
-		if err != nil {
-			return nil, err
-		}
-		return response.Msg, nil
+		return mutationResult(client.ProbeConnection(ctx, request))
 	case "refresh":
-		response, err := client.RefreshConnection(ctx, request)
-		if err != nil {
-			return nil, err
-		}
-		return response.Msg, nil
+		return mutationResult(client.RefreshConnection(ctx, request))
 	case "rotate":
-		response, err := client.RotateConnection(ctx, request)
-		if err != nil {
-			return nil, err
-		}
-		return response.Msg, nil
+		return mutationResult(client.RotateConnection(ctx, request))
 	case "bind":
-		response, err := client.BindConnection(ctx, request)
-		if err != nil {
-			return nil, err
-		}
-		return response.Msg, nil
+		return mutationResult(client.BindConnection(ctx, request))
 	case "unbind":
-		response, err := client.UnbindConnection(ctx, request)
-		if err != nil {
-			return nil, err
-		}
-		return response.Msg, nil
+		return mutationResult(client.UnbindConnection(ctx, request))
 	case "revoke":
-		response, err := client.RevokeConnection(ctx, request)
-		if err != nil {
-			return nil, err
-		}
-		return response.Msg, nil
+		return mutationResult(client.RevokeConnection(ctx, request))
 	case "delete":
-		response, err := client.DeleteConnection(ctx, request)
-		if err != nil {
-			return nil, err
-		}
-		return response.Msg, nil
+		return mutationResult(client.DeleteConnection(ctx, request))
 	case "get":
-		getRequest := connect.NewRequest(&commonv1.GetConnectionRequest{ConnectionId: request.Msg.GetConnectionId()})
-		withAccessAssertion(getRequest, request.Header().Get("Cf-Access-Jwt-Assertion"))
-		response, err := client.GetConnection(ctx, getRequest)
-		if err != nil {
-			return nil, err
-		}
-		return response.Msg, nil
+		return getConnection(ctx, client, request)
 	default:
 		return nil, fmt.Errorf("unknown operation %s", operation)
 	}
+}
+
+func mutationResult[T any](response *connect.Response[T], err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+	return response.Msg, nil
+}
+
+func getConnection(ctx context.Context, client commonv1connect.ConnectionServiceClient, request *connect.Request[commonv1.ConnectionMutationRequest]) (any, error) {
+	getRequest := connect.NewRequest(&commonv1.GetConnectionRequest{ConnectionId: request.Msg.GetConnectionId()})
+	withAccessAssertion(getRequest, request.Header().Get("Cf-Access-Jwt-Assertion"))
+	return mutationResult(client.GetConnection(ctx, getRequest))
 }

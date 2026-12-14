@@ -39,18 +39,18 @@ export function PositionPicker({ value, onChange, disabled = false }: PositionPi
                   isClickable
                     ? isActive
                       ? 'bg-flow-accent ring-2 ring-flow-accent/50'
-                      : 'bg-gray-700 hover:bg-gray-600'
-                    : 'bg-gray-800/30'
+                      : 'bg-[color:var(--color-neutral-gray-700)] hover:bg-[color:var(--color-neutral-gray-600)]'
+                    : 'bg-[color:var(--color-neutral-gray-800)]/30'
                 }
                 ${disabled ? 'opacity-50 cursor-not-allowed' : isClickable ? 'cursor-pointer' : 'cursor-default'}
               `}
               aria-label={position?.id || 'empty'}
             >
               {isActive && (
-                <div className="w-2.5 h-2.5 bg-white rounded-full" />
+                <div className="w-2.5 h-2.5 bg-app-surface rounded-full" />
               )}
               {isClickable && !isActive && (
-                <div className="w-1.5 h-1.5 bg-gray-500 rounded-full" />
+                <div className="w-1.5 h-1.5 bg-[color:var(--color-neutral-gray-500)] rounded-full" />
               )}
             </button>
           );

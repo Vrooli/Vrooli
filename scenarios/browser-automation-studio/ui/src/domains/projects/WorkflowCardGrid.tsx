@@ -70,7 +70,7 @@ export function WorkflowCardGrid({
   // Dialog hooks
   const {
     dialogState: confirmDialogState,
-    confirm: requestConfirm,
+    requestConfirmation: requestConfirm,
     close: closeConfirmDialog,
   } = useConfirmDialog();
 
@@ -166,7 +166,7 @@ export function WorkflowCardGrid({
     return (
       <div className="flex-1 overflow-auto p-6">
         <div className="flex items-center justify-center h-64">
-          <div className="text-gray-400">Loading workflows...</div>
+          <div className="text-[color:var(--color-neutral-gray-400)]">Loading workflows...</div>
         </div>
       </div>
     );
@@ -196,19 +196,19 @@ export function WorkflowCardGrid({
         <div className="flex items-center justify-center h-64 animate-fade-in">
           <div className="text-center max-w-sm">
             <div className="mb-4 flex items-center justify-center">
-              <div className="w-16 h-16 rounded-full bg-gray-800 flex items-center justify-center">
-                <Search size={28} className="text-gray-500" />
+              <div className="w-16 h-16 rounded-full bg-[color:var(--color-neutral-gray-800)] flex items-center justify-center">
+                <Search size={28} className="text-[color:var(--color-neutral-gray-500)]" />
               </div>
             </div>
             <h3 className="text-lg font-semibold text-surface mb-2">
               No Workflows Found
             </h3>
-            <p className="text-gray-400 mb-4">
-              No workflows match &ldquo;<span className="text-gray-300">{searchTerm}</span>&rdquo;
+            <p className="text-[color:var(--color-neutral-gray-400)] mb-4">
+              No workflows match &ldquo;<span className="text-[color:var(--color-neutral-gray-300)]">{searchTerm}</span>&rdquo;
             </p>
             <button
               onClick={() => setSearchTerm("")}
-              className="text-flow-accent hover:text-blue-400 text-sm font-medium transition-colors"
+              className="text-flow-accent hover:text-[color:var(--color-primary-blue-400)] text-sm font-medium transition-colors"
             >
               Clear search
             </button>

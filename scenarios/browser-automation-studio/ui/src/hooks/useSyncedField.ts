@@ -415,7 +415,7 @@ export interface UseSyncedJsonOptions<T> {
  *   onChange={(e) => params.setValue(e.target.value)}
  *   onBlur={params.commit}
  * />
- * {params.parseError && <span className="text-red-400">{params.parseError}</span>}
+ * {params.parseError && <span className="text-[color:var(--color-danger-red-400)]">{params.parseError}</span>}
  * ```
  */
 export function useSyncedJson<T extends object>(

@@ -1,3 +1,7 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Form as RclForm } from "@vrooli/react-component-library/Form/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 /* eslint-disable react-refresh/only-export-components */
 import { ContextRetentionActions, ContextRetentionNotice } from "./ContextRetention";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
@@ -211,11 +215,11 @@ export function CompanionPresentation({ children }: { children: ReactNode }) {
       <div ref={quitDialog} role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="companion-quit-title" className="max-w-lg rounded border border-app-border bg-app-surface p-4 text-app-foreground">
         <h2 id="companion-quit-title" className="text-lg font-semibold">{t(strings.companion.quitTitle)}</h2>
         <p>{t(strings.companion.quitTasks)}</p>
-        <div className="my-3 flex flex-wrap gap-2">{[...tasks].map(([id, task]) => <button key={id} type="button" className="rounded border border-app-border p-2" onClick={() => { void Promise.resolve().then(task.stop).catch(() => setFailed(true)); }}>{t(task.checking ? strings.companion.checkStatus : task.kind === "chat" ? strings.companion.stopChat : strings.companion.stopDesktop)}</button>)}</div>
+        <div className="my-3 flex flex-wrap gap-2">{[...tasks].map(([id, task]) => <RclButton key={id} type="button" className="rounded border border-app-border p-2" onClick={() => { void Promise.resolve().then(task.stop).catch(() => setFailed(true)); }}>{t(task.checking ? strings.companion.checkStatus : task.kind === "chat" ? strings.companion.stopChat : strings.companion.stopDesktop)}</RclButton>)}</div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" ref={cancelQuitButton} className="rounded border border-app-border p-2" onClick={() => void decideQuit("cancel")}>{t(strings.companion.cancelQuit)}</button>
-          <button type="button" disabled={!canHide} className="rounded border border-app-border p-2" onClick={() => void decideQuit("background")}>{t(strings.companion.keepRunning)}</button>
-          <button type="button" disabled={stopping} className="rounded border border-app-border p-2" onClick={() => void stopTasks()}>{t(strings.companion.stopAndQuit)}</button>
+          <RclButton type="button" ref={cancelQuitButton} className="rounded border border-app-border p-2" onClick={() => void decideQuit("cancel")}>{t(strings.companion.cancelQuit)}</RclButton>
+          <RclButton type="button" disabled={!canHide} className="rounded border border-app-border p-2" onClick={() => void decideQuit("background")}>{t(strings.companion.keepRunning)}</RclButton>
+          <RclButton type="button" disabled={stopping} className="rounded border border-app-border p-2" onClick={() => void stopTasks()}>{t(strings.companion.stopAndQuit)}</RclButton>
         </div>
       </div>
     </div>}
@@ -263,9 +267,9 @@ function ContextImageEditor({value,onChange,onError}: {value:ContextDraft;onChan
   const point=(event:PointerEvent<SVGSVGElement>)=>contextImagePoint(event.clientX,event.clientY,event.currentTarget.getBoundingClientRect(),bounds);
   return <>
     <div className="flex gap-2">
-      <button type="button" aria-pressed={tool==="region"} onClick={()=>{cancel();setTool("region");}}>{t(strings.companion.selectRegion)}</button>
-      <button type="button" aria-pressed={tool==="draw"} disabled={strokes.length>=32} onClick={()=>{cancel();setTool("draw");}}>{t(strings.companion.drawAnnotation)}</button>
-      <button type="button" onClick={()=>{cancel();onChange({...value,strokes:[],region:{x:0,y:0,width:bounds.width,height:bounds.height}});}}>{t(strings.companion.resetAnnotations)}</button>
+      <RclButton type="button" aria-pressed={tool==="region"} onClick={()=>{cancel();setTool("region");}}>{t(strings.companion.selectRegion)}</RclButton>
+      <RclButton type="button" aria-pressed={tool==="draw"} disabled={strokes.length>=32} onClick={()=>{cancel();setTool("draw");}}>{t(strings.companion.drawAnnotation)}</RclButton>
+      <RclButton type="button" onClick={()=>{cancel();onChange({...value,strokes:[],region:{x:0,y:0,width:bounds.width,height:bounds.height}});}}>{t(strings.companion.resetAnnotations)}</RclButton>
     </div>
     <div className="relative inline-block max-w-full align-top leading-none">
       <img src={preview.dataUrl} alt={t(strings.companion.previewAlt)} draggable={false} className="max-h-64 max-w-full" onError={onError}/>
@@ -281,7 +285,7 @@ function ContextImageEditor({value,onChange,onError}: {value:ContextDraft;onChan
     <fieldset className="flex flex-wrap gap-2 text-xs"><legend>{t(strings.companion.regionCoordinates)}</legend>
       {(["x","y","width","height"] as const).map(field=>{
         const fieldLabel = field === "x" ? strings.companion.x : field === "y" ? strings.companion.y : field === "width" ? strings.companion.width : strings.companion.height;
-        return <label key={field}>{t(fieldLabel)}<input className="ml-1 w-20 rounded border border-app-border bg-app-background p-1" type="number" step="1" min={field==="x"||field==="y"?0:1} max={field==="x"?bounds.width-1:field==="y"?bounds.height-1:field==="width"?bounds.width-region.x:bounds.height-region.y} value={region[field]} onChange={event=>{
+        return <label key={field}>{t(fieldLabel)}<RclInput className="ml-1 w-20 rounded border border-app-border bg-app-background p-1" type="number" step="1" min={field==="x"||field==="y"?0:1} max={field==="x"?bounds.width-1:field==="y"?bounds.height-1:field==="width"?bounds.width-region.x:bounds.height-region.y} value={region[field]} onChange={event=>{
         const value=event.currentTarget.valueAsNumber;if(!Number.isInteger(value))return;
         const next={...region,[field]:value};if(next.x<0||next.y<0||next.width<1||next.height<1||next.x+next.width>bounds.width||next.y+next.height>bounds.height)return;
         cancel();setRegion(next);
@@ -317,12 +321,12 @@ function ContextImagePreview({activation,hidden}: {hidden:boolean;activation: Ex
     finally {reading.current=false;if(alive.current)setBusy(false);}
   };
   return <div className="w-full" hidden={hidden} aria-busy={busy}>
-    {!draft && <button type="button" disabled={busy} className="rounded border border-app-border px-2 py-1 text-sm" onClick={()=>void read()}>{t(busy?strings.companion.previewLoading:strings.companion.previewContext)}</button>}
+    {!draft && <RclButton type="button" disabled={busy} className="rounded border border-app-border px-2 py-1 text-sm" onClick={()=>void read()}>{t(busy?strings.companion.previewLoading:strings.companion.previewContext)}</RclButton>}
     {draft && <figure className="max-w-xl space-y-2">
       <ContextImageEditor value={draft} onChange={setDraft} onError={()=>{setDraft(undefined);setFailed(true);}} />
       <ContextRetentionActions draft={draft}/>
       <ContextRetentionNotice/>
-      <button type="button" className="rounded border border-app-border px-2 py-1 text-sm" onClick={()=>setDraft(undefined)}>{t(strings.companion.closePreview)}</button>
+      <RclButton type="button" className="rounded border border-app-border px-2 py-1 text-sm" onClick={()=>setDraft(undefined)}>{t(strings.companion.closePreview)}</RclButton>
     </figure>}
     {failed && <p role="alert" className="text-xs">{t(strings.companion.previewFailed)}</p>}
   </div>;
@@ -335,22 +339,24 @@ export function CompanionToolbar() {
   if (!state || (!state.available && !state.failed)) return null;
   return <div className="companion-toolbar flex flex-wrap items-center gap-2 border-b border-app-border bg-app-surface p-2">
     <label className="sr-only" htmlFor="companion-presentation">{t(strings.companion.presentation)}</label>
-    <select id="companion-presentation" title={state.shortcut?.accelerator} className="rounded border border-app-border bg-app-background p-1 text-sm" value={state.mode} disabled={!state.available} aria-disabled={!state.available || state.pending} aria-busy={state.pending} onKeyDown={event => { if (state.pending) event.preventDefault(); }} onChange={event => void state.change(event.target.value as PresentationMode)}>
-      <option value="expanded">{t(strings.companion.expanded)}</option>
-      <option value="palette">{t(strings.companion.palette)}</option>
-      <option value="pill">{t(strings.companion.pill)}</option>
-      {state.canHide && <option value="hidden">{t(strings.companion.hidden)}</option>}
-    </select>
-    {[...state.tasks].map(([id, task]) => <button key={id} type="button" className="rounded border border-app-border px-2 py-1 text-sm" onClick={() => { void task.stop(); }}>{t(task.checking ? strings.companion.checkStatus : task.kind === "chat" ? strings.companion.stopChat : strings.companion.stopDesktop)}</button>)}
+    <RclSelect id="companion-presentation" title={state.shortcut?.accelerator} className="rounded border border-app-border bg-app-background p-1 text-sm" variant="toolbar" value={state.mode} disabled={!state.available} aria-disabled={!state.available || state.pending} aria-busy={state.pending} onKeyDown={event => { if (state.pending) event.preventDefault(); }} onValueChange={value => void state.change(value as PresentationMode)} options={[
+      { value: "expanded", label: t(strings.companion.expanded) },
+      { value: "palette", label: t(strings.companion.palette) },
+      { value: "pill", label: t(strings.companion.pill) },
+      ...(state.canHide ? [{ value: "hidden", label: t(strings.companion.hidden) }] : []),
+    ]} />
+    {[...state.tasks].map(([id, task]) => <RclButton key={id} type="button" className="rounded border border-app-border px-2 py-1 text-sm" onClick={() => { void task.stop(); }}>{t(task.checking ? strings.companion.checkStatus : task.kind === "chat" ? strings.companion.stopChat : strings.companion.stopDesktop)}</RclButton>)}
     {state.shortcut?.status === "registered" && <span className={state.mode === "pill" ? "sr-only" : "text-xs"}>{t(strings.companion.shortcut, { shortcut: state.shortcut.accelerator })}</span>}
     {state.shortcut?.status === "unavailable" && <p role="status" className="text-xs">{t(strings.companion.shortcutUnavailable, { shortcut: state.shortcut.accelerator })}</p>}
-    {state.canConfigureShortcut && state.mode !== "pill" && <form className="flex items-center gap-2" onSubmit={event => { event.preventDefault(); void state.configureShortcut(shortcutDraft); }}>
+    {state.canConfigureShortcut && state.mode !== "pill" && <RclForm aria-label={t(strings.companion.applyShortcut)} className="companion-shortcut-form" onSubmit={() => { void state.configureShortcut(shortcutDraft); }}>
+      <div className="flex items-center gap-2">
       <label htmlFor="companion-shortcut" className="text-xs">{t(strings.companion.shortcutSetting)}</label>
-      <input id="companion-shortcut" className="rounded border border-app-border bg-app-background p-1 text-sm" value={shortcutDraft} maxLength={64} pattern={shortcutPattern} onChange={event => setShortcutDraft(event.target.value)} required />
-      <button type="submit" disabled={state.pending} className="rounded border border-app-border p-1 text-sm">{t(strings.companion.applyShortcut)}</button>
-    </form>}
+      <RclInput id="companion-shortcut" className="rounded border border-app-border bg-app-background p-1 text-sm" value={shortcutDraft} maxLength={64} pattern={shortcutPattern} onChange={event => setShortcutDraft(event.target.value)} required />
+      <RclButton type="submit" disabled={state.pending} className="rounded border border-app-border p-1 text-sm">{t(strings.companion.applyShortcut)}</RclButton>
+      </div>
+    </RclForm>}
     {state.activation && <p role="status" className="text-xs" data-testid="companion-context-status">{t(state.activation.status === "ready" ? strings.companion.contextReady : state.activation.status === "capturing" ? strings.companion.contextCapturing : strings.companion.contextUnavailable)}</p>}
-    {state.canDismissContext && state.activation && state.activation.status !== "unavailable" && <button type="button" disabled={state.pending} className="rounded border border-app-border px-2 py-1 text-sm" onClick={() => void state.dismissContext()}>{t(strings.companion.dismissContext)}</button>}
+    {state.canDismissContext && state.activation && state.activation.status !== "unavailable" && <RclButton type="button" disabled={state.pending} className="rounded border border-app-border px-2 py-1 text-sm" onClick={() => void state.dismissContext()}>{t(strings.companion.dismissContext)}</RclButton>}
     {state.activation?.status === "ready" && state.activation.hasImage && window.desktopPresentation?.readContextImage && <ContextImagePreview hidden={state.mode === "pill"} key={`${state.activation.contextId}:${state.activation.expiresAt}`} activation={state.activation} />}
     {state.failed && <p role="alert" className="text-xs">{t(strings.companion.failed)}</p>}
   </div>;

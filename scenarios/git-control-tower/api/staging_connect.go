@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 	"time"
 
@@ -14,8 +15,18 @@ import (
 )
 
 func (s *Server) stageFilesConnect(ctx context.Context, req *repov1.StageFilesRequest) (*repov1.StageFilesResponse, error) {
-	result, repoPath, err := s.runStagingMutation(ctx, req.GetRepositoryId(), req.GetIntentId(), "repo.stage", "stage files", func(writeCtx context.Context, deps StagingDeps) (any, error) {
-		return StageFiles(writeCtx, deps, StageRequest{Paths: req.GetPaths(), Scope: req.GetScope()})
+	result, repoPath, err := s.runStagingMutation(ctx, req.GetRepositoryId(), req.GetIntentId(), "repo.stage", "stage files", func(writeCtx context.Context, repositoryID string, deps StagingDeps) (any, error) {
+		staged, err := StageFiles(writeCtx, deps, StageRequest{Paths: req.GetPaths(), Scope: req.GetScope()})
+		if err == nil && staged != nil && staged.Success && s.stagedMessages != nil && len(staged.Staged) > 0 {
+			settleCtx, cancel := context.WithTimeout(context.WithoutCancel(writeCtx), 5*time.Second)
+			queueErr := s.stagedMessages.RecordStagedQueueSelections(settleCtx, repositoryID, deps.RepoDir, staged.Staged)
+			cancel()
+			if queueErr != nil {
+				log.Printf("could not settle queue after staging: %v", queueErr)
+				staged.Warnings = append(staged.Warnings, "Files were staged. The saved queue selection still needs verification.")
+			}
+		}
+		return staged, err
 	})
 	if err != nil {
 		return nil, err
@@ -28,7 +39,7 @@ func (s *Server) stageFilesConnect(ctx context.Context, req *repov1.StageFilesRe
 }
 
 func (s *Server) unstageFilesConnect(ctx context.Context, req *repov1.UnstageFilesRequest) (*repov1.UnstageFilesResponse, error) {
-	result, repoPath, err := s.runStagingMutation(ctx, req.GetRepositoryId(), req.GetIntentId(), "repo.unstage", "unstage files", func(writeCtx context.Context, deps StagingDeps) (any, error) {
+	result, repoPath, err := s.runStagingMutation(ctx, req.GetRepositoryId(), req.GetIntentId(), "repo.unstage", "unstage files", func(writeCtx context.Context, _ string, deps StagingDeps) (any, error) {
 		return UnstageFiles(writeCtx, deps, UnstageRequest{Paths: req.GetPaths(), Scope: req.GetScope()})
 	})
 	if err != nil {
@@ -41,7 +52,7 @@ func (s *Server) unstageFilesConnect(ctx context.Context, req *repov1.UnstageFil
 	return unstageResponseProto(unstageResult), nil
 }
 
-func (s *Server) runStagingMutation(ctx context.Context, repositoryID, intentID, operation, writerName string, run func(context.Context, StagingDeps) (any, error)) (any, string, error) {
+func (s *Server) runStagingMutation(ctx context.Context, repositoryID, intentID, operation, writerName string, run func(context.Context, string, StagingDeps) (any, error)) (any, string, error) {
 	principal, ok := policygate.PrincipalFromContext(ctx)
 	if !ok {
 		return nil, "", connect.NewError(connect.CodeUnauthenticated, errors.New("authenticate through the configured provider before changing the index"))
@@ -79,7 +90,7 @@ func (s *Server) runStagingMutation(ctx context.Context, repositoryID, intentID,
 	}
 	writeCtx = policygate.WithIntent(writeCtx, consumedIntent.AsHumanIntent())
 
-	result, err := run(writeCtx, StagingDeps{Git: s.git, RepoDir: repo.Path})
+	result, err := run(writeCtx, repositoryIDFor(repo), StagingDeps{Git: s.git, RepoDir: repo.Path})
 	if err != nil {
 		return nil, repo.Path, connect.NewError(connect.CodeInternal, errors.New(writerName+": "+err.Error()))
 	}

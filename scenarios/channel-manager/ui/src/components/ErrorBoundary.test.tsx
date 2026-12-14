@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test-utils";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { AppErrorBoundary as ErrorBoundary } from "./AppErrorBoundary";
 
 // Throw is the canonical fixture: a component that synchronously throws
 // during render when `when` is true. Sharing one fixture across cases

@@ -43,7 +43,11 @@ func gridError(err error) error {
 }
 
 func (h *connectHandler) GetGrid(ctx context.Context, req *connect.Request[portabilityv1.GetGridRequest]) (*connect.Response[portabilityv1.GetGridResponse], error) {
-	grid, err := h.service.Grid(ctx)
+	read := h.service.Grid
+	if req.Msg.GetManifestOnly() {
+		read = h.service.ManifestGrid
+	}
+	grid, err := read(ctx)
 	if err != nil {
 		return nil, gridError(err)
 	}

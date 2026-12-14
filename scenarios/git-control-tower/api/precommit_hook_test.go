@@ -19,14 +19,8 @@ func initGitRepo(t *testing.T) string {
 	return dir
 }
 
-func gitConfig(t *testing.T, repoDir string, args ...string) {
-	t.Helper()
-	if len(args) != 2 || args[0] != "core.hooksPath" {
-		t.Fatalf("unsupported fixture config %v", args)
-	}
-	previous := readCoreHooksPath
-	readCoreHooksPath = func(context.Context, string) (string, error) { return args[1], nil }
-	t.Cleanup(func() { readCoreHooksPath = previous })
+func fixtureHooksPath(path string) func(context.Context, string) (string, error) {
+	return func(context.Context, string) (string, error) { return path, nil }
 }
 
 func TestInstallHookCleanRepo(t *testing.T) {
@@ -34,7 +28,7 @@ func TestInstallHookCleanRepo(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(repo, ".git", "hooks"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	res, err := InstallHook(authorizedHumanContext(), repo, "vrooli hygiene --fail-on error")
+	res, err := installHookWithReader(authorizedHumanContext(), repo, "vrooli hygiene --fail-on error", fixtureHooksPath(""))
 	if err != nil {
 		t.Fatalf("InstallHook: %v", err)
 	}
@@ -107,11 +101,11 @@ func TestGeneratedHookRunsFromActiveWorktree(t *testing.T) {
 
 func TestInstallHookUpgradeOverExistingGCTHook(t *testing.T) {
 	repo := initGitRepo(t)
-	first, err := InstallHook(authorizedHumanContext(), repo, "echo first")
+	first, err := installHookWithReader(authorizedHumanContext(), repo, "echo first", fixtureHooksPath(""))
 	if err != nil || !first.Installed {
 		t.Fatalf("first install: %v %#v", err, first)
 	}
-	second, err := InstallHook(authorizedHumanContext(), repo, "echo second")
+	second, err := installHookWithReader(authorizedHumanContext(), repo, "echo second", fixtureHooksPath(""))
 	if err != nil {
 		t.Fatalf("second install: %v", err)
 	}
@@ -134,7 +128,7 @@ func TestInstallHookRefusesToClobberUserHook(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(hooks, "pre-commit"), []byte(existing), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	res, err := InstallHook(authorizedHumanContext(), repo, "vrooli hygiene")
+	res, err := installHookWithReader(authorizedHumanContext(), repo, "vrooli hygiene", fixtureHooksPath(""))
 	if err != nil {
 		t.Fatalf("InstallHook: %v", err)
 	}
@@ -163,7 +157,7 @@ func TestInstallHookDetectsHusky(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(hooks, "pre-commit"), []byte(husky), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	res, _ := InstallHook(authorizedHumanContext(), repo, "vrooli hygiene")
+	res, _ := installHookWithReader(authorizedHumanContext(), repo, "vrooli hygiene", fixtureHooksPath(""))
 	if res.ExistingHookKind != HookKindFramework {
 		t.Fatalf("expected framework, got %q", res.ExistingHookKind)
 	}
@@ -172,8 +166,7 @@ func TestInstallHookDetectsHusky(t *testing.T) {
 func TestInstallHookFallsBackOnExternalHooksPath(t *testing.T) {
 	repo := initGitRepo(t)
 	external := t.TempDir()
-	gitConfig(t, repo, "core.hooksPath", external)
-	res, err := InstallHook(authorizedHumanContext(), repo, "vrooli hygiene")
+	res, err := installHookWithReader(authorizedHumanContext(), repo, "vrooli hygiene", fixtureHooksPath(external))
 	if err != nil {
 		t.Fatalf("InstallHook: %v", err)
 	}
@@ -194,7 +187,7 @@ func TestUninstallHookOnlyRemovesGCTManaged(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(hooks, "pre-commit"), []byte("#!/bin/sh\necho user\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	res, err := UninstallHook(authorizedHumanContext(), repo)
+	res, err := uninstallHookWithReader(authorizedHumanContext(), repo, fixtureHooksPath(""))
 	if err != nil {
 		t.Fatalf("UninstallHook: %v", err)
 	}
@@ -208,7 +201,7 @@ func TestUninstallHookOnlyRemovesGCTManaged(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(hooks, "pre-commit"), []byte(gctScript), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	res, err = UninstallHook(authorizedHumanContext(), repo)
+	res, err = uninstallHookWithReader(authorizedHumanContext(), repo, fixtureHooksPath(""))
 	if err != nil {
 		t.Fatalf("UninstallHook gct: %v", err)
 	}
@@ -233,7 +226,7 @@ func TestReadInstalledHookGitfileResolution(t *testing.T) {
 	if err := os.WriteFile(hookPath, []byte(buildHookScript("echo gct")), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	info, err := ReadInstalledHook(context.Background(), repo)
+	info, err := readInstalledHookWithReader(context.Background(), repo, fixtureHooksPath(""))
 	if err != nil {
 		t.Fatalf("ReadInstalledHook: %v", err)
 	}
@@ -247,7 +240,7 @@ func TestReadInstalledHookGitfileResolution(t *testing.T) {
 
 func TestReadInstalledHookReportsNoneOnFreshRepo(t *testing.T) {
 	repo := initGitRepo(t)
-	info, err := ReadInstalledHook(context.Background(), repo)
+	info, err := readInstalledHookWithReader(context.Background(), repo, fixtureHooksPath(""))
 	if err != nil {
 		t.Fatalf("ReadInstalledHook: %v", err)
 	}

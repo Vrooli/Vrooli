@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vroo
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../consts/selectors";
 import { PersonaKind, PersonaStatus } from "@vrooli/proto-types/persona/v1/personas/personas_pb";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 export function PersonasPage() {
   const queryClient = useQueryClient();
@@ -42,11 +43,11 @@ export function PersonasPage() {
       </CardContent></Card>
       <Card data-testid="persona-create-persona"><CardHeader><CardTitle>Create a persona</CardTitle><CardDescription>Every field supports a durable authorization decision.</CardDescription></CardHeader><CardContent>
         <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); mutation.mutate(); }}>
-          <label className="text-sm font-medium">Kind<select value={kind} onChange={(event) => { const nextKind = Number(event.target.value) as PersonaKind; setKind(nextKind); setIdentifierType(nextKind === PersonaKind.BUSINESS ? "business_registration" : "passport"); }} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-surface px-3"><option value={PersonaKind.PERSONAL}>Personal</option><option value={PersonaKind.BUSINESS}>Business</option></select></label>
+          <label className="text-sm font-medium">Kind<RclSelect options={[{ value: String(PersonaKind.PERSONAL), label: "Personal" }, { value: String(PersonaKind.BUSINESS), label: "Business" }]} value={kind} onValueChange={(selectedValue) => { const nextKind = Number(selectedValue) as PersonaKind; setKind(nextKind); setIdentifierType(nextKind === PersonaKind.BUSINESS ? "business_registration" : "passport"); }} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-surface px-3"></RclSelect></label>
           <label className="text-sm font-medium">Subject ID<Input required value={subjectId} onChange={(event) => setSubjectId(event.target.value)} placeholder="legal-subject-001" /></label>
           <label className="text-sm font-medium">Subject name<Input required value={subjectName} onChange={(event) => setSubjectName(event.target.value)} placeholder="Named human or entity" /></label>
           <label className="text-sm font-medium">Basis type<Input required value={basisType} onChange={(event) => setBasisType(event.target.value)} /></label>
-          <label className="text-sm font-medium">Identifier type<select value={identifierType} onChange={(event) => setIdentifierType(event.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-surface px-3"><option value="passport">Passport</option><option value="national_id">National ID</option><option value="government_id">Government ID</option><option value="business_registration">Business registration</option><option value="tax_id">Tax ID</option><option value="duns">D-U-N-S</option></select></label>
+          <label className="text-sm font-medium">Identifier type<RclSelect options={[{ value: "passport", label: "Passport" }, { value: "national_id", label: "National ID" }, { value: "government_id", label: "Government ID" }, { value: "business_registration", label: "Business registration" }, { value: "tax_id", label: "Tax ID" }, { value: "duns", label: "D-U-N-S" }]} value={identifierType} onValueChange={(selectedValue) => setIdentifierType(selectedValue)} className="mt-1 min-h-11 w-full rounded-control border border-app-border bg-app-surface px-3"></RclSelect></label>
           <label className="text-sm font-medium">Identifier value<Input required value={identifierValue} onChange={(event) => setIdentifierValue(event.target.value)} placeholder="Reference held by the legal subject" /></label>
           <label className="text-sm font-medium">Display name<Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Optional operator label" /></label>
           {mutation.isError ? <p role="alert" className="text-sm text-app-danger">Creation was refused. Check the legal basis and try again.</p> : null}

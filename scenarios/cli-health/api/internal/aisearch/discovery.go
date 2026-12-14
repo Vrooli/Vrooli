@@ -46,6 +46,9 @@ type DiscoverySource interface {
 type ExternalCLI struct {
 	Name   string // origin display name (e.g. "vrooli")
 	Binary string // exec.LookPath name or absolute path
+	// Manifest is an optional repository-relative CLI manifest. When configured
+	// and present, it is authoritative over an installed binary's --help output.
+	Manifest string
 }
 
 // FilesystemDiscoverySource walks the repo's scenarios/ tree, reads
@@ -167,13 +170,15 @@ func (d *FilesystemDiscoverySource) resourceCLIs() []ExternalCLI {
 	return out
 }
 
-// DiscoverExternal walks the given ExternalCLI's --help tree and emits one
-// CommandRecord per leaf, with Origin = cli.Name. Mirrors
-// helpFallback but does not consult the scenarios/ tree or a manifest.
+// DiscoverExternal reads a configured manifest when present; otherwise it
+// walks the given CLI's --help tree and emits one CommandRecord per leaf.
 func (d *FilesystemDiscoverySource) DiscoverExternal(ctx context.Context, cli ExternalCLI) ([]CommandRecord, error) {
 	name := strings.TrimSpace(cli.Name)
 	if name == "" {
 		return nil, fmt.Errorf("external CLI name is required")
+	}
+	if records, found, err := d.discoverExternalManifest(cli); found || err != nil {
+		return records, err
 	}
 	bin := strings.TrimSpace(cli.Binary)
 	if bin == "" {
@@ -401,9 +406,42 @@ func parseManifestRecords(scenario string, raw []byte) ([]CommandRecord, error) 
 			Source:      SourceManifest,
 		})
 	}
+	records = dedupeManifestRecords(records)
 	records = append(records, builtinCommandRecords(scenario)...)
 	sort.Slice(records, func(i, j int) bool { return records[i].FullPath < records[j].FullPath })
 	return records, nil
+}
+
+// Flat manifest groups can project the same command path more than once.
+// Keep the most useful record deterministically so argument validation never
+// depends on sort order. A record with a parsed argument schema wins, followed
+// by the one carrying the richest flag/positional metadata.
+func dedupeManifestRecords(records []CommandRecord) []CommandRecord {
+	byPath := make(map[string]int, len(records))
+	unique := make([]CommandRecord, 0, len(records))
+	for _, record := range records {
+		index, exists := byPath[record.FullPath]
+		if !exists {
+			byPath[record.FullPath] = len(unique)
+			unique = append(unique, record)
+			continue
+		}
+		if manifestRecordRichness(record) > manifestRecordRichness(unique[index]) {
+			unique[index] = record
+		}
+	}
+	return unique
+}
+
+func manifestRecordRichness(record CommandRecord) int {
+	score := len(record.Flags) + len(record.Positionals)
+	if record.Args != nil {
+		score += 1_000
+	}
+	if record.Binding != "" {
+		score += 100
+	}
+	return score
 }
 
 // appendManifestGroupRecords projects every declared leaf into the same
@@ -568,6 +606,9 @@ func (d *FilesystemDiscoverySource) discoverExternalFresh(ctx context.Context, c
 	if name == "" {
 		return nil, fmt.Errorf("external CLI name is required")
 	}
+	if records, found, err := d.discoverExternalManifest(cli); found || err != nil {
+		return records, err
+	}
 	bin := strings.TrimSpace(cli.Binary)
 	if bin == "" {
 		bin = name
@@ -584,6 +625,34 @@ func (d *FilesystemDiscoverySource) discoverExternalFresh(ctx context.Context, c
 		}}, nil
 	}
 	return d.parseHelpTreeFresh(ctx, bin, name), nil
+}
+
+// discoverExternalManifest returns manifest records when cli.Manifest names a
+// readable file. A missing optional file falls back to runtime help; malformed
+// or unreadable files are surfaced so catalog discovery cannot silently hide a
+// broken authoritative command contract.
+func (d *FilesystemDiscoverySource) discoverExternalManifest(cli ExternalCLI) ([]CommandRecord, bool, error) {
+	rel := strings.TrimSpace(cli.Manifest)
+	if rel == "" {
+		return nil, false, nil
+	}
+	if filepath.IsAbs(rel) || filepath.Clean(rel) == ".." || strings.HasPrefix(filepath.Clean(rel), ".."+string(filepath.Separator)) {
+		return nil, true, fmt.Errorf("external CLI manifest path must stay inside the repository")
+	}
+	path := filepath.Join(d.RepoRoot, rel)
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, true, fmt.Errorf("read external CLI manifest: %w", err)
+	}
+	records, err := parseManifestRecords(strings.TrimSpace(cli.Name), raw)
+	if err != nil {
+		return nil, true, err
+	}
+	attachMeasures(records, raw, d.measureSchemaSource())
+	return records, true, nil
 }
 
 // parseHelpTreeCached returns the help-derived CommandRecords for bin,

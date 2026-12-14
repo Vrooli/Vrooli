@@ -21,6 +21,9 @@ import {
   withJourneyResources,
   apiRoute,
   waitForCanvasFrameChange,
+  monitorJourney,
+  finishJourneyDiagnostics,
+  waitForJourneyState,
 } from './support';
 
 jest.setTimeout(120000);
@@ -29,18 +32,13 @@ type RecordingPages = { pages: Array<{ id: string; url: string }> };
 type RecordingTimeline = { entries: Array<{ type: string }> };
 
 async function waitFor<T>(
+  metric: 'setup_to_ready_ms' | 'click_to_paint_ms',
   read: () => Promise<T>,
   ready: (value: T) => boolean,
-  description: string
+  description: string,
+  diagnostics: import('./diagnostics').JourneyDiagnostics
 ): Promise<T> {
-  const deadline = Date.now() + 30000;
-  let latest: T | undefined;
-  while (Date.now() < deadline) {
-    latest = await read();
-    if (ready(latest)) return latest;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error(`Timed out waiting for ${description}; last value: ${JSON.stringify(latest)}`);
+  return waitForJourneyState('J30', metric, read, ready, description, diagnostics);
 }
 
 async function openWorkspace(page: Page, route: string): Promise<string> {
@@ -130,6 +128,10 @@ describe('[REQ:BAS-RH-J30] BAS concurrent workspace isolation', () => {
       await recordJourneyRuntimeIdentity('J30', browser.version());
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       resources.add('close J30 UI context', () => context.close());
+      const diagnostics = monitorJourney('J30', context);
+      resources.add('check J30 browser diagnostics', () =>
+        Promise.resolve(finishJourneyDiagnostics(diagnostics))
+      );
       const firstPage = await context.newPage();
       const secondPage = await context.newPage();
       const firstSocketTraffic = trackJourneySocketTraffic(firstPage);
@@ -191,14 +193,18 @@ describe('[REQ:BAS-RH-J30] BAS concurrent workspace isolation', () => {
       expect(secondSession).not.toBe(firstSession);
 
       const firstPages = await waitFor(
+        'setup_to_ready_ms',
         () => apiRoute<RecordingPages>(`/recordings/live/${firstSession}/pages`),
         (value) => value.pages?.some(({ url }) => url === firstUrl) ?? false,
-        'first workspace page'
+        'first workspace page',
+        diagnostics
       );
       const secondPages = await waitFor(
+        'setup_to_ready_ms',
         () => apiRoute<RecordingPages>(`/recordings/live/${secondSession}/pages`),
         (value) => value.pages?.some(({ url }) => url === secondUrl) ?? false,
-        'second workspace page'
+        'second workspace page',
+        diagnostics
       );
       const firstPageId = firstPages.pages.find(({ url }) => url === firstUrl)?.id;
       const secondPageId = secondPages.pages.find(({ url }) => url === secondUrl)?.id;
@@ -273,10 +279,12 @@ describe('[REQ:BAS-RH-J30] BAS concurrent workspace isolation', () => {
         'isolation.interaction_scoped',
         async () => {
           const firstAfter = await waitFor(
+            'click_to_paint_ms',
             () =>
               apiRoute<RecordingTimeline>(`/recordings/live/${firstSession}/timeline?limit=100`),
             (value) => value.entries.length > firstBefore.entries.length,
-            'interaction in first session timeline'
+            'interaction in first session timeline',
+            diagnostics
           );
           const secondAfter = await apiRoute<RecordingTimeline>(
             `/recordings/live/${secondSession}/timeline?limit=100`

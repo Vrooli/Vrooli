@@ -52,8 +52,72 @@ func TestAdvisoryConnectGetStagedMessageMetricsUsesDurableOwner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetStagedMessageMetrics returned error: %v", err)
 	}
-	if response.Msg.GetObservedAt() == "" || response.Msg.GetJobs() != 0 || response.Msg.FailureRate != nil || response.Msg.GetStuckThresholdSeconds() != int64((5*time.Minute).Seconds()) {
+	if response.Msg.GetObservedAt() == "" || response.Msg.GetJobs() != 0 || response.Msg.FailureRate != nil || response.Msg.GetStuckThresholdSeconds() != int64((5*time.Minute).Seconds()) || response.Msg.GetActiveQueueAgeP50Millis() != 0 || response.Msg.ActiveQueueAgeP50Millis != nil || response.Msg.QueueToStageP95Millis != nil {
 		t.Fatalf("unexpected empty durable metrics: %+v", response.Msg)
+	}
+}
+
+func TestStagedMessageMetricsProtoPreservesSupportedQueuePercentiles(t *testing.T) {
+	ageP50, ageP95 := int64(12), int64(38)
+	stageP50, stageP95 := int64(4), int64(21)
+	got := stagedMessageMetricsToProto(stagedmessages.OperationalMetrics{
+		ActiveQueueAgeCount: 20, ActiveQueueAgeP50MS: &ageP50, ActiveQueueAgeP95MS: &ageP95,
+		QueueToStageCount: 20, QueueToStageP50MS: &stageP50, QueueToStageP95MS: &stageP95,
+	})
+	if got.GetActiveQueueAgeCount() != 20 || got.GetActiveQueueAgeP50Millis() != ageP50 || got.GetActiveQueueAgeP95Millis() != ageP95 || got.ActiveQueueAgeP99Millis != nil {
+		t.Fatalf("active queue age percentile projection = %+v", got)
+	}
+	if got.GetQueueToStageCount() != 20 || got.GetQueueToStageP50Millis() != stageP50 || got.GetQueueToStageP95Millis() != stageP95 || got.QueueToStageP99Millis != nil {
+		t.Fatalf("queue-to-stage percentile projection = %+v", got)
+	}
+	jobP50, jobP95 := int64(7), int64(25)
+	terminalP50, terminalP95 := int64(11), int64(42)
+	got = stagedMessageMetricsToProto(stagedmessages.OperationalMetrics{
+		TerminalDurationSamples: 20, TerminalDurationUnknown: 2, TerminalDurationCapped: true,
+		TerminalDurationP50MS: &terminalP50, TerminalDurationP95MS: &terminalP95,
+		QueueToAttachedJobCount: 20, QueueToAttachedJobUnknown: 2, QueueToAttachedJobCapped: true,
+		QueueToAttachedJobP50MS: &jobP50, QueueToAttachedJobP95MS: &jobP95,
+	})
+	if got.GetTerminalDurationSampleCount() != 20 || got.GetTerminalDurationUnknownCount() != 2 || !got.GetTerminalDurationSamplesCapped() || got.GetTerminalDurationP50Millis() != terminalP50 || got.GetTerminalDurationP95Millis() != terminalP95 || got.TerminalDurationP99Millis != nil {
+		t.Fatalf("terminal duration percentile projection = %+v", got)
+	}
+	if got.GetQueueToAttachedJobCount() != 20 || got.GetQueueToAttachedJobUnknownCount() != 2 || !got.GetQueueToAttachedJobSamplesCapped() || got.GetQueueToAttachedJobP50Millis() != jobP50 || got.GetQueueToAttachedJobP95Millis() != jobP95 || got.QueueToAttachedJobP99Millis != nil {
+		t.Fatalf("queue-to-attached-job percentile projection = %+v", got)
+	}
+}
+
+func TestStagedMessageMetricsProtoProjectsProviderStartCallCoverage(t *testing.T) {
+	p50, p95 := int64(125), int64(450)
+	got := stagedMessageMetricsToProto(stagedmessages.OperationalMetrics{
+		ProviderStartCallSampleCount: 18, ProviderStartCallUnknown: 2, ProviderStartCallPending: 1,
+		ProviderStartCallCapped: true, ProviderStartCallP50MS: &p50, ProviderStartCallP95MS: &p95,
+	})
+	if got.GetProviderStartCallSampleCount() != 18 || got.GetProviderStartCallUnknownCount() != 2 || got.GetProviderStartCallPendingCount() != 1 || !got.GetProviderStartCallSamplesCapped() {
+		t.Fatalf("provider-start coverage projection = %+v", got)
+	}
+	if got.GetProviderStartCallP50Millis() != 125 || got.GetProviderStartCallP95Millis() != 450 || got.ProviderStartCallP99Millis != nil {
+		t.Fatalf("provider-start percentile projection = %+v", got)
+	}
+}
+
+func TestStagedMessageMetricsProtoProjectsUsageAndRetryCoverage(t *testing.T) {
+	retryRate, ambiguousRate := 0.5, 0.25
+	got := stagedMessageMetricsToProto(stagedmessages.OperationalMetrics{
+		TokensUsedTotal: 120, TokenUsageKnownJobs: 3, TokenUsageUnknownJobs: 2,
+		ChargeMicroUSDTotal: 450, ChargeKnownJobs: 3, ChargeUnknownJobs: 2,
+		ExecutionStartKnownJobs: 4, ExecutionStartUnknownJobs: 1,
+		RetryAttempts: 2, RetryEligibleJobs: 4, RetriedEligibleJobs: 2, RetryRate: &retryRate,
+		RetryLineageKnownJobs: 4, RetryLineageUnknownJobs: 1,
+		AmbiguousOutcomeJobs: 1, AmbiguousOutcomeRate: &ambiguousRate,
+	})
+	if got.GetTokensUsedTotal() != 120 || got.GetTokenUsageKnownJobs() != 3 || got.GetTokenUsageUnknownJobs() != 2 ||
+		got.GetChargeMicroUsdTotal() != 450 || got.GetChargeKnownJobs() != 3 || got.GetChargeUnknownJobs() != 2 ||
+		got.GetExecutionStartKnownJobs() != 4 || got.GetExecutionStartUnknownJobs() != 1 {
+		t.Fatalf("receipt coverage projection = %+v", got)
+	}
+	if got.GetRetryAttempts() != 2 || got.GetRetryEligibleJobs() != 4 || got.GetRetriedEligibleJobs() != 2 || got.RetryRate == nil || got.GetRetryRate() != retryRate ||
+		got.GetRetryLineageKnownJobs() != 4 || got.GetRetryLineageUnknownJobs() != 1 || got.GetAmbiguousOutcomeJobs() != 1 || got.AmbiguousOutcomeRate == nil || got.GetAmbiguousOutcomeRate() != ambiguousRate {
+		t.Fatalf("retry/ambiguity projection = %+v", got)
 	}
 }
 

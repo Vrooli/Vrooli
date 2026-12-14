@@ -13,6 +13,7 @@ import (
 // recordExecutionError turns an owner failure into the durable lifecycle
 // receipt. It returns done when a concurrent terminal result already won.
 func (s *Service) recordExecutionError(ctx context.Context, job reviewjobs.Job, action string, timeout time.Duration, attachedAt time.Time, firstDispatch bool, execution Execution, cause error) (reviewjobs.Job, bool, error) {
+	startCallReturnedAt := job.ProviderStartCallReturnedAt
 	next := job
 	next.ErrorCode, next.Error, next.Retryable = classifyDispatchError(cause, firstDispatch)
 	var done bool
@@ -21,6 +22,7 @@ func (s *Service) recordExecutionError(ctx context.Context, job reviewjobs.Job, 
 	if err != nil || done {
 		return job, done, err
 	}
+	next.ProviderStartCallReturnedAt = startCallReturnedAt
 	next, err = attachUnreadableExecution(job, next, execution, cause)
 	if err != nil {
 		return reviewjobs.Job{}, false, err

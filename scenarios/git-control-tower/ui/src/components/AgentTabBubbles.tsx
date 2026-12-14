@@ -10,7 +10,7 @@ import {
   Wrench,
   ExternalLink,
 } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type {
   AgentRun,
   AgentRunDiffFile,
@@ -45,7 +45,7 @@ export const STATUS_COLORS: Record<AgentRunStatus, string> = {
   pending: "bg-slate-500",
   starting: "bg-blue-500",
   running: "bg-blue-500 animate-pulse",
-  needs_review: "bg-amber-500",
+  needs_review: "bg-app-warning",
   complete: "bg-emerald-500",
   failed: "bg-red-500",
   cancelled: "bg-slate-600",
@@ -92,9 +92,9 @@ export function AgentBubble({ text, timestamp }: { text: string; timestamp: stri
   return (
     <div className="flex justify-start gap-2">
       <div className="h-6 w-6 rounded-full bg-slate-700 flex items-center justify-center shrink-0 mt-1">
-        <Bot className="h-3.5 w-3.5 text-slate-400" />
+        <Bot className="h-3.5 w-3.5 text-app-muted-foreground" />
       </div>
-      <div className="max-w-[80%] rounded-lg px-3 py-2 bg-slate-800/60 border border-slate-700">
+      <div className="max-w-[80%] rounded-lg px-3 py-2 bg-app-surface-muted/60 border border-app-border">
         <p className="text-sm text-slate-300 whitespace-pre-wrap">{text}</p>
         <span className="text-[10px] text-slate-500 block mt-1">{new Date(timestamp).toLocaleTimeString()}</span>
       </div>
@@ -110,18 +110,18 @@ export function ToolGroupBubble({ tools, timestamp }: { tools: { name: string; r
       <div className="h-6 w-6 rounded-full bg-slate-700 flex items-center justify-center shrink-0 mt-1">
         <Wrench className="h-3.5 w-3.5 text-amber-400" />
       </div>
-      <div className="max-w-[80%] rounded-lg bg-slate-800/40 border border-slate-700/50">
+      <div className="max-w-[80%] rounded-lg bg-app-surface-muted/40 border border-app-border/50">
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-400 hover:text-slate-300"
+          className="w-full flex items-center gap-2 px-3 py-2 text-xs text-app-muted-foreground hover:text-slate-300"
         >
           {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
           Used {tools.length} tool{tools.length > 1 ? "s" : ""}
           <span className="text-[10px] text-slate-600 ml-auto">{new Date(timestamp).toLocaleTimeString()}</span>
         </button>
         {expanded && (
-          <div className="px-3 pb-2 space-y-1.5 border-t border-slate-700/50 pt-2">
+          <div className="px-3 pb-2 space-y-1.5 border-t border-app-border/50 pt-2">
             {tools.map((tool, i) => (
               <div key={i} className="text-[11px]">
                 <span className="text-amber-400/80 font-mono">{tool.name}</span>
@@ -143,7 +143,7 @@ export function ErrorBubble({ text }: { text: string }) {
   return (
     <div className="flex justify-start gap-2">
       <div className="h-6 w-6 rounded-full bg-red-950/50 flex items-center justify-center shrink-0 mt-1">
-        <AlertTriangle className="h-3.5 w-3.5 text-red-400" />
+        <AlertTriangle className="h-3.5 w-3.5 text-app-danger" />
       </div>
       <div className="max-w-[80%] rounded-lg px-3 py-2 bg-red-950/30 border border-red-900/40">
         <p className="text-xs text-red-300">{text}</p>
@@ -157,12 +157,12 @@ export function SummaryCard({ summary, run, sandboxReviewUrl }: { summary: Agent
   const totalFiles = (summary.filesModified?.length ?? 0) + (summary.filesCreated?.length ?? 0) + (summary.filesDeleted?.length ?? 0);
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 space-y-2">
-      <h4 className="text-xs font-medium text-slate-400">Summary</h4>
+    <div className="rounded-lg border border-slate-800 bg-app-surface/50 p-3 space-y-2">
+      <h4 className="text-xs font-medium text-app-muted-foreground">Summary</h4>
       {run?.promptPreview && (
         <p className="text-[11px] text-slate-500 truncate">{run.promptPreview}</p>
       )}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-app-muted-foreground">
         {summary.tokensUsed != null && (
           <span>{humanizeNumber(summary.tokensUsed)} tokens</span>
         )}
@@ -175,7 +175,7 @@ export function SummaryCard({ summary, run, sandboxReviewUrl }: { summary: Agent
         {duration && <span>{duration}</span>}
       </div>
       {totalFiles > 0 && (
-        <div className="flex gap-4 text-[11px] text-slate-400">
+        <div className="flex gap-4 text-[11px] text-app-muted-foreground">
           {(summary.filesModified?.length ?? 0) > 0 && <span>Modified: {summary.filesModified?.length}</span>}
           {(summary.filesCreated?.length ?? 0) > 0 && <span>Created: {summary.filesCreated?.length}</span>}
           {(summary.filesDeleted?.length ?? 0) > 0 && <span>Deleted: {summary.filesDeleted?.length}</span>}
@@ -202,8 +202,8 @@ export function SummaryCard({ summary, run, sandboxReviewUrl }: { summary: Agent
 export function DiffSection({ files, isLoading }: { files: AgentRunDiffFile[]; isLoading: boolean }) {
   if (isLoading) {
     return (
-      <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
-        <div className="flex items-center gap-2 text-xs text-slate-400">
+      <div className="rounded-lg border border-slate-800 bg-app-surface/50 p-4">
+        <div className="flex items-center gap-2 text-xs text-app-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           Loading diff...
         </div>
@@ -213,20 +213,20 @@ export function DiffSection({ files, isLoading }: { files: AgentRunDiffFile[]; i
 
   if (!files.length) {
     return (
-      <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
+      <div className="rounded-lg border border-slate-800 bg-app-surface/50 p-4">
         <p className="text-xs text-slate-500">No file changes</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-900/50 divide-y divide-slate-800">
+    <div className="rounded-lg border border-slate-800 bg-app-surface/50 divide-y divide-slate-800">
       {files.map((file) => (
         <div key={file.path} className="p-3">
           <div className="flex items-center justify-between mb-1">
             <code className="text-xs text-slate-300">{file.path}</code>
             <div className="flex items-center gap-2 text-[11px]">
-              <span className={`${file.changeType === "added" ? "text-emerald-400" : file.changeType === "deleted" ? "text-red-400" : "text-blue-400"}`}>
+              <span className={`${file.changeType === "added" ? "text-emerald-400" : file.changeType === "deleted" ? "text-app-danger" : "text-blue-400"}`}>
                 {file.changeType}
               </span>
               <span className="text-emerald-500">+{file.additions}</span>
@@ -234,7 +234,7 @@ export function DiffSection({ files, isLoading }: { files: AgentRunDiffFile[]; i
             </div>
           </div>
           {file.patch && (
-            <pre className="mt-2 p-2 bg-slate-950 rounded text-[11px] text-slate-400 overflow-x-auto max-h-48">{file.patch}</pre>
+            <pre className="mt-2 p-2 bg-app-background rounded text-[11px] text-app-muted-foreground overflow-x-auto max-h-48">{file.patch}</pre>
           )}
         </div>
       ))}
@@ -276,8 +276,7 @@ export function ActionButtons({
             size="sm"
             onClick={() => reject.mutate({ runId, request: {} })}
             disabled={reject.isPending}
-            className="h-8 text-xs gap-1 text-red-400 border-red-800 hover:bg-red-950/50"
-            style={{ background: "transparent" }}
+            className="h-8 text-xs gap-1 text-app-danger border-red-800 hover:bg-red-950/50 !bg-transparent"
           >
             {reject.isPending ? (
               <Loader2 className="h-3 w-3 animate-spin" />

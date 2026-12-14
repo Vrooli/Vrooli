@@ -43,31 +43,31 @@ function getStatusBadge(status: InlineExecutionHeaderProps['status']) {
   switch (status) {
     case 'running':
       return (
-        <span data-testid={selectors.executions.viewer.status} className={`${baseClasses} bg-blue-500/20 text-blue-400`}>
+        <span data-testid={selectors.executions.viewer.status} className={`${baseClasses} bg-[color:var(--color-primary-blue-500)]/20 text-[color:var(--color-primary-blue-400)]`}>
           Running
         </span>
       );
     case 'completed':
       return (
-        <span data-testid={selectors.executions.viewer.statusCompleted} className={`${baseClasses} bg-green-500/20 text-green-400`}>
+        <span data-testid={selectors.executions.viewer.statusCompleted} className={`${baseClasses} bg-[color:var(--color-success-green-500)]/20 text-[color:var(--color-success-green-400)]`}>
           Completed
         </span>
       );
     case 'failed':
       return (
-        <span data-testid={selectors.executions.viewer.statusFailed} className={`${baseClasses} bg-red-500/20 text-red-400`}>
+        <span data-testid={selectors.executions.viewer.statusFailed} className={`${baseClasses} bg-[color:var(--color-danger-red-500)]/20 text-[color:var(--color-danger-red-400)]`}>
           Failed
         </span>
       );
     case 'cancelled':
       return (
-        <span data-testid={selectors.executions.viewer.statusCancelled} className={`${baseClasses} bg-yellow-500/20 text-yellow-400`}>
+        <span data-testid={selectors.executions.viewer.statusCancelled} className={`${baseClasses} bg-[color:var(--color-warning-yellow-500)]/20 text-[color:var(--color-warning-yellow-400)]`}>
           Cancelled
         </span>
       );
     case 'pending':
       return (
-        <span data-testid={selectors.executions.viewer.status} className={`${baseClasses} bg-gray-500/20 text-gray-400`}>
+        <span data-testid={selectors.executions.viewer.status} className={`${baseClasses} bg-[color:var(--color-neutral-gray-500)]/20 text-[color:var(--color-neutral-gray-400)]`}>
           Pending
         </span>
       );
@@ -93,17 +93,17 @@ export function InlineExecutionHeader({
   const canStop = Boolean(onStop) && (status === 'pending' || status === 'running');
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+    <div className="flex items-center justify-between px-4 py-3 border-b border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)] bg-app-surface dark:bg-[color:var(--color-neutral-gray-900)]">
       {/* Left: Title and status */}
       <div className="flex items-center gap-3 min-w-0">
-        <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+        <h3 className="text-sm font-medium text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-neutral-gray-100)] truncate">
           {workflowName || 'Execution'}
         </h3>
         {getStatusBadge(status)}
         {heartbeatLabel && (
           <span
             data-testid={selectors.heartbeat.indicator}
-            className="text-xs text-gray-500 dark:text-gray-400"
+            className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)]"
             title={heartbeatLabel}
           >
             {heartbeatLabel}
@@ -119,7 +119,7 @@ export function InlineExecutionHeader({
             type="button"
             onClick={onRerun}
             disabled={isRerunning || status === 'running'}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title="Run workflow again"
             data-testid={selectors.executions.viewer.rerunButton}
           >
@@ -137,7 +137,7 @@ export function InlineExecutionHeader({
             type="button"
             onClick={onStop}
             disabled={isStopping}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-[color:var(--color-danger-red-700)] dark:text-[color:var(--color-danger-red-300)] bg-[color:var(--color-danger-red-50)] dark:bg-[color:var(--color-danger-red-950)]/30 hover:bg-[color:var(--color-danger-red-100)] dark:hover:bg-[color:var(--color-danger-red-950)]/50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title="Stop execution"
             data-testid={selectors.executions.viewer.stopButton}
           >
@@ -152,7 +152,7 @@ export function InlineExecutionHeader({
             type="button"
             onClick={onExport}
             disabled={isExporting}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-[color:var(--color-neutral-gray-700)] dark:text-[color:var(--color-neutral-gray-300)] bg-[color:var(--color-neutral-gray-100)] dark:bg-[color:var(--color-neutral-gray-800)] hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title="Export execution replay"
             data-testid={selectors.executions.actions.exportReplayButton}
           >
@@ -169,7 +169,7 @@ export function InlineExecutionHeader({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center justify-center w-8 h-8 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+          className="inline-flex items-center justify-center w-8 h-8 text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-700)] dark:hover:text-[color:var(--color-neutral-gray-200)] hover:bg-[color:var(--color-neutral-gray-100)] dark:hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
           title="Close viewer"
         >
           <X size={18} />

@@ -27,6 +27,7 @@ import (
 	"notification-hub/internal/integrations"
 	"notification-hub/internal/linkedartifact"
 	"notification-hub/internal/modules"
+	"notification-hub/internal/permissionpolicy"
 	"notification-hub/internal/preferences"
 	"notification-hub/internal/push"
 	"notification-hub/internal/server"
@@ -57,6 +58,7 @@ import (
 	healthH "notification-hub/handlers/health"
 	identityH "notification-hub/handlers/identity"
 	notificationH "notification-hub/handlers/notifications"
+	permissionsH "notification-hub/handlers/permissions"
 	preferencesH "notification-hub/handlers/preferences"
 	recipientsH "notification-hub/handlers/recipients"
 	routingH "notification-hub/handlers/routing"
@@ -197,6 +199,13 @@ func main() {
 	}
 	fileRoots := filerouting.New(primaryFileRoots)
 	service := hub.New(db, schedule.System(), log.Default())
+	permissionStore := permissionpolicy.NewStore(permissionpolicy.Options{
+		ResolvePath: func(ctx context.Context) (string, error) {
+			return fileRootPath(ctx, fileRoots, storage.ClassConfig, "permission-policy.json")
+		},
+		Now:           time.Now,
+		OwnerIdentity: service.ResolveRecipient,
+	})
 	preferenceStore := preferences.New(db)
 	// Resolve the repo root once for catalog ingestion and observed-branding
 	// inference. A missing root is non-fatal: declared manifests are skipped and
@@ -394,20 +403,33 @@ func main() {
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.ModuleWithIdentity(db, ownerVerifier, "notification-hub-api", "1.0.0", posture),
 		capsH.Module(capabilities.NewRegistry()),
-		notificationH.ModuleWithIdentities(service, ownerVerifier, serviceVerifiers),
+		notificationH.ModuleWithPolicy(service, ownerVerifier, serviceVerifiers, permissionStore),
 		recipientsH.ModuleWithVerifier(service, ownerVerifier),
 		appDeliveryH.ModuleWithVerifier(service, ownerVerifier),
-		preferencesH.ModuleWithRecipientResolver(preferenceStore, service.ResolveRecipient, ownerVerifier),
+		preferencesH.ModuleWithPolicy(preferenceStore, service.ResolveRecipient, ownerVerifier, permissionStore),
 		routingH.ModuleWithVerifier(service, ownerVerifier),
 		deliveryH.ModuleWithVerifier(service, ownerVerifier),
-		conversationH.ModuleWithStepUp(service, ownerVerifier, serviceVerifiers, artifactResolver, internalidentity.Forwarder{Resolver: scenarioResolver}),
+		conversationH.ModuleWithPolicy(service, ownerVerifier, serviceVerifiers, artifactResolver, internalidentity.Forwarder{Resolver: scenarioResolver}, permissionStore),
 		identityH.Module(internalidentity.Forwarder{Resolver: scenarioResolver}, ownerVerifier),
+		permissionsH.Module(permissionStore, ownerVerifier, serviceVerifiers.Senders, service, service.ResolveRecipient),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development
 	// mode, the dev-only RoutingService used by test-genie to install a
 	// runtime test DB pool without restarting this scenario.
 	rootMux := http.NewServeMux()
+	// Resolve the one permitted packet host independently of the frame URL.
+	rootMux.HandleFunc("GET /api/v1/packet-host", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		raw, err := discovery.ResolveExternalURLForNotice(r.Context(), "web-console")
+		host, parseErr := url.Parse(raw)
+		if err != nil || parseErr != nil || host.Host == "" || (host.Scheme != "https" && host.Scheme != "http") {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte(host.Scheme + "://" + host.Host))
+	})
 	devrouting.RegisterWithFileRoots(rootMux, db, fileRoots)
 	rootMux.Handle("/api/v1/integrations/events", integrations.EventWebhookFromSecretSourceWithDecisionDefaults(service, webhookSecret, func() map[string]integrations.EventTemplate {
 		return eventConfig.Get().Templates

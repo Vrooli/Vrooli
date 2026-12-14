@@ -98,6 +98,15 @@ a migration handoff with a planned retirement path back into
 |---|---|---|---|
 | _None yet._ |  |  |  |
 
+## Work ladder
+
+### 2026-12-11 — Cancellation can leave Apalache running
+
+- Rung: W3 (implementation lifecycle defect; PRD verification behavior unchanged).
+- Evidence: The Quint Node launcher spawns Apalache as a child and cleans it up from Node exit handlers. `exec.CommandContext` kills only the direct Quint process on RPC cancellation. The long-lived Apalache process was bound to port 8822 in the flow-verifier service scope; its current thread snapshot was idle, so the earlier CPU attribution reflects prior work rather than a live spin at inspection time.
+- Change: On Linux, run Quint in a dedicated process group and send TERM then KILL to that group when the request context is cancelled, so Apalache descendants are reclaimed with the request.
+- Gate: Formatting and diff checks only; no tests, build, cancellation exercise, or service restart were run. Keep W3 verification open until cancellation cleanup is exercised end to end.
+
 ## Cross-references
 
 - [`PROGRESS.md`](PROGRESS.md) — lifecycle log (forward-looking)

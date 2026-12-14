@@ -135,7 +135,7 @@ func stageView(r StageRun) *pb.ReleaseStage {
 	if state == "" {
 		state = "idle"
 	}
-	return &pb.ReleaseStage{State: state, StartedAt: stamp(r.StartedAt), FinishedAt: stamp(r.FinishedAt), JobId: r.JobID, Error: r.Error, Retryable: r.Retryable, Detail: r.Note}
+	return &pb.ReleaseStage{State: state, StartedAt: stamp(r.StartedAt), FinishedAt: stamp(r.FinishedAt), JobId: r.JobID, Error: r.Error, ErrorCode: r.ErrorCode, Retryable: r.Retryable, Detail: r.Note}
 }
 
 func (s *Service) runView(d *Desk, snap *Snapshot) *pb.ReleaseRun {

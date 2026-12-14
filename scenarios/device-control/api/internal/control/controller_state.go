@@ -64,6 +64,11 @@ func (s *Service) HoldControllerState(ctx context.Context, deviceID, actor, leas
 	if lease.Actor != actor {
 		return ControllerStateResult{}, fmt.Errorf("lease is owned by another actor")
 	}
+	opCtx, finish, err := s.registerSessionOperation(ctx, lease, deviceID, deadline)
+	if err != nil {
+		return ControllerStateResult{}, err
+	}
+	defer finish()
 	resolved, err := s.requireCurrentEffectRoute(deviceID, transport)
 	if err != nil {
 		return ControllerStateResult{}, err
@@ -71,7 +76,10 @@ func (s *Service) HoldControllerState(ctx context.Context, deviceID, actor, leas
 	if !controllerCapabilityAvailable(s, deviceID, resolved) {
 		return ControllerStateResult{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapControllerState, Operation: "timed controller state"}
 	}
-	strat, ok := s.strategyForEffect(deviceID, resolved)
+	strat, ok, err := s.leasedEffectStrategy(opCtx, lease, deviceID, resolved)
+	if err != nil {
+		return ControllerStateResult{}, err
+	}
 	if !ok {
 		return ControllerStateResult{}, fmt.Errorf("controller transport %q is unavailable", resolved)
 	}
@@ -86,12 +94,6 @@ func (s *Service) HoldControllerState(ctx context.Context, deviceID, actor, leas
 		}
 		state = normalized
 	}
-	opCtx, finish, err := s.registerSessionOperation(ctx, lease, deviceID, deadline)
-	if err != nil {
-		return ControllerStateResult{}, err
-	}
-	defer finish()
-
 	result := ControllerStateResult{StartedAt: time.Now().UTC(), HoldMS: hold.Milliseconds(), Termination: "completed"}
 	actuationErr := controller.SetControllerState(opCtx, cloneControllerState(state))
 	if actuationErr != nil {
@@ -223,6 +225,11 @@ func (s *Service) ClearControllerState(ctx context.Context, deviceID, actor, lea
 	if lease.Actor != actor {
 		return ControllerClearResult{}, fmt.Errorf("lease is owned by another actor")
 	}
+	opCtx, finish, err := s.registerSessionOperation(ctx, lease, deviceID, deadline)
+	if err != nil {
+		return ControllerClearResult{}, err
+	}
+	defer finish()
 	resolved, err := s.requireCurrentEffectRoute(deviceID, transport)
 	if err != nil {
 		return ControllerClearResult{}, err
@@ -230,7 +237,10 @@ func (s *Service) ClearControllerState(ctx context.Context, deviceID, actor, lea
 	if !controllerCapabilityAvailable(s, deviceID, resolved) {
 		return ControllerClearResult{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapControllerState, Operation: "clear controller state"}
 	}
-	strat, ok := s.strategyForEffect(deviceID, resolved)
+	strat, ok, err := s.leasedEffectStrategy(opCtx, lease, deviceID, resolved)
+	if err != nil {
+		return ControllerClearResult{}, err
+	}
 	if !ok {
 		return ControllerClearResult{}, fmt.Errorf("controller transport %q is unavailable", resolved)
 	}
@@ -238,11 +248,6 @@ func (s *Service) ClearControllerState(ctx context.Context, deviceID, actor, lea
 	if !ok {
 		return ControllerClearResult{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapControllerState, Operation: "transport has no stateful controller adapter"}
 	}
-	opCtx, finish, err := s.registerSessionOperation(ctx, lease, deviceID, deadline)
-	if err != nil {
-		return ControllerClearResult{}, err
-	}
-	defer finish()
 	err = controller.SetControllerState(opCtx, strategy.ControllerState{})
 	outcome := "released"
 	if err != nil {

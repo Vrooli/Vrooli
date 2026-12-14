@@ -21,6 +21,21 @@ describe("stagedSuggestionHold", () => {
     expect(stagedSuggestionHold(clientWith({ jobID: "job-1" }, "running"), "repo")).toEqual({ state: "drafting", paths: described });
   });
 
+  it.each(["queued", "dispatching", "running", "awaiting_input", "cancelling"])(
+    "holds the staged selection during the %s job state",
+    status => {
+      expect(stagedSuggestionHold(clientWith({ jobID: "job-1" }, status), "repo")).toEqual({ state: "drafting", paths: described });
+    },
+  );
+
+  it("keeps a provider-waiting suggestion's staged selection available for safe queueing", () => {
+    expect(stagedSuggestionHold(clientWith({ jobID: "job-1" }, "awaiting_provider"), "repo")).toEqual({ state: "waiting", paths: described });
+  });
+
+  it("holds an unrecognized job state without claiming to know whether it is active", () => {
+    expect(stagedSuggestionHold(clientWith({ jobID: "job-1" }, "future_state"), "repo")).toEqual({ state: "unknown", paths: described });
+  });
+
   it("holds staging while a completed suggestion or reusable message is ready", () => {
     expect(stagedSuggestionHold(clientWith({ jobID: "job-1" }, "succeeded"), "repo")?.state).toBe("ready");
     const collection = create(StagedMessageCollectionSchema, { id: "c", snapshot, suggestions: [{ id: "s", title: "Reuse" }] });
@@ -36,6 +51,20 @@ describe("stagedSuggestionHold", () => {
 });
 
 describe("draft admission recovery", () => {
+  it("restores direct Quick admission before the server has captured its staged snapshot", () => {
+    const admissionRequest = { repositoryId: "repo", collectionId: "", snapshotDigest: "", selectedContextIds: [], requestKey: "quick-key", operatorNote: "", mode: StagedMessageMode.QUICK };
+    localStorage.setItem(storageKey("repo"), JSON.stringify({ requestKey: admissionRequest.requestKey, admissionRequest }));
+    expect(initialSession("repo").admissionRequest).toEqual(admissionRequest);
+    localStorage.removeItem(storageKey("repo"));
+  });
+
+  it("does not restore a blank non-Quick admission as a valid retry", () => {
+    const admissionRequest = { repositoryId: "repo", collectionId: "", snapshotDigest: "", selectedContextIds: [], requestKey: "deep-key", operatorNote: "", mode: StagedMessageMode.DEEP };
+    localStorage.setItem(storageKey("repo"), JSON.stringify({ requestKey: admissionRequest.requestKey, admissionRequest }));
+    expect(initialSession("repo").admissionRequest).toBeUndefined();
+    localStorage.removeItem(storageKey("repo"));
+  });
+
   it("restores direct deep mode with the frozen request after a lost launch reply", () => {
     const admissionRequest = { repositoryId: "repo", collectionId: "collection", snapshotDigest: "subject", selectedContextIds: [], requestKey: "deep-key", operatorNote: "", mode: StagedMessageMode.DEEP };
     localStorage.setItem(storageKey("repo"), JSON.stringify({ requestKey: admissionRequest.requestKey, admissionRequest }));

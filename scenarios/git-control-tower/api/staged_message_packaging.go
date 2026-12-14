@@ -29,6 +29,18 @@ type stagedMessageDetail struct {
 	CompletePatch bool   `json:"complete_patch"`
 }
 
+type stagedMessageInventoryFile struct {
+	ID             int    `json:"file_id"`
+	Path           string `json:"path"`
+	OldPath        string `json:"old_path,omitempty"`
+	Status         string `json:"status,omitempty"`
+	EditCount      int32  `json:"edit_count,omitempty"`
+	OldMode        string `json:"old_mode,omitempty"`
+	NewMode        string `json:"new_mode,omitempty"`
+	Binary         bool   `json:"binary,omitempty"`
+	OmissionReason string `json:"omission_reason,omitempty"`
+}
+
 type stagedMessageSource struct {
 	ID                  string   `json:"id"`
 	Revision            string   `json:"revision"`
@@ -44,21 +56,23 @@ type stagedMessageSource struct {
 }
 
 type stagedMessageDraftContext struct {
-	ContractVersion      int                   `json:"contract_version,omitempty"`
-	InvestigationMode    string                `json:"investigation_mode"`
-	EvidenceJobID        string                `json:"evidence_job_id,omitempty"`
-	PreviousTitle        string                `json:"previous_title,omitempty"`
-	PreviousBody         string                `json:"previous_body,omitempty"`
-	PreviouslyCoveredIDs []int                 `json:"previously_covered_ids,omitempty"`
-	SnapshotDigest       string                `json:"snapshot_digest"`
-	RepositoryID         string                `json:"repository_id"`
-	FileCount            int                   `json:"file_count"`
-	ScopeCounts          []stagedMessageCount  `json:"scope_counts"`
-	OmissionCounts       []stagedMessageCount  `json:"omission_counts"`
-	Files                []stagedMessageDetail `json:"files"`
-	Contexts             []stagedMessageSource `json:"contexts"`
-	OperatorNote         string                `json:"operator_note"`
-	Limitations          []string              `json:"limitations"`
+	ContractVersion      int                          `json:"contract_version,omitempty"`
+	InvestigationMode    string                       `json:"investigation_mode"`
+	EvidenceJobID        string                       `json:"evidence_job_id,omitempty"`
+	PreviousTitle        string                       `json:"previous_title,omitempty"`
+	PreviousBody         string                       `json:"previous_body,omitempty"`
+	PreviouslyCoveredIDs []int                        `json:"previously_covered_ids,omitempty"`
+	SnapshotDigest       string                       `json:"snapshot_digest"`
+	RepositoryID         string                       `json:"repository_id"`
+	FileCount            int                          `json:"file_count"`
+	InventoryComplete    bool                         `json:"inventory_complete,omitempty"`
+	Inventory            []stagedMessageInventoryFile `json:"inventory,omitempty"`
+	ScopeCounts          []stagedMessageCount         `json:"scope_counts"`
+	OmissionCounts       []stagedMessageCount         `json:"omission_counts"`
+	Files                []stagedMessageDetail        `json:"files"`
+	Contexts             []stagedMessageSource        `json:"contexts"`
+	OperatorNote         string                       `json:"operator_note"`
+	Limitations          []string                     `json:"limitations"`
 }
 
 type stagedMessageCompactInput struct {
@@ -211,6 +225,7 @@ func packageStagedMessageInput(in stagedmessages.DraftInput, directory string) (
 		}
 	}
 	context.Files, context.Contexts = []stagedMessageDetail{}, []stagedMessageSource{}
+	directDeep := in.FormatVersion == 4 && in.ContinuationOfJobID == "" && mode == v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP && in.PriorResult == nil
 	scopes, omissions := map[string]int{}, map[string]int{}
 	var candidates []stagedMessageDetail
 	paths := map[string]bool{}
@@ -232,11 +247,15 @@ func packageStagedMessageInput(in stagedmessages.DraftInput, directory string) (
 		if reason != "" {
 			omissions[reason]++
 		}
-		if file.Patch != "" && in.FormatVersion < 3 {
+		if file.Patch != "" && (in.FormatVersion < 3 || in.FormatVersion == 4) && !priorCovered[file.Path] {
 			candidates = append(candidates, stagedMessageDetail{ID: i + 1, Path: file.Path, OldPath: file.OldPath, Patch: file.Patch, CompletePatch: reason == ""})
 		}
 	}
 	context.ScopeCounts, context.OmissionCounts = stagedMessageCounts(scopes, 24), stagedMessageCounts(omissions, 12)
+	if in.FormatVersion == 4 {
+		context.Inventory = stagedMessageInventory(in.Snapshot.Files)
+		context.InventoryComplete = true
+	}
 	for _, source := range in.Contexts {
 		if source == nil || len(source.Id) > 256 || len(source.Revision) > 512 {
 			return nil, errors.New("selected source identity exceeds supported bounds")
@@ -257,11 +276,27 @@ func packageStagedMessageInput(in stagedmessages.DraftInput, directory string) (
 			"Whole captured patches are preferred across scope groups within a byte budget. Any fallback excerpt is explicitly incomplete. Group counts summarize the complete selection, not proof of every edit.",
 			"Only complete_patch=true file IDs may be claimed covered. All other and unspecified file IDs are expanded as uncovered by the server.",
 		}
-		if in.FormatVersion >= 3 {
+		if in.FormatVersion == 3 {
 			context.Limitations = []string{"This is deeper investigation of the SAME complete immutable staged selection. Read remaining whole patches through the scoped evidence CLI; do not repeat the representative sample.", "Only previously covered IDs and complete patches actually supplied by evidence pages may be covered. Unread/binary/oversized/unavailable changes remain uncovered; previous text must be reconciled with newly examined changes."}
 		}
-		if in.FormatVersion == 4 {
-			context.Limitations = []string{"Message scope and detailed patch inspection are separate. Obtain the complete immutable metadata inventory, then choose important or representative stable file IDs for targeted patch reads; reading every patch is not required.", "Inventory edit_count is known only when positive; absent or zero means unmeasured, not no changes. Do not treat unsampled files as small.", "Report whole_selection only after receiving the complete inventory and explaining the synthesis basis. Use limited with substantive unknown themes or a clear no-progress explanation. Covered IDs still mean complete inspected patches, never metadata-only reads."}
+		if directDeep {
+			if context.InventoryComplete {
+				context.Limitations = []string{"The complete immutable metadata inventory and any representative patches already captured for this exact selection are supplied below. Use those patches first; do not fetch inventory or reread supplied file IDs. The evidence CLI is supplemental when a consequential theme remains unclear. If it is unavailable, still write the best supported message from the supplied evidence and describe only the remaining uncertainty.", "Inventory edit_count is known only when positive; absent or zero means unmeasured, not no changes. Do not treat unsampled files as small. Covered IDs still mean complete inspected patches, never metadata-only reads."}
+			} else {
+				context.Limitations = []string{"The complete immutable staged selection and any representative patches already captured for it are supplied below; the full metadata inventory exceeds the workflow prompt bound. Use supplied patches first to draft the concrete behavior they show. The evidence CLI can supplement inventory or detail, but if it is unavailable still write the best supported suggestion from supplied evidence and state the remaining uncertainty briefly.", "Aggregate path counts are not file-level evidence. Missing or zero edit counts are unmeasured. Covered IDs still mean complete inspected patches, never metadata-only reads."}
+			}
+		} else if in.FormatVersion == 4 && context.InvestigationMode == "continuation" {
+			if context.InventoryComplete {
+				context.Limitations = []string{"The complete immutable inventory and any captured complete patches not already covered are supplied. Use supplied patches first and reconcile them with the previous draft; do not reread them. The scoped evidence CLI is supplemental for consequential unresolved themes. If unavailable, still write the best supported message from supplied patches and prior evidence, naming only remaining uncertainty.", "Prior text is context, not evidence for new files. Inventory edit_count is known only when positive; absent or zero means unmeasured. Only complete supplied or newly inspected patches may be covered."}
+			} else {
+				context.Limitations = []string{"The immutable selection is complete, but its full inventory exceeds the prompt bound. Any captured complete patches not already covered and the previous draft are supplied; use them first. The scoped evidence CLI can add inventory or patch detail, but if unavailable still write the best supported message from available evidence and state only consequential uncertainty.", "Prior text is context, not evidence for new files. Missing or zero edit counts are unmeasured. Only complete supplied or newly inspected patches may be covered."}
+			}
+		} else if in.FormatVersion == 4 {
+			if context.InventoryComplete {
+				context.Limitations = []string{"The complete immutable metadata inventory and any representative patches already captured for this exact selection are supplied below. Use those patches first; do not fetch inventory or reread supplied file IDs. The evidence CLI is supplemental when a consequential theme remains unclear. If it is unavailable, still write the best supported message from the supplied evidence and describe only the remaining uncertainty.", "Inventory edit_count is known only when positive; absent or zero means unmeasured, not no changes. Do not treat unsampled files as small. Covered IDs still mean complete inspected patches, never metadata-only reads."}
+			} else {
+				context.Limitations = []string{"The complete immutable staged selection and any representative patches already captured for it are supplied below; the full metadata inventory exceeds the workflow prompt bound. Use supplied patches first to draft the concrete behavior they show. The evidence CLI can supplement inventory or detail, but if it is unavailable still write the best supported suggestion from supplied evidence and state the remaining uncertainty briefly.", "Aggregate path counts are not file-level evidence. Missing or zero edit counts are unmeasured. Covered IDs still mean complete inspected patches, never metadata-only reads."}
+			}
 		}
 		prompt, _ := json.Marshal(context)
 		packaged, _ := json.Marshal(input)
@@ -315,8 +350,43 @@ func packageStagedMessageInput(in stagedmessages.DraftInput, directory string) (
 			source.Unknowns = source.Unknowns[:1]
 		}
 		context.ScopeCounts, context.OmissionCounts = stagedMessageCounts(scopes, 8), stagedMessageCounts(omissions, 4)
+		if in.FormatVersion == 4 && context.InventoryComplete {
+			context.Inventory = nil
+			context.InventoryComplete = false
+		}
 	}
 	return nil, errors.New("bounded source identities and operator note exceed the workflow envelope")
+}
+
+func stagedMessageInventory(files []*v1.StagedMessageFile) []stagedMessageInventoryFile {
+	inventory := make([]stagedMessageInventoryFile, 0, len(files))
+	for index, file := range files {
+		if file == nil {
+			continue
+		}
+		inventory = append(inventory, stagedMessageInventoryFile{
+			ID: index + 1, Path: file.Path, OldPath: file.OldPath, Status: file.Status,
+			EditCount: file.EditCount, OldMode: file.OldMode, NewMode: file.NewMode,
+			Binary: file.Binary, OmissionReason: stagedMessageInventoryOmission(file),
+		})
+	}
+	return inventory
+}
+
+func stagedMessageInventoryOmission(file *v1.StagedMessageFile) string {
+	if file == nil {
+		return "file metadata unavailable"
+	}
+	if file.Binary {
+		return "binary content unavailable"
+	}
+	if file.OmissionReason != "" {
+		return file.OmissionReason
+	}
+	if file.Patch == "" {
+		return "no staged patch supplied"
+	}
+	return ""
 }
 
 func stagedmessagesMode(in stagedmessages.DraftInput) v1.StagedMessageMode {

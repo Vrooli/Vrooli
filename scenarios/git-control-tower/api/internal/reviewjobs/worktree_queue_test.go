@@ -4,8 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"path/filepath"
 	"testing"
+	"time"
 
+	commitflow "git-control-tower/internal/reviewjobs/commitflow/flow/generated"
+	unstageflow "git-control-tower/internal/reviewjobs/unstageflow/flow/generated"
+	stageflow "git-control-tower/internal/reviewjobs/worktreeflow/flow/generated"
 	_ "modernc.org/sqlite"
 )
 
@@ -24,24 +29,303 @@ func queueStore(t *testing.T) (*Store, *sql.DB) {
 	return store, db
 }
 
-func TestWorktreeQueueStateTransitionGraphRejectsInvalidEdges(t *testing.T) {
+func TestQueueRevisionConflictHasRetryableSnapshotIdentity(t *testing.T) {
+	ctx := context.Background()
+	store, _ := queueStore(t)
+	entry, revision, err := store.EnqueueWorktreeQueue(ctx, WorktreeQueueEntry{
+		ID: "entry", RepositoryID: "repo", JobID: "job", SnapshotDigest: "digest",
+		Paths: []string{"a.go"}, RequestKey: "request", State: WorktreeQueueQueued,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = store.UpdateWorktreeQueueEntry(ctx, "repo", entry.ID, entry.ID, revision-1, WorktreeQueueStaged, "")
+	if !errors.Is(err, ErrQueueConflict) || !errors.Is(err, ErrQueueSnapshotChanged) {
+		t.Fatalf("revision conflict identity = %v, want queue conflict and snapshot-changed classifications", err)
+	}
+}
+
+func TestWorktreeQueueStartClaimExcludesOtherStartsAndRecoversExpiredClaim(t *testing.T) {
+	ctx := context.Background()
+	store, db := queueStore(t)
+	entry, _, err := store.EnqueueCapturedSelection(ctx, WorktreeQueueEntry{
+		ID: "entry", RepositoryID: "repo", SnapshotDigest: "digest", Paths: []string{"file.go"},
+		RequestKey: "capture", State: WorktreeQueueQueued, SelectionID: "selection",
+		SelectionPayload: `{"snapshot":"immutable"}`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := Job{ID: "job-without-claim", IdempotencyKey: "job-without-claim-key", InputDigest: "job-digest", Operation: "staged-message", RepositoryID: "repo", State: Queued}
+	replacement := entry
+	replacement.JobID = job.ID
+	replacement.RequestKey = "start-one"
+	if _, _, _, err = store.CreateWorktreeJobAndReplaceQueueEntry(ctx, job, entry.ID, 1, replacement); !errors.Is(err, ErrQueueConflict) {
+		t.Fatalf("captured job replacement bypassed its durable start claim: %v", err)
+	}
+	if err = store.ClaimWorktreeSelectionStart(ctx, "repo", entry.ID, entry.SelectionID, entry.SnapshotDigest, "start-one"); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.ClaimWorktreeSelectionStart(ctx, "repo", entry.ID, entry.SelectionID, entry.SnapshotDigest, "start-one"); err != nil {
+		t.Fatalf("same-key replay did not resume its claim: %v", err)
+	}
+	if err = store.ClaimWorktreeSelectionStart(ctx, "repo", entry.ID, entry.SelectionID, entry.SnapshotDigest, "start-two"); !errors.Is(err, ErrQueueConflict) {
+		t.Fatalf("second request replaced the active start claim: %v", err)
+	}
+	if _, err = db.ExecContext(ctx, `UPDATE gct_worktree_suggestion_start_claims SET claimed_at=? WHERE entry_id=?`, time.Now().UTC().Add(-2*worktreeQueueStartClaimLease).Format(time.RFC3339Nano), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.ClaimWorktreeSelectionStart(ctx, "repo", entry.ID, entry.SelectionID, entry.SnapshotDigest, "start-two"); err != nil {
+		t.Fatalf("expired start claim was not recoverable: %v", err)
+	}
+	if err = store.ReleaseWorktreeSelectionStart(ctx, entry.ID, "start-one"); err != nil {
+		t.Fatalf("stale owner cleanup failed: %v", err)
+	}
+	var requestKey string
+	if err = db.QueryRowContext(ctx, `SELECT request_key FROM gct_worktree_suggestion_start_claims WHERE entry_id=?`, entry.ID).Scan(&requestKey); err != nil || requestKey != "start-two" {
+		t.Fatalf("recovered claim key = %q, err=%v", requestKey, err)
+	}
+}
+
+func TestWorktreeQueueExtensionRecoversExpiredStartClaim(t *testing.T) {
+	ctx := context.Background()
+	store, db := queueStore(t)
+	entry, _, err := store.EnqueueCapturedSelection(ctx, WorktreeQueueEntry{
+		ID: "entry", RepositoryID: "repo", SnapshotDigest: "digest", Paths: []string{"file.go"},
+		RequestKey: "capture", State: WorktreeQueueQueued, SelectionID: "selection",
+		SelectionPayload: `{"snapshot":"immutable"}`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.ClaimWorktreeSelectionStart(ctx, "repo", entry.ID, entry.SelectionID, entry.SnapshotDigest, "start-one"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.ExtendCapturedSelection(ctx, "repo", entry.ID, "digest", []string{"file.go", "next.go"}, "digest-next", `{"snapshot":"extended"}`); !errors.Is(err, ErrQueueConflict) {
+		t.Fatalf("extension passed an active start claim: %v", err)
+	}
+	if _, err = db.ExecContext(ctx, `UPDATE gct_worktree_suggestion_start_claims SET claimed_at=? WHERE entry_id=?`, time.Now().UTC().Add(-2*worktreeQueueStartClaimLease).Format(time.RFC3339Nano), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	queue, err := store.ExtendCapturedSelection(ctx, "repo", entry.ID, "digest", []string{"file.go", "next.go"}, "digest-next", `{"snapshot":"extended"}`)
+	if err != nil {
+		t.Fatalf("extension remained blocked by an expired start claim: %v", err)
+	}
+	if len(queue.Entries) != 1 || queue.Entries[0].SnapshotDigest != "digest-next" || !sameWorktreeQueuePaths(queue.Entries[0].Paths, []string{"file.go", "next.go"}) {
+		t.Fatalf("extended queue entry = %+v", queue.Entries)
+	}
+	var claims int
+	if err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM gct_worktree_suggestion_start_claims WHERE entry_id=?`, entry.ID).Scan(&claims); err != nil || claims != 0 {
+		t.Fatalf("expired start claims = %d, err=%v", claims, err)
+	}
+}
+
+func TestWorktreeQueueStartClaimFencesReplacementAndRemoval(t *testing.T) {
+	ctx := context.Background()
+	store, db := queueStore(t)
+	entry, revision, err := store.EnqueueCapturedSelection(ctx, WorktreeQueueEntry{
+		ID: "entry", RepositoryID: "repo", SnapshotDigest: "digest", Paths: []string{"file.go"},
+		RequestKey: "capture", State: WorktreeQueueQueued, SelectionID: "selection",
+		SelectionPayload: `{"snapshot":"immutable"}`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.ClaimWorktreeSelectionStart(ctx, "repo", entry.ID, entry.SelectionID, entry.SnapshotDigest, "start-one"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = store.ReplaceWorktreeQueueEntry(ctx, "repo", entry.ID, revision, WorktreeQueueEntry{
+		RepositoryID: "repo", JobID: "replacement-job", SnapshotDigest: "replacement-digest",
+		Paths: []string{"replacement.go"}, Mode: 1, RequestKey: "replacement",
+	}); !errors.Is(err, ErrQueueConflict) {
+		t.Fatalf("queue replacement passed an active start claim: %v", err)
+	}
+	if _, _, err = store.RemoveWorktreeQueueEntry(ctx, "repo", entry.ID, revision); !errors.Is(err, ErrQueueConflict) {
+		t.Fatalf("queue removal passed an active start claim: %v", err)
+	}
+	if _, err = db.ExecContext(ctx, `UPDATE gct_worktree_suggestion_start_claims SET claimed_at=? WHERE entry_id=?`, time.Now().UTC().Add(-2*worktreeQueueStartClaimLease).Format(time.RFC3339Nano), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = store.RemoveWorktreeQueueEntry(ctx, "repo", entry.ID, revision); err != nil {
+		t.Fatalf("expired claim prevented queue removal: %v", err)
+	}
+	var claims int
+	if err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM gct_worktree_suggestion_start_claims WHERE entry_id=?`, entry.ID).Scan(&claims); err != nil || claims != 0 {
+		t.Fatalf("removed selection left %d start claims, err=%v", claims, err)
+	}
+}
+
+func TestWorktreeQueueTimingMigrationLeavesLegacyStageTimeUnknown(t *testing.T) {
+	ctx := context.Background()
+	store, db := queueStore(t)
+	created := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC).Format(time.RFC3339Nano)
+	if _, err := db.ExecContext(ctx, `CREATE TABLE gct_worktree_suggestion_queue_entries (
+		id TEXT PRIMARY KEY, repository_id TEXT NOT NULL, job_id TEXT, snapshot_digest TEXT NOT NULL,
+		paths_json TEXT NOT NULL, mode INTEGER NOT NULL, request_key TEXT NOT NULL, sequence INTEGER NOT NULL,
+		state INTEGER NOT NULL, failure_reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+		UNIQUE(repository_id, request_key), UNIQUE(repository_id, sequence))`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO gct_worktree_suggestion_queue_entries
+		(id,repository_id,job_id,snapshot_digest,paths_json,mode,request_key,sequence,state,created_at,updated_at)
+		VALUES('legacy','repo','job','digest','["legacy.go"]',1,'request',1,?,?,?)`, WorktreeQueueStaged, created, created); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 11, 1, 12, 5, 0, 0, time.UTC)
+	samples, err := store.WorktreeQueueTimingSamples(ctx, now, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(samples.ActiveQueueAges) != 1 || samples.ActiveQueueAges[0] != 5*time.Minute || len(samples.QueueToStage) != 0 || samples.QueueToStageUnknownCount != 1 {
+		t.Fatalf("legacy timing receipt = %+v", samples)
+	}
+	var firstStagedAt sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT first_staged_at FROM gct_worktree_suggestion_queue_entries WHERE id='legacy'`).Scan(&firstStagedAt); err != nil {
+		t.Fatal(err)
+	}
+	if firstStagedAt.Valid {
+		t.Fatalf("migration inferred legacy first_staged_at = %q", firstStagedAt.String)
+	}
+}
+
+func TestWorktreeQueueTimingMeasuresQueueToAttachedJobAndPreservesUnknowns(t *testing.T) {
+	ctx := context.Background()
+	store, db := queueStore(t)
+	entry := WorktreeQueueEntry{
+		ID: "timed-entry", RepositoryID: "repo", SnapshotDigest: "digest",
+		Paths: []string{"timed.go"}, RequestKey: "queue-timed", State: WorktreeQueueQueued,
+		SelectionID: "selection", SelectionPayload: `{"snapshot":"immutable"}`,
+	}
+	queued, revision, err := store.EnqueueCapturedSelection(ctx, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admittedAt := queued.CreatedAt.Add(1250 * time.Millisecond)
+	job := Job{
+		ID: "attached-job", IdempotencyKey: "job-key", InputDigest: "job-digest",
+		Operation: "staged-message", RepositoryID: "repo", State: Queued,
+		CreatedAt: admittedAt,
+	}
+	replacement := WorktreeQueueEntry{
+		ID: queued.ID, RepositoryID: queued.RepositoryID, JobID: job.ID,
+		SnapshotDigest: queued.SnapshotDigest, Paths: queued.Paths,
+		RequestKey: "start-timed", State: queued.State,
+	}
+	if err = store.ClaimWorktreeSelectionStart(ctx, "repo", queued.ID, queued.SelectionID, queued.SnapshotDigest, replacement.RequestKey); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = store.CreateWorktreeJobAndReplaceQueueEntry(ctx, job, queued.ID, revision, replacement); err != nil {
+		t.Fatalf("attach durable suggestion job: %v", err)
+	}
+	secondEntry := WorktreeQueueEntry{
+		ID: "second-timed-entry", RepositoryID: "repo", SnapshotDigest: "second-digest",
+		Paths: []string{"second-timed.go"}, RequestKey: "second-queue-timed", State: WorktreeQueueQueued,
+		SelectionID: "second-selection", SelectionPayload: `{"snapshot":"immutable"}`,
+	}
+	secondQueued, secondRevision, err := store.EnqueueCapturedSelection(ctx, secondEntry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondJob := Job{
+		ID: "second-attached-job", IdempotencyKey: "second-job-key", InputDigest: "second-job-digest",
+		Operation: "staged-message", RepositoryID: "repo", State: Queued,
+		CreatedAt: secondQueued.CreatedAt.Add(2 * time.Second),
+	}
+	secondReplacement := WorktreeQueueEntry{
+		ID: secondQueued.ID, RepositoryID: secondQueued.RepositoryID, JobID: secondJob.ID,
+		SnapshotDigest: secondQueued.SnapshotDigest, Paths: secondQueued.Paths,
+		RequestKey: "start-second-timed", State: secondQueued.State,
+	}
+	if err = store.ClaimWorktreeSelectionStart(ctx, "repo", secondQueued.ID, secondQueued.SelectionID, secondQueued.SnapshotDigest, secondReplacement.RequestKey); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = store.CreateWorktreeJobAndReplaceQueueEntry(ctx, secondJob, secondQueued.ID, secondRevision, secondReplacement); err != nil {
+		t.Fatalf("attach second durable suggestion job: %v", err)
+	}
+	unknown := WorktreeQueueEntry{
+		ID: "missing-job-entry", RepositoryID: "repo", SnapshotDigest: "missing-digest",
+		Paths: []string{"missing.go"}, RequestKey: "queue-missing", State: WorktreeQueueQueued,
+		SelectionID: "selection-missing", SelectionPayload: `{"snapshot":"immutable"}`,
+	}
+	if _, _, err = store.EnqueueCapturedSelection(ctx, unknown); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(ctx, `UPDATE gct_worktree_suggestion_queue_entries SET job_id='expired-job' WHERE id='missing-job-entry'`); err != nil {
+		t.Fatal(err)
+	}
+
+	samples, err := store.WorktreeQueueTimingSamples(ctx, secondJob.CreatedAt.Add(time.Second), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(samples.QueueToAttachedJob) != 1 || samples.QueueToAttachedJob[0] != 2*time.Second {
+		t.Fatalf("queue-to-attached-job samples = %v", samples.QueueToAttachedJob)
+	}
+	if samples.QueueToAttachedJobUnknownCount != 1 || !samples.QueueToAttachedJobSamplesCapped {
+		t.Fatalf("unknown/capped attachment accounting = %+v", samples)
+	}
+}
+
+func TestWorktreeQueueGeneratedFlowsMatchProductionTransitionGuard(t *testing.T) {
 	states := []WorktreeQueueState{WorktreeQueueQueued, WorktreeQueueStaged, WorktreeQueueFailed, WorktreeQueueStale, WorktreeQueueCommitPending, WorktreeQueueCommitted, WorktreeQueueRemoved, WorktreeQueueAwaitingUnstage}
-	allowed := map[WorktreeQueueState]map[WorktreeQueueState]bool{
-		WorktreeQueueQueued:          {WorktreeQueueStaged: true, WorktreeQueueFailed: true, WorktreeQueueStale: true, WorktreeQueueCommitPending: true, WorktreeQueueRemoved: true, WorktreeQueueAwaitingUnstage: true},
-		WorktreeQueueStaged:          {WorktreeQueueFailed: true, WorktreeQueueStale: true, WorktreeQueueQueued: true, WorktreeQueueCommitPending: true, WorktreeQueueRemoved: true},
-		WorktreeQueueFailed:          {WorktreeQueueQueued: true, WorktreeQueueRemoved: true},
-		WorktreeQueueStale:           {WorktreeQueueQueued: true, WorktreeQueueRemoved: true},
-		WorktreeQueueCommitPending:   {WorktreeQueueStale: true, WorktreeQueueQueued: true, WorktreeQueueStaged: true, WorktreeQueueCommitted: true},
-		WorktreeQueueCommitted:       {},
-		WorktreeQueueRemoved:         {},
-		WorktreeQueueAwaitingUnstage: {WorktreeQueueQueued: true, WorktreeQueueFailed: true, WorktreeQueueStale: true, WorktreeQueueRemoved: true},
+	expected := make(map[[2]WorktreeQueueState]bool)
+	for _, from := range []WorktreeQueueState{WorktreeQueueQueued, WorktreeQueueStaged, WorktreeQueueFailed, WorktreeQueueStale, WorktreeQueueRemoved} {
+		formalFrom, ok := stageQueueState(from)
+		if !ok {
+			t.Fatalf("stage flow cannot represent %d", from)
+		}
+		for _, event := range stageflow.AllWorktreeStageEvents() {
+			next, err := stageflow.TransitionWorktreeStageStatus(formalFrom, event)
+			if err != nil {
+				continue
+			}
+			to, ok := queueStateForStage(next)
+			if !ok {
+				t.Fatalf("stage flow returned unknown status %q", next)
+			}
+			expected[[2]WorktreeQueueState{from, to}] = true
+		}
+	}
+	for _, from := range []WorktreeQueueState{WorktreeQueueQueued, WorktreeQueueStaged, WorktreeQueueCommitPending, WorktreeQueueCommitted, WorktreeQueueStale, WorktreeQueueRemoved} {
+		formalFrom, ok := commitQueueState(from)
+		if !ok {
+			t.Fatalf("commit flow cannot represent %d", from)
+		}
+		for _, event := range commitflow.AllCommitReservationEvents() {
+			next, err := commitflow.TransitionCommitReservationStatus(formalFrom, event)
+			if err != nil {
+				continue
+			}
+			to, ok := queueStateForCommit(next)
+			if !ok {
+				t.Fatalf("commit flow returned unknown status %q", next)
+			}
+			expected[[2]WorktreeQueueState{from, to}] = true
+		}
+	}
+	for _, from := range []WorktreeQueueState{WorktreeQueueAwaitingUnstage, WorktreeQueueQueued, WorktreeQueueFailed, WorktreeQueueStale, WorktreeQueueRemoved} {
+		formalFrom, ok := unstageQueueState(from)
+		if !ok {
+			t.Fatalf("unstage flow cannot represent %d", from)
+		}
+		for _, event := range unstageflow.AllUnstageHandoffEvents() {
+			next, err := unstageflow.TransitionUnstageHandoffStatus(formalFrom, event)
+			if err != nil {
+				continue
+			}
+			to, ok := queueStateForUnstage(next)
+			if !ok {
+				t.Fatalf("unstage flow returned unknown status %q", next)
+			}
+			expected[[2]WorktreeQueueState{from, to}] = true
+		}
 	}
 	for _, from := range states {
 		if !from.Valid() {
 			t.Errorf("declared state %d is invalid", from)
 		}
 		for _, to := range states {
-			if got, want := from.CanTransitionTo(to), allowed[from][to]; got != want {
+			if got, want := from.CanTransitionTo(to), expected[[2]WorktreeQueueState{from, to}]; got != want {
 				t.Errorf("transition %d -> %d allowed=%v, want %v", from, to, got, want)
 			}
 		}
@@ -50,6 +334,78 @@ func TestWorktreeQueueStateTransitionGraphRejectsInvalidEdges(t *testing.T) {
 		if invalid.Valid() || invalid.CanTransitionTo(WorktreeQueueQueued) {
 			t.Errorf("invalid state %d was accepted", invalid)
 		}
+	}
+}
+
+func queueStateForStage(state stageflow.WorktreeStageStatus) (WorktreeQueueState, bool) {
+	switch state {
+	case stageflow.WorktreeStageQueued:
+		return WorktreeQueueQueued, true
+	case stageflow.WorktreeStageStaged:
+		return WorktreeQueueStaged, true
+	case stageflow.WorktreeStageFailed:
+		return WorktreeQueueFailed, true
+	case stageflow.WorktreeStageStale:
+		return WorktreeQueueStale, true
+	case stageflow.WorktreeStageRemoved:
+		return WorktreeQueueRemoved, true
+	default:
+		return 0, false
+	}
+}
+
+func queueStateForCommit(state commitflow.Status) (WorktreeQueueState, bool) {
+	switch state {
+	case commitflow.CommitReservationQueued:
+		return WorktreeQueueQueued, true
+	case commitflow.CommitReservationStaged:
+		return WorktreeQueueStaged, true
+	case commitflow.CommitReservationCommitPending:
+		return WorktreeQueueCommitPending, true
+	case commitflow.CommitReservationCommitted:
+		return WorktreeQueueCommitted, true
+	case commitflow.CommitReservationStale:
+		return WorktreeQueueStale, true
+	case commitflow.CommitReservationRemoved:
+		return WorktreeQueueRemoved, true
+	default:
+		return 0, false
+	}
+}
+
+func queueStateForUnstage(state unstageflow.Status) (WorktreeQueueState, bool) {
+	switch state {
+	case unstageflow.UnstageHandoffAwaitingUnstage:
+		return WorktreeQueueAwaitingUnstage, true
+	case unstageflow.UnstageHandoffQueued:
+		return WorktreeQueueQueued, true
+	case unstageflow.UnstageHandoffFailed:
+		return WorktreeQueueFailed, true
+	case unstageflow.UnstageHandoffStale:
+		return WorktreeQueueStale, true
+	case unstageflow.UnstageHandoffRemoved:
+		return WorktreeQueueRemoved, true
+	default:
+		return 0, false
+	}
+}
+
+func TestQueuedSelectionCannotEnterAwaitingUnstage(t *testing.T) {
+	ctx := context.Background()
+	store, _ := queueStore(t)
+	entry, revision, err := store.EnqueueWorktreeQueue(ctx, WorktreeQueueEntry{
+		ID: "queued-entry", RepositoryID: "repo", JobID: "job",
+		SnapshotDigest: "digest", Paths: []string{"a.go"}, Mode: 1, RequestKey: "request",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = store.UpdateWorktreeQueueEntry(ctx, "repo", entry.ID, entry.ID, revision, WorktreeQueueAwaitingUnstage, ""); !errors.Is(err, ErrQueueConflict) {
+		t.Fatalf("queued selection entered awaiting-unstage without a capture handoff: %v", err)
+	}
+	queue, err := store.ListWorktreeQueue(ctx, "repo")
+	if err != nil || queue.Revision != revision || len(queue.Entries) != 1 || queue.Entries[0].State != WorktreeQueueQueued {
+		t.Fatalf("rejected transition changed the durable queue: %#v, %v", queue, err)
 	}
 }
 
@@ -81,6 +437,68 @@ func TestCapturedSelectionUsesOrderedQueueWithoutReviewJob(t *testing.T) {
 	}
 	if _, err = store.FinalizeCapturedSelection(ctx, "repo", entry.ID, "sha256:wrong", entry.SelectionPayload); !errors.Is(err, ErrQueueConflict) {
 		t.Fatalf("digest mismatch should conflict, got %v", err)
+	}
+}
+
+func TestCapturedCommitHeadPrependsAtomicallyAndReplaysWithoutReordering(t *testing.T) {
+	store, db := queueStore(t)
+	ctx := context.Background()
+	tailA, _, err := store.EnqueueCapturedSelection(ctx, WorktreeQueueEntry{ID: "tail-a", RepositoryID: "repo", SnapshotDigest: "tail-a-digest", Paths: []string{"a.go"}, RequestKey: "selection:tail-a", State: WorktreeQueueQueued, SelectionID: "tail-a", SelectionSource: 1, SelectionPayload: `{"immutable":"tail-a"}`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tailB, _, err := store.EnqueueCapturedSelection(ctx, WorktreeQueueEntry{ID: "tail-b", RepositoryID: "repo", SnapshotDigest: "tail-b-digest", Paths: []string{"b.go"}, RequestKey: "selection:tail-b", State: WorktreeQueueQueued, SelectionID: "tail-b", SelectionSource: 1, SelectionPayload: `{"immutable":"tail-b"}`})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	headInput := WorktreeQueueEntry{ID: "active-head", RepositoryID: "repo", SnapshotDigest: "head-digest", Paths: []string{"current.go"}, RequestKey: "active-head:head-digest", State: WorktreeQueueStaged, SelectionID: "active-head", SelectionSource: 2, SelectionPayload: `{"immutable":"head"}`}
+	head, revision, err := store.PrependCapturedCommitHead(ctx, headInput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if head.State != WorktreeQueueStaged || head.Sequence != 1 || revision != 3 {
+		t.Fatalf("active commit head was not admitted at the front: head=%+v revision=%d", head, revision)
+	}
+	var firstStagedAt sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT first_staged_at FROM gct_worktree_suggestion_queue_entries WHERE id='active-head'`).Scan(&firstStagedAt); err != nil || !firstStagedAt.Valid {
+		t.Fatalf("already-staged queue head lacks its first-stage receipt: value=%+v err=%v", firstStagedAt, err)
+	}
+	queue, err := store.ListWorktreeQueue(ctx, "repo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(queue.Entries) != 3 || queue.Entries[0].ID != "active-head" || queue.Entries[1].ID != tailA.ID || queue.Entries[2].ID != tailB.ID || queue.Entries[1].Sequence != tailA.Sequence+1 || queue.Entries[2].Sequence != tailB.Sequence+1 {
+		t.Fatalf("prepend changed tail order or lost entries: %+v", queue.Entries)
+	}
+
+	replayed, replayRevision, err := store.PrependCapturedCommitHead(ctx, headInput)
+	if err != nil || replayed.ID != head.ID || replayRevision != revision {
+		t.Fatalf("replayed head admission changed queue: entry=%+v revision=%d err=%v", replayed, replayRevision, err)
+	}
+	queue, err = store.ListWorktreeQueue(ctx, "repo")
+	if err != nil || len(queue.Entries) != 3 || queue.Entries[0].ID != "active-head" || queue.Entries[1].ID != tailA.ID || queue.Entries[2].ID != tailB.ID {
+		t.Fatalf("replaying prepend reordered the durable queue: %+v err=%v", queue.Entries, err)
+	}
+}
+
+func TestCapturedCommitHeadCannotMoveAnUncertainCommitReservation(t *testing.T) {
+	store, _ := queueStore(t)
+	ctx := context.Background()
+	head, revision, err := store.EnqueueCapturedSelection(ctx, WorktreeQueueEntry{ID: "reserved", RepositoryID: "repo", SnapshotDigest: "reserved-digest", Paths: []string{"reserved.go"}, RequestKey: "selection:reserved", State: WorktreeQueueQueued, SelectionID: "reserved", SelectionSource: 1, SelectionPayload: `{"immutable":"reserved"}`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = store.UpdateWorktreeQueueEntry(ctx, "repo", head.ID, head.ID, revision, WorktreeQueueCommitPending, ""); err != nil {
+		t.Fatal(err)
+	}
+	input := WorktreeQueueEntry{ID: "late-head", RepositoryID: "repo", SnapshotDigest: "late-digest", Paths: []string{"current.go"}, RequestKey: "active-head:late-digest", State: WorktreeQueueStaged, SelectionID: "late-head", SelectionSource: 2, SelectionPayload: `{"immutable":"late"}`}
+	if _, _, err = store.PrependCapturedCommitHead(ctx, input); !errors.Is(err, ErrQueueConflict) {
+		t.Fatalf("prepend moved a queue head with an unresolved commit: %v", err)
+	}
+	queue, err := store.ListWorktreeQueue(ctx, "repo")
+	if err != nil || len(queue.Entries) != 1 || queue.Entries[0].ID != "reserved" || queue.Entries[0].State != WorktreeQueueCommitPending {
+		t.Fatalf("refused prepend changed the reserved queue head: %+v err=%v", queue.Entries, err)
 	}
 }
 
@@ -316,16 +734,27 @@ func TestWorktreeQueueReplacementPreservesOrderAndRetriesByPayload(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	staged, _, err := store.UpdateWorktreeQueueEntry(ctx, "repo", later.ID, "head", rev, WorktreeQueueStaged, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if staged.Revision != rev+1 || len(staged.Entries) != 2 || staged.Entries[0].ID != "head" || staged.Entries[1].State != WorktreeQueueStaged {
+		t.Fatalf("tail staging did not persist behind the same head: %#v", staged)
+	}
+	rev = staged.Revision
+	if _, _, err = store.UpdateWorktreeQueueEntry(ctx, "repo", later.ID, "head", rev, WorktreeQueueCommitPending, ""); !errors.Is(err, ErrQueueConflict) {
+		t.Fatalf("tail entry reserved the commit slot: %v", err)
+	}
 	if _, _, err = store.ReplaceWorktreeQueueEntry(ctx, "repo", later.ID, rev, WorktreeQueueEntry{RepositoryID: "repo", JobID: "duplicate-job", SnapshotDigest: "sha256:duplicate", Paths: []string{"a"}, Mode: 1, RequestKey: "duplicate-key"}); !errors.Is(err, ErrQueuePathConflict) {
 		t.Fatalf("replacement overlapped another active selection: %v", err)
 	}
 	replacement := WorktreeQueueEntry{RepositoryID: "repo", JobID: "fresh-job", SnapshotDigest: "sha256:fresh", Paths: []string{"b", "c"}, Mode: 2, RequestKey: "fresh-key"}
 	q, entry, err := store.ReplaceWorktreeQueueEntry(ctx, "repo", later.ID, rev, replacement)
-	if err != nil || q.Revision != 3 || entry.Sequence != 2 || entry.ID != later.ID {
+	if err != nil || q.Revision != 4 || entry.Sequence != 2 || entry.ID != later.ID || entry.State != WorktreeQueueStaged {
 		t.Fatalf("replace changed ordering: %#v %#v err=%v", q, entry, err)
 	}
 	q, entry, err = store.ReplaceWorktreeQueueEntry(ctx, "repo", later.ID, rev, replacement)
-	if err != nil || q.Revision != 3 || entry.JobID != "fresh-job" {
+	if err != nil || q.Revision != 4 || entry.JobID != "fresh-job" || entry.State != WorktreeQueueStaged {
 		t.Fatalf("replacement retry failed: %#v %#v err=%v", q, entry, err)
 	}
 	if _, _, err = store.ReplaceWorktreeQueueEntry(ctx, "repo", later.ID, rev-1, WorktreeQueueEntry{RepositoryID: "repo", JobID: "other", SnapshotDigest: "sha256:x", Paths: []string{"x"}, Mode: 1, RequestKey: "other-key"}); !errors.Is(err, ErrQueueConflict) {
@@ -393,6 +822,103 @@ func TestWorktreeQueueCommitPendingProtectsHeadUntilSettlement(t *testing.T) {
 	}
 }
 
+func TestCommittedHeadLeavesDurableStageDispatchIntentForNextQueuedEntry(t *testing.T) {
+	ctx := context.Background()
+	store, db := queueStore(t)
+	head, revision, err := store.EnqueueWorktreeQueue(ctx, WorktreeQueueEntry{
+		ID: "head", RepositoryID: "repo", JobID: "head-job", SnapshotDigest: "head-digest",
+		Paths: []string{"head.go"}, RequestKey: "head-request",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tail, revision, err := store.EnqueueWorktreeQueue(ctx, WorktreeQueueEntry{
+		ID: "tail", RepositoryID: "repo", JobID: "tail-job", SnapshotDigest: "tail-digest",
+		Paths: []string{"tail.go"}, RequestKey: "tail-request",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = store.UpdateWorktreeQueueEntry(ctx, "repo", head.ID, head.ID, revision, WorktreeQueueStaged, ""); err != nil {
+		t.Fatal(err)
+	}
+	revision++
+	if _, _, err = store.UpdateWorktreeQueueEntry(ctx, "repo", head.ID, head.ID, revision, WorktreeQueueCommitPending, ""); err != nil {
+		t.Fatal(err)
+	}
+	revision++
+	retired, _, err := store.RetireWorktreeQueueHead(ctx, "repo", head.ID, revision, WorktreeQueueDispositionCommitted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retired.StageDispatchEntryID != tail.ID || len(retired.Entries) != 1 || retired.Entries[0].ID != tail.ID {
+		t.Fatalf("committed head did not persist the next stage intent: %+v", retired)
+	}
+
+	restarted, err := New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := restarted.ListWorktreeQueue(ctx, "repo")
+	if err != nil || reloaded.StageDispatchEntryID != tail.ID {
+		t.Fatalf("stage intent did not survive store restart: queue=%+v err=%v", reloaded, err)
+	}
+	staged, _, err := restarted.UpdateWorktreeQueueEntry(ctx, "repo", tail.ID, tail.ID, reloaded.Revision, WorktreeQueueStaged, "")
+	if err != nil || staged.StageDispatchEntryID != "" {
+		t.Fatalf("confirmed staging did not clear dispatch intent: queue=%+v err=%v", staged, err)
+	}
+}
+
+func TestFailedDispatchTargetClearsDurableStageIntent(t *testing.T) {
+	ctx := context.Background()
+	store, _ := queueStore(t)
+	head, revision, err := store.EnqueueWorktreeQueue(ctx, WorktreeQueueEntry{
+		ID: "head", RepositoryID: "repo", JobID: "head-job", SnapshotDigest: "head-digest",
+		Paths: []string{"head.go"}, RequestKey: "head-request",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tail, revision, err := store.EnqueueWorktreeQueue(ctx, WorktreeQueueEntry{
+		ID: "tail", RepositoryID: "repo", JobID: "tail-job", SnapshotDigest: "tail-digest",
+		Paths: []string{"tail.go"}, RequestKey: "tail-request",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = store.UpdateWorktreeQueueEntry(ctx, "repo", head.ID, head.ID, revision, WorktreeQueueStaged, ""); err != nil {
+		t.Fatal(err)
+	}
+	revision++
+	if _, _, err = store.UpdateWorktreeQueueEntry(ctx, "repo", head.ID, head.ID, revision, WorktreeQueueCommitPending, ""); err != nil {
+		t.Fatal(err)
+	}
+	revision++
+	retired, _, err := store.RetireWorktreeQueueHead(ctx, "repo", head.ID, revision, WorktreeQueueDispositionCommitted)
+	if err != nil || retired.StageDispatchEntryID != tail.ID {
+		t.Fatalf("commit did not record dispatch intent: queue=%+v err=%v", retired, err)
+	}
+	failed, _, err := store.UpdateWorktreeQueueEntry(ctx, "repo", tail.ID, tail.ID, retired.Revision, WorktreeQueueFailed, "stage command failed")
+	if err != nil || failed.StageDispatchEntryID != "" {
+		t.Fatalf("failed stage retained dispatch intent: queue=%+v err=%v", failed, err)
+	}
+}
+
+func TestWorktreeQueueStageDispatchColumnMigratesExistingQueueTable(t *testing.T) {
+	ctx := context.Background()
+	store, db := queueStore(t)
+	if _, err := db.ExecContext(ctx, `CREATE TABLE gct_worktree_suggestion_queues (repository_id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0, next_sequence INTEGER NOT NULL DEFAULT 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ListWorktreeQueue(ctx, "repo"); err != nil {
+		t.Fatal(err)
+	}
+	var dispatchEntryID string
+	if err := db.QueryRowContext(ctx, `SELECT stage_dispatch_entry_id FROM gct_worktree_suggestion_queues WHERE repository_id='repo'`).Scan(&dispatchEntryID); err != nil || dispatchEntryID != "" {
+		t.Fatalf("additive queue migration did not default intent to empty: value=%q err=%v", dispatchEntryID, err)
+	}
+}
+
 func TestWorktreeQueueRemovalRetainsHistoryAndReleasesPaths(t *testing.T) {
 	ctx := context.Background()
 	store, db := queueStore(t)
@@ -448,5 +974,94 @@ func TestWorktreeQueuePersistsFailureReasonChangesWithRevision(t *testing.T) {
 	queue, _, err := store.UpdateWorktreeQueueEntry(ctx, "repo", entry.ID, entry.ID, rev+1, 4, "refreshed stale reason")
 	if err != nil || queue.Revision != rev+2 || queue.Entries[0].FailureReason != "refreshed stale reason" {
 		t.Fatalf("stale reason change was not durably versioned: %#v, %v", queue, err)
+	}
+}
+
+func TestStageGrantIsBoundToAdmissionAndExactCapture(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "queue.sqlite")
+	open := func() (*Store, *sql.DB) {
+		t.Helper()
+		db, err := sql.Open("sqlite", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { db.Close() })
+		store, err := New(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return store, db
+	}
+	store, db := open()
+	entry := WorktreeQueueEntry{
+		ID: "stage", RepositoryID: "repo", SelectionID: "stage", SelectionSource: 1,
+		SnapshotDigest: "digest", RequestKey: "request", State: WorktreeQueueQueued,
+		Paths: []string{"file"}, StageAuthorizedBy: "operator",
+		SelectionPayload: `{"snapshot":{"captured_at":"first","digest":"digest"},"captured_worktree":{"file":{"After":"YQ=="}}}`,
+	}
+	recorded, revision, err := store.EnqueueCapturedSelection(ctx, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, _ := open()
+	subject, err := reopened.WorktreeStageGrant(ctx, entry.RepositoryID, entry.ID, entry.SnapshotDigest)
+	if err != nil || subject != entry.StageAuthorizedBy {
+		t.Fatalf("stored grant = %q, %v", subject, err)
+	}
+	for _, scope := range [][2]string{{"other", "digest"}, {"repo", "changed"}} {
+		subject, err = reopened.WorktreeStageGrant(ctx, scope[0], entry.ID, scope[1])
+		if err != nil || subject != "" {
+			t.Fatalf("grant crossed its scope: %q, %v", subject, err)
+		}
+	}
+	retry := entry
+	retry.SelectionPayload = `{"snapshot":{"captured_at":"later","digest":"digest"},"captured_worktree":{"file":{"After":"YQ=="}}}`
+	replayed, replayRevision, err := reopened.EnqueueCapturedSelection(ctx, retry)
+	if err != nil || revision != replayRevision || recorded.SelectionPayload != replayed.SelectionPayload {
+		t.Fatalf("retry replaced the durable capture: %+v, %d, %v", replayed, replayRevision, err)
+	}
+	retry.StageAuthorizedBy = ""
+	if _, _, err := reopened.EnqueueCapturedSelection(ctx, retry); !errors.Is(err, ErrQueueConflict) {
+		t.Fatalf("replay changed stage authority: %v", err)
+	}
+	if _, err = reopened.ExtendCapturedSelection(ctx, "repo", "stage", "digest", []string{"file", "other"}, "new", entry.SelectionPayload); !errors.Is(err, ErrQueueConflict) {
+		t.Fatalf("extension changed a granted capture: %v", err)
+	}
+}
+
+func TestQueueProjectionObservesDraftProgressAtUnchangedRevision(t *testing.T) {
+	store, _ := queueStore(t)
+	ctx := t.Context()
+	job, _, err := store.Create(ctx, Job{
+		ID: "draft", RepositoryID: "repo", IdempotencyKey: "draft", InputDigest: "draft-subject",
+		State: Running, UpdatedAt: time.Now().Add(-time.Minute),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.EnqueueWorktreeQueue(ctx, WorktreeQueueEntry{
+		ID: "row", RepositoryID: "repo", JobID: job.ID, Paths: []string{"file.go"},
+		SnapshotDigest: "capture", RequestKey: "queue", State: WorktreeQueueQueued,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.ListWorktreeQueue(ctx, "repo")
+	if err != nil || len(before.Entries) != 1 || before.Entries[0].SuggestionStatus != string(Running) {
+		t.Fatalf("missing running draft projection: %+v, %v", before, err)
+	}
+	saved := job
+	saved.State = Succeeded
+	if changed, err := store.UpdateAdvisory(ctx, job, saved); err != nil || !changed {
+		t.Fatalf("persist draft completion: %v, %v", changed, err)
+	}
+	after, err := store.ListWorktreeQueue(ctx, "repo")
+	if err != nil || len(after.Entries) != 1 || after.Revision != before.Revision ||
+		after.Entries[0].SuggestionStatus != string(Succeeded) ||
+		after.Entries[0].SuggestionObservedAt == before.Entries[0].SuggestionObservedAt {
+		t.Fatalf("draft completion altered queue state or was lost: %+v, %v", after, err)
 	}
 }

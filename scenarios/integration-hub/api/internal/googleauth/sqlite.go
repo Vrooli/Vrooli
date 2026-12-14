@@ -3,23 +3,48 @@ package googleauth
 import (
 	"context"
 	"database/sql"
-	_ "embed"
+	"embed"
 	"errors"
+	"io/fs"
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/vrooli/scenarios/integration-hub/api/internal/googleauth/flow/generated"
 )
 
-//go:embed schema.sql
-var schema string
+//go:embed migrations/*.sql
+var migrationFiles embed.FS
+
+const attemptMigrationFile = "migrations/20261214090000_create_google_authorization_attempts.sql"
+
+type attemptMigrationProvider struct{}
+
+func (attemptMigrationProvider) DomainID() string { return "integration_hub_googleauth" }
+func (attemptMigrationProvider) MigrationMode() database.MigrationMode {
+	return database.MigrationModeVersioned
+}
+
+func (attemptMigrationProvider) Migrations() fs.FS {
+	migrations, err := fs.Sub(migrationFiles, "migrations")
+	if err != nil {
+		panic("embedded Google OAuth migrations are unavailable: " + err.Error())
+	}
+	return migrations
+}
+
+func MigrationProvider() database.MigrationProvider { return attemptMigrationProvider{} }
 
 func Schema() string {
-	return strings.NewReplacer(
-		"__ATTEMPT_PENDING__", string(generated.AttemptPending),
-		"__ATTEMPT_CLAIMED__", string(generated.AttemptClaimed),
-		"__ATTEMPT_EXPIRED__", string(generated.AttemptExpired),
-	).Replace(schema)
+	migration, err := migrationFiles.ReadFile(attemptMigrationFile)
+	if err != nil {
+		panic("embedded Google OAuth schema is unavailable: " + err.Error())
+	}
+	_, schema, ok := strings.Cut(string(migration), "-- +goose Up\n")
+	if !ok || strings.TrimSpace(schema) == "" {
+		panic("embedded Google OAuth migration has no Goose Up section")
+	}
+	return strings.TrimSpace(schema)
 }
 
 type SQLDB interface {

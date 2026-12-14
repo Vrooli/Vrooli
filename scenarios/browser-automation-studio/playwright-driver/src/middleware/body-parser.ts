@@ -14,7 +14,8 @@ import { logger } from '../utils';
  */
 export async function parseJsonBody(
   req: IncomingMessage,
-  config: Partial<Config> | Config
+  config: Partial<Config> | Config,
+  options: { sensitive?: boolean } = {}
 ): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     let body = '';
@@ -105,8 +106,12 @@ export async function parseJsonBody(
         resolve(parsed as Record<string, unknown>);
       } catch (error) {
         logger.error('body-parser: failed to parse JSON', {
-          error: error instanceof Error ? error.message : String(error),
-          bodyPreview: body.substring(0, 100),
+          ...(options.sensitive
+            ? {}
+            : {
+                error: error instanceof Error ? error.message : String(error),
+                bodyPreview: body.substring(0, 100),
+              }),
           bodyLength: body.length,
           hint: 'Request body was not valid JSON',
         });

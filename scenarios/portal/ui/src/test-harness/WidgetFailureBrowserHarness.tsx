@@ -1,3 +1,5 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { create } from "@bufbuild/protobuf";
@@ -38,12 +40,12 @@ function Harness() {
       onOpen={() => { document.querySelector("[data-testid=direct-route]")!.textContent = target.url; }}
     />
     <ScenarioViewerFrame scenario="local-failure-fixture" src={viewerUrl} title="Local owner viewer" variant="live" />
-    <button type="button" data-testid="switch-to-owner-outage" onClick={() => setViewerAttempt(value => value + 1)}>Simulate owner viewer navigation</button>
-    <button type="button" data-testid="switch-to-guarded-failure" onClick={() => setMode("guard")}>Switch to guarded request failure</button>
+    <RclButton type="button" data-testid="switch-to-owner-outage" onClick={() => setViewerAttempt(value => value + 1)}>Simulate owner viewer navigation</RclButton>
+    <RclButton type="button" data-testid="switch-to-guarded-failure" onClick={() => setMode("guard")}>Switch to guarded request failure</RclButton>
     <section aria-label="Local fake chat">
       <label htmlFor="chat-draft">Chat draft</label>
-      <textarea id="chat-draft" data-testid={selectors.chat.composerInput} value={draft} onChange={event => setDraft(event.target.value)} />
-      <button type="button" data-testid={selectors.chat.sendButton} onClick={() => setSent(draft)} disabled={!draft.trim()}>Send local test message</button>
+      <RclTextarea id="chat-draft" data-testid={selectors.chat.composerInput} value={draft} onChange={event => setDraft(event.target.value)} />
+      <RclButton type="button" data-testid={selectors.chat.sendButton} onClick={() => setSent(draft)} disabled={!draft.trim()}>Send local test message</RclButton>
       <p role="status" data-testid="chat-send-status">{sent ? `Sent locally: ${sent}` : "No local message sent"}</p>
     </section>
     <output data-testid="viewer-route">Viewer route not opened</output>

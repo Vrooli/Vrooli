@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { create } from "@bufbuild/protobuf";
 
@@ -260,6 +260,7 @@ const routeRender = (pattern: string, entry: string, element: JSX.Element) =>
         })
       }
     >
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path={pattern} element={element} />
           <Route path={ROUTE_PATTERNS.runDetail} element={<div data-testid="run-detail-target" />} />
@@ -267,7 +268,8 @@ const routeRender = (pattern: string, entry: string, element: JSX.Element) =>
           <Route path={ROUTE_PATTERNS.manifestsIndex} element={<div data-testid="manifests-index-target" />} />
           <Route path={ROUTE_PATTERNS.skillsIndex} element={<div data-testid="skills-index-target" />} />
         </Routes>
-    </QueryClientProvider>, { routerEntries: [entry] }
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 
 describe("detail surfaces", () => {
@@ -278,12 +280,11 @@ describe("detail surfaces", () => {
     await waitFor(() => {
       expect(screen.getByTestId(selectors.goldens.detail)).toBeInTheDocument();
     });
-    expect(screen.getByTestId(selectors.goldens.skillsGrid)).toBeInTheDocument();
-    expect(screen.getByTestId(selectors.goldens.toolsGrid)).toBeInTheDocument();
+    expect(screen.getAllByRole("list")).toHaveLength(2);
 
     await user.click(screen.getByTestId(selectors.goldens.detailRegenerate));
     await user.click(
-      within(screen.getByRole("dialog", { name: "goldens.confirmRegenerate" })).getByRole(
+      within(screen.getByRole("dialog", { name: "goldens.regenerate" })).getByRole(
         "button",
         { name: "goldens.regenerate" },
       ),
@@ -294,7 +295,7 @@ describe("detail surfaces", () => {
 
     await user.click(screen.getByTestId(selectors.goldens.detailDelete));
     await user.click(
-      within(screen.getByRole("dialog", { name: "goldens.confirmDelete" })).getByRole(
+      within(screen.getByRole("dialog", { name: "goldens.delete" })).getByRole(
         "button",
         { name: "goldens.delete" },
       ),
@@ -435,7 +436,7 @@ describe("detail surfaces", () => {
       <GoldenDetail />,
     );
     await waitFor(() => {
-      expect(screen.getByTestId(selectors.goldens.empty)).toBeInTheDocument();
+      expect(screen.getByRole("region")).toBeInTheDocument();
     });
 
     goldenRender.unmount();
@@ -448,7 +449,7 @@ describe("detail surfaces", () => {
       <SkillDetail />,
     );
     await waitFor(() => {
-      expect(screen.getByTestId(selectors.skills.empty)).toBeInTheDocument();
+      expect(screen.getByRole("region")).toBeInTheDocument();
     });
 
     skillRender.unmount();

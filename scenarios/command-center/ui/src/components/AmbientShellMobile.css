@@ -4,7 +4,7 @@
     align-content: center;
     justify-content: center;
     overflow: visible;
-    padding: var(--space-2);
+    padding: var(--space-2xs);
   }
 
   .cc-shell .cc-control {

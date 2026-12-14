@@ -3,13 +3,17 @@ package readiness
 import (
 	"context"
 	"encoding/json"
-	contractv1 "github.com/vrooli/vrooli/packages/proto/gen/go/experience-manager/v1/contract"
-	"google.golang.org/protobuf/proto"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/vrooli/api-core/readinessprofile"
+	contractv1 "github.com/vrooli/vrooli/packages/proto/gen/go/experience-manager/v1/contract"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestProfileReaderPreservesScenarioAndPathAtExperienceManagerBoundary(t *testing.T) {
@@ -50,6 +54,52 @@ func TestProfileReaderPreservesScenarioAndPathAtExperienceManagerBoundary(t *tes
 	}
 	if gotRequest.GetScenario() != "image-tools" || gotRequest.GetPath() != "/editor?tab=assets" {
 		t.Fatalf("request = %+v, want scenario and path", gotRequest)
+	}
+}
+
+func TestProfileReaderUsesManifestRoutesWhenExperienceProfileIsUnavailable(t *testing.T) {
+	root := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(root, "scenarios", "demo", ".vrooli", "service.json"), `{"generation":{"template":{"id":"react-vite"}}}`)
+	write(filepath.Join(root, "scenarios", "demo", "ui", "manifest.json"), `{
+		"contract":{"kind":"scenario-ui","schema":"scenario-ui-manifest/v1","template":"react-vite"},
+		"slots":{"page":{"dir":"ui/src/pages"}},
+		"routes":["/dashboard","/reports/:reportId"]
+	}`)
+	if _, err := os.Stat(filepath.Join(root, "scenarios", "demo", "experience")); !os.IsNotExist(err) {
+		t.Fatalf("fixture must not have an experience folder, stat err = %v", err)
+	}
+
+	em := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "experience profile unavailable", http.StatusServiceUnavailable)
+	}))
+	defer em.Close()
+	reader := &experienceResolver{
+		client:  em.Client(),
+		resolve: func(context.Context) (string, error) { return em.URL, nil },
+		routes:  func(scenario string) ([]string, error) { return manifestRoutes(root, scenario) },
+	}
+	got, err := reader.GetReadinessProfile(context.Background(), "demo", "")
+	if err != nil {
+		t.Fatalf("GetReadinessProfile: %v", err)
+	}
+	var profile readinessprofile.Profile
+	if err := json.Unmarshal([]byte(got.ProfileJSON), &profile); err != nil {
+		t.Fatalf("decode profile: %v", err)
+	}
+	if got.Scenario != "demo" || got.ProfileVersion != "scenario-ui-routes/v1" {
+		t.Fatalf("profile provenance = %+v", got)
+	}
+	if len(profile.Pages) != 2 || profile.Pages[0].Routes[0] != "/dashboard" || profile.Pages[1].Routes[0] != "/reports/:reportId" {
+		t.Fatalf("manifest routes = %+v", profile.Pages)
 	}
 }
 

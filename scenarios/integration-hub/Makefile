@@ -2,7 +2,6 @@
 .DEFAULT_GOAL := help
 SCENARIO_NAME := $(notdir $(CURDIR))
 
-SCENARIO_CUSTOM_TARGETS += build
 # Shared toolchain floor (mk/toolchain.mk) and build targets (mk/scenario.mk); a custom body for one of them is declared in SCENARIO_CUSTOM_TARGETS.
 -include ../../mk/scenario.mk
 
@@ -23,6 +22,4 @@ logs:
 	@vrooli scenario logs "$(SCENARIO_NAME)" --tail 50
 test:
 	@vrooli scenario test "$(SCENARIO_NAME)"
-build:
-	@vrooli package build "$(SCENARIO_NAME)"
 fmt: fmt-go

@@ -2,6 +2,8 @@ import { FormEvent, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { assessChangeIntent } from "../../api/changeIntent";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 
 export function ChangeIntentPanel() {
   const [intent, setIntent] = useState("");
@@ -20,10 +22,10 @@ export function ChangeIntentPanel() {
       </p>
       <form className="mt-3 grid gap-2" onSubmit={submit}>
         <label htmlFor="change-intent-input" className="text-sm font-medium">Change-intent statement · business-health</label>
-        <textarea id="change-intent-input" value={intent} maxLength={4096} onChange={(event) => setIntent(event.target.value)} rows={3} className="rounded-md border border-app-border bg-app-background px-3 py-2 text-sm" />
-        <button type="submit" disabled={assessment.isPending || !intent.trim()} className="w-fit rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground">
+        <RclTextarea id="change-intent-input" value={intent} maxLength={4096} onChange={(event) => setIntent(event.target.value)} rows={3} className="rounded-md border border-app-border bg-app-background px-3 py-2 text-sm" />
+        <RclButton type="submit" disabled={assessment.isPending || !intent.trim()} className="w-fit rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground">
           {assessment.isPending ? "Assessing…" : "Trace intent"}
-        </button>
+        </RclButton>
       </form>
       {assessment.error && <p role="alert" className="mt-3 text-sm text-app-danger">Assessment failed: {assessment.error.message}</p>}
       {assessment.data && <div className="mt-4 space-y-3">

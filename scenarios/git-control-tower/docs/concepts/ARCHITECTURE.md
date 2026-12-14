@@ -63,11 +63,13 @@ canvas paint while open. The resting html/body canvas matches bottom navigation.
 
 ## Current commit and follow-up queue
 
-The commit editor owns the current index selection. The follow-up queue is a
-separate ordered group; its entries stay out of the index until they are
-selected after the current commit. The commit control and its blocker remain
-together so a disabled action explains the next step before the user reaches
-it.
+The commit editor owns the current commit selection. The follow-up queue keeps
+independent, ordered groups with exact file ownership. Once the current head is
+frozen, GCT can stage disjoint tails and run their suggestions while the
+operator reviews the head. The private commit candidate contains only the
+head; later groups remain staged for their turn after the head is confirmed.
+The commit control and its blocker remain together so a disabled action
+explains the next step before the user reaches it.
 
 A stale queue entry can overlap files that are already staged. Recovery reads
 fresh status before acting: if the selected paths are staged and have no newer

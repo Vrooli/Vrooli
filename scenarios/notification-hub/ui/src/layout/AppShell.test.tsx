@@ -105,10 +105,10 @@ describe("AppShell structure (cimode)", () => {
     const styles = readFileSync("src/styles.css", "utf8");
     const shellRule = styles.match(/\[data-rcl-app-shell\]\s*\{([^}]*)\}/)?.[1] ?? "";
 
-    expect(shellRule).toContain("--rcl-app-shell-block-size: calc(var(--hub-viewport-height, 100dvh) - var(--safe-area-inset-top))");
+    expect(shellRule).toContain("--rcl-app-shell-block-size: calc(var(--hub-viewport-height, 100dvh) - var(--rcl-safe-top))");
     expect(shellRule).toContain("block-size: var(--rcl-app-shell-block-size)");
-    expect(shellRule).toContain("margin-block-start: var(--safe-area-inset-top)");
-    expect(styles).toContain("padding-bottom: var(--safe-area-inset-bottom)");
+    expect(shellRule).toContain("margin-block-start: var(--rcl-safe-top)");
+    expect(styles).toContain("padding-bottom: var(--rcl-safe-bottom)");
   });
 
   it("sizes the shell from the measured frame and the visible viewport when the keyboard opens", () => {

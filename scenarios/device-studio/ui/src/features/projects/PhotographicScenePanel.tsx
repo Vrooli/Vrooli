@@ -1,3 +1,5 @@
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
@@ -157,13 +159,14 @@ function PhotographicScenePanelState({ projectId }: { projectId: string }) {
     {!storageReadBlocked && !locked && <div className="mt-space-sm flex flex-col gap-space-sm">
       {message && <p role="status">{message}</p>}
       <label className="flex flex-col gap-1 text-sm font-medium">{t(strings.photographic_scene.prompt)}
-        <textarea className="min-h-24 rounded-control border border-app-border bg-app-surface px-3 py-2 text-base" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={800} disabled={!storageReady || busy} />
+        <RclTextarea className="min-h-24 rounded-control border border-app-border bg-app-surface px-3 py-2 text-base" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={800} disabled={!storageReady || busy} />
       </label>
       <p className="text-xs text-app-muted">{t(strings.photographic_scene.promptBytes, { bytes: promptBytes })}</p>
       <label className="flex flex-col gap-1 text-sm font-medium">{t(strings.photographic_scene.dimensions)}
-        <select className="min-h-11 rounded-control border border-app-border bg-app-surface px-3" value={`${width}x${height}`} onChange={(event) => { const landscape = event.target.value === "768x512"; setWidth(landscape ? 768 : 512); setHeight(landscape ? 512 : 768); }} disabled={!storageReady || busy}>
-          <option value="768x512">{t(strings.photographic_scene.landscape)}</option><option value="512x768">{t(strings.photographic_scene.portrait)}</option>
-        </select>
+        <RclSelect aria-label={t(strings.photographic_scene.dimensions)} className="min-h-11 rounded-control border border-app-border bg-app-surface px-3" value={`${width}x${height}`} onValueChange={(value) => { const landscape = value === "768x512"; setWidth(landscape ? 768 : 512); setHeight(landscape ? 512 : 768); }} disabled={!storageReady || busy} options={[
+          { value: "768x512", label: t(strings.photographic_scene.landscape) },
+          { value: "512x768", label: t(strings.photographic_scene.portrait) },
+        ]} />
       </label>
       <Button className="min-h-11 self-start" onClick={() => void submit()} disabled={!storageReady || busy || !prompt.trim() || promptBytes > 800}>{t(strings.photographic_scene.generate)}</Button>
     </div>}

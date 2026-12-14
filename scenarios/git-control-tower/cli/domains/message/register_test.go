@@ -27,6 +27,7 @@ type recordingOwner struct {
 	job      *v1.StagedMessageJobRequest
 	evidence *v1.ReadStagedMessageEvidenceRequest
 	metrics  bool
+	timeline *v1.GetWorktreeSelectionTimelineRequest
 	caller   string
 }
 
@@ -39,6 +40,13 @@ func (o *recordingOwner) GetStagedMessageMetrics(context.Context, *connect.Reque
 	o.calls = append(o.calls, "metrics")
 	o.metrics = true
 	return connect.NewResponse(&v1.StagedMessageMetrics{ObservedAt: "2026-11-21T00:00:00Z", Jobs: 7, FailedJobs: 2, FailuresByCode: map[string]int64{"provider_precondition_failed": 2}}), nil
+}
+func (o *recordingOwner) GetWorktreeSelectionTimeline(_ context.Context, r *connect.Request[v1.GetWorktreeSelectionTimelineRequest]) (*connect.Response[v1.WorktreeSelectionTimeline], error) {
+	o.calls = append(o.calls, "timeline")
+	o.timeline = r.Msg
+	return connect.NewResponse(&v1.WorktreeSelectionTimeline{
+		SelectionId: r.Msg.GetSelectionId(), EntryId: "entry-1", QueueAcceptedAt: "2026-12-09T06:00:00Z",
+	}), nil
 }
 func (o *recordingOwner) CheckStagedMessage(_ context.Context, r *connect.Request[v1.CheckStagedMessageRequest]) (*connect.Response[v1.CheckStagedMessageResponse], error) {
 	o.calls = append(o.calls, "check")
@@ -80,6 +88,63 @@ func (o *recordingOwner) ReadStagedMessageEvidence(_ context.Context, r *connect
 	o.evidence = r.Msg
 	o.caller = r.Header().Get("X-Vrooli-Caller")
 	return connect.NewResponse(&v1.ReadStagedMessageEvidenceResponse{SnapshotDigest: r.Msg.GetSnapshotDigest(), NextCursor: 128, TotalFiles: 285, Receipt: "page-receipt", Files: []*v1.StagedMessageEvidenceFile{{FileId: 65, Path: "source.go", Patch: "@@ -1 +1 @@\n-old\n+staged\n", CompletePatch: true}}}), nil
+}
+
+func TestMetricsReportShowsTerminalDurationSampleCoverageAndWithheldQuantiles(t *testing.T) {
+	p50 := int64(125)
+	report := metricsReport(nil, &v1.StagedMessageMetrics{
+		TerminalJobs: 40, TerminalDurationCount: 40, TerminalDurationMillisTotal: 8_000,
+		TerminalDurationSampleCount: 20, TerminalDurationUnknownCount: 2,
+		TerminalDurationSamplesCapped: true, TerminalDurationP50Millis: &p50,
+	})
+	joined := strings.Join(report.Status, "\n")
+	for _, want := range []string{"20 samples", "unknown 2", "capped true", "p50 125 ms", "p95 unavailable", "p99 unavailable"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("metrics report omitted %q: %s", want, joined)
+		}
+	}
+}
+
+func TestMetricsReportShowsQueueWaitSamplesAndWithheldQuantiles(t *testing.T) {
+	activeP50 := int64(900)
+	stageP50 := int64(1_200)
+	jobP50 := int64(1_800)
+	report := metricsReport(nil, &v1.StagedMessageMetrics{
+		ActiveQueueAgeCount: 4, ActiveQueueAgeUnknownCount: 1, ActiveQueueAgeP50Millis: &activeP50,
+		QueueToStageCount: 3, QueueToStageUnknownCount: 2, QueueToStageSamplesCapped: true, QueueToStageP50Millis: &stageP50,
+		QueueToAttachedJobCount: 2, QueueToAttachedJobUnknownCount: 5, QueueToAttachedJobP50Millis: &jobP50,
+		ProviderStartCallSampleCount: 1, ProviderStartCallUnknownCount: 2, ProviderStartCallPendingCount: 3,
+		ProviderStartCallSamplesCapped: true, ProviderStartCallP50Millis: &stageP50,
+	})
+	joined := strings.Join(report.Status, "\n")
+	for _, want := range []string{
+		"Active queue age: 4 samples (unknown 1), p50 900 ms, p95 unavailable, p99 unavailable",
+		"Queue capture to first stage: 3 samples (unknown 2, capped true), p50 1200 ms, p95 unavailable, p99 unavailable",
+		"Queue capture to suggestion job: 2 samples (unknown 5, capped false), p50 1800 ms, p95 unavailable, p99 unavailable",
+		"Agent Manager Start call: 1 samples (unknown 2, pending 3, capped true), p50 1200 ms, p95 unavailable, p99 unavailable",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("metrics report omitted %q: %s", want, joined)
+		}
+	}
+}
+
+func TestMetricsReportDistinguishesActualRetriesDuplicatesAndUnknownLineage(t *testing.T) {
+	retryRate, ambiguousRate := 0.25, 0.05
+	report := metricsReport(nil, &v1.StagedMessageMetrics{
+		Jobs: 20, RetryAttempts: 3, RetryEligibleJobs: 8, RetriedEligibleJobs: 2, RetryRate: &retryRate,
+		RetryLineageKnownJobs: 18, RetryLineageUnknownJobs: 2,
+		AmbiguousOutcomeJobs: 1, AmbiguousOutcomeRate: &ambiguousRate, JobsWithDuplicateRetries: 4,
+	})
+	joined := strings.Join(report.Status, "\n")
+	for _, want := range []string{
+		"Actual retries: 3 attempts; 2 of 8 retry-eligible jobs retried (25.00%); lineage known for 18 jobs (2 unknown)",
+		"ambiguous owner outcomes: 1 of 20 jobs (5.00%); jobs with duplicate retries: 4",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("metrics report omitted %q: %s", want, joined)
+		}
+	}
 }
 
 func fixture(t *testing.T) (*recordingOwner, cliapp.SubcommandGroup) {
@@ -301,6 +366,25 @@ func TestMessageMetricsUsesTypedReadAndReportsOwnerValues(t *testing.T) {
 	}
 	if !owner.metrics || strings.Join(owner.calls, ",") != "metrics" || got.Jobs != "7" || got.FailuresByCode["provider_precondition_failed"] != "2" {
 		t.Fatalf("typed metrics read or owner values lost: calls=%v output=%s", owner.calls, out)
+	}
+}
+
+func TestMessageTimelineReadsOnlyTheBoundSelectionAndPreservesMissingReceipts(t *testing.T) {
+	owner, group := fixture(t)
+	out, err := invoke(group, "timeline", "selection-1", "--repo-id", "repo-1", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if owner.timeline.GetRepositoryId() != "repo-1" || owner.timeline.GetSelectionId() != "selection-1" ||
+		strings.Join(owner.calls, ",") != "timeline" {
+		t.Fatalf("timeline called the wrong operation: %+v, %v", owner.timeline, owner.calls)
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["queue_accepted_at"] != "2026-12-09T06:00:00Z" || got["first_staged_at"] != nil || got["execution_started"] != nil {
+		t.Fatalf("receipt lost presence information: %s", out)
 	}
 }
 

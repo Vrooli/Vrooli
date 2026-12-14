@@ -3,7 +3,7 @@
  * + main + bottom nav) and compact header. Page content is exercised in the
  * per-page tests; this file only verifies the shell composes correctly.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
@@ -17,22 +17,31 @@ import ar from "../i18n/locales/ar.json";
 import { TestAppRouter } from "../app/routes";
 import { Providers } from "../app/providers";
 import { AppShell } from "./AppShell";
+import { strings } from "../consts/strings";
+
+const mocks = vi.hoisted(() => ({ listDrafts: vi.fn() }));
+vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts } }));
 
 function ShellWithPath() {
   const { pathname } = useLocation();
   return <><AppShell /><output data-testid="current-path">{pathname}</output></>;
 }
 
-const renderShell = () =>
+const renderShell = async () => {
   renderWithProviders(<Providers><TestAppRouter initialEntries={["/"]} /></Providers>, { withoutRouter: true });
+  await screen.findByText(strings.today.quietTitle);
+};
 
 describe("AppShell structure (cimode)", () => {
+  beforeEach(() => {
+    mocks.listDrafts.mockResolvedValue({ drafts: [] });
+  });
   afterEach(() => {
     cleanup();
   });
 
-  it("renders the title, sidebar, bottom nav, and main outlet", () => {
-    renderShell();
+  it("renders the title, sidebar, bottom nav, and main outlet", async () => {
+    await renderShell();
     expect(screen.getByTestId(selectors.layout.shell)).toBeInTheDocument();
     expect(screen.getByTestId(`${selectors.layout.shell}-header`)).toBeInTheDocument();
     expect(screen.getByTestId(`${selectors.layout.shell}-sidebar`)).toBeInTheDocument();
@@ -41,14 +50,15 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.getByTestId(selectors.app.title)).toBeInTheDocument();
   });
 
-  it("keeps locale switching out of the header chrome", () => {
-    renderShell();
+  it("keeps locale switching out of the header chrome", async () => {
+    await renderShell();
     expect(screen.queryByTestId(selectors.settingsPage.localeOption({ code: "en" }))).not.toBeInTheDocument();
     expect(screen.queryByTestId(selectors.settingsPage.localeOption({ code: "ja" }))).not.toBeInTheDocument();
   });
 
-  it("renders the canonical nav links in both sidebar and bottom nav", () => {
+  it("renders the canonical nav links in both sidebar and bottom nav", async () => {
     renderWithProviders(<Providers><TestAppRouter initialEntries={["/"]} /></Providers>, { withoutRouter: true });
+    await screen.findByText(strings.today.quietTitle);
     for (const key of ["today", "settings"] as const) {
       expect(screen.getByTestId(selectors.layout.sidebarLink({ key }))).toBeInTheDocument();
       expect(screen.getByTestId(`${selectors.layout.sidebarLink({ key })}-tab`)).toBeInTheDocument();
@@ -57,14 +67,14 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.queryByTestId(selectors.layout.sidebarLink({ key: "board" }))).not.toBeInTheDocument();
   });
 
-  it("keeps the Today navigation link client-routed from the root landing", () => {
+  it("keeps the Today navigation link client-routed from the root landing", async () => {
     renderWithProviders(
       <Providers><MemoryRouter initialEntries={["/"]} future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
         <Routes><Route path="*" element={<ShellWithPath />} /></Routes>
       </MemoryRouter></Providers>,
       { withoutRouter: true },
     );
-    fireEvent.click(screen.getByTestId(selectors.layout.sidebarLink({ key: "today" })));
+    fireEvent.click(screen.getAllByTestId(selectors.layout.sidebarLink({ key: "today" }))[0]!);
     expect(screen.getByTestId("current-path")).toHaveTextContent("/today");
   });
 });

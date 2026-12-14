@@ -5,7 +5,7 @@ import type {
 } from '@vrooli/proto-types/browser-automation-studio/v1/entitlement/entitlement_pb';
 import type { Timestamp } from '@bufbuild/protobuf/wkt';
 
-import { PLAN_CONFIG, type PlanTier } from '@components/MonetizationAccount';
+import { PLAN_CONFIG, type PlanTier } from '@vrooli/react-component-library/MonetizationAccount/2';
 
 export type SubscriptionTier = PlanTier;
 export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'inactive';

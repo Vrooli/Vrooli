@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export interface ScenarioPickerProps {
   /** Called with a trimmed, non-empty slug on submit or recent-chip click. */
@@ -72,7 +73,7 @@ export function ScenarioPicker({
             {t(strings.common.recentLabel)}
           </span>
           {recents.map((slug) => (
-            <button
+            <RclButton
               key={slug}
               type="button"
               data-testid={selectors.scenarioPicker.recentItem({ scenario: slug })}
@@ -83,16 +84,16 @@ export function ScenarioPicker({
               className="rounded-pill border border-app-border bg-app-surface-muted px-3 py-1 font-mono text-xs text-app-foreground transition-colors hover:bg-app-surface"
             >
               {slug}
-            </button>
+            </RclButton>
           ))}
-          <button
+          <RclButton
             type="button"
             data-testid={selectors.scenarioPicker.clear}
             onClick={onClearRecents}
             className="rounded-control px-2 py-1 text-xs text-app-muted-foreground underline-offset-2 hover:text-app-foreground hover:underline"
           >
             {t(strings.common.clearRecent)}
-          </button>
+          </RclButton>
         </div>
       )}
     </div>

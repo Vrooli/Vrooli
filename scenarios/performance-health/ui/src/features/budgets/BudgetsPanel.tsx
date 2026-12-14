@@ -16,6 +16,9 @@ import { useScenario } from "../perf/scenarioContextValue";
 import { ScenarioPicker } from "../perf/ScenarioPicker";
 import { formatMs } from "../perf/format";
 import { cn } from "../../lib/utils";
+import { Table } from "@vrooli/react-component-library/Table/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 /** Editable budget fields, mapped to proto field names. */
 type IntField =
@@ -148,16 +151,7 @@ export function BudgetsPanel() {
               </label>
             ))}
           </div>
-          <label className="mt-4 flex items-center gap-2 text-sm">
-            <input
-              data-testid={selectors.budgets.ratchet}
-              type="checkbox"
-              checked={ratchet}
-              onChange={(e) => setRatchet(e.target.checked)}
-              className="h-4 w-4"
-            />
-            <span className="text-app-foreground">{t(strings.budgets.ratchet)}</span>
-          </label>
+          <RclCheckbox className="mt-4 flex items-center gap-2 text-sm" label={<><span className="text-app-foreground">{t(strings.budgets.ratchet)}</span></>} data-testid={selectors.budgets.ratchet} checked={ratchet} onChange={(e) => setRatchet(e.target.checked)} />
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Button
               data-testid={selectors.budgets.saveButton}
@@ -217,7 +211,7 @@ export function BudgetsPanel() {
           </div>
           {check.data.violations.length > 0 && (
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <Table mode="semantic" className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="text-xs uppercase tracking-wide text-app-muted-foreground">
                     <th scope="col" className="px-2 py-1 text-start font-medium">
@@ -242,7 +236,7 @@ export function BudgetsPanel() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           )}
         </section>

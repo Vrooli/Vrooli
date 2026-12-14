@@ -43,6 +43,51 @@ Search Hub document may contain caller/run IDs, identity tokens, grant receipts,
 CDP endpoints, or raw lease IDs. The grant resolver is a server-to-server hop;
 it must not be registered as a public program binding.
 
+## Navigation authority composition
+
+For `browser-automation-studio/session/act` with a typed navigate action, when
+the Agent Manager run configures enforced `AllowedTools`, that run-level policy
+must admit the harness tool used to invoke Program Runtime (for example,
+canonical `shell`); it does not authorize a browser effect. Program Runtime
+separately admits only manifest bindings
+declared `run_eligible` and applies the binding-level explicit-grant check in
+`Registry.Execute` for destructive bindings. The BAS `session/act` manifest
+declares a write effect and `network:internal`; those declarations describe the
+binding contract and do not grant browser control. The current session/act
+binding is run-eligible and non-destructive, so its browser authority comes
+from the BAS owner check below, not a second Program Runtime permission store.
+
+At the owner boundary, Program Runtime resolves a fresh Agent Manager browser
+grant for each exact binding invocation. BAS binds the verified caller and
+opaque run grant to its broker-owned session; `Broker.Act` derives the typed
+`navigate` operation and URL from the action, requires any supplied
+`target_url` to match it, and sends the session, lease, owner, current URL,
+target URL, and approval receipt to the existing session permission authorizer.
+The owner checks the persisted run capability, revocation/expiry, control
+permission, and allowed origin before the driver acts. An accepted trace event
+is linked to that broker session and records `effect_class=navigation` plus the
+target origin. The opaque grant receipt stays on the trusted server-side path;
+it is deliberately not copied into the trace. Thus a trace is effect evidence,
+not authority, and neither admission layer substitutes for the BAS owner check.
+
+Source evidence for this one path: Agent Manager validates that the selected
+runner can enforce the configured restriction and carries `RunConfig.AllowedTools`
+into runner codec controls
+(`scenarios/agent-manager/api/internal/orchestration/phases/execute.go`,
+`scenarios/agent-manager/api/internal/adapters/runner/codecs/control_args.go`);
+Program Runtime resolves `run_eligible` manifest bindings and applies its
+destructive-binding grant check at
+`scenarios/program-runtime/api/internal/bindings/registry.go`;
+the BAS manifest declares the `session/act` effect and permission at
+`scenarios/browser-automation-studio/cli/manifest.json`; the fresh receipt relay
+is `api/handlers/bindings/browser_context_relay.go`; and exact typed target
+authorization plus trace evidence are implemented in `api/automation/agentaccess/broker.go`
+and `api/internal/sessionpermission/policy.go`. The source integration
+`scenarios/program-runtime/api/tests/mb5integration/program_runtime_broker_test.go`
+composes the Program Runtime registry/private route with the real BAS REST and
+Connect handlers over one Broker, using only fake Agent Manager and driver HTTP
+owners; it starts no browser process.
+
 ## Proposed typed service
 
 `browser_automation_studio.v1.agentaccess.BrowserSessionService` is defined in

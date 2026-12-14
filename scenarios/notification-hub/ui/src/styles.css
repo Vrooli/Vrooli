@@ -9,15 +9,11 @@
 
 :root {
   color-scheme: light;
-  --safe-area-inset-top: env(safe-area-inset-top);
-  --safe-area-inset-right: env(safe-area-inset-right);
-  --safe-area-inset-bottom: env(safe-area-inset-bottom);
-  --safe-area-inset-left: env(safe-area-inset-left);
+  --rcl-safe-top: env(safe-area-inset-top);
+  --rcl-safe-right: env(safe-area-inset-right);
+  --rcl-safe-bottom: env(safe-area-inset-bottom);
+  --rcl-safe-left: env(safe-area-inset-left);
   --border-focus: var(--border-strong);
-  --rcl-safe-top: var(--safe-area-inset-top);
-  --rcl-safe-right: var(--safe-area-inset-right);
-  --rcl-safe-bottom: var(--safe-area-inset-bottom);
-  --rcl-safe-left: var(--safe-area-inset-left);
 }
 
 body {
@@ -80,7 +76,7 @@ body {
 
 /* The main pane's gutter, named once. A full-bleed block or a pinned bar cancels
    exactly what the shell added, instead of guessing it with a breakpoint. */
-[data-rcl-app-shell-main] {
+[data-rcl-app-shell-main], [data-embedded-packet] {
   --page-gutter: clamp(var(--space-sm), 3vw, var(--space-lg));
   /* The pane scrolls, so it must also contain what is absolutely positioned inside
      it (a visually hidden radio, for one). Left uncontained, those boxes sit at
@@ -102,6 +98,18 @@ body {
     padding-block-end: calc(var(--space-2xs) + var(--dock-inset));
   }
 
+  /* Embedded packets have no shell gutter below the viewport. */
+  [data-embedded-packet] .packet-dock {
+    bottom: 0;
+    margin-block-end: 0;
+  }
+
+  @media (max-height: 24rem) {
+    [data-embedded-packet] .packet-dock {
+      position: static;
+    }
+  }
+
   @media (max-width: 47.999rem) {
     .conversation-shell[data-rcl-app-shell][data-mobile-nav] [data-rcl-app-shell-tabs] {
       display: none;
@@ -121,15 +129,15 @@ body {
 /* The page header clears the top inset; the fixed drawer and main pane own
    their own safe padding. Subtract the offset to keep the shell in the viewport. */
 [data-rcl-app-shell] {
-  --rcl-app-shell-block-size: calc(var(--hub-viewport-height, 100dvh) - var(--safe-area-inset-top));
+  --rcl-app-shell-block-size: calc(var(--hub-viewport-height, 100dvh) - var(--rcl-safe-top));
   block-size: var(--rcl-app-shell-block-size);
-  margin-block-start: var(--safe-area-inset-top);
-  margin-inline: var(--safe-area-inset-left) var(--safe-area-inset-right);
+  margin-block-start: var(--rcl-safe-top);
+  margin-inline: var(--rcl-safe-left) var(--rcl-safe-right);
 }
 
 [data-rcl-app-shell] [data-rcl-app-shell-skip] {
   inset-block-start: var(--space-2xs);
-  transform: translateY(calc(-200% - var(--safe-area-inset-top) - var(--space-2xs)));
+  transform: translateY(calc(-200% - var(--rcl-safe-top) - var(--space-2xs)));
 }
 
 [data-rcl-app-shell] [data-rcl-app-shell-skip]:focus-visible {
@@ -178,19 +186,19 @@ body {
   }
 
   .pt-safe {
-    padding-top: var(--safe-area-inset-top);
+    padding-top: var(--rcl-safe-top);
   }
 
   .pr-safe {
-    padding-right: var(--safe-area-inset-right);
+    padding-right: var(--rcl-safe-right);
   }
 
   .pb-safe {
-    padding-bottom: var(--safe-area-inset-bottom);
+    padding-bottom: var(--rcl-safe-bottom);
   }
 
   .pl-safe {
-    padding-left: var(--safe-area-inset-left);
+    padding-left: var(--rcl-safe-left);
   }
 
   .touch-target {
@@ -198,3 +206,6 @@ body {
     min-width: 44px;
   }
 }
+
+/* ADP-30bb static style contract */
+

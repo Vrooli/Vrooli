@@ -196,22 +196,22 @@ export function WorkflowInfoCard({
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <div className="w-8 h-8 border-2 border-gray-300 border-t-flow-accent rounded-full animate-spin" />
+      <div className="flex-1 flex items-center justify-center bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-900)]">
+        <div className="w-8 h-8 border-2 border-[color:var(--color-neutral-gray-300)] border-t-flow-accent rounded-full animate-spin" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 p-8">
-        <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
-          <XCircle size={32} className="text-red-500" />
+      <div className="flex-1 flex flex-col items-center justify-center bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-900)] p-8">
+        <div className="w-16 h-16 rounded-full bg-[color:var(--color-danger-red-100)] dark:bg-[color:var(--color-danger-red-900)]/30 flex items-center justify-center mb-4">
+          <XCircle size={32} className="text-[color:var(--color-danger-red-500)]" />
         </div>
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+        <h3 className="text-lg font-semibold text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)] mb-2">
           Failed to Load Workflow
         </h3>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{error}</p>
+        <p className="text-sm text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mb-4">{error}</p>
         <button
           onClick={onChangeWorkflow}
           className="px-4 py-2 text-sm font-medium text-flow-accent hover:underline"
@@ -226,18 +226,18 @@ export function WorkflowInfoCard({
   const successRate = stats?.success_rate ?? 0;
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 p-8">
+    <div className="flex-1 flex flex-col items-center justify-center bg-[color:var(--color-neutral-gray-50)] dark:bg-[color:var(--color-neutral-gray-900)] p-8">
       {/* Workflow icon and name */}
-      <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-flow-accent/20 to-blue-500/20 flex items-center justify-center mb-6 shadow-lg">
+      <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-flow-accent/20 to-[color:var(--color-primary-blue-500)]/20 flex items-center justify-center mb-6 shadow-lg">
         <Play size={40} className="text-flow-accent" />
       </div>
 
-      <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2 text-center">
+      <h2 className="text-2xl font-bold text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)] mb-2 text-center">
         {workflow?.name ?? workflowName}
       </h2>
 
       {workflow?.description && (
-        <p className="text-gray-500 dark:text-gray-400 text-center max-w-md mb-6">
+        <p className="text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] text-center max-w-md mb-6">
           {workflow.description}
         </p>
       )}
@@ -246,36 +246,36 @@ export function WorkflowInfoCard({
       {stats && stats.execution_count > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8 w-full max-w-lg">
           {/* Execution count */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-4 text-center border border-gray-200 dark:border-gray-700">
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">
+          <div className="bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] rounded-xl p-4 text-center border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
+            <div className="text-2xl font-bold text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)]">
               {stats.execution_count}
             </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            <div className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1">
               Total Runs
             </div>
           </div>
 
           {/* Success rate */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-4 text-center border border-gray-200 dark:border-gray-700">
+          <div className="bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] rounded-xl p-4 text-center border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
             <div className={`text-2xl font-bold ${
-              successRate >= 80 ? 'text-green-500' :
-              successRate >= 50 ? 'text-yellow-500' :
-              'text-red-500'
+              successRate >= 80 ? 'text-[color:var(--color-success-green-500)]' :
+              successRate >= 50 ? 'text-[color:var(--color-warning-yellow-500)]' :
+              'text-[color:var(--color-danger-red-500)]'
             }`}>
               {Math.round(successRate)}%
             </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center justify-center gap-1">
+            <div className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1 flex items-center justify-center gap-1">
               {successRate >= 80 ? <CheckCircle2 size={12} /> : <BarChart3 size={12} />}
               Success
             </div>
           </div>
 
           {/* Last run */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-4 text-center border border-gray-200 dark:border-gray-700">
-            <div className="text-lg font-bold text-gray-900 dark:text-white">
+          <div className="bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] rounded-xl p-4 text-center border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
+            <div className="text-lg font-bold text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)]">
               {formatLastExecution(stats.last_execution)}
             </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center justify-center gap-1">
+            <div className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1 flex items-center justify-center gap-1">
               <Clock size={12} />
               Last Run
             </div>
@@ -283,11 +283,11 @@ export function WorkflowInfoCard({
 
           {/* Avg duration */}
           {stats.avg_duration_ms && (
-            <div className="bg-white dark:bg-gray-800 rounded-xl p-4 text-center border border-gray-200 dark:border-gray-700">
-              <div className="text-lg font-bold text-gray-900 dark:text-white">
+            <div className="bg-app-surface dark:bg-[color:var(--color-neutral-gray-800)] rounded-xl p-4 text-center border border-[color:var(--color-neutral-gray-200)] dark:border-[color:var(--color-neutral-gray-700)]">
+              <div className="text-lg font-bold text-[color:var(--color-neutral-gray-900)] dark:text-[color:var(--color-contrast-light)]">
                 {formatDuration(stats.avg_duration_ms)}
               </div>
-              <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center justify-center gap-1">
+              <div className="text-xs text-[color:var(--color-neutral-gray-500)] dark:text-[color:var(--color-neutral-gray-400)] mt-1 flex items-center justify-center gap-1">
                 <RefreshCw size={12} />
                 Avg Time
               </div>
@@ -298,8 +298,8 @@ export function WorkflowInfoCard({
 
       {/* No executions yet message */}
       {(!stats || stats.execution_count === 0) && (
-        <div className="bg-blue-50 dark:bg-blue-900/20 rounded-xl p-4 mb-6 max-w-md text-center">
-          <p className="text-sm text-blue-600 dark:text-blue-400">
+        <div className="bg-[color:var(--color-primary-blue-50)] dark:bg-[color:var(--color-primary-blue-900)]/20 rounded-xl p-4 mb-6 max-w-md text-center">
+          <p className="text-sm text-app-primary dark:text-[color:var(--color-primary-blue-400)]">
             This workflow hasn't been executed yet. Click Run to start your first execution.
           </p>
         </div>
@@ -320,7 +320,7 @@ export function WorkflowInfoCard({
       <div className="flex items-center gap-4">
         <button
           onClick={handleRun}
-          className="flex items-center gap-2 px-6 py-3 bg-flow-accent text-white font-medium rounded-xl hover:bg-blue-600 transition-colors shadow-lg shadow-flow-accent/25"
+          className="flex items-center gap-2 px-6 py-3 bg-flow-accent text-[color:var(--color-contrast-light)] font-medium rounded-xl hover:bg-app-primary transition-colors shadow-lg shadow-flow-accent/25"
         >
           <Play size={20} />
           Run Workflow
@@ -328,7 +328,7 @@ export function WorkflowInfoCard({
 
         <button
           onClick={onChangeWorkflow}
-          className="px-4 py-3 text-gray-600 dark:text-gray-400 font-medium rounded-xl hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors"
+          className="px-4 py-3 text-[color:var(--color-neutral-gray-600)] dark:text-[color:var(--color-neutral-gray-400)] font-medium rounded-xl hover:bg-[color:var(--color-neutral-gray-200)] dark:hover:bg-[color:var(--color-neutral-gray-800)] transition-colors"
         >
           Change Workflow
         </button>

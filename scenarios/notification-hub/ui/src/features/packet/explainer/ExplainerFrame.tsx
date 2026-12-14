@@ -210,9 +210,9 @@ export function ExplainerFrame({ askId, subject = "", kind, recurrence, template
           allow="clipboard-write"
           referrerPolicy="no-referrer"
           srcDoc={srcDoc}
-          style={{ height, colorScheme: frameTheme }}
+          style={{ height }}
           data-page-scheme={scheme}
-          className="block w-full border-0 bg-transparent"
+          className={`block w-full border-0 bg-transparent ${frameTheme === "light" ? "[color-scheme:light]" : "[color-scheme:dark]"}`}
         />
       )}
       {noteTarget && <ItemNoteSheet askId={askId} target={noteTarget} current={readItemNote(answerChanges, noteTarget.key)} onClose={() => setNoteTarget(null)} onSave={(value) => {

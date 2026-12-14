@@ -123,7 +123,8 @@ func main() {
 		// Symbol-resolved Describe reports legitimately exceed the 30s default
 		// write budget on a cold generation; the server must not cut the
 		// response off mid-scan and make the client see an empty reply.
-		WriteTimeout: 2 * time.Minute,
+		// Match the control-plane hygiene client’s ten-minute validation budget.
+		WriteTimeout: 10 * time.Minute,
 		Cleanup: func(ctx context.Context) error {
 			cancel()
 			<-cacheSweepsDone

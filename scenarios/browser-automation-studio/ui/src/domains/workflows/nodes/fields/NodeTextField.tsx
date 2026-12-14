@@ -3,7 +3,7 @@ import { textInputHandler } from '@hooks/useSyncedField';
 import type { TextFieldProps } from './types';
 
 const inputClasses =
-  'w-full px-2 py-1 bg-flow-bg rounded text-xs border border-gray-700 focus:border-flow-accent focus:outline-none';
+  'w-full px-2 py-1 bg-flow-bg rounded text-xs border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none';
 
 /**
  * Text input field for node forms.
@@ -28,7 +28,7 @@ export const NodeTextField: FC<TextFieldProps> = ({
   className,
 }) => (
   <div className={className}>
-    <label className="text-gray-400 block mb-1 text-xs">
+    <label className="text-[color:var(--color-neutral-gray-400)] block mb-1 text-xs">
       {Icon && <Icon size={12} className={`inline mr-1 ${iconClassName ?? ''}`} />}
       {label}
     </label>
@@ -41,7 +41,7 @@ export const NodeTextField: FC<TextFieldProps> = ({
       disabled={disabled}
       className={inputClasses}
     />
-    {description && <p className="text-[10px] text-gray-500 mt-1">{description}</p>}
+    {description && <p className="text-[10px] text-[color:var(--color-neutral-gray-500)] mt-1">{description}</p>}
   </div>
 );
 

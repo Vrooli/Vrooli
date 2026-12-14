@@ -165,6 +165,27 @@ CREATE TABLE IF NOT EXISTS answers (
   images_json TEXT NOT NULL DEFAULT '',
   attachments_json TEXT NOT NULL DEFAULT ''
 );
+-- A replaced answer remains available for recipient-visible audit and for
+-- consumers that need to explain which decision was superseded.
+CREATE TABLE IF NOT EXISTS answer_history (
+  id TEXT PRIMARY KEY,
+  ask_id TEXT NOT NULL REFERENCES asks(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  answer TEXT NOT NULL,
+  answered_by TEXT NOT NULL,
+  answered_at TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  late INTEGER NOT NULL DEFAULT 0,
+  responses_json TEXT NOT NULL DEFAULT '',
+  attachment_notes_json TEXT NOT NULL DEFAULT '',
+  changes_json TEXT NOT NULL DEFAULT '',
+  images_json TEXT NOT NULL DEFAULT '',
+  attachments_json TEXT NOT NULL DEFAULT '',
+  answered_by_identity_kind TEXT NOT NULL DEFAULT 'unknown',
+  answered_by_identity_source TEXT NOT NULL DEFAULT '',
+  replaced_at TEXT NOT NULL,
+  UNIQUE (ask_id, revision)
+);
 -- Answer attribution is sourced only from the request authenticator. Keeping
 -- it beside the durable Hub answer lets downstream decision verifiers fail
 -- closed for legacy and recipient-fallback answers without a second authority.

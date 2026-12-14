@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronDown, Code, HelpCircle, History, Search, Star, X } from "lucide-react";
+import { ChevronDown, Code, HelpCircle, History, Search, Star } from "lucide-react";
 import {
   NODE_CATEGORIES,
   WORKFLOW_NODE_DEFINITIONS,
@@ -17,7 +17,9 @@ import {
   type WorkflowNodeDefinition,
 } from "@constants/nodeCategories";
 import { selectors } from "@constants/selectors";
-import { MarkdownRenderer } from "@/domains/docs/MarkdownRenderer";
+import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { openExternalMarkdownLink } from "@/lib/markdownLinks";
 import { getNodeDocumentation } from "@/domains/docs/content/nodeDocumentation";
 import { onProfilerRender } from "@/lib/profiler";
 
@@ -124,7 +126,7 @@ const NodeCard = memo(function NodeCard({
         data-node-type={node.type}
         draggable
         onDragStart={(event) => onDragStart(event, node.type)}
-        className="relative bg-flow-bg border border-gray-700 rounded-lg p-3 cursor-move hover:border-flow-accent transition-colors group"
+        className="relative bg-flow-bg border border-[color:var(--color-neutral-gray-700)] rounded-lg p-3 cursor-move hover:border-flow-accent transition-colors group"
         data-testid={selectors.nodePalette.card({ type: node.type })}
       >
         {/* Action buttons */}
@@ -132,7 +134,7 @@ const NodeCard = memo(function NodeCard({
           <button
             type="button"
             aria-label={`View ${node.label} documentation`}
-            className="text-gray-500 hover:text-flow-accent opacity-0 group-hover:opacity-100 transition-opacity"
+            className="text-[color:var(--color-neutral-gray-500)] hover:text-flow-accent opacity-0 group-hover:opacity-100 transition-opacity"
             onClick={(event) => {
               event.stopPropagation();
               event.preventDefault();
@@ -148,7 +150,7 @@ const NodeCard = memo(function NodeCard({
             type="button"
             aria-label={`${isFavorite ? "Remove" : "Add"} ${node.label} ${isFavorite ? "from" : "to"} favorites`}
             aria-pressed={isFavorite}
-            className="text-gray-500 hover:text-yellow-300"
+            className="text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-warning-yellow-300)]"
             onClick={(event) => {
               event.stopPropagation();
               event.preventDefault();
@@ -160,7 +162,7 @@ const NodeCard = memo(function NodeCard({
           >
             <Star
               size={14}
-              className={isFavorite ? "text-yellow-300" : "text-gray-500"}
+              className={isFavorite ? "text-[color:var(--color-warning-yellow-300)]" : "text-[color:var(--color-neutral-gray-500)]"}
               fill={isFavorite ? "currentColor" : "none"}
             />
           </button>
@@ -175,7 +177,7 @@ const NodeCard = memo(function NodeCard({
             <div className="font-medium text-sm text-surface mb-0.5">
               {highlightedLabel}
             </div>
-            <div className="text-xs text-gray-500">
+            <div className="text-xs text-[color:var(--color-neutral-gray-500)]">
               {highlightedDescription}
             </div>
           </div>
@@ -190,26 +192,14 @@ NodeCard.displayName = "NodeCard";
 /**
  * Node Help Panel - Shows documentation for a specific node type
  */
-interface NodeHelpPanelProps {
-  nodeType: string;
-  onClose: () => void;
-}
-
-function NodeHelpPanel({ nodeType, onClose }: NodeHelpPanelProps) {
+function NodeHelpPanel({ nodeType }: { nodeType: string }) {
   const doc = getNodeDocumentation(nodeType);
   const nodeDef = WORKFLOW_NODE_DEFINITIONS[nodeType];
 
   if (!doc) {
     return (
-      <div className="p-4 text-center text-gray-500">
+      <div className="p-4 text-center text-[color:var(--color-neutral-gray-500)]">
         <p>No documentation available for this node type.</p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-2 text-flow-accent hover:underline text-sm"
-        >
-          Close
-        </button>
       </div>
     );
   }
@@ -217,29 +207,14 @@ function NodeHelpPanel({ nodeType, onClose }: NodeHelpPanelProps) {
   const Icon = nodeDef?.icon;
 
   return (
-    <div className="flex flex-col h-full bg-flow-node border-l border-gray-700">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-700">
-        <div className="flex items-center gap-2">
-          {Icon && <Icon size={18} className={nodeDef?.color || "text-gray-400"} />}
-          <h3 className="font-semibold text-surface">{doc.name}</h3>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-1 text-subtle hover:text-surface hover:bg-gray-700 rounded transition-colors"
-          aria-label="Close help panel"
-        >
-          <X size={16} />
-        </button>
-      </div>
-
+    <div className="flex flex-col h-full bg-flow-node border-l border-[color:var(--color-neutral-gray-700)]">
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4">
-        <div className="text-xs text-gray-500 mb-3">
-          {doc.category} • Type: <code className="text-amber-300">{doc.type}</code>
+      <div className="p-4">
+        {Icon && <Icon size={18} aria-hidden="true" className={nodeDef?.color || "text-[color:var(--color-neutral-gray-400)]"} />}
+        <div className="text-xs text-[color:var(--color-neutral-gray-500)] mb-3">
+          {doc.category} • Type: <code className="text-[color:var(--color-warning-amber-300)]">{doc.type}</code>
         </div>
-        <MarkdownRenderer content={doc.content} />
+        <MarkdownRenderer content={doc.content} onLinkClick={openExternalMarkdownLink} />
       </div>
     </div>
   );
@@ -462,13 +437,13 @@ function NodePalette() {
         data-testid={selectors.nodePalette.container}
       >
       <div className="mb-3">
-        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+        <h3 className="text-xs font-semibold text-[color:var(--color-neutral-gray-500)] uppercase tracking-wider mb-2">
           Node Library
         </h3>
         <div className="relative">
           <Search
             size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-neutral-gray-500)]"
           />
           <input
             ref={searchInputRef}
@@ -481,7 +456,7 @@ function NodePalette() {
               }
             }}
             placeholder="Search nodes (Cmd/Ctrl + K)"
-            className="w-full bg-flow-bg border border-gray-700 rounded-lg py-2 pl-9 pr-3 text-sm text-surface placeholder:text-gray-500 focus:outline-none focus:border-flow-accent"
+            className="w-full bg-flow-bg border border-[color:var(--color-neutral-gray-700)] rounded-lg py-2 pl-9 pr-3 text-sm text-surface placeholder:text-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-flow-accent"
             data-testid={selectors.nodePalette.searchInput}
           />
         </div>
@@ -489,12 +464,12 @@ function NodePalette() {
 
       {showQuickAccess && (
         <div
-          className="mb-4 border border-gray-700 rounded-lg"
+          className="mb-4 border border-[color:var(--color-neutral-gray-700)] rounded-lg"
           data-testid={selectors.nodePalette.quickAccess}
         >
           <button
             type="button"
-            className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide"
+            className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-[color:var(--color-neutral-gray-400)] uppercase tracking-wide"
             onClick={() => setQuickAccessExpanded((value) => !value)}
             aria-expanded={quickAccessExpanded}
             data-testid={selectors.nodePalette.quickAccessToggle}
@@ -509,13 +484,12 @@ function NodePalette() {
             />
           </button>
           <div
-            className="overflow-hidden transition-[max-height] duration-300"
-            style={{ maxHeight: quickAccessExpanded ? "600px" : "0px" }}
+            className={`overflow-hidden transition-[max-height] duration-300 ${quickAccessExpanded ? "max-h-[600px]" : "max-h-0"}`}
           >
             <div className="p-3 space-y-3">
               {favoriteNodes.length > 0 && (
                 <div data-testid={selectors.nodePalette.favorites.section}>
-                  <div className="text-xs text-gray-400 uppercase font-semibold mb-2">
+                  <div className="text-xs text-[color:var(--color-neutral-gray-400)] uppercase font-semibold mb-2">
                     Favorites
                   </div>
                   <div className="space-y-2">
@@ -537,12 +511,12 @@ function NodePalette() {
               {recentNodes.length > 0 && (
                 <div data-testid={selectors.nodePalette.recents.section}>
                   <div className="flex items-center justify-between mb-2">
-                    <div className="text-xs text-gray-400 uppercase font-semibold">
+                    <div className="text-xs text-[color:var(--color-neutral-gray-400)] uppercase font-semibold">
                       Recent
                     </div>
                     <button
                       type="button"
-                      className="text-[11px] text-gray-500 hover:text-gray-300"
+                      className="text-[11px] text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)]"
                       onClick={() => setRecents([])}
                       data-testid={selectors.nodePalette.recents.clearButton}
                     >
@@ -579,7 +553,7 @@ function NodePalette() {
           return (
             <div
               key={category.id}
-              className="border border-gray-800 rounded-lg"
+              className="border border-[color:var(--color-neutral-gray-800)] rounded-lg"
               data-testid={selectors.nodePalette.category({
                 category: category.id,
               })}
@@ -601,20 +575,19 @@ function NodePalette() {
                     <div className="text-sm font-semibold text-surface">
                       {category.label}
                     </div>
-                    <div className="text-[11px] text-gray-500">
+                    <div className="text-[11px] text-[color:var(--color-neutral-gray-500)]">
                       {category.description}
                     </div>
                   </div>
                 </div>
                 <ChevronDown
                   size={14}
-                  className={`ml-auto text-gray-500 transition-transform ${categoryExpanded ? "rotate-0" : "-rotate-90"}`}
+                  className={`ml-auto text-[color:var(--color-neutral-gray-500)] transition-transform ${categoryExpanded ? "rotate-0" : "-rotate-90"}`}
                 />
               </button>
               <div
                 id={`${category.id}-nodes`}
-                className="overflow-hidden transition-[max-height] duration-300"
-                style={{ maxHeight: categoryExpanded ? "999px" : "0px" }}
+                className={`overflow-hidden transition-[max-height] duration-300 ${categoryExpanded ? "max-h-[999px]" : "max-h-0"}`}
               >
                 <div className="p-3 space-y-2">
                   {category.resolvedNodes.map((node) => (
@@ -637,19 +610,19 @@ function NodePalette() {
 
       {normalizedQuery && totalVisibleNodes === 0 && (
         <div
-          className="mt-4 text-center text-sm text-gray-500"
+          className="mt-4 text-center text-sm text-[color:var(--color-neutral-gray-500)]"
           data-testid={selectors.nodePalette.noResults}
         >
           No nodes match "{searchTerm}". Try a different keyword.
         </div>
       )}
 
-      <div className="mt-6 p-3 bg-flow-bg rounded-lg border border-gray-700">
+      <div className="mt-6 p-3 bg-flow-bg rounded-lg border border-[color:var(--color-neutral-gray-700)]">
         <div className="flex items-center gap-2 mb-2">
           <Code size={16} className="text-flow-accent" />
-          <span className="text-xs font-semibold text-gray-400">PRO TIP</span>
+          <span className="text-xs font-semibold text-[color:var(--color-neutral-gray-400)]">PRO TIP</span>
         </div>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--color-neutral-gray-500)]">
           Drag nodes from any category or quick access list onto the canvas.
           Favorites pin essential actions, and Cmd/Ctrl + K jumps to search
           instantly.
@@ -657,18 +630,16 @@ function NodePalette() {
       </div>
 
       {/* Node Help Modal */}
-      {helpNodeType && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeHelp();
-          }}
-        >
-          <div className="w-full max-w-2xl max-h-[80vh] m-4 rounded-xl overflow-hidden shadow-2xl border border-gray-700">
-            <NodeHelpPanel nodeType={helpNodeType} onClose={closeHelp} />
-          </div>
-        </div>
-      )}
+      <ResponsiveDialog
+        open={Boolean(helpNodeType)}
+        onClose={closeHelp}
+        title={helpNodeType ? getNodeDocumentation(helpNodeType)?.name ?? "Node help" : "Node help"}
+        closeLabel="Close node help"
+        size="lg"
+        testId="node-palette.help-dialog"
+      >
+        {helpNodeType && <NodeHelpPanel nodeType={helpNodeType} />}
+      </ResponsiveDialog>
       </div>
     </Profiler>
   );

@@ -162,7 +162,7 @@ func (g *proposalGit) PrepareCommit(ctx context.Context, p proposals.Proposal, b
 		}
 	}
 	if !skipHooks {
-		hooks, _, err := resolveHooksDir(ctx, g.repoDir)
+		hooks, err := g.resolveHooksDir(ctx)
 		if err != nil {
 			return proposals.CommitOutcome{}, err
 		}
@@ -388,7 +388,7 @@ func (g *proposalGit) recoverPublishAcknowledgment(ctx context.Context, ackErr e
 		return oid, nil
 	}
 	if readErr == nil && actual == head {
-		return "", ackErr
+		return "", fmt.Errorf("commit acknowledgment was lost and destination remains at the reviewed head: %w", ackErr)
 	}
 	return oid, fmt.Errorf("publication acknowledgment unavailable; inspect candidate %s and destination %s before retrying: %w", oid, branch, errors.Join(ackErr, readErr))
 }

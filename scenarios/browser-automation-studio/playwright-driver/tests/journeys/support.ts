@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { expect, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import {
   create,
@@ -37,6 +37,13 @@ import type {
   StartSessionRequest,
   StartSessionResponse,
 } from '../../src/types';
+import {
+  JourneyDiagnostics,
+  type JourneyAllowance,
+  monitorJourneyContext,
+  monitorJourneyPage,
+  waitForUsefulState,
+} from './diagnostics';
 
 export const TIMEOUT_MS = { request: 30000, wait: 10000 } as const;
 export const VIEWPORT = { width: 640, height: 480 } as const;
@@ -67,6 +74,7 @@ export type ResponsivenessMetric =
   | 'tab_switch_to_first_frame_ms'
   | 'event_fanout_ms'
   | 'event_bytes';
+type WaitBudgetMetric = Exclude<ResponsivenessMetric, 'event_bytes'>;
 type JourneyID = 'J26' | 'J27' | 'J28' | 'J29' | 'J30';
 const responsivenessBudgets = JSON.parse(
   readFileSync(join(__dirname, 'responsiveness-budgets.json'), 'utf8')
@@ -80,6 +88,51 @@ export function journeyResponsivenessBudget(
   if (!Number.isFinite(budget) || budget <= 0)
     throw new Error(`Missing positive ${metric} budget for ${journeyId}`);
   return budget;
+}
+
+/** Monitor BAS-owned origins only; external sites in the journeys are an explicit out-of-scope boundary. */
+export function monitorJourney(
+  journeyId: JourneyID,
+  target: Page | BrowserContext,
+  allowances: JourneyAllowance[] = []
+): JourneyDiagnostics {
+  const diagnostics = new JourneyDiagnostics(journeyId, [env.ui, env.api, env.driver], allowances);
+  if ('pages' in target) monitorJourneyContext(target, diagnostics);
+  else monitorJourneyPage(target, diagnostics);
+  return diagnostics;
+}
+
+/** Persist only sanitized diagnostic categories and fail the journey on any unallowed event. */
+export function finishJourneyDiagnostics(diagnostics: JourneyDiagnostics): void {
+  const failures = diagnostics.failures();
+  writeJourneyEvidence({
+    journey_id: diagnostics.journeyId,
+    event: 'browser.diagnostics',
+    kind: 'receipt',
+    outcome: failures.length === 0 ? 'ok' : 'failed',
+    facts: {
+      event_count: diagnostics.snapshot().length,
+      failure_count: failures.length,
+      failure_kinds: [...new Set(failures.map(({ kind }) => kind))],
+    },
+    error_type: failures.length ? 'JourneyBrowserDiagnosticsFailed' : undefined,
+  });
+  diagnostics.assertClean();
+}
+
+/** Use the existing journey-owned readiness budget, while keeping observed values private on timeout. */
+export function waitForJourneyState<T>(
+  journeyId: JourneyID,
+  metric: WaitBudgetMetric,
+  read: () => Promise<T>,
+  ready: (value: T) => boolean,
+  label: string,
+  diagnostics?: JourneyDiagnostics
+): Promise<T> {
+  return waitForUsefulState(read, ready, label, {
+    budgetMs: journeyResponsivenessBudget(journeyId, metric),
+    onTimeout: () => diagnostics?.observeWaitBudget(),
+  });
 }
 
 const runtimeIdentityByJourney = new Map<string, JourneyRuntimeIdentity>();

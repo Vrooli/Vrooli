@@ -16,6 +16,7 @@ type RestoreJob struct {
 	Target        TargetForRestore
 	DestinationID string
 	DestName      string
+	control       *workerControl
 }
 
 // RestoreFunc executes one restore/verify job to a terminal state.

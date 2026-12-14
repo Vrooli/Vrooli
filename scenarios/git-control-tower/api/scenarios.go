@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"sync"
 	"time"
@@ -89,12 +88,9 @@ func (s *Server) handleScenarioList(w http.ResponseWriter, r *http.Request) {
 	scenarios, err := s.scenarioLocator.List(r.Context())
 	if err != nil {
 		s.logf("ERROR: scenario list failed: %v", err)
-		http.Error(w, "failed to list scenarios", http.StatusInternalServerError)
+		NewResponse(w).InternalError("failed to list scenarios")
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(scenarios); err != nil {
-		s.logf("ERROR: encoding scenario list: %v", err)
-	}
+	NewResponse(w).OK(scenarios)
 }

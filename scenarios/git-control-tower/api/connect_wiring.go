@@ -1,8 +1,6 @@
 package main
 
 import (
-	"context"
-	"os/exec"
 	"time"
 
 	"connectrpc.com/connect"
@@ -33,22 +31,6 @@ import (
 	visualcapturesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/visual_captures/visual_captures_v1connect"
 )
 
-// gctGitRunner adapts os/exec to the narrow worktree.GitRunner seam.
-// The existing flat-package ExecGitRunner has a similar shape but a
-// different (broader) interface; we declare a tiny adapter here so the
-// new domain package does not have to import or expose the legacy
-// interface. Future incremental migration may consolidate these.
-type gctGitRunner struct{ gitPath string }
-
-func (g gctGitRunner) Run(ctx context.Context, repoDir string, args ...string) ([]byte, error) {
-	bin := g.gitPath
-	if bin == "" {
-		bin = "git"
-	}
-	full := append([]string{"-C", repoDir}, args...)
-	return exec.CommandContext(ctx, bin, full...).CombinedOutput()
-}
-
 func (s *Server) worktreeInspector() worktreeD.Inspector {
 	if s == nil {
 		return nil
@@ -63,7 +45,7 @@ func (s *Server) worktreeInspector() worktreeD.Inspector {
 // Worktree, Repo, and Branch are typed proto+Connect domains; remaining
 // transport migration follows the same wiring shape.
 func (s *Server) mountConnectHandlers() {
-	runner := gctGitRunner{gitPath: "git"}
+	runner := &ExecGitRunner{GitPath: "git"}
 	inspector := worktreeD.NewGitInspector(runner)
 	s.worktrees = inspector
 	mutator := worktreeD.NewGitMutator(runner)
@@ -93,6 +75,7 @@ func (s *Server) mountConnectHandlers() {
 		RemoveRepository:              s.removeRepositoryConnect,
 		GetRepoStatus:                 s.getRepoStatusConnect,
 		GetRepoChangeMetrics:          s.getRepoChangeMetricsConnect,
+		GetRepoStatusCacheMetrics:     s.getRepoStatusCacheMetricsConnect,
 		GetRepoDiff:                   s.getRepoDiffConnect,
 		GetRepoGroups:                 s.getRepoGroupsConnect,
 		GetSyncStatus:                 s.getSyncStatusConnect,

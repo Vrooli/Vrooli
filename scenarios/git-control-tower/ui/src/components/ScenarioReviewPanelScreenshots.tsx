@@ -9,7 +9,7 @@ import { MediaLightbox, MutationErrorBanner, formatRelativeTime, type LightboxIt
 import { SurfaceComparePanel } from "../features/baselines/SurfaceComparePanel";
 import { SurfaceCaptureEmptyState } from "../features/baselines/SurfaceCaptureEmptyState";
 import { useSurfaceBaselineModal } from "../features/baselines/useSurfaceBaselineModal";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 const SCREENSHOT_KINDS = ["screenshot", "image", "visual.diff"];
 const EVIDENCE_PAGE_SIZE = 40;
@@ -38,7 +38,7 @@ export function ScreenshotsTab({ scenarioSlug, repoId, testGenieAvailable, agent
   return <div className="space-y-4">
     {baselineModal}
     <MutationErrorBanner error={startRun.error} onDismiss={() => startRun.reset()} />
-    {evidenceQuery.isLoading ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><div className="h-32 animate-pulse rounded bg-slate-800" /><div className="h-32 animate-pulse rounded bg-slate-800" /></div>
+    {evidenceQuery.isLoading ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><div className="h-32 animate-pulse rounded bg-app-surface-muted" /><div className="h-32 animate-pulse rounded bg-app-surface-muted" /></div>
       : evidenceQuery.error ? <MutationErrorBanner error={evidenceQuery.error} />
       : runs.length === 0 ? <SurfaceCaptureEmptyState label="Visuals" hasService={testGenieAvailable} onCaptureLoose={capture} onCaptureBaseline={openCaptureBaseline} captureLabel="Capture screenshots" isCapturing={startRun.isPending} serviceMessage="Start test-genie to capture screenshot evidence" icon={<Camera className="h-8 w-8 mb-3 opacity-50" />} />
       : <>
@@ -51,7 +51,7 @@ export function ScreenshotsTab({ scenarioSlug, repoId, testGenieAvailable, agent
           variant="secondary"
           size="sm"
           onClick={() => setEvidenceLimit((limit) => limit + EVIDENCE_PAGE_SIZE)}
-          style={{ background: "transparent" }}
+          className="!bg-transparent"
         >Load {Math.min(EVIDENCE_PAGE_SIZE, Math.max(0, evidenceQuery.data.total - evidenceLimit))} more visual artifacts</Button>}
       </>}
   </div>;
@@ -64,7 +64,7 @@ function VisualRunGallery({ entry, scenario, agentManagerAvailable, onAttachToAg
   const captureContexts = new Set(entry.artifacts.map((artifact) => artifact.metadata.page || artifact.metadata.route || artifact.metadata.url).filter(Boolean));
   const lightboxItems = previewArtifact ? [toLightboxItem(entry.run, previewArtifact, scenario)] : [];
 
-  return <section className="rounded-lg border border-slate-800 bg-slate-900/40 p-3 space-y-3">
+  return <section className="rounded-lg border border-slate-800 bg-app-surface/40 p-3 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-mono text-slate-300">{entry.run.runId}</p><p className="text-[11px] text-slate-500">{entry.run.startedAt ? formatRelativeTime(entry.run.startedAt) : "Unknown time"} · {screenshots.length} capture{screenshots.length === 1 ? "" : "s"} · {diffs.length} comparison{diffs.length === 1 ? "" : "s"}{captureContexts.size > 0 ? ` · ${captureContexts.size} page context${captureContexts.size === 1 ? "" : "s"}` : ""}</p></div><span className="text-[11px] text-slate-500">{entry.run.status}</span></div>
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
       {entry.artifacts.map((artifact) => <ArtifactEvidenceRenderer key={artifact.id} scenario={scenario} run={entry.run} artifact={artifact} agentManagerAvailable={agentManagerAvailable} onAttachToAgent={onAttachToAgent} onPreview={setPreviewArtifact} onOpenTests={onOpenTests} />)}

@@ -86,7 +86,7 @@ func askError(err error, req *v1.AskRequest) error {
 			return fmt.Errorf("ask notification question: %s. The situation %q was withdrawn after this request was made; send the ask again (a request made now is newer than the withdrawal)", connectMessage(connectErr), req.GetSubjectKey())
 		}
 	case connect.CodeUnauthenticated:
-		return fmt.Errorf("ask notification question: the Hub could not verify who is asking. Run this inside the agent run that needs the answer, or give the shell the owner's credential (set NOTIFICATION_HUB_API_TOKEN, or run it on this machine in personal_local mode)")
+		return fmt.Errorf("ask notification question: the Hub could not verify the supplied identity. For identityless local submission, remove invalid credentials and the Hub will use its configured recipient; for authenticated access, supply a valid agent-run or owner credential")
 	}
 	return cliapp.WrapAPIError("ask notification question", err, nil)
 }

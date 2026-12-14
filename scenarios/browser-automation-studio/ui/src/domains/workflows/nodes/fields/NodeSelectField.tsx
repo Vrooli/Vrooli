@@ -2,7 +2,7 @@ import { selectInputHandler } from '@hooks/useSyncedField';
 import type { SelectFieldProps } from './types';
 
 const selectClasses =
-  'w-full px-2 py-1 bg-flow-bg rounded text-xs border border-gray-700 focus:border-flow-accent focus:outline-none';
+  'w-full px-2 py-1 bg-flow-bg rounded text-xs border border-[color:var(--color-neutral-gray-700)] focus:border-flow-accent focus:outline-none';
 
 /**
  * Select/dropdown field for node forms.
@@ -34,7 +34,7 @@ export function NodeSelectField<T extends string = string>({
 }: SelectFieldProps<T>) {
   return (
     <div className={className}>
-      <label className="text-gray-400 block mb-1 text-xs">
+      <label className="text-[color:var(--color-neutral-gray-400)] block mb-1 text-xs">
         {Icon && <Icon size={12} className={`inline mr-1 ${iconClassName ?? ''}`} />}
         {label}
       </label>
@@ -50,7 +50,7 @@ export function NodeSelectField<T extends string = string>({
           </option>
         ))}
       </select>
-      {description && <p className="text-[10px] text-gray-500 mt-1">{description}</p>}
+      {description && <p className="text-[10px] text-[color:var(--color-neutral-gray-500)] mt-1">{description}</p>}
     </div>
   );
 }

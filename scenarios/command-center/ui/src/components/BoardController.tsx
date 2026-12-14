@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useGamepad } from "@vrooli/iframe-bridge/react";
@@ -346,7 +346,9 @@ export function BoardController({ children }: { children: ReactNode }) {
   return (
     <BoardContext.Provider value={value}>
       <BoardProgressContext.Provider value={progressValue}>
-        <div ref={gamepadRef} tabIndex={currentRoom ? 0 : -1} aria-label={currentRoom ? "Board controls" : undefined} data-board-root data-board-transition={transition} style={{ "--motion-room": `${transitionDuration}ms` } as CSSProperties} data-samples-mode={samples} data-paused={paused || undefined} onPointerDown={() => dispatch("reveal-controls")}>
+        <div ref={gamepadRef} tabIndex={currentRoom ? 0 : -1} aria-label={currentRoom ? "Board controls" : undefined} data-board-root data-board-transition={transition} style={{
+          "--motion-room": `${transitionDuration}ms`,
+        }} data-samples-mode={samples} data-paused={paused || undefined} onPointerDown={() => dispatch("reveal-controls")}>
           {children}
         </div>
       </BoardProgressContext.Provider>

@@ -77,7 +77,7 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
   // Dialog hooks
   const {
     dialogState: confirmDialogState,
-    confirm,
+    requestConfirmation,
     close: closeConfirm,
   } = useConfirmDialog();
 
@@ -139,7 +139,7 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
   }, [downloadClient]);
 
   const openDeleteDialog = useCallback(async (export_: Export) => {
-    const confirmed = await confirm({
+    const confirmed = await requestConfirmation({
       title: 'Delete Export',
       message: `Are you sure you want to delete "${export_.name}"? This action cannot be undone.`,
       confirmLabel: 'Delete',
@@ -152,7 +152,7 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
         toast.success('Export deleted');
       }
     }
-  }, [confirm, deleteExport]);
+  }, [requestConfirmation, deleteExport]);
 
   const renderExportCard = (export_: Export) => {
     const formatCfg = getFormatConfig(export_.format);
@@ -163,7 +163,7 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
     return (
       <div
         key={export_.id}
-        className="group relative flex flex-col bg-gray-800/50 border border-gray-700/50 hover:border-gray-600 rounded-lg overflow-hidden transition-all"
+        className="group relative flex flex-col bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)]/50 hover:border-[color:var(--color-neutral-gray-600)] rounded-lg overflow-hidden transition-all"
       >
         {/* Thumbnail or format icon */}
         <div className={`relative h-32 ${formatCfg.bgColor} flex items-center justify-center`}>
@@ -178,17 +178,17 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
           )}
 
           {/* Status badge */}
-          <div className={`absolute top-2 right-2 flex items-center gap-1 px-2 py-1 rounded-full bg-gray-900/80 backdrop-blur-sm ${statusCfg.color} text-xs`}>
+          <div className={`absolute top-2 right-2 flex items-center gap-1 px-2 py-1 rounded-full bg-[color:var(--color-neutral-gray-900)]/80 backdrop-blur-sm ${statusCfg.color} text-xs`}>
             <StatusIcon size={12} className={export_.status === 'processing' ? 'animate-spin' : ''} />
             {statusCfg.label}
           </div>
 
           {/* Hover overlay with actions */}
-          <div className="absolute inset-0 bg-gray-900/80 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+          <div className="absolute inset-0 bg-[color:var(--color-neutral-gray-900)]/80 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
             {export_.status === 'completed' && export_.storageUrl && (
               <button
                 onClick={() => handleOpenFolder(export_)}
-                className="p-2 bg-flow-accent text-white rounded-lg hover:bg-blue-600 transition-colors"
+                className="p-2 bg-flow-accent text-[color:var(--color-contrast-light)] rounded-lg hover:bg-app-primary transition-colors"
                 title="Show in folder"
               >
                 <FolderOpen size={18} />
@@ -196,28 +196,28 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
             )}
             <button
               onClick={() => setDetailsExport(export_)}
-              className="p-2 bg-gray-700 text-surface rounded-lg hover:bg-gray-600 transition-colors"
+              className="p-2 bg-[color:var(--color-neutral-gray-700)] text-surface rounded-lg hover:bg-[color:var(--color-neutral-gray-600)] transition-colors"
               title="View details"
             >
               <Eye size={18} />
             </button>
             <button
               onClick={() => editExportFlow.openEditDialog(export_)}
-              className="p-2 bg-gray-700 text-surface rounded-lg hover:bg-gray-600 transition-colors"
+              className="p-2 bg-[color:var(--color-neutral-gray-700)] text-surface rounded-lg hover:bg-[color:var(--color-neutral-gray-600)] transition-colors"
               title="Edit"
             >
               <Pencil size={18} />
             </button>
             <button
               onClick={() => openDeleteDialog(export_)}
-              className="p-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+              className="p-2 bg-[color:var(--color-danger-red-600)] text-[color:var(--color-contrast-light)] rounded-lg hover:bg-[color:var(--color-danger-red-700)] transition-colors"
               title="Delete"
             >
               <Trash2 size={18} />
             </button>
             <button
               onClick={() => handleCopyPath(export_.storageUrl)}
-              className="p-2 bg-gray-700 text-surface rounded-lg hover:bg-gray-600 transition-colors"
+              className="p-2 bg-[color:var(--color-neutral-gray-700)] text-surface rounded-lg hover:bg-[color:var(--color-neutral-gray-600)] transition-colors"
               title="Copy path"
             >
               <Copy size={18} />
@@ -232,12 +232,12 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
           </h4>
 
           {export_.workflowName && (
-            <p className="text-xs text-gray-500 truncate mt-0.5">
+            <p className="text-xs text-[color:var(--color-neutral-gray-500)] truncate mt-0.5">
               {export_.workflowName}
             </p>
           )}
 
-          <div className="flex items-center gap-3 mt-2 text-xs text-gray-400">
+          <div className="flex items-center gap-3 mt-2 text-xs text-[color:var(--color-neutral-gray-400)]">
             <span className={formatCfg.color}>{formatCfg.label}</span>
             {export_.fileSizeBytes && (
               <>
@@ -253,23 +253,23 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
             )}
           </div>
 
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-[color:var(--color-neutral-gray-500)] mt-1">
             {formatDistanceToNow(export_.createdAt, { addSuffix: true })}
           </p>
 
           {/* AI Caption section */}
           {export_.aiCaption && (
-            <div className="mt-3 p-2 bg-gray-700/50 rounded-lg border border-gray-600/50">
-              <div className="flex items-center gap-1.5 text-xs text-purple-400 mb-1">
+            <div className="mt-3 p-2 bg-[color:var(--color-neutral-gray-700)]/50 rounded-lg border border-[color:var(--color-neutral-gray-600)]/50">
+              <div className="flex items-center gap-1.5 text-xs text-[color:var(--color-accent-purple-400)] mb-1">
                 <Sparkles size={12} />
                 <span>AI Caption</span>
               </div>
-              <p className="text-xs text-gray-300 line-clamp-2">
+              <p className="text-xs text-[color:var(--color-neutral-gray-300)] line-clamp-2">
                 {export_.aiCaption}
               </p>
               <button
                 onClick={() => handleCopyCaption(export_.aiCaption ?? '')}
-                className="mt-1.5 flex items-center gap-1 text-xs text-gray-400 hover:text-surface transition-colors"
+                className="mt-1.5 flex items-center gap-1 text-xs text-[color:var(--color-neutral-gray-400)] hover:text-surface transition-colors"
               >
                 <Copy size={10} />
                 Copy
@@ -284,44 +284,44 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Summary band */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-gradient-to-r from-gray-900/80 via-gray-900 to-purple-900/20 border border-gray-800/70 rounded-2xl p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-gradient-to-r from-[color:var(--color-neutral-gray-900)]/80 via-[color:var(--color-neutral-gray-900)] to-[color:var(--color-accent-purple-900)]/20 border border-[color:var(--color-neutral-gray-800)]/70 rounded-2xl p-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center">
-            <Film size={18} className="text-purple-200" />
+          <div className="w-10 h-10 rounded-xl bg-[color:var(--color-accent-purple-500)]/20 border border-[color:var(--color-accent-purple-500)]/40 flex items-center justify-center">
+            <Film size={18} className="text-[color:var(--color-accent-purple-200)]" />
           </div>
           <div>
-            <div className="text-xs text-gray-400">Total exports</div>
+            <div className="text-xs text-[color:var(--color-neutral-gray-400)]">Total exports</div>
             <div className="text-lg font-semibold text-surface">{exports.length}</div>
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-green-500/15 border border-green-500/40 flex items-center justify-center">
-            <CheckCircle2 size={18} className="text-green-200" />
+          <div className="w-10 h-10 rounded-xl bg-[color:var(--color-success-green-500)]/15 border border-[color:var(--color-success-green-500)]/40 flex items-center justify-center">
+            <CheckCircle2 size={18} className="text-[color:var(--color-success-green-200)]" />
           </div>
           <div>
-            <div className="text-xs text-gray-400">Ready to share</div>
+            <div className="text-xs text-[color:var(--color-neutral-gray-400)]">Ready to share</div>
             <div className="text-lg font-semibold text-surface">
               {exports.filter(e => e.status === 'completed').length}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/40 flex items-center justify-center">
-            <HardDrive size={18} className="text-blue-200" />
+          <div className="w-10 h-10 rounded-xl bg-[color:var(--color-primary-blue-500)]/15 border border-[color:var(--color-primary-blue-500)]/40 flex items-center justify-center">
+            <HardDrive size={18} className="text-[color:var(--color-primary-blue-200)]" />
           </div>
           <div>
-            <div className="text-xs text-gray-400">Last export size</div>
+            <div className="text-xs text-[color:var(--color-neutral-gray-400)]">Last export size</div>
             <div className="text-lg font-semibold text-surface">
               {exports[0]?.fileSizeBytes ? formatFileSize(exports[0].fileSizeBytes) : '—'}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center">
-            <Plus size={18} className="text-amber-200" />
+          <div className="w-10 h-10 rounded-xl bg-[color:var(--color-warning-amber-500)]/15 border border-[color:var(--color-warning-amber-500)]/40 flex items-center justify-center">
+            <Plus size={18} className="text-[color:var(--color-warning-amber-200)]" />
           </div>
           <div>
-            <div className="text-xs text-gray-400">Need a new export?</div>
+            <div className="text-xs text-[color:var(--color-neutral-gray-400)]">Need a new export?</div>
             <button
               onClick={newExportFlow.openSelectDialog}
               className="hero-button-secondary w-full justify-center mt-1"
@@ -337,14 +337,14 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-surface">Exports Library</h2>
-          <p className="text-sm text-gray-400">
+          <p className="text-sm text-[color:var(--color-neutral-gray-400)]">
             Your exported replay videos, GIFs, and packages
           </p>
         </div>
         <button
           onClick={handleRefresh}
           disabled={isRefreshing || isLoading}
-          className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-400 hover:text-surface hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50"
+          className="flex items-center gap-2 px-3 py-1.5 text-sm text-[color:var(--color-neutral-gray-400)] hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors disabled:opacity-50"
         >
           <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
           Refresh
@@ -354,7 +354,7 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
       {/* Exports Grid */}
       {isLoading ? (
         <div className="flex items-center justify-center py-12">
-          <Loader2 size={24} className="animate-spin text-gray-500" />
+          <Loader2 size={24} className="animate-spin text-[color:var(--color-neutral-gray-500)]" />
         </div>
       ) : exports.length === 0 ? (
         <TabEmptyState
@@ -422,33 +422,33 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {exports.map((export_) => renderExportCard(export_))}
           </div>
-          <div className="space-y-3 bg-gray-800/50 border border-gray-700/70 rounded-xl p-4">
+          <div className="space-y-3 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)]/70 rounded-xl p-4">
             <h4 className="text-sm font-semibold text-surface">Popular next steps</h4>
-            <p className="text-xs text-gray-400">Keep users moving after exporting.</p>
+            <p className="text-xs text-[color:var(--color-neutral-gray-400)]">Keep users moving after exporting.</p>
             <div className="space-y-2">
               <button
                 onClick={onNavigateToExecutions}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg bg-gray-800 border border-gray-700 hover:border-flow-accent/60 hover:text-surface transition-colors"
+                className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] hover:border-flow-accent/60 hover:text-surface transition-colors"
               >
                 Schedule export
                 <Clock size={14} />
               </button>
               <button
                 onClick={onNavigateToHome}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg bg-gray-800 border border-gray-700 hover:border-flow-accent/60 hover:text-surface transition-colors"
+                className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] hover:border-flow-accent/60 hover:text-surface transition-colors"
               >
                 Send via email/Slack
                 <Share2 size={14} />
               </button>
               <button
                 onClick={onNavigateToHome}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg bg-gray-800 border border-gray-700 hover:border-flow-accent/60 hover:text-surface transition-colors"
+                className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg bg-[color:var(--color-neutral-gray-800)] border border-[color:var(--color-neutral-gray-700)] hover:border-flow-accent/60 hover:text-surface transition-colors"
               >
                 Create follow-up workflow
                 <Sparkles size={14} />
               </button>
             </div>
-            <div className="text-[11px] text-gray-500">
+            <div className="text-[11px] text-[color:var(--color-neutral-gray-500)]">
               Tip: use exports as inputs to downstream checks or reports.
             </div>
           </div>
@@ -480,8 +480,8 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
 
       {/* Loading overlay when fetching execution for inline export */}
       {newExportFlow.isLoadingSelectedExecution && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-gray-800 rounded-lg p-6 flex items-center gap-3">
+        <div className="fixed inset-0 bg-[color:var(--color-contrast-dark)]/50 flex items-center justify-center z-50">
+          <div className="bg-[color:var(--color-neutral-gray-800)] rounded-lg p-6 flex items-center gap-3">
             <Loader2 className="animate-spin text-flow-accent" size={24} />
             <span className="text-surface">Loading execution...</span>
           </div>
@@ -521,8 +521,8 @@ export const ExportsTab: React.FC<ExportsTabProps> = ({
 
       {/* Loading overlay when fetching execution for edit */}
       {editExportFlow.isLoadingExecution && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-gray-800 rounded-lg p-6 flex items-center gap-3">
+        <div className="fixed inset-0 bg-[color:var(--color-contrast-dark)]/50 flex items-center justify-center z-50">
+          <div className="bg-[color:var(--color-neutral-gray-800)] rounded-lg p-6 flex items-center gap-3">
             <Loader2 className="animate-spin text-flow-accent" size={24} />
             <span className="text-surface">Loading export...</span>
           </div>

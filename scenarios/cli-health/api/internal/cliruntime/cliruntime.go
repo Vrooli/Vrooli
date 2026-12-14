@@ -18,6 +18,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 // Source enumerates how a Command was discovered. Values match the string the
@@ -116,8 +118,10 @@ func canonicalRuntimeHomeBinary(name string) string {
 		return ""
 	}
 	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
-		if path := executableFile(filepath.Join(home, ".vrooli", "bin", name)); path != "" {
-			return path
+		if bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin); err == nil {
+			if path := executableFile(filepath.Join(bin, name)); path != "" {
+				return path
+			}
 		}
 	}
 

@@ -202,8 +202,8 @@ export function AssetImportModal({
       onDismiss={handleClose}
       ariaLabelledBy={titleId}
       size="wide"
-      overlayClassName="bg-black/70 backdrop-blur-sm"
-      className="bg-gray-900 border border-gray-700/50 shadow-2xl rounded-2xl overflow-hidden !p-0"
+      overlayClassName="bg-[color:var(--color-contrast-dark)]/70 backdrop-blur-sm"
+      className="bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)]/50 shadow-2xl rounded-2xl overflow-hidden !p-0"
     >
       <div className="flex flex-col max-h-[inherit]">
         {/* Header - fixed at top, condensed on mobile */}
@@ -211,7 +211,7 @@ export function AssetImportModal({
           <button
             type="button"
             onClick={handleClose}
-            className="absolute top-3 right-3 md:top-4 md:right-4 p-1.5 md:p-2 text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+            className="absolute top-3 right-3 md:top-4 md:right-4 p-1.5 md:p-2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-lg transition-colors"
             aria-label="Close dialog"
             disabled={isUploading}
           >
@@ -220,18 +220,18 @@ export function AssetImportModal({
 
           {/* Icon & Title - inline on mobile, stacked on desktop */}
           <div className="flex items-center gap-3 md:flex-col md:items-center md:text-center md:gap-0 mb-1 md:mb-2">
-            <div className="w-10 h-10 md:w-14 md:h-14 bg-gradient-to-br from-green-500/30 to-emerald-500/20 rounded-xl md:rounded-2xl flex items-center justify-center md:mb-4 shadow-lg shadow-green-500/10 flex-shrink-0">
-              <Upload size={20} className="md:hidden text-green-400" />
-              <Upload size={28} className="hidden md:block text-green-400" />
+            <div className="w-10 h-10 md:w-14 md:h-14 bg-gradient-to-br from-[color:var(--color-success-green-500)]/30 to-[color:var(--color-success-emerald-500)]/20 rounded-xl md:rounded-2xl flex items-center justify-center md:mb-4 shadow-lg shadow-[color:var(--color-success-green-500)]/10 flex-shrink-0">
+              <Upload size={20} className="md:hidden text-[color:var(--color-success-green-400)]" />
+              <Upload size={28} className="hidden md:block text-[color:var(--color-success-green-400)]" />
             </div>
             <div>
               <h2
                 id={titleId}
-                className="text-lg md:text-xl font-bold text-white tracking-tight"
+                className="text-lg md:text-xl font-bold text-[color:var(--color-contrast-light)] tracking-tight"
               >
                 Upload Asset
               </h2>
-              <p className="text-xs md:text-sm text-gray-400 md:mt-1">
+              <p className="text-xs md:text-sm text-[color:var(--color-neutral-gray-400)] md:mt-1">
                 {showPreview
                   ? 'Review and upload the asset'
                   : 'Drag a file or browse to select'}
@@ -329,7 +329,7 @@ function SelectStep({
         <button
           type="button"
           onClick={onClose}
-          className="px-5 py-2.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+          className="px-5 py-2.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors"
         >
           Cancel
         </button>
@@ -370,24 +370,24 @@ function PreviewStep({
     <>
       {/* Source Path Display */}
       {selectedPath && (
-        <div className="mb-4 p-3 bg-gray-800/50 border border-gray-700 rounded-xl">
-          <p className="text-xs text-gray-500 mb-1">Importing from</p>
-          <p className="text-sm text-gray-300 font-mono break-all">{selectedPath}</p>
+        <div className="mb-4 p-3 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-xl">
+          <p className="text-xs text-[color:var(--color-neutral-gray-500)] mb-1">Importing from</p>
+          <p className="text-sm text-[color:var(--color-neutral-gray-300)] font-mono break-all">{selectedPath}</p>
         </div>
       )}
 
       {/* Selected File Preview */}
-      <div className="mb-5 p-4 bg-gray-800/50 border border-gray-700/50 rounded-xl">
+      <div className="mb-5 p-4 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)]/50 rounded-xl">
         <div className="flex items-start gap-4">
           {/* Preview or Icon */}
           {selectedFile?.previewUrl ? (
             <img
               src={selectedFile.previewUrl}
               alt="Preview"
-              className="w-20 h-20 object-cover rounded-lg border border-gray-700"
+              className="w-20 h-20 object-cover rounded-lg border border-[color:var(--color-neutral-gray-700)]"
             />
           ) : (
-            <div className="w-20 h-20 rounded-lg bg-gray-700/50 flex items-center justify-center">
+            <div className="w-20 h-20 rounded-lg bg-[color:var(--color-neutral-gray-700)]/50 flex items-center justify-center">
               <FileTypeIcon mimeType={mimeType} />
             </div>
           )}
@@ -395,13 +395,13 @@ function PreviewStep({
           {/* File Info */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-white font-medium truncate">{fileName}</span>
-              <span className="text-xs px-2 py-0.5 rounded-full text-gray-400 bg-gray-700/50">
+              <span className="text-[color:var(--color-contrast-light)] font-medium truncate">{fileName}</span>
+              <span className="text-xs px-2 py-0.5 rounded-full text-[color:var(--color-neutral-gray-400)] bg-[color:var(--color-neutral-gray-700)]/50">
                 {getFileTypeLabel(mimeType)}
               </span>
             </div>
             {fileSize !== undefined && (
-              <p className="text-gray-500 text-sm">{formatFileSize(fileSize)}</p>
+              <p className="text-[color:var(--color-neutral-gray-500)] text-sm">{formatFileSize(fileSize)}</p>
             )}
           </div>
 
@@ -409,7 +409,7 @@ function PreviewStep({
           <button
             type="button"
             onClick={onBack}
-            className="p-2 text-gray-500 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
+            className="p-2 text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-700)] rounded-lg transition-colors"
             aria-label="Remove file"
           >
             <X size={16} />
@@ -419,18 +419,18 @@ function PreviewStep({
 
       {/* Asset Name Input */}
       <div className="mb-5">
-        <label className="block text-sm font-medium text-gray-300 mb-2">
+        <label className="block text-sm font-medium text-[color:var(--color-neutral-gray-300)] mb-2">
           Asset Name
         </label>
         <input
           type="text"
           value={assetName}
           onChange={(e) => onNameChange(e.target.value)}
-          className="w-full px-4 py-3 bg-gray-800/50 border-2 border-gray-700/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-green-500 transition-colors"
+          className="w-full px-4 py-3 bg-[color:var(--color-neutral-gray-800)]/50 border-2 border-[color:var(--color-neutral-gray-700)]/50 rounded-xl text-[color:var(--color-contrast-light)] placeholder-[color:var(--color-neutral-gray-500)] focus:outline-none focus:border-[color:var(--color-success-green-500)] transition-colors"
           placeholder="Enter asset name"
         />
-        <p className="mt-2 text-xs text-gray-500">
-          Saving to: <span className="text-gray-400 font-mono">{folder || 'assets'}/</span>
+        <p className="mt-2 text-xs text-[color:var(--color-neutral-gray-500)]">
+          Saving to: <span className="text-[color:var(--color-neutral-gray-400)] font-mono">{folder || 'assets'}/</span>
         </p>
       </div>
 
@@ -439,7 +439,7 @@ function PreviewStep({
         <button
           type="button"
           onClick={onBack}
-          className="px-4 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+          className="px-4 py-2 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors"
           disabled={isUploading}
         >
           Back
@@ -448,7 +448,7 @@ function PreviewStep({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-xl transition-colors"
+            className="px-5 py-2.5 text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-gray-800)] rounded-xl transition-colors"
             disabled={isUploading}
           >
             Cancel
@@ -457,7 +457,7 @@ function PreviewStep({
             type="button"
             onClick={onUpload}
             disabled={!assetName.trim() || isUploading}
-            className="px-5 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-medium rounded-xl hover:from-green-400 hover:to-emerald-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-green-500/20 hover:shadow-green-500/30"
+            className="px-5 py-2.5 bg-gradient-to-r from-[color:var(--color-success-green-500)] to-[color:var(--color-success-emerald-600)] text-[color:var(--color-contrast-light)] font-medium rounded-xl hover:from-[color:var(--color-success-green-400)] hover:to-[color:var(--color-success-emerald-500)] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-[color:var(--color-success-green-500)]/20 hover:shadow-[color:var(--color-success-green-500)]/30"
           >
             {isUploading ? (
               <span className="flex items-center gap-2">
@@ -480,18 +480,18 @@ function PreviewStep({
 /** File type icon based on MIME type */
 function FileTypeIcon({ mimeType }: { mimeType: string }) {
   if (mimeType.startsWith('image/')) {
-    return <span className="text-blue-400 text-2xl">🖼️</span>;
+    return <span className="text-[color:var(--color-primary-blue-400)] text-2xl">🖼️</span>;
   }
   if (mimeType === 'application/json') {
-    return <span className="text-yellow-400 text-2xl">📋</span>;
+    return <span className="text-[color:var(--color-warning-yellow-400)] text-2xl">📋</span>;
   }
   if (mimeType === 'text/csv') {
-    return <span className="text-green-400 text-2xl">📊</span>;
+    return <span className="text-[color:var(--color-success-green-400)] text-2xl">📊</span>;
   }
   if (mimeType.startsWith('text/')) {
-    return <span className="text-gray-400 text-2xl">📄</span>;
+    return <span className="text-[color:var(--color-neutral-gray-400)] text-2xl">📄</span>;
   }
-  return <span className="text-gray-400 text-2xl">📁</span>;
+  return <span className="text-[color:var(--color-neutral-gray-400)] text-2xl">📁</span>;
 }
 
 /** Get human-readable file type label */

@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
-import { Badge, type BadgeProps } from "../primitives/Badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { cn } from "../../lib/utils";
 
 export type VerdictKind = "pass" | "stale" | "unexpected" | "failure" | "neutral";
 
-const kindToVariant: Record<VerdictKind, BadgeProps["variant"]> = {
-  pass: "verdict-pass",
-  stale: "verdict-stale",
-  unexpected: "verdict-unexpected",
-  failure: "verdict-failure",
+const kindToTone: Record<VerdictKind, "neutral" | "info" | "success" | "warning" | "danger"> = {
+  pass: "success",
+  stale: "warning",
+  unexpected: "warning",
+  failure: "danger",
   neutral: "neutral",
 };
 
@@ -47,7 +47,7 @@ export function VerdictCell({
 }: VerdictCellProps) {
   const inner = (
     <>
-      <Badge variant={kindToVariant[kind]}>{label ?? kindToLabel[kind]}</Badge>
+      <Badge tone={kindToTone[kind]}>{label ?? kindToLabel[kind]}</Badge>
       {metric ? (
         <span className="text-xs text-app-muted-foreground tabular-nums">{metric}</span>
       ) : null}

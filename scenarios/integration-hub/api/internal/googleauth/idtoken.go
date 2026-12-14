@@ -79,93 +79,146 @@ func NewGoogleIDVerifier(clientID string, transport http.RoundTripper, now func(
 // verified email and the hash of the original nonce. It never establishes a
 // session or grants Mail access. Caller must also bind it to a claimed attempt.
 func (v *GoogleIDVerifier) Verify(ctx context.Context, raw string, nonceDigest [32]byte) (GoogleIdentity, error) {
-	if v == nil || len(raw) == 0 || len(raw) > 64*1024 {
+	claims, err := identityTokenClaimsFrom(raw)
+	if err != nil || !validIdentityTokenClaims(v, claims, nonceDigest) {
 		return GoogleIdentity{}, ErrIDToken
 	}
-	parts := strings.Split(raw, ".")
-	if len(parts) != 3 {
-		return GoogleIdentity{}, ErrIDToken
-	}
-	data, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return GoogleIdentity{}, ErrIDToken
-	}
-	claims, err := strictClaims(data)
-	if err != nil {
-		return GoogleIdentity{}, ErrIDToken
-	}
-	var c struct {
-		Issuer          string          `json:"iss"`
-		Subject         string          `json:"sub"`
-		Email           string          `json:"email"`
-		EmailVerified   json.RawMessage `json:"email_verified"`
-		Nonce           string          `json:"nonce"`
-		AuthorizedParty string          `json:"azp"`
-		IssuedAt        int64           `json:"iat"`
-		ExpiresAt       int64           `json:"exp"`
-	}
-	if json.Unmarshal(claims, &c) != nil || c.Subject == "" || c.Subject != strings.TrimSpace(c.Subject) || strings.TrimSpace(c.Email) == "" || c.Email != strings.TrimSpace(c.Email) || !validToken(c.Nonce, 43, 43) || (c.AuthorizedParty != "" && c.AuthorizedParty != v.clientID) || c.IssuedAt <= 0 || c.IssuedAt > v.now().Unix() || c.ExpiresAt <= v.now().Unix() {
-		return GoogleIdentity{}, ErrIDToken
-	}
-	verifiedEmail := string(c.EmailVerified) == "true" || string(c.EmailVerified) == `"true"`
-	if !verifiedEmail {
-		return GoogleIdentity{}, ErrIDToken
-	}
-	digest := sha256.Sum256([]byte(c.Nonce))
-	if subtle.ConstantTimeCompare(digest[:], nonceDigest[:]) != 1 {
-		return GoogleIdentity{}, ErrIDToken
-	}
-	verifier := v.issuers[c.Issuer]
+	verifier := v.issuers[claims.Issuer]
 	if verifier == nil {
 		return GoogleIdentity{}, ErrIDToken
 	}
 	principal, err := verifier.Verify(ctx, raw)
-	if err != nil || !principal.IsVerified() || principal.Subject != c.Subject || principal.Email != c.Email {
+	if err != nil || !principal.IsVerified() || principal.Subject != claims.Subject || principal.Email != claims.Email {
 		return GoogleIdentity{}, ErrIDToken
 	}
-	return GoogleIdentity{Subject: c.Subject, Email: c.Email}, nil
+	return GoogleIdentity{Subject: claims.Subject, Email: claims.Email}, nil
+}
+
+type idTokenClaims struct {
+	Issuer          string          `json:"iss"`
+	Subject         string          `json:"sub"`
+	Email           string          `json:"email"`
+	EmailVerified   json.RawMessage `json:"email_verified"`
+	Nonce           string          `json:"nonce"`
+	AuthorizedParty string          `json:"azp"`
+	IssuedAt        int64           `json:"iat"`
+	ExpiresAt       int64           `json:"exp"`
+}
+
+func identityTokenClaimsFrom(raw string) (idTokenClaims, error) {
+	if len(raw) == 0 || len(raw) > 64*1024 {
+		return idTokenClaims{}, ErrIDToken
+	}
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 {
+		return idTokenClaims{}, ErrIDToken
+	}
+	data, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return idTokenClaims{}, ErrIDToken
+	}
+	strict, err := strictClaims(data)
+	if err != nil {
+		return idTokenClaims{}, ErrIDToken
+	}
+	var claims idTokenClaims
+	if json.Unmarshal(strict, &claims) != nil {
+		return idTokenClaims{}, ErrIDToken
+	}
+	return claims, nil
+}
+
+func validIdentityTokenClaims(v *GoogleIDVerifier, claims idTokenClaims, nonceDigest [32]byte) bool {
+	return v != nil && validIdentityClaimFields(v, claims) && verifiedIdentityEmail(claims.EmailVerified) &&
+		identityNonceMatches(claims.Nonce, nonceDigest)
+}
+
+func validIdentityClaimFields(v *GoogleIDVerifier, claims idTokenClaims) bool {
+	return v != nil && validIdentityProfileClaims(claims) && validIdentityTimeClaims(v, claims)
+}
+
+func validIdentityProfileClaims(claims idTokenClaims) bool {
+	if claims.Subject == "" || claims.Subject != strings.TrimSpace(claims.Subject) ||
+		strings.TrimSpace(claims.Email) == "" || claims.Email != strings.TrimSpace(claims.Email) {
+		return false
+	}
+	return validToken(claims.Nonce, 43, 43)
+}
+
+func validIdentityTimeClaims(v *GoogleIDVerifier, claims idTokenClaims) bool {
+	return (claims.AuthorizedParty == "" || claims.AuthorizedParty == v.clientID) &&
+		claims.IssuedAt > 0 && claims.IssuedAt <= v.now().Unix() && claims.ExpiresAt > v.now().Unix()
+}
+
+func verifiedIdentityEmail(value json.RawMessage) bool {
+	return string(value) == "true" || string(value) == `"true"`
+}
+
+func identityNonceMatches(nonce string, expected [32]byte) bool {
+	digest := sha256.Sum256([]byte(nonce))
+	return subtle.ConstantTimeCompare(digest[:], expected[:]) == 1
 }
 
 // Reject duplicate and case-folded claim names before encoding/json can choose
 // one interpretation while another verifier chooses another.
 func strictClaims(data []byte) ([]byte, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
-	tok, err := dec.Token()
-	if err != nil || tok != json.Delim('{') {
+	if !claimObjectStart(dec) {
 		return nil, ErrIDToken
 	}
-	var seen []string
+	seen := map[string]struct{}{}
 	for dec.More() {
-		token, err := dec.Token()
-		if err != nil {
-			return nil, ErrIDToken
-		}
-		key, ok := token.(string)
-		if !ok {
-			return nil, ErrIDToken
-		}
-		for _, prior := range seen {
-			if strings.EqualFold(prior, key) {
-				return nil, ErrIDToken
-			}
-		}
-		for _, canonical := range []string{"iss", "sub", "email", "email_verified", "nonce", "azp", "aud", "iat", "exp", "user_id"} {
-			if key != canonical && strings.EqualFold(key, canonical) {
-				return nil, ErrIDToken
-			}
-		}
-		seen = append(seen, key)
-		var value json.RawMessage
-		if dec.Decode(&value) != nil {
+		if !decodeStrictClaim(dec, seen) {
 			return nil, ErrIDToken
 		}
 	}
-	tok, err = dec.Token()
-	if err != nil || tok != json.Delim('}') {
-		return nil, ErrIDToken
-	}
-	if _, err = dec.Token(); err != io.EOF {
+	if !claimObjectEnd(dec) {
 		return nil, ErrIDToken
 	}
 	return data, nil
+}
+
+func claimObjectStart(dec *json.Decoder) bool {
+	token, err := dec.Token()
+	return err == nil && token == json.Delim('{')
+}
+
+func decodeStrictClaim(dec *json.Decoder, seen map[string]struct{}) bool {
+	token, err := dec.Token()
+	if err != nil {
+		return false
+	}
+	key, ok := token.(string)
+	if !ok || !validStrictClaimKey(key, seen) {
+		return false
+	}
+	var value json.RawMessage
+	return dec.Decode(&value) == nil
+}
+
+func validStrictClaimKey(key string, seen map[string]struct{}) bool {
+	folded := strings.ToLower(key)
+	if _, duplicate := seen[folded]; duplicate || !canonicalClaimSpelling(key) {
+		return false
+	}
+	seen[folded] = struct{}{}
+	return true
+}
+
+func canonicalClaimSpelling(key string) bool {
+	for _, canonical := range []string{"iss", "sub", "email", "email_verified", "nonce", "azp", "aud", "iat", "exp", "user_id"} {
+		if strings.EqualFold(key, canonical) {
+			return key == canonical
+		}
+	}
+	return true
+}
+
+func claimObjectEnd(dec *json.Decoder) bool {
+	token, err := dec.Token()
+	if err != nil || token != json.Delim('}') {
+		return false
+	}
+	_, err = dec.Token()
+	return err == io.EOF
 }

@@ -101,4 +101,18 @@ describe("ProjectWorkspace", () => {
     expect(screen.getByTestId(selectors.projects.openButton({ id: "p2" }))).toHaveTextContent("Open");
     await waitFor(() => expect(screen.queryByTestId(selectors.projects.nameInput)).not.toBeInTheDocument());
   });
+
+  it("creates a project from the name field with Enter", async () => {
+    const user = userEvent.setup();
+    vi.mocked(projectsClient.listProjects).mockResolvedValue(page() as never);
+    vi.mocked(projectsClient.createProject).mockResolvedValue({ project: { id: "p1", name: "Keyboard project", revision: 1n } } as never);
+    renderWithProviders(<ProjectWorkspace />);
+    await screen.findByTestId(selectors.projects.empty);
+    await user.click(screen.getByTestId(selectors.projects.createButton));
+    const input = await screen.findByTestId(selectors.projects.nameInput);
+    await user.type(input, "Keyboard project");
+    expect(screen.getByTestId("confirm-create-project")).toHaveAttribute("type", "submit");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(projectsClient.createProject).toHaveBeenCalledWith({ name: "Keyboard project" }));
+  });
 });

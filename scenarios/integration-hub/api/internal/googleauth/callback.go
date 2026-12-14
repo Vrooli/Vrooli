@@ -52,7 +52,7 @@ type CallbackHandler struct {
 // session, not a callback parameter. Wrong-owner requests cannot claim another
 // owner's state. No account is bound or activated; the result awaits selection.
 func (h CallbackHandler) Complete(ctx context.Context, owner, state, code string) (result CallbackResult, err error) {
-	if strings.TrimSpace(owner) == "" || !validCode(code) || h.Secrets == nil || h.Exchange == nil || h.Verifiers == nil || h.Candidates == nil {
+	if !h.ready(owner, code) {
 		return CallbackResult{}, ErrCallback
 	}
 	attempt, e := h.Attempts.ClaimCallback(ctx, owner, state)
@@ -68,43 +68,96 @@ func (h CallbackHandler) Complete(ctx context.Context, owner, state, code string
 			err = ErrVerifierCleanup
 		}
 	}()
-	profile, e := h.Attempts.Profiles.ResolveProfile(ctx, owner, attempt.ProfileID)
-	if e != nil || profile.Validate() != nil || profileDigestForAttempt(profile, attempt.AllowSend, attempt.AllowModify) != attempt.ProfileDigest {
+	candidate, e := h.completeClaimed(ctx, owner, code, attempt)
+	if e != nil || strings.TrimSpace(candidate) == "" {
 		return CallbackResult{}, ErrCallback
 	}
-	verifier, e := h.Secrets.Verifier(ctx, attempt.SecretRef)
-	if e != nil || !validToken(verifier, 43, 128) {
-		return CallbackResult{}, ErrCallback
+	return CallbackResult{CandidateID: candidate}, nil
+}
+
+func (h CallbackHandler) ready(owner, code string) bool {
+	return strings.TrimSpace(owner) != "" && validCode(code) && h.Secrets != nil && h.Exchange != nil && h.Verifiers != nil && h.Candidates != nil
+}
+
+func (h CallbackHandler) completeClaimed(ctx context.Context, owner, code string, attempt Attempt) (string, error) {
+	profile, err := h.profileForAttempt(ctx, owner, attempt)
+	if err != nil {
+		return "", ErrCallback
 	}
-	secret := ""
-	if profile.Kind == WebClient {
-		secret, e = h.Secrets.ClientSecret(ctx, profile)
-		if e != nil || strings.TrimSpace(secret) == "" {
-			return CallbackResult{}, ErrCallback
-		}
+	account, err := h.exchangeIdentity(ctx, profile, code, attempt)
+	if err != nil {
+		return "", ErrCallback
 	}
-	tokens, e := h.Exchange.Exchange(ctx, profile, secret, verifier, code)
-	if e != nil {
-		return CallbackResult{}, ErrCallback
+	if !h.profileStillCurrent(ctx, owner, attempt) {
+		return "", ErrCallback
 	}
-	validator, e := h.Verifiers.ForClient(profile.ClientID)
-	if e != nil || validator == nil {
-		return CallbackResult{}, ErrCallback
+	scopes, ok := grantedScopes(account.granted, attempt)
+	if !ok {
+		return "", ErrCallback
 	}
-	account, e := validator.Verify(ctx, tokens.IDToken, attempt.NonceDigest)
-	if e != nil || strings.TrimSpace(account.Subject) == "" || strings.TrimSpace(account.Email) == "" {
-		return CallbackResult{}, ErrCallback
+	return h.Candidates.StageVerified(ctx, owner, attempt.ID, attempt.ProfileID, account.identity, account.refresh, scopes)
+}
+
+type verifiedExchange struct {
+	identity GoogleIdentity
+	refresh  string
+	granted  []string
+}
+
+func (h CallbackHandler) exchangeIdentity(ctx context.Context, profile Profile, code string, attempt Attempt) (verifiedExchange, error) {
+	verifier, err := h.Secrets.Verifier(ctx, attempt.SecretRef)
+	if err != nil || !validToken(verifier, 43, 128) {
+		return verifiedExchange{}, ErrCallback
 	}
-	// A rotation during token exchange invalidates the attempt before custody.
-	current, e := h.Attempts.Profiles.ResolveProfile(ctx, owner, attempt.ProfileID)
-	if e != nil || current.Validate() != nil || profileDigestForAttempt(current, attempt.AllowSend, attempt.AllowModify) != attempt.ProfileDigest || !h.Attempts.Now().Before(attempt.ExpiresAt) {
-		return CallbackResult{}, ErrCallback
+	secret, err := h.clientSecret(ctx, profile)
+	if err != nil {
+		return verifiedExchange{}, ErrCallback
 	}
-	// A provider may return project-wide extra grants; retain only scopes this
-	// particular owner-approved attempt requested, and require requested send.
+	tokens, err := h.Exchange.Exchange(ctx, profile, secret, verifier, code)
+	if err != nil {
+		return verifiedExchange{}, ErrCallback
+	}
+	validator, err := h.Verifiers.ForClient(profile.ClientID)
+	if err != nil || validator == nil {
+		return verifiedExchange{}, ErrCallback
+	}
+	account, err := validator.Verify(ctx, tokens.IDToken, attempt.NonceDigest)
+	if err != nil || strings.TrimSpace(account.Subject) == "" || strings.TrimSpace(account.Email) == "" {
+		return verifiedExchange{}, ErrCallback
+	}
+	return verifiedExchange{identity: account, refresh: tokens.RefreshToken, granted: tokens.GrantedScopes}, nil
+}
+
+func (h CallbackHandler) profileForAttempt(ctx context.Context, owner string, attempt Attempt) (Profile, error) {
+	profile, err := h.Attempts.Profiles.ResolveProfile(ctx, owner, attempt.ProfileID)
+	if err != nil || profile.Validate() != nil || profileDigestForAttempt(profile, attempt.AllowSend, attempt.AllowModify) != attempt.ProfileDigest {
+		return Profile{}, ErrCallback
+	}
+	return profile, nil
+}
+
+func (h CallbackHandler) clientSecret(ctx context.Context, profile Profile) (string, error) {
+	if profile.Kind != WebClient {
+		return "", nil
+	}
+	secret, err := h.Secrets.ClientSecret(ctx, profile)
+	if err != nil || strings.TrimSpace(secret) == "" {
+		return "", ErrCallback
+	}
+	return secret, nil
+}
+
+func (h CallbackHandler) profileStillCurrent(ctx context.Context, owner string, attempt Attempt) bool {
+	current, err := h.Attempts.Profiles.ResolveProfile(ctx, owner, attempt.ProfileID)
+	return err == nil && current.Validate() == nil && profileDigestForAttempt(current, attempt.AllowSend, attempt.AllowModify) == attempt.ProfileDigest && h.Attempts.Now != nil && h.Attempts.Now().Before(attempt.ExpiresAt)
+}
+
+func grantedScopes(granted []string, attempt Attempt) ([]string, bool) {
+	// Providers can return project-wide grants; retain only scopes requested by
+	// this attempt's consent and require each privileged grant that was asked for.
 	var scopes []string
 	hasSend, hasModify := false, false
-	for _, scope := range tokens.GrantedScopes {
+	for _, scope := range granted {
 		switch scope {
 		case "openid", "email", gmailReadScope:
 			scopes = append(scopes, scope)
@@ -120,12 +173,5 @@ func (h CallbackHandler) Complete(ctx context.Context, owner, state, code string
 			}
 		}
 	}
-	if (attempt.AllowSend && !hasSend) || (attempt.AllowModify && !hasModify) {
-		return CallbackResult{}, ErrCallback
-	}
-	candidate, e := h.Candidates.StageVerified(ctx, owner, attempt.ID, attempt.ProfileID, account, tokens.RefreshToken, scopes)
-	if e != nil || strings.TrimSpace(candidate) == "" {
-		return CallbackResult{}, ErrCallback
-	}
-	return CallbackResult{CandidateID: candidate}, nil
+	return scopes, (!attempt.AllowSend || hasSend) && (!attempt.AllowModify || hasModify)
 }

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { DataTable } from "@vrooli/react-component-library/DataTable/1";
 
 import type { FlowTransition } from "../../api/inventory";
 import { useTranslation } from "../../i18n";
@@ -125,37 +126,20 @@ export function CounterexampleDiff({
       data-testid="ce-diff"
       className="overflow-x-auto rounded-panel border border-app-border bg-app-surface"
     >
-      <table className="w-full text-left text-sm text-app-foreground">
-        <thead className="text-xs uppercase text-app-muted-foreground">
-          <tr>
-            <th className="px-3 py-2">#</th>
-            <th className="px-3 py-2">{t("counterexample.colFrom", { defaultValue: "From" })}</th>
-            <th className="px-3 py-2">{t("counterexample.colEvent", { defaultValue: "Event" })}</th>
-            <th className="px-3 py-2">{t("counterexample.colExpected", { defaultValue: "Expected →" })}</th>
-            <th className="px-3 py-2">{t("counterexample.colActual", { defaultValue: "Actual →" })}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr
-              key={row.idx}
-              data-testid={`ce-diff-row-${row.idx}`}
-              className={`border-t border-app-border ${row.mismatch ? "bg-app-danger/10" : ""}`}
-            >
-              <td className="px-3 py-2 text-xs text-app-muted-foreground">{row.idx}</td>
-              <td className="px-3 py-2 font-mono">{row.from}</td>
-              <td className="px-3 py-2 font-mono">{row.event}</td>
-              <td className="px-3 py-2 font-mono">{row.expected}</td>
-              <td
-                data-testid={`ce-diff-actual-${row.idx}`}
-                className={`px-3 py-2 font-mono ${row.mismatch ? "text-app-danger" : ""}`}
-              >
-                {row.actual}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable
+        rows={rows}
+        columns={[
+          { id: "idx", header: "#", accessor: (row) => <span data-testid={`ce-diff-row-${row.idx}`}>{row.idx}</span> },
+          { id: "from", header: t("counterexample.colFrom", { defaultValue: "From" }), accessor: (row) => <span className="font-mono">{row.from}</span> },
+          { id: "event", header: t("counterexample.colEvent", { defaultValue: "Event" }), accessor: (row) => <span className="font-mono">{row.event}</span> },
+          { id: "expected", header: t("counterexample.colExpected", { defaultValue: "Expected →" }), accessor: (row) => <span className="font-mono">{row.expected}</span> },
+          { id: "actual", header: t("counterexample.colActual", { defaultValue: "Actual →" }), accessor: (row) => <span data-testid={`ce-diff-actual-${row.idx}`} className={`font-mono ${row.mismatch ? "text-app-danger" : ""}`}>{row.actual}</span> },
+        ]}
+        getRowKey={(row) => String(row.idx)}
+        caption={t("counterexample.tableCaption", { defaultValue: "Counterexample diff" })}
+        hideQueryControls
+        hideDensityControl
+      />
     </div>
   );
 }

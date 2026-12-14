@@ -2,6 +2,8 @@ import { FormEvent, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { searchAmbientSeams } from "../../api/ambientSeams";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 export function AmbientSeamPanel() {
   const [scenario, setScenario] = useState("code-facts");
@@ -17,9 +19,9 @@ export function AmbientSeamPanel() {
       <h2 id="ambient-seam-title" className="text-xl font-semibold">Ambient seam source evidence</h2>
       <p className="mt-1 text-sm text-app-muted-foreground">Static Go call sites only. Query matches are lexical and show which evidence fields matched. A direct AST argument containment is source syntax, not data flow or runtime wiring; test-file suffixes do not establish suite execution or test substitution, and non-test paths do not establish production binary membership.</p>
       <form className="mt-4 grid gap-3 md:grid-cols-[220px_1fr_auto]" onSubmit={submit}>
-        <label className="flex flex-col gap-1 text-sm">Scenario slug<input aria-label="Scenario slug" value={scenario} onChange={(event) => setScenario(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" /></label>
-        <label className="flex flex-col gap-1 text-sm">Seam query<input aria-label="Ambient seam query" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" /></label>
-        <button type="submit" disabled={search.isPending} className="rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground md:self-end">{search.isPending ? "Searching…" : "Search seams"}</button>
+        <label className="flex flex-col gap-1 text-sm">Scenario slug<RclInput aria-label="Scenario slug" value={scenario} onChange={(event) => setScenario(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" /></label>
+        <label className="flex flex-col gap-1 text-sm">Seam query<RclInput aria-label="Ambient seam query" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" /></label>
+        <RclButton type="submit" disabled={search.isPending} className="rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground md:self-end">{search.isPending ? "Searching…" : "Search seams"}</RclButton>
       </form>
       {search.error && <p role="alert" className="mt-3 text-sm text-app-danger">{search.error.message}</p>}
       {response && <div className="mt-4 space-y-3">

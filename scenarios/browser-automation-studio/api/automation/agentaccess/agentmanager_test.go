@@ -14,6 +14,27 @@ import (
 	"github.com/vrooli/browser-automation-studio/internal/sessionpermission"
 )
 
+func TestOriginPatternPreservesWildcardAndPortScope(t *testing.T) {
+	for _, tc := range []struct {
+		origin string
+		want   string
+	}{
+		{"https://*", "https://*/*"},
+		{"https://localhost:3000", "https://localhost:3000/*"},
+		{"https://example.test", "https://example.test/*"},
+	} {
+		got, err := originPattern(tc.origin)
+		if err != nil || got != tc.want {
+			t.Errorf("originPattern(%q) = %q, %v; want %q", tc.origin, got, err, tc.want)
+		}
+	}
+	for _, invalid := range []string{"https://example.test/path", "file://example.test", "https://user@example.test", "https://example.test?query"} {
+		if _, err := originPattern(invalid); err == nil {
+			t.Errorf("originPattern(%q) accepted invalid origin", invalid)
+		}
+	}
+}
+
 type fixedOpenContext TrustedBrowserOpenContext
 
 type staticCapabilityReporter []sessionpermission.BackendReport
@@ -122,7 +143,7 @@ func TestAgentManagerProfileResolverMapsOnlySupportedPermissionFields(t *testing
 			t.Errorf("body=%v", body)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"active","run_id":"run-1","grant_receipt":"browser:run-1","mode":"managed","permission_profile":{"profileId":"profile-1","profileMode":"fresh","level":"act","view":true,"control":true,"allowedOrigins":["https://example.test"],"credentialRefs":["vault-1"],"extensionIds":["ext-1"],"allowHistory":true,"appMonitorMetrics":true,"appMonitorTrace":true,"appMonitorTraceMaxDurationMs":30000,"appMonitorTraceMaxBytes":8388608,"requireApprovalFor":[],"identity_profile":{"preset":"balanced","viewport_width":1440,"viewport_height":900,"device_scale_factor":1.25,"locale":"en-GB","timezone_id":"Europe/London","color_scheme":"dark"}},"session_permission_mapping":{"view":true,"control":true,"profile_mode":"fresh","extension_access":true,"extension_permissions":{"ext-1":[]}},"budget":{"sessionMinutes":5,"actions":7,"bytes":4096,"inferenceTokens":0},"unsupported_sessionpermission_fields":[]}`))
+		_, _ = w.Write([]byte(`{"status":"active","run_id":"run-1","grant_receipt":"browser:run-1","mode":"managed","permission_profile":{"profileId":"profile-1","profileMode":"fresh","level":"act","view":true,"control":true,"allowedOrigins":["https://example.test"],"credentialRefs":["vault-1"],"extensionIds":["ext-1"],"allowHistory":true,"appMonitorMetrics":true,"appMonitorTrace":true,"appMonitorTraceMaxDurationMs":30000,"appMonitorTraceMaxBytes":8388608,"requireApprovalFor":["control"],"identity_profile":{"preset":"balanced","viewport_width":1440,"viewport_height":900,"device_scale_factor":1.25,"locale":"en-GB","timezone_id":"Europe/London","color_scheme":"dark"}},"session_permission_mapping":{"view":true,"control":true,"profile_mode":"fresh","extension_access":true,"extension_permissions":{"ext-1":[]}},"budget":{"sessionMinutes":5,"actions":7,"bytes":4096,"inferenceTokens":0},"unsupported_sessionpermission_fields":[]}`))
 	}))
 	defer server.Close()
 	resolver := AgentManagerProfileResolver{RunContext: &AgentManagerRunContext{BaseURL: server.URL, Client: server.Client()}}
@@ -131,7 +152,7 @@ func TestAgentManagerProfileResolverMapsOnlySupportedPermissionFields(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if authorizer == nil || profile.ID != "profile-1" || profile.Effect != sessionpermission.EffectAct || profile.MaxActions != 7 || profile.MaxBytes != 4096 || profile.MaxDuration != 5*time.Minute || !profile.HistoryRead || !profile.AllowsURL("https://example.test/path") {
+	if authorizer == nil || profile.ID != "profile-1" || profile.Effect != sessionpermission.EffectAct || profile.Approval != sessionpermission.ApprovalNone || len(profile.RequireApprovalFor) != 1 || profile.RequireApprovalFor[0] != "control" || profile.MaxActions != 7 || profile.MaxBytes != 4096 || profile.MaxDuration != 5*time.Minute || !profile.HistoryRead || !profile.AllowsURL("https://example.test/path") {
 		t.Fatalf("profile=%#v authorizer=%T", profile, authorizer)
 	}
 	if !profile.AppMonitorMetrics || !profile.AppMonitorTrace || profile.AppMonitorTraceMaxDurationMS != 30_000 || profile.AppMonitorTraceMaxBytes != 8<<20 {

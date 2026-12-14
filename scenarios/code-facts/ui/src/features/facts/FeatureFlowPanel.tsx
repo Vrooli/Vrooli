@@ -2,6 +2,8 @@ import { FormEvent, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { searchFeatureFlows } from "../../api/featureFlows";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 export function FeatureFlowPanel() {
   const [scenario, setScenario] = useState("code-facts");
@@ -28,19 +30,19 @@ export function FeatureFlowPanel() {
       <form className="mt-4 grid gap-3 lg:grid-cols-[180px_220px_1fr_auto]" onSubmit={submit}>
         <label className="flex flex-col gap-1 text-sm">
           Scenario slug
-          <input aria-label="Scenario slug" value={scenario} onChange={(event) => setScenario(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
+          <RclInput aria-label="Scenario slug" value={scenario} onChange={(event) => setScenario(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Relative source path
-          <input aria-label="Relative source path" value={path} onChange={(event) => setPath(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
+          <RclInput aria-label="Relative source path" value={path} onChange={(event) => setPath(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Flow question
-          <input aria-label="Flow question" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
+          <RclInput aria-label="Flow question" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-app-border bg-app-background px-3 py-2" />
         </label>
-        <button type="submit" disabled={search.isPending || !query.trim() || !scenario.trim() || !path.trim()} className="rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground lg:self-end">
+        <RclButton type="submit" disabled={search.isPending || !query.trim() || !scenario.trim() || !path.trim()} className="rounded-md bg-app-primary px-4 py-2 text-sm font-semibold text-app-primary-foreground lg:self-end">
           {search.isPending ? "Searching…" : "Search source flows"}
-        </button>
+        </RclButton>
       </form>
 
       {search.error && <p role="alert" className="mt-3 text-sm text-app-danger">Feature-flow search failed: {search.error.message}</p>}

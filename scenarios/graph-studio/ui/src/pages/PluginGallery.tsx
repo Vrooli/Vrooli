@@ -1,16 +1,16 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, PluginCollection, PluginSummary } from '../api/client'
-import LoadingSpinner from '../components/LoadingSpinner'
-import { Badge } from '../components/ui/badge.tsx'
-import { Button } from '@vrooli/react-component-library/Button/2.2.17'
+import { Spinner } from "@vrooli/react-component-library/Spinner/1"
+import { Badge } from '@vrooli/react-component-library/Badge/1'
+import { Button } from '@vrooli/react-component-library/Button/2'
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '../components/ui/card.tsx'
+} from '@vrooli/react-component-library/Card/1'
 import { Separator } from '../components/ui/separator.tsx'
 import {
   Puzzle,
@@ -58,7 +58,10 @@ function PluginGallery() {
   }, [plugins])
 
   if (isLoading) {
-    return <LoadingSpinner message="Loading plugins..." />
+    return <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+      <Spinner label="Loading plugins..." className="[--icon-size-md:40px]" />
+      <p aria-hidden="true" className="max-w-sm text-sm font-medium text-muted-foreground">Loading plugins...</p>
+    </div>
   }
 
   return (
@@ -105,14 +108,14 @@ function PluginGallery() {
                         <h3 className="text-lg font-semibold text-foreground">{plugin.name}</h3>
                         <p className="text-xs text-muted-foreground">{plugin.description}</p>
                       </div>
-                      <Badge variant={plugin.enabled ? 'accent' : 'outline'}>
+                      <Badge tone={plugin.enabled ? 'info' : 'neutral'} className={plugin.enabled ? 'gradient-accent text-primary-foreground' : undefined}>
                         {plugin.enabled ? 'Live' : 'Coming soon'}
                       </Badge>
                     </div>
                     <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                       <span className="font-medium uppercase tracking-wide">Formats:</span>
                       {plugin.formats?.map((format: string) => (
-                        <Badge key={format} variant="secondary" className="uppercase">
+                        <Badge key={format} tone="neutral" className="uppercase">
                           {format}
                         </Badge>
                       ))}

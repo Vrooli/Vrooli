@@ -19,7 +19,7 @@ import { selectors } from "@constants/selectors";
 
 const COMPACT_WIDTH_THRESHOLD = 560;
 const menuButtonClass =
-  "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-gray-200 hover:bg-flow-node-hover transition-colors";
+  "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-[color:var(--color-neutral-gray-200)] hover:bg-flow-node-hover transition-colors";
 
 interface WorkflowToolbarProps {
   locked: boolean;
@@ -75,6 +75,17 @@ function WorkflowToolbar({
       placementPriority: ["bottom-start", "top-start", "bottom-end", "top-end"],
     },
   );
+
+  useEffect(() => {
+    const syncPopover = (element: HTMLDivElement | null, styles: typeof layoutMenuStyles) => {
+      if (!element) return;
+      element.style.setProperty("--popover-top", `${styles.top ?? 8}px`);
+      element.style.setProperty("--popover-left", `${styles.left ?? 8}px`);
+      element.style.setProperty("--popover-max-height", String(styles.maxHeight ?? "calc(100vh - 16px)"));
+    };
+    syncPopover(layoutMenuRef.current, layoutMenuStyles);
+    syncPopover(selectionMenuRef.current, selectionMenuStyles);
+  }, [layoutMenuStyles, selectionMenuStyles]);
 
   useEffect(() => {
     if (!showLayoutMenu && !showSelectionMenu) {
@@ -190,7 +201,7 @@ function WorkflowToolbar({
 
       {isCompact ? (
         <>
-          <div className="w-px h-6 bg-gray-700" />
+          <div className="w-px h-6 bg-[color:var(--color-neutral-gray-700)]" />
 
           <button
             type="button"
@@ -203,14 +214,13 @@ function WorkflowToolbar({
             data-testid={selectors.toolbar.layoutMenuButton}
           >
             <Maximize2 size={16} />
-            <ChevronDown size={14} className="text-gray-500" />
+            <ChevronDown size={14} className="text-[color:var(--color-neutral-gray-500)]" />
           </button>
 
           {showLayoutMenu && (
             <div
               ref={layoutMenuRef}
-              style={{ ...layoutMenuStyles, zIndex: 40 }}
-              className="mt-1 min-w-[200px] rounded-md border border-gray-700 bg-flow-node p-1 shadow-xl"
+              className="fixed left-[var(--popover-left)] top-[var(--popover-top)] z-50 max-h-[var(--popover-max-height)] min-w-[200px] overflow-auto rounded-md border border-[color:var(--color-neutral-gray-700)] bg-flow-node p-1 shadow-xl"
               data-testid={selectors.toolbar.layoutMenu}
             >
               <button
@@ -219,7 +229,7 @@ function WorkflowToolbar({
                 onClick={handleFitView}
                 data-testid={selectors.toolbar.fitViewMenuItem}
               >
-                <Maximize2 size={16} className="text-gray-400" />
+                <Maximize2 size={16} className="text-[color:var(--color-neutral-gray-400)]" />
                 <span>Fit to view</span>
               </button>
               <button
@@ -228,12 +238,12 @@ function WorkflowToolbar({
                 onClick={handleConfigureViewportClick}
                 data-testid={selectors.toolbar.configureViewportMenuItem}
               >
-                <span className="flex items-center gap-2 text-gray-200">
-                  <MonitorSmartphone size={16} className="text-gray-400" />
+                <span className="flex items-center gap-2 text-[color:var(--color-neutral-gray-200)]">
+                  <MonitorSmartphone size={16} className="text-[color:var(--color-neutral-gray-400)]" />
                   <span>Set dimensions</span>
                 </span>
                 {viewportSummary && (
-                  <span className="mt-1 text-[11px] text-gray-400">
+                  <span className="mt-1 text-[11px] text-[color:var(--color-neutral-gray-400)]">
                     Current: {viewportSummary}
                   </span>
                 )}
@@ -245,20 +255,20 @@ function WorkflowToolbar({
                 data-testid={selectors.toolbar.toggleLockMenuItem}
               >
                 {locked ? (
-                  <Lock size={16} className="text-gray-400" />
+                  <Lock size={16} className="text-[color:var(--color-neutral-gray-400)]" />
                 ) : (
-                  <Unlock size={16} className="text-gray-400" />
+                  <Unlock size={16} className="text-[color:var(--color-neutral-gray-400)]" />
                 )}
                 <span>{locked ? "Unlock editing" : "Lock editing"}</span>
               </button>
             </div>
           )}
 
-          <div className="w-px h-6 bg-gray-700" />
+          <div className="w-px h-6 bg-[color:var(--color-neutral-gray-700)]" />
         </>
       ) : (
         <>
-          <div className="w-px h-6 bg-gray-700" />
+          <div className="w-px h-6 bg-[color:var(--color-neutral-gray-700)]" />
 
           <button
             type="button"
@@ -292,7 +302,7 @@ function WorkflowToolbar({
             {locked ? <Lock size={18} /> : <Unlock size={18} />}
           </button>
 
-          <div className="w-px h-6 bg-gray-700" />
+          <div className="w-px h-6 bg-[color:var(--color-neutral-gray-700)]" />
         </>
       )}
 
@@ -320,7 +330,7 @@ function WorkflowToolbar({
 
       {isCompact ? (
         <>
-          <div className="w-px h-6 bg-gray-700" />
+          <div className="w-px h-6 bg-[color:var(--color-neutral-gray-700)]" />
           <button
             type="button"
             ref={selectionButtonRef}
@@ -332,13 +342,12 @@ function WorkflowToolbar({
             data-testid={selectors.toolbar.selectionMenuButton}
           >
             <Copy size={16} />
-            <ChevronDown size={14} className="text-gray-500" />
+            <ChevronDown size={14} className="text-[color:var(--color-neutral-gray-500)]" />
           </button>
           {showSelectionMenu && (
             <div
               ref={selectionMenuRef}
-              style={{ ...selectionMenuStyles, zIndex: 40 }}
-              className="mt-1 min-w-[180px] rounded-md border border-gray-700 bg-flow-node p-1 shadow-xl"
+              className="fixed left-[var(--popover-left)] top-[var(--popover-top)] z-50 max-h-[var(--popover-max-height)] min-w-[180px] overflow-auto rounded-md border border-[color:var(--color-neutral-gray-700)] bg-flow-node p-1 shadow-xl"
               data-testid={selectors.toolbar.selectionMenu}
             >
               <button
@@ -347,16 +356,16 @@ function WorkflowToolbar({
                 onClick={handleDuplicateClick}
                 data-testid={selectors.toolbar.selectionMenuDuplicate}
               >
-                <Copy size={16} className="text-gray-400" />
+                <Copy size={16} className="text-[color:var(--color-neutral-gray-400)]" />
                 <span>Duplicate selected</span>
               </button>
               <button
                 type="button"
-                className={`${menuButtonClass} text-red-300 hover:bg-red-500/10`}
+                className={`${menuButtonClass} text-[color:var(--color-danger-red-300)] hover:bg-[color:var(--color-danger-red-500)]/10`}
                 onClick={handleDeleteClick}
                 data-testid={selectors.toolbar.selectionMenuDelete}
               >
-                <Trash2 size={16} className="text-red-300" />
+                <Trash2 size={16} className="text-[color:var(--color-danger-red-300)]" />
                 <span>Delete selected</span>
               </button>
             </div>
@@ -364,7 +373,7 @@ function WorkflowToolbar({
         </>
       ) : (
         <>
-          <div className="w-px h-6 bg-gray-700" />
+          <div className="w-px h-6 bg-[color:var(--color-neutral-gray-700)]" />
 
           <button
             type="button"
@@ -379,7 +388,7 @@ function WorkflowToolbar({
           <button
             type="button"
             onClick={onDelete}
-            className="toolbar-button text-red-400 hover:text-red-300"
+            className="toolbar-button text-[color:var(--color-danger-red-400)] hover:text-[color:var(--color-danger-red-300)]"
             title="Delete selected"
             data-testid={selectors.toolbar.deleteButton}
           >

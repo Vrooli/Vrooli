@@ -23,7 +23,8 @@
     "escalation": "エスカレーションの順序",
     "appearance": "外観と言語",
     "session": "セッション",
-    "sources": "イベントの送信元"
+    "sources": "イベントの送信元",
+    "permissions": "権限"
   },
   "summary": {
     "signInToView": "サインインして表示",
@@ -38,7 +39,8 @@
     "appearance": "{{theme}} · {{language}}",
     "signedOut": "サインインしていません",
     "noSources": "まだありません",
-    "sources": "{{count}} 件の送信元"
+    "sources": "{{count}} 件の送信元",
+    "permissions": "{{count}} 件の権限"
   },
   "days": {
     "every": "毎日",
@@ -157,5 +159,53 @@
       "high": "高",
       "critical": "重要"
     }
+  },
+  "permissions": {
+    "description": "権限カタログを確認し、有効な機能を変更します。スチュワードからの依頼はすべてあなたの承認が必要です。",
+    "loadFailed": "権限ポリシーを読み込めませんでした",
+    "loadFailedDetail": "ポリシーは変更されていません。",
+    "refreshFailed": "ポリシーを更新できませんでした",
+    "refreshFailedDetail": "最後に受け取ったポリシーを表示しています。次の変更の前に更新してください。",
+    "policyStatus": "ポリシーの状態",
+    "statusUnknown": "状態不明",
+    "revision": "リビジョン {{revision}}",
+    "updated": "最終更新",
+    "updatedBy": "変更者",
+    "catalogDigest": "カタログダイジェスト",
+    "notRecorded": "記録なし",
+    "notScheduled": "終了日なし",
+    "stewardPaused": "スチュワードによる権限変更は停止中です",
+    "stewardPausedUntil": "権限の提案は {{date}} まで無効です。その後も、オーナーが手動で有効にする必要があります。",
+    "stewardBoundary": "ポートフォリオスチュワードは権限変更を提案するだけです。各提案にはあなたの承認が必要で、通知や判断を読んだり管理したりできません。",
+    "catalog": "権限カタログ",
+    "catalogDescription": "各項目に、実行者、対象、読み取りまたは書き込みのレベル、理由、現在の状態、有効期限を表示します。同じ対象への書き込み権限は読み取り権限も付与します。",
+    "permissionCount": "{{count}} 件の権限",
+    "empty": "ポリシーに権限項目がありません。",
+    "enabled": "有効",
+    "disabled": "無効",
+    "approvalRequired": "所有者の承認が必要",
+    "rationale": "理由",
+    "actor": "実行者",
+    "resource": "対象リソース",
+    "action": "操作",
+    "accessLevel": "アクセスレベル",
+    "inheritedFromWrite": "書き込み権限から読み取り権限を継承",
+    "disabledUntil": "無効期限",
+    "permissionId": "権限 ID",
+    "enabledLabel": "{{title}} を有効にする",
+    "revisionConflict": "別の場所でポリシーが変更されました",
+    "revisionConflictDetail": "編集内容は保持されています。最新のポリシーを確認し、もう一度保存してください。",
+    "saveFailed": "権限変更を保存できませんでした",
+    "saveFailedDetail": "エラー分類: {{code}}（{{reason}}）。{{message}} 編集内容は保持されています。",
+    "errorCategory": "エラー分類: {{code}}・理由: {{reason}}。",
+    "noReason": "理由情報なし",
+    "unsavedChange": "未保存",
+    "saved": "権限ポリシーを保存しました。",
+    "saveChanges": "{{count}} 件の変更を保存",
+    "history": "変更履歴",
+    "noHistory": "ポリシー変更の記録はまだありません。",
+    "changeAtRevision": "リビジョン {{revision}} のポリシー変更",
+    "historyMeta": "{{date}} · {{actor}} · リビジョン {{revision}}",
+    "approvalAsk": "承認判断: {{askId}}"
   }
 }

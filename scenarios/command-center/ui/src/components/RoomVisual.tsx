@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
-import { ExperienceSurface, type ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1.0.3";
-import { resolveReading } from "@vrooli/react-component-library/ProvenanceInk/0.1.3";
+import { ExperienceSurface, type ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1";
+import { resolveReading } from "@vrooli/react-component-library/ProvenanceInk/0";
 import { AmbientCanvas } from "./AmbientCanvas";
-import { HeroReadout } from "./HeroReadout";
+import { MetricHero } from "./MetricHero";
 import { ReadingTile } from "./ReadingTile";
 import { PanelReadout } from "./PanelReadout";
 import { NextRungReadout } from "./NextRungReadout";
@@ -89,7 +89,7 @@ export function RoomVisual({ roomId, room, beatIndex, readings, samples, constel
       {error ? <p className="cc-degraded" role="status" data-testid="error-banner">The room could not be read. Showing nothing rather than a stale composition.</p> : null}
       {allIllustrative ? <p className="cc-room-stamp" data-testid="room-all-illustrative">Entire room illustrative · nothing here has been measured</p> : null}
       <ExperienceSurface surfaceId="hero" as="section" data-testid="room-hero" className="cc-hero-region" state={heroState} statusMessage={error ? "Unable to read this room." : undefined} data-provenance={hero ? resolveReading(hero).figure : constellations ? "measured" : "none"}>
-        {isLoading ? <div className="cc-loading" data-testid="loading"><span className="cc-loading-figure" aria-hidden="true">––</span><span>Reading {room.title}…</span></div> : constellations ? <SkyReadout ref={heroRef} constellations={constellations} /> : hero?.kind === "ladder" ? (layout === "wide" ? <ReachMapReadout ref={heroRef} reading={hero} /> : <NextRungReadout ref={heroRef} reading={hero} />) : hero?.kind === "panel" ? <PanelReadout reading={hero} /> : hero?.kind === "funnel" ? <FunnelReadout reading={hero} /> : hero?.kind === "leaderboard" ? <LeaderboardReadout reading={hero} /> : hero?.kind === "posture" ? <PostureReadout reading={hero} /> : <HeroReadout ref={heroRef} reading={hero} emptyReason={samples === "hide" ? "Illustrative figures are hidden. Nothing in this room is measured yet." : undefined} />}
+        {isLoading ? <div className="cc-loading" data-testid="loading"><span className="cc-loading-figure" aria-hidden="true">––</span><span>Reading {room.title}…</span></div> : constellations ? <SkyReadout ref={heroRef} constellations={constellations} /> : hero?.kind === "ladder" ? (layout === "wide" ? <ReachMapReadout ref={heroRef} reading={hero} /> : <NextRungReadout ref={heroRef} reading={hero} />) : hero?.kind === "panel" ? <PanelReadout reading={hero} /> : hero?.kind === "funnel" ? <FunnelReadout reading={hero} /> : hero?.kind === "leaderboard" ? <LeaderboardReadout reading={hero} /> : hero?.kind === "posture" ? <PostureReadout reading={hero} /> : <MetricHero ref={heroRef} reading={hero} emptyReason={samples === "hide" ? "Illustrative figures are hidden. Nothing in this room is measured yet." : undefined} />}
         {constellations ? null : <span className="cc-hero-count" data-testid="room-measured-count">{measured} measured · {visible.length} {visible.length === 1 ? "signal" : "signals"}</span>}
       </ExperienceSurface>
       <ExperienceSurface surfaceId="supporting" as="section" data-testid="room-supporting" className="cc-supporting-region" state={supportingState} statusMessage={error ? "Unable to load supporting readings." : supportingStatus.statusMessage} aria-label="Supporting readings" data-omitted={stripless || undefined}>

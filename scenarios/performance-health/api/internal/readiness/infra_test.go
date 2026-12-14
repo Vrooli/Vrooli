@@ -42,3 +42,23 @@ func TestViteProfileModeRequiresKeepNamesAndModeGate(t *testing.T) {
 		t.Fatal("alias without keepNames + mode gate should be reported missing")
 	}
 }
+
+func TestViteProfileModeAcceptsCanonicalScenarioConfig(t *testing.T) {
+	root := t.TempDir()
+	mustMkdir(t, root+"/ui")
+	mustWrite(t, root+"/ui/vite.config.ts", `import { scenarioViteConfig } from "@vrooli/react-component-library/tooling/scenario-vite-config";
+export default scenarioViteConfig([], { envPrefix: ["VITE_"] });`)
+	if !viteProfileModePresent(uiRoot(root)) {
+		t.Fatal("canonical scenarioViteConfig should provide the profile alias and keepNames defaults")
+	}
+}
+
+func TestViteProfileModeRejectsDisabledCanonicalDefaults(t *testing.T) {
+	root := t.TempDir()
+	mustMkdir(t, root+"/ui")
+	mustWrite(t, root+"/ui/vite.config.ts", `import { scenarioViteConfig } from "@vrooli/react-component-library/tooling/scenario-vite-config";
+export default scenarioViteConfig([], { profileAliases: false, profileKeepNames: false });`)
+	if viteProfileModePresent(uiRoot(root)) {
+		t.Fatal("explicitly disabled profile aliases and keepNames should be reported missing")
+	}
+}

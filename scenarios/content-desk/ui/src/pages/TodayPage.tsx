@@ -8,6 +8,7 @@ import type { Draft } from "@vrooli/proto-types/content-desk/v1/artifacts/artifa
 import { artifactsClient } from "../api/artifacts";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type LoadState = "loading" | "ready" | "error";
 const ACTION_STATUSES = new Set(["requested", "drafting", "drafted", "checking", "blocked", "reviewed", "approved"]);
@@ -122,9 +123,9 @@ export function TodayPage() {
           <Card>
             <CardHeader><CardTitle as="h2">{t(strings.today.waiting)}</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              {pendingDrafts.slice(0, 3).map((draft) => <button key={draft.id} type="button" onClick={() => openDraft(draft)} className="block w-full rounded-control border border-app-border p-3 text-left hover:bg-app-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary">
+              {pendingDrafts.slice(0, 3).map((draft) => <RclButton key={draft.id} type="button" onClick={() => openDraft(draft)} className="block w-full rounded-control border border-app-border p-3 text-left hover:bg-app-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary">
                 <span className="block font-medium">{draft.id}</span><span className="text-sm text-app-muted-foreground">{draftDescription(draft, t)}</span>
-              </button>)}
+              </RclButton>)}
               {pendingDrafts.length === 0 ? <p className="text-sm text-app-muted-foreground">{t(strings.today.noWaiting)}</p> : null}
               <p className="text-xs text-app-muted-foreground">{t(strings.today.localStateNote)}</p>
             </CardContent>

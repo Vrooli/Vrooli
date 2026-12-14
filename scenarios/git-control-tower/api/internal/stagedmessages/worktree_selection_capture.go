@@ -38,12 +38,54 @@ func queuedSnapshotDigest(snapshot *v1.StagedMessageSnapshot) (string, error) {
 }
 
 func (s *Service) QueueWorktreeSelection(ctx context.Context, repo, dir string, req *v1.QueueWorktreeSelectionRequest) (*v1.QueuedWorktreeSelection, error) {
+	return s.queueWorktreeSelection(ctx, repo, dir, req, "")
+}
+
+func (s *Service) QueueWorktreeSelectionAuthorized(ctx context.Context, repo, dir string, req *v1.QueueWorktreeSelectionRequest, authorizedBy string) (*v1.QueuedWorktreeSelection, error) {
+	return s.queueWorktreeSelection(ctx, repo, dir, req, authorizedBy)
+}
+
+func (s *Service) queueWorktreeSelection(ctx context.Context, repo, dir string, req *v1.QueueWorktreeSelectionRequest, authorizedBy string) (*v1.QueuedWorktreeSelection, error) {
 	if req == nil || strings.TrimSpace(req.SelectionId) == "" || len(req.SelectionId) > 200 {
 		return nil, fmt.Errorf("bounded selection id is required")
+	}
+	startMode := req.GetStartSuggestionMode()
+	if startMode != v1.StagedMessageMode_STAGED_MESSAGE_MODE_UNSPECIFIED && startMode != v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK {
+		return nil, fmt.Errorf("queue admission supports only explicit Quick suggestion authorization")
+	}
+	quick, stage := startMode == v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK, req.GetAuthorizeBackgroundStage()
+	if (quick || stage) && strings.TrimSpace(authorizedBy) == "" {
+		return nil, fmt.Errorf("background queue actions require verified human authorization")
+	}
+	if !quick && !stage && authorizedBy != "" {
+		return nil, fmt.Errorf("Queue-only requests cannot attach background authorization")
+	}
+	if stage && req.GetSource() != v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_INDEX_TO_WORKTREE {
+		return nil, fmt.Errorf("background stage requires a worktree selection")
+	}
+	if req.GetPreserveStagedCommitHead() && req.GetSource() != v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_HEAD_TO_INDEX {
+		return nil, fmt.Errorf("preserving the current commit head requires a staged selection")
 	}
 	paths, err := normalizeWorktreePaths(req.Paths)
 	if err != nil {
 		return nil, err
+	}
+	entry := reviewjobs.WorktreeQueueEntry{
+		ID: req.SelectionId, RepositoryID: repo, Paths: paths, Mode: int32(startMode),
+		RequestKey: "selection:" + req.SelectionId, State: reviewjobs.WorktreeQueueQueued,
+		SelectionID: req.SelectionId, SelectionSource: int32(req.Source),
+	}
+	if quick {
+		entry.SuggestionAuthorizedBy = authorizedBy
+	}
+	if stage {
+		entry.StageAuthorizedBy = authorizedBy
+		if saved, found, err := s.store.ReplayStageCapture(ctx, entry); err != nil || found {
+			if err != nil {
+				return nil, err
+			}
+			return queuedSelection(saved), nil
+		}
 	}
 	captured, _, err := s.captureQueuedSelection(ctx, repo, dir, paths, req.Source)
 	if err != nil {
@@ -57,12 +99,20 @@ func (s *Service) QueueWorktreeSelection(ctx context.Context, repo, dir string, 
 	if len(raw) > MaxDraftInputBytes {
 		return nil, fmt.Errorf("immutable selection exceeds %d bytes", MaxDraftInputBytes)
 	}
-	state := reviewjobs.WorktreeQueueQueued
+	entry.SnapshotDigest, entry.SelectionPayload = captured.Snapshot.Digest, string(raw)
 	if req.Source == v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_HEAD_TO_INDEX {
-		state = reviewjobs.WorktreeQueueAwaitingUnstage
+		if req.GetPreserveStagedCommitHead() {
+			entry.State = reviewjobs.WorktreeQueueStaged
+		} else {
+			entry.State = reviewjobs.WorktreeQueueAwaitingUnstage
+		}
 	}
-	entry := reviewjobs.WorktreeQueueEntry{ID: req.SelectionId, RepositoryID: repo, SnapshotDigest: captured.Snapshot.Digest, Paths: paths, RequestKey: "selection:" + req.SelectionId, State: state, SelectionID: req.SelectionId, SelectionSource: int32(req.Source), SelectionPayload: string(raw)}
-	queued, _, err := s.store.EnqueueCapturedSelection(ctx, entry)
+	var queued reviewjobs.WorktreeQueueEntry
+	if req.GetPreserveStagedCommitHead() {
+		queued, _, err = s.store.PrependCapturedCommitHead(ctx, entry)
+	} else {
+		queued, _, err = s.store.EnqueueCapturedSelection(ctx, entry)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -70,8 +120,26 @@ func (s *Service) QueueWorktreeSelection(ctx context.Context, repo, dir string, 
 }
 
 func (s *Service) ExtendQueuedSelection(ctx context.Context, repo, dir string, req *v1.ExtendQueuedSelectionRequest) (*v1.QueuedWorktreeSelection, error) {
+	return s.extendQueuedSelection(ctx, repo, dir, req, "")
+}
+
+func (s *Service) ExtendQueuedSelectionAuthorized(ctx context.Context, repo, dir string, req *v1.ExtendQueuedSelectionRequest, authorizedBy string) (*v1.QueuedWorktreeSelection, error) {
+	return s.extendQueuedSelection(ctx, repo, dir, req, authorizedBy)
+}
+
+func (s *Service) extendQueuedSelection(ctx context.Context, repo, dir string, req *v1.ExtendQueuedSelectionRequest, authorizedBy string) (*v1.QueuedWorktreeSelection, error) {
 	if req == nil || strings.TrimSpace(req.SelectionId) == "" || req.ExpectedSnapshotDigest == "" {
 		return nil, fmt.Errorf("selection id and expected snapshot digest are required")
+	}
+	startMode := req.GetStartSuggestionMode()
+	if startMode != v1.StagedMessageMode_STAGED_MESSAGE_MODE_UNSPECIFIED && startMode != v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK {
+		return nil, fmt.Errorf("queue extension supports only explicit Quick suggestion authorization")
+	}
+	if startMode == v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK && strings.TrimSpace(authorizedBy) == "" {
+		return nil, fmt.Errorf("Quick suggestion start requires verified human authorization")
+	}
+	if startMode == v1.StagedMessageMode_STAGED_MESSAGE_MODE_UNSPECIFIED && authorizedBy != "" {
+		return nil, fmt.Errorf("Queue-only extension cannot attach suggestion authorization")
 	}
 	q, err := s.store.ListWorktreeQueue(ctx, repo)
 	if err != nil {
@@ -85,6 +153,9 @@ func (s *Service) ExtendQueuedSelection(ctx context.Context, repo, dir string, r
 	}
 	if entry.SnapshotDigest != req.ExpectedSnapshotDigest {
 		return nil, ErrConflict
+	}
+	if entry.SuggestionAuthorizedBy != "" && entry.Mode == int32(v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK) && startMode != v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK {
+		return nil, fmt.Errorf("an authorized Quick selection can only be changed with a fresh explicit Quick authorization: %w", ErrConflict)
 	}
 	// Only a queue entry with no agent can absorb more files. Once a job
 	// starts, the capture is immutable and the next files belong to the next
@@ -105,7 +176,7 @@ func (s *Service) ExtendQueuedSelection(ctx context.Context, repo, dir string, r
 	if err != nil {
 		return nil, err
 	}
-	if len(union) == len(entry.Paths) {
+	if len(union) == len(entry.Paths) && startMode == v1.StagedMessageMode_STAGED_MESSAGE_MODE_UNSPECIFIED {
 		return queuedSelection(*entry), nil
 	}
 	source := v1.WorktreeSelectionSource(entry.SelectionSource)
@@ -121,7 +192,7 @@ func (s *Service) ExtendQueuedSelection(ctx context.Context, repo, dir string, r
 	if len(raw) > MaxDraftInputBytes {
 		return nil, fmt.Errorf("immutable selection exceeds %d bytes", MaxDraftInputBytes)
 	}
-	updated, err := s.store.ExtendCapturedSelection(ctx, repo, entry.ID, entry.SnapshotDigest, union, digest, string(raw))
+	updated, err := s.store.ExtendCapturedSelectionWithAuthorization(ctx, repo, entry.ID, entry.SnapshotDigest, union, digest, string(raw), int32(startMode), authorizedBy)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +234,7 @@ func (s *Service) captureQueuedSelection(ctx context.Context, repo, dir string, 
 		// capture already has the immutable bytes, so do not reread every blob.
 		current, err = s.captureSelectedStaged(ctx, repo, dir, paths, false)
 	} else {
-		current, err = captureWorktreeSnapshotWithReader(ctx, repo, dir, paths, s.now, s.gitCommandReader())
+		current, err = readWorktreeSnapshot(ctx, repo, dir, paths, nil, s.gitCommandReader(), false)
 	}
 	if err != nil {
 		return Captured{}, "", err

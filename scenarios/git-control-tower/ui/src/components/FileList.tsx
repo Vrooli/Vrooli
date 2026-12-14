@@ -19,9 +19,9 @@ import {
   AlertTriangle,
   Plus,
   Minus,
+  Sparkles,
   Trash2,
   EyeOff,
-  ChevronDown,
   ChevronRight,
   MoreHorizontal,
   FolderTree,
@@ -29,13 +29,14 @@ import {
   X,
   BarChart3,
   ClipboardCheck,
+  ListChecks,
   Copy,
 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
+import { Card, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1";
 import { ScrollArea } from "./ui/scroll-area";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { BottomSheet, BottomSheetAction } from "./ui/bottom-sheet";
-import { useIsMobile } from "../hooks";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import type { DiffStats, RepoFileStats } from "../lib/api";
 import { ViewModeCycleButton } from "./ViewModeCycleButton";
 import { ProjectTreeView } from "./ProjectTreeView";
@@ -55,6 +56,7 @@ import { RunSheet } from "./RunSheet";
 import { runHue } from "../lib/runAttribution";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
+import { WorkspacePaneHeader, WorkspacePaneCollapseButton } from "./WorkspacePaneHeader";
 
 export type { GroupingRule, FileCategory, SelectedFileEntry, FileListProps } from "./FileListTypes";
 
@@ -96,6 +98,7 @@ function FileListImpl({
   groupingAvailable = false,
   onCycleViewMode,
   onStagePaths,
+  onQueueWorkAhead,
   onUnstagePaths,
   onDiscardPaths,
   onClearSelection,
@@ -120,7 +123,52 @@ function FileListImpl({
   loadError,
   onRetryLoad,
 }: FileListProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 639px), (max-width: 939px) and (max-height: 480px)");
+  const workAheadInFlight = useRef(new Map<string | null | undefined, ReadonlySet<string>>());
+  const [workAheadPending, setWorkAheadPending] = useState<ReadonlyMap<string | null | undefined, ReadonlySet<string>>>(() => new Map());
+  const selectedWorkAheadPaths = selectedFiles?.filter((entry) => !entry.staged).map((entry) => entry.path) ?? [];
+  const pendingWorkAheadPaths = workAheadPending.get(repoId);
+  const pendingCount = pendingWorkAheadPaths?.size ?? 0;
+  const savingWorkAhead = selectedWorkAheadPaths.some((path) => pendingWorkAheadPaths?.has(path));
+  const submitWorkAhead = async () => {
+    const inFlight = workAheadInFlight.current;
+    const paths = inFlight.get(repoId);
+    if (!onQueueWorkAhead || selectedWorkAheadPaths.length === 0 || selectedWorkAheadPaths.some((path) => paths?.has(path))) return;
+    inFlight.set(repoId, new Set([...(paths ?? []), ...selectedWorkAheadPaths]));
+    setWorkAheadPending(new Map(inFlight));
+    try {
+      await onQueueWorkAhead(selectedWorkAheadPaths);
+    } finally {
+      const remaining = new Set(inFlight.get(repoId));
+      for (const path of selectedWorkAheadPaths) remaining.delete(path);
+      if (remaining.size > 0) inFlight.set(repoId, remaining);
+      else inFlight.delete(repoId);
+      setWorkAheadPending(new Map(inFlight));
+    }
+  };
+  const workAheadLabel = isMobile ? "Queue + Quick" : `Queue + Quick ${selectedWorkAheadPaths.length}`;
+  const workAheadAction = onQueueWorkAhead && selectedWorkAheadPaths.length > 0 && (
+    <Button
+      type="button"
+      variant="primary"
+      size={isMobile ? "sm" : "xs"}
+      density="compact"
+      className={isMobile ? "min-h-11 aria-disabled:opacity-60" : "aria-disabled:opacity-60"}
+      aria-disabled={savingWorkAhead}
+      aria-busy={savingWorkAhead}
+      icon={!isMobile && <Sparkles className="h-3 w-3" />}
+      onClick={() => void submitWorkAhead()}
+      data-testid={isMobile ? "mobile-selection-queue-work-ahead" : "selection-queue-work-ahead"}
+      title="Save these file versions and queue a Quick suggestion"
+    >
+      <span className="inline-grid">
+        <span className="col-start-1 row-start-1" style={{ visibility: savingWorkAhead ? "hidden" : "visible" }}>
+          {workAheadLabel}
+        </span>
+        {savingWorkAhead && <span className="col-start-1 row-start-1">Saving…</span>}
+      </span>
+    </Button>
+  );
   // Attribution data belongs to the Changes surface that consumes it. Keeping
   // these polling queries here prevents their refreshes from rerendering App
   // and every unrelated pane.
@@ -141,11 +189,9 @@ function FileListImpl({
     [files?.conflicts, files?.unstaged, files?.untracked],
   );
   const hasUnstaged = stageableAll.length > 0;
-  const handleToggleCollapse = onToggleCollapse ?? (() => {});
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const [maxPathChars, setMaxPathChars] = useState(72);
   const [compactHeader, setCompactHeader] = useState(false);
+  const [desktopSelectionMode, setDesktopSelectionMode] = useState(false);
   const [confirmingGroup, setConfirmingGroup] = useState<string | null>(null);
   const [groupDrillIn, setGroupDrillIn] = useState<GroupDrillIn | null>(null);
   // Scroll memory is keyed by the visible list scope: the overview and each
@@ -169,6 +215,28 @@ function FileListImpl({
     return {};
   });
   const selectedKeys = useMemo(() => selectedKeySet ?? new Set(selectedFiles?.map(selectionKey)), [selectedKeySet, selectedFiles, selectionKey]);
+  const selectionMode = mobileSelectionMode || (!isMobile && desktopSelectionMode);
+  const handleSelectFileInMode = useCallback((path: string, staged: boolean, event: React.MouseEvent<HTMLLIElement>) => {
+    if (isMobile || !desktopSelectionMode) {
+      onSelectFile(path, staged, event);
+      return;
+    }
+    // Reuse the host's existing ctrl-click toggle semantics so the selected
+    // paths remain the same shared selection used by staging and review.
+    onSelectFile(path, staged, {
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: event.shiftKey,
+    } as React.MouseEvent<HTMLLIElement>);
+  }, [desktopSelectionMode, isMobile, onSelectFile]);
+  const toggleDesktopSelectionMode = useCallback(() => {
+    if (desktopSelectionMode) {
+      setDesktopSelectionMode(false);
+      onClearSelection?.();
+      return;
+    }
+    setDesktopSelectionMode(true);
+  }, [desktopSelectionMode, onClearSelection]);
   const binarySet = useMemo(
     () => new Set(files?.binary ?? []),
     [files?.binary],
@@ -577,43 +645,14 @@ function FileListImpl({
   );
 
   useEffect(() => {
-    if (!scrollAreaRef.current || typeof ResizeObserver === "undefined") return;
-
-    const update = () => {
-      const width = scrollAreaRef.current?.clientWidth ?? 0;
-      // Reserve room for the status badge, file icon, line stats, primary
-      // action, and padding. Narrow rows hide the hover-only secondary actions,
-      // so they need less reservation than wide rows.
-      const compact = width < 500;
-      const chrome = compact ? 140 : 240;
-      const usable = Math.max(0, width - chrome);
-      const nextMax = Math.max(12, Math.min(110, Math.floor(usable / 7.5)));
-      setMaxPathChars(nextMax);
-    };
-
-    // Defer initial measurement to ensure layout is complete after expanding
-    const rafId = requestAnimationFrame(update);
-    const observer = new ResizeObserver(update);
-    observer.observe(scrollAreaRef.current);
-    return () => {
-      cancelAnimationFrame(rafId);
-      observer.disconnect();
-    };
-    // Re-run when collapsed changes to re-observe the new ScrollArea element
-  }, [collapsed]);
-
-  // Track card width to swap +/- stats for a compact icon in the header
-  useEffect(() => {
-    if (!cardRef.current || typeof ResizeObserver === "undefined") return;
-    const update = () => {
-      const width = cardRef.current?.clientWidth ?? 0;
-      setCompactHeader(width < 500);
-    };
+    const area = scrollAreaRef.current;
+    if (!area || typeof ResizeObserver === "undefined") return;
+    const update = () => setCompactHeader(area.clientWidth < 500);
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(cardRef.current);
+    observer.observe(area);
     return () => observer.disconnect();
-  }, []);
+  }, [collapsed]);
 
   useEffect(() => {
     if (!groupingActive) {
@@ -774,7 +813,7 @@ function FileListImpl({
     const discardTracked = group.files.unstaged;
     const discardUntracked = group.files.untracked;
     const stats = fileStatsState === "refreshing" ? group.previewLineStats : group.lineStats;
-    const showGroupActions = !mobileSelectionMode;
+      const showGroupActions = !selectionMode;
     const openGroup = () => setGroupDrillIn({ groupId: group.id, directory: "" });
 
     const previous = groupedSections[index - 1];
@@ -784,7 +823,7 @@ function FileListImpl({
 
     const groupHeader = (
       <div
-        className="group/change-group cursor-pointer border-b border-slate-800/60 px-1.5 py-1 transition-colors hover:bg-slate-900/50 active:bg-slate-900/60"
+        className="group/change-group cursor-pointer border-b border-slate-800/60 px-1.5 py-1 transition-colors hover:bg-app-surface/50 active:bg-app-surface/60"
         onClick={openGroup}
         onContextMenu={(event) => handleGroupContextMenu(group.id, event)}
         data-testid={`file-group-header-${group.id}`}
@@ -792,7 +831,7 @@ function FileListImpl({
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
           <button
             type="button"
-            className={`col-span-2 flex min-w-0 items-center gap-2 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ${isMobile ? "min-h-11" : ""}`}
+            className={`col-span-2 flex min-w-0 items-center gap-2 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-app-info ${isMobile ? "min-h-11" : ""}`}
             onClick={(event) => {
               event.stopPropagation();
               openGroup();
@@ -838,7 +877,7 @@ function FileListImpl({
                 <span className="text-rose-300">−{compactCount(stats.deletions)}</span>
               </button>
             ) : fileStatsState === "loading" || fileStatsState === "refreshing" ? (
-              <span className="h-2.5 w-12 animate-pulse rounded-sm bg-slate-800" aria-hidden="true" />
+              <span className="h-2.5 w-12 animate-pulse rounded-sm bg-app-surface-muted" aria-hidden="true" />
             ) : null}
           </div>
 
@@ -864,7 +903,7 @@ function FileListImpl({
                 size="xs"
                 surface="ghost"
                 denseTapTarget
-                className={isMobile ? "!h-9 !w-9 !min-h-0 !min-w-0 !border-0 !shadow-none !text-slate-400" : "!h-8 !w-8 !min-h-0 !min-w-0 !border-0 !shadow-none !text-slate-400"}
+                className={isMobile ? "!h-9 !w-9 !min-h-0 !min-w-0 !border-0 !shadow-none !text-app-muted-foreground" : "!h-8 !w-8 !min-h-0 !min-w-0 !border-0 !shadow-none !text-app-muted-foreground"}
                 onClick={(event) => {
                   const rect = event.currentTarget.getBoundingClientRect();
                   setGroupContextMenu({ x: rect.left, y: rect.bottom, groupId: group.id });
@@ -881,9 +920,9 @@ function FileListImpl({
     return (
       <>
       {showBand && (
-        <div role="region" aria-label={`${groupKindLabel(group.kind, group.source)} group band`} className="relative z-10 flex min-h-[26px] items-center gap-2 border-y border-slate-800/80 bg-slate-950/95 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-slate-500" data-testid={`file-kind-band-${bandKind || "other"}`}>
+        <div role="region" aria-label={`${groupKindLabel(group.kind, group.source)} group band`} className="relative z-10 flex min-h-[26px] items-center gap-2 border-y border-slate-800/80 bg-app-background/95 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-slate-500" data-testid={`file-kind-band-${bandKind || "other"}`}>
           <span>{groupKindLabel(group.kind, group.source)}</span>
-          <span className="h-px flex-1 bg-slate-800/80" />
+          <span className="h-px flex-1 bg-app-surface-muted/80" />
           <span className="font-normal tracking-normal normal-case text-slate-600">{group.bandSummary.groups} groups · {formatCount(group.bandSummary.files)} files</span>
         </div>
       )}
@@ -903,7 +942,7 @@ function FileListImpl({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      className="min-h-8 px-2 py-1 rounded border border-red-400/40 text-red-100 hover:bg-red-900/30"
+                      className="min-h-8 px-2 py-1 rounded border border-app-danger/40 text-red-100 hover:bg-red-900/30"
                       onClick={() => {
                         if (discardTracked.length > 0) {
                           onDiscardPaths?.(
@@ -924,7 +963,7 @@ function FileListImpl({
                     </button>
                     <button
                       type="button"
-                      className="min-h-8 px-2 py-1 rounded border border-slate-600 text-slate-200 hover:bg-slate-800/50"
+                      className="min-h-8 px-2 py-1 rounded border border-slate-600 text-slate-200 hover:bg-app-surface-muted/50"
                       onClick={() => setConfirmingGroup(null)}
                     >
                       Cancel
@@ -936,7 +975,7 @@ function FileListImpl({
       </>
     );
   }, [groupedSections, isMobile, runIndex,
-    mobileSelectionMode, onStagePaths, compactHeader, onDiscardPaths,
+    selectionMode, onStagePaths, compactHeader, onDiscardPaths,
     confirmingGroup, openGroupMetrics,
     setGroupDrillIn, fileStatsState, handleGroupContextMenu]);
 
@@ -952,7 +991,7 @@ function FileListImpl({
     if (!groupMenuTarget) return [];
     const items: ContextMenuItem[] = [];
     const staged = groupMenuTarget.files.staged;
-    if (!mobileSelectionMode && onStagePaths && groupMenuTarget.stageable.length > 0) {
+    if (!selectionMode && onStagePaths && groupMenuTarget.stageable.length > 0) {
       items.push({
         id: "stage-group",
         label: `Stage ${groupMenuTarget.stageable.length} files in ${groupMenuTarget.label}`,
@@ -961,7 +1000,7 @@ function FileListImpl({
         testId: "group-context-stage",
       });
     }
-    if (!mobileSelectionMode && staged.length > 0) {
+    if (!selectionMode && staged.length > 0) {
       items.push({
         id: "unstage-group",
         label: `Unstage ${staged.length} files in ${groupMenuTarget.label}`,
@@ -995,7 +1034,7 @@ function FileListImpl({
         onSelect: () => onOpenReview(groupMenuTarget.displayPrefix.split("/")[1] ?? ""),
       });
     }
-    if (!mobileSelectionMode && onDiscardPaths && groupMenuTarget.discardCount > 0) {
+    if (!selectionMode && onDiscardPaths && groupMenuTarget.discardCount > 0) {
       items.push({
         id: "discard-group",
         label: `Discard ${groupMenuTarget.discardCount} changes…`,
@@ -1007,7 +1046,7 @@ function FileListImpl({
       });
     }
     return items;
-  }, [groupMenuTarget, mobileSelectionMode, onStagePaths,
+  }, [groupMenuTarget, selectionMode, onStagePaths,
     onUnstagePaths, onUnstageFile, onOpenReview, onDiscardPaths,
     openGroupMetrics, setGroupDrillIn]);
 
@@ -1025,9 +1064,9 @@ function FileListImpl({
           onToggle: () => toggleSectionCollapse(groupId, category, category !== "untracked"),
           icon: category === "conflicts" ? <AlertTriangle className="h-3.5 w-3.5 text-red-500" />
             : category === "staged" ? <FilePlus className="h-3.5 w-3.5 text-emerald-500" />
-            : category === "unstaged" ? <FileX className="h-3.5 w-3.5 text-amber-500" />
+            : category === "unstaged" ? <FileX className="h-3.5 w-3.5 text-app-warning" />
             : <File className="h-3.5 w-3.5 text-slate-500" />,
-          actionIcon: category === "staged" ? <Minus className="h-3 w-3 text-slate-400" /> : <Plus className="h-3 w-3 text-slate-400" />,
+          actionIcon: category === "staged" ? <Minus className="h-3 w-3 text-app-muted-foreground" /> : <Plus className="h-3 w-3 text-app-muted-foreground" />,
           actionLabel: category === "staged" ? "Unstage file" : "Stage file",
           onAction: category === "staged" ? onUnstageFile : onStageFile,
           onDiscard: category === "unstaged" ? handleDiscardUnstaged : category === "untracked" ? handleDiscardUntracked : undefined,
@@ -1086,10 +1125,10 @@ function FileListImpl({
               key: `folder:${group.id}:${directory}`,
               estimateSize: isMobile ? 56 : 50,
               render: () => (
-                <div className="flex min-h-11 items-center gap-1 border-b border-slate-800/70 py-1 pl-2 pr-1.5 transition-colors hover:bg-slate-900/40" data-testid="change-folder-row">
+                <div className="flex min-h-11 items-center gap-1 border-b border-slate-800/70 py-1 pl-2 pr-1.5 transition-colors hover:bg-app-surface/40" data-testid="change-folder-row">
                   <button
                     type="button"
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-0.5 text-left text-slate-200 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400"
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-0.5 text-left text-slate-200 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-app-info"
                     onClick={() => setGroupDrillIn({ groupId: group.id, directory })}
                     aria-label={`Open folder ${directory}`}
                     data-testid="change-folder-open"
@@ -1139,11 +1178,11 @@ function FileListImpl({
           key: `group-drill:${group.id}:${groupDrillIn.directory}`,
           estimateSize: isMobile ? 96 : 72,
           render: () => (
-            <div className="border-b border-slate-800 bg-slate-950/95 px-2 py-1.5" data-testid="change-group-drill-header">
+            <div className="border-b border-slate-800 bg-app-background/95 px-2 py-1.5" data-testid="change-group-drill-header">
               <div className="flex min-h-8 items-center gap-1.5">
                 <button
                   type="button"
-                  className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded px-1 text-xs font-medium text-sky-300 hover:bg-slate-800/70"
+                  className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded px-1 text-xs font-medium text-sky-300 hover:bg-app-surface-muted/70"
                   onClick={() => {
                     if (!segments.length) setGroupDrillIn(null);
                     else setGroupDrillIn({ groupId: group.id, directory: segments.slice(0, -1).join("/") });
@@ -1151,7 +1190,7 @@ function FileListImpl({
                   aria-label={segments.length ? "Go to parent folder" : "Back to all change groups"}
                   data-testid="change-group-drill-back"
                 ><ArrowLeft className="h-4 w-4" />{segments.length ? "Back" : "Groups"}</button>
-                <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden text-[11px] text-slate-400" aria-label="Change location">
+                <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden text-[11px] text-app-muted-foreground" aria-label="Change location">
                   <button type="button" className="truncate rounded px-0.5 hover:text-slate-200" onClick={() => setGroupDrillIn({ groupId: group.id, directory: "" })}>{group.label}</button>
                   {segments.map((segment, index) => (
                     <span key={`${index}:${segment}`} className="flex min-w-0 items-center gap-0.5">
@@ -1256,29 +1295,15 @@ function FileListImpl({
   return (
     <MobileContext.Provider value={isMobile}>
       <Card
-        ref={cardRef}
-        className={`flex min-w-0 flex-col ${isMobile ? "!m-0 !rounded-none !border-0 !bg-slate-950" : ""} ${fillHeight ? "h-full" : "h-auto"}`}
+        className={`flex min-h-0 min-w-0 flex-col ${isMobile ? "!m-0 !rounded-none !border-0 !bg-app-background" : ""} ${fillHeight ? "h-full" : "h-auto"}`}
         role="region" aria-label="Changed files" data-testid="file-list-panel"
       >
-        <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 !border-0 bg-slate-900/90 px-3 py-2 min-w-0">
-          <CardTitle className="flex min-w-0 flex-1 items-center gap-2">
-            <IconButton
-              size="xs"
-              surface="ghost"
-              denseTapTarget
-              className="!h-7 !w-7 !min-h-0 !min-w-0 !border-0 !shadow-none"
-              onClick={handleToggleCollapse}
-              aria-label={collapsed ? "Expand changes" : "Collapse changes"}
-            >
-              {collapsed ? (
-                <ChevronRight className="h-3 w-3 text-slate-400" />
-              ) : (
-                <ChevronDown className="h-3 w-3 text-slate-400" />
-              )}
-            </IconButton>
+        <WorkspacePaneHeader className="min-w-0 flex-wrap gap-1 px-2">
+          <CardTitle className="flex min-w-fit flex-1 items-center gap-1">
+            {!isMobile && <WorkspacePaneCollapseButton collapsed={collapsed} onToggle={onToggleCollapse} label="changes" />}
             <span className="truncate">Changes</span>
             <span
-              className="shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-slate-400"
+              className="shrink-0 rounded bg-app-surface-muted/80 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-app-muted-foreground"
               aria-label={`${totalFilesCount} changed files`}
             >
               {formatCount(totalFilesCount)}
@@ -1295,7 +1320,7 @@ function FileListImpl({
                 surface="ghost"
                 denseTapTarget
               >
-                <BarChart3 className="h-4 w-4 text-slate-400" />
+                <BarChart3 className="h-4 w-4 text-app-muted-foreground" />
               </IconButton>
             ) : (
               <LineStats
@@ -1305,34 +1330,50 @@ function FileListImpl({
               />
             )}
           </CardTitle>
-          <div className="relative z-20 flex shrink-0 flex-nowrap items-center justify-end gap-0.5">
-            {!mobileSelectionMode && hasUnstaged && (
-              <button
+          {!collapsed && <div className="relative z-20 flex flex-wrap items-center justify-end gap-0.5">
+            {!isMobile && fileViewMode !== "tree" && hasUnstaged && (
+              <Button
+                type="button"
+                onClick={toggleDesktopSelectionMode}
+                aria-pressed={desktopSelectionMode}
+                aria-label={desktopSelectionMode ? "Done selecting files" : "Select files"}
+                data-testid="desktop-selection-mode-toggle"
+                title={desktopSelectionMode ? "Finish selecting files" : "Select multiple files for one action"}
+                variant={desktopSelectionMode ? "primary" : "ghost"}
+                size="xs"
+              >
+                {compactHeader ? <ListChecks className="h-4 w-4" /> : desktopSelectionMode ? "Done selecting" : "Select files"}
+              </Button>
+            )}
+            {!selectionMode && hasUnstaged && (
+              <Button
                 type="button"
                 onClick={onStageAll}
-                className="inline-flex h-8 items-center gap-1 rounded-md border border-emerald-400/20 bg-emerald-400/[0.06] px-1.5 text-[11px] font-semibold text-emerald-200 transition-colors hover:border-emerald-400/40 hover:bg-emerald-400/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400"
                 aria-label={`Stage all ${stageableAll.length} changed files`}
                 data-testid="stage-all-button"
                 title={`Stage all ${stageableAll.length} changed files`}
+                variant="secondary"
+                size="xs"
+                icon={<Plus className="h-4 w-4" />}
               >
-                <Plus className="h-4 w-4" />
                 {!compactHeader && <span>Stage all</span>}
                 <span className="font-mono tabular-nums">{compactCount(stageableAll.length)}</span>
-              </button>
+              </Button>
             )}
-            {!mobileSelectionMode && hasStaged && (
-              <button
+            {!selectionMode && hasStaged && (
+              <Button
                 type="button"
                 onClick={onUnstageAll}
-                className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-700/80 bg-slate-900/60 px-1.5 text-[11px] font-semibold text-slate-300 transition-colors hover:border-slate-600 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-400"
                 aria-label={`Unstage all ${files?.staged?.length ?? 0} staged files`}
                 data-testid="unstage-all-button"
                 title={`Unstage all ${files?.staged?.length ?? 0} staged files`}
+                variant="secondary"
+                size="xs"
+                icon={<Minus className="h-4 w-4" />}
               >
-                <Minus className="h-4 w-4" />
                 {!compactHeader && <span>Unstage all</span>}
                 <span className="font-mono tabular-nums">{compactCount(files?.staged?.length ?? 0)}</span>
-              </button>
+              </Button>
             )}
             <ViewModeCycleButton
               mode={fileViewMode}
@@ -1340,10 +1381,10 @@ function FileListImpl({
               groupingAvailable={groupingAvailable}
               compact={compactHeader}
             />
-          </div>
-        </CardHeader>
+          </div>}
+        </WorkspacePaneHeader>
 
-        <div className="border-b border-slate-800 bg-slate-950 px-2" data-testid="run-filter-chip" role="region" aria-label="Changes filters">
+        {!collapsed && <div className="border-b border-slate-800 bg-app-background px-2" data-testid="run-filter-chip" role="region" aria-label="Changes filters">
           <Tabs
             density="compact"
             items={[
@@ -1357,11 +1398,22 @@ function FileListImpl({
             ariaLabel="Changes filters"
             itemTestId={(item) => `changes-filter-${item}`}
           />
-        </div>
+        </div>}
+
+        {!collapsed && onQueueWorkAhead && (
+          <div className={pendingCount || (selectionMode && !selectedFiles?.length) ? "border-b border-app-border px-3 py-1.5 text-xs leading-4 text-app-muted-foreground" : "sr-only"}>
+            <span role="status" aria-label="Quick queue progress">
+              {pendingCount > 0 ? `Saving ${pendingCount} ${pendingCount === 1 ? "file" : "files"} for Quick…` : ""}
+            </span>
+            {pendingCount === 0 && selectionMode && !selectedFiles?.length && (
+              <span data-testid="work-ahead-guidance">Select files and choose <strong className="font-medium text-[var(--color-foreground)]">Queue + Quick</strong> to stage them and start a draft.</span>
+            )}
+          </div>
+        )}
 
         {/* Desktop multi-select toolbar. Selecting rows with click, ctrl or
             shift now exposes the same batch actions the mobile toolbar has. */}
-        {!isMobile && !mobileSelectionMode && (selectedFiles?.length ?? 0) > 1 && (() => {
+        {!collapsed && !isMobile && !mobileSelectionMode && (selectedFiles?.length ?? 0) > 0 && (() => {
           const unstagedPaths = selectedFiles?.filter((entry) => !entry.staged).map((entry) => entry.path) ?? [];
           const stagedPaths = selectedFiles?.filter((entry) => entry.staged).map((entry) => entry.path) ?? [];
           const discardable = selectedFiles?.filter((entry) => !entry.staged) ?? [];
@@ -1373,15 +1425,10 @@ function FileListImpl({
               role="toolbar"
               aria-label="Selected changes"
               data-testid="changes-selection-toolbar"
-              className="flex items-center justify-between gap-2 border-b border-sky-400/20 bg-sky-950/20 px-2 py-1.5"
+              className="shrink-0 border-b border-app-info/20 bg-sky-950/20 px-2 py-1.5"
             >
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-sky-400/15 px-1 font-mono text-[10px] font-semibold text-sky-200">
-                  {selectedFiles?.length ?? 0}
-                </span>
-                <span className="truncate text-[11px] text-slate-300">selected</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
+                {workAheadAction}
                 {unstagedPaths.length > 0 && (
                   <button
                     type="button"
@@ -1395,7 +1442,7 @@ function FileListImpl({
                 {stagedPaths.length > 0 && (
                   <button
                     type="button"
-                    className="inline-flex h-7 items-center gap-1 rounded border border-slate-600 bg-slate-800/60 px-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
+                    className="inline-flex h-7 items-center gap-1 rounded border border-slate-600 bg-app-surface-muted/60 px-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
                     onClick={() => {
                       if (onUnstagePaths) onUnstagePaths(stagedPaths);
                       else stagedPaths.forEach((path) => onUnstageFile(path));
@@ -1410,7 +1457,7 @@ function FileListImpl({
                     <>
                       <button
                         type="button"
-                        className="inline-flex h-7 items-center rounded border border-red-400/50 bg-red-500/15 px-2 text-[11px] font-semibold text-red-100 hover:bg-red-500/25"
+                        className="inline-flex h-7 items-center rounded border border-app-danger/50 bg-red-500/15 px-2 text-[11px] font-semibold text-red-100 hover:bg-red-500/25"
                         onClick={() => {
                           if (trackedDiscard.length > 0) onDiscardPaths?.(trackedDiscard, false);
                           if (untrackedDiscard.length > 0) onDiscardPaths?.(untrackedDiscard, true);
@@ -1422,7 +1469,7 @@ function FileListImpl({
                       </button>
                       <button
                         type="button"
-                        className="inline-flex h-7 items-center rounded border border-slate-600 px-2 text-[11px] text-slate-200 hover:bg-slate-800"
+                        className="inline-flex h-7 items-center rounded border border-slate-600 px-2 text-[11px] text-slate-200 hover:bg-app-surface-muted"
                         onClick={() => setBatchDiscardConfirm(false)}
                       >
                         Cancel
@@ -1431,17 +1478,18 @@ function FileListImpl({
                   ) : (
                     <button
                       type="button"
-                      className="inline-flex h-7 items-center gap-1 rounded border border-red-400/25 px-2 text-[11px] font-medium text-red-300 hover:bg-red-500/10"
+                      className="inline-flex h-7 items-center gap-1 rounded border border-app-danger/25 px-2 text-[11px] font-medium text-red-300 hover:bg-red-500/10"
                       onClick={() => setBatchDiscardConfirm(true)}
+                      title="Discard selected changes"
                       data-testid="selection-discard"
                     >
-                      <Trash2 className="h-3 w-3" />Discard
+                      <Trash2 className="h-3 w-3" /><span className={compactHeader ? "sr-only" : undefined}>Discard</span>
                     </button>
                   )
                 )}
                 <button
                   type="button"
-                  className="grid h-7 w-7 place-items-center rounded text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                  className="grid h-7 w-7 place-items-center rounded text-app-muted-foreground hover:bg-app-surface-muted hover:text-slate-100"
                   onClick={() => {
                     setBatchDiscardConfirm(false);
                     if (onClearSelection) onClearSelection();
@@ -1459,111 +1507,14 @@ function FileListImpl({
         })()}
 
         {!collapsed && (
-          <CardContent className="flex-1 min-w-0 p-0 overflow-hidden">
+          <CardContent className="min-h-0 min-w-0 flex-1 p-0 overflow-hidden">
             <ScrollArea
-              className="h-full min-w-0 px-2 pt-2 select-none"
+              className="h-full min-h-0 min-w-0 px-2 pt-2 select-none"
               ref={scrollAreaRef}
               onScroll={handleScroll}
               data-testid="changes-scroll-region"
             >
-            {/* Mobile multi-select toolbar */}
-            {isMobile && mobileSelectionMode && (selectedFiles?.length ?? 0) > 0 && (
-              <div className="z-10 flex items-center justify-between gap-2 px-3 py-2 bg-slate-900/95 backdrop-blur-sm border-b border-slate-700" data-testid="mobile-selection-toolbar">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    className="p-1 rounded hover:bg-slate-700 transition-colors"
-                    onClick={onExitSelectionMode}
-                    aria-label="Exit selection mode"
-                  >
-                    <X className="h-4 w-4 text-slate-400" />
-                  </button>
-                  <span className="text-sm text-slate-200" aria-live="polite">
-                    {selectedFiles?.length ?? 0} file{(selectedFiles?.length ?? 0) !== 1 ? "s" : ""} selected
-                  </span>
-                </div>
-                <div className="flex items-center gap-1">
-                  {selectionHasUnstaged && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="h-7 px-2 border-emerald-500/40 text-emerald-200 hover:bg-emerald-900/20"
-                      onClick={() => {
-                        const unstaged = selectedFiles?.filter((e) => !e.staged).map((e) => e.path) ?? [];
-                        if (unstaged.length > 0) onStagePaths?.(unstaged);
-                      }}
-                      disabled={false}
-                      style={{ background: "transparent" }}
-                    >
-                      Stage
-                    </Button>
-                  )}
-                  {selectionHasStaged && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="h-7 px-2"
-                      onClick={() => {
-                        const staged = selectedFiles?.filter((e) => e.staged).map((e) => e.path) ?? [];
-                        staged.forEach((p) => onUnstageFile(p));
-                      }}
-                      disabled={false}
-                      style={{ background: "transparent" }}
-                    >
-                      Unstage
-                    </Button>
-                  )}
-                  {selectionHasDiscardable && (
-                    batchDiscardConfirm ? (
-                      <>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="h-7 px-2 border-red-400/60 bg-red-500/15 text-red-100 hover:bg-red-500/25"
-                          onClick={() => {
-                            const discardable = selectedFiles?.filter((e) => !e.staged) ?? [];
-                            const tracked = discardable
-                              .filter((e) => !(files?.untracked ?? []).includes(e.path))
-                              .map((e) => e.path);
-                            const untracked = discardable
-                              .filter((e) => (files?.untracked ?? []).includes(e.path))
-                              .map((e) => e.path);
-                            if (tracked.length > 0) onDiscardPaths?.(tracked, false);
-                            if (untracked.length > 0) onDiscardPaths?.(untracked, true);
-                            setBatchDiscardConfirm(false);
-                          }}
-                          disabled={isDiscarding}
-                          style={{ background: "transparent" }}
-                        >
-                          Discard {selectedFiles?.filter((e) => !e.staged).length ?? 0}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="h-7 px-2"
-                          onClick={() => setBatchDiscardConfirm(false)}
-                          style={{ background: "transparent" }}
-                        >
-                          Cancel
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="h-7 px-2 border-red-400/40 text-red-200 hover:bg-red-900/20"
-                        onClick={() => setBatchDiscardConfirm(true)}
-                        disabled={isDiscarding}
-                        style={{ background: "transparent" }}
-                      >
-                        Discard
-                      </Button>
-                    )
-                  )}
-                </div>
-              </div>
-            )}
-              <div style={{ paddingBottom: isMobile ? 72 : 12 }}>
+              <div className="pb-3">
                 {fileViewMode === "tree" ? (
                   <ProjectTreeView
                     onSelectFile={(path) => {
@@ -1592,10 +1543,9 @@ function FileListImpl({
                       binaryFiles={binarySet}
                       runIndex={runIndex}
                       onOpenRun={openRun}
-                      maxPathChars={maxPathChars}
                       selectedKeySet={selectedKeys}
                       selectionKey={selectionKey}
-                      onSelectFile={onSelectFile}
+                      onSelectFile={handleSelectFileInMode}
                       pendingPaths={pendingPaths}
                       isDiscarding={isDiscarding}
                       isIgnoring={isIgnoring}
@@ -1607,6 +1557,7 @@ function FileListImpl({
                       resolvedGroups={resolvedGroups}
                       onOpenMobileActions={handleOpenMobileActions}
                       onContextMenu={handleFileContextMenu}
+                      selectionMode={selectionMode}
                       mobileSelectionMode={mobileSelectionMode}
                       onLongPress={handleLongPress}
                       onMobileTap={handleMobileTap}
@@ -1619,20 +1570,20 @@ function FileListImpl({
 
                 {loading && !files && (
                   <div role="status" aria-label="Loading repository changes" data-testid="changes-loading" className="space-y-3 p-4 animate-pulse">
-                    {[0, 1, 2, 3, 4].map((row) => <div key={row} className="flex items-center gap-3"><div className="h-4 w-4 rounded bg-slate-800" /><div className="h-3 rounded bg-slate-800" style={{ width: `${42 + row * 9}%` }} /></div>)}
+                    {[0, 1, 2, 3, 4].map((row) => <div key={row} className="flex items-center gap-3"><div className="h-4 w-4 rounded bg-app-surface-muted" /><div className="h-3 rounded bg-app-surface-muted" style={{ width: `${42 + row * 9}%` }} /></div>)}
                     <span className="sr-only">Loading repository changes…</span>
                   </div>
                 )}
                 {loadError && !loading && (
                   <div role="alert" data-testid="changes-load-error" className="m-4 rounded-lg border border-rose-900/70 bg-rose-950/30 p-4 text-sm">
                     <p className="text-rose-200">{files ? "Could not refresh repository changes." : "Could not load repository changes."}</p>
-                    {files && <p className="mt-1 text-xs text-slate-400">The list may be out of date. Retry to check the current files.</p>}
-                    <p className="mt-1 break-words text-xs text-slate-400">{loadError}</p>
+                    {files && <p className="mt-1 text-xs text-app-muted-foreground">The list may be out of date. Retry to check the current files.</p>}
+                    <p className="mt-1 break-words text-xs text-app-muted-foreground">{loadError}</p>
                     <Button size="sm" className="mt-3" onClick={onRetryLoad}>Retry</Button>
                   </div>
                 )}
                 {!files && !loading && !loadError && (
-                  <div role="status" data-testid="changes-status-idle" className="m-4 rounded-lg border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-300">
+                  <div role="status" data-testid="changes-status-idle" className="m-4 rounded-lg border border-slate-800 bg-app-surface/60 p-4 text-sm text-slate-300">
                     <p>Repository status is not available yet.</p>
                     <Button size="sm" className="mt-3" onClick={onRetryLoad}>Load changes</Button>
                   </div>
@@ -1658,7 +1609,7 @@ function FileListImpl({
                     data-testid="filter-empty-state"
                   >
                     <File className="h-6 w-6 text-slate-700 mb-1.5" />
-                    <p className="text-[13px] text-slate-400">
+                    <p className="text-[13px] text-app-muted-foreground">
                       No files in “{listFilter === "agents" ? "Agents" : listFilter === "staged" ? "Staged" : "Conflicts"}”.
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-600">
@@ -1666,7 +1617,7 @@ function FileListImpl({
                     </p>
                     <button
                       type="button"
-                      className="mt-2 inline-flex min-h-8 items-center rounded-md border border-slate-700 px-3 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                      className="mt-2 inline-flex min-h-8 items-center rounded-md border border-app-border px-3 text-xs font-medium text-slate-200 hover:bg-app-surface-muted"
                       onClick={() => setListFilter("all")}
                     >
                       Show all changes
@@ -1676,6 +1627,99 @@ function FileListImpl({
               </div>
             </ScrollArea>
           </CardContent>
+        )}
+
+        {!collapsed && isMobile && mobileSelectionMode && (selectedFiles?.length ?? 0) > 0 && (
+          <div className="gct-mobile-selection-toolbar shrink-0 flex items-center justify-between gap-2 px-3 py-2 bg-app-surface/95 backdrop-blur-sm border-t border-app-border" data-testid="mobile-selection-toolbar">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="p-1 rounded hover:bg-slate-700 transition-colors"
+                onClick={onExitSelectionMode}
+                aria-label="Exit selection mode"
+              >
+                <X className="h-4 w-4 text-app-muted-foreground" />
+              </button>
+              <span className="text-sm text-slate-200" aria-live="polite">
+                {selectedFiles?.length ?? 0} file{(selectedFiles?.length ?? 0) !== 1 ? "s" : ""} selected
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              {workAheadAction}
+              {selectionHasUnstaged && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-7 px-2 border-emerald-500/40 text-emerald-200 hover:bg-emerald-900/20 !bg-transparent"
+                  onClick={() => {
+                    const unstaged = selectedFiles?.filter((e) => !e.staged).map((e) => e.path) ?? [];
+                    if (unstaged.length > 0) onStagePaths?.(unstaged);
+                  }}
+                  disabled={false}
+                >
+                  Stage
+                </Button>
+              )}
+              {selectionHasStaged && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-7 px-2 !bg-transparent"
+                  onClick={() => {
+                    const staged = selectedFiles?.filter((e) => e.staged).map((e) => e.path) ?? [];
+                    staged.forEach((p) => onUnstageFile(p));
+                  }}
+                  disabled={false}
+                >
+                  Unstage
+                </Button>
+              )}
+              {selectionHasDiscardable && (
+                batchDiscardConfirm ? (
+                  <>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="h-7 px-2 border-app-danger/60 bg-red-500/15 text-red-100 hover:bg-red-500/25 !bg-transparent"
+                      onClick={() => {
+                        const discardable = selectedFiles?.filter((e) => !e.staged) ?? [];
+                        const tracked = discardable
+                          .filter((e) => !(files?.untracked ?? []).includes(e.path))
+                          .map((e) => e.path);
+                        const untracked = discardable
+                          .filter((e) => (files?.untracked ?? []).includes(e.path))
+                          .map((e) => e.path);
+                        if (tracked.length > 0) onDiscardPaths?.(tracked, false);
+                        if (untracked.length > 0) onDiscardPaths?.(untracked, true);
+                        setBatchDiscardConfirm(false);
+                      }}
+                      disabled={isDiscarding}
+                    >
+                      Discard {selectedFiles?.filter((e) => !e.staged).length ?? 0}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="h-7 px-2 !bg-transparent"
+                      onClick={() => setBatchDiscardConfirm(false)}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="h-7 px-2 border-app-danger/40 text-red-200 hover:bg-red-900/20 !bg-transparent"
+                    onClick={() => setBatchDiscardConfirm(true)}
+                    disabled={isDiscarding}
+                  >
+                    Discard
+                  </Button>
+                )
+              )}
+            </div>
+          </div>
         )}
       </Card>
 
@@ -1799,7 +1843,7 @@ function FileListImpl({
             {(mobileActionFileInfo.isUnstaged ||
               mobileActionFileInfo.isUntracked) && (
               <BottomSheetAction
-                icon={<Trash2 className="h-5 w-5 text-red-400" />}
+                icon={<Trash2 className="h-5 w-5 text-app-danger" />}
                 label="Discard changes"
                 description={
                   mobileActionFileInfo.isUntracked

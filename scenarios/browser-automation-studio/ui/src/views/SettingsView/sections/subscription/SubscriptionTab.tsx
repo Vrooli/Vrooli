@@ -7,7 +7,7 @@ import { OperationLogModal } from './OperationLogModal';
 import { FeatureAccessList } from './FeatureAccessList';
 import { UpgradePromptSection } from './UpgradePromptSection';
 import { LoadingSpinner } from '@shared/ui';
-import { MonetizationAccountPanel } from '@vrooli/react-component-library/MonetizationAccount/2.0.2';
+import { MonetizationAccountPanel } from '@vrooli/react-component-library/MonetizationAccount/2';
 import { resolveUpgradeDestination } from '@shared/upgradeDestination';
 
 function statusLabel(status: string | undefined, configured: boolean): string {

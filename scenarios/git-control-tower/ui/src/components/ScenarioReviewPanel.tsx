@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { ClipboardCheck, Loader2, ChevronDown, Camera } from "lucide-react";
-import { Card, CardHeader, CardTitle } from "./ui/card";
+import { Card, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { useTriggerVisualCapture, useCapabilities } from "../lib/hooks";
 import { getCapturePresets } from "../lib/api";
 import type { CapturePreset, RepoFileStats, AgentContextItem } from "../lib/api";
@@ -150,7 +150,7 @@ export function ScenarioReviewPanel({ scenarioSlug, repoId, fileStats, onChangeS
           className={`px-4 ${isMobile ? "py-3 text-sm" : "py-2 text-xs"} font-medium border-b-2 transition-colors whitespace-nowrap ${
             activeTab === tab
               ? "text-blue-400 border-blue-400"
-              : "text-slate-400 border-transparent hover:text-slate-200"
+              : "text-app-muted-foreground border-transparent hover:text-slate-200"
           }`}
         >
           {tabLabels[tab]}
@@ -248,7 +248,7 @@ export function ScenarioReviewPanel({ scenarioSlug, repoId, fileStats, onChangeS
           <button
             type="button"
             onClick={() => setIsPickerOpen(true)}
-            className="px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300 hover:bg-slate-800/60 transition-colors"
+            className="px-3 py-1.5 rounded-lg border border-app-border text-xs text-slate-300 hover:bg-app-surface-muted/60 transition-colors"
           >
             Choose scenario
           </button>
@@ -270,7 +270,7 @@ export function ScenarioReviewPanel({ scenarioSlug, repoId, fileStats, onChangeS
     <Card className="h-full flex flex-col">
       <CardHeader className={`flex-row items-center justify-between space-y-0 ${isMobile ? "py-4 px-4" : "py-3"}`}>
         <CardTitle className="flex items-center gap-2 min-w-0">
-          <ClipboardCheck className="h-4 w-4 text-slate-400 shrink-0" />
+          <ClipboardCheck className="h-4 w-4 text-app-muted-foreground shrink-0" />
           <button
             type="button"
             onClick={() => setIsPickerOpen(true)}
@@ -284,7 +284,7 @@ export function ScenarioReviewPanel({ scenarioSlug, repoId, fileStats, onChangeS
           {basAvailable && activeTab !== "agent" && (
             <button
               type="button"
-              className={`${isMobile ? "h-11 w-11 touch-target" : "h-7 px-2"} inline-flex items-center justify-center gap-1 rounded text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-colors`}
+              className={`${isMobile ? "h-11 w-11 touch-target" : "h-7 px-2"} inline-flex items-center justify-center gap-1 rounded text-xs text-app-muted-foreground hover:text-slate-200 hover:bg-app-surface-muted/60 transition-colors`}
               onClick={handleCapture}
               disabled={isCapturing}
               title="Capture current screenshots"

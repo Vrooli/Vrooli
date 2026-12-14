@@ -20,7 +20,7 @@ export function ReplayEmptyState({ backgroundDecor }: ReplayEmptyStateProps) {
   return (
     <div
       className={clsx(
-        'relative flex h-64 items-center justify-center overflow-hidden rounded-3xl text-sm text-slate-200/80 transition-all duration-500',
+        'relative flex h-64 items-center justify-center overflow-hidden rounded-3xl text-sm text-[color:var(--color-neutral-slate-200)]/80 transition-all duration-500',
         backgroundDecor.containerClass,
       )}
       style={backgroundDecor.containerStyle}
@@ -34,7 +34,7 @@ export function ReplayEmptyState({ backgroundDecor }: ReplayEmptyStateProps) {
         )}
         style={contentStyle}
       >
-        <span className="max-w-sm text-xs text-slate-200/80 sm:text-sm">
+        <span className="max-w-sm text-xs text-[color:var(--color-neutral-slate-200)]/80 sm:text-sm">
           Replay timeline will appear once executions capture timeline artifacts.
         </span>
       </div>

@@ -54,8 +54,14 @@ without sign-in. Use `--connections-only` for owner data without inspecting
 local launchers or credentials. `--connector` matches an exact ID.
 
 The versioned JSON report separates source availability from the number of
-matches. A source can be skipped, available, partial or unavailable. Source
-errors exit nonzero and leave evidence from other sources in the report.
+matches. The managed connector inventory always lists all supported account
+types for connection checks: `unconfigured` means owner data was read and no
+account is saved, `configured` means its saved accounts are fresh and any
+supported provider check is accepted, `needs_attention` means at least one
+saved account needs action, while `unknown` means owner data could not be read.
+It also shows which connectors have a reviewed provider check. A source can be
+skipped, available, partial or unavailable. Source errors exit nonzero and
+leave evidence from other sources in the report.
 `--attention` filters the rows while preserving the original counts. Add
 `--check` to exit nonzero on attention items or no matches.
 
@@ -111,6 +117,13 @@ A legacy request ID
 without an operation requires checking current state before retrying with a
 new ID.
 
+For GitHub, create a fine-grained token limited to the repositories and
+read permissions required by your work, then save it through the same
+owner-controlled key flow. `integration-hub verify --connector github --id ID`
+checks `GET /user` and confirms GitHub recognizes the token. That check does
+not prove the token can access a particular repository or that its permissions
+are sufficient for a task.
+
 ## Use a saved key for one web search
 
 Choose the provider and use its exact scope when binding a saved key.
@@ -143,6 +156,24 @@ Web Search shares its live call budget, skips shared query caching and never
 falls back to another provider. Hub reads the current version at call time.
 The key stays inside Hub and the selected provider. This route grants no
 background access to projects, agents or scheduled jobs.
+
+## Use Firecrawl for one-page scrape
+
+Search and scraping have distinct bindings. Save a Firecrawl connection and
+bind it for page fetches before running the scrape command:
+
+```bash
+integration-hub bind --id research --connector firecrawl --scenario web-search --context page-fetch --required-scope search
+integration-hub scrape --id research --url https://example.org/page
+integration-hub unbind --id research --connector firecrawl --scenario web-search --context page-fetch
+```
+
+The owner assertion is read from `CF_ACCESS_JWT_ASSERTION`; do not put it in
+command arguments or logs. The command makes one request to Firecrawl's fixed
+scrape endpoint, asks for main-content Markdown, and returns a bounded result.
+The target page URL is sent to Firecrawl, which may charge credits. The Hub
+does not accept provider options, raw HTML, arbitrary upstream endpoints, or
+background jobs on this route. See the [Firecrawl scrape API contract](https://docs.firecrawl.dev/api-reference/endpoint/scrape).
 
 ## Refresh MCP health
 
@@ -192,7 +223,7 @@ check alone cannot establish that a tool invocation succeeded.
 
 Web Console proxies `GET /api/v1/integrations/mcp-checks` and a JSON POST
 to the same path with a single field such as `{"id":"firecrawl"}` to
-the Hub's `/mcp-checks`. Both require an independent signed owner.
+the Hub's `/api/v1/integrations/mcp-checks`. Both require an independent signed owner.
 
 ## Find a tool by task
 
@@ -209,6 +240,38 @@ that replace a built-in definition are excluded. The result separates
 `protocol_state` from `last_call` and reports credential state when required.
 A missing call field means direct call tracking is unavailable for that
 entry. Use the exact status check below for a pass or fail decision.
+
+## Use host-authenticated portfolio MCPs
+
+The shared catalog also offers Cloudflare API, Vercel, Linear read-only,
+Supabase, Sentry, Notion, and Stripe MCPs. They are available for explicit Claude run selection; they are not
+included in the unauthenticated public-call surface. Use `vrooli mcp inventory`
+to review local eligibility and `vrooli mcp show ID` for the reviewed setup
+metadata. API Library's Integrations search links each entry to its exact
+official endpoint and source documentation.
+
+```bash
+vrooli mcp inventory
+vrooli mcp show cloudflare-api
+vrooli mcp show vercel-platform
+vrooli mcp show linear-readonly
+vrooli mcp show supabase-research
+vrooli mcp show sentry-observability
+vrooli mcp show notion-workspace
+vrooli mcp show stripe-payments
+vrooli agent launch --runner claude --mcp linear-readonly
+```
+
+OAuth is managed by the selected client. Hub status therefore reports
+`host_managed_unverified`: it cannot read the client's token or prove provider
+access. Linear uses the provider's read-only endpoint. Cloudflare's `execute`
+and Vercel's project tools can make changes. Supabase is configured with its
+read-only database mode and selected feature groups, but should be scoped to the
+intended project before connecting. Sentry can manage projects; Notion can edit
+workspace content. Stripe exposes generic API writes including payment and
+refund actions. Use a Stripe sandbox for development and review every proposed
+operation. Review each provider's OAuth permissions and confirm each write in
+the client before using these servers.
 
 ## Use public MCP tools
 
@@ -266,14 +329,14 @@ before retrying. The provider may already have performed the operation.
 
 ## Check a provider
 
-Run `integration-hub connectors` to see each supported `provider_check` destination.
+Run `integration-hub connectors` to see each supported `provider_check` destination and its `provider_check_docs` source.
 Only an independent human owner can run a check. For example, after creating
 the Firecrawl connection above, run `integration-hub verify --connector firecrawl --id research`.
 This sends the stored key to the fixed [Firecrawl usage endpoint](https://docs.firecrawl.dev/api-reference/endpoint/credit-usage).
-Other supported providers use the [reviewed metadata endpoints](../../../packages/cli-core/keycatalog/verification.go).
+Other supported providers include their official contract reference in the connector metadata.
 Entries without a destination support local checks only.
 
-The CLI calls `POST /provider-checks` with JSON `{"id":"research","connector":"firecrawl"}`.
+The CLI calls `POST /api/v1/integrations/provider-checks` with JSON `{"id":"research","connector":"firecrawl"}`.
 The Hub allows one in-flight check per owner and connection, with up to
 three provider checks in progress. If an overlapping request returns HTTP 429,
 wait for the running check to finish and read status before retrying. Canceling

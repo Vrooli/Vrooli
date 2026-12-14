@@ -14,6 +14,30 @@ import (
 	"github.com/vrooli/api-core/discovery"
 )
 
+type artifactResponseWriter struct {
+	http.ResponseWriter
+	started bool
+}
+
+func (w *artifactResponseWriter) WriteHeader(status int) {
+	w.started = true
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *artifactResponseWriter) Write(p []byte) (int, error) {
+	if !w.started {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+func (w *artifactResponseWriter) Flush() {
+	w.started = true
+	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}
+
 // handleRunArtifact proxies any opaque Test Genie evidence artifact so the
 // browser stays single-origin. It forwards the Range
 // header so the <video> element can seek, and copies the streaming-relevant
@@ -27,7 +51,7 @@ func (s *Server) handleRunArtifact(w http.ResponseWriter, r *http.Request) {
 		artifactID = strings.TrimSpace(r.URL.Query().Get("artifact_id"))
 	}
 	if scenario == "" || artifactID == "" {
-		http.Error(w, "scenario and artifact_id are required", http.StatusBadRequest)
+		NewResponse(w).BadRequest("scenario and artifact_id are required")
 		return
 	}
 
@@ -36,7 +60,8 @@ func (s *Server) handleRunArtifact(w http.ResponseWriter, r *http.Request) {
 
 	base, err := discovery.ResolveScenarioURLDefault(ctx, "test-genie")
 	if err != nil {
-		http.Error(w, fmt.Sprintf("resolve test-genie: %v", err), http.StatusBadGateway)
+		s.logf("WARN: resolve Test Genie for run artifact failed: %v", err)
+		NewResponse(w).Error(http.StatusBadGateway, "test-genie is unavailable")
 		return
 	}
 
@@ -48,11 +73,15 @@ func (s *Server) handleRunArtifact(w http.ResponseWriter, r *http.Request) {
 
 	target, err := ownerEndpoint(base, route)
 	if err != nil {
-		http.Error(w, "invalid artifact location", http.StatusBadRequest)
+		NewResponse(w).BadRequest("invalid artifact location")
 		return
 	}
-	if err := proxyRunArtifact(ctx, w, r, s.httpDoer, target); err != nil {
-		http.Error(w, fmt.Sprintf("fetch video: %v", err), http.StatusBadGateway)
+	tracked := &artifactResponseWriter{ResponseWriter: w}
+	if err := proxyRunArtifact(ctx, tracked, r, s.httpDoer, target); err != nil {
+		s.logf("WARN: workflow video artifact proxy failed: %v", err)
+		if !tracked.started {
+			NewResponse(w).Error(http.StatusBadGateway, "failed to fetch video artifact")
+		}
 	}
 }
 

@@ -51,8 +51,17 @@ const defaultEngagementSlug = "wip"
 // (on PATH, e.g. `scenario-dependency-analyzer`). It is the single seam every
 // engagement verb routes external calls through, so tests inject a recorder.
 var runCommand = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return runCommandWithEnvironment(ctx, nil, name, args...)
+}
+
+// runCommandWithEnvironment executes a command with an explicit environment
+// when one is provided. A nil environment inherits the current process env.
+func runCommandWithEnvironment(ctx context.Context, env []string, name string, args ...string) ([]byte, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, name, args...)
+	if env != nil {
+		cmd.Env = env
+	}
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
@@ -63,6 +72,34 @@ var runCommand = func(ctx context.Context, name string, args ...string) ([]byte,
 		return stdout.Bytes(), fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, msg)
 	}
 	return stdout.Bytes(), nil
+}
+
+// runQuiesceCommand deliberately drops run identity for the default local
+// promotion drain. Agent Manager admits this exact non-forced operation through
+// a loopback-only boundary; an ambient or expired run token must not turn local
+// shadow promotion back into an agent-identity operation.
+var runQuiesceCommand = func(ctx context.Context, args ...string) ([]byte, error) {
+	env := withoutEnvironmentKeys(os.Environ(), "VROOLI_AGENT_IDENTITY_TOKEN")
+	return runCommandWithEnvironment(ctx, env, "agent-manager", args...)
+}
+
+func withoutEnvironmentKeys(env []string, keys ...string) []string {
+	blocked := make(map[string]struct{}, len(keys))
+	for _, key := range keys {
+		blocked[key] = struct{}{}
+	}
+	filtered := make([]string, 0, len(env))
+	for _, entry := range env {
+		key, _, ok := strings.Cut(entry, "=")
+		if !ok {
+			filtered = append(filtered, entry)
+			continue
+		}
+		if _, drop := blocked[key]; !drop {
+			filtered = append(filtered, entry)
+		}
+	}
+	return filtered
 }
 
 // cliVrooliRunner bridges the typed vrooli CLI client onto this package's single

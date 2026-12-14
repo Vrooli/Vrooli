@@ -57,7 +57,11 @@ func (s *Service) PreviewExactPurge(ctx context.Context, id uuid.UUID) (ExactPur
 		return ExactPurgePreview{}, err
 	}
 	defer release()
-	return s.inspectExact(ctx, id)
+	target, err := s.exactTarget(ctx, id)
+	if err != nil {
+		return ExactPurgePreview{}, err
+	}
+	return s.inspectExact(ctx, target)
 }
 
 // PurgeExact deletes one execution only after the caller repeats the UUID and
@@ -80,7 +84,11 @@ func (s *Service) PurgeExact(ctx context.Context, id uuid.UUID, confirmation str
 	}
 	defer release()
 
-	current, err := s.inspectExact(ctx, id)
+	target, err := s.exactTarget(ctx, id)
+	if err != nil {
+		return ExactPurgePreview{}, err
+	}
+	current, err := s.inspectExact(ctx, target)
 	if err != nil {
 		return ExactPurgePreview{}, err
 	}
@@ -91,11 +99,7 @@ func (s *Service) PurgeExact(ctx context.Context, id uuid.UUID, confirmation str
 	if err != nil {
 		return ExactPurgePreview{}, err
 	}
-	root, err := canonicalRecordingsRoot(s.recordingsRoot)
-	if err != nil {
-		return ExactPurgePreview{}, err
-	}
-	if entry == nil || entry.ID != id || entry.Status != preview.Status || filepath.Clean(entry.ResultPath) != filepath.Join(root, id.String(), "result.json") {
+	if !target.matches(entry) {
 		return ExactPurgePreview{}, ErrExactPreviewChanged
 	}
 	dir, err := canonicalExecutionDir(s.recordingsRoot, id)
@@ -124,23 +128,43 @@ func (s *Service) PurgeExact(ctx context.Context, id uuid.UUID, confirmation str
 	return current, nil
 }
 
-func (s *Service) inspectExact(ctx context.Context, id uuid.UUID) (ExactPurgePreview, error) {
+// Snapshot the ownership fields before the separate inventory read. Neither
+// a conflicting inventory nor a changed final lookup authorizes cleanup.
+type exactTarget struct {
+	ID, WorkflowID     uuid.UUID
+	Status, ResultPath string
+}
+
+func (t exactTarget) matches(row *database.ExecutionIndex) bool {
+	return row != nil && row.ID == t.ID && row.WorkflowID == t.WorkflowID &&
+		row.Status == t.Status && row.ResultPath == t.ResultPath
+}
+
+func (s *Service) exactTarget(ctx context.Context, id uuid.UUID) (exactTarget, error) {
 	entry, err := s.store.GetExecution(ctx, id)
 	if errors.Is(err, database.ErrNotFound) || entry == nil && err == nil {
-		return ExactPurgePreview{}, ErrExactExecutionMissing
+		return exactTarget{}, ErrExactExecutionMissing
 	}
 	if err != nil {
-		return ExactPurgePreview{}, fmt.Errorf("read execution metadata: %w", err)
+		return exactTarget{}, fmt.Errorf("read execution metadata: %w", err)
 	}
 	if !database.IsTerminalStatus(entry.Status) {
-		return ExactPurgePreview{}, ErrExactExecutionActive
+		return exactTarget{}, ErrExactExecutionActive
 	}
+	if id == uuid.Nil || entry.ID != id || entry.WorkflowID == uuid.Nil {
+		return exactTarget{}, ErrExactInventoryInvalid
+	}
+	return exactTarget{entry.ID, entry.WorkflowID, entry.Status, entry.ResultPath}, nil
+}
+
+func (s *Service) inspectExact(ctx context.Context, entry exactTarget) (ExactPurgePreview, error) {
+	id := entry.ID
 	root, err := canonicalRecordingsRoot(s.recordingsRoot)
 	if err != nil {
 		return ExactPurgePreview{}, err
 	}
 	dir := filepath.Join(root, id.String())
-	if entry.ID == uuid.Nil || entry.ID != id || filepath.Clean(entry.ResultPath) != filepath.Join(dir, "result.json") {
+	if entry.ResultPath != filepath.Join(dir, "result.json") {
 		return ExactPurgePreview{}, ErrExactInventoryInvalid
 	}
 	all, total, err := s.store.ListExecutions(ctx, database.ExecutionQuery{})
@@ -160,6 +184,9 @@ func (s *Service) inspectExact(ctx context.Context, id uuid.UUID) (ExactPurgePre
 		}
 		seen[other.ID] = struct{}{}
 		if other.ID == id {
+			if !entry.matches(other) {
+				return ExactPurgePreview{}, ErrExactInventoryInvalid
+			}
 			continue
 		}
 		otherDir := filepath.Join(root, other.ID.String())

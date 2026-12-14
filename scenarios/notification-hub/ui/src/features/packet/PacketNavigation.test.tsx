@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation, useParams } from "react-router-dom";
 import { renderWithProviders } from "../../test-utils";
 import { conversationsClient } from "../../api/notifications";
 import { strings } from "../../consts/strings";
-import { PacketNavigation, usePacketNavigation, usePacketSwipe } from "./PacketNavigation";
+import { PacketNavigation, usePacketNavigation } from "./PacketNavigation";
 
 vi.mock("../../api/notifications", () => ({ conversationsClient: { listAsks: vi.fn() } }));
 
@@ -14,7 +14,6 @@ function Example() {
   const { askId } = useParams();
   const current = askId ?? location.pathname.split("/").pop() ?? "";
   const navigation = usePacketNavigation(current, "/asks");
-  usePacketSwipe(navigation);
   return <><PacketNavigation navigation={navigation} /><output data-testid="location">{location.pathname}</output></>;
 }
 

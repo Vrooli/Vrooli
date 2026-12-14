@@ -10,7 +10,7 @@ import { FilterChips } from "../../components/FilterChips";
 import { ListGroup } from "../../components/ListRow";
 import { Page } from "../../components/Page";
 import { EmptyNotice, InlineNote, QueryError } from "../../components/QueryNotice";
-import { SkeletonRows } from "../../components/Skeleton";
+import { SkeletonRows } from "../../components/SkeletonRows";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useNow } from "../../hooks/useNow";

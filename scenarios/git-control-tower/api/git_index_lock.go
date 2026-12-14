@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -16,6 +17,10 @@ import (
 // considered stale. A brief grace period avoids racing with a git process
 // that just created the lock.
 const staleLockAge = 5 * time.Second
+
+// Keep stale-lock recovery from removing reservations owned by this process.
+var indexLockCleanupMu sync.Mutex
+var activeIndexLocks = map[string]struct{}{}
 
 // index.lock retry tuning. The per-repo mutex only serializes in-process
 // writers; external git/IDE/pre-commit (vrooli hygiene) can create index.lock
@@ -69,10 +74,18 @@ func retryOnIndexLock(
 	build func() *exec.Cmd,
 	run func(*exec.Cmd) ([]byte, error),
 ) ([]byte, error) {
+	return retryOutputOnIndexLock(ctx, attempts, base, func() ([]byte, error) {
+		return run(build())
+	})
+}
+
+// retryOutputOnIndexLock shares bounded index-lock retry policy with command
+// adapters whose execution seam is not represented by *exec.Cmd.
+func retryOutputOnIndexLock(ctx context.Context, attempts int, base time.Duration, run func() ([]byte, error)) ([]byte, error) {
 	var out []byte
 	var err error
 	for attempt := 1; attempt <= attempts; attempt++ {
-		out, err = run(build())
+		out, err = run()
 		if err == nil || !outputIndicatesIndexLock(out) {
 			return out, err
 		}
@@ -116,6 +129,11 @@ func runCombined(cmd *exec.Cmd) ([]byte, error) {
 // Returns true if a stale lock was removed.
 func cleanStaleLock(repoDir string) bool {
 	lockPath := filepath.Join(repoDir, ".git", "index.lock")
+	indexLockCleanupMu.Lock()
+	defer indexLockCleanupMu.Unlock()
+	if _, active := activeIndexLocks[lockPath]; active {
+		return false
+	}
 
 	info, err := os.Stat(lockPath)
 	if err != nil {

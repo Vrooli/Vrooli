@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	lifecycleflow "git-control-tower/internal/baseline/lifecycleflow/flow"
 	"git-control-tower/internal/git"
 )
 
@@ -42,6 +43,102 @@ type LifecycleRecord struct {
 	RunID      string          `json:"run_id,omitempty"`
 	Error      string          `json:"error,omitempty"`
 	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+// LifecycleEvent is a GCT-owned write to one durable baseline identity.
+// Beginning another capture advances Generation; settlement never does.
+type LifecycleEvent string
+
+// LifecycleGenerationAny is used only by identity-wide actions such as a new
+// capture admission or a delete against a legacy manifest. Capture settlement
+// always names its exact generation.
+const LifecycleGenerationAny int64 = -1
+
+const (
+	LifecycleBeginCapture      LifecycleEvent = "begin_capture"
+	LifecycleReplaceCaptureRun LifecycleEvent = "replace_capture_run"
+	LifecycleMarkReady         LifecycleEvent = "mark_ready"
+	LifecycleMarkFailed        LifecycleEvent = "mark_failed"
+	LifecycleMarkDeleted       LifecycleEvent = "mark_deleted"
+)
+
+// TransitionLifecycle is the pure owner for the durable baseline identity.
+// A deleted row is a tombstone for its generation. A new capture may reopen
+// the identity only by incrementing the generation; capture-run replacement
+// stays within the generation and fences an older finalizer by RunID.
+func TransitionLifecycle(current LifecycleRecord, event LifecycleEvent, expectedGeneration int64, expectedRunID, runID, message string, now time.Time) (LifecycleRecord, error) {
+	if strings.TrimSpace(current.Scenario) == "" || strings.TrimSpace(current.Branch) == "" || strings.TrimSpace(current.Name) == "" {
+		return current, fmt.Errorf("baseline lifecycle identity is required")
+	}
+	if expectedGeneration != LifecycleGenerationAny && current.Generation != expectedGeneration {
+		return current, fmt.Errorf("baseline lifecycle generation changed from %d to %d", expectedGeneration, current.Generation)
+	}
+	if now.IsZero() {
+		return current, fmt.Errorf("baseline lifecycle transition time is required")
+	}
+	flowState := lifecycleflow.State(current.Status)
+	if current.Status == "" {
+		flowState = lifecycleflow.StateAbsent
+	}
+	flowEvent, ok := map[LifecycleEvent]lifecycleflow.Event{
+		LifecycleBeginCapture:      lifecycleflow.EventBeginCapture,
+		LifecycleReplaceCaptureRun: lifecycleflow.EventReplaceRun,
+		LifecycleMarkReady:         lifecycleflow.EventMarkReady,
+		LifecycleMarkFailed:        lifecycleflow.EventMarkFailed,
+		LifecycleMarkDeleted:       lifecycleflow.EventMarkDeleted,
+	}[event]
+	if !ok {
+		return current, fmt.Errorf("unsupported baseline lifecycle event %q", event)
+	}
+	flowNext, err := lifecycleflow.TransitionBaselineIdentityLifecycle(flowState, flowEvent)
+	if err != nil {
+		return current, err
+	}
+	next := current
+	switch event {
+	case LifecycleBeginCapture:
+		if strings.TrimSpace(runID) == "" {
+			return current, fmt.Errorf("capture run id is required")
+		}
+		if current.Generation < 0 || current.Generation == int64(^uint64(0)>>1) {
+			return current, fmt.Errorf("baseline lifecycle generation cannot advance")
+		}
+		if current.Status != LifecycleCapturing || current.RunID != strings.TrimSpace(runID) {
+			next.Generation++
+		}
+		next.Status, next.RunID, next.Error = LifecycleStatus(flowNext), strings.TrimSpace(runID), ""
+	case LifecycleReplaceCaptureRun:
+		if current.Status != LifecycleCapturing {
+			return current, fmt.Errorf("replace capture run requires capturing lifecycle, got %q", current.Status)
+		}
+		if expectedRunID == "" || (current.RunID != expectedRunID && current.RunID != runID) {
+			return current, fmt.Errorf("capture lifecycle run changed from expected %q to %q", expectedRunID, current.RunID)
+		}
+		if strings.TrimSpace(runID) == "" {
+			return current, fmt.Errorf("capture run id is required")
+		}
+		next.Status, next.RunID, next.Error = LifecycleStatus(flowNext), strings.TrimSpace(runID), strings.TrimSpace(message)
+	case LifecycleMarkReady, LifecycleMarkFailed, LifecycleMarkDeleted:
+		if current.Generation == 0 && event == LifecycleMarkDeleted {
+			// A legacy manifest can be deleted before it has an owner record.
+			next.Generation = 1
+		}
+		if next.Generation < 1 {
+			return current, fmt.Errorf("baseline lifecycle must begin before %q", event)
+		}
+		if strings.TrimSpace(runID) != "" && current.Status != "" && strings.TrimSpace(current.RunID) != strings.TrimSpace(runID) {
+			return current, fmt.Errorf("baseline lifecycle run changed from %q to %q", current.RunID, runID)
+		}
+		if strings.TrimSpace(runID) != "" {
+			next.RunID = strings.TrimSpace(runID)
+		}
+		next.Status, next.Error = LifecycleStatus(flowNext), strings.TrimSpace(message)
+	}
+	next.UpdatedAt = now.UTC()
+	if err := next.Validate(); err != nil {
+		return current, err
+	}
+	return next, nil
 }
 
 // LifecycleAuditEntry records an operator-visible lifecycle repair decision.

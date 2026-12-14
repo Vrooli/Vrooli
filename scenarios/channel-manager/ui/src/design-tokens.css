@@ -23,7 +23,6 @@
   --radius-pill: 9999px;
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "Fira Code", "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
-  --spacing-unit: 0.25rem;
   --touch-target: 44px;
   --sidebar-width: 20rem;
   --sidebar-min-width: 16.25rem;
@@ -57,7 +56,6 @@
   --ease-enter: cubic-bezier(0, 0, 0, 1);
   --ease-exit: cubic-bezier(0.3, 0, 1, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --elev-: initial;
   --elev-flat: none;
   --elev-floating: 0 4px 12px rgba(9, 18, 22, 0.12);
   --elev-modal: 0 4px 12px rgba(9, 18, 22, 0.1), 0 16px 48px rgba(9, 18, 22, 0.18);
@@ -75,12 +73,7 @@
   --provenance-cached: var(--color-warning);
   --provenance-measured: var(--color-success);
   --provenance-sample: #b7a6ff;
-  --radius-lg: 0.75rem;
-  --radius-md: 0.5rem;
-  --radius-none: 0;
   --radius-overlay: 1rem;
-  --radius-sm: 0.25rem;
-  --radius-xl: 1.25rem;
   --space-2xl: 48px;
   --space-2xs: 8px;
   --space-3xs: 4px;

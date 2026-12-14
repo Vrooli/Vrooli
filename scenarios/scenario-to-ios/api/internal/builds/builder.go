@@ -90,7 +90,11 @@ func (b Builder) Generate(ctx context.Context, request deliveryramp.BuildRequest
 	if root == "" {
 		root = filepath.Join(os.TempDir(), "vrooli-ios-builds")
 	}
-	hash := sha256.Sum256([]byte(bundleDigest + "\x00" + bundleID + "\x00" + strconv.Itoa(sdk)))
+	channel, err := deliveryramp.MobileDistribution(request.Parameters["distribution"], "apple-store")
+	if err != nil {
+		return GeneratedProject{}, err
+	}
+	hash := sha256.Sum256([]byte(channel + "\x00" + bundleDigest + "\x00" + bundleID + "\x00" + strconv.Itoa(sdk)))
 	projectRoot := filepath.Join(root, hex.EncodeToString(hash[:8]))
 	if err := render(projectRoot, request.SourceRef, bundleID, sdk); err != nil {
 		return GeneratedProject{}, err
@@ -98,6 +102,9 @@ func (b Builder) Generate(ctx context.Context, request deliveryramp.BuildRequest
 	now := time.Now
 	if b.Now != nil {
 		now = b.Now
+	}
+	if err := deliveryramp.StampMobileDistribution(filepath.Join(projectRoot, "public"), channel); err != nil {
+		return GeneratedProject{}, err
 	}
 	return GeneratedProject{ProjectPath: projectRoot, SourceRef: request.SourceRef, BundleID: bundleID, SDK: sdk, GeneratedAt: now().UTC()}, nil
 }

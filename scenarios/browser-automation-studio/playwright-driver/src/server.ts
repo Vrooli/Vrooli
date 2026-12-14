@@ -1,3 +1,6 @@
+import * as protectedRoutes from './routes/protected-session';
+import { isLoopbackRequest } from './routes/session-close';
+import { isProtectedTransportPath, requestHasProtectedLease } from './session/protected-purpose';
 import { handleWorkspaceScope } from './routes/workspace-scope';
 import { createServer, type IncomingMessage, type ServerResponse } from 'http';
 import { loadConfig, logConfigTierWarnings, getConfigSummary, type Config } from './config';
@@ -58,6 +61,7 @@ async function main(): Promise<void> {
 
   // Create session manager
   const sessionManager = new SessionManager(config);
+  const protectedManager = new SessionManager(config);
   const startup = new AbortController();
 
   // Start session cleanup task
@@ -107,7 +111,14 @@ async function main(): Promise<void> {
   }
 
   // Setup router with all routes
-  const router = setupRoutes(sessionManager, cleanup, config, appLogger, new FaultController());
+  const router = setupRoutes(
+    sessionManager,
+    cleanup,
+    config,
+    appLogger,
+    new FaultController(),
+    protectedManager
+  );
 
   // Create main HTTP server
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
@@ -213,7 +224,7 @@ async function main(): Promise<void> {
     // for that request first leaves the external effect live during shutdown.
     // Closing the owned browser makes the effect uncertain immediately, and
     // the request then observes the normal aborted-session path.
-    await sessionManager.shutdown();
+    await Promise.all([sessionManager.shutdown(), protectedManager.shutdown()]);
 
     // Wait for in-flight requests to settle (with timeout)
     // Timeouts from constants.ts
@@ -322,14 +333,46 @@ function registerInstructionHandlers(): void {
  * - /session/*: Session lifecycle (start, run, reset, close)
  * - /session/:id/record/*: Record mode (start, stop, status, actions, validation)
  */
-function setupRoutes(
+export function setupRoutes(
   sessionManager: SessionManager,
   sessionCleanup: SessionCleanup,
   config: Config,
   appLogger: typeof logger,
-  faultController: FaultController
+  faultController: FaultController,
+  protectedManager: SessionManager
 ): routes.Router {
   const router = routes.createRouter();
+
+  // Keep protected pages out of ordinary session lookup, monitoring and reuse.
+  if (protectedManager === sessionManager)
+    throw new Error('Protected sessions require an isolated manager');
+  router.guard = (req, path) => {
+    if (isProtectedTransportPath(path)) return isLoopbackRequest(req);
+    const id = /^\/session\/([^/]+)/.exec(path)?.[1];
+    if (id && protectedManager.hasSession(id))
+      return path === '/session/' + id + '/close' && isLoopbackRequest(req);
+    return !requestHasProtectedLease(req, protectedManager);
+  };
+  router.post('/protected/session/start', (req, res) =>
+    protectedRoutes.handleProtectedSessionStart(req, res, protectedManager, config)
+  );
+  router.get('/protected/session/:id/observation', async (req, res, params) => {
+    const id = requireRouteParam(res, params, 'id');
+    if (id) await protectedRoutes.handleProtectedObservation(req, res, id, protectedManager);
+  });
+  for (const [operation, handler] of Object.entries({
+    navigate: protectedRoutes.handleProtectedNavigate,
+    fill: protectedRoutes.handleProtectedFill,
+    clear: protectedRoutes.handleProtectedClear,
+    submit: protectedRoutes.handleProtectedSubmit,
+    confirm: protectedRoutes.handleProtectedConfirm,
+    'count-records': protectedRoutes.handleProtectedCountRecords,
+  })) {
+    router.post('/protected/session/:id/' + operation, async (req, res, params) => {
+      const id = requireRouteParam(res, params, 'id');
+      if (id) await handler(req, res, id, protectedManager, config);
+    });
+  }
 
   // Health check
   router.get('/health', (req, res) => {
@@ -534,7 +577,12 @@ function setupRoutes(
     if (!sessionId) {
       return;
     }
-    await routes.handleSessionClose(req, res, sessionId, sessionManager);
+    await routes.handleSessionClose(
+      req,
+      res,
+      sessionId,
+      protectedManager.hasSession(sessionId) ? protectedManager : sessionManager
+    );
   });
   router.post('/session/:id/force-close', async (req, res, params) => {
     const sessionId = requireRouteParam(res, params, 'id');
@@ -678,7 +726,13 @@ function setupRoutes(
     if (!sessionId) {
       return;
     }
-    await routes.handleManagedFrameStream(req, res, sessionId, sessionManager, config.frameStreaming);
+    await routes.handleManagedFrameStream(
+      req,
+      res,
+      sessionId,
+      sessionManager,
+      config.frameStreaming
+    );
   });
   router.post('/session/:id/record/viewport', async (req, res, params) => {
     const sessionId = requireRouteParam(res, params, 'id');
@@ -756,7 +810,8 @@ function setupRoutes(
 }
 
 // Start server
-main().catch((error) => {
-  console.error('Failed to start server:', error);
-  process.exit(1);
-});
+if (require.main === module)
+  main().catch((error) => {
+    console.error('Failed to start server:', error);
+    process.exit(1);
+  });

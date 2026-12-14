@@ -115,7 +115,7 @@ export function AssetUploader({ defaultType = 'other', onUploadComplete }: Asset
           ${
             isDragging
               ? 'border-flow-accent bg-flow-accent/10 scale-[1.02]'
-              : 'border-gray-700 hover:border-gray-600 hover:bg-gray-800/30'
+              : 'border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-600)] hover:bg-[color:var(--color-neutral-gray-800)]/30'
           }
           ${isUploading ? 'opacity-60 cursor-wait' : ''}
         `}
@@ -123,24 +123,24 @@ export function AssetUploader({ defaultType = 'other', onUploadComplete }: Asset
         {isUploading ? (
           <>
             <Loader2 size={32} className="text-flow-accent animate-spin" />
-            <span className="text-sm text-gray-400">Uploading...</span>
+            <span className="text-sm text-[color:var(--color-neutral-gray-400)]">Uploading...</span>
           </>
         ) : (
           <>
             <div
-              className={`p-3 rounded-full ${isDragging ? 'bg-flow-accent/20' : 'bg-gray-800'}`}
+              className={`p-3 rounded-full ${isDragging ? 'bg-flow-accent/20' : 'bg-[color:var(--color-neutral-gray-800)]'}`}
             >
               {isDragging ? (
                 <ImageIcon size={24} className="text-flow-accent" />
               ) : (
-                <Upload size={24} className="text-gray-400" />
+                <Upload size={24} className="text-[color:var(--color-neutral-gray-400)]" />
               )}
             </div>
             <div className="text-center">
-              <span className="text-sm font-medium text-white block">
+              <span className="text-sm font-medium text-[color:var(--color-contrast-light)] block">
                 {isDragging ? 'Drop to upload' : 'Click or drag to upload'}
               </span>
-              <span className="text-xs text-gray-500 mt-1 block">
+              <span className="text-xs text-[color:var(--color-neutral-gray-500)] mt-1 block">
                 PNG, JPEG, or WebP up to {maxSizeMB}MB
               </span>
             </div>
@@ -160,15 +160,15 @@ export function AssetUploader({ defaultType = 'other', onUploadComplete }: Asset
 
       {/* Error Message */}
       {uploadError && (
-        <div className="flex items-start gap-3 p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
-          <AlertCircle size={18} className="text-red-400 flex-shrink-0 mt-0.5" />
+        <div className="flex items-start gap-3 p-3 bg-[color:var(--color-danger-red-500)]/10 border border-[color:var(--color-danger-red-500)]/30 rounded-lg">
+          <AlertCircle size={18} className="text-[color:var(--color-danger-red-400)] flex-shrink-0 mt-0.5" />
           <div className="flex-1">
-            <p className="text-sm text-red-300">{uploadError}</p>
+            <p className="text-sm text-[color:var(--color-danger-red-300)]">{uploadError}</p>
           </div>
           <button
             type="button"
             onClick={dismissError}
-            className="p-1 text-red-400 hover:text-red-300 transition-colors"
+            className="p-1 text-[color:var(--color-danger-red-400)] hover:text-[color:var(--color-danger-red-300)] transition-colors"
           >
             <X size={16} />
           </button>

@@ -1,12 +1,45 @@
 import { create } from "@bufbuild/protobuf";
+import type { ReactNode } from "react";
 import { LogoutResponseSchema, RefreshResponseSchema, type LogoutResponse, type RefreshResponse } from "@vrooli/proto-types/scenario-authenticator/v1/accounts/accounts_pb";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { operatorClient } from "../../api/desktop";
 import { ChatAccountProvider, useChatAccess } from "../chat/ChatAccount";
 import { renderWithProviders } from "../../test-utils";
-import { PortalAccountControl, PortalAccountSessionProvider } from "./PortalAccount";
+import { PortalAccountControl, PortalAccountSessionProvider, usePortalAccountSession } from "./PortalAccount";
+
+vi.mock("../../consts/selectors", async importOriginal => {
+  const actual = await importOriginal<typeof import("../../consts/selectors")>();
+  return {
+    ...actual,
+    selectors: {
+      ...actual.selectors,
+      account: {
+        control: "portal-account-control",
+        email: "portal-account-email",
+        password: "portal-account-password",
+        secondFactor: "portal-account-second-factor",
+        error: "portal-account-error",
+        submit: "portal-account-submit",
+        signOut: "portal-account-sign-out",
+        dialog: "portal-account-dialog",
+      },
+    },
+  };
+});
+
+vi.mock("../../consts/strings", async importOriginal => {
+  const actual = await importOriginal<typeof import("../../consts/strings")>();
+  const account = Object.fromEntries([
+    "accountHeading", "authenticating", "authenticationError", "close", "createAccount",
+    "email", "logoutError", "mfaRequired", "password", "register", "secondFactor",
+    "sessionExpired", "signIn", "signInHeading", "signOut", "signedIn", "signingOut",
+    "useExistingAccount",
+  ].map(key => [key, `account.${key}`]));
+  return { ...actual, strings: { ...actual.strings, account } };
+});
 
 const voiceSessionOptions = { headers: { "X-Portal-Voice-Session": "1" } };
 const testAccount = { id: "actor-1", realm: "local", email: "operator@example.test" };
@@ -45,27 +78,37 @@ function AccessIdentity() {
   return <output data-testid="chat-actor">{access?.account ? access.actor : "missing"}</output>;
 }
 
+function SessionChatAccountProvider({ children }: { children: ReactNode }) {
+  const { account } = usePortalAccountSession();
+  return <ChatAccountProvider account={account}>{children}</ChatAccountProvider>;
+}
+
 describe("PortalAccountControl", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
-  it("signs in through OperatorSessionService and supplies the verified Portal actor to chat", async () => {
+  it("validates credentials and signs in by Enter through OperatorSessionService", async () => {
+    const user = userEvent.setup();
     vi.spyOn(operatorClient, "login").mockResolvedValue(sessionResponse);
     renderWithProviders(
       <PortalAccountSessionProvider>
-        <ChatAccountProvider>
+        <SessionChatAccountProvider>
           <PortalAccountControl />
           <AccessIdentity />
-        </ChatAccountProvider>
+        </SessionChatAccountProvider>
       </PortalAccountSessionProvider>,
     );
 
     fireEvent.click(screen.getByTestId("portal-account-control"));
-    fireEvent.change(screen.getByTestId("portal-account-email"), { target: { value: "operator@example.test" } });
-    fireEvent.change(screen.getByTestId("portal-account-password"), { target: { value: "long-password" } });
-    fireEvent.click(screen.getByTestId("portal-account-submit"));
+    expect(within(screen.getByRole("form", { name: "account.signInHeading" })).getByRole("status")).toHaveTextContent("account.signInHeading");
+    const email = screen.getByTestId("portal-account-email");
+    await user.click(email);
+    await user.keyboard("{Enter}");
+    expect(operatorClient.login).not.toHaveBeenCalled();
+    await user.type(email, "operator@example.test");
+    await user.type(screen.getByTestId("portal-account-password"), "long-password{Enter}");
 
     await waitFor(() => expect(screen.getByTestId("chat-actor")).toHaveTextContent(JSON.stringify(["local", "actor-1"])));
     expect(operatorClient.login).toHaveBeenCalledWith({ email: "operator@example.test", password: "long-password" }, voiceSessionOptions);
@@ -107,7 +150,7 @@ describe("PortalAccountControl", () => {
       const access = useChatAccess();
       return <output data-testid="chat-token">{access?.account?.token ?? "missing"}</output>;
     }
-    renderWithProviders(<PortalAccountSessionProvider><ChatAccountProvider><PortalAccountControl /><TokenProbe /></ChatAccountProvider></PortalAccountSessionProvider>);
+    renderWithProviders(<PortalAccountSessionProvider><SessionChatAccountProvider><PortalAccountControl /><TokenProbe /></SessionChatAccountProvider></PortalAccountSessionProvider>);
     fireEvent.click(screen.getByTestId("portal-account-control"));
     fireEvent.change(screen.getByTestId("portal-account-email"), { target: { value: "operator@example.test" } });
     fireEvent.change(screen.getByTestId("portal-account-password"), { target: { value: "long-password" } });
@@ -147,7 +190,7 @@ describe("PortalAccountControl", () => {
     vi.spyOn(operatorClient, "login").mockResolvedValue(responseFor("actor-old", "access-old", 1));
     vi.spyOn(operatorClient, "refresh").mockReturnValue(refresh.promise);
     vi.spyOn(operatorClient, "logout").mockReturnValue(logout.promise);
-    renderWithProviders(<PortalAccountSessionProvider><ChatAccountProvider><PortalAccountControl /><AccessIdentity /></ChatAccountProvider></PortalAccountSessionProvider>);
+    renderWithProviders(<PortalAccountSessionProvider><SessionChatAccountProvider><PortalAccountControl /><AccessIdentity /></SessionChatAccountProvider></PortalAccountSessionProvider>);
 
     await signIn("old@example.test");
     await act(async () => { await Promise.resolve(); });
@@ -176,7 +219,7 @@ describe("PortalAccountControl", () => {
       .mockResolvedValueOnce(responseFor("actor-new", "access-new", 3600));
     vi.spyOn(operatorClient, "refresh").mockReturnValue(refresh.promise);
     vi.spyOn(operatorClient, "logout").mockResolvedValue({} as never);
-    renderWithProviders(<PortalAccountSessionProvider><ChatAccountProvider><PortalAccountControl /><AccessIdentity /></ChatAccountProvider></PortalAccountSessionProvider>);
+    renderWithProviders(<PortalAccountSessionProvider><SessionChatAccountProvider><PortalAccountControl /><AccessIdentity /></SessionChatAccountProvider></PortalAccountSessionProvider>);
 
     await signIn("old@example.test");
     await act(async () => { await Promise.resolve(); });

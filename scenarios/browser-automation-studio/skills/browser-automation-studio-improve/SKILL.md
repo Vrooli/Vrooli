@@ -30,7 +30,7 @@ Required reading:
 
 ### Rehabilitation goal
 
-BAS rehabilitation runs as orchestrated epochs (`large-effort-orchestration`). The
+BAS rehabilitation ran as finite-delivery epochs, a retired construct (`docs/agent-system/RULES.md`). The
 goal home `docs/internal/goal/` holds the goal, queue, epochs, targets and operator
 feedback; `docs/internal/TESTING.md` holds verification. The scoreboard is the
 preservation journey suite (`pnpm test:journeys` in `playwright-driver`, run

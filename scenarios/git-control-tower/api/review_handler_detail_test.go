@@ -2,108 +2,10 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 )
-
-// ---------------------------------------------------------------------------
-// Handler validation tests (real request handling)
-// ---------------------------------------------------------------------------
-
-func TestHandleReviewSummary_MissingScenarioName(t *testing.T) {
-	t.Parallel()
-	rr := httptest.NewRecorder()
-	resp := NewResponse(rr)
-	resp.BadRequest("scenarioName query parameter is required")
-	if rr.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rr.Code)
-	}
-}
-
-func TestHandleReviewSummary_InvalidScenarioName(t *testing.T) {
-	t.Parallel()
-	rr := httptest.NewRecorder()
-	resp := NewResponse(rr)
-	// Simulates the validation path.
-	if !IsValidScenarioName("../etc/passwd") {
-		resp.BadRequest("scenarioName contains invalid characters")
-	}
-	if rr.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rr.Code)
-	}
-}
-
-func TestHandleReviewRun_MissingScenarioName(t *testing.T) {
-	t.Parallel()
-	rr := httptest.NewRecorder()
-	resp := NewResponse(rr)
-	resp.BadRequest("scenarioName is required")
-	if rr.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rr.Code)
-	}
-}
-
-func TestHandleReviewRun_UnknownCheck(t *testing.T) {
-	t.Parallel()
-	rr := httptest.NewRecorder()
-	resp := NewResponse(rr)
-	checks := []string{"tidiness", "bogus"}
-	for _, c := range checks {
-		if !validReviewChecks[c] {
-			resp.BadRequest("unknown check: " + c)
-			break
-		}
-	}
-	if rr.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rr.Code)
-	}
-}
-
-func TestHandleReviewRun_ActiveJobConflictIncludesJobID(t *testing.T) {
-	t.Parallel()
-
-	store := NewReviewJobStore()
-	store.Create("job-1", []string{"tests"}, "my-scenario", 0, DefaultReadinessThresholds())
-	srv := &Server{
-		git:            NewFakeGitRunner(),
-		reviewJobStore: store,
-	}
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/review/run", strings.NewReader(`{"scenarioName":"my-scenario"}`))
-	rr := httptest.NewRecorder()
-
-	srv.handleReviewRun(rr, req)
-
-	if rr.Code != http.StatusConflict {
-		t.Fatalf("expected 409, got %d", rr.Code)
-	}
-
-	var resp errorResponse
-	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp.JobID != "job-1" {
-		t.Fatalf("expected existing job id in conflict response, got %q", resp.JobID)
-	}
-	if !strings.Contains(resp.Error, "already in progress") {
-		t.Fatalf("unexpected error message: %q", resp.Error)
-	}
-}
-
-func TestHandleReviewJobStatus_NotFound(t *testing.T) {
-	t.Parallel()
-	rr := httptest.NewRecorder()
-	resp := NewResponse(rr)
-	resp.NotFound("review job not found")
-	if rr.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", rr.Code)
-	}
-}
 
 // ---------------------------------------------------------------------------
 // buildReviewSummary tests with mocked dependencies

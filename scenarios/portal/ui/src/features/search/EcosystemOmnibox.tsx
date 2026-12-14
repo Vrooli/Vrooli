@@ -1,3 +1,5 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 import { useEffect, useMemo, useState } from "react";
 
 import { suggest, type SuggestResponse } from "../../api/search";
@@ -83,7 +85,7 @@ export function EcosystemOmnibox() {
       </div>
       <label className="flex flex-col gap-2 text-sm font-medium">
         <span>{t(strings.search.omnibox.inputLabel)}</span>
-        <textarea
+        <RclTextarea
           data-testid={selectors.search.input}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -100,7 +102,7 @@ export function EcosystemOmnibox() {
       {hits.length > 0 ? (
         <div data-testid={selectors.search.results} className="flex flex-col gap-2">
           {hits.map((hit, index) => (
-            <button
+            <RclButton
               key={`${hit.providerId}-${hit.path}-${index}`}
               type="button"
               data-testid={selectors.search.result({ index })}
@@ -117,7 +119,7 @@ export function EcosystemOmnibox() {
                 <span className="mt-1 block text-sm text-app-muted-foreground">{hit.snippet}</span>
               ) : null}
               {hit.path ? <span className="mt-1 block text-xs text-app-muted-foreground">{hit.path}</span> : null}
-            </button>
+            </RclButton>
           ))}
         </div>
       ) : null}

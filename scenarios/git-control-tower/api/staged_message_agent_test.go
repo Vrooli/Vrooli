@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,7 @@ import (
 type stagedWorkflowFake struct {
 	execution                             *ampb.WorkflowExecution
 	resultExecution                       *ampb.WorkflowExecution
+	trace                                 *apipb.GetWorkflowExecutionTraceResponse
 	start                                 *apipb.StartWorkflowExecutionRequest
 	startHeaders                          http.Header
 	starts, gets, waits, cancels, results int
@@ -38,6 +40,7 @@ type stagedWorkflowFake struct {
 	cancelStatus                          ampb.WorkflowExecutionStatus
 	startErr                              error
 	resultErr                             error
+	traceErr                              error
 }
 
 func TestStagedMessageAgentReadinessAcceptsOnlyFreshOwnerObservation(t *testing.T) {
@@ -117,6 +120,13 @@ func (f *stagedWorkflowFake) GetWorkflowExecution(context.Context, *connect.Requ
 	return connect.NewResponse(&apipb.WorkflowExecutionResponse{Execution: metadata}), nil
 }
 
+func (f *stagedWorkflowFake) GetWorkflowExecutionTrace(context.Context, *connect.Request[apipb.GetWorkflowExecutionTraceRequest]) (*connect.Response[apipb.GetWorkflowExecutionTraceResponse], error) {
+	if f.traceErr != nil {
+		return nil, f.traceErr
+	}
+	return connect.NewResponse(f.trace), nil
+}
+
 func (f *stagedWorkflowFake) GetWorkflowExecutionResult(_ context.Context, r *connect.Request[apipb.GetWorkflowExecutionResultRequest]) (*connect.Response[apipb.WorkflowExecutionResponse], error) {
 	f.results++
 	if !r.Msg.GetExplicitlyAuthorized() {
@@ -140,7 +150,6 @@ func TestStagedMessageAgentClassifiesResultReadFailureAsEvidenceUnavailable(t *t
 	}{
 		{name: "owner result", failRead: "result"},
 		{name: "supplied evidence receipt", format: 3, failRead: "evidence"},
-		{name: "complete inventory receipt", format: 4, failRead: "inventory"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := stagedmessages.DraftInput{FormatVersion: tc.format, JobID: "job-1", Snapshot: &advisoryv1.StagedMessageSnapshot{RepositoryId: "repo-1", Digest: "sha256:subject"}}
@@ -171,6 +180,69 @@ func TestStagedMessageAgentClassifiesResultReadFailureAsEvidenceUnavailable(t *t
 	}
 }
 
+func TestStagedMessageAgentReturnsEvidenceActuallySuppliedInWorkflowInput(t *testing.T) {
+	input := stagedmessages.DraftInput{
+		FormatVersion: 4, Mode: advisoryv1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP,
+		JobID: "continuation-job", ContinuationOfJobID: "parent-job",
+		Snapshot: &advisoryv1.StagedMessageSnapshot{RepositoryId: "fixture", Digest: "immutable-subject", Files: []*advisoryv1.StagedMessageFile{
+			{Path: "src/changed.go", Patch: "@@ -1 +1 @@\n-old\n+new\n"},
+			{Path: "src/other.go", OmissionReason: "not captured"},
+		}},
+		PriorResult: &advisoryv1.StagedMessageSuggestion{Title: "Earlier summary", Body: "Preserve the earlier behavior.", Coverage: &advisoryv1.StagedMessageCoverage{Partial: true}},
+	}
+	packed, err := packageStagedMessageInput(input, "/workspace/registered-fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflowInput, err := structpb.NewValue(packed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	execution := stagedAgentExecution(ampb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_SUCCEEDED)
+	execution.WorkflowKey = stagedMessageDeepWorkflowKey
+	execution.IdempotencyKey = "continuation-key"
+	execution.Input = workflowInput
+	execution.Output, err = structpb.NewValue(map[string]any{"result": map[string]any{
+		"title": "Update the staged behavior", "body": "Describe the change shown in the supplied patch.",
+		"trailers": []any{}, "covered_file_ids": []any{1}, "source_ids": []any{}, "unknowns": []any{},
+		"message_scope": "whole_selection", "message_scope_explanation": "The complete metadata inventory supports the selection-wide summary.",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := &stagedWorkflowFake{execution: execution, resultExecution: execution}
+	provider := stagedAgentFixture(fake, nil)
+	got, err := provider.project(context.Background(), fake, execution, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.SuppliedEvidenceIDs) != 1 || got.SuppliedEvidenceIDs[0] != 1 || len(got.SuppliedInventoryIDs) != 2 || got.Result.GetMessageScope() != advisoryv1.StagedMessageScope_STAGED_MESSAGE_SCOPE_WHOLE_SELECTION {
+		t.Fatalf("verified prompt evidence was not returned for durable settlement: patches=%v inventory=%v", got.SuppliedEvidenceIDs, got.SuppliedInventoryIDs)
+	}
+}
+
+func TestStagedMessageSuppliedEvidenceIsVersionedByCanonicalDraft(t *testing.T) {
+	finishedInput := stagedMessageCompactInput{DraftContext: stagedMessageDraftContext{
+		Files:             []stagedMessageDetail{{ID: 1, CompletePatch: true}},
+		InventoryComplete: true,
+		Inventory:         []stagedMessageInventoryFile{{ID: 1}, {ID: 2}},
+	}}
+	for _, tc := range []struct {
+		format        int
+		wantPatches   []int
+		wantInventory []int
+	}{
+		{format: 2},
+		{format: 3},
+		{format: 4, wantPatches: []int{1}, wantInventory: []int{1, 2}},
+	} {
+		patches, inventory := stagedMessageSuppliedEvidence(stagedmessages.DraftInput{FormatVersion: tc.format}, finishedInput)
+		if !reflect.DeepEqual(patches, tc.wantPatches) || !reflect.DeepEqual(inventory, tc.wantInventory) {
+			t.Errorf("format %d evidence = patches %v inventory %v; want patches %v inventory %v", tc.format, patches, inventory, tc.wantPatches, tc.wantInventory)
+		}
+	}
+}
+
 func (f *stagedWorkflowFake) WaitWorkflowExecution(_ context.Context, r *connect.Request[apipb.WaitWorkflowExecutionRequest]) (*connect.Response[apipb.WaitWorkflowExecutionResponse], error) {
 	f.waits++
 	f.wait = r.Msg
@@ -193,6 +265,57 @@ func TestStagedMessageAgentProjectsMaintenanceRefusalAsDefinitiveNoStart(t *test
 	}
 	if got.ErrorCode != "provider_admission_maintenance" || !got.Retryable || !got.ExecutionStartedKnown || got.ExecutionStarted || !got.TokensKnown || got.TokensUsed != 0 || !got.ChargeKnown || got.ChargeMicroUSD != 0 || got.Error != "Agent execution is paused for Workspace Sandbox maintenance; no agent work started." {
 		t.Fatalf("projected maintenance receipt = %+v", got)
+	}
+}
+
+func TestStagedMessageAgentProjectsSandboxSocketFailureAsRetryableNoStart(t *testing.T) {
+	input := stagedmessages.DraftInput{}
+	workflow := &ampb.WorkflowExecution{
+		Id: "workflow-1", Owner: "git-control-tower", WorkflowKey: stagedMessageInputWorkflowKey(input),
+		Status: ampb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_FAILED,
+		TerminalReason: &ampb.WorkflowTerminalReason{
+			Code:      "sandbox_lifecycle_unavailable",
+			Message:   "Workspace Sandbox could not access its private lifecycle control socket. The agent did not start; check Workspace Sandbox health, then retry the saved input.",
+			Retryable: true,
+		},
+		BudgetUsage: &ampb.WorkflowBudgetUsage{AccountingComplete: true},
+	}
+	got, err := (&stagedMessageAgent{}).project(t.Context(), nil, workflow, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ErrorCode != "sandbox_lifecycle_unavailable" || !got.Retryable || !got.ExecutionStartedKnown || got.ExecutionStarted || !got.TokensKnown || got.TokensUsed != 0 {
+		t.Fatalf("projected lifecycle failure receipt = %+v", got)
+	}
+}
+
+func TestStagedMessageAgentRecoversLegacySandboxSocketNoStartFromRunReceipt(t *testing.T) {
+	input := stagedmessages.DraftInput{}
+	workflow := &ampb.WorkflowExecution{
+		Id: "workflow-legacy", Owner: "git-control-tower", WorkflowKey: stagedMessageInputWorkflowKey(input),
+		Status: ampb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_FAILED, CurrentNodeId: "draft",
+		TerminalReason: &ampb.WorkflowTerminalReason{Code: "agent_execution_failed", Message: "Agent run failed."},
+		BudgetUsage:    &ampb.WorkflowBudgetUsage{Children: 1, AccountingComplete: true},
+	}
+	fake := &stagedWorkflowFake{
+		trace: &apipb.GetWorkflowExecutionTraceResponse{
+			Execution: workflow,
+			Attempts:  []*ampb.WorkflowNodeAttempt{{ExecutionId: workflow.GetId(), NodeId: "draft", Ordinal: 1, RunId: "child-run"}},
+		},
+	}
+	child := &ampb.Run{Id: "child-run", Status: ampb.RunStatus_RUN_STATUS_FAILED, ErrorMsg: `runner codex error during execute: start process: HTTP 503: {"error":"private lifecycle control socket is unavailable","code":503,"success":false}`}
+	provider := &stagedMessageAgent{childRun: func(_ context.Context, id string) (*ampb.Run, error) {
+		if id != child.GetId() {
+			t.Fatalf("requested child run %q, want %q", id, child.GetId())
+		}
+		return child, nil
+	}}
+	got, err := provider.project(t.Context(), fake, workflow, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ErrorCode != "sandbox_lifecycle_unavailable" || !got.Retryable || !got.ExecutionStartedKnown || got.ExecutionStarted || !got.TokensKnown || got.TokensUsed != 0 {
+		t.Fatalf("legacy child failure was not recovered from durable no-start evidence: %+v", got)
 	}
 }
 

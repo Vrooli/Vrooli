@@ -35,14 +35,28 @@ export function AnswerAttachments({ images, attachments, disabled, onChange, onB
       for (const file of selected) if (file.size <= 0 || file.size > 12 * 1024 * 1024) throw new Error(t(strings.packet.responseFiles.singleTooLarge, { name: file.name }));
       const uploaded: PacketDraft["answerImages"] = [];
       const uploadedFiles: PacketDraft["answerAttachments"] = [];
+      const names = new Set([...images, ...attachments].map((file) => file.name));
       for (const file of selected) {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const hash = await sha256(bytes);
-        const mediaType = file.type || "application/octet-stream";
+        // Browsers infer many document types from the extension, while the Hub
+        // validates types from bytes. Use a generic download type for files.
+        const isImage = ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(file.type);
+        const mediaType = isImage ? file.type : "application/octet-stream";
         await conversationsClient.putAttachmentBlob({ sha256: hash, mediaType, content: bytes });
-        const safeName = file.name.normalize("NFKD").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 96) || `file-${uploaded.length + uploadedFiles.length + 1}`;
+        const baseName = file.name.normalize("NFKD").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 96) || "file";
+        let safeName = baseName;
+        for (let suffix = 2; names.has(safeName); suffix += 1) {
+          const extensionAt = baseName.lastIndexOf(".");
+          const hasExtension = extensionAt > 0 && baseName.length - extensionAt <= 32;
+          const extension = hasExtension ? baseName.slice(extensionAt) : "";
+          const stem = hasExtension ? baseName.slice(0, extensionAt) : baseName;
+          const tag = `-${suffix}`;
+          safeName = stem.slice(0, Math.max(0, 96 - tag.length - extension.length)) + tag + extension;
+        }
+        names.add(safeName);
         const metadata = { name: safeName, sha256: hash, mediaType, sizeBytes: file.size };
-        if (file.type.startsWith("image/")) uploaded.push(metadata);
+        if (isImage) uploaded.push(metadata);
         else uploadedFiles.push(metadata);
       }
       onChange((current) => ({ ...current, answerImages: [...current.answerImages, ...uploaded], answerAttachments: [...current.answerAttachments, ...uploadedFiles] }));
@@ -63,8 +77,8 @@ export function AnswerAttachments({ images, attachments, disabled, onChange, onB
         {[...images.map((file) => ({ ...file, image: true })), ...attachments.map((file) => ({ ...file, image: false }))].map((file) => <li key={`${file.name}:${file.sha256}`} className="flex items-center justify-between gap-2 rounded-control border border-app-border px-3 py-2 text-sm">
           <span className="min-w-0 truncate">{file.name}</span>
           <Button type="button" size="sm" variant="ghost" disabled={disabled || busy} aria-label={t(strings.packet.responseFiles.remove, { name: file.name })} onClick={() => onChange((current) => file.image
-            ? { ...current, answerImages: current.answerImages.filter((item) => item.sha256 !== file.sha256) }
-            : { ...current, answerAttachments: current.answerAttachments.filter((item) => item.sha256 !== file.sha256) })}>{t(strings.packet.responseFiles.remove, { name: file.name })}</Button>
+            ? { ...current, answerImages: current.answerImages.filter((item) => item.name !== file.name || item.sha256 !== file.sha256) }
+            : { ...current, answerAttachments: current.answerAttachments.filter((item) => item.name !== file.name || item.sha256 !== file.sha256) })}>{t(strings.packet.responseFiles.remove, { name: file.name })}</Button>
         </li>)}
       </ul>}
       {error && <p role="alert" className="text-sm text-app-danger">{error}</p>}

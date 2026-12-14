@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { AmbientDisplayShell, type AmbientDisplayShellProps } from "./AmbientDisplayShell";
-import { ExperienceSurface } from "@vrooli/react-component-library/ExperienceSurface/1.0.4";
-import { INK_LABELS, InkSwatch } from "@vrooli/react-component-library/ProvenanceInk/0.1.3";
+import { ExperienceSurface } from "@vrooli/react-component-library/ExperienceSurface/1";
+import { INK_LABELS, InkSwatch } from "@vrooli/react-component-library/ProvenanceInk/0";
 import { useBoardController, useBoardProgress, type SamplesMode } from "../lib/boardContext";
 import "./AmbientShellMobile.css";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 interface AmbientShellProps {
   theme: string;
@@ -68,27 +71,23 @@ function ControlBar() {
     <>
       {!visible ? <div className="cc-visually-hidden" data-testid="control-bar-controls" data-experience-surface="controls" data-experience-state="static" aria-hidden="true" /> : null}
       <nav className={visible ? "cc-controls cc-controls-visible" : "cc-controls"} aria-label="Board controls" data-testid={visible ? "control-bar-controls" : undefined} data-experience-surface={visible ? "controls" : undefined} data-experience-state={visible ? "ready" : undefined} aria-hidden={!visible}>
-        <button type="button" className="cc-control" onClick={() => board.dispatch("page-prev")} aria-label="Previous room">‹</button>
-        <button type="button" className="cc-control" onClick={() => board.dispatch("pause-cycle")} aria-label={board.paused ? "Resume cycle" : "Pause cycle"}>{board.paused ? "▶" : "❚❚"}</button>
-        <button type="button" className="cc-control" onClick={() => board.dispatch("page-next")} aria-label="Next room">›</button>
+        <RclButton type="button" className="cc-control" onClick={() => board.dispatch("page-prev")} aria-label="Previous room">‹</RclButton>
+        <RclButton type="button" className="cc-control" onClick={() => board.dispatch("pause-cycle")} aria-label={board.paused ? "Resume cycle" : "Pause cycle"}>{board.paused ? "▶" : "❚❚"}</RclButton>
+        <RclButton type="button" className="cc-control" onClick={() => board.dispatch("page-next")} aria-label="Next room">›</RclButton>
         <span className="cc-room-dots" role="group" aria-label="Go to room">
           {board.rooms.map((room, i) => (
-            <button key={room.id} type="button" className={i === current ? "cc-room-dot cc-room-dot-current" : "cc-room-dot"} onClick={() => board.goTo(`/${room.id}`)} aria-label={room.title} aria-current={i === current ? "page" : undefined} />
+            <RclButton key={room.id} type="button" className={i === current ? "cc-room-dot cc-room-dot-current" : "cc-room-dot"} onClick={() => board.goTo(`/${room.id}`)} aria-label={room.title} aria-current={i === current ? "page" : undefined} children="" />
           ))}
         </span>
-        <button type="button" className="cc-control cc-control-text" onClick={() => board.goTo("/focus")}>Focus</button>
-        <button type="button" className="cc-control cc-control-text" onClick={() => board.goTo("/open-loop")}>Open loop</button>
-        <button type="button" className="cc-control cc-control-text" onClick={() => board.goTo("/settings")} aria-label="Settings">Settings</button>
+        <RclButton type="button" className="cc-control cc-control-text" onClick={() => board.goTo("/focus")}>Focus</RclButton>
+        <RclButton type="button" className="cc-control cc-control-text" onClick={() => board.goTo("/open-loop")}>Open loop</RclButton>
+        <RclButton type="button" className="cc-control cc-control-text" onClick={() => board.goTo("/settings")} aria-label="Settings">Settings</RclButton>
         <label className="cc-control cc-control-select">
           <span>Samples</span>
-          <select value={board.samples} onChange={(event) => board.setSamples(event.target.value as SamplesMode)} aria-label="Sample visibility">
-            <option value="mark">mark</option>
-            <option value="full">full</option>
-            <option value="hide">hide</option>
-          </select>
+          <RclSelect options={[{ value: "mark", label: "mark" }, { value: "full", label: "full" }, { value: "hide", label: "hide" }]} value={board.samples} onValueChange={(selectedValue) => board.setSamples(selectedValue as SamplesMode)} aria-label="Sample visibility"></RclSelect>
         </label>
-        <button type="button" className="cc-control" onClick={() => board.dispatch("toggle-fullscreen")} aria-label="Toggle fullscreen">⛶</button>
-        <button type="button" className="cc-control" onClick={() => board.dispatch("show-help")} aria-label="Help">?</button>
+        <RclButton type="button" className="cc-control" onClick={() => board.dispatch("toggle-fullscreen")} aria-label="Toggle fullscreen">⛶</RclButton>
+        <RclButton type="button" className="cc-control" onClick={() => board.dispatch("show-help")} aria-label="Help">?</RclButton>
         <output className="cc-ack" data-testid={visible ? "control-bar-acknowledgement" : undefined} data-experience-surface={visible ? "acknowledgement" : undefined} data-experience-state={visible ? "ready" : undefined} aria-live="polite">{board.acknowledgement}</output>
       </nav>
       {!visible ? <output className="cc-visually-hidden" data-testid="control-bar-acknowledgement" data-experience-surface="acknowledgement" data-experience-state="ready" aria-live="polite">{board.acknowledgement}</output> : null}
@@ -113,10 +112,10 @@ function HelpOverlay() {
       <div className="cc-help-panel" onClick={(event) => event.stopPropagation()}>
         <h2>Command Center</h2>
         <p>The board cycles rooms on its own. Any input pauses it; twenty seconds of quiet resumes it. Nothing here writes anywhere.</p>
-        <table>
+        <Table mode="semantic">
           <thead><tr><th>Intent</th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr></thead>
           <tbody>{rows.map((row) => <tr key={row[0]}>{row.map((cell, i) => <td key={i}>{cell}</td>)}</tr>)}</tbody>
-        </table>
+        </Table>
         <p className="cc-help-inks">
           {(["solid", "dimmed", "hollow", "dotted"] as const).map((ink) => (
             <span key={ink} className="cc-legend-item"><InkSwatch ink={ink} />{INK_LABELS[ink]}</span>

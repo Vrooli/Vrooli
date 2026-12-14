@@ -91,8 +91,8 @@ func countAsks(t *testing.T, db *database.RoutedDB) int {
 }
 
 // Identityless callers and verified runs can raise a decision ask for the
-// configured recipient. Creating or withdrawing an ask never lets a run
-// answer or dismiss it: those actions stay owner-only.
+// configured recipient. Without an enabled agent answer grant, producer
+// identity alone cannot answer it; dismissal remains an owner action.
 func TestAgentAsksWithoutGrantButCannotDecide(t *testing.T) {
 	ctx := context.Background()
 	client, service, db := newAskFixture(t)

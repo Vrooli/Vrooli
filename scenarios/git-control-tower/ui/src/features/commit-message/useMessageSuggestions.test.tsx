@@ -36,6 +36,7 @@ function Harness() {
     <output data-testid="request-key">{s.session.requestKey}</output>
     <output data-testid="initial-message">{s.session.initialMessage}</output>
     <output data-testid="phase">{s.session.phase}</output>
+    <output data-testid="action">{s.action ?? "idle"}</output>
     <output data-testid="error">{s.error}</output>
     <output data-testid="launch-detail">{s.session.launchError?.detail}</output>
     <output data-testid="previous-draft">{s.previousSuggestion?.title}</output>
@@ -43,6 +44,7 @@ function Harness() {
     <output data-testid="can-investigate">{String(s.canInvestigate)}</output>
     <button onClick={() => void s.collect("Human message")}>Collect</button>
     <button onClick={() => void s.start()}>Start</button>
+    <button onClick={() => void s.startQuickNow("Human message")}>Start quick now</button>
     <button onClick={() => void s.investigateRemaining()}>Investigate</button>
     <button onClick={() => void s.cancelAgent()}>Cancel</button>
     <button onClick={() => void s.reconnect()}>Reconnect</button>
@@ -65,6 +67,24 @@ beforeEach(() => {
 });
 describe("draft admission and recovery", () => {
   const partialJob = () => create(StagedMessageJobSchema, { ...ownerJob("succeeded"), result: create(StagedMessageSuggestionSchema, { title: "fix: preserve the usable partial draft", coverage: { partial: true, coveredPaths: ["source.go"], uncoveredPaths: ["another.go"] } }) });
+  it("attaches the new quick-start session before the admission acknowledgement returns", async () => {
+    const admitted = deferred<ReturnType<typeof ownerJob>>();
+    vi.mocked(startMessage).mockReturnValue(admitted.promise);
+    renderWithProviders(<Harness />);
+
+    fireEvent.click(screen.getByText("Start quick now"));
+    await waitFor(() => expect(launchedRequestKey()).toBeTruthy());
+    const requestKey = launchedRequestKey();
+    await waitFor(() => expect(screen.getByTestId("request-key")).toHaveTextContent(requestKey));
+    await waitFor(() => expect(getMessageJob).toHaveBeenCalledWith("repo", "", requestKey));
+
+    await act(async () => {
+      admitted.resolve(ownerJob());
+      await admitted.promise;
+    });
+    await waitFor(() => expect(screen.getByTestId("owner-status")).toHaveTextContent("queued"));
+    await waitFor(() => expect(screen.getByTestId("action")).toHaveTextContent("idle"));
+  });
   it("does not offer a restored previous draft from another staged subject", async () => {
     localStorage.setItem("gct.messageDraft.repo", JSON.stringify({ requestKey: "continuation-key", admissionRequest: { repositoryId: "repo", collectionId: "", snapshotDigest: snapshot.digest, selectedContextIds: [], requestKey: "continuation-key", operatorNote: "", continuationOfJobId: "other-parent" } }));
     vi.mocked(getMessageJob).mockImplementation(async (_repo, id) => {
@@ -214,7 +234,7 @@ describe("draft admission and recovery", () => {
     fireEvent.click(screen.getByText("Collect"));
     expect(startMessage).toHaveBeenCalledTimes(1);
     expect(collectMessage).toHaveBeenCalledTimes(1);
-    expect(getMessageJob).not.toHaveBeenCalled();
+    await waitFor(() => expect(getMessageJob).toHaveBeenCalledWith("repo", "", requestKey));
     await act(async () => admission.resolve(ownerJob()));
     await waitFor(() => expect(screen.getByTestId("admission")).toHaveTextContent("confirmed"));
     expect(screen.getByTestId("request-key")).toHaveTextContent(requestKey);

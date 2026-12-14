@@ -1,3 +1,9 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Form as RclForm } from "@vrooli/react-component-library/Form/1";
+import { createFormStore, useFormStore } from "@vrooli/react-component-library/FormStore/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -26,6 +32,7 @@ type Props = {
 };
 
 export type FinalRenderOutput = { url: string; renderId: string; revision: bigint; metadata: RenderOutput; isVideo: boolean; isSample: boolean };
+type ReadabilityDraft = { regionName: string; requiredContent: string; criteria: string; regionX: string; regionY: string; regionWidth: string; regionHeight: string; minimumOutputWidth: string; minimumOutputHeight: string; minimumRegionWidth: string; minimumRegionHeight: string; proofStartMs: string; proofEndMs: string };
 
 function retryKey(projectId: string, shotId: string, revision: bigint, mode: RenderMode): string {
   const suffix = mode === RenderMode.STILL ? "" : `:${mode}`;
@@ -78,14 +85,28 @@ export function RenderControls({ projectId, shotId, revision, historical, hasUns
   const [acceptError, setAcceptError] = useState("");
   const [outputLinkError, setOutputLinkError] = useState("");
   const [proofEditorOpen, setProofEditorOpen] = useState(false);
-  const [proofName, setProofName] = useState("Required screen text");
-  const [proofContent, setProofContent] = useState("The named headline and primary value");
-  const [proofCriteria, setProofCriteria] = useState("Every required character is distinguishable at the delivered image size.");
   const [proofError, setProofError] = useState("");
   const [reviewNote, setReviewNote] = useState("");
   const [attestedOutputIdentity, setAttestedOutputIdentity] = useState("");
   const snapshot = revision?.snapshot;
   const videoProofMode = Boolean(snapshot?.videoTiming || snapshot?.physicalBinding?.motionOutput);
+  const readabilityProof = snapshot?.readabilityProof;
+  const proofStore = useMemo(() => createFormStore<ReadabilityDraft>({ initialValues: {
+    regionName: "Required screen text", requiredContent: "The named headline and primary value",
+    criteria: "Every required character is distinguishable at the delivered image size.",
+    regionX: "0.05", regionY: "0.1", regionWidth: "0.9", regionHeight: "0.25",
+    minimumOutputWidth: "800", minimumOutputHeight: "800", minimumRegionWidth: "400", minimumRegionHeight: "80",
+    proofStartMs: "0", proofEndMs: "5000",
+  } }), []);
+  const proofFields = {
+    regionName: useFormStore(proofStore, "regionName"), requiredContent: useFormStore(proofStore, "requiredContent"),
+    criteria: useFormStore(proofStore, "criteria"), regionX: useFormStore(proofStore, "regionX"),
+    regionY: useFormStore(proofStore, "regionY"), regionWidth: useFormStore(proofStore, "regionWidth"),
+    regionHeight: useFormStore(proofStore, "regionHeight"), minimumOutputWidth: useFormStore(proofStore, "minimumOutputWidth"),
+    minimumOutputHeight: useFormStore(proofStore, "minimumOutputHeight"), minimumRegionWidth: useFormStore(proofStore, "minimumRegionWidth"),
+    minimumRegionHeight: useFormStore(proofStore, "minimumRegionHeight"), proofStartMs: useFormStore(proofStore, "proofStartMs"),
+    proofEndMs: useFormStore(proofStore, "proofEndMs"),
+  };
 
   const jobs = useInfiniteQuery({
     queryKey: ["renders", projectId],
@@ -145,12 +166,11 @@ export function RenderControls({ projectId, shotId, revision, historical, hasUns
     onError: (error) => setAcceptError(errorMessage(error, t)),
   });
   const declareProof = useMutation({
-    mutationFn: (form: HTMLFormElement) => {
+    mutationFn: (values: ReadabilityDraft) => {
       if (!onDeclareReadabilityProof) throw new Error("Proof declaration editing is unavailable.");
-      const values = new FormData(form);
-      const n = (name: string) => Number(values.get(name));
+      const n = (name: keyof ReadabilityDraft) => Number(values[name]);
       const proof = create(ReadabilityProofSchema, {
-        regionName: proofName.trim(), requiredContent: proofContent.trim(), criteria: proofCriteria.trim(),
+        regionName: values.regionName.trim(), requiredContent: values.requiredContent.trim(), criteria: values.criteria.trim(),
         regionX: n("regionX"), regionY: n("regionY"), regionWidth: n("regionWidth"), regionHeight: n("regionHeight"),
         minimumOutputWidthPixels: n("minimumOutputWidth"), minimumOutputHeightPixels: n("minimumOutputHeight"),
         minimumRegionWidthPixels: n("minimumRegionWidth"), minimumRegionHeightPixels: n("minimumRegionHeight"),
@@ -169,7 +189,6 @@ export function RenderControls({ projectId, shotId, revision, historical, hasUns
     return rows.filter((job) => job.shotId === shotId);
   }, [jobs.data, shotId, submittedJob]);
   const selectedJob = allJobs.find((job) => job.id === selectedJobId) ?? allJobs[0];
-  const readabilityProof = snapshot?.readabilityProof;
   const selectedPNG = Boolean(selectedJob?.output?.mediaType.toLowerCase() === "image/png");
   const selectedStillIsFinal = selectedJob?.renderMode === RenderMode.STILL || selectedJob?.renderMode === RenderMode.PHYSICAL_STILL_PNG;
   const selectedVideoIsFinal = selectedJob?.renderMode === RenderMode.VIDEO_FINAL_MP4 || selectedJob?.renderMode === RenderMode.PHYSICAL_VIDEO_FINAL_MP4;
@@ -325,25 +344,33 @@ export function RenderControls({ projectId, shotId, revision, historical, hasUns
             <p>{t(strings.shot.readabilityDeclared, { region: readabilityProof.regionName, content: readabilityProof.requiredContent })}</p>
             <p className="shot-help">{readabilityProof.criteria}</p>
             <Button variant="outline" className="min-h-11" disabled={historical || hasUnsavedChanges || declareProof.isPending} onClick={() => {
-              setProofName(readabilityProof.regionName); setProofContent(readabilityProof.requiredContent); setProofCriteria(readabilityProof.criteria); setProofEditorOpen(true);
+              proofStore.reset({
+                regionName: readabilityProof.regionName, requiredContent: readabilityProof.requiredContent, criteria: readabilityProof.criteria,
+                regionX: String(readabilityProof.regionX), regionY: String(readabilityProof.regionY), regionWidth: String(readabilityProof.regionWidth), regionHeight: String(readabilityProof.regionHeight),
+                minimumOutputWidth: String(readabilityProof.minimumOutputWidthPixels), minimumOutputHeight: String(readabilityProof.minimumOutputHeightPixels),
+                minimumRegionWidth: String(readabilityProof.minimumRegionWidthPixels), minimumRegionHeight: String(readabilityProof.minimumRegionHeightPixels),
+                proofStartMs: String(readabilityProof.proofStartMs), proofEndMs: String(readabilityProof.proofEndMs),
+              });
+              setProofEditorOpen(true);
             }}>{t(strings.shot.readabilityEdit)}</Button>
-          </> : <form onSubmit={(event) => { event.preventDefault(); declareProof.mutate(event.currentTarget); }} className="grid gap-space-sm">
-            <label>{t(strings.shot.readabilityRegion)}<input value={proofName} onChange={(event) => setProofName(event.target.value)} required maxLength={80} /></label>
-            <label>{t(strings.shot.readabilityContent)}<textarea value={proofContent} onChange={(event) => setProofContent(event.target.value)} required maxLength={512} /></label>
-            <label>{t(strings.shot.readabilityCriteria)}<textarea value={proofCriteria} onChange={(event) => setProofCriteria(event.target.value)} required maxLength={1000} /></label>
+          </> : <RclForm store={proofStore} aria-label={t(strings.shot.readabilityTitle)} onSubmit={declareProof.mutate}>
+            <div className="grid gap-space-sm">
+            <label>{t(strings.shot.readabilityRegion)}<RclInput value={proofFields.regionName.value} onChange={(event) => proofFields.regionName.setValue(event.target.value)} required maxLength={80} /></label>
+            <label>{t(strings.shot.readabilityContent)}<RclTextarea value={proofFields.requiredContent.value} onChange={(event) => proofFields.requiredContent.setValue(event.target.value)} required maxLength={512} /></label>
+            <label>{t(strings.shot.readabilityCriteria)}<RclTextarea value={proofFields.criteria.value} onChange={(event) => proofFields.criteria.setValue(event.target.value)} required maxLength={1000} /></label>
             <p className="shot-help">{t(strings.shot.readabilityROIHelp)}</p>
             <div className="grid grid-cols-2 gap-space-sm">
-              <label>{t(strings.shot.readabilityX)}<input name="regionX" type="number" min="0" max="1" step="0.001" defaultValue={readabilityProof?.regionX ?? 0.05} required /></label>
-              <label>{t(strings.shot.readabilityY)}<input name="regionY" type="number" min="0" max="1" step="0.001" defaultValue={readabilityProof?.regionY ?? 0.1} required /></label>
-              <label>{t(strings.shot.readabilityWidth)}<input name="regionWidth" type="number" min="0.001" max="1" step="0.001" defaultValue={readabilityProof?.regionWidth ?? 0.9} required /></label>
-              <label>{t(strings.shot.readabilityHeight)}<input name="regionHeight" type="number" min="0.001" max="1" step="0.001" defaultValue={readabilityProof?.regionHeight ?? 0.25} required /></label>
-              <label>{t(strings.shot.readabilityMinOutputWidth)}<input name="minimumOutputWidth" type="number" min="1" max="16384" defaultValue={readabilityProof?.minimumOutputWidthPixels ?? 800} required /></label>
-              <label>{t(strings.shot.readabilityMinOutputHeight)}<input name="minimumOutputHeight" type="number" min="1" max="16384" defaultValue={readabilityProof?.minimumOutputHeightPixels ?? 800} required /></label>
-              <label>{t(strings.shot.readabilityMinRegionWidth)}<input name="minimumRegionWidth" type="number" min="1" max="16384" defaultValue={readabilityProof?.minimumRegionWidthPixels ?? 400} required /></label>
-              <label>{t(strings.shot.readabilityMinRegionHeight)}<input name="minimumRegionHeight" type="number" min="1" max="16384" defaultValue={readabilityProof?.minimumRegionHeightPixels ?? 80} required /></label>
+              <label>{t(strings.shot.readabilityX)}<RclInput type="number" min="0" max="1" step="0.001" value={proofFields.regionX.value} onChange={(event) => proofFields.regionX.setValue(event.target.value)} required /></label>
+              <label>{t(strings.shot.readabilityY)}<RclInput type="number" min="0" max="1" step="0.001" value={proofFields.regionY.value} onChange={(event) => proofFields.regionY.setValue(event.target.value)} required /></label>
+              <label>{t(strings.shot.readabilityWidth)}<RclInput type="number" min="0.001" max="1" step="0.001" value={proofFields.regionWidth.value} onChange={(event) => proofFields.regionWidth.setValue(event.target.value)} required /></label>
+              <label>{t(strings.shot.readabilityHeight)}<RclInput type="number" min="0.001" max="1" step="0.001" value={proofFields.regionHeight.value} onChange={(event) => proofFields.regionHeight.setValue(event.target.value)} required /></label>
+              <label>{t(strings.shot.readabilityMinOutputWidth)}<RclInput type="number" min="1" max="16384" value={proofFields.minimumOutputWidth.value} onChange={(event) => proofFields.minimumOutputWidth.setValue(event.target.value)} required /></label>
+              <label>{t(strings.shot.readabilityMinOutputHeight)}<RclInput type="number" min="1" max="16384" value={proofFields.minimumOutputHeight.value} onChange={(event) => proofFields.minimumOutputHeight.setValue(event.target.value)} required /></label>
+              <label>{t(strings.shot.readabilityMinRegionWidth)}<RclInput type="number" min="1" max="16384" value={proofFields.minimumRegionWidth.value} onChange={(event) => proofFields.minimumRegionWidth.setValue(event.target.value)} required /></label>
+              <label>{t(strings.shot.readabilityMinRegionHeight)}<RclInput type="number" min="1" max="16384" value={proofFields.minimumRegionHeight.value} onChange={(event) => proofFields.minimumRegionHeight.setValue(event.target.value)} required /></label>
               {videoProofMode && <>
-                <label>{t(strings.shot.readabilityIntervalStart)}<input name="proofStartMs" type="number" min="0" step="1" defaultValue={Number(readabilityProof?.proofStartMs ?? 0n)} required /></label>
-                <label>{t(strings.shot.readabilityIntervalEnd)}<input name="proofEndMs" type="number" min="1" step="1" defaultValue={Number(readabilityProof?.proofEndMs ?? 5000n)} required /></label>
+                <label>{t(strings.shot.readabilityIntervalStart)}<RclInput type="number" min="0" step="1" value={proofFields.proofStartMs.value} onChange={(event) => proofFields.proofStartMs.setValue(event.target.value)} required /></label>
+                <label>{t(strings.shot.readabilityIntervalEnd)}<RclInput type="number" min="1" step="1" value={proofFields.proofEndMs.value} onChange={(event) => proofFields.proofEndMs.setValue(event.target.value)} required /></label>
               </>}
             </div>
             <p className="shot-help">{t(videoProofMode ? strings.shot.readabilityIntervalVideoHelp : strings.shot.readabilityIntervalStill)}</p>
@@ -352,7 +379,8 @@ export function RenderControls({ projectId, shotId, revision, historical, hasUns
               <Button className="min-h-11" type="submit" disabled={historical || hasUnsavedChanges || declareProof.isPending || !onDeclareReadabilityProof}>{t(declareProof.isPending ? strings.shot.readabilitySaving : strings.shot.readabilitySave)}</Button>
               {readabilityProof && <Button variant="outline" className="min-h-11" type="button" onClick={() => setProofEditorOpen(false)}>{t(strings.shot.readabilityCancel)}</Button>}
             </div>
-          </form>}
+            </div>
+          </RclForm>}
         </section>
       </>}
 
@@ -361,9 +389,9 @@ export function RenderControls({ projectId, shotId, revision, historical, hasUns
       {jobs.isLoading && <p role="status">{t(strings.shot.renderLoadingJobs)}</p>}
       {!jobs.isLoading && !jobs.error && jobs.data && allJobs.length === 0 && <p>{t(strings.shot.renderNoJobs)}</p>}
       {allJobs.map((job) => <div className="shot-render-job" key={job.id}>
-        <button type="button" aria-pressed={selectedJob?.id === job.id} onClick={() => { setSelectedJobId(job.id); onShowOutputChange(false); }}>
+        <RclButton type="button" aria-pressed={selectedJob?.id === job.id} onClick={() => { setSelectedJobId(job.id); onShowOutputChange(false); }}>
           <span>{t(strings.shot.revision, { revision: job.shotRevision.toString() })}</span><span role="status">{statusLabel(job.status, t)}</span>
-        </button>
+        </RclButton>
         {job.issue?.summary && <p role="alert">{job.issue.summary}</p>}
         {job.summary && <p>{job.summary}</p>}
         {isRenderCancellable(job.status) && <Button variant="outline" className="min-h-11" disabled={cancel.isPending} onClick={() => cancel.mutate(job)}>{cancel.isPending ? t(strings.shot.renderCancelPending) : t(strings.shot.renderCancel)}</Button>}
@@ -394,15 +422,14 @@ export function RenderControls({ projectId, shotId, revision, historical, hasUns
           {readabilityProof && showOutput && outputUrl && selectedJob.shotRevision === revision?.revision && !readabilityReview.data?.review && <>
             <p>{readabilityProof.criteria}</p>
             <label className="flex items-start gap-space-sm">
-              <input
-                type="checkbox"
+              <RclCheckbox
                 aria-label={t(strings.shot.readabilityAttestation)}
                 checked={attestedOutputIdentity === outputIdentity}
                 onChange={(event) => setAttestedOutputIdentity(event.currentTarget.checked ? outputIdentity : "")}
               />
               <span>{t(strings.shot.readabilityAttestation)}</span>
             </label>
-            <label>{t(strings.shot.readabilityReviewNote)}<textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} maxLength={1000} /></label>
+            <label>{t(strings.shot.readabilityReviewNote)}<RclTextarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} maxLength={1000} /></label>
             <div className="flex gap-space-sm">
               <Button className="min-h-11" disabled={readabilityDecision.isPending || !readabilityAdequate || attestedOutputIdentity !== outputIdentity} onClick={() => readabilityDecision.mutate(ReadabilityVerdict.ACCEPTED)}>{t(strings.shot.readabilityAccept)}</Button>
               <Button variant="outline" className="min-h-11" disabled={readabilityDecision.isPending || attestedOutputIdentity !== outputIdentity} onClick={() => readabilityDecision.mutate(ReadabilityVerdict.REJECTED)}>{t(strings.shot.readabilityReject)}</Button>

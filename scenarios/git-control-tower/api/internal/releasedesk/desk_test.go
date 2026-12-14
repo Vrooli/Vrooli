@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/provenance"
 )
 
@@ -175,6 +176,82 @@ func TestAreaSummariesAreCappedCitedAndCachedByFingerprint(t *testing.T) {
 	// The same request key is idempotent.
 	if _, err := h.svc.StartAreaSummaries(h.ctx, "repo-1", desk.ID, "run-2", "", nil, false); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTransientExecutionReadFailureIsVisibleAndRecoversSameHandle(t *testing.T) {
+	h := newHarness(t)
+	h.model.hold = true
+	desk := h.open()
+	if _, err := h.svc.ProposeThemes(h.ctx, "repo-1", desk.ID, "themes-read-recovery", ""); err != nil {
+		t.Fatal(err)
+	}
+	desk, _, err := h.svc.LoadDesk(h.ctx, "repo-1", desk.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initial := desk.Run.Themes
+	if initial.State != "running" || initial.JobID == "" {
+		t.Fatalf("initial themes run = %+v", initial)
+	}
+	h.model.getErr = fmt.Errorf("temporary owner outage")
+	if _, err := h.svc.Pump(h.ctx, "repo-1", desk.ID); err != nil {
+		t.Fatal(err)
+	}
+	desk, _, err = h.svc.LoadDesk(h.ctx, "repo-1", desk.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	interrupted := desk.Run.Themes
+	if interrupted.State != "running" || interrupted.JobID != initial.JobID || interrupted.ErrorCode != "execution_status_unavailable" || !interrupted.Retryable {
+		t.Fatalf("status-read failure was not surfaced on the same active job: %+v", interrupted)
+	}
+	if h.model.starts != 1 {
+		t.Fatalf("owner starts = %d, want one", h.model.starts)
+	}
+	h.model.getErr = nil
+	h.model.release()
+	settled := h.settle(desk.ID)
+	if settled.Run.Themes.State != "succeeded" || settled.Run.Themes.ErrorCode != "" || settled.Run.Themes.Error != "" || settled.Run.Themes.Retryable {
+		t.Fatalf("recovered run retained stale read error: %+v", settled.Run.Themes)
+	}
+	if h.model.starts != 1 {
+		t.Fatalf("recovery dispatched a replacement execution; starts=%d", h.model.starts)
+	}
+}
+
+func TestExecutionReadFailureClassifiesMissingAndAccessDenied(t *testing.T) {
+	for _, tc := range []struct {
+		name, code, wantState string
+		err                   error
+		wantRetryable         bool
+	}{
+		{name: "missing execution", code: "execution_missing", wantState: "failed", err: connect.NewError(connect.CodeNotFound, errors.New("missing"))},
+		{name: "lost credentials", code: "authentication_required", wantState: "running", err: connect.NewError(connect.CodeUnauthenticated, errors.New("expired")), wantRetryable: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.model.hold = true
+			desk := h.open()
+			if _, err := h.svc.ProposeThemes(h.ctx, "repo-1", desk.ID, "themes-read-classification", ""); err != nil {
+				t.Fatal(err)
+			}
+			h.model.getErr = tc.err
+			if _, err := h.svc.Pump(h.ctx, "repo-1", desk.ID); err != nil {
+				t.Fatal(err)
+			}
+			desk, _, err := h.svc.LoadDesk(h.ctx, "repo-1", desk.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := desk.Run.Themes
+			if got.State != tc.wantState || got.ErrorCode != tc.code || got.Retryable != tc.wantRetryable || got.JobID == "" {
+				t.Fatalf("projected stage = %+v", got)
+			}
+			if h.model.starts != 1 {
+				t.Fatalf("owner starts = %d, want one", h.model.starts)
+			}
+		})
 	}
 }
 

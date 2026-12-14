@@ -449,7 +449,7 @@
         },
         {
           "name": "answer",
-          "description": "Record an answer to a pending notification question.",
+          "description": "Record an answer to a pending notification question, or explicitly replace your current answer using its latest Hub revision.",
           "flags": [
             {
               "name": "ask-id",
@@ -467,6 +467,11 @@
               "name": "responses-file",
               "description": "A JSON file with the answers to the ask's form questions and notes on attachments: a list of {question_id, selected, text, sections:[{section_key, verdict, note}]}, or an object {\"responses\": [...], \"attachment_notes\": [{\"attachment\", \"path\", \"note\"}]} (path names a file inside a folder attachment).",
               "local_only": true
+            },
+            {
+              "name": "replace",
+              "bool": true,
+              "description": "Replace an existing answer. The CLI reads the current answered_at revision first; the Hub rejects the update if the ask changed before the replacement was stored."
             }
           ],
           "binding": {
@@ -575,7 +580,7 @@
         },
         {
           "name": "wait",
-          "description": "Wait for an answer, for the operator to ask for more context, or for your timeout (--timeout, default 30m). Name the ask by id (`wait <ask-id>`) or by --subject-key; a restarted agent re-derives its key and waits on it. It carries on across dropped connections and the Hub's own ten-minute limit on a single wait, until the answer or your timeout. Exit status: 0 an answer is available (answered, or the default applied); 3 the operator asked for more context, and the ask is still open; 4 your wait timed out (--timeout), and the ask is still open; 5 the ask closed without an answer (withdrawn, dismissed or expired; by id also when a revision with new options replaced it). Any other status (1) means the command itself failed: bad flags, an unreachable Hub, or a refused read. With --json the same document is printed on 0, 3, 4 and 5. An answered ask prints the plain-text answer summary (the option, the note and each form answer). Output ends with `ask_id=... state=... [answer=...]`. By --subject-key the wait follows a replacement ask (new options), so it never reports a replacement as status 5; by id it does. Access: by ask id you reach the asks sent from your own conversation (your run and the runs recovered from it, spawned by it or re-attached to the same harness session); by exact --subject-key you reach the ask of any run of the same owner, and that key never lists other asks. A shell with no verified identity is refused.",
+          "description": "Wait for an answer, for the operator to ask for more context, or for your timeout (--timeout, default 30m). Name the ask by id (`wait <ask-id>`) or by --subject-key; a restarted agent re-derives its key and waits on it. It carries on across dropped connections and the Hub's own ten-minute limit on a single wait, until the answer or your timeout. Exit status: 0 an answer is available (answered, or the default applied); 3 the operator asked for more context, and the ask is still open; 4 your wait timed out (--timeout), and the ask is still open; 5 the ask closed without an answer (withdrawn, dismissed or expired; by id also when a revision with new options replaced it). Any other status (1) means the command itself failed: bad flags, an unreachable Hub, or a refused read. With --json the same document is printed on 0, 3, 4 and 5. An answered ask prints the plain-text answer summary (the option, the note and each form answer). Output ends with `ask_id=... state=... [answer=...]`. By --subject-key the wait follows a replacement ask (new options), so it never reports a replacement as status 5; by id it does. Access: by ask id you reach the asks sent from your own conversation (your run and the runs recovered from it, spawned by it or re-attached to the same harness session); by exact --subject-key you reach the ask of any run of the same owner, and that key never lists other asks. A direct loopback CLI call without credentials uses the configured agent read permission; requests that present an invalid credential are refused.",
           "positionals": [
             {
               "name": "id",
@@ -632,7 +637,7 @@
             "get-ask",
             "show"
           ],
-          "description": "Read one ask without changing it: options, attachments (kind, size, whether the source file still matches), form questions, the operator's responses, notes pinned to attachments, answer summary, and context requests. Name it by id (`get <ask-id>`) or by --subject-key. --json prints {ask: {...}}; a field with no value is left out, so read a missing count as 0. Access: by ask id you reach the asks sent from your own conversation (your run and the runs recovered from it, spawned by it or re-attached to the same harness session); by exact --subject-key you reach the ask of any run of the same owner, and that key never lists other asks. A shell with no verified identity is refused.",
+          "description": "Read one ask without changing it: options, attachments (kind, size, whether the source file still matches), form questions, the operator's responses, notes pinned to attachments, answer summary, and context requests. Name it by id (`get <ask-id>`) or by --subject-key. --json prints {ask: {...}}; a field with no value is left out, so read a missing count as 0. Access: by ask id you reach the asks sent from your own conversation (your run and the runs recovered from it, spawned by it or re-attached to the same harness session); by exact --subject-key you reach the ask of any run of the same owner, and that key never lists other asks. A direct loopback CLI call without credentials uses the configured agent read permission; requests that present an invalid credential are refused.",
           "positionals": [
             {
               "name": "id",
@@ -775,11 +780,75 @@
           }
         },
         {
+          "name": "answer-attachment",
+          "description": "Download one file attached to an answer through the authenticated Hub API and report its SHA-256.",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "The exact ask ID."
+            },
+            {
+              "name": "name",
+              "required": true,
+              "description": "The exact answer attachment name shown by conversations get or wait."
+            }
+          ],
+          "flags": [
+            {
+              "name": "output",
+              "description": "File path for the downloaded bytes; output is created with private permissions."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "answer-image",
+          "description": "Download one image attached to an answer through the authenticated Hub API and report its SHA-256.",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "The exact ask ID."
+            },
+            {
+              "name": "name",
+              "required": true,
+              "description": "The exact answer image name shown by conversations get or wait."
+            }
+          ],
+          "flags": [
+            {
+              "name": "output",
+              "description": "File path for the downloaded bytes; output is created with private permissions."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "list",
           "aliases": [
             "list-asks"
           ],
-          "description": "List your asks, newest first unless you sort them. --sort attention puts what needs the operator first (escalated asks, then pending asks closing within the Hub's closing window of 6 hours, nearest first, then critical, high, normal and low urgency, then the earliest deadline, then newest); --sort due puts the earliest deadline first (an ask with none last); --sort oldest reverses newest. Narrow them with --state (--open is --state awaiting), --urgency, --sender and --query: every sort takes every filter, filters combine with AND, and the values of one filter with OR. Each row ends with the sender, an urgency other than normal, and the deadline of an ask that still waits. The summary ends with the counts by urgency and by sender under your other filters (--json: facets.urgencies and facets.senders, each a list of {value, count}); a facet's value is what --urgency and --sender take. A page holds up to --limit asks; when more follow, next_cursor (--json) or the printed hint continues from the same filters. An agent run lists only the asks of its own conversation; the owner lists all. To find an ask you sent before a restart, `list --open --query WORDS`; an ask you can name exactly is reached by its --subject-key instead.",
+          "description": "List your asks, newest first unless you sort them. --sort attention puts what needs the operator first (escalated asks, then pending asks closing within the Hub's closing window of 6 hours, nearest first, then critical, high, normal and low urgency, then the earliest deadline, then newest); --sort due puts the earliest deadline first (an ask with none last); --sort oldest reverses newest. Narrow them with --state (--open is --state awaiting), --urgency, --sender and --query: every sort takes every filter, filters combine with AND, and the values of one filter with OR. Each row ends with the sender, an urgency other than normal, and the deadline of an ask that still waits. The summary ends with the counts by urgency and by sender under your other filters (--json: facets.urgencies and facets.senders, each a list of {value, count}); a facet's value is what --urgency and --sender take. A page holds up to --limit asks; when more follow, next_cursor (--json) or the printed hint continues from the same filters. An agent run lists only the asks of its own conversation. A credential-free direct loopback CLI call lists the configured owner inbox when the agent read permission is enabled; the owner lists all. To find an ask you sent before a restart, `list --open --query WORDS`; an ask you can name exactly is reached by its --subject-key instead.",
           "flags": [
             {
               "name": "open",
@@ -1382,6 +1451,36 @@
       "service": "RecipientsService",
       "method": "UpdateChannelAddress",
       "reason": "Settings-page form with update-only semantics; the CLI's `recipients address-upsert` covers updating an address."
+    },
+    {
+      "service": "PermissionPolicyService",
+      "method": "GetPolicy",
+      "reason": "Owner settings page for the inspectable Hub permission catalog; CLI permissions are managed through the owner UI."
+    },
+    {
+      "service": "PermissionPolicyService",
+      "method": "UpdatePolicy",
+      "reason": "Owner settings page for direct permission changes; policy changes are not exposed as CLI arguments."
+    },
+    {
+      "service": "PermissionPolicyService",
+      "method": "RequestChange",
+      "reason": "Portfolio Steward submits a policy proposal for an owner decision; no user-facing CLI command is needed."
+    },
+    {
+      "service": "PermissionPolicyService",
+      "method": "ApplyApprovedChange",
+      "reason": "Portfolio Steward applies only the proposal bound to its exact owner-approved Hub ask; no user-facing CLI command is needed."
+    },
+    {
+      "service": "ConversationsService",
+      "method": "ListPendingDecisionReferences",
+      "reason": "Browser-only read projection for the owner's pending decision queue; CLI readers use the asks list and wait commands."
+    },
+    {
+      "service": "ConversationsService",
+      "method": "ReadPendingDecisionReference",
+      "reason": "Browser-only detail read for the owner's pending decision queue; there is no CLI operation for UI presentation references."
     }
   ]
 }

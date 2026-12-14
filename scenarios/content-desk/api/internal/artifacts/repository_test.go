@@ -159,7 +159,7 @@ func TestOneOffSimpleTextCreateIsCampaignFreeAndIdempotent(t *testing.T) {
 	if _, err := repo.db.ExecContext(ctx, `UPDATE drafts SET status = 'reviewed' WHERE id = ?`, first.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.ApproveExact(ctx, first.ID, current.RevisionID, current.Body); err == nil || !strings.Contains(err.Error(), "review has blocking verdicts") {
+	if _, err := repo.ApproveExact(ctx, first.ID, current.RevisionID, current.Body, nil); err == nil || !strings.Contains(err.Error(), "review has blocking verdicts") {
 		t.Fatalf("one-off without exact-version review was not blocked by review gate: %v", err)
 	}
 	stillUnapproved, err := repo.Get(ctx, first.ID)
@@ -289,7 +289,9 @@ func TestGetReleaseTargetReadsApprovedTargetAndAbsence(t *testing.T) {
 	if _, found, err := repo.GetReleaseTarget(ctx, "target-draft"); err != nil || found {
 		t.Fatalf("empty lookup = found:%v err:%v", found, err)
 	}
-	if err := repo.RecordEligibility(ctx, "target-draft", ReleaseTarget{IdentityID: "identity-1", Lane: "main", Eligibility: "eligible", CheckedAt: time.Date(2026, 7, 29, 0, 0, 0, 0, time.UTC)}); err != nil {
+	if _, err := repo.(*sqliteRepository).db.ExecContext(ctx, `INSERT INTO draft_release_targets
+		(draft_id, identity_id, lane, eligibility, checked_at) VALUES
+		('target-draft', 'identity-1', 'main', 'eligible', '2026-07-29T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
 	target, found, err := repo.GetReleaseTarget(ctx, "target-draft")
@@ -458,20 +460,20 @@ func TestExactApprovalRejectsStaleBodyAndRevisionAtomically(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.ApproveExact(ctx, draft.ID, current.RevisionID, "stale wording"); err == nil || !strings.Contains(err.Error(), "content changed") {
+	if _, err := repo.ApproveExact(ctx, draft.ID, current.RevisionID, "stale wording", nil); err == nil || !strings.Contains(err.Error(), "content changed") {
 		t.Fatalf("stale body error = %v", err)
 	}
 	if _, err := repo.UpdateBody(ctx, draft.ID, "version two"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.ApproveExact(ctx, draft.ID, current.RevisionID, "version one"); err == nil || !strings.Contains(err.Error(), "content changed") {
+	if _, err := repo.ApproveExact(ctx, draft.ID, current.RevisionID, "version one", nil); err == nil || !strings.Contains(err.Error(), "content changed") {
 		t.Fatalf("stale revision error = %v", err)
 	}
 	updated, err := repo.GetCurrentRevision(ctx, draft.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = repo.ApproveExact(ctx, draft.ID, updated.RevisionID, updated.Body)
+	_, err = repo.ApproveExact(ctx, draft.ID, updated.RevisionID, updated.Body, nil)
 	if err == nil || strings.Contains(err.Error(), "content changed") {
 		t.Fatalf("exact basis should proceed to ordinary approval gates, got %v", err)
 	}
@@ -510,11 +512,21 @@ func TestUpdateBodyInvalidatesReviewAndApprovalOnRevision(t *testing.T) {
 		}
 	}
 	insertTestReviewRun(t, db, repo, uuid.NewString(), draft.ID, "passed", "2026-07-28T00:00:00Z")
-	if _, err := repo.Approve(ctx, draft.ID); err != nil {
+	current, err := repo.GetCurrentRevision(ctx, draft.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalTarget := &ReleaseTarget{IdentityID: "identity-original", Lane: "main", Eligibility: "eligible"}
+	if _, err := repo.ApproveExact(ctx, draft.ID, current.RevisionID, current.Body, originalTarget); err != nil {
 		t.Fatalf("approve original body: %v", err)
 	}
-	if _, err := repo.RevalidateForRelease(ctx, draft.ID); err != nil {
-		t.Fatalf("approved original body should be releasable: %v", err)
+	otherTarget := &ReleaseTarget{IdentityID: "identity-other", Lane: "main", Eligibility: "eligible"}
+	if _, err := repo.ApproveExact(ctx, draft.ID, current.RevisionID, current.Body, otherTarget); err == nil {
+		t.Fatal("a second approval request was accepted")
+	}
+	snapshot, err := repo.RevalidateForRelease(ctx, draft.ID)
+	if err != nil || snapshot.Target == nil || snapshot.Target.IdentityID != originalTarget.IdentityID {
+		t.Fatalf("release must retain the originally approved target: %+v, %v", snapshot.Target, err)
 	}
 
 	revised, err := repo.UpdateBody(ctx, draft.ID, "revised")
@@ -711,6 +723,18 @@ func TestAttachmentRoundTripsReleasedAssetMetadataWithoutBytes(t *testing.T) {
 	}
 	if _, err = repo.Attach(ctx, Attachment{DraftID: draft.ID, AssetID: "asset-released-2", Role: "inline", AspectRatio: "1:1", AltText: "", Position: 1}); err == nil {
 		t.Fatal("empty alt text was accepted")
+	}
+	for _, event := range []DraftEvent{DraftBegin, DraftComplete, DraftCheck, DraftReviewPass} {
+		if _, err := repo.Transition(ctx, draft.ID, event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := repo.Attach(ctx, Attachment{DraftID: draft.ID, AssetID: "asset-released-2", Role: "inline", AspectRatio: "1:1", AltText: "Different media", Position: 1}); err == nil {
+		t.Fatal("a reviewed draft accepted a new attachment")
+	}
+	attachments, err = repo.ListAttachments(ctx, draft.ID)
+	if err != nil || len(attachments) != 1 || attachments[0].AssetID != attachment.AssetID {
+		t.Fatalf("reviewed attachments changed: %#v, %v", attachments, err)
 	}
 }
 

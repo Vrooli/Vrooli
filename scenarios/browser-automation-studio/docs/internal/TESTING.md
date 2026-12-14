@@ -1,11 +1,9 @@
 # Browser Automation Studio verification
 
-How BAS changes are verified. The goal, queue and epochs live in the
-[goal home](goal/GOAL.md); the epoch standard (brief, slice log, step-back,
-acceptance) lives only in the `large-effort-orchestration` skill. The 24
-preservation journeys are the requirements in
+How BAS changes are verified. The former finite-delivery goal home and its
+epoch records were retired with that delivery model. The 24 preservation
+journeys are the requirements in
 [`requirements/08-rehabilitation`](../../requirements/08-rehabilitation/module.json);
-quality bands are in [TARGETS.md](goal/TARGETS.md).
 
 ## Journeys and the fixture site
 
@@ -13,7 +11,7 @@ Epoch gates are the preservation journeys an epoch touches, run against a local
 fixture site so no external account or network is needed. Each journey asserts
 given/when/then behavior through the product surfaces, tagged `[REQ:BAS-RH-Jnn]`.
 Journeys that need native machines or external accounts (J09, J10, J12, J14) stay
-unverified until a target exists (see [TARGETS.md](goal/TARGETS.md)).
+unverified until a supported target and its qualification evidence exist.
 
 Run the suite from `scenarios/browser-automation-studio/playwright-driver`
 against the `bas-goal` shadow:
@@ -26,7 +24,7 @@ It fails fast with "shadow unavailable" when the shadow is down, serves the
 local fixture site for the duration of the run, and reports one result per
 `tests/journeys/J*.test.ts`. There is no Test Genie journeys phase; this command
 is the suite. J11 (AI navigation with a stubbed model) runs as a driver
-integration test for now; its journey coverage is pending (QUEUE.md).
+integration test for now; its journey coverage is pending.
 
 An independently started, disposable BAS instance can be addressed without a
 Baseline Modes engagement by setting all three explicit loopback URLs and a
@@ -65,8 +63,8 @@ passed; those require a lifecycle receipt and the actual journey result.
   `tidiness` or another phase the change touches.
 
 Run changed BAS code on the goal's shadow, never by restarting the live BAS
-mid-run. The shadow, daily qualification and unavailable targets are described
-once, in [TARGETS.md](goal/TARGETS.md). Never weaken an assertion or count a
+mid-run. Record unavailable targets explicitly in the qualification evidence.
+Never weaken an assertion or count a
 local diagnostic as proof.
 
 ## Owner-bound evidence-completeness qualification

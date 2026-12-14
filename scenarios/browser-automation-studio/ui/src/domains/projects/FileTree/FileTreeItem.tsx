@@ -288,13 +288,12 @@ export function FileTreeItem({
         } ${isDropTarget ? "ring-1 ring-flow-accent bg-flow-node" : ""} ${
           isFocused ? "ring-2 ring-flow-accent/50 bg-flow-node" : ""
         } ${isTopLevel ? "font-medium" : ""}`}
-        style={{ padding: "var(--space-2) var(--space-3)" }}
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
       >
         {/* Drag handle - visible on hover */}
         <div className="opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing flex-shrink-0">
-          <GripVertical size={14} className="text-gray-500" />
+          <GripVertical size={14} className="text-[color:var(--color-neutral-gray-500)]" />
         </div>
 
         <TreeIndentGuides prefixParts={prefixParts} />
@@ -306,13 +305,13 @@ export function FileTreeItem({
               e.stopPropagation();
               handleToggle();
             }}
-            className="flex-shrink-0 p-0.5 -ml-1 rounded hover:bg-gray-700/50 transition-colors"
+            className="flex-shrink-0 p-0.5 -ml-1 rounded hover:bg-[color:var(--color-neutral-gray-700)]/50 transition-colors"
             aria-label={isExpanded ? "Collapse folder" : "Expand folder"}
           >
             {isExpanded ? (
-              <ChevronDown size={16} className="text-gray-400 transition-transform duration-150" />
+              <ChevronDown size={16} className="text-[color:var(--color-neutral-gray-400)] transition-transform duration-150" />
             ) : (
-              <ChevronRight size={16} className="text-gray-400 transition-transform duration-150" />
+              <ChevronRight size={16} className="text-[color:var(--color-neutral-gray-400)] transition-transform duration-150" />
             )}
           </button>
         ) : (
@@ -324,12 +323,12 @@ export function FileTreeItem({
 
         {/* Name and type badge */}
         <span
-          className={`text-base truncate min-w-0 ${isTopLevel ? "text-flow-text-secondary" : "text-gray-300"}`}
+          className={`text-base truncate min-w-0 ${isTopLevel ? "text-flow-text-secondary" : "text-[color:var(--color-neutral-gray-300)]"}`}
         >
           {node.name}
         </span>
         {typeLabel ? (
-          <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 flex-shrink-0">
+          <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-[color:var(--color-neutral-gray-800)] text-[color:var(--color-neutral-gray-400)] flex-shrink-0">
             {typeLabel}
           </span>
         ) : null}
@@ -343,7 +342,7 @@ export function FileTreeItem({
                 e.stopPropagation();
                 onShowInlineAddMenu(node.path, e);
               }}
-              className="p-1 rounded text-gray-500 hover:text-gray-300 hover:bg-gray-700 transition-colors"
+              className="p-1 rounded text-[color:var(--color-neutral-gray-500)] hover:text-[color:var(--color-neutral-gray-300)] hover:bg-[color:var(--color-neutral-gray-700)] transition-colors"
               title="Add new item"
               aria-label="Add new item"
             >
@@ -354,7 +353,7 @@ export function FileTreeItem({
             <button
               onClick={handleExecuteFromTree}
               data-testid={typeLabel === "Case" ? selectors.projects.fileTree.testButton : selectors.projects.fileTree.runButton}
-              className="p-1 rounded text-subtle hover:text-surface hover:bg-gray-700 transition-colors"
+              className="p-1 rounded text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] transition-colors"
               title={typeLabel === "Case" ? "Test" : "Run"}
               aria-label={typeLabel === "Case" ? "Test workflow" : "Run workflow"}
             >
@@ -363,7 +362,7 @@ export function FileTreeItem({
           ) : null}
           <button
             onClick={handleOpenInFolder}
-            className="p-1 rounded text-subtle hover:text-surface hover:bg-gray-700 transition-colors"
+            className="p-1 rounded text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] transition-colors"
             title="Open in folder"
             aria-label="Open in folder"
           >
@@ -371,7 +370,7 @@ export function FileTreeItem({
           </button>
           <button
             onClick={handleRenameNode}
-            className="p-1 rounded text-subtle hover:text-surface hover:bg-gray-700 transition-colors"
+            className="p-1 rounded text-subtle hover:text-surface hover:bg-[color:var(--color-neutral-gray-700)] transition-colors"
             title="Rename / Move"
             aria-label="Rename / Move"
           >
@@ -379,7 +378,7 @@ export function FileTreeItem({
           </button>
           <button
             onClick={handleDeleteNode}
-            className="p-1 rounded text-subtle hover:text-red-300 hover:bg-red-500/10 transition-colors"
+            className="p-1 rounded text-subtle hover:text-[color:var(--color-danger-red-300)] hover:bg-[color:var(--color-danger-red-500)]/10 transition-colors"
             title="Delete"
             aria-label="Delete"
           >

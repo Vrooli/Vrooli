@@ -27,7 +27,7 @@ $ notification-hub conversations ask --subject-key release-check --yes-no --ques
     {
       "code": "explainer_missing",
       "field": "attachments",
-      "message": "no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls \"$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/\") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section \"Make the page\")",
+      "message": "no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section \"Make the page\")",
       "severity": "advice",
       "carried_over": false
     }
@@ -38,7 +38,7 @@ $ notification-hub conversations ask --subject-key release-check --yes-no --ques
 # stderr
 Packet check: 1 advice. The ask was sent; nothing here blocked it.
   Advice:
-    - attachments: no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls "$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section "Make the page") (explainer_missing)
+    - attachments: no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section "Make the page") (explainer_missing)
 ```
 
 `carried_over` is true for a finding the open ask already had, about a part the revision did not touch; the human output folds those into one line (`2 earlier warnings still apply`). Here the first send has no big picture, and the revision adds technical details only:
@@ -61,7 +61,7 @@ $ notification-hub conversations ask --subject-key disk-low --yes-no --question 
     {
       "code": "explainer_missing",
       "field": "attachments",
-      "message": "no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls \"$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/\") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section \"Make the page\")",
+      "message": "no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section \"Make the page\")",
       "severity": "advice",
       "carried_over": false
     },
@@ -80,7 +80,7 @@ $ notification-hub conversations ask --subject-key disk-low --yes-no --question 
 Packet check: 3 advice. The ask was sent; nothing here blocked it.
   Advice:
     - big_picture: there is no big picture; add the situation and what each answer causes, so the operator can decide without your context (missing_big_picture)
-    - attachments: no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls "$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section "Make the page") (explainer_missing)
+    - attachments: no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section "Make the page") (explainer_missing)
     - packet: no packet: write the brief a worker needs to carry out each answer (work/<ID>/BRIEF.md, see docs/agent-system/LEVELS.md) and send it with --packet <path>, so whoever gets the answer starts the work without re-deriving it (packet_missing)
 ```
 
@@ -102,7 +102,7 @@ $ notification-hub conversations ask --subject-key disk-low --technical-details 
     {
       "code": "explainer_missing",
       "field": "attachments",
-      "message": "no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls \"$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/\") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section \"Make the page\")",
+      "message": "no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section \"Make the page\")",
       "severity": "advice",
       "carried_over": true
     },
@@ -140,7 +140,7 @@ ask_id=<ask-id> state=pending outcome=created idempotency_key=ask-<key> next: no
 Packet check: 3 advice. The ask was sent; nothing here blocked it.
   Advice:
     - big_picture: there is no big picture; add the situation and what each answer causes, so the operator can decide without your context (missing_big_picture)
-    - attachments: no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls "$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section "Make the page") (explainer_missing)
+    - attachments: no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section "Make the page") (explainer_missing)
     - packet: no packet: write the brief a worker needs to carry out each answer (work/<ID>/BRIEF.md, see docs/agent-system/LEVELS.md) and send it with --packet <path>, so whoever gets the answer starts the work without re-deriving it (packet_missing)
 ```
 
@@ -197,7 +197,7 @@ $ notification-hub conversations ask --subject-key gate-check --yes-no --questio
     {
       "code": "explainer_missing",
       "field": "attachments",
-      "message": "no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls \"$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/\") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section \"Make the page\")",
+      "message": "no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section \"Make the page\")",
       "severity": "advice"
     },
     {
@@ -263,7 +263,7 @@ $ notification-hub conversations ask --subject-key release-check --context-respo
     {
       "code": "explainer_missing",
       "field": "attachments",
-      "message": "no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls \"$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/\") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section \"Make the page\")",
+      "message": "no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section \"Make the page\")",
       "severity": "advice",
       "carried_over": true
     }
@@ -376,7 +376,7 @@ ask_id=<ask-id> state=answered answer=yes
 # stderr
 Packet check: 2 advice. The ask was sent; nothing here blocked it.
   Advice:
-    - attachments: no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls "$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section "Make the page") (explainer_missing)
+    - attachments: no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section "Make the page") (explainer_missing)
     - packet: no packet: write the brief a worker needs to carry out each answer (work/<ID>/BRIEF.md, see docs/agent-system/LEVELS.md) and send it with --packet <path>, so whoever gets the answer starts the work without re-deriving it (packet_missing)
 ```
 
@@ -391,7 +391,7 @@ $ notification-hub conversations ask --subject-key dessert-order --yes-no --ques
     {
       "code": "explainer_missing",
       "field": "attachments",
-      "message": "no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls \"$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/\") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section \"Make the page\")",
+      "message": "no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section \"Make the page\")",
       "severity": "advice",
       "carried_over": false
     },
@@ -416,7 +416,7 @@ $ notification-hub conversations ask --subject-key dessert-order --yes-no --ques
 # stderr
 Packet check: 2 advice. The ask was sent; nothing here blocked it.
   Advice:
-    - attachments: no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls "$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section "Make the page") (explainer_missing)
+    - attachments: no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section "Make the page") (explainer_missing)
     - packet: no packet: write the brief a worker needs to carry out each answer (work/<ID>/BRIEF.md, see docs/agent-system/LEVELS.md) and send it with --packet <path>, so whoever gets the answer starts the work without re-deriving it (packet_missing)
 ```
 
@@ -540,8 +540,8 @@ $ notification-hub conversations get --subject-key old-volume --json
       ]
     },
     "quality_grade": "needs_work",
-    "quality_report": "{\"grade\":\"needs_work\",\"score\":82,\"findings\":[{\"code\":\"explainer_missing\",\"severity\":\"advice\",\"field\":\"attachments\",\"owner\":\"page\",\"message\":\"no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls \\\"$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/\\\") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section \\\"Make the page\\\")\"},{\"code\":\"no_recommendation\",\"severity\":\"advice\",\"field\":\"recommended\",\"owner\":\"producer\",\"message\":\"Say what you would do. A recommendation is the producer's judgment, not a decision for the operator.\"},{\"code\":\"packet_missing\",\"severity\":\"advice\",\"field\":\"packet\",\"owner\":\"producer\",\"message\":\"no packet: write the brief a worker needs to carry out each answer (work/\\u003cID\\u003e/BRIEF.md, see docs/agent-system/LEVELS.md) and send it with --packet \\u003cpath\\u003e, so whoever gets the answer starts the work without re-deriving it\"}],\"basis\":[\"caller\",\"cover\"]}",
-    "quality_summary": "no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls \"$VROOLI_ROOT/scenarios/notification…",
+    "quality_report": "{\"grade\":\"needs_work\",\"score\":82,\"findings\":[{\"code\":\"explainer_missing\",\"severity\":\"advice\",\"field\":\"attachments\",\"owner\":\"page\",\"message\":\"no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section \\\"Make the page\\\")\"},{\"code\":\"no_recommendation\",\"severity\":\"advice\",\"field\":\"recommended\",\"owner\":\"producer\",\"message\":\"Say what you would do. A recommendation is the producer's judgment, not a decision for the operator.\"},{\"code\":\"packet_missing\",\"severity\":\"advice\",\"field\":\"packet\",\"owner\":\"producer\",\"message\":\"no packet: write the brief a worker needs to carry out each answer (work/\\u003cID\\u003e/BRIEF.md, see docs/agent-system/LEVELS.md) and send it with --packet \\u003cpath\\u003e, so whoever gets the answer starts the work without re-deriving it\"}],\"basis\":[\"caller\",\"cover\"]}",
+    "quality_summary": "no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a rich…",
     "answer_window": "until_answered"
   }
 }
@@ -778,8 +778,8 @@ $ notification-hub conversations get --subject-key release-check --json
       ]
     },
     "quality_grade": "needs_work",
-    "quality_report": "{\"grade\":\"needs_work\",\"score\":88,\"findings\":[{\"code\":\"explainer_missing\",\"severity\":\"advice\",\"field\":\"attachments\",\"owner\":\"page\",\"message\":\"no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls \\\"$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/\\\") that shows the situation and what happens on approval, and send it with --explainer page.html; it replaces the Hub's page (skill section \\\"Make the page\\\")\"},{\"code\":\"no_recommendation\",\"severity\":\"advice\",\"field\":\"recommended\",\"owner\":\"producer\",\"message\":\"Say what you would do. A recommendation is the producer's judgment, not a decision for the operator.\"}],\"basis\":[\"caller\",\"cover\"]}",
-    "quality_summary": "no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. Make a real one from a starter (ls \"$VROOLI_ROOT/scenarios/notification…",
+    "quality_report": "{\"grade\":\"needs_work\",\"score\":88,\"findings\":[{\"code\":\"explainer_missing\",\"severity\":\"advice\",\"field\":\"attachments\",\"owner\":\"page\",\"message\":\"no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section \\\"Make the page\\\")\"},{\"code\":\"no_recommendation\",\"severity\":\"advice\",\"field\":\"recommended\",\"owner\":\"producer\",\"message\":\"Say what you would do. A recommendation is the producer's judgment, not a decision for the operator.\"}],\"basis\":[\"caller\",\"cover\"]}",
+    "quality_summary": "no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. Do not wait for a custom page; when a rich…",
     "answer_window": "until_answered"
   }
 }

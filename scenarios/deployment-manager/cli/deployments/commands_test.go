@@ -104,3 +104,15 @@ func testAPIClient(base string) *cliutil.APIClient {
 		func() string { return "" },
 	)
 }
+
+func TestDesktopStoreRequestThroughConnect(t *testing.T) {
+	fake := &fakeDeploymentsClient{}
+	cmd := NewWithConnectClient(nil, fake)
+	if err := cmd.DeployDesktop([]string{"profile-1", "--commit", "abc123", "--platforms", "win", "--distribution", "microsoft-store", "--dry-run", "--format", "json"}); err != nil {
+		t.Fatal(err)
+	}
+	got := fake.deployRequest.GetStructValue().GetFields()
+	if got["git_commit_hash"].GetStringValue() != "abc123" || got["distribution"].GetStringValue() != "microsoft-store" || got["platforms"].GetListValue().GetValues()[0].GetStringValue() != "win" {
+		t.Fatalf("unexpected store request %v", got)
+	}
+}

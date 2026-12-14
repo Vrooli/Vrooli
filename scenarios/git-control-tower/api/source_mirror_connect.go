@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -56,8 +57,13 @@ func (s *sourceMirrorConnectServer) PrepareMirror(ctx context.Context, req *conn
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	now := time.Now().UTC()
-	record := MirrorOperationRecord{ID: "gct-mirror-" + uuid.NewString(), DistributionID: staged.Distribution.GetDistributionId(), RepositoryID: repositoryIDFor(repo), TargetIdentity: targetIdentity, DestinationPrefix: plan.Prefix, Plan: plan, Unresolved: staged.Unresolved, RuntimeRequirements: staged.RuntimeRequirements, ArtifactDigest: staged.Distribution.GetArtifactDigest(), State: "prepared", CreatedAt: now, UpdatedAt: now}
+	record := MirrorOperationRecord{ID: "gct-mirror-" + uuid.NewString(), DistributionID: staged.Distribution.GetDistributionId(), RepositoryID: repositoryIDFor(repo), TargetIdentity: targetIdentity, DestinationPrefix: plan.Prefix, Plan: plan, Unresolved: staged.Unresolved, RuntimeRequirements: staged.RuntimeRequirements, ArtifactDigest: staged.Distribution.GetArtifactDigest(), State: mirrorPrepared, CreatedAt: now, UpdatedAt: now}
 	record.SourceScenario = staged.Distribution.GetScenario()
+	record.SourceTargetKind = strings.TrimSpace(staged.Distribution.GetTargetKind())
+	record.SourceTargetID = strings.TrimSpace(staged.Distribution.GetTargetId())
+	if record.SourceTargetKind == "" && record.SourceTargetID == "" && record.SourceScenario != "" {
+		record.SourceTargetKind, record.SourceTargetID = "scenario", record.SourceScenario
+	}
 	record.SourceDigest = staged.Distribution.GetSourceDigest()
 	record.ClosureDigest = staged.Distribution.GetClosureDigest()
 	record.RecipeDigest = staged.Distribution.GetRecipeDigest()
@@ -90,7 +96,7 @@ func (s *sourceMirrorConnectServer) GetMirrorOperation(ctx context.Context, req 
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("source mirror operation could not be read"))
 	}
-	if record.State == "applying" {
+	if record.State == mirrorApplying {
 		repo, repoErr := s.server.mutationRepo(ctx, record.RepositoryID)
 		if repoErr == nil && mirrorTargetIdentity(repositoryIDFor(repo), repo.Path) == record.TargetIdentity {
 			unlock, lockErr := s.server.repoLock.Acquire(ctx, repo.Path)
@@ -98,22 +104,88 @@ func (s *sourceMirrorConnectServer) GetMirrorOperation(ctx context.Context, req 
 				readback, reconcileErr := sourceexport.ReconcileDestinationPlan(repo.Path, record.Plan)
 				category, safeError := "", ""
 				if reconcileErr != nil {
-					readback.State = "unknown"
+					readback.State = mirrorUnknown
 					readback.Receipt.PlanDigest = record.Plan.Digest
 					category, safeError = "destination_readback_failed", "The interrupted destination write could not be verified."
-				} else if readback.State == "unknown" {
+				} else if readback.State == mirrorUnknown {
 					category, safeError = "destination_drift", "The destination differs from the reviewed source manifest."
 				}
-				_ = s.server.sourceMirrorStore.Transition(ctx, record.ID, []string{"applying"}, readback.State, readback.Receipt, category, safeError, time.Now().UTC())
+				_ = s.server.sourceMirrorStore.Transition(ctx, record.ID, []string{mirrorApplying}, readback.State, readback.Receipt, category, safeError, time.Now().UTC())
 				unlock()
 				record, _ = s.server.sourceMirrorStore.Get(ctx, record.ID)
 			}
 		} else {
-			_ = s.server.sourceMirrorStore.Transition(ctx, record.ID, []string{"applying"}, "unknown", sourceexport.ApplyReceipt{PlanDigest: record.Plan.Digest}, "destination_reconciliation_unavailable", "The destination could not be checked after an interrupted apply.", time.Now().UTC())
+			_ = s.server.sourceMirrorStore.Transition(ctx, record.ID, []string{mirrorApplying}, mirrorUnknown, sourceexport.ApplyReceipt{PlanDigest: record.Plan.Digest}, "destination_reconciliation_unavailable", "The destination could not be checked after an interrupted apply.", time.Now().UTC())
 			record, _ = s.server.sourceMirrorStore.Get(ctx, record.ID)
 		}
 	}
 	return connect.NewResponse(mirrorOperationProto(record)), nil
+}
+
+type mirrorOperationPageCursor struct {
+	DistributionID string `json:"distribution_id"`
+	RepositoryID   string `json:"repository_id"`
+	CreatedAtNS    int64  `json:"created_at_ns"`
+	OperationID    string `json:"operation_id"`
+}
+
+func (s *sourceMirrorConnectServer) ListMirrorOperations(ctx context.Context, req *connect.Request[source_mirror.ListMirrorOperationsRequest]) (*connect.Response[source_mirror.ListMirrorOperationsResponse], error) {
+	if req == nil || req.Msg == nil || strings.TrimSpace(req.Msg.GetDistributionId()) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("source distribution id is required"))
+	}
+	if s.server.sourceMirrorStore == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("source mirror operation store is unavailable"))
+	}
+	if authErr := sourceMirrorHumanGuard(ctx, "list source mirror operations"); authErr != nil {
+		return nil, authErr
+	}
+	pageSize := int(req.Msg.GetPageSize())
+	if pageSize == 0 {
+		pageSize = 25
+	}
+	if pageSize < 1 || pageSize > 100 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("page_size must be between 1 and 100"))
+	}
+	distributionID, repositoryID := strings.TrimSpace(req.Msg.GetDistributionId()), strings.TrimSpace(req.Msg.GetRepositoryId())
+	var afterNS int64
+	afterID := ""
+	if token := strings.TrimSpace(req.Msg.GetPageToken()); token != "" {
+		if len(token) > 2048 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("page token is invalid"))
+		}
+		raw, err := base64.RawURLEncoding.DecodeString(token)
+		var cursor mirrorOperationPageCursor
+		if err != nil || json.Unmarshal(raw, &cursor) != nil || cursor.DistributionID != distributionID || cursor.RepositoryID != repositoryID || cursor.CreatedAtNS <= 0 || strings.TrimSpace(cursor.OperationID) == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("page token is invalid for this distribution and destination filter"))
+		}
+		afterNS, afterID = cursor.CreatedAtNS, cursor.OperationID
+	}
+	page, err := s.server.sourceMirrorStore.ListSummaries(ctx, distributionID, repositoryID, afterNS, afterID, pageSize+1)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("source mirror operation history could not be read"))
+	}
+	response := &source_mirror.ListMirrorOperationsResponse{}
+	hasMore := len(page.Operations) > pageSize
+	if hasMore {
+		page.Operations = page.Operations[:pageSize]
+	}
+	for _, item := range page.Operations {
+		response.Operations = append(response.Operations, &source_mirror.MirrorOperationSummary{
+			OperationId: item.ID, State: item.State, DistributionId: item.DistributionID, RepositoryId: item.RepositoryID,
+			DestinationPrefix: item.DestinationPrefix, ArtifactDigest: item.ArtifactDigest, ErrorCategory: item.ErrorCategory,
+			SafeError: item.SafeError, CreatedAt: timestamppb.New(item.CreatedAt), UpdatedAt: timestamppb.New(item.UpdatedAt),
+			SourceTargetKind: item.SourceTargetKind, SourceTargetId: item.SourceTargetID,
+		})
+	}
+	if hasMore && len(page.Operations) > 0 {
+		last := page.Operations[len(page.Operations)-1]
+		cursor, err := json.Marshal(mirrorOperationPageCursor{DistributionID: distributionID, RepositoryID: repositoryID, CreatedAtNS: last.CreatedAtNS, OperationID: last.ID})
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, errors.New("could not encode source mirror history cursor"))
+		}
+		response.NextPageToken = base64.RawURLEncoding.EncodeToString(cursor)
+	}
+	return connect.NewResponse(response), nil
 }
 
 func (s *sourceMirrorConnectServer) ConfirmMirror(ctx context.Context, req *connect.Request[source_mirror.ConfirmMirrorRequest]) (*connect.Response[source_mirror.MirrorIntent], error) {
@@ -134,16 +206,16 @@ func (s *sourceMirrorConnectServer) ConfirmMirror(ctx context.Context, req *conn
 	if err != nil {
 		return nil, mirrorStoreError(err)
 	}
-	if (record.State != "prepared" && record.State != "unknown") || record.Plan.ConflictCount != 0 {
+	if (record.State != mirrorPrepared && record.State != mirrorUnknown) || record.Plan.ConflictCount != 0 {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("source mirror plan is not eligible for confirmation"))
 	}
-	if len(record.Unresolved) > 0 && !req.Msg.GetAcknowledgeUnresolved() {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("review and acknowledge unresolved source obligations before confirming"))
+	if len(record.Unresolved) > 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("source dependency closure has unresolved obligations; resolve them and create a new verified export before copying"))
 	}
 	if !mirrorApprovalRecordValid(record) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("persisted mirror approval identity is invalid"))
 	}
-	if err := s.server.verifyMirrorPlanCurrent(ctx, record, record.State == "unknown"); err != nil {
+	if err := s.server.verifyMirrorPlanCurrent(ctx, record, record.State == mirrorUnknown); err != nil {
 		return nil, connect.NewError(connect.CodeAborted, errors.New("source or destination changed; prepare and review a new plan"))
 	}
 	intent, err := s.server.intentService.Issue(ctx, principal, policygate.IntentRequest{RepositoryID: record.RepositoryID, Operation: sourceMirrorApplyOperation, ExpectedRevision: record.Plan.Digest, SubjectDigest: record.ApprovalDigest, PolicyVersion: "gct-source-mirror-v1"})
@@ -171,11 +243,14 @@ func (s *sourceMirrorConnectServer) ApplyMirror(ctx context.Context, req *connec
 	if err != nil {
 		return nil, mirrorStoreError(err)
 	}
-	if record.State == "applied" {
+	if record.State == mirrorApplied {
 		return connect.NewResponse(mirrorOperationProto(record)), nil
 	}
-	if record.State != "prepared" && record.State != "unknown" {
+	if record.State != mirrorPrepared && record.State != mirrorUnknown {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("source mirror operation is not ready to apply"))
+	}
+	if len(record.Unresolved) > 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("source dependency closure has unresolved obligations; resolve them and create a new verified export before copying"))
 	}
 	if !mirrorApprovalRecordValid(record) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("persisted mirror approval identity is invalid"))
@@ -204,7 +279,7 @@ func (s *sourceMirrorConnectServer) ApplyMirror(ctx context.Context, req *connec
 	}
 	defer unlock()
 	current, err := staged.PlanDestination(record.TargetIdentity, repo.Path, record.DestinationPrefix)
-	if err != nil || !sameMirrorSourcePlan(current, record.Plan) || (record.State == "prepared" && current.Digest != record.Plan.Digest) || current.ConflictCount != 0 {
+	if err != nil || !sameMirrorSourcePlan(current, record.Plan) || (record.State == mirrorPrepared && current.Digest != record.Plan.Digest) || current.ConflictCount != 0 {
 		return nil, connect.NewError(connect.CodeAborted, errors.New("source or destination changed since plan review"))
 	}
 	consumed, err := s.server.intentService.Consume(ctx, principal, req.Msg.GetIntentId(), record.RepositoryID, sourceMirrorApplyOperation, record.Plan.Digest, record.ApprovalDigest)
@@ -215,7 +290,7 @@ func (s *sourceMirrorConnectServer) ApplyMirror(ctx context.Context, req *connec
 	if err := requireHumanMutation(writeCtx, "source mirror apply"); err != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, err)
 	}
-	if err := s.server.sourceMirrorStore.Transition(ctx, record.ID, []string{record.State}, "applying", sourceexport.ApplyReceipt{}, "", "", time.Now().UTC()); err != nil {
+	if err := s.server.sourceMirrorStore.Transition(ctx, record.ID, []string{record.State}, mirrorApplying, sourceexport.ApplyReceipt{}, "", "", time.Now().UTC()); err != nil {
 		return nil, connect.NewError(connect.CodeAborted, errors.New("source mirror operation was claimed by another request"))
 	}
 	receipt, applyErr := sourceexport.ApplyDestinationPlan(repo.Path, staged.Root, staged.Files, record.Plan, func(targetIdentity, planDigest string) error {
@@ -224,15 +299,15 @@ func (s *sourceMirrorConnectServer) ApplyMirror(ctx context.Context, req *connec
 		}
 		return requireHumanMutation(writeCtx, "source mirror apply")
 	})
-	if record.State == "unknown" {
+	if record.State == mirrorUnknown {
 		receipt.AppliedPaths = mergeMirrorPaths(record.AppliedPaths, receipt.AppliedPaths)
 	}
 	if applyErr != nil {
-		_ = s.server.sourceMirrorStore.Transition(ctx, record.ID, []string{"applying"}, "unknown", receipt, "destination_apply_failed", "Some destination files may have been written; inspect this operation before retrying.", time.Now().UTC())
+		_ = s.server.sourceMirrorStore.Transition(ctx, record.ID, []string{mirrorApplying}, mirrorUnknown, receipt, "destination_apply_failed", "Some destination files may have been written; inspect this operation before retrying.", time.Now().UTC())
 		s.server.auditLogAsync(AuditEntry{Operation: AuditOperation("source_mirror_apply"), RepoDir: repo.Path, Success: false, Error: "source mirror apply failed; operation retained for recovery", Timestamp: time.Now().UTC()})
 		return nil, connect.NewError(connect.CodeAborted, errors.New("source mirror did not complete; operation state is retained for recovery"))
 	}
-	if err := s.server.sourceMirrorStore.Transition(ctx, record.ID, []string{"applying"}, "applied", receipt, "", "", time.Now().UTC()); err != nil {
+	if err := s.server.sourceMirrorStore.Transition(ctx, record.ID, []string{mirrorApplying}, mirrorApplied, receipt, "", "", time.Now().UTC()); err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("files were written and verified; operation receipt will be reconciled on read"))
 	}
 	s.server.auditLogAsync(AuditEntry{Operation: AuditOperation("source_mirror_apply"), RepoDir: repo.Path, Success: true, Timestamp: time.Now().UTC()})
@@ -307,6 +382,8 @@ func sameMirrorSourcePlan(current, reviewed sourceexport.DestinationPlan) bool {
 
 func sameMirrorSourceIdentity(distribution interface {
 	GetScenario() string
+	GetTargetKind() string
+	GetTargetId() string
 	GetSourceDigest() string
 	GetClosureDigest() string
 	GetRecipeDigest() string
@@ -314,11 +391,20 @@ func sameMirrorSourceIdentity(distribution interface {
 	GetArtifactId() string
 	GetArtifactDigest() string
 }, record MirrorOperationRecord) bool {
-	return distribution != nil && distribution.GetScenario() == record.SourceScenario && distribution.GetSourceDigest() == record.SourceDigest && distribution.GetClosureDigest() == record.ClosureDigest && distribution.GetRecipeDigest() == record.RecipeDigest && distribution.GetPolicyDigest() == record.PolicyDigest && distribution.GetArtifactId() == record.ArtifactID && distribution.GetArtifactDigest() == record.ArtifactDigest
+	if distribution == nil {
+		return false
+	}
+	kind, id := distribution.GetTargetKind(), distribution.GetTargetId()
+	if kind == "" && id == "" {
+		kind, id = "scenario", distribution.GetScenario()
+	}
+	return distribution.GetScenario() == record.SourceScenario && kind == record.SourceTargetKind && id == record.SourceTargetID && distribution.GetSourceDigest() == record.SourceDigest && distribution.GetClosureDigest() == record.ClosureDigest && distribution.GetRecipeDigest() == record.RecipeDigest && distribution.GetPolicyDigest() == record.PolicyDigest && distribution.GetArtifactId() == record.ArtifactID && distribution.GetArtifactDigest() == record.ArtifactDigest
 }
 
 func sourceMirrorIdentityComplete(distribution interface {
 	GetScenario() string
+	GetTargetKind() string
+	GetTargetId() string
 	GetSourceDigest() string
 	GetClosureDigest() string
 	GetRecipeDigest() string
@@ -326,17 +412,26 @@ func sourceMirrorIdentityComplete(distribution interface {
 	GetArtifactId() string
 	GetArtifactDigest() string
 }) bool {
-	return distribution != nil && strings.TrimSpace(distribution.GetScenario()) != "" && strings.TrimSpace(distribution.GetSourceDigest()) != "" && strings.TrimSpace(distribution.GetClosureDigest()) != "" && strings.TrimSpace(distribution.GetRecipeDigest()) != "" && strings.TrimSpace(distribution.GetPolicyDigest()) != "" && strings.TrimSpace(distribution.GetArtifactId()) != "" && strings.TrimSpace(distribution.GetArtifactDigest()) != ""
+	if distribution == nil {
+		return false
+	}
+	kind, id := strings.TrimSpace(distribution.GetTargetKind()), strings.TrimSpace(distribution.GetTargetId())
+	if kind == "" && id == "" {
+		kind, id = "scenario", strings.TrimSpace(distribution.GetScenario())
+	}
+	return (kind == "scenario" || kind == "resource") && id != "" && (distribution.GetScenario() == "" || (kind == "scenario" && id == distribution.GetScenario())) && strings.TrimSpace(distribution.GetSourceDigest()) != "" && strings.TrimSpace(distribution.GetClosureDigest()) != "" && strings.TrimSpace(distribution.GetRecipeDigest()) != "" && strings.TrimSpace(distribution.GetPolicyDigest()) != "" && strings.TrimSpace(distribution.GetArtifactId()) != "" && strings.TrimSpace(distribution.GetArtifactDigest()) != ""
 }
 
 func mirrorApprovalRecordValid(record MirrorOperationRecord) bool {
 	computed, err := mirrorApprovalDigest(record)
-	return err == nil && computed == record.ApprovalDigest && sourceMirrorIdentityComplete(mirrorDistributionIdentity{record.SourceScenario, record.SourceDigest, record.ClosureDigest, record.RecipeDigest, record.PolicyDigest, record.ArtifactID, record.ArtifactDigest})
+	return err == nil && computed == record.ApprovalDigest && sourceMirrorIdentityComplete(mirrorDistributionIdentity{scenario: record.SourceScenario, targetKind: record.SourceTargetKind, targetID: record.SourceTargetID, sourceDigest: record.SourceDigest, closureDigest: record.ClosureDigest, recipeDigest: record.RecipeDigest, policyDigest: record.PolicyDigest, artifactID: record.ArtifactID, artifactDigest: record.ArtifactDigest})
 }
 
-type mirrorDistributionIdentity struct{ scenario, sourceDigest, closureDigest, recipeDigest, policyDigest, artifactID, artifactDigest string }
+type mirrorDistributionIdentity struct{ scenario, targetKind, targetID, sourceDigest, closureDigest, recipeDigest, policyDigest, artifactID, artifactDigest string }
 
 func (d mirrorDistributionIdentity) GetScenario() string       { return d.scenario }
+func (d mirrorDistributionIdentity) GetTargetKind() string     { return d.targetKind }
+func (d mirrorDistributionIdentity) GetTargetId() string       { return d.targetID }
 func (d mirrorDistributionIdentity) GetSourceDigest() string   { return d.sourceDigest }
 func (d mirrorDistributionIdentity) GetClosureDigest() string  { return d.closureDigest }
 func (d mirrorDistributionIdentity) GetRecipeDigest() string   { return d.recipeDigest }
@@ -349,6 +444,8 @@ func mirrorApprovalDigest(record MirrorOperationRecord) (string, error) {
 		OperationID    string   `json:"operation_id"`
 		DistributionID string   `json:"distribution_id"`
 		SourceScenario string   `json:"source_scenario"`
+		TargetKind     string   `json:"source_target_kind"`
+		TargetID       string   `json:"source_target_id"`
 		SourceDigest   string   `json:"source_digest"`
 		ClosureDigest  string   `json:"closure_digest"`
 		RecipeDigest   string   `json:"recipe_digest"`
@@ -359,7 +456,7 @@ func mirrorApprovalDigest(record MirrorOperationRecord) (string, error) {
 		PlanDigest     string   `json:"plan_digest"`
 		Unresolved     []string `json:"unresolved_obligations"`
 		Runtime        []string `json:"runtime_requirements"`
-	}{record.ID, record.DistributionID, record.SourceScenario, record.SourceDigest, record.ClosureDigest, record.RecipeDigest, record.PolicyDigest, record.ArtifactID, record.ArtifactDigest, record.TargetIdentity, record.Plan.Digest, record.Unresolved, record.RuntimeRequirements})
+	}{record.ID, record.DistributionID, record.SourceScenario, record.SourceTargetKind, record.SourceTargetID, record.SourceDigest, record.ClosureDigest, record.RecipeDigest, record.PolicyDigest, record.ArtifactID, record.ArtifactDigest, record.TargetIdentity, record.Plan.Digest, record.Unresolved, record.RuntimeRequirements})
 	if err != nil {
 		return "", err
 	}
@@ -405,7 +502,7 @@ func sourceMirrorHumanGuard(ctx context.Context, action string) *connect.Error {
 }
 
 func mirrorOperationProto(record MirrorOperationRecord) *source_mirror.MirrorOperation {
-	msg := &source_mirror.MirrorOperation{OperationId: record.ID, State: record.State, DistributionId: record.DistributionID, RepositoryId: record.RepositoryID, TargetIdentity: record.TargetIdentity, DestinationPrefix: record.DestinationPrefix, PlanDigest: record.Plan.Digest, AddCount: int32(record.Plan.AddCount), IdenticalCount: int32(record.Plan.SameCount), ConflictCount: int32(record.Plan.ConflictCount), UnresolvedObligations: record.Unresolved, RuntimeRequirements: record.RuntimeRequirements, ArtifactDigest: record.ArtifactDigest, ManifestDigest: record.ManifestDigest, AppliedPaths: record.AppliedPaths, ErrorCategory: record.ErrorCategory, SafeError: record.SafeError, CreatedAt: timestamppb.New(record.CreatedAt), UpdatedAt: timestamppb.New(record.UpdatedAt), SourceScenario: record.SourceScenario, SourceDigest: record.SourceDigest, ClosureDigest: record.ClosureDigest, RecipeDigest: record.RecipeDigest, PolicyDigest: record.PolicyDigest, ArtifactId: record.ArtifactID, ApprovalDigest: record.ApprovalDigest}
+	msg := &source_mirror.MirrorOperation{OperationId: record.ID, State: record.State, DistributionId: record.DistributionID, RepositoryId: record.RepositoryID, TargetIdentity: record.TargetIdentity, DestinationPrefix: record.DestinationPrefix, PlanDigest: record.Plan.Digest, AddCount: int32(record.Plan.AddCount), IdenticalCount: int32(record.Plan.SameCount), ConflictCount: int32(record.Plan.ConflictCount), UnresolvedObligations: record.Unresolved, RuntimeRequirements: record.RuntimeRequirements, ArtifactDigest: record.ArtifactDigest, ManifestDigest: record.ManifestDigest, AppliedPaths: record.AppliedPaths, ErrorCategory: record.ErrorCategory, SafeError: record.SafeError, CreatedAt: timestamppb.New(record.CreatedAt), UpdatedAt: timestamppb.New(record.UpdatedAt), SourceScenario: record.SourceScenario, SourceDigest: record.SourceDigest, ClosureDigest: record.ClosureDigest, RecipeDigest: record.RecipeDigest, PolicyDigest: record.PolicyDigest, ArtifactId: record.ArtifactID, ApprovalDigest: record.ApprovalDigest, SourceTargetKind: record.SourceTargetKind, SourceTargetId: record.SourceTargetID}
 	for _, file := range record.Plan.Files {
 		msg.Files = append(msg.Files, &source_mirror.MirrorFile{Path: file.Path, Change: string(file.Kind), Sha256: file.SHA256, Mode: file.Mode, SizeBytes: file.SizeBytes, PreimageSha256: file.PreimageSHA256, PreimageMode: file.PreimageMode})
 	}

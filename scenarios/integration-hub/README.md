@@ -22,9 +22,13 @@ integration-hub status
 integration-hub status --attention --json
 ```
 
-The first command reads saved local receipts. The second refreshes eligible
-public servers without invoking tools. The third [checks the last direct tool call](docs/START-HERE.md#check-recent-tool-calls) and fails if it has never run. The last two commands include owner-scoped
-connections and require access. The final one filters to actionable rows.
+`mcp find` searches reviewed local tool metadata offline. `status --mcp-only`
+reads saved protocol and tool receipts without contacting servers. Add
+`--refresh-public` to check eligible public servers without invoking tools.
+The Firecrawl command [checks the last direct tool call](docs/START-HERE.md#check-recent-tool-calls)
+and fails if it has never run. The final two status commands include
+owner-scoped connections and require access; `--attention` filters them to
+actionable rows.
 Add `--check` for a nonzero exit on attention items or no matches. Only a verified human can use
 `integration-hub verify --connector firecrawl --id ID` to contact Firecrawl
 with a saved key. Check the [lifecycle guide](docs/START-HERE.md) for
@@ -58,20 +62,20 @@ live services.
 Durable state is `data/connections.json` under the scenario-owned data root.
 
 Google client profile metadata is available to a verified human owner through
-`GET /google/client-profile?id=<id>` and `PUT /google/client-profile`. The PUT
+`GET /api/v1/integrations/google/client-profile?id=<id>` and `PUT /api/v1/integrations/google/client-profile`. The PUT
 body accepts `id`, `kind` (`web` or `desktop`), `client_id`, and `redirect_uri`;
 it rejects secret fields. A web profile response identifies the owner-scoped
 credential-authority address and field where the client secret must be
-provisioned separately. `POST /google/oauth/start` starts an owner-verified
+provisioned separately. `POST /api/v1/integrations/google/oauth/start` starts an owner-verified
 attempt with read-only Gmail access by default. A verified human may explicitly
 set `request_send_access: true` in the start request to ask Google for the
 separate Gmail send scope. The owner must still select the candidate, bind the
-account, and separately authorize sending in Mail. `GET /google/oauth/callback`
+account, and separately authorize sending in Mail. `GET /api/v1/integrations/google/oauth/callback`
 verifies the attempt's state, identity, nonce and requested scopes before
 staging a pending candidate. Both require the same verified owner;
 the callback response requires account selection. An owner may inspect a pending
-candidate with `GET /google/oauth/candidate?id=<id>` and explicitly select it
-with `POST /google/oauth/candidate` and a `candidate_id`. Selection creates an
+candidate with `GET /api/v1/integrations/google/oauth/candidate?id=<id>` and explicitly select it
+with `POST /api/v1/integrations/google/oauth/candidate` and a `candidate_id`. Selection creates an
 unbound Gmail connection record with the scopes approved for that attempt; it
 does not start mailbox capture.
 

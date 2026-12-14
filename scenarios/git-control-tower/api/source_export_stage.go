@@ -13,6 +13,7 @@ import (
 
 type StagedSourceExport struct {
 	Distribution        *sourcev1.Distribution
+	LayoutProfile       string
 	Root                string
 	Files               []sourceexport.ExtractedFile
 	Unresolved          []string
@@ -31,8 +32,20 @@ func (e *StagedSourceExport) PlanDestination(targetIdentity, repoRoot, prefix st
 	if e == nil || strings.TrimSpace(e.Root) == "" {
 		return sourceexport.DestinationPlan{}, fmt.Errorf("verified source snapshot is required")
 	}
+	profile := strings.TrimSpace(e.LayoutProfile)
+	if profile == "" && e.Distribution != nil {
+		profile = strings.TrimSpace(e.Distribution.GetLayoutProfile())
+	}
+	if profile == "" {
+		profile = sourceMirrorVrooliWorkspaceSlice
+	}
+	if profile != sourceMirrorVrooliWorkspaceSlice {
+		return sourceexport.DestinationPlan{}, fmt.Errorf("unsupported source layout profile %q", profile)
+	}
 	return sourceexport.BuildDestinationPlan(targetIdentity, repoRoot, prefix, e.Root, e.Files)
 }
+
+const sourceMirrorVrooliWorkspaceSlice = "vrooli_workspace_slice_v1"
 
 // StageVerifiedSourceExport obtains owner evidence, verifies the bounded
 // stream and manifest, and extracts into a private temporary snapshot. It does
@@ -50,6 +63,15 @@ func (s *Server) StageVerifiedSourceExport(ctx context.Context, distributionID s
 	}
 	if distribution.GetVerificationStatus() != "passed" || strings.TrimSpace(distribution.GetVerificationReceipt()) == "" {
 		return nil, fmt.Errorf("source artifact does not have a passing verification receipt")
+	}
+	layoutProfile := strings.TrimSpace(distribution.GetLayoutProfile())
+	// Older source-ramp distributions predate the explicit profile field. Their
+	// only supported archive layout was this exact canonical workspace slice.
+	if layoutProfile == "" {
+		layoutProfile = sourceMirrorVrooliWorkspaceSlice
+	}
+	if layoutProfile != sourceMirrorVrooliWorkspaceSlice {
+		return nil, fmt.Errorf("source distribution uses unsupported layout profile %q", layoutProfile)
 	}
 	contents, err := s.sourceDistributions.Contents(ctx, distributionID)
 	if err != nil {
@@ -118,7 +140,7 @@ func (s *Server) StageVerifiedSourceExport(ctx context.Context, distributionID s
 		return nil, fmt.Errorf("remove staged source archive after extraction: %w", err)
 	}
 	return &StagedSourceExport{
-		Distribution: distribution, Root: filesRoot, Files: files,
+		Distribution: distribution, LayoutProfile: layoutProfile, Root: filesRoot, Files: files,
 		Unresolved:          append([]string(nil), contents.GetUnresolvedObligations()...),
 		RuntimeRequirements: append([]string(nil), contents.GetRuntimeRequirements()...),
 		privateRoot:         privateRoot,

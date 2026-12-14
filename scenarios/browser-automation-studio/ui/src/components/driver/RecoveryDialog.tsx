@@ -59,24 +59,24 @@ export const RecoveryDialog: React.FC<RecoveryDialogProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-[color:var(--color-contrast-dark)]/60 backdrop-blur-sm"
         onClick={onDismiss}
         aria-hidden="true"
       />
 
       {/* Dialog */}
       <div
-        className="relative w-full max-w-md bg-gray-900 border border-gray-700 rounded-xl shadow-2xl overflow-hidden"
+        className="relative w-full max-w-md bg-[color:var(--color-neutral-gray-900)] border border-[color:var(--color-neutral-gray-700)] rounded-xl shadow-2xl overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="recovery-dialog-title"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-700 bg-gradient-to-r from-yellow-900/20 to-transparent">
+        <div className="px-6 py-4 border-b border-[color:var(--color-neutral-gray-700)] bg-gradient-to-r from-[color:var(--color-warning-yellow-900)]/20 to-transparent">
           <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-full bg-yellow-500/10">
+            <div className="flex items-center justify-center w-10 h-10 rounded-full bg-[color:var(--color-warning-yellow-500)]/10">
               <svg
-                className="w-5 h-5 text-yellow-400"
+                className="w-5 h-5 text-[color:var(--color-warning-yellow-400)]"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -90,10 +90,10 @@ export const RecoveryDialog: React.FC<RecoveryDialogProps> = ({
               </svg>
             </div>
             <div>
-              <h2 id="recovery-dialog-title" className="text-lg font-semibold text-white">
+              <h2 id="recovery-dialog-title" className="text-lg font-semibold text-[color:var(--color-contrast-light)]">
                 Recording Interrupted
               </h2>
-              <p className="text-sm text-gray-400">Your recording session was saved</p>
+              <p className="text-sm text-[color:var(--color-neutral-gray-400)]">Your recording session was saved</p>
             </div>
           </div>
         </div>
@@ -101,18 +101,18 @@ export const RecoveryDialog: React.FC<RecoveryDialogProps> = ({
         {/* Content */}
         <div className="px-6 py-5 space-y-4">
           {/* Summary */}
-          <div className="text-sm text-gray-300">
+          <div className="text-sm text-[color:var(--color-neutral-gray-300)]">
             Your recording was interrupted{' '}
-            <span className="text-white font-medium">{formattedTime} ago</span>.{' '}
-            <span className="text-white font-medium">{checkpoint.actionCount} actions</span> were
+            <span className="text-[color:var(--color-contrast-light)] font-medium">{formattedTime} ago</span>.{' '}
+            <span className="text-[color:var(--color-contrast-light)] font-medium">{checkpoint.actionCount} actions</span> were
             saved automatically.
           </div>
 
           {/* Checkpoint details */}
-          <div className="p-3 bg-gray-800/50 border border-gray-700 rounded-lg space-y-2">
+          <div className="p-3 bg-[color:var(--color-neutral-gray-800)]/50 border border-[color:var(--color-neutral-gray-700)] rounded-lg space-y-2">
             <div className="flex items-start gap-2">
               <svg
-                className="w-4 h-4 text-gray-500 mt-0.5 flex-shrink-0"
+                className="w-4 h-4 text-[color:var(--color-neutral-gray-500)] mt-0.5 flex-shrink-0"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -125,13 +125,13 @@ export const RecoveryDialog: React.FC<RecoveryDialogProps> = ({
                 />
               </svg>
               <div className="min-w-0 flex-1">
-                <div className="text-xs text-gray-500 uppercase tracking-wide">Last URL</div>
-                <div className="text-sm text-gray-300 truncate" title={checkpoint.currentUrl}>
+                <div className="text-xs text-[color:var(--color-neutral-gray-500)] uppercase tracking-wide">Last URL</div>
+                <div className="text-sm text-[color:var(--color-neutral-gray-300)] truncate" title={checkpoint.currentUrl}>
                   {checkpoint.currentUrl || 'about:blank'}
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2 text-xs text-gray-500">
+            <div className="flex items-center gap-2 text-xs text-[color:var(--color-neutral-gray-500)]">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
@@ -154,16 +154,16 @@ export const RecoveryDialog: React.FC<RecoveryDialogProps> = ({
               disabled={isLoading}
               className={`w-full flex items-center gap-3 p-4 rounded-lg border-2 transition-all ${
                 selectedOption === 'resume' && isLoading
-                  ? 'bg-blue-900/30 border-blue-500'
-                  : 'bg-gray-800/50 border-gray-700 hover:border-blue-500 hover:bg-blue-900/20'
+                  ? 'bg-[color:var(--color-primary-blue-900)]/30 border-[color:var(--color-primary-blue-500)]'
+                  : 'bg-[color:var(--color-neutral-gray-800)]/50 border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-primary-blue-500)] hover:bg-[color:var(--color-primary-blue-900)]/20'
               } ${isLoading && selectedOption !== 'resume' ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
-              <div className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-500/10">
+              <div className="flex items-center justify-center w-10 h-10 rounded-full bg-[color:var(--color-primary-blue-500)]/10">
                 {selectedOption === 'resume' && isLoading ? (
-                  <div className="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+                  <div className="w-5 h-5 border-2 border-[color:var(--color-primary-blue-400)] border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <svg
-                    className="w-5 h-5 text-blue-400"
+                    className="w-5 h-5 text-[color:var(--color-primary-blue-400)]"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -184,8 +184,8 @@ export const RecoveryDialog: React.FC<RecoveryDialogProps> = ({
                 )}
               </div>
               <div className="text-left">
-                <div className="font-medium text-white">Resume Recording</div>
-                <div className="text-sm text-gray-400">
+                <div className="font-medium text-[color:var(--color-contrast-light)]">Resume Recording</div>
+                <div className="text-sm text-[color:var(--color-neutral-gray-400)]">
                   Continue from where you left off with {checkpoint.actionCount} saved actions
                 </div>
               </div>
@@ -197,16 +197,16 @@ export const RecoveryDialog: React.FC<RecoveryDialogProps> = ({
               disabled={isLoading}
               className={`w-full flex items-center gap-3 p-4 rounded-lg border-2 transition-all ${
                 selectedOption === 'fresh' && isLoading
-                  ? 'bg-gray-700/50 border-gray-500'
-                  : 'bg-gray-800/50 border-gray-700 hover:border-gray-500'
+                  ? 'bg-[color:var(--color-neutral-gray-700)]/50 border-[color:var(--color-neutral-gray-500)]'
+                  : 'bg-[color:var(--color-neutral-gray-800)]/50 border-[color:var(--color-neutral-gray-700)] hover:border-[color:var(--color-neutral-gray-500)]'
               } ${isLoading && selectedOption !== 'fresh' ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
-              <div className="flex items-center justify-center w-10 h-10 rounded-full bg-gray-700/50">
+              <div className="flex items-center justify-center w-10 h-10 rounded-full bg-[color:var(--color-neutral-gray-700)]/50">
                 {selectedOption === 'fresh' && isLoading ? (
-                  <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                  <div className="w-5 h-5 border-2 border-[color:var(--color-neutral-gray-400)] border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <svg
-                    className="w-5 h-5 text-gray-400"
+                    className="w-5 h-5 text-[color:var(--color-neutral-gray-400)]"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -221,8 +221,8 @@ export const RecoveryDialog: React.FC<RecoveryDialogProps> = ({
                 )}
               </div>
               <div className="text-left">
-                <div className="font-medium text-white">Start Fresh</div>
-                <div className="text-sm text-gray-400">
+                <div className="font-medium text-[color:var(--color-contrast-light)]">Start Fresh</div>
+                <div className="text-sm text-[color:var(--color-neutral-gray-400)]">
                   Discard saved actions and start a new recording
                 </div>
               </div>
@@ -232,11 +232,11 @@ export const RecoveryDialog: React.FC<RecoveryDialogProps> = ({
 
         {/* Footer */}
         {onDismiss && (
-          <div className="px-6 py-3 border-t border-gray-700 bg-gray-800/30">
+          <div className="px-6 py-3 border-t border-[color:var(--color-neutral-gray-700)] bg-[color:var(--color-neutral-gray-800)]/30">
             <button
               onClick={onDismiss}
               disabled={isLoading}
-              className="text-sm text-gray-400 hover:text-gray-300 transition-colors"
+              className="text-sm text-[color:var(--color-neutral-gray-400)] hover:text-[color:var(--color-neutral-gray-300)] transition-colors"
             >
               Decide later
             </button>

@@ -1,6 +1,5 @@
-import type { CSSProperties } from "react";
 import type { Reading } from "../lib/api";
-import { resolveReading } from "@vrooli/react-component-library/ProvenanceInk/0.1.3";
+import { resolveReading } from "@vrooli/react-component-library/ProvenanceInk/0";
 import { ladderOf, nextRung, statusLabel, stillIdeas } from "../lib/ladder";
 import { TileQualifier } from "./TileQualifier";
 
@@ -23,7 +22,9 @@ export function LadderTile({ reading, showOrigin = false }: { reading: Reading; 
       ) : <span className="cc-ladder-tile__name">{ladder ? "All scheduled releases shipped" : "—"}</span>}
       {ladder ? (
         <span className="cc-ladder-tile__track" aria-hidden="true">
-          {ladder.rungs.map((entry) => <span key={entry.id} className="cc-ladder-tile__seg" data-next={entry.rank === ladder.nextRank || undefined} style={{ "--stage": STAGE[entry.status] ?? 0.2 } as CSSProperties} />)}
+          {ladder.rungs.map((entry) => <span key={entry.id} className="cc-ladder-tile__seg" data-next={entry.rank === ladder.nextRank || undefined} style={{
+            "--stage": STAGE[entry.status] ?? 0.2,
+          }} />)}
         </span>
       ) : null}
       {ladder ? <span className="cc-ladder-tile__ideas">{stillIdeas(ladder)} of {ladder.rungs.length} still ideas{ladder.unscheduled.length ? ` · ${ladder.unscheduled.length} unscheduled` : ""}</span> : null}

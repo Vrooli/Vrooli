@@ -60,7 +60,7 @@ func TestOAuthRoutesRequireOwnerAndRejectAmbiguousCallbacks(t *testing.T) {
 	fixture := &oauthFixture{result: googleauth.CallbackResult{CandidateID: "candidate"}}
 	start := googleStartHandler(fixture)
 	callback := googleCallbackHandler(fixture)
-	req := httptest.NewRequest(http.MethodPost, "/google/oauth/start", strings.NewReader(`{"profile_id":"work"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/google/oauth/start", strings.NewReader(`{"profile_id":"work"}`))
 	w := httptest.NewRecorder()
 	start.ServeHTTP(w, req)
 	if w.Code != 403 || fixture.starts != 0 {
@@ -74,35 +74,35 @@ func TestOAuthRoutesRequireOwnerAndRejectAmbiguousCallbacks(t *testing.T) {
 		h.ServeHTTP(out, r)
 		return out
 	}
-	w = send(start, http.MethodPost, "/google/oauth/start", `{"profile_id":"work","owner":"attacker"}`)
+	w = send(start, http.MethodPost, "/api/v1/integrations/google/oauth/start", `{"profile_id":"work","owner":"attacker"}`)
 	if w.Code != 400 || fixture.starts != 0 {
 		t.Fatalf("untrusted owner %d", w.Code)
 	}
-	w = send(start, http.MethodPost, "/google/oauth/start", `{"profile_id":"work"}`)
+	w = send(start, http.MethodPost, "/api/v1/integrations/google/oauth/start", `{"profile_id":"work"}`)
 	if w.Code != 200 || fixture.owner != "owner" || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("start %d %s", w.Code, w.Body.String())
 	}
-	for _, path := range []string{"/google/oauth/callback?state=x&state=y&code=z", "/google/oauth/callback?state=x&code=z&error=denied", "/google/oauth/callback?state=x"} {
+	for _, path := range []string{"/api/v1/integrations/google/oauth/callback?state=x&state=y&code=z", "/api/v1/integrations/google/oauth/callback?state=x&code=z&error=denied", "/api/v1/integrations/google/oauth/callback?state=x"} {
 		if out := send(callback, http.MethodGet, path, ""); out.Code != 400 {
 			t.Fatalf("ambiguous callback %s: %d", path, out.Code)
 		}
 	}
-	w = send(callback, http.MethodGet, "/google/oauth/callback?state=state-value&code=code-value", "")
+	w = send(callback, http.MethodGet, "/api/v1/integrations/google/oauth/callback?state=state-value&code=code-value", "")
 	if w.Code != 200 || fixture.completes != 1 || fixture.owner != "owner" || fixture.state != "state-value" || fixture.code != "code-value" || !strings.Contains(w.Body.String(), `"selection_required":true`) || strings.Contains(w.Body.String(), "code-value") || w.Header().Get("Referrer-Policy") != "no-referrer" {
 		t.Fatalf("callback %d %s", w.Code, w.Body.String())
 	}
-	w = send(callback, http.MethodGet, "/google/oauth/callback?state=state-value&error=access_denied", "")
+	w = send(callback, http.MethodGet, "/api/v1/integrations/google/oauth/callback?state=state-value&error=access_denied", "")
 	if w.Code != 400 || fixture.cancels != 1 {
 		t.Fatalf("cancel %d", w.Code)
 	}
 	fixture.result = googleauth.CallbackResult{CandidateID: "candidate", CleanupPending: true}
 	fixture.err = googleauth.ErrVerifierCleanup
-	w = send(callback, http.MethodGet, "/google/oauth/callback?state=state-value&code=code-value", "")
+	w = send(callback, http.MethodGet, "/api/v1/integrations/google/oauth/callback?state=state-value&code=code-value", "")
 	if w.Code != 202 || !strings.Contains(w.Body.String(), `"cleanup_pending":true`) {
 		t.Fatalf("cleanup status %d %s", w.Code, w.Body.String())
 	}
 	fixture.err = errors.New("provider detail secret")
-	w = send(callback, http.MethodGet, "/google/oauth/callback?state=state-value&code=code-value", "")
+	w = send(callback, http.MethodGet, "/api/v1/integrations/google/oauth/callback?state=state-value&code=code-value", "")
 	if w.Code != 400 || strings.Contains(w.Body.String(), "secret") {
 		t.Fatalf("leaked error %d %s", w.Code, w.Body.String())
 	}
@@ -125,7 +125,7 @@ func TestOAuthRoutesStageSyntheticCandidateWithoutConnectingMailbox(t *testing.T
 	}
 	credentials := &candidateCredentials{}
 	profiles := googleProfiles{store: store, credentials: credentials}
-	if err = profiles.Put("owner", "desktop", googleauth.DesktopClient, "client", "http://127.0.0.1:4444/callback"); err != nil {
+	if err = profiles.Put(t.Context(), "owner", "desktop", googleauth.DesktopClient, "client", "http://127.0.0.1:4444/callback"); err != nil {
 		t.Fatal(err)
 	}
 	authority, err := credentialauthority.OpenEncryptedFile(filepath.Join(t.TempDir(), "test.keyring"), "synthetic long enough passphrase")
@@ -158,7 +158,7 @@ func TestOAuthRoutesStageSyntheticCandidateWithoutConnectingMailbox(t *testing.T
 		h.ServeHTTP(out, req)
 		return out
 	}
-	started := invoke(googleStartHandler(oauth), http.MethodPost, "/google/oauth/start", `{"profile_id":"desktop"}`)
+	started := invoke(googleStartHandler(oauth), http.MethodPost, "/api/v1/integrations/google/oauth/start", `{"profile_id":"desktop"}`)
 	if started.Code != 200 {
 		t.Fatalf("start %d %s", started.Code, started.Body.String())
 	}
@@ -182,7 +182,7 @@ func TestOAuthRoutesStageSyntheticCandidateWithoutConnectingMailbox(t *testing.T
 		t.Fatal(err)
 	}
 	token = encoded + "." + base64.RawURLEncoding.EncodeToString(signature)
-	callbackURL := "/google/oauth/callback?state=" + url.QueryEscape(u.Query().Get("state")) + "&code=synthetic-code"
+	callbackURL := "/api/v1/integrations/google/oauth/callback?state=" + url.QueryEscape(u.Query().Get("state")) + "&code=synthetic-code"
 	result := invoke(googleCallbackHandler(oauth), http.MethodGet, callbackURL, "")
 	if result.Code != 200 || !strings.Contains(result.Body.String(), start.AttemptID) {
 		t.Fatalf("callback %d %s", result.Code, result.Body.String())
@@ -205,7 +205,7 @@ func TestGoogleStartSendScopeRequiresExplicitIndependentOwner(t *testing.T) {
 	h := googleStartHandler(f)
 	human := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Verified: true, ExpiresAt: time.Now().Add(time.Hour)}
 	invoke := func(p identity.Principal, body string) int {
-		req := httptest.NewRequest("POST", "/google/oauth/start", strings.NewReader(body))
+		req := httptest.NewRequest("POST", "/api/v1/integrations/google/oauth/start", strings.NewReader(body))
 		req = req.WithContext(identity.WithPrincipal(req.Context(), p))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
@@ -215,7 +215,7 @@ func TestGoogleStartSendScopeRequiresExplicitIndependentOwner(t *testing.T) {
 	if code := invoke(human, `{"profile_id":"work"}`); code != 200 || f.starts != 1 || f.send {
 		t.Fatalf("default %d read=%d send=%v", code, f.starts, f.send)
 	}
-	plain := httptest.NewRequest("POST", "/google/oauth/start", strings.NewReader(`{"profile_id":"work","request_send_access":true}`))
+	plain := httptest.NewRequest("POST", "/api/v1/integrations/google/oauth/start", strings.NewReader(`{"profile_id":"work","request_send_access":true}`))
 	plain = plain.WithContext(identity.WithPrincipal(plain.Context(), human))
 	plain.Header.Set("Content-Type", "text/plain")
 	refused := httptest.NewRecorder()
@@ -223,7 +223,7 @@ func TestGoogleStartSendScopeRequiresExplicitIndependentOwner(t *testing.T) {
 	if refused.Code != http.StatusUnsupportedMediaType || f.send {
 		t.Fatalf("non-JSON send request: %d", refused.Code)
 	}
-	plain = httptest.NewRequest("POST", "/google/oauth/start", strings.NewReader(`{"profile_id":"work","reauthorize":true}`))
+	plain = httptest.NewRequest("POST", "/api/v1/integrations/google/oauth/start", strings.NewReader(`{"profile_id":"work","reauthorize":true}`))
 	plain = plain.WithContext(identity.WithPrincipal(plain.Context(), human))
 	plain.Header.Set("Content-Type", "text/plain")
 	refused = httptest.NewRecorder()
@@ -268,7 +268,7 @@ func TestGoogleStartModifyRequiresExplicitOwner(t *testing.T) {
 	handler := googleStartHandler(f)
 	human := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Verified: true, ExpiresAt: time.Now().Add(time.Hour)}
 	invoke := func(p identity.Principal, contentType, body string) int {
-		req := httptest.NewRequest("POST", "/google/oauth/start", strings.NewReader(body))
+		req := httptest.NewRequest("POST", "/api/v1/integrations/google/oauth/start", strings.NewReader(body))
 		req = req.WithContext(identity.WithPrincipal(req.Context(), p))
 		req.Header.Set("Content-Type", contentType)
 		w := httptest.NewRecorder()

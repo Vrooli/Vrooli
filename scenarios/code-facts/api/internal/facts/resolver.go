@@ -28,6 +28,13 @@ func resolveTarget(target *factsv1.CodeTarget) (*factsv1.TargetContext, error) {
 		resolvedKind = factsv1.TargetKind_TARGET_KIND_SCENARIO
 	}
 	roots := targetRoots(target, root, repoRoot)
+	if target.GetKind() == factsv1.TargetKind_TARGET_KIND_CONTROL_PLANE && strings.TrimSpace(target.GetPath()) != "" {
+		scope, err := resolveControlPlaneScope(repoRoot, target.GetPath())
+		if err != nil {
+			return nil, err
+		}
+		roots = []string{scope}
+	}
 	return &factsv1.TargetContext{
 		Requested:     target,
 		ResolvedKind:  resolvedKind,
@@ -36,6 +43,37 @@ func resolveTarget(target *factsv1.CodeTarget) (*factsv1.TargetContext, error) {
 		Scenario:      scenario,
 		ScenarioAware: scenario != "",
 	}, nil
+}
+
+// resolveControlPlaneScope keeps the repository as the parse-unit/module root
+// while restricting discovery to one requested directory within that repo.
+// Resolve symlinks before the containment check so aliases cannot escape it.
+func resolveControlPlaneScope(repoRoot, requested string) (string, error) {
+	scope := strings.TrimSpace(requested)
+	if !filepath.IsAbs(scope) {
+		scope = filepath.Join(repoRoot, scope)
+	}
+	scope = filepath.Clean(scope)
+	resolvedRepo, err := filepath.EvalSymlinks(repoRoot)
+	if err != nil {
+		return "", fmt.Errorf("resolve control-plane repository root: %w", err)
+	}
+	resolvedScope, err := filepath.EvalSymlinks(scope)
+	if err != nil {
+		return "", fmt.Errorf("resolve control-plane path %q: %w", requested, err)
+	}
+	rel, err := filepath.Rel(resolvedRepo, resolvedScope)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("control-plane path %q must resolve inside repository root %q", requested, repoRoot)
+	}
+	info, err := os.Stat(resolvedScope)
+	if err != nil {
+		return "", fmt.Errorf("inspect control-plane path %q: %w", requested, err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("control-plane path %q must be a directory", requested)
+	}
+	return filepath.Join(repoRoot, rel), nil
 }
 
 func targetRoot(target *factsv1.CodeTarget) (root string, repoRoot string, err error) {

@@ -104,13 +104,13 @@ type actWire struct {
 func Commands(ctx *appctx.Context) cliapp.CommandGroup {
 	return cliapp.CommandGroup{Title: "Agent browser access", Commands: []cliapp.Command{{
 		Name: "browser", NeedsAPI: true,
-		Description: "Open, observe, act, run a common typed task, attach, trace, promote, or close a BAS-owned browser session; discover harnesses",
+		Description: "Open, observe, act, run a common typed task, attach, trace, preview an unsaved workflow draft, request gated promotion or replay, and close a BAS-owned browser session; discover harnesses",
 		Args: cliapp.ArgSchema{
-			Positionals: []cliapp.Positional{{Name: "operation", Required: true, Description: "open, observe, act, task, attach, close, trace, draft-trace, promote-trace, replay-flow, harnesses, or qualify"}},
+			Positionals: []cliapp.Positional{{Name: "operation", Required: true, Description: "open, observe, act, task, attach, close, trace, draft-trace (unsaved preview), promote-trace (project-scope gated), replay-flow (saved workflow), harnesses, or qualify"}},
 			Flags: []cliapp.Flag{
 				{Name: "session", Description: "BAS session ID. For attach, an Aquila browser target ID is also accepted."},
 				{Name: "adapter", Description: "Harness adapter ID (required for qualify)"},
-				{Name: "request-file", Description: "JSON request file for open, attach, observe, act, task, draft-trace, or promote-trace (maximum 1 MiB)"},
+				{Name: "request-file", Description: "JSON request file for open, attach, observe, act, task, draft-trace, promote-trace, or replay-flow (maximum 1 MiB)"},
 				{Name: "json", Bool: true, Description: "Emit JSON (the default)"},
 			},
 		},

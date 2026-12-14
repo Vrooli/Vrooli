@@ -90,7 +90,7 @@ export function CursorSection({
       <SettingSection title="Cursor Motion" tooltip="Controls how the cursor moves between actions." defaultOpen={false}>
         <div className="space-y-4">
           <div>
-            <label className="text-sm text-gray-400 mb-2 block">Speed Profile</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] mb-2 block">Speed Profile</label>
             <OptionGrid
               options={SPEED_PROFILE_OPTIONS}
               value={cursorSpeedProfile}
@@ -99,7 +99,7 @@ export function CursorSection({
             />
           </div>
           <div>
-            <label className="text-sm text-gray-400 mb-2 block">Path Style</label>
+            <label className="text-sm text-[color:var(--color-neutral-gray-400)] mb-2 block">Path Style</label>
             <OptionGrid
               options={PATH_STYLE_OPTIONS}
               value={cursorPathStyle}

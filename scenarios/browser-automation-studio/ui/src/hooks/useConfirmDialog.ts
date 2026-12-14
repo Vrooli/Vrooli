@@ -16,20 +16,20 @@ export interface UseConfirmDialogReturn {
   /** Current dialog state - pass to ConfirmDialog component */
   dialogState: ConfirmDialogState | null;
   /** Request confirmation from user - returns promise that resolves to true/false */
-  confirm: (options: ConfirmDialogOptions) => Promise<boolean>;
+  requestConfirmation: (options: ConfirmDialogOptions) => Promise<boolean>;
   /** Close the dialog with a result */
   close: (result: boolean) => void;
 }
 
 /**
- * Hook for managing confirm/cancel dialogs.
+ * Hook for managing approval/cancellation dialogs.
  *
  * @example
  * ```tsx
- * const { dialogState, confirm, close } = useConfirmDialog();
+ * const { dialogState, requestConfirmation, close } = useConfirmDialog();
  *
  * const handleDelete = async () => {
- *   const confirmed = await confirm({
+ *   const confirmed = await requestConfirmation({
  *     title: "Delete item?",
  *     message: "This action cannot be undone.",
  *     confirmLabel: "Delete",
@@ -52,7 +52,7 @@ export function useConfirmDialog(): UseConfirmDialogReturn {
   const [dialogState, setDialogState] = useState<ConfirmDialogState | null>(null);
   const resolveRef = useRef<((value: boolean) => void) | null>(null);
 
-  const confirm = useCallback(async (options: ConfirmDialogOptions): Promise<boolean> => {
+  const requestConfirmation = useCallback(async (options: ConfirmDialogOptions): Promise<boolean> => {
     // If there's a pending dialog, resolve it as cancelled
     if (resolveRef.current) {
       resolveRef.current(false);
@@ -72,7 +72,7 @@ export function useConfirmDialog(): UseConfirmDialogReturn {
     resolve?.(result);
   }, []);
 
-  return { dialogState, confirm, close };
+  return { dialogState, requestConfirmation, close };
 }
 
 export default useConfirmDialog;

@@ -1,6 +1,6 @@
 module github.com/vrooli/vrooli/scenarios/integration-hub/cli
 
-go 1.25.0
+go 1.26.12
 
 require (
 	connectrpc.com/connect v1.19.2
