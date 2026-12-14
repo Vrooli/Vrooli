@@ -1,4 +1,5 @@
 import React from "react";
+import { collectionFields, graphemeCount, violatesPrimaryCount } from "./usage-contract-fields.mjs";
 
 const warned = new Set();
 const isRecord = (value) =>
@@ -40,17 +41,6 @@ function matchesType(value, expected) {
   if (expected === "array") return Array.isArray(value);
   if (expected === "object") return isRecord(value);
   return typeof value === expected;
-}
-
-function graphemeCount(value) {
-  if (typeof Intl.Segmenter === "function") {
-    return [
-      ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
-        value,
-      ),
-    ].length;
-  }
-  return Array.from(value).length;
 }
 
 function rclChildren(value) {
@@ -108,6 +98,11 @@ function slotViolations(contract, props) {
   return violations;
 }
 
+function literalField(item, name) {
+  const value = Object.hasOwn(item, name) ? item[name] : undefined;
+  return typeof value === "number" ? String(value) : value;
+}
+
 function itemViolations(contract, props) {
   const violations = [];
   const rules =
@@ -120,7 +115,10 @@ function itemViolations(contract, props) {
     Number.isInteger(contract.maximumCount)
       ? [contract]
       : rules;
-  for (const [ruleIndex, rule] of legacyFlat.entries()) {
+  for (const [ruleIndex, declared] of legacyFlat.entries()) {
+    const mapped = contract.componentId === "react-component-library:CollectionList" && declared.property === "items";
+    const rule = mapped ? collectionFields(declared, props.fields, typeof props.getKey === "function", typeof props.renderItem === "function") : declared;
+    const read = mapped ? literalField : propertyValue;
     const field = rule.property || `items[${ruleIndex}]`;
     const value = propertyValue(props, rule.property || "items");
     if (rule.identityCallbackProp) {
@@ -152,7 +150,9 @@ function itemViolations(contract, props) {
         actual: value.length,
       });
     }
+    const virtualize = rule.virtualizeProp && props[rule.virtualizeProp];
     if (
+      virtualize !== true && !isRecord(virtualize) &&
       Number.isInteger(rule.maximumCount) &&
       value.length > rule.maximumCount
     ) {
@@ -178,8 +178,8 @@ function itemViolations(contract, props) {
       }
       for (const required of rule.requiredFields ?? []) {
         if (
-          propertyValue(item, required) === undefined ||
-          propertyValue(item, required) === null
+          read(item, required) === undefined ||
+          read(item, required) === null
         ) {
           violations.push({
             field: `${field}[${index}].${required}`,
@@ -191,7 +191,7 @@ function itemViolations(contract, props) {
       for (const [required, expectedType] of Object.entries(
         rule.requiredFieldTypes ?? {},
       )) {
-        const actual = propertyValue(item, required);
+        const actual = read(item, required);
         if (actual === undefined || actual === null) {
           if (!(rule.requiredFields ?? []).includes(required)) {
             violations.push({
@@ -210,7 +210,7 @@ function itemViolations(contract, props) {
           });
         }
       }
-      if (rule.stableIdField && /^[A-Za-z_$][\w$]*$/.test(rule.stableIdField)) {
+      if (rule.stableIdField && (mapped || /^[A-Za-z_$][\w$]*$/.test(rule.stableIdField))) {
         const id = item[rule.stableIdField];
         if (id === undefined || id === null || id === "") {
           violations.push({
@@ -222,7 +222,7 @@ function itemViolations(contract, props) {
       }
       const labelField = rule.phoneLabelField ?? rule.labelField;
       if (labelField && Number.isInteger(rule.maximumLabelCharacters)) {
-        let label = propertyValue(item, labelField);
+        let label = read(item, labelField);
         if (label === undefined && rule.phoneLabelField && rule.labelField)
           label = propertyValue(item, rule.labelField);
         for (const candidate of Array.isArray(label) ? label : [label]) {
@@ -266,14 +266,7 @@ function itemViolations(contract, props) {
       const primaryCount = value.filter(
         (item) => isRecord(item) && item[rule.primaryField] === true,
       ).length;
-      // `primaryAction: "optional"` means at most N, matching the action-slot
-      // evaluator. Only a required primary asserts an exact count. Treating
-      // "optional" as exact flagged every zero-primary collection.
-      const violates =
-        rule.primaryAction === "optional"
-          ? primaryCount > rule.primaryCount
-          : primaryCount !== rule.primaryCount;
-      if (violates) {
+      if (violatesPrimaryCount(rule, primaryCount)) {
         violations.push({
           field: `${field}.${rule.primaryField}`,
           limit:
@@ -451,16 +444,13 @@ function actionViolations(contract, props) {
   const primaryLimit = Number.isInteger(rule.primaryCount)
     ? rule.primaryCount
     : 1;
-  if (rule.primaryAction === "required" && primaryCount !== primaryLimit) {
+  if (
+    (rule.primaryAction === "required" || rule.primaryAction === "optional") &&
+    violatesPrimaryCount(rule, primaryCount, primaryLimit)
+  ) {
     violations.push({
       field: "actions.primary",
-      limit: `primaryCount = ${primaryLimit}`,
-      actual: primaryCount,
-    });
-  } else if (rule.primaryAction === "optional" && primaryCount > primaryLimit) {
-    violations.push({
-      field: "actions.primary",
-      limit: `primaryCount <= ${primaryLimit}`,
+      limit: `primaryCount ${rule.primaryAction === "optional" ? "<=" : "="} ${primaryLimit}`,
       actual: primaryCount,
     });
   }

@@ -202,7 +202,7 @@ func TestRuntimeHomeKeyConstantsResolve(t *testing.T) {
 		HomeKeyPlans, HomeKeyPlanArtifacts, HomeKeyState, HomeKeyConfig, HomeKeyData,
 		HomeKeyRuntimeDB, HomeKeySecrets, HomeKeySecretsEnc, HomeKeyBin, HomeKeyShims,
 		HomeKeyCache, HomeKeyLogs, HomeKeyMetrics, HomeKeyProcesses, HomeKeyBuild,
-		HomeKeyTestRuns, HomeKeyBackups, HomeKeyArtifacts, HomeKeyEvidence, HomeKeyResearch, HomeKeyPortfolio,
+		HomeKeyTestRuns, HomeKeyBackups, HomeKeyArtifacts, HomeKeyEvidence, HomeKeyResearch, HomeKeyPortfolio, HomeKeyGoWork,
 	} {
 		if _, err := c.RuntimeHomeEntry(home, key); err != nil {
 			t.Errorf("RuntimeHomeEntry(%q): %v", key, err)

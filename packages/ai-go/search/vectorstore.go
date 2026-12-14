@@ -40,7 +40,11 @@ const engineSchemaVersion = 1
 // from reconcile drift (ScrollIDs) by the presence of metaMarkerKey, so it is
 // invisible to consumers and never ghost-deleted.
 const (
-	metaMarkerKey          = "__aisearch_meta__" // bool true; marks the sentinel
+	// MetaSentinelPayloadKey identifies the internal collection metadata point.
+	// Adapters that expose collection counts use it to report only searchable
+	// document points, keeping metrics consistent with this package's CountPoints.
+	MetaSentinelPayloadKey = "__aisearch_meta__"
+	metaMarkerKey          = MetaSentinelPayloadKey // bool true; marks the sentinel
 	metaModelKey           = "model"
 	metaRoleKey            = "role"
 	metaDenseSizeKey       = "dense_size"

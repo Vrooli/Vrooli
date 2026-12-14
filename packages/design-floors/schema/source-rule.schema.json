@@ -4,7 +4,7 @@
   "title": "Source design rule",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "kind", "source", "detector", "severity", "pastFailure", "threshold", "calibration"],
+  "required": ["id", "kind", "source", "detector", "severity", "pastFailure", "remediation", "threshold", "calibration"],
   "properties": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
     "kind": { "enum": ["source"] },
@@ -12,6 +12,7 @@
     "detector": { "type": "string", "minLength": 1 },
     "severity": { "enum": ["info", "warning", "error"] },
     "pastFailure": { "type": "string", "minLength": 1 },
+    "remediation": { "type": "string", "minLength": 1 },
     "threshold": { "type": "object", "minProperties": 1 },
     "calibration": { "type": "string", "pattern": "^[a-z][a-z0-9-]*\\.json$" }
   }

@@ -1,0 +1,5 @@
+{
+  "rule": "generic-cta-copy",
+  "broken": { "input": { "measurement": { "violations": 1 }, "sourceText": "<button>Get started</button>" }, "expected": "warn" },
+  "clean": { "input": { "measurement": { "violations": 0 }, "sourceText": "<button>Choose a plan</button>" }, "expected": "pass" }
+}

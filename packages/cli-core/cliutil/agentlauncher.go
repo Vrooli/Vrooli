@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/vrooli/cli-core/agentcatalog/harness"
+	"github.com/vrooli/cli-core/mcpcatalog"
 	"github.com/vrooli/cli-core/usagemode"
 	"github.com/vrooli/envkit-go"
 )
@@ -108,6 +109,15 @@ const (
 // shell command string.
 type AgentLaunchRequest struct {
 	Agent string
+	// MCPServers is the explicit allowlist of shared catalog IDs for this run.
+	// For a harness with strict MCP configuration, an empty list selects none.
+	// Harnesses without a verified selector keep their native behavior.
+	MCPServers []string
+	// MCPSelectionSet makes an empty selection explicit for supported adapters.
+	// It is separate from MCPServers so callers can preserve native behavior.
+	MCPSelectionSet bool
+	// MCPCatalogPath overrides the operator-local shared catalog path.
+	MCPCatalogPath string
 	// RequireNativeIdentity opts into protected startup: live broker refusal or
 	// unavailable custody stops before attachment, lease and child execution.
 	RequireNativeIdentity bool
@@ -372,6 +382,42 @@ func launchNativeSession(ctx context.Context, request AgentLaunchRequest, comman
 	}
 	if command == "" && request.FinalizeArgs != nil {
 		request.Args, environment = request.FinalizeArgs(request.Agent, path, request.Args, environment)
+	}
+	var mcpCleanup func() error
+	if command == "" && (request.MCPSelectionSet || len(request.MCPServers) > 0) {
+		descriptor, ok := harness.Active().Lookup(request.Agent)
+		if !ok {
+			return LaunchResult{}, &AgentLaunchError{Agent: request.Agent, Err: fmt.Errorf("unknown harness %q for MCP selection", request.Agent)}
+		}
+		// Claude and Codex selections are always explicit, including empty
+		// selections. Codex requires Agent Manager's run-scoped CODEX_HOME;
+		// other harnesses preserve native behavior when no IDs were selected.
+		if !informationalInvocation(binary, request.Args) && (descriptor.ID == "claude" || descriptor.ID == "codex" || len(request.MCPServers) > 0) {
+			catalogPath := request.MCPCatalogPath
+			if strings.TrimSpace(catalogPath) == "" {
+				catalogPath, err = mcpcatalog.DefaultConfigPath()
+				if err != nil {
+					return LaunchResult{}, &AgentLaunchError{Agent: request.Agent, Err: err}
+				}
+			}
+			catalog, loadErr := mcpcatalog.Load(catalogPath)
+			if loadErr != nil {
+				return LaunchResult{}, &AgentLaunchError{Agent: request.Agent, Err: loadErr}
+			}
+			plan, planErr := catalog.PrepareLaunch(descriptor.ID, request.MCPServers)
+			if planErr != nil {
+				return LaunchResult{}, &AgentLaunchError{Agent: request.Agent, Err: planErr}
+			}
+			request.Args = append(request.Args, plan.Args...)
+			environment = append(environment, plan.Env...)
+			mcpCleanup = plan.Cleanup
+			// A temporary strict config must survive until the child exits, so this
+			// launch cannot replace its own process image.
+			forceWaitForModelSource = true
+		}
+	}
+	if mcpCleanup != nil {
+		defer func() { _ = mcpCleanup() }()
 	}
 
 	// A later launcher stage inherits the session the first one opened. It

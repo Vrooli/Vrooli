@@ -26,6 +26,9 @@ const (
 	// seeds in seconds; the bound exists so a wedged Qdrant fails the run
 	// instead of hanging the indexer.
 	initFromCommitTimeout = 5 * time.Minute
+	// generationCleanupTimeout bounds best-effort rollback after a candidate
+	// seed fails so cleanup cannot block reconciliation behind a long request.
+	generationCleanupTimeout = 30 * time.Second
 	// seedPollInterval is how often a seeded candidate is re-read while waiting
 	// for its point count to reach the active generation's.
 	seedPollInterval = 250 * time.Millisecond
@@ -143,8 +146,10 @@ func (s *qdrantGenerationStore) BeginGeneration(ctx context.Context, metadata Ge
 	if err := s.saveRecord(ctx, GenerationRecord{Metadata: metadata, CollectionName: candidate, State: GenerationStateCandidate, UpdatedAt: s.clock()}); err != nil {
 		return fmt.Errorf("record candidate generation: %w", err)
 	}
+	seedCtx, cancelSeed := context.WithTimeout(ctx, s.seedTimeout)
+	defer cancelSeed()
 	if metadata.Full || active == "" {
-		if err := store.EnsureCollection(ctx, spec); err != nil {
+		if err := store.EnsureCollection(seedCtx, spec); err != nil {
 			_ = s.markGenerationState(ctx, metadata.ID, GenerationStateFailed, "candidate creation failed")
 			return fmt.Errorf("create candidate collection: %w", err)
 		}
@@ -154,22 +159,22 @@ func (s *qdrantGenerationStore) BeginGeneration(ctx context.Context, metadata Ge
 	// server-side seed: Qdrant copies dense, sparse and payload in place, so
 	// the client never scrolls the whole corpus out and upserts it back in.
 	if initializer, ok := store.(CollectionInitializer); ok {
-		if err := initializer.EnsureCollectionFrom(ctx, spec, active); err != nil {
+		if err := initializer.EnsureCollectionFrom(seedCtx, spec, active); err != nil {
 			return s.abandonCandidate(ctx, metadata.ID, fmt.Errorf("create candidate collection from %q: %w", active, err))
 		}
-		if err := s.awaitSeeded(ctx, candidate, active); err != nil {
+		if err := s.awaitSeeded(seedCtx, candidate, active); err != nil {
 			return s.abandonCandidate(ctx, metadata.ID, err)
 		}
 		return nil
 	}
-	if err := store.EnsureCollection(ctx, spec); err != nil {
+	if err := store.EnsureCollection(seedCtx, spec); err != nil {
 		return fmt.Errorf("create candidate collection: %w", err)
 	}
-	points, err := s.scrollPoints(ctx, active)
+	points, err := s.scrollPoints(seedCtx, active)
 	if err != nil {
 		return s.abandonCandidate(ctx, metadata.ID, fmt.Errorf("copy active generation: %w", err))
 	}
-	if err := store.(BatchVectorStore).UpsertBatch(ctx, points, DefaultSourcePageSize); err != nil {
+	if err := store.(BatchVectorStore).UpsertBatch(seedCtx, points, DefaultSourcePageSize); err != nil {
 		return s.abandonCandidate(ctx, metadata.ID, fmt.Errorf("seed candidate generation: %w", err))
 	}
 	return nil
@@ -180,7 +185,9 @@ func (s *qdrantGenerationStore) BeginGeneration(ctx context.Context, metadata Ge
 // so a half-seeded candidate would otherwise survive as an orphan holding a
 // full copy of the corpus in Qdrant's RAM.
 func (s *qdrantGenerationStore) abandonCandidate(ctx context.Context, generationID string, cause error) error {
-	if err := s.RollbackGeneration(context.WithoutCancel(ctx), generationID); err != nil {
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), generationCleanupTimeout)
+	defer cancel()
+	if err := s.RollbackGeneration(cleanupCtx, generationID); err != nil {
 		return errors.Join(cause, fmt.Errorf("abandon half-seeded candidate: %w", err))
 	}
 	return cause

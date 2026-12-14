@@ -1,24 +1,28 @@
 package cliutil
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
+
+var errRefreshLockUnavailable = errors.New("background refresh launch is already claimed")
 
 // refreshInBackground starts the owner refresh for a stale CLI without waiting
 // for it. It is best effort and silent (unless VROOLI_CLI_DEBUG_STALE is set):
 // the invoking command is latency-bound and must run the current binary
 // whatever happens here.
 //
-// Launches are deduplicated per CLI by an exclusive lock on a state file that
-// the refresh process itself inherits, so the lock lasts exactly as long as the
-// refresh runs and is released by the kernel if it dies. A launch is also
-// skipped within RefreshCooldown of the previous one, so a refresh that keeps
-// failing is not retried by every hook call.
+// Launch decisions are deduplicated per CLI by a cross-platform exclusive
+// lock on a state file. The timestamp suppresses repeated launches during the
+// cooldown; the owner refresh command serializes the actual build. A started
+// refresh is best effort and never delays the latency-bound caller.
 func (c *StaleChecker) refreshInBackground(spec FreshnessSpec) {
 	cmd, _, err := c.refreshCommand(spec)
 	if err != nil {
@@ -42,19 +46,15 @@ func (c *StaleChecker) refreshInBackground(spec FreshnessSpec) {
 		c.debugRefresh("background refresh already running\n")
 		return
 	}
-	// The parent's descriptor is closed on return; the child's inherited copy
-	// keeps the lock held.
+	// The lock serializes the launch decision and cooldown stamp. The owner
+	// refresh command has its own build admission lock, so this short-lived
+	// launch gate does not need to be inherited by the child process.
 	defer lock.Close()
 
 	if last, ok := readRefreshStamp(lock); ok && time.Since(last) < c.refreshCooldown() {
 		c.debugRefresh("background refresh skipped: last launch %s ago\n", time.Since(last).Round(time.Second))
 		return
 	}
-	if err := writeRefreshStamp(lock, time.Now()); err != nil {
-		c.debugRefresh("background refresh stamp unavailable: %v\n", err)
-		return
-	}
-
 	logFile, err := os.OpenFile(base+".log", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
 		c.debugRefresh("background refresh log unavailable: %v\n", err)
@@ -65,14 +65,55 @@ func (c *StaleChecker) refreshInBackground(spec FreshnessSpec) {
 	cmd.Stdin = nil
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
-	cmd.ExtraFiles = []*os.File{lock}
 	detachProcess(cmd)
 
 	if err := c.backgroundStarter()(cmd); err != nil {
 		c.debugRefresh("background refresh did not start: %v\n", err)
 		return
 	}
+	// Cool down only after a process actually started. Failed log creation or
+	// process creation must remain immediately retryable on the next hook call.
+	if err := writeRefreshStamp(lock, time.Now()); err != nil {
+		c.debugRefresh("background refresh stamp unavailable: %v\n", err)
+	}
 	c.debugRefresh("started background refresh of %s CLI (log %s)\n", c.appLabel(), base+".log")
+}
+
+type refreshLock struct {
+	file    *os.File
+	release func()
+}
+
+func (l *refreshLock) Close() error {
+	if l == nil {
+		return nil
+	}
+	if l.release != nil {
+		l.release()
+	}
+	if l.file != nil {
+		return l.file.Close()
+	}
+	return nil
+}
+
+// acquireRefreshLock holds a cross-platform, nonblocking lock only while a
+// caller decides whether to launch a refresh. The managed CLI installer owns
+// build serialization for the refresh process itself.
+func acquireRefreshLock(path string) (*refreshLock, bool, error) {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, false, err
+	}
+	release, err := lockRefreshFile(file)
+	if err != nil {
+		_ = file.Close()
+		if errors.Is(err, errRefreshLockUnavailable) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	return &refreshLock{file: file, release: release}, true, nil
 }
 
 func (c *StaleChecker) backgroundStarter() func(*exec.Cmd) error {
@@ -105,7 +146,9 @@ func (c *StaleChecker) refreshStateDir() string {
 		return c.RefreshStateDir
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".vrooli", "cli-refresh")
+		if logsDir, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyLogs); err == nil {
+			return filepath.Join(logsDir, "cli-refresh")
+		}
 	}
 	return filepath.Join(os.TempDir(), "vrooli-cli-refresh")
 }
@@ -123,17 +166,23 @@ func (c *StaleChecker) refreshKey() string {
 
 // The lock file doubles as the record of the last launch: its content is the
 // launch time, so an empty file means "never launched".
-func readRefreshStamp(f *os.File) (time.Time, bool) {
+func readRefreshStamp(lock *refreshLock) (time.Time, bool) {
+	if lock == nil || lock.file == nil {
+		return time.Time{}, false
+	}
 	buf := make([]byte, 64)
-	n, _ := f.ReadAt(buf, 0)
+	n, _ := lock.file.ReadAt(buf, 0)
 	stamp, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(string(buf[:n])))
 	return stamp, err == nil
 }
 
-func writeRefreshStamp(f *os.File, at time.Time) error {
-	if err := f.Truncate(0); err != nil {
+func writeRefreshStamp(lock *refreshLock, at time.Time) error {
+	if lock == nil || lock.file == nil {
+		return errors.New("refresh lock is unavailable")
+	}
+	if err := lock.file.Truncate(0); err != nil {
 		return err
 	}
-	_, err := fmt.Fprint(f, at.UTC().Format(time.RFC3339Nano))
+	_, err := fmt.Fprint(lock.file, at.UTC().Format(time.RFC3339Nano))
 	return err
 }

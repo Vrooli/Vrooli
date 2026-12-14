@@ -232,7 +232,8 @@ func TestRefreshRefusesARunnerWithNoEvidenceReader(t *testing.T) {
 func TestModelContextWindowResolvesAnAliasToItsCanonicalModel(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "windows.json")
 	t.Setenv(harness.ModelWindowsEnv, path)
-	if err := harness.RecordModelWindow(path, "claude-opus-5-5", 1000000, refreshNow); err != nil {
+	now := time.Now().UTC()
+	if err := harness.RecordModelWindow(path, "claude-opus-5-5", 1000000, now); err != nil {
 		t.Fatal(err)
 	}
 	claude := harness.Descriptor{Features: harness.Features{ContextWindowSource: harness.WindowSourceClaudeStatusline}}

@@ -304,9 +304,9 @@ func TestAppUnknownCommandChecksFreshnessBeforeReportingAbsence(t *testing.T) {
 			return "source-with-new-command", nil
 		},
 		LookPathFunc: func(string) (string, error) { return "/usr/bin/go", nil },
-		CommandRunner: func(*exec.Cmd) error {
+		CommandRunner: func(cmd *exec.Cmd) error {
 			rebuilt = true
-			return nil
+			return writeTestReceipt(cmd)
 		},
 		Reexec: func(_ string, args []string) error {
 			reexecArgs = append([]string(nil), args...)
@@ -352,7 +352,7 @@ func TestAppUnknownSubcommandChecksFreshnessBeforeReportingAbsence(t *testing.T)
 			return "source-with-new-subcommand", nil
 		},
 		LookPathFunc:  func(string) (string, error) { return "/usr/bin/go", nil },
-		CommandRunner: func(*exec.Cmd) error { return nil },
+		CommandRunner: writeTestReceipt,
 		Reexec: func(_ string, args []string) error {
 			reexecArgs = append([]string(nil), args...)
 			return nil
@@ -399,7 +399,7 @@ func TestAppKnownNonAPISubcommandChecksFreshnessBeforeDispatch(t *testing.T) {
 			return "source-with-new-policy-command", nil
 		},
 		LookPathFunc:  func(string) (string, error) { return "/usr/bin/go", nil },
-		CommandRunner: func(*exec.Cmd) error { rebuilt = true; return nil },
+		CommandRunner: func(cmd *exec.Cmd) error { rebuilt = true; return writeTestReceipt(cmd) },
 		Reexec: func(_ string, args []string) error {
 			reexecArgs = append([]string(nil), args...)
 			return nil

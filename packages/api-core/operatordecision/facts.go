@@ -169,6 +169,10 @@ type Option struct {
 // does not set it simply gets no tie-back.
 const CorrelationRaisedByRunID = "raised_by_run_id"
 
+// CorrelationProjectName labels the single project an ask concerns. Omit it
+// for cross-project requests. This is display text, never a routing key.
+const CorrelationProjectName = "project_name"
+
 // CorrelationWebConsoleSessionID is the STABLE delivery handle for a
 // web-console-hosted agent. Unlike CorrelationRaisedByRunID (an agent-manager
 // run id reached via the ephemeral identity token, which expires on a

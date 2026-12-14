@@ -8,6 +8,54 @@ import (
 	"testing"
 )
 
+func TestScenarioConnectClientUsesResolvedOriginAsHost(t *testing.T) {
+	observedHost := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		observedHost <- r.Host
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	client, base := NewScenarioConnectClient("source-ledger-fixture")
+	client.resolve = func(context.Context, string) (string, error) { return server.URL, nil }
+	req, err := http.NewRequest(http.MethodGet, base+"/service", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if got, want := <-observedHost, server.Listener.Addr().String(); got != want {
+		t.Fatalf("outbound Host = %q, want resolved origin %q", got, want)
+	}
+}
+
+func TestScenarioConnectClientSendsAbsoluteOriginFormPath(t *testing.T) {
+	requests := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests <- r.RequestURI
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	client, base := NewScenarioConnectClient("source-ledger-fixture")
+	client.resolve = func(context.Context, string) (string, error) { return server.URL, nil }
+	req, err := http.NewRequest(http.MethodGet, base+"/service/Some%2FMethod?encoding=json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if got, want := <-requests, "/service/Some%2FMethod?encoding=json"; got != want {
+		t.Fatalf("request target = %q, want %q", got, want)
+	}
+}
+
 func TestScenarioConnectClientResolvesOnEachRequest(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

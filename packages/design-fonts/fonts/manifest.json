@@ -4,7 +4,7 @@
     {
       "id": "archivo",
       "family": "Archivo",
-      "roles": ["display", "heading"],
+      "roles": ["body", "display", "heading"],
       "license": "OFL-1.1",
       "license_file": "fonts/Archivo-OFL.txt",
       "file": "fonts/Archivo-variable.ttf",
@@ -13,6 +13,34 @@
         "url": "https://github.com/Omnibus-Type/Archivo",
         "revision": "b5d63988ce19d044d3e10362de730af00526b672",
         "file": "fonts/variable/Archivo[wdth,wght].ttf"
+      }
+    },
+    {
+      "id": "andika",
+      "family": "Andika",
+      "roles": ["body", "early-reader", "workbook"],
+      "license": "OFL-1.1",
+      "license_file": "fonts/Andika-OFL.txt",
+      "file": "fonts/Andika-Regular.ttf",
+      "sha256": "202b96b1f174a4a43baefe885b40dacacb81786755efd08ed4b7704e79c45515",
+      "source": {
+        "url": "https://github.com/google/fonts",
+        "revision": "1cdd7130f3c883edcab7b28aa20c646688aafea5",
+        "file": "ofl/andika/Andika-Regular.ttf"
+      }
+    },
+    {
+      "id": "literata",
+      "family": "Literata",
+      "roles": ["body", "text-serif", "large-print"],
+      "license": "OFL-1.1",
+      "license_file": "fonts/Literata-OFL.txt",
+      "file": "fonts/Literata-variable.ttf",
+      "sha256": "b41138c9373112f32abb589cc22e8674b06ed4048b0c513be922bdd26f274440",
+      "source": {
+        "url": "https://github.com/google/fonts",
+        "revision": "4e5f06dbb274a27ebe71ed54ea706b3ee40eabd9",
+        "file": "ofl/literata/Literata[opsz,wght].ttf"
       }
     }
   ]

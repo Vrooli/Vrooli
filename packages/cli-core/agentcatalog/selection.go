@@ -28,11 +28,12 @@ type RoleSelectionIntent struct {
 // Source is intentionally opaque: callers must not derive it from the model
 // name, canonical alias, or billing mode.
 type RoleModelChoice struct {
-	Model          string  `json:"model"`
-	CanonicalModel string  `json:"canonical_model,omitempty"`
-	Provider       string  `json:"provider,omitempty"`
-	Source         string  `json:"source,omitempty"`
-	Effort         *string `json:"effort,omitempty"`
+	Model          string          `json:"model"`
+	CanonicalModel string          `json:"canonical_model,omitempty"`
+	Provider       string          `json:"provider,omitempty"`
+	Source         string          `json:"source,omitempty"`
+	Effort         *string         `json:"effort,omitempty"`
+	Economics      *ModelEconomics `json:"economics,omitempty"`
 }
 
 // ResolvedRoleSelection is the exact resource-owned answer for one intent.
@@ -237,11 +238,21 @@ func ResolveRoleSelection(catalog CodingRoleCatalog, intent RoleSelectionIntent)
 
 func choiceFor(catalog CodingRoleCatalog, role CodingRole, model, source string, effort *string) RoleModelChoice {
 	canonical := canonicalModel(catalog, role, model)
-	choice := RoleModelChoice{Model: model, CanonicalModel: canonical, Source: source, Effort: copyString(effort)}
+	choice := RoleModelChoice{Model: model, CanonicalModel: canonical, Source: source, Effort: copyString(effort), Economics: roleModelEconomics(role, model, source)}
 	if alias, ok := catalog.ModelAliases[model]; ok {
 		choice.Provider = alias.Provider
 	}
 	return choice
+}
+
+func roleModelEconomics(role CodingRole, model, source string) *ModelEconomics {
+	for _, declared := range role.Models {
+		if declared.Model == model && declared.Source == source && declared.Economics != nil {
+			copy := *declared.Economics
+			return &copy
+		}
+	}
+	return nil
 }
 
 func canonicalModel(catalog CodingRoleCatalog, role CodingRole, model string) string {

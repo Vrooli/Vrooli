@@ -1,6 +1,9 @@
 package cliutil
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -67,7 +70,7 @@ func NewStaleChecker(appName, buildFingerprint, buildTimestamp, buildSourceRoot 
 	}
 }
 
-// rebuildLoopEnvVar is set after a rebuild to detect infinite loops
+// rebuildLoopEnvVar carries the expected snapshot across one child launch.
 const rebuildLoopEnvVar = "CLI_CORE_REBUILD_FINGERPRINT"
 
 // debugStaleEnvVar enables per-file fingerprint diagnostics when set to a
@@ -94,19 +97,42 @@ const defaultRefreshCooldown = 30 * time.Second
 // CheckAndMaybeRebuild returns true when the process was restarted after a rebuild.
 // When LatencyBoundEnvVar is truthy it behaves as CheckLatencyBound.
 func (c *StaleChecker) CheckAndMaybeRebuild() (bool, error) {
-	return c.check(truthy(os.Getenv(LatencyBoundEnvVar)))
+	return c.CheckCommand(false)
 }
 
 // CheckLatencyBound is the stale check for a command that runs under a hard
 // time limit (coding-agent hooks, status lines). It never blocks on a rebuild,
 // never restarts the process and never fails the command: a stale CLI runs
-// as-is while a detached background refresh (at most one per CLI, serialized by
-// a lock file) brings the installed binary up to date for the next call.
+// as-is while a detached, coalesced background refresh request asks the owner
+// to bring the installed binary up to date for the next call.
 func (c *StaleChecker) CheckLatencyBound() {
 	_, _ = c.check(true)
 }
 
+// RefreshPending forces verification even if a new command is local-only.
+func RefreshPending() bool { return os.Getenv(rebuildLoopEnvVar) != "" }
+
+// CheckCommand also validates a synchronous handoff if the new version
+// reclassified the command as latency-bound.
+func (c *StaleChecker) CheckCommand(latencyBound bool) (bool, error) {
+	return c.check(latencyBound || truthy(os.Getenv(LatencyBoundEnvVar)))
+}
+
 func (c *StaleChecker) check(latencyBound bool) (bool, error) {
+	// Consume the marker before dispatch so nested CLIs never inherit it.
+	// Older parents sent their pre-lock source hash, not an owner receipt.
+	previous := os.Getenv(rebuildLoopEnvVar)
+	if previous != "" {
+		if err := os.Unsetenv(rebuildLoopEnvVar); err != nil {
+			return false, err
+		}
+		if digest, ok := strings.CutPrefix(previous, "v1:"); ok {
+			if !validRefreshDigest(digest) || digest != c.BuildFingerprint {
+				return false, fmt.Errorf("%s CLI refresh receipt mismatch: installed image changed before launch; command was not run", c.appLabel())
+			}
+			return false, nil
+		}
+	}
 	if strings.EqualFold(strings.TrimSpace(os.Getenv(artifactModeEnvVar)), "1") || strings.EqualFold(strings.TrimSpace(os.Getenv(artifactModeEnvVar)), "true") {
 		return false, nil
 	}
@@ -137,8 +163,11 @@ func (c *StaleChecker) check(latencyBound bool) (bool, error) {
 	spec := WithGoReplaceFreshnessInputs(observed)
 	fingerprint, entries, err := c.fingerprint(spec)
 	if err != nil {
-		c.log("Warning: unable to verify CLI freshness: %v\n", err)
-		return false, nil
+		if latencyBound {
+			c.debugRefresh("unable to verify CLI freshness: %v\n", err)
+			return false, nil
+		}
+		return false, fmt.Errorf("%s CLI could not verify source freshness: %w", c.appLabel(), err)
 	}
 
 	if fingerprint == c.BuildFingerprint {
@@ -156,33 +185,27 @@ func (c *StaleChecker) check(latencyBound bool) (bool, error) {
 		return false, nil
 	}
 
-	// Detect infinite rebuild loops: if we already rebuilt for this fingerprint
-	// but still have a mismatch, something is wrong - don't rebuild again
-	if prevFingerprint := os.Getenv(rebuildLoopEnvVar); prevFingerprint == fingerprint {
-		c.log("Warning: %s CLI rebuild loop detected (fingerprint %s). Skipping auto-rebuild.\n", c.appLabel(), fingerprint)
-		c.log("  This usually means stale checking and installation still disagree about the freshness inputs.\n")
-		c.log("  Build fingerprint: %s, Source fingerprint: %s\n", c.BuildFingerprint, fingerprint)
-		c.log("  Set %s=1 to dump per-file fingerprint inputs and identify the divergence.\n", debugStaleEnvVar)
-		c.dumpFreshnessDebug(spec)
-		return false, fmt.Errorf("%s CLI remains stale after a previous refresh attempt; refusing to dispatch with mismatched sources", c.appLabel())
+	if previous != "" {
+		return false, fmt.Errorf("%s CLI remains stale after a legacy refresh; command was not run", c.appLabel())
 	}
 	c.dumpFreshnessDebug(spec)
+	return c.autoRebuild(spec)
+}
 
-	restarted, err := c.autoRebuild(spec, fingerprint)
-	if err != nil {
-		return false, err
+func validRefreshDigest(digest string) bool {
+	if len(digest) != sha256.Size*2 {
+		return false
 	}
-	return restarted, nil
+	_, err := hex.DecodeString(digest)
+	return err == nil
 }
 
 // refreshCommand builds the capacity-admitted owner refresh command for this
 // CLI. Stdio is left for the caller: a synchronous rebuild streams it, a
 // background one redirects it to a log.
 func (c *StaleChecker) refreshCommand(spec FreshnessSpec) (*exec.Cmd, string, error) {
-	if _, err := c.lookPath()("go"); err != nil {
-		return nil, "", fmt.Errorf("%s CLI is stale and the Go toolchain is unavailable: %w", c.appLabel(), err)
-	}
-
+	// Only the build owner needs Go. A sandbox may delegate to the host,
+	// and an already-published winner needs no compiler.
 	repoRoot, ok := findRepositoryRoot(spec.SourceRoot, c.installerModule())
 	if !ok {
 		return nil, "", fmt.Errorf("%s CLI is stale but its cli-core installer source root is unavailable", c.appLabel())
@@ -205,21 +228,27 @@ func (c *StaleChecker) refreshCommand(spec FreshnessSpec) (*exec.Cmd, string, er
 	return cmd, executable, nil
 }
 
-func (c *StaleChecker) autoRebuild(spec FreshnessSpec, currentFingerprint string) (bool, error) {
+func (c *StaleChecker) autoRebuild(spec FreshnessSpec) (bool, error) {
 	cmd, executable, err := c.refreshCommand(spec)
 	if err != nil {
 		return false, err
 	}
-	cmd.Stdout = os.Stdout
+	// Reserve stdout for the owner-selected snapshot. Neither the source
+	// sampled before admission nor a mutable sidecar identifies that snapshot.
+	var receipt bytes.Buffer
+	cmd.Args = append(cmd.Args, "receipt-v1")
+	cmd.Stdout = &receipt
 	cmd.Stderr = os.Stderr
-	cmd.Stdin = os.Stdin
 
 	if err := c.commandRunner()(cmd); err != nil {
 		return false, fmt.Errorf("%s CLI refresh was not admitted or did not complete; retry when available: %w", c.appLabel(), err)
 	}
 
-	c.log("%s CLI rebuilt from current sources (fingerprint %s); restarting command...\n", c.appLabel(), currentFingerprint)
-	if err := c.reexec()(executable, c.ReexecArgs, currentFingerprint); err != nil {
+	digest := strings.TrimSpace(receipt.String())
+	if !validRefreshDigest(digest) {
+		return false, fmt.Errorf("%s CLI refresh returned an invalid receipt; command was not run", c.appLabel())
+	}
+	if err := c.reexec()(executable, c.ReexecArgs, "v1:"+digest); err != nil {
 		return false, fmt.Errorf("restart refreshed %s CLI: %w", c.appLabel(), err)
 	}
 	return true, nil
@@ -332,6 +361,7 @@ func (c *StaleChecker) restampInstalledManifest(installed FreshnessManifest, ins
 		checkType = "cli"
 	}
 	manifest := newFreshnessManifest(spec, checkType, nil, writtenAtNS, entries, observer.watch(spec, slices.Equal(spec.Inputs, base.Inputs)))
+	manifest.ImageSHA256 = installed.ImageSHA256
 	if err := WriteFreshnessManifest(path, manifest); err != nil {
 		c.debugRefresh("freshness manifest restamp failed: %v\n", err)
 	}

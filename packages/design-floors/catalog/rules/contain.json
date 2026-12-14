@@ -11,7 +11,9 @@
   "source": "fixture://contain",
   "calibration": "contain.json",
   "appliesTo": "every-reading",
-  "core": true,
+  "reportProfiles": [
+    "fixture-checks/v1"
+  ],
   "copy": {
     "labelKey": "workbench.component.fitLabelContain",
     "label": "Stays inside its box",

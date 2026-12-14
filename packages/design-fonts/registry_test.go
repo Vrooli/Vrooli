@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -14,15 +15,44 @@ func TestDefaultRegistryResolvesPinnedLocalFont(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := registry.Resolve("archivo")
+	for id, family := range map[string]string{"archivo": "Archivo", "andika": "Andika", "literata": "Literata"} {
+		resolved, err := registry.Resolve(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resolved.Family != family || len(resolved.Bytes) == 0 {
+			t.Fatalf("unexpected resolved font %s: family=%q bytes=%d", id, resolved.Family, len(resolved.Bytes))
+		}
+		if err := registry.VerifyEmbeddedFamily(id, family); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestDefaultTypographyCatalogHasEveryList04Table(t *testing.T) {
+	catalog, err := DefaultTypographyCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resolved.Family != "Archivo" || len(resolved.Bytes) == 0 {
-		t.Fatalf("unexpected resolved font: family=%q bytes=%d", resolved.Family, len(resolved.Bytes))
+	if len(catalog.Tables) != 11 {
+		t.Fatalf("expected 11 curated typography tables, got %d", len(catalog.Tables))
 	}
-	if err := registry.VerifyEmbeddedFamily("archivo", "Archivo"); err != nil {
-		t.Fatal(err)
+	rows := 0
+	for i, table := range catalog.Tables {
+		wantID := "L04.T" + strconv.Itoa(i+1)
+		if table.ID != wantID {
+			t.Fatalf("table[%d] id = %q, want %q", i, table.ID, wantID)
+		}
+		rows += len(table.Rows)
+	}
+	if rows != 98 {
+		t.Fatalf("expected 98 reference rows, got %d", rows)
+	}
+	if _, ok := catalog.Table("L04.T7"); !ok {
+		t.Fatal("catalog omitted the reflex-font warning data")
+	}
+	if len(catalog.Shortlists) != 1 || catalog.Shortlists[0].ID != "L04.14" || !strings.Contains(catalog.Shortlists[0].LicenseStatus, "verify") {
+		t.Fatalf("reference shortlist must defer bundling to the licensed registry: %+v", catalog.Shortlists)
 	}
 }
 

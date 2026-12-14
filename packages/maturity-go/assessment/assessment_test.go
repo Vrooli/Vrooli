@@ -105,7 +105,9 @@ func validMultiCapabilitySpec() Spec {
 func repositoryMaturityDescriptors(t *testing.T) []string {
 	t.Helper()
 	repoRoot := filepath.Clean(filepath.Join("..", "..", ".."))
-	paths, err := filepath.Glob(filepath.Join(repoRoot, "scenarios", "*", filepath.FromSlash(TestGenieDescriptorRelPath)))
+	// Go globs include dot directories. Temporary working copies can carry a
+	// real provider's descriptor but are not themselves scenario identities.
+	paths, err := filepath.Glob(filepath.Join(repoRoot, "scenarios", "[^.]*", filepath.FromSlash(TestGenieDescriptorRelPath)))
 	if err != nil {
 		t.Fatalf("glob test-genie descriptors: %v", err)
 	}
@@ -1165,5 +1167,27 @@ func TestAssessmentToArchitectureFindingsFallsBackWhenDimensionUnknown(t *testin
 	}
 	if got[0].GetSource() != architecturev1.FindingSource_FINDING_SOURCE_MEASURES {
 		t.Fatalf("source = %v, want MEASURES", got[0].GetSource())
+	}
+}
+
+func TestIncompleteExperienceVerdictPrecedence(t *testing.T) {
+	const (
+		pass     = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED
+		degraded = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED
+		failed   = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED
+		missing  = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED
+	)
+	evidence := &commonv1.MaturityAssessment{Findings: []*commonv1.AssessmentFinding{{Code: "experience.capture_unavailable"}}}
+	for _, status := range []scenariovalidationv1.ValidationStatus{pass, degraded} {
+		if got := ReconcileValidationStatus(status, evidence); got != missing {
+			t.Fatalf("%s with absent capture became %s", status, got)
+		}
+	}
+	evidence.FindingsBySeverity = map[string]int32{"SEVERITY_ERROR": 1}
+	if got := ReconcileValidationStatus(pass, evidence); got != failed {
+		t.Fatalf("capture outage masked real error: %s", got)
+	}
+	if got := ReconcileValidationStatus(degraded, &commonv1.MaturityAssessment{}); got != degraded {
+		t.Fatalf("ordinary degradation lost: %s", got)
 	}
 }

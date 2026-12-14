@@ -251,7 +251,7 @@ func TestStaleCheckerConfirmsInstalledBinaryFromWatchWithoutHashing(t *testing.T
 	mustWriteFile(t, filepath.Join(resourceRoot, "cli", "extra.go"), "package main\n")
 	refreshed := false
 	checker.FingerprintFunc = func(FreshnessSpec) (string, error) { hashed++; return "changed", nil }
-	checker.CommandRunner = func(*exec.Cmd) error { refreshed = true; return nil }
+	checker.CommandRunner = func(cmd *exec.Cmd) error { refreshed = true; return writeTestReceipt(cmd) }
 	checker.Reexec = func(string, []string) error { return nil }
 	if !checkStaleForTest(t, checker) || hashed != 1 || !refreshed {
 		t.Fatalf("changed tree: hashed %d times, refreshed %v; want a full check and a refresh", hashed, refreshed)

@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { scenarioViteConfig } from "./scenario-vite-config.mjs";
@@ -42,4 +45,26 @@ test("lets a profile retain intentional alias and name-emission differences", ()
   assert.deepEqual(config.plugins, [plugin]);
   assert.deepEqual(config.resolve.alias, [{ find: "react-dom/client", replacement: "/custom-profiler.js" }]);
   assert.equal(config.esbuild.keepNames, false);
+});
+
+test("shares only locally installed context providers with test helpers", t => {
+  const root = mkdtempSync(path.join(tmpdir(), "rcl-test-router-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const config = scenarioViteConfig([], {
+    root, resolve: { dedupe: ["react"] },
+    test: { server: { deps: { inline: ["other-helper"] } } },
+  });
+  const before = config({ mode: "test" });
+  assert.deepEqual(before.resolve.dedupe, ["react"]);
+  assert.deepEqual(before.test.server.deps.inline, ["other-helper"]);
+  mkdirSync(path.join(root, "node_modules/react-router-dom"), { recursive: true });
+  const after = config({ mode: "test" });
+  assert.deepEqual(after.resolve.dedupe, ["react", "react-router-dom"]);
+  mkdirSync(path.join(root, "node_modules/@tanstack/react-query"), { recursive: true });
+  assert.deepEqual(config({ mode: "test" }).resolve.dedupe, ["react", "react-router-dom", "@tanstack/react-query"]);
+  const [original, helper] = after.test.server.deps.inline;
+  assert.equal(original, "other-helper");
+  assert.match("C:\\repo\\node_modules\\@vrooli\\api-base\\dist\\testing\\index.js", helper);
+  assert.match("/repo/node_modules/@vrooli/api-base/dist/testing/index.js", helper);
+  assert.deepEqual(config({ mode: "production" }).resolve.dedupe, ["react"]);
 });

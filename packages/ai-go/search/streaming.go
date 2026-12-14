@@ -13,27 +13,33 @@ import (
 // GenerationMetadata identifies one immutable candidate index generation.
 // SourceDigest, Model, and ChunkPolicy make freshness decisions inspectable.
 type GenerationMetadata struct {
-	ID                  string    `json:"id"`
-	CreatedAt           time.Time `json:"createdAt"`
-	SourceDigest        string    `json:"sourceDigest,omitempty"`
-	Model               string    `json:"model,omitempty"`
-	ChunkPolicy         string    `json:"chunkPolicy,omitempty"`
-	EmbeddingRole       string    `json:"embeddingRole,omitempty"`
-	EmbeddingDimensions int       `json:"embeddingDimensions,omitempty"`
-	PolicySchemaVersion string    `json:"policySchemaVersion,omitempty"`
-	RecipeID            string    `json:"recipeId,omitempty"`
-	RecipeCanonical     string    `json:"recipeCanonical,omitempty"`
-	EmbeddingTaskPrefix bool      `json:"embeddingTaskPrefix,omitempty"`
-	MigrationPhase      string    `json:"migrationPhase,omitempty"`
-	MigrationSources    int       `json:"migrationSources,omitempty"`
-	MigrationPoints     int       `json:"migrationPoints,omitempty"`
-	Owner               string    `json:"owner,omitempty"`
-	Namespace           string    `json:"namespace,omitempty"`
-	Alias               string    `json:"alias,omitempty"`
-	ContentIdentity     string    `json:"contentIdentity,omitempty"`
-	LeaseID             string    `json:"leaseId,omitempty"`
-	LeaseExpiresAt      time.Time `json:"leaseExpiresAt,omitempty"`
-	Full                bool      `json:"full"`
+	ID           string    `json:"id"`
+	CreatedAt    time.Time `json:"createdAt"`
+	SourceDigest string    `json:"sourceDigest,omitempty"`
+	SourceCount  int       `json:"sourceCount,omitempty"`
+	// SourceExclusionDigest identifies owner-declared omissions from this
+	// generation's searchable source snapshot. It is separate from the document
+	// digest so adopters can preserve accepted absences without indexing them.
+	SourceExclusionDigest string    `json:"sourceExclusionDigest,omitempty"`
+	ExcludedSourceCount   int       `json:"excludedSourceCount,omitempty"`
+	Model                 string    `json:"model,omitempty"`
+	ChunkPolicy           string    `json:"chunkPolicy,omitempty"`
+	EmbeddingRole         string    `json:"embeddingRole,omitempty"`
+	EmbeddingDimensions   int       `json:"embeddingDimensions,omitempty"`
+	PolicySchemaVersion   string    `json:"policySchemaVersion,omitempty"`
+	RecipeID              string    `json:"recipeId,omitempty"`
+	RecipeCanonical       string    `json:"recipeCanonical,omitempty"`
+	EmbeddingTaskPrefix   bool      `json:"embeddingTaskPrefix,omitempty"`
+	MigrationPhase        string    `json:"migrationPhase,omitempty"`
+	MigrationSources      int       `json:"migrationSources,omitempty"`
+	MigrationPoints       int       `json:"migrationPoints,omitempty"`
+	Owner                 string    `json:"owner,omitempty"`
+	Namespace             string    `json:"namespace,omitempty"`
+	Alias                 string    `json:"alias,omitempty"`
+	ContentIdentity       string    `json:"contentIdentity,omitempty"`
+	LeaseID               string    `json:"leaseId,omitempty"`
+	LeaseExpiresAt        time.Time `json:"leaseExpiresAt,omitempty"`
+	Full                  bool      `json:"full"`
 }
 
 // StoredSourceState is the bounded projection needed to reconcile one source.
@@ -114,6 +120,18 @@ type StreamingBinding struct {
 	// cross-source/process capacity authority; this only lets a caller use the
 	// capacity it has already been granted.
 	EmbedConcurrency int
+	// OnProgress receives a bounded cumulative checkpoint after each complete
+	// source page has been staged. Callers may expose it as operational status.
+	OnProgress func(StreamingProgress)
+}
+
+// StreamingProgress is a copy-safe cumulative update. Source IDs and document
+// content are intentionally absent.
+type StreamingProgress struct {
+	Processed int
+	Embedded  int
+	Reused    int
+	Deleted   int
 }
 
 func (b StreamingBinding) pageSize() int {
@@ -271,6 +289,9 @@ func (r *StreamingReconciler) runFull(ctx context.Context, binding StreamingBind
 		result.Sources += len(page.Documents)
 		result.Embedded += embedded
 		result.Reused += reused
+		if binding.OnProgress != nil {
+			binding.OnProgress(StreamingProgress{Processed: result.Sources, Embedded: result.Embedded, Reused: result.Reused, Deleted: result.Deleted})
+		}
 		if page.Done {
 			break
 		}
@@ -380,6 +401,9 @@ func (r *StreamingReconciler) RunChanges(ctx context.Context, binding StreamingB
 		result.Sources += len(upserts)
 		result.Embedded += embedded
 		result.Reused += reused
+		if binding.OnProgress != nil {
+			binding.OnProgress(StreamingProgress{Processed: result.Sources, Embedded: result.Embedded, Reused: result.Reused, Deleted: result.Deleted})
+		}
 		if end >= len(changes.Changes) {
 			break
 		}

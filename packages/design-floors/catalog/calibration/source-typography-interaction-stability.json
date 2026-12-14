@@ -1,0 +1,5 @@
+{
+  "rule": "typography-interaction-stability",
+  "broken": { "input": { "measurement": { "violations": 1 }, "sourceText": ".button:hover { font-size: 18px; }" }, "expected": "warn" },
+  "clean": { "input": { "measurement": { "violations": 0 }, "sourceText": ".button:hover { color: blue; }" }, "expected": "pass" }
+}

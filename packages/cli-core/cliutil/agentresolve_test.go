@@ -221,3 +221,22 @@ func TestStdioIsInheritedOnlyForThisProcessStreams(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveAgentBinaryRecognizesRelocatedLauncher(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires Unix executable aliases")
+	}
+	bin, install := t.TempDir(), t.TempDir()
+	launcher := writeExecutable(t, bin, "vrooli-agent-launcher")
+	if err := os.Symlink(launcher, filepath.Join(bin, "codex")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+install)
+	if path, err := ResolveAgentBinary("codex"); err == nil {
+		t.Fatalf("launcher without installation resolved as %s", path)
+	}
+	want := writeExecutable(t, install, "codex")
+	if path, err := ResolveAgentBinary("codex"); err != nil || path != want {
+		t.Fatalf("got %q, %v, want %q", path, err, want)
+	}
+}

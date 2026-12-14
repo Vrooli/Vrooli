@@ -21,13 +21,13 @@ func TestStaleCheckerRebuildInheritsFloor(t *testing.T) {
 	var captured []string
 	checker := &StaleChecker{
 		LookPathFunc:  func(string) (string, error) { return "/usr/bin/go", nil },
-		CommandRunner: func(cmd *exec.Cmd) error { captured = cmd.Env; return nil },
+		CommandRunner: func(cmd *exec.Cmd) error { captured = cmd.Env; return writeTestReceipt(cmd) },
 		Logger:        func(string, ...interface{}) {},
 		Reexec:        func(string, []string) error { return nil },
 		InstallKind:   "scenario",
 		InstallName:   "x",
 	}
-	restarted, err := checker.autoRebuild(FreshnessSpec{SourceRoot: filepath.Join(root, "scenarios", "x", "cli"), ContextRoot: root}, "fp")
+	restarted, err := checker.autoRebuild(FreshnessSpec{SourceRoot: filepath.Join(root, "scenarios", "x", "cli"), ContextRoot: root})
 	if err != nil {
 		t.Fatalf("autoRebuild returned error: %v", err)
 	}

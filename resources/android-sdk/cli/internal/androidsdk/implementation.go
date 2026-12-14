@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/envkit-go"
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 const (
@@ -229,13 +230,28 @@ func currentLayout() (sdkLayout, error) {
 	if err != nil {
 		return sdkLayout{}, fmt.Errorf("resolve operator home directory: %w", err)
 	}
-	root := filepath.Join(home, ".vrooli", "resources", "android-sdk")
-	if configured := strings.TrimSpace(os.Getenv("ANDROID_SDK_ROOT")); configured != "" {
-		toolchainRoot := filepath.Join(root, "toolchains")
-		return sdkLayout{Root: root, SDKRoot: configured, PlatformTools: filepath.Join(configured, "platform-tools"), CmdlineTools: filepath.Join(configured, "cmdline-tools", "latest"), BinDir: filepath.Join(home, ".vrooli", "bin"), ToolchainRoot: toolchainRoot, JDKRoot: filepath.Join(toolchainRoot, "jdk-17"), GradleRoot: filepath.Join(toolchainRoot, "gradle-8.10.2")}, nil
+	runtimeHome, err := repocontract.VrooliUserRoot(home)
+	if err != nil {
+		return sdkLayout{}, fmt.Errorf("resolve runtime home: %w", err)
+	}
+	bin, err := repocontract.RuntimeHomeEntryPathAtRoot(runtimeHome, repocontract.HomeKeyBin)
+	if err != nil {
+		return sdkLayout{}, fmt.Errorf("resolve binary directory: %w", err)
+	}
+	root := filepath.Join(runtimeHome, "resources", "android-sdk")
+	sdk := strings.TrimSpace(os.Getenv("ANDROID_SDK_ROOT"))
+	if sdk == "" {
+		sdk = root
 	}
 	toolchainRoot := filepath.Join(root, "toolchains")
-	return sdkLayout{Root: root, SDKRoot: root, PlatformTools: filepath.Join(root, "platform-tools"), CmdlineTools: filepath.Join(root, "cmdline-tools", "latest"), BinDir: filepath.Join(home, ".vrooli", "bin"), ToolchainRoot: toolchainRoot, JDKRoot: filepath.Join(toolchainRoot, "jdk-17"), GradleRoot: filepath.Join(toolchainRoot, "gradle-8.10.2")}, nil
+	return sdkLayout{
+		Root: root, SDKRoot: sdk, BinDir: bin,
+		PlatformTools: filepath.Join(sdk, "platform-tools"),
+		CmdlineTools:  filepath.Join(sdk, "cmdline-tools", "latest"),
+		ToolchainRoot: toolchainRoot,
+		JDKRoot:       filepath.Join(toolchainRoot, "jdk-17"),
+		GradleRoot:    filepath.Join(toolchainRoot, "gradle-8.10.2"),
+	}, nil
 }
 
 func InstallArchive(source, expectedDigest, destination, component, archiveRoot, format string) error {

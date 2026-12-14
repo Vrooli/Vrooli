@@ -1,4 +1,4 @@
-//go:build !unix
+//go:build !unix && !windows
 
 package cliutil
 
@@ -8,11 +8,8 @@ import (
 	"os/exec"
 )
 
-// Background refresh needs an inheritable advisory lock, which this platform
-// does not provide here. A latency-bound command then simply runs the current
-// binary; interactive commands still refresh synchronously.
-func acquireRefreshLock(string) (*os.File, bool, error) {
-	return nil, false, errors.New("background CLI refresh is unsupported on this platform")
+func lockRefreshFile(*os.File) (func(), error) {
+	return nil, errors.New("background CLI refresh lock is unsupported on this platform")
 }
 
 func detachProcess(*exec.Cmd) {}

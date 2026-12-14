@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/resources/testkit"
 )
 
@@ -109,5 +111,39 @@ func TestInstallArchiveExtractsTarGzToolchain(t *testing.T) {
 	}
 	if string(installed) != string(contents) {
 		t.Fatalf("unexpected extracted toolchain: %q", installed)
+	}
+}
+
+func TestCurrentLayoutUsesContractBinaryDirectory(t *testing.T) {
+	fixture := repocontracttest.NewRepoFixture(t)
+	fixture.WriteRepoContract(t)
+	path := filepath.Join(fixture.Root, ".vrooli", "repo-contract.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc["runtime_home"].(map[string]any)["entries"].(map[string]any)["bin"].(map[string]any)["path"] = "custom-bin"
+	data, err = json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("VROOLI_SOURCE_ROOT", fixture.Root)
+	t.Setenv("VROOLI_ROOT", fixture.Root)
+	layout, err := currentLayout()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(home, ".vrooli", "custom-bin"); layout.BinDir != want {
+		t.Fatalf("bin = %q, want %q", layout.BinDir, want)
 	}
 }

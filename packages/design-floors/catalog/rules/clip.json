@@ -4,14 +4,17 @@
   "detector": "buildFixtureChecks",
   "severity": "error",
   "threshold": {
-    "slackPixels": 1
+    "slackPixels": 1,
+    "glyphOverhangEm": 0.25
   },
   "fixTemplate": "Allow text to fit or declare an intentional clamp.",
   "pastFailure": "clipped label",
   "source": "fixture://clip",
   "calibration": "clip.json",
   "appliesTo": "every-reading",
-  "core": true,
+  "reportProfiles": [
+    "fixture-checks/v1"
+  ],
   "copy": {
     "labelKey": "workbench.component.fitLabelClip",
     "label": "Text is not clipped",

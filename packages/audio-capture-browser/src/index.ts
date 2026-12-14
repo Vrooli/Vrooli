@@ -12,6 +12,7 @@ export * from "./streamMessages";
 export * from "./transport";
 export * from "./pushableAsyncIterable";
 export * from "./webSocketVoiceTransport";
+export * from "./connectVoiceTransport";
 export { voiceProtobufEvent } from "./voiceProtobufEvent";
 export * from "./pcmVoiceStreamProvider";
 export * from "./useVoiceCore";

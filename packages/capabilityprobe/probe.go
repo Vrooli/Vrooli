@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -89,23 +90,40 @@ func Probe(ctx context.Context, definitions []Definition) []Observation {
 // which holds no Homebrew or nvm node, so probing `codex --version` there died
 // with exit 127 while the identical command worked in a login shell.
 func ManagedPathEntries(home string) []string {
-	entries := []string{"/opt/homebrew/bin", "/usr/local/go/bin", "/usr/local/bin"}
-	if home = strings.TrimSpace(home); home != "" {
-		entries = append(entries,
-			filepath.Join(home, ".cargo", "bin"),
-			filepath.Join(home, "go", "bin"),
-			filepath.Join(home, ".local", "bin"),
-			filepath.Join(home, "bin"),
-			filepath.Join(home, ".vrooli", "bin"),
-		)
+	return managedPathEntries(runtime.GOOS, home, os.Getenv("LOCALAPPDATA"))
+}
+
+func managedPathEntries(platform, home, localAppData string) []string {
+	home = strings.TrimSpace(home)
+	var entries []string
+	if platform == "windows" {
+		localAppData = strings.TrimSpace(localAppData)
+		if localAppData != "" {
+			entries = append(entries, filepath.Join(localAppData, "Microsoft", "WinGet", "Links"))
+		}
+		if home != "" {
+			defaultLocal := filepath.Join(home, "AppData", "Local")
+			if !strings.EqualFold(defaultLocal, localAppData) {
+				entries = append(entries, filepath.Join(defaultLocal, "Microsoft", "WinGet", "Links"))
+			}
+		}
+	} else {
+		entries = []string{"/opt/homebrew/bin", "/usr/local/go/bin", "/usr/local/bin"}
+		if home != "" {
+			entries = append(entries, filepath.Join(home, ".cargo", "bin"), filepath.Join(home, "go", "bin"),
+				filepath.Join(home, ".local", "bin"), filepath.Join(home, "bin"))
+		}
+	}
+	if home != "" {
+		entries = append(entries, filepath.Join(home, ".vrooli", "bin"))
 	}
 	return entries
 }
 
-// managedEnviron returns the parent environment with the managed tool
+// ManagedEnviron returns the parent environment with the managed tool
 // directories appended to PATH. Existing entries keep priority: this widens
 // what a probe can resolve and never shadows an operator's own choice.
-func managedEnviron() []string {
+func ManagedEnviron() []string {
 	env := os.Environ()
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -132,7 +150,7 @@ func managedEnviron() []string {
 	}
 	value := "PATH=" + strings.Join(merged, string(os.PathListSeparator))
 	for i, item := range env {
-		if strings.HasPrefix(item, "PATH=") {
+		if key, _, _ := strings.Cut(item, "="); key == "PATH" || (runtime.GOOS == "windows" && strings.EqualFold(key, "PATH")) {
 			env[i] = value
 			return env
 		}
@@ -151,17 +169,19 @@ func managedEnviron() []string {
 // the probe can also find. Two lists drifted apart is how a tool became
 // resolvable while its runtime stayed invisible.
 func ManagedLookPath(binary string) (string, error) {
-	if path, err := exec.LookPath(binary); err == nil {
-		return path, nil
+	path, err := exec.LookPath(binary)
+	if err == nil || errors.Is(err, exec.ErrDot) || filepath.Base(binary) != binary || binary == "" {
+		return path, err
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
+	home, _ := os.UserHomeDir()
 	for _, dir := range ManagedPathEntries(home) {
-		candidate := filepath.Join(dir, binary)
-		if info, statErr := os.Stat(candidate); statErr == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
-			return candidate, nil
+		// Use the host resolver on an absolute path. Windows resolves PATHEXT
+		// here and does not require a Unix executable mode bit.
+		if !filepath.IsAbs(dir) {
+			continue
+		}
+		if path, err := exec.LookPath(filepath.Join(dir, binary)); err == nil {
+			return path, nil
 		}
 	}
 	return "", exec.ErrNotFound
@@ -177,6 +197,11 @@ func ProbeWith(ctx context.Context, definitions []Definition, lookPath LookPath,
 	result := make([]Observation, 0, len(definitions))
 	for _, definition := range definitions {
 		item := Observation{Capability: definition.Capability, ID: definition.ID, Label: definition.Label, State: Unknown, ProbedAt: observed}
+		if probeCtx.Err() != nil {
+			item.Detail = "probe stopped before this command was checked"
+			result = append(result, item)
+			continue
+		}
 		path, err := lookPath(definition.Command)
 		if err != nil || path == "" {
 			item.State = Missing
@@ -216,6 +241,9 @@ func versionFailureDetail(command, output string, err error) string {
 	output = strings.TrimSpace(output)
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return command + " did not answer --version within the probe budget"
+	}
+	if errors.Is(err, exec.ErrWaitDelay) {
+		return command + " left its --version output stream open"
 	}
 	if interpreter, ok := missingInterpreter(output); ok {
 		return command + " is installed, but its " + interpreter +
@@ -268,11 +296,17 @@ func runVersion(ctx context.Context, path string, args []string) (VersionOutput,
 	commandCtx, cancel := context.WithTimeout(ctx, DefaultCommandTimeout)
 	defer cancel()
 	command := exec.CommandContext(commandCtx, path, args...)
-	command.Env = managedEnviron()
+	// A wrapper can leave a descendant holding its stdout or stderr pipe.
+	// Bound the copy goroutines too, even when the wrapper has already exited.
+	command.WaitDelay = 250 * time.Millisecond
+	command.Env = ManagedEnviron()
 	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout
 	command.Stderr = &stderr
 	err := command.Run()
+	if err != nil && commandCtx.Err() != nil {
+		err = commandCtx.Err()
+	}
 	return VersionOutput{Stdout: stdout.String(), Stderr: stderr.String()}, err
 }
 

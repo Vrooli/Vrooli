@@ -11,7 +11,9 @@
   "source": "fixture://size",
   "calibration": "size.json",
   "appliesTo": "every-reading",
-  "core": true,
+  "reportProfiles": [
+    "fixture-checks/v1"
+  ],
   "copy": {
     "labelKey": "workbench.component.fitLabelSize",
     "label": "Renders at a usable size",

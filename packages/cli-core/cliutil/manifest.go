@@ -3,6 +3,7 @@ package cliutil
 import (
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -50,9 +51,12 @@ type FreshnessManifest struct {
 	// NOT the freshness decision input: EvaluateFreshness compares KeyInputs and
 	// per-file entries directly (so it can name the precise offender), never the
 	// aggregate. Retained as a single human-legible "what was this build" handle.
-	Digest    string            `json:"digest"`
-	Inputs    []string          `json:"inputs,omitempty"`
-	KeyInputs map[string]string `json:"key_inputs,omitempty"`
+	Digest string `json:"digest"`
+	// ImageSHA256 identifies the published executable. Output bytes are
+	// excluded from the source digest that is embedded in that executable.
+	ImageSHA256 string            `json:"image_sha256,omitempty"`
+	Inputs      []string          `json:"inputs,omitempty"`
+	KeyInputs   map[string]string `json:"key_inputs,omitempty"`
 	// Watch lets a warm check prove the input set and content unchanged from
 	// metadata alone, without re-enumerating. Absent when the enumeration was
 	// not fully observable; checks then enumerate. It is encoded before Files
@@ -633,4 +637,18 @@ func copyStringMap(m map[string]string) map[string]string {
 		out[k] = v
 	}
 	return out
+}
+
+// ImageSHA256 hashes a staged or installed image without buffering the executable.
+func ImageSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }

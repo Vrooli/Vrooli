@@ -4,14 +4,19 @@
   "detector": "contextCheck",
   "severity": "warning",
   "threshold": {
-    "maximumOutsideElements": 0
+    "maximumOutsideTextElements": 0,
+    "maximumOutsideBoxElements": 0,
+    "outsideTextVerdict": "fail",
+    "outsideBoxVerdict": "warn"
   },
   "fixTemplate": "Render the component itself without unrelated page chrome.",
   "pastFailure": "story fixture includes unrelated surrounding content",
   "source": "fixture://context",
   "calibration": "context.json",
   "appliesTo": "every-reading",
-  "core": true,
+  "reportProfiles": [
+    "fixture-checks/v1"
+  ],
   "copy": {
     "labelKey": "workbench.component.fitLabelContext",
     "label": "Only the component renders",

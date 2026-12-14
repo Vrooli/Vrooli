@@ -549,12 +549,7 @@ func BuildValidationResponse(
 			opt(&config)
 		}
 	}
-	derivedStatus := DeriveValidationStatus(normalized)
-	status := config.status
-	if status == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_UNSPECIFIED ||
-		(status == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED && derivedStatus == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED) {
-		status = derivedStatus
-	}
+	status := ReconcileValidationStatus(config.status, normalized)
 	if status == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_UNSPECIFIED {
 		return nil, fmt.Errorf("validation status is required")
 	}
@@ -674,8 +669,45 @@ func scrubReflectStringsUTF8(m protoreflect.Message) {
 	})
 }
 
-// DeriveValidationStatus returns FAILED when the assessment reports error or
-// blocker severity findings, otherwise PASSED.
+// IncompleteExperienceEvidence identifies required observations that could
+// change after browser or service recovery without any target source change.
+func IncompleteExperienceEvidence(code string) bool {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "experience.capture_unavailable", "experience.claim_unverifiable",
+		"runtime_evidence_incomplete", "runtime_not_evaluated_static_only", "runtime_not_evaluated_unconfigured",
+		"runtime_skipped_ui_unavailable", "runtime_skipped_bas_unavailable":
+		return true
+	}
+	return false
+}
+
+// HasIncompleteExperienceEvidence also covers cached assessments that predate
+// the normalized architecture finding projection.
+func HasIncompleteExperienceEvidence(a *commonv1.MaturityAssessment) bool {
+	for _, f := range a.GetFindings() {
+		if IncompleteExperienceEvidence(f.GetCode()) {
+			return true
+		}
+	}
+	return false
+}
+
+// ReconcileValidationStatus preserves explicit provider policy except when a
+// positive verdict conflicts with evidence of an incomplete evaluation.
+func ReconcileValidationStatus(status scenariovalidationv1.ValidationStatus, a *commonv1.MaturityAssessment) scenariovalidationv1.ValidationStatus {
+	switch status {
+	case scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_UNSPECIFIED,
+		scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED:
+		return DeriveValidationStatus(a)
+	case scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED:
+		if HasIncompleteExperienceEvidence(a) {
+			return DeriveValidationStatus(a)
+		}
+	}
+	return status
+}
+
+// DeriveValidationStatus gives concrete errors precedence over missing evidence.
 func DeriveValidationStatus(a *commonv1.MaturityAssessment) scenariovalidationv1.ValidationStatus {
 	if a == nil {
 		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_ERROR
@@ -689,6 +721,9 @@ func DeriveValidationStatus(a *commonv1.MaturityAssessment) scenariovalidationv1
 			architecturev1.FindingSeverity_FINDING_SEVERITY_BLOCKER:
 			return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED
 		}
+	}
+	if HasIncompleteExperienceEvidence(a) {
+		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED
 	}
 	return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED
 }

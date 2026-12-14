@@ -84,7 +84,9 @@ func prepareAllowlistHome(home, shared string) {
 		return
 	}
 	_ = os.MkdirAll(shared, 0o755)
-	for _, dir := range []string{"log", "logs", "outputs", "tmp", "cache", "plugins", "shell_snapshots"} {
+	// Match Web Console's codex.PrepareSessionHome. Otherwise shell launches
+	// download a private daemon release and stage plugins for every pane.
+	for _, dir := range []string{"log", "logs", "outputs", "tmp", ".tmp", "cache", "plugins", "shell_snapshots", "packages"} {
 		sharedPath := filepath.Join(shared, dir)
 		_ = os.MkdirAll(sharedPath, 0o755)
 		ensureAgentHomeSymlink(filepath.Join(home, dir), sharedPath)

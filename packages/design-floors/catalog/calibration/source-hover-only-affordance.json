@@ -1,5 +1,5 @@
 {
   "rule": "hover-only-affordance",
-  "broken": { "input": { "measurement": { "violations": 1 } }, "expected": "fail" },
-  "clean": { "input": { "measurement": { "violations": 0 } }, "expected": "pass" }
+  "broken": { "input": { "measurement": { "violations": 1 }, "sourceText": ".item:hover { color: red; }" }, "expected": "warn" },
+  "clean": { "input": { "measurement": { "violations": 0 }, "sourceText": "@media (hover: hover) { .item:hover { color: red; } }" }, "expected": "pass" }
 }

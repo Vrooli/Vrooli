@@ -12,7 +12,9 @@
   "source": "fixture://contrast",
   "calibration": "contrast.json",
   "appliesTo": "every-reading",
-  "core": true,
+  "reportProfiles": [
+    "fixture-checks/v1"
+  ],
   "copy": {
     "labelKey": "workbench.component.fitLabelContrast",
     "label": "Text contrast",

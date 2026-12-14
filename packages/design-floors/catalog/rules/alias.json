@@ -11,7 +11,9 @@
   "source": "fixture://alias",
   "calibration": "alias.json",
   "appliesTo": "reading-specific",
-  "core": false,
+  "reportProfiles": [
+    "fixture-checks/v1"
+  ],
   "copy": {
     "labelKey": "workbench.component.fitLabelAlias",
     "label": "Declared aliases match",

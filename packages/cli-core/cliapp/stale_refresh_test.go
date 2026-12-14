@@ -85,7 +85,7 @@ func TestAppRunsLatencyBoundCommandWithoutWaitingForRebuild(t *testing.T) {
 func TestAppStillRebuildsOrdinaryCommandSynchronously(t *testing.T) {
 	checker, launched := staleDemoChecker(t)
 	rebuilt := false
-	checker.CommandRunner = func(*exec.Cmd) error { rebuilt = true; return nil }
+	checker.CommandRunner = func(cmd *exec.Cmd) error { rebuilt = true; return writeTestReceipt(cmd) }
 	checker.Reexec = func(string, []string) error { return nil }
 	dispatched := false
 	app := NewApp(AppOptions{Name: "demo", StaleChecker: checker,
@@ -143,5 +143,16 @@ func TestAppDoesNotDispatchWhenStaleRefreshIsDenied(t *testing.T) {
 	}
 	if dispatched {
 		t.Fatal("original CLI command dispatched after stale refresh denial")
+	}
+}
+
+func TestReplacementCannotBypassReceiptByChangingCommandPolicy(t *testing.T) {
+	for _, hook := range []bool{false, true} {
+		t.Setenv("CLI_CORE_REBUILD_FINGERPRINT", "v1:"+strings.Repeat("a", 64))
+		checker, _ := staleDemoChecker(t)
+		app := NewApp(AppOptions{Name: "demo", StaleChecker: checker, Commands: []CommandGroup{{Commands: []Command{{Name: "write", LatencyBound: hook, Run: func([]string) error { t.Fatal("mismatched child dispatched"); return nil }}}}}})
+		if err := app.Run([]string{"write"}); err == nil || !strings.Contains(err.Error(), "receipt mismatch") {
+			t.Fatalf("hook=%v: %v", hook, err)
+		}
 	}
 }

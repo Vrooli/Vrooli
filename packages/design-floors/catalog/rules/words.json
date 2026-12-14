@@ -11,7 +11,9 @@
   "source": "fixture://words",
   "calibration": "words.json",
   "appliesTo": "every-reading",
-  "core": true,
+  "reportProfiles": [
+    "fixture-checks/v1"
+  ],
   "copy": {
     "labelKey": "workbench.component.fitLabelWords",
     "label": "Words stay whole",

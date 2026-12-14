@@ -44,6 +44,7 @@ func run() error {
 	name := flag.String("name", "", "binary name (defaults to module directory name)")
 	contextRoot := flag.String("context-root", "", "path to the freshness context root (defaults to module root)")
 	force := flag.Bool("force", true, "overwrite existing binary when present")
+	quiet := flag.Bool("quiet", false, "suppress successful install notices")
 	var freshnessInputs stringListFlag
 	flag.Var(&freshnessInputs, "freshness-input", "declared freshness input relative to the context root (repeatable)")
 	flag.Parse()
@@ -112,9 +113,6 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("compute freshness manifest: %w", err)
 	}
-	fingerprint := freshnessManifest.Digest
-
-	timestamp := time.Now().UTC().Format(time.RFC3339)
 	sourceRoot := filepath.ToSlash(sourceModulePath)
 	// Bake the freshness-input list into cliapp.BakedFreshnessInputs so the
 	// runtime stale-checker uses the same input set the install-time
@@ -124,21 +122,6 @@ func run() error {
 	// over N inputs while the runtime stale-checker computed over only
 	// the package's hardcoded default M — guaranteeing a mismatch and
 	// triggering a rebuild loop on every invocation.
-	//
-	// Comma separator is safe because no current resource/scenario
-	// freshness input contains a comma — they're all path globs and
-	// filenames. Avoiding whitespace keeps the value transparent through
-	// the Go linker's flag parsing (which splits the -ldflags argument on
-	// whitespace before consuming each -X token).
-	bakedInputs := strings.Join(spec.Inputs, ",")
-	flags := fmt.Sprintf(
-		"-X main.buildFingerprint=%s -X main.buildTimestamp=%s -X main.buildSourceRoot=%s -X github.com/vrooli/cli-core/cliapp.BakedFreshnessInputs=%s",
-		fingerprint,
-		timestamp,
-		escapeLdflagValue(sourceRoot),
-		escapeLdflagValue(bakedInputs),
-	)
-
 	tmpFile, err := os.CreateTemp(filepath.Dir(dst), "cli-build-*")
 	if err != nil {
 		return fmt.Errorf("create temporary binary: %w", err)
@@ -147,19 +130,57 @@ func run() error {
 	tmpFile.Close()
 	defer os.Remove(tmpPath)
 
-	cmd := exec.Command("go", "build", "-ldflags", flags, "-o", tmpPath, buildTarget)
-	cmd.Dir = buildModulePath
-	cmd.Env = envkit.Toolchain(envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, nil), envkit.ToolchainOptions{})
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	var fingerprint, timestamp string
+	stableBuild := false
+	for attempt := 0; attempt < 2; attempt++ {
+		fingerprint = freshnessManifest.Digest
+		timestamp = time.Now().UTC().Format(time.RFC3339)
+		flags, err := linkerAssignments(
+			"main.buildFingerprint="+fingerprint,
+			"main.buildTimestamp="+timestamp,
+			"main.buildSourceRoot="+sourceRoot,
+			"github.com/vrooli/cli-core/cliapp.BakedFreshnessInputs="+strings.Join(spec.Inputs, ","),
+		)
+		if err != nil {
+			return err
+		}
 
-	if err := cmd.Run(); err != nil {
-		// Include modulePath in the error so the caller (and the
-		// operator scanning a stack of CLI installs) can tell which
-		// module failed without having to bisect or grep.
-		return fmt.Errorf("go build failed in %s: %w", modulePath, err)
+		cmd := exec.Command("go", "build", "-ldflags", flags, "-o", tmpPath, buildTarget)
+		cmd.Dir = buildModulePath
+		cmd.Env = envkit.Toolchain(envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, nil), envkit.ToolchainOptions{})
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Run(); err != nil {
+			// Include modulePath in the error so the caller (and the
+			// operator scanning a stack of CLI installs) can tell which
+			// module failed without having to bisect or grep.
+			return fmt.Errorf("go build failed in %s: %w", modulePath, err)
+		}
+
+		verdict, err := cliutil.EvaluateFreshness(spec, freshnessManifest, nil)
+		if err != nil {
+			return fmt.Errorf("verify source after CLI build: %w", err)
+		}
+		if !verdict.Stale {
+			stableBuild = true
+			break
+		}
+		if attempt == 1 {
+			return fmt.Errorf("CLI source changed during both bounded build attempts; retry when the workspace is stable")
+		}
+		freshnessManifest, err = cliutil.ComputeFreshnessManifest(spec, "cli", nil, time.Now().UnixNano())
+		if err != nil {
+			return fmt.Errorf("refresh source manifest after workspace edit: %w", err)
+		}
+	}
+	if !stableBuild {
+		return fmt.Errorf("CLI source did not stabilize during bounded build attempts")
 	}
 
+	freshnessManifest.ImageSHA256, err = cliutil.ImageSHA256(tmpPath)
+	if err != nil {
+		return fmt.Errorf("hash staged CLI: %w", err)
+	}
 	if err := replaceBinary(tmpPath, dst); err != nil {
 		return fmt.Errorf("install binary: %w", err)
 	}
@@ -183,9 +204,11 @@ func run() error {
 	// Install/replace notices are diagnostics, not program output — route them to
 	// stderr so a scenario CLI's `--json` stdout stays parseable on the FIRST call
 	// after a source change triggers a rebuild+reinstall (mirrors stalechecker.go).
-	fmt.Fprintf(os.Stderr, "✅ installed CLI to %s\n", dst)
-	ensurePathHint(dst)
-	ensureShellRefreshHint()
+	if !*quiet {
+		fmt.Fprintf(os.Stderr, "✅ installed CLI to %s\n", dst)
+		ensurePathHint(dst)
+		ensureShellRefreshHint()
+	}
 	return nil
 }
 
@@ -238,7 +261,7 @@ func buildFreshnessSpec(modulePath, contextRoot string, inputs []string, binaryN
 		SourceRoot:  modulePath,
 		ContextRoot: contextRoot,
 		Inputs:      append([]string(nil), inputs...),
-		SkipFiles:   []string{binaryName},
+		SkipFiles:   []string{cliutil.InstalledExecutableName(binaryName)},
 	}), nil
 }
 
@@ -268,7 +291,7 @@ func determineDestination(modulePath, explicitOutput, installDir, name string) (
 		return "", errors.New("failed to infer binary name")
 	}
 
-	return filepath.Join(dir, binaryName), nil
+	return filepath.Join(dir, cliutil.InstalledExecutableName(binaryName)), nil
 }
 
 func defaultInstallDir() string {
@@ -328,20 +351,19 @@ func replaceBinary(src, dst string) error {
 		return fmt.Errorf("fsync new binary before rename: %w", err)
 	}
 	_ = preserveRootBinaryFallback(dst)
-	renameErr := os.Rename(src, dst)
-	if renameErr != nil && runtime.GOOS == "windows" {
-		// Windows rename(2) refuses to overwrite an existing file; fall
-		// back to remove-then-rename. This is non-atomic on Windows but
-		// matches the prior behavior — the Linux path (our production
-		// target) gets the strong guarantees above.
-		_ = os.Remove(dst)
-		renameErr = os.Rename(src, dst)
+	return publishFile(src, dst)
+}
+
+// A busy or inaccessible destination must survive a failed replacement.
+// Never unlink a working installation to make a second rename succeed.
+func publishFile(src, dst string) error {
+	if err := os.Rename(src, dst); err != nil {
+		return fmt.Errorf("publish %q (previous file retained): %w", dst, err)
 	}
-	if renameErr != nil {
-		return fmt.Errorf("replace binary: %w", renameErr)
-	}
-	if err := fsyncPath(filepath.Dir(dst)); err != nil {
-		return fmt.Errorf("fsync install directory after rename: %w", err)
+	if runtime.GOOS != "windows" {
+		if err := fsyncPath(filepath.Dir(dst)); err != nil {
+			return fmt.Errorf("published %q but directory sync failed: %w", dst, err)
+		}
 	}
 	return nil
 }
@@ -402,24 +424,17 @@ func preserveRootBinaryFallback(executable string) error {
 	return os.Rename(tmpPath, filepath.Join(fallbackDir, base+".previous"))
 }
 
-// fsyncPath opens path and calls fsync(2). Works for both regular files
-// and directories on Linux/macOS — fsync of a directory FD is the standard
-// way to make a rename(2) durable. On Windows, fsync of a directory handle
-// is not a defined operation; NTFS already orders rename metadata durably
-// enough for our needs, so skip it there.
+// Windows FlushFileBuffers needs a writable handle. Directory sync is Unix-only.
 func fsyncPath(path string) error {
+	flags := os.O_RDONLY
 	if runtime.GOOS == "windows" {
-		return nil
+		flags = os.O_WRONLY
 	}
-	f, err := os.Open(path)
+	f, err := os.OpenFile(path, flags, 0)
 	if err != nil {
 		return err
 	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return err
-	}
-	return f.Close()
+	return errors.Join(f.Sync(), f.Close())
 }
 
 func resolveManifestPath(path string) (string, error) {
@@ -443,29 +458,26 @@ func installManifest(src, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return fmt.Errorf("prepare manifest directory: %w", err)
 	}
-	tmpFile, err := os.CreateTemp(filepath.Dir(dst), "cli-manifest-*")
-	if err != nil {
-		return fmt.Errorf("create temporary manifest: %w", err)
-	}
-	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
+	return writeSidecar(dst, func(f *os.File) error { return copyFileContents(src, f) })
+}
 
-	if err := copyFileContents(src, tmpFile); err != nil {
-		_ = tmpFile.Close()
+// Replace sidecars in one step so competing readers never parse a truncated record.
+func writeSidecar(dst string, write func(*os.File) error) error {
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".cli-record-*")
+	if err != nil {
 		return err
 	}
-	if err := tmpFile.Close(); err != nil {
-		return fmt.Errorf("close temporary manifest: %w", err)
+	defer os.Remove(tmp.Name())
+	if err = write(tmp); err == nil && runtime.GOOS != "windows" {
+		err = tmp.Chmod(0644)
 	}
-	if runtime.GOOS != "windows" {
-		if err := os.Chmod(tmpPath, 0o644); err != nil {
-			return fmt.Errorf("chmod temporary manifest: %w", err)
-		}
+	if err == nil {
+		err = tmp.Sync()
 	}
-	if err := replaceBinary(tmpPath, dst); err != nil {
-		return fmt.Errorf("replace manifest: %w", err)
+	if err = errors.Join(err, tmp.Close()); err != nil {
+		return err
 	}
-	return nil
+	return publishFile(tmp.Name(), dst)
 }
 
 func copyFileContents(src string, dst *os.File) error {
@@ -486,7 +498,7 @@ func writeInstallMetadata(binaryPath string, meta installMetadata) error {
 		return err
 	}
 	data = append(data, '\n')
-	return os.WriteFile(cliutil.InstalledBuildMetadataPath(binaryPath), data, 0o644)
+	return writeSidecar(cliutil.InstalledBuildMetadataPath(binaryPath), func(f *os.File) error { _, err := f.Write(data); return err })
 }
 
 func ensurePathHint(binaryPath string) {
@@ -512,8 +524,23 @@ func ensureShellRefreshHint() {
 	fmt.Fprintln(os.Stderr, "ℹ️  If you are replacing an existing CLI command in this shell, run: hash -r")
 }
 
-func escapeLdflagValue(value string) string {
-	value = strings.ReplaceAll(value, `\`, `\\`)
-	value = strings.ReplaceAll(value, " ", `\ `)
-	return value
+// Go parses -ldflags using cmd/internal/quoted.Split. Only quotes surrounding
+// an entire token count, and backslashes are literal even inside quotes.
+func linkerAssignments(assignments ...string) (string, error) {
+	var flags []string
+	for _, assignment := range assignments {
+		if strings.ContainsAny(assignment, " \t\r\n") {
+			switch {
+			case !strings.Contains(assignment, "'"):
+				assignment = "'" + assignment + "'"
+			case !strings.Contains(assignment, `"`):
+				assignment = `"` + assignment + `"`
+			default:
+				key, _, _ := strings.Cut(assignment, "=")
+				return "", fmt.Errorf("cannot encode %s for Go -ldflags: whitespace combined with both quote styles", key)
+			}
+		}
+		flags = append(flags, "-X", assignment)
+	}
+	return strings.Join(flags, " "), nil
 }

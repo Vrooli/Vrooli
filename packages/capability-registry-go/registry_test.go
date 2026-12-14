@@ -74,6 +74,34 @@ func TestValidateAcceptsControlPlane(t *testing.T) {
 	}
 }
 
+func TestAvailableStateDoesNotAdvertiseRecoveryAction(t *testing.T) {
+	def := Def{
+		ID: "integration-hub", Name: "Integration Hub", Description: "connected accounts",
+		DependencyKind: DependencyScenario, DependencySlug: "integration-hub",
+		ActionKind: ActionKindScenarioStart, ActionLabel: "Start Integration Hub",
+		OperatorCommand: "vrooli scenario start integration-hub --json",
+	}
+	for _, tc := range []struct {
+		name   string
+		status Status
+		want   ActionKind
+	}{
+		{name: "available", status: StatusAvailable, want: ActionKindNone},
+		{name: "unavailable", status: StatusUnavailable, want: ActionKindScenarioStart},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reg := New([]Def{def}, map[string]Checker{"integration-hub": checkerFunc(func(context.Context) (Status, string) { return tc.status, "health" })}, 0)
+			states := reg.Resolve(context.Background())
+			if len(states) != 1 || states[0].ActionKind != tc.want {
+				t.Fatalf("state = %+v, want action %q", states, tc.want)
+			}
+			if tc.status == StatusAvailable && (states[0].ActionLabel != "" || states[0].OperatorCommand != "") {
+				t.Fatalf("available state advertises recovery: %+v", states[0])
+			}
+		})
+	}
+}
+
 func TestValidateRejectsScenarioCheckerTargetMismatch(t *testing.T) {
 	registry := New(
 		[]Def{{ID: "audio", Description: "audio", DependencyKind: DependencyScenario, DependencySlug: "audio-tools"}},

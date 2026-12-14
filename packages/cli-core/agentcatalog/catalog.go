@@ -124,9 +124,35 @@ type CodingRole struct {
 
 // RoleModel is one entry of a role's multi-source preference list.
 type RoleModel struct {
-	Model  string  `json:"model"`
-	Source string  `json:"source,omitempty"`
-	Effort *string `json:"effort"`
+	Model     string          `json:"model"`
+	Source    string          `json:"source,omitempty"`
+	Effort    *string         `json:"effort"`
+	Economics *ModelEconomics `json:"economics,omitempty"`
+}
+
+// ModelEconomics keeps the three different meanings of "cost" separate. A
+// resource may know one without knowing the others, so every value is
+// optional and provenance travels with the fact instead of being inferred by
+// consumers.
+type ModelEconomics struct {
+	InputPricePerMillionUSD         *float64 `json:"input_price_per_million_usd,omitempty"`
+	OutputPricePerMillionUSD        *float64 `json:"output_price_per_million_usd,omitempty"`
+	CacheReadPricePerMillionUSD     *float64 `json:"cache_read_price_per_million_usd,omitempty"`
+	CacheWritePricePerMillionUSD    *float64 `json:"cache_write_price_per_million_usd,omitempty"`
+	PriceSource                     string   `json:"price_source,omitempty"`
+	PriceSourceURL                  string   `json:"price_source_url,omitempty"`
+	PriceObservedAt                 string   `json:"price_observed_at,omitempty"`
+	SubscriptionAllowanceFactor     *float64 `json:"subscription_allowance_factor,omitempty"`
+	SubscriptionAllowanceUnit       string   `json:"subscription_allowance_unit,omitempty"`
+	SubscriptionAllowanceBasis      string   `json:"subscription_allowance_basis,omitempty"`
+	SubscriptionAllowanceSource     string   `json:"subscription_allowance_source,omitempty"`
+	SubscriptionAllowanceSourceURL  string   `json:"subscription_allowance_source_url,omitempty"`
+	SubscriptionAllowanceObservedAt string   `json:"subscription_allowance_observed_at,omitempty"`
+	QualityStatus                   string   `json:"quality_status,omitempty"`
+	QualitySummary                  string   `json:"quality_summary,omitempty"`
+	QualitySource                   string   `json:"quality_source,omitempty"`
+	QualityObservedAt               string   `json:"quality_observed_at,omitempty"`
+	QualitySampleCount              int      `json:"quality_sample_count,omitempty"`
 }
 
 // ModelAlias is deliberately generic. Resources decide whether their
@@ -408,6 +434,37 @@ func validateCodingRoleCatalog(c CodingRoleCatalog, expectedRunner string) error
 		}
 		if role.Challenger != nil && (strings.TrimSpace(role.Challenger.Model) == "" || role.Challenger.SampleRate < 0 || role.Challenger.SampleRate > 1) {
 			errs = append(errs, fmt.Errorf("role %q challenger requires a model and sample_rate between 0 and 1", name))
+		}
+		for index, declared := range role.Models {
+			if declared.Economics == nil {
+				continue
+			}
+			for label, value := range map[string]*float64{
+				"input_price_per_million_usd":       declared.Economics.InputPricePerMillionUSD,
+				"output_price_per_million_usd":      declared.Economics.OutputPricePerMillionUSD,
+				"cache_read_price_per_million_usd":  declared.Economics.CacheReadPricePerMillionUSD,
+				"cache_write_price_per_million_usd": declared.Economics.CacheWritePricePerMillionUSD,
+				"subscription_allowance_factor":     declared.Economics.SubscriptionAllowanceFactor,
+			} {
+				if value != nil && *value < 0 {
+					errs = append(errs, fmt.Errorf("role %q model %d economics.%s must not be negative", name, index, label))
+				}
+			}
+			for label, observed := range map[string]string{
+				"price_observed_at":                  declared.Economics.PriceObservedAt,
+				"subscription_allowance_observed_at": declared.Economics.SubscriptionAllowanceObservedAt,
+				"quality_observed_at":                declared.Economics.QualityObservedAt,
+			} {
+				if strings.TrimSpace(observed) == "" {
+					continue
+				}
+				if _, err := parseObservedAt(observed); err != nil {
+					errs = append(errs, fmt.Errorf("role %q model %d economics.%s: %w", name, index, label, err))
+				}
+			}
+			if status := strings.TrimSpace(declared.Economics.QualityStatus); status != "" && status != "measured" && status != "inferred" && status != "untested" && status != "unknown" {
+				errs = append(errs, fmt.Errorf("role %q model %d economics.quality_status %q is invalid", name, index, status))
+			}
 		}
 	}
 	return errors.Join(errs...)

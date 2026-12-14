@@ -61,7 +61,7 @@ func TestCodingBackupDecisionCompleteMatrix(t *testing.T) {
 							want := "subscription"
 							if l.exhausted && harness != "" {
 								want = "different_harness_required"
-								if harness == "codex" || harness == "opencode" {
+								if harness == "codex" || harness == "opencode" || harness == "claude" {
 									want = "consent_required"
 									if c.valid {
 										switch mode {

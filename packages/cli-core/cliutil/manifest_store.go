@@ -61,7 +61,7 @@ func readFreshnessManifestHead(path string) (FreshnessManifest, bool, error) {
 	var manifest FreshnessManifest
 	fields := map[string]any{
 		"version": &manifest.Version, "check_type": &manifest.CheckType, "written_at_ns": &manifest.WrittenAtNS,
-		"digest": &manifest.Digest, "inputs": &manifest.Inputs, "key_inputs": &manifest.KeyInputs, "watch": &manifest.Watch,
+		"image_sha256": &manifest.ImageSHA256, "digest": &manifest.Digest, "inputs": &manifest.Inputs, "key_inputs": &manifest.KeyInputs, "watch": &manifest.Watch,
 	}
 	for decoder.More() {
 		token, err := decoder.Token()

@@ -26,6 +26,7 @@ package cliutil
 
 import (
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -246,6 +247,9 @@ func envAllNonEmpty(keys ...string) func() bool {
 // CLAUDE.md, so this returns false. The contract is "opencode-signal not
 // confirmable" → no classification, never a false positive.
 func opencodePIDMatchesAncestor() bool {
+	if runtime.GOOS != "linux" {
+		return false
+	}
 	raw := strings.TrimSpace(os.Getenv("OPENCODE_PID"))
 	if raw == "" {
 		return false
@@ -277,23 +281,4 @@ func ancestorChainContains(start, target, maxHops int) bool {
 		pid = ppid
 	}
 	return false
-}
-
-// readPPid parses /proc/<pid>/status for the PPid: line. Returns (0,
-// false) on any error (file missing, malformed, etc.).
-func readPPid(pid int) (int, bool) {
-	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/status")
-	if err != nil {
-		return 0, false
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		if strings.HasPrefix(line, "PPid:") {
-			ppid, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "PPid:")))
-			if err != nil {
-				return 0, false
-			}
-			return ppid, true
-		}
-	}
-	return 0, false
 }

@@ -18,7 +18,10 @@ func TestEmbeddedFreshnessInputsMatchGoListDirectoryRules(t *testing.T) {
 			for name, body := range map[string]string{"assets/visible.txt": "visible", "assets/.hidden": "hidden", "assets/_private": "private", "assets/.dir/item": "deep", "assets/nested/go.mod": "module nested\n", "assets/nested/file.txt": "nested"} {
 				mustWriteFile(t, filepath.Join(root, name), body)
 			}
-			cmd := exec.Command("go", "list", "-json", ".")
+			// VCS metadata is outside this fixture's contract. Some shared
+			// worktrees cannot provide Go's automatic build stamp, so keep the
+			// go list comparison independent of the enclosing repository state.
+			cmd := exec.Command("go", "list", "-buildvcs=false", "-json", ".")
 			cmd.Dir = root
 			cmd.Env = append(os.Environ(), "GOWORK=off")
 			output, err := cmd.CombinedOutput()

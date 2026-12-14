@@ -3,6 +3,7 @@ package cliutil
 import (
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -84,7 +85,7 @@ func ResolveFreshnessInputFiles(spec FreshnessSpec) ([]string, error) {
 // Keeping argument construction here prevents scenario, resource, and
 // api-core source installs from drifting apart.
 func GoModuleInstallerArgs(modulePath, manifestPath, binaryName, installDir string, spec FreshnessSpec) []string {
-	args := []string{"run", "./cmd/cli-installer", "--module", modulePath, "--name", binaryName, "--install-dir", installDir}
+	args := []string{"run", "./cmd/cli-installer", "--module", modulePath, "--name", binaryName, "--install-dir", installDir, "--quiet"}
 	if strings.TrimSpace(manifestPath) != "" {
 		args = append(args, "--manifest", manifestPath)
 	}
@@ -124,7 +125,7 @@ func CanonicalScenarioGoModuleFreshnessSpec(scenarioRoot, modulePath, binaryName
 		SourceRoot:  modulePath,
 		ContextRoot: scenarioRoot,
 		Inputs:      inputs,
-		SkipFiles:   []string{binaryName},
+		SkipFiles:   []string{InstalledExecutableName(binaryName)},
 	})
 }
 
@@ -146,7 +147,7 @@ func CanonicalResourceGoModuleFreshnessSpec(resourceRoot, modulePath, binaryName
 		SourceRoot:  modulePath,
 		ContextRoot: resourceRoot,
 		Inputs:      inputs,
-		SkipFiles:   []string{binaryName},
+		SkipFiles:   []string{InstalledExecutableName(binaryName)},
 	})
 }
 
@@ -185,4 +186,13 @@ func trimNonEmpty(values []string) []string {
 		out = append(out, value)
 	}
 	return out
+}
+
+// InstalledExecutableName converts a logical command into the installed filename.
+// Explicit output paths remain the caller's choice.
+func InstalledExecutableName(name string) string {
+	if runtime.GOOS == "windows" && name != "" && !strings.EqualFold(filepath.Ext(name), ".exe") {
+		return name + ".exe"
+	}
+	return name
 }

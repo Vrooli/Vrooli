@@ -347,3 +347,38 @@ test("BottomNav boundary stories exercise the same count rule as consumer arrays
     assert.deepEqual(limits, expected, id);
   }
 });
+
+test("virtualization lifts only the rendered row limit for large collections", () => {
+  const list = JSON.parse(readFileSync(new URL(
+    "../../../scenarios/react-component-library/library/components/CollectionList/versions/1.3.13-draft.1/usage-contract.json",
+    import.meta.url,
+  )));
+  const items = Array.from({length: 500}, (_, id) => ({id, title: "Saved conversation"}));
+  const inspect = virtualize => inspectUsageContract(list, {items, virtualize});
+  for (const value of [undefined, false, null, "false", []])
+    assert.ok(inspect(value).some(v => v.limit === "maximumCount <= 100"));
+  assert.deepEqual(inspect(true), []);
+  assert.deepEqual(inspect({estimateItemHeight: 94}), []);
+  delete items[499].id;
+  assert.ok(inspect(true).some(v => v.field === "items[499].id"));
+});
+
+test("CollectionList validates the same literal fields its renderer reads", () => {
+  const list = JSON.parse(readFileSync(new URL(
+    "../../../scenarios/react-component-library/library/components/CollectionList/versions/1.3.12/usage-contract.json",
+    import.meta.url,
+  )));
+  const inspect = props => inspectUsageContract(list, props);
+  const fields = { key: "run.id", title: "scenario" };
+  assert.deepEqual(inspect({fields, items: [{"run.id": 0, scenario: "Console"}]}), []);
+  assert.deepEqual(inspect({items: [{id: 1, title: 42}]}), []);
+  const missing = inspect({fields, items: [{run: {id: "wrong"}, title: "wrong"}]});
+  assert.ok(missing.some(v => v.field === "items[0].run.id"));
+  assert.ok(missing.some(v => v.field === "items[0].scenario"));
+  assert.ok(inspect({fields, items: [{"run.id": 1, scenario: "x".repeat(81)}]})
+    .some(v => v.field === "items[0].scenario" && v.limit.includes("maximumLabelCharacters")));
+  const unused = () => assert.fail("validator invoked a caller callback");
+  assert.deepEqual(inspect({getKey: unused, renderItem: unused, items: ["record"]}), []);
+  assert.ok(inspect({getKey: unused, items: [{}]}).some(v => v.field === "items[0].title"));
+  assert.ok(inspect({renderItem: unused, items: [{}]}).some(v => v.field === "items[0].id"));
+});

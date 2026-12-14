@@ -1,10 +1,16 @@
 {
   "id": "hover-only-affordance",
   "kind": "source",
-  "source": "L02.88",
-  "detector": "source-rule/hover-only-affordance",
-  "severity": "error",
+  "source": "L11.69",
+  "detector": "source-text",
+  "severity": "warning",
   "pastFailure": "An essential action was hidden until pointer hover, leaving touch and keyboard users unable to discover it.",
-  "threshold": { "requiresKeyboardAlternative": true },
+  "remediation": "Place hover styles inside an @media (hover: hover) block so touch and keyboard users do not depend on pointer hover.",
+  "threshold": {
+    "operation": "hover-media",
+    "selectorPattern": ":hover",
+    "mediaPattern": "@media\\s*\\(\\s*hover\\s*:\\s*hover\\s*\\)",
+    "extensions": [".css"]
+  },
   "calibration": "source-hover-only-affordance.json"
 }

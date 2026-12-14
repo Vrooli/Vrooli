@@ -8,6 +8,7 @@ import (
 
 func selectionCatalog() CodingRoleCatalog {
 	effort := "high"
+	inputPrice := 0.026
 	return CodingRoleCatalog{
 		Runner: "opencode",
 		ModelAliases: map[string]ModelAlias{
@@ -20,7 +21,7 @@ func selectionCatalog() CodingRoleCatalog {
 			"code.default": {
 				Model: "m1", CanonicalModel: "vendor/m1",
 				Models: []RoleModel{
-					{Model: "m1", Source: "provider-a", Effort: &effort},
+					{Model: "m1", Source: "provider-a", Effort: &effort, Economics: &ModelEconomics{InputPricePerMillionUSD: &inputPrice, PriceSource: "fixture price book"}},
 					{Model: "m1", Source: "provider-b"},
 					{Model: "m2", Source: "provider-b"},
 					{Model: "blocked", Source: "provider-a"},
@@ -29,6 +30,19 @@ func selectionCatalog() CodingRoleCatalog {
 			},
 			"judgment.supervision": {Model: "restricted"},
 		},
+	}
+}
+
+func TestRoleModelChoicesCarriesSourceSpecificEconomics(t *testing.T) {
+	choices, err := RoleModelChoices(selectionCatalog(), "code.default")
+	if err != nil {
+		t.Fatalf("RoleModelChoices: %v", err)
+	}
+	if choices[0].Economics == nil || choices[0].Economics.InputPricePerMillionUSD == nil || *choices[0].Economics.InputPricePerMillionUSD != 0.026 || choices[0].Economics.PriceSource != "fixture price book" {
+		t.Fatalf("source economics = %#v", choices[0].Economics)
+	}
+	if choices[1].Economics != nil {
+		t.Fatalf("economics leaked across sources: %#v", choices[1].Economics)
 	}
 }
 

@@ -155,7 +155,7 @@ func parseDialectMessages(dialect string, line []byte) []Message {
 	case "claude-jsonl":
 		return addRecordOccurrenceTime(parseClaudeMessages(line), ParseTimestamp(line))
 	case "codex-rollout":
-		return addRecordOccurrenceTime(parseCodexMessages(line), ParseTimestamp(line))
+		return parseCodexMessages(line, nil)
 	case "opencode-message":
 		return parseOpenCodeMessages(line)
 	case "grok-acp":
@@ -533,16 +533,45 @@ func parseClaudeMessages(line []byte) []Message {
 	return out
 }
 
-func parseCodexMessages(line []byte) []Message {
+// CodexRecord preserves the envelope and item identity for readers that
+// reconcile paired event_msg and response_item records in stream order.
+type CodexRecord struct {
+	Envelope    string
+	PayloadType string
+	ItemID      string
+	Messages    []Message
+}
+
+// ParseCodexRecord also exposes the legacy agent_message.message preview.
+// Stateless ParseMessages callers cannot reconcile its following mirror.
+func ParseCodexRecord(line []byte) CodexRecord {
+	var record CodexRecord
+	record.Messages = classifyMessages(HarnessCodex, parseCodexMessages(line, &record))
+	return record
+}
+
+func parseCodexMessages(line []byte, stream *CodexRecord) []Message {
 	var record map[string]json.RawMessage
 	if json.Unmarshal(line, &record) != nil {
 		return nil
 	}
+	if stream != nil {
+		_ = json.Unmarshal(record["type"], &stream.Envelope)
+	}
+	messages := codexRecordMessages(record, stream)
+	if len(messages) == 0 {
+		return nil
+	}
+	return addRecordOccurrenceTime(messages, ParseTimestampValue(record["timestamp"]))
+}
+
+func codexRecordMessages(record map[string]json.RawMessage, stream *CodexRecord) []Message {
 	var payload struct {
-		Type    string `json:"type"`
-		Text    string `json:"text"`
-		Message string `json:"message"`
-		Role    string `json:"role"`
+		ID      json.RawMessage `json:"id"`
+		Type    string          `json:"type"`
+		Text    string          `json:"text"`
+		Message string          `json:"message"`
+		Role    string          `json:"role"`
 		Content []struct {
 			Type string `json:"type"`
 			Text string `json:"text"`
@@ -554,6 +583,13 @@ func parseCodexMessages(line []byte) []Message {
 		Output    json.RawMessage `json:"output"`
 	}
 	if json.Unmarshal(record["payload"], &payload) == nil {
+		if stream != nil {
+			stream.PayloadType = payload.Type
+			_ = json.Unmarshal(payload.ID, &stream.ItemID)
+			if stream.Envelope == "event_msg" && payload.Type == "agent_message" && payload.Text == "" {
+				payload.Text = payload.Message
+			}
+		}
 		switch payload.Type {
 		case "function_call", "custom_tool_call":
 			input := payload.Input

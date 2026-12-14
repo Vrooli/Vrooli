@@ -1,0 +1,16 @@
+{
+  "id": "focus-visible-fallback",
+  "kind": "source",
+  "source": "L01.837",
+  "detector": "source-text",
+  "severity": "warning",
+  "pastFailure": "A stylesheet removed the browser outline without providing a visible keyboard focus style.",
+  "remediation": "Pair outline: none with a visible :focus-visible rule, or keep the browser outline.",
+  "threshold": {
+    "operation": "require-pattern-for-trigger",
+    "triggerPattern": "(?i)outline\\s*:\\s*none\\b",
+    "requiredPattern": ":focus-visible",
+    "extensions": [".css"]
+  },
+  "calibration": "source-focus-visible-fallback.json"
+}

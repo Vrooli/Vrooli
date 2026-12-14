@@ -27,7 +27,8 @@ type fakeQdrant struct {
 	failDelete  map[string]bool
 	// shortSeed makes init_from copies land one point short, so a seeded
 	// candidate never reaches the active generation's count.
-	shortSeed bool
+	shortSeed             bool
+	blockedCollectionInfo map[string]bool
 }
 
 type fakeCollection struct {
@@ -84,7 +85,7 @@ func makeCatalogGenerationStore(t *testing.T, serverURL, alias string, fake *fak
 }
 
 func newFakeQdrant() *fakeQdrant {
-	return &fakeQdrant{collections: map[string]*fakeCollection{}, aliases: map[string]string{}, creates: map[string]string{}, scrolls: map[string]int{}, failDelete: map[string]bool{}}
+	return &fakeQdrant{collections: map[string]*fakeCollection{}, aliases: map[string]string{}, creates: map[string]string{}, scrolls: map[string]int{}, failDelete: map[string]bool{}, blockedCollectionInfo: map[string]bool{}}
 }
 
 func (f *fakeQdrant) handler() http.Handler {
@@ -127,6 +128,16 @@ func (f *fakeQdrant) handler() http.Handler {
 	mux.HandleFunc("/collections/", func(w http.ResponseWriter, r *http.Request) {
 		rest := strings.TrimPrefix(r.URL.Path, "/collections/")
 		name, suffix, _ := strings.Cut(rest, "/")
+		if suffix == "" && r.Method == http.MethodGet {
+			f.mu.Lock()
+			blocked := f.blockedCollectionInfo[name]
+			delete(f.blockedCollectionInfo, name)
+			f.mu.Unlock()
+			if blocked {
+				<-r.Context().Done()
+				return
+			}
+		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		switch {
@@ -624,5 +635,29 @@ func TestQdrantGenerationStoreAbandonsHalfSeededCandidate(t *testing.T) {
 	}
 	if strings.Join(fake.deletes, ",") != candidate {
 		t.Fatalf("expected exactly one delete of the candidate, got %v", fake.deletes)
+	}
+}
+
+func TestQdrantGenerationStoreBoundsBlockedSeedAndCleanup(t *testing.T) {
+	fake := newFakeQdrant()
+	const alias = "fixture_search"
+	active := generationCollectionName(alias, "gen-1")
+	candidate := generationCollectionName(alias, "gen-2")
+	fake.collections[active] = &fakeCollection{points: 3}
+	fake.aliases[alias] = active
+	fake.blockedCollectionInfo[candidate] = true
+	store, raw := newTestGenerationStore(t, fake, alias)
+	raw.seedTimeout = 25 * time.Millisecond
+
+	started := time.Now()
+	err := store.BeginGeneration(context.Background(), GenerationMetadata{ID: "gen-2"})
+	if err == nil {
+		t.Fatal("a candidate with a blocked metadata check must fail within the seed deadline")
+	}
+	if elapsed := time.Since(started); elapsed > time.Second {
+		t.Fatalf("blocked seed and cleanup took %s; want a bounded return", elapsed)
+	}
+	if _, exists := fake.collections[candidate]; exists {
+		t.Fatalf("half-seeded candidate %q must be removed after the bounded failure", candidate)
 	}
 }

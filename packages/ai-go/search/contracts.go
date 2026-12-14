@@ -508,6 +508,22 @@ type SearchResponse struct {
 	Query    string
 	Method   string // which leg answered: "hybrid" | "dense" | "text"
 	Reranker string // active reranker Name() or "none" (observability; e.g. "blend:cross-encoder:…")
+	// Generation fields are populated by adopters that route each request to an
+	// immutable, catalog-backed index. Empty fields mean the adopter does not
+	// expose generation identity. A text fallback after a requested semantic leg
+	// must report SemanticState="unknown" rather than imply a semantic no-hit.
+	GenerationID         string
+	GenerationCollection string
+	GenerationState      string // active | unknown | unavailable | not_applicable
+	SemanticState        string // available | unknown | not_requested | unavailable
+	DegradationCode      string // stable category only; never provider text
+	// Source inventory identity is copied from the same active generation record
+	// that selected the immutable collection above. Zero values mean unproven.
+	SourceDigest          string
+	SourceCount           int
+	SourceExclusionDigest string
+	ExcludedSourceCount   int
+	SourceCoverageState   string
 	// Regime is the engine-resolved scoring regime that classifies Results'
 	// scores ("cosine" | "cross-encoder" | "llm" | "fused"). It is computed once,
 	// here, from the actual retrieval method + rerank leg the engine ran — the
@@ -534,6 +550,16 @@ type StatusReport struct {
 	IndexedCount         int
 	LastReconcileAt      string
 	LastReconcileOutcome string
+	// Generation identity is adopter-owned and remains unknown unless a durable
+	// active record has been resolved for the same collection the query path uses.
+	GenerationID          string
+	GenerationCollection  string
+	GenerationState       string
+	SourceDigest          string
+	SourceCount           int
+	SourceExclusionDigest string
+	ExcludedSourceCount   int
+	SourceCoverageState   string
 }
 
 // The consumer-facing search surface is the concrete *Service in service.go

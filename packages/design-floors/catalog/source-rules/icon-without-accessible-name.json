@@ -5,6 +5,7 @@
   "detector": "source-rule/icon-without-accessible-name",
   "severity": "error",
   "pastFailure": "An icon-only control exposed its glyph without an accessible name describing its action.",
+  "remediation": "Give the icon-only control an accessible name that describes its action.",
   "threshold": { "requiresAccessibleName": true },
   "calibration": "source-icon-without-accessible-name.json"
 }

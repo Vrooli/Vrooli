@@ -325,7 +325,7 @@ func LoadFromManifest(raw []byte, groupName string, bindings map[string]func(Run
 	for k, h := range bindings {
 		bound[k] = boundHandler{run: h}
 	}
-	return loadFromManifest(raw, groupName, bound, nil)
+	return loadFromManifest(raw, groupName, bound, nil, nil)
 }
 
 // LoadFromManifestWithHandlerFamilies is LoadFromManifest with reusable
@@ -336,7 +336,7 @@ func LoadFromManifestWithHandlerFamilies(raw []byte, groupName string, bindings 
 	for k, h := range bindings {
 		bound[k] = boundHandler{run: h}
 	}
-	return loadFromManifest(raw, groupName, bound, families)
+	return loadFromManifest(raw, groupName, bound, families, nil)
 }
 
 // LoadFromManifestPrimitives is the evidence-carrying variant of LoadFromManifest:
@@ -358,7 +358,7 @@ func LoadFromManifestPrimitives(raw []byte, groupName string, bindings map[strin
 		}
 		bound[k] = boundHandler{run: h.Run, evidence: h.primitive}
 	}
-	return loadFromManifest(raw, groupName, bound, nil)
+	return loadFromManifest(raw, groupName, bound, nil, nil)
 }
 
 // boundHandler is the internal binding shape shared by LoadFromManifest (no
@@ -368,7 +368,17 @@ type boundHandler struct {
 	evidence PrimitiveClass
 }
 
-func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHandler, families map[string]ManifestHandlerFamily) (SubcommandGroup, error) {
+// LoadFromManifestByName binds an existing command registry in one pass.
+// Unlike partial binding maps, this requires a handler for every command.
+// Parsing, binding validation and command construction stay with the loader.
+func LoadFromManifestByName(raw []byte, groupName string, resolve func(name string) func(RunContext) error) (SubcommandGroup, error) {
+	if resolve == nil {
+		return SubcommandGroup{}, fmt.Errorf("cli manifest: missing command resolver for %q", groupName)
+	}
+	return loadFromManifest(raw, groupName, nil, nil, resolve)
+}
+
+func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHandler, families map[string]ManifestHandlerFamily, resolve func(name string) func(RunContext) error) (SubcommandGroup, error) {
 	m, err := ParseManifest(raw)
 	if err != nil {
 		return SubcommandGroup{}, err
@@ -404,7 +414,13 @@ func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHan
 			return SubcommandGroup{}, fmt.Errorf("cli manifest %q: command %s/%s has unsupported binding kind %q", m.Name, group.Name, c.Name, c.Binding.Kind)
 		}
 		handler, ok := bindings[key]
-		if c.Binding.Kind == "handler-family" {
+		if resolve != nil {
+			handler.run = resolve(c.Name)
+			if handler.run == nil {
+				return SubcommandGroup{}, fmt.Errorf("cli manifest: %s command %q has no registered handler", group.Name, c.Name)
+			}
+			ok = true
+		} else if c.Binding.Kind == "handler-family" {
 			family, familyOK := families[c.Binding.Family]
 			if familyOK {
 				if run, operationOK := family(c.Binding.Operation); operationOK && run != nil {

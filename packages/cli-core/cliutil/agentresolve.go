@@ -69,6 +69,14 @@ func ResolveAgentBinary(binary string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Portable installs can place aliases outside ~/.vrooli/shims. Identify
+	// symlinked launchers by their target as well as the managed directory.
+	if filepath.Base(binary) == binary {
+		switch strings.ToLower(filepath.Base(resolvedPath(path))) {
+		case "vrooli-agent-launcher", "vrooli-agent-launcher.exe":
+			return ResolveAgentBinaryExcluding(binary, path)
+		}
+	}
 	parts := strings.Split(filepath.ToSlash(filepath.Clean(path)), "/")
 	for i, part := range parts {
 		if part == ".vrooli" && i+1 < len(parts) && parts[i+1] == "shims" {

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { sourceLibraryResolver } from "./resolve-specifier.mjs";
 
 const reactProfileAliases = {
@@ -73,10 +75,22 @@ export function scenarioViteConfig(plugins, profileConfig = {}) {
     if (!Array.isArray(coverageExclude) || !coverageExclude.every((path) => typeof path === "string")) {
       throw new TypeError("Vite coverageExclude must be an array of glob strings");
     }
-    const resolve = mergeObjects(resolveOverride, isProfile && useProfileAliases ? { alias: profileAlias(resolveOverride?.alias) } : undefined);
+    const resolve = mergeObjects(resolveOverride ?? {}, isProfile && useProfileAliases ? { alias: profileAlias(resolveOverride?.alias) } : undefined);
     const pluginList = [...plugins];
     if (sourceLibrary) pluginList.splice(sourceLibraryPosition, 0, sourceLibraryResolver(sourceLibrary));
     const test = mergeObjects(testConfig, testOverride);
+    // Shared render helpers and consumer hooks must use the same context.
+    // Vite dedupe cannot reach externalized helpers.
+    const providers = mode === "test" ? ["react-router-dom", "@tanstack/react-query"].filter(
+      name => existsSync(path.resolve(localConfig.root ?? ".", "node_modules", name)),
+    ) : [];
+    if (providers.length) {
+      resolve.dedupe = [...new Set([...(resolve.dedupe ?? []), ...providers])];
+      const deps = (test.server ??= {}).deps ??= {};
+      if (deps.inline !== true) {
+        deps.inline = [...(deps.inline || []), /@vrooli[\\/]api-base[\\/]dist[\\/]testing/];
+      }
+    }
     if (coverageExclude.length) {
       const excluded = [...new Set([...(test.coverage?.exclude ?? []), ...coverageExclude])];
       test.coverage = { ...test.coverage, exclude: excluded };

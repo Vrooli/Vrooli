@@ -451,8 +451,10 @@ func (s *fakeGenerationStore) CleanupGenerations(context.Context, int) error {
 
 func TestStreamingReconcilerCanLeaveValidatedCandidateUnpromoted(t *testing.T) {
 	store := &fakeGenerationStore{}
+	var progress []StreamingProgress
 	result, err := NewStreamingReconciler(&countingEmbedder{}).RunFullStaged(context.Background(), StreamingBinding{
 		Kind: "fixture", Store: store, Source: generatedPagedSource{total: 3}, PageSize: 2,
+		OnProgress: func(update StreamingProgress) { progress = append(progress, update) },
 	}, GenerationMetadata{ID: "candidate-only"})
 	if err != nil {
 		t.Fatal(err)
@@ -462,6 +464,9 @@ func TestStreamingReconcilerCanLeaveValidatedCandidateUnpromoted(t *testing.T) {
 	}
 	if !result.Validation.Valid || result.Validation.SourceCount != 3 {
 		t.Fatalf("staged generation should be validated: %+v", result.Validation)
+	}
+	if len(progress) != 2 || progress[0].Processed != 2 || progress[1].Processed != 3 || progress[1].Embedded != 3 {
+		t.Fatalf("page progress = %+v, want processed checkpoints 2 and 3", progress)
 	}
 }
 

@@ -109,8 +109,9 @@ func TestLatencyBoundCheckReturnsWhileRefreshIsStillRunning(t *testing.T) {
 
 func TestLatencyBoundCheckStartsAtMostOneRefreshWhileOneRuns(t *testing.T) {
 	f := newRefreshFixture(t, waitForRelease())
-	// Cooldown is irrelevant here: only the lock may dedupe these callers.
-	f.checker.RefreshCooldown = time.Nanosecond
+	// The launch gate serializes concurrent starts and the cooldown prevents a
+	// second attempt while the first owner refresh is still running.
+	f.checker.RefreshCooldown = time.Hour
 
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {
@@ -128,8 +129,9 @@ func TestLatencyBoundCheckStartsAtMostOneRefreshWhileOneRuns(t *testing.T) {
 	}
 
 	// Once the refresh finishes the lock is free again, so a CLI that is still
-	// stale (the refresh failed) gets another attempt.
+	// stale (the refresh failed) gets another attempt when its cooldown expires.
 	f.releaseRefresh()
+	f.checker.RefreshCooldown = time.Nanosecond
 	waitFor(t, "a later call to start a new refresh after the first finished", func() bool {
 		f.checker.CheckLatencyBound()
 		return f.launches() >= 2
@@ -153,6 +155,33 @@ func TestLatencyBoundCheckHonoursRefreshCooldown(t *testing.T) {
 	}
 }
 
+func TestFailedBackgroundLaunchDoesNotStartCooldown(t *testing.T) {
+	f := newRefreshFixture(t, waitForRelease())
+	f.checker.RefreshCooldown = time.Hour
+	attempts := 0
+	f.checker.BackgroundStarter = func(cmd *exec.Cmd) error {
+		attempts++
+		if attempts == 1 {
+			return errors.New("injected process start failure")
+		}
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		return cmd.Process.Release()
+	}
+
+	f.checker.CheckLatencyBound()
+	if attempts != 1 || f.launches() != 0 {
+		t.Fatalf("first background start attempts=%d launches=%d, want one failed attempt and no child", attempts, f.launches())
+	}
+	f.checker.CheckLatencyBound()
+	waitFor(t, "retry after a failed process start", func() bool { return f.launches() == 1 })
+	if attempts != 2 {
+		t.Fatalf("background start attempts=%d, want immediate retry after start failure", attempts)
+	}
+	f.releaseRefresh()
+}
+
 func TestLatencyBoundCheckLeavesFreshCLIAlone(t *testing.T) {
 	f := newRefreshFixture(t, waitForRelease())
 	f.checker.FingerprintFunc = func(FreshnessSpec) (string, error) { return "installed", nil }
@@ -166,13 +195,13 @@ func TestLatencyBoundCheckLeavesFreshCLIAlone(t *testing.T) {
 
 func TestLatencyBoundCheckNeverFailsTheCommand(t *testing.T) {
 	f := newRefreshFixture(t, waitForRelease())
-	f.checker.LookPathFunc = func(string) (string, error) { return "", errors.New("no go toolchain") }
+	t.Setenv(LaunchRuntimeBinaryEnv, filepath.Join(t.TempDir(), "missing-owner"))
 
 	// A stale CLI without a usable refresh path still runs: the interactive
 	// check reports an error here, the latency-bound one stays silent.
 	f.checker.CheckLatencyBound()
 	if got := f.launches(); got != 0 {
-		t.Fatalf("refresh launched without a Go toolchain: %d", got)
+		t.Fatalf("refresh launched without a control plane: %d", got)
 	}
 }
 
@@ -190,7 +219,7 @@ func TestLatencyBoundEnvironmentSignalAppliesToTheGenericCheck(t *testing.T) {
 func TestInteractiveCheckStillRebuildsSynchronously(t *testing.T) {
 	f := newRefreshFixture(t, waitForRelease())
 	ran, restarted := false, false
-	f.checker.CommandRunner = func(*exec.Cmd) error { ran = true; return nil }
+	f.checker.CommandRunner = func(cmd *exec.Cmd) error { ran = true; return writeTestReceipt(cmd) }
 	f.checker.Reexec = func(string, []string) error { restarted = true; return nil }
 
 	got, err := f.checker.CheckAndMaybeRebuild()

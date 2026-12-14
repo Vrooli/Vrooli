@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -81,7 +82,10 @@ type AcquireRequest struct {
 // Client calls the control plane through its public CLI surface.
 type Client struct {
 	VrooliPath string
-	Runner     CommandRunner
+	// LocalRefreshToken is only for a child CLI launched by a parent process
+	// that has already verified this exact build context against its checkout.
+	LocalRefreshToken string
+	Runner            CommandRunner
 }
 
 // LeaseClient is implemented by Client and by deterministic scenario test
@@ -239,7 +243,11 @@ func (c Client) runner() CommandRunner {
 		path = "vrooli"
 	}
 	return func(ctx context.Context, _ string, args ...string) ([]byte, error) {
-		return exec.CommandContext(ctx, path, args...).CombinedOutput()
+		cmd := exec.CommandContext(ctx, path, args...)
+		if token := strings.TrimSpace(c.LocalRefreshToken); token != "" {
+			cmd.Env = append(os.Environ(), "VROOLI_LOCAL_REFRESH_DEPTH="+token)
+		}
+		return cmd.CombinedOutput()
 	}
 }
 

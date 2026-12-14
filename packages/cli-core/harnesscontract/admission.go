@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 // Evidence is the durable result of running the probe suite against exact model
@@ -207,7 +209,8 @@ func EvidencePath(getenv func(string) string) string {
 }
 
 // harnessStatePath resolves one durable harness artifact: caller override, then
-// process environment, then the home state directory.
+// process environment, then the contract's state directory. If the canonical
+// runtime-home authority is unavailable, no guessed home path is returned.
 func harnessStatePath(getenv func(string) string, env, filename string) string {
 	for _, lookup := range []func(string) string{getenv, os.Getenv} {
 		if lookup == nil {
@@ -218,10 +221,14 @@ func harnessStatePath(getenv func(string) string, env, filename string) string {
 		}
 	}
 	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	stateDir, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".vrooli", "state", "harness", filename)
+	return filepath.Join(stateDir, "harness", filename)
 }
 
 // EvidenceFor finds the record for a model, if any.

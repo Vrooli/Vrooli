@@ -574,6 +574,7 @@ func (r *Registry) ResolveOne(ctx context.Context, id string) (State, bool) {
 	if checker != nil {
 		apply(&state, checkWithBudget(ctx, checker, fullCheckerBudget))
 	}
+	clearRecoveryActionWhenAvailable(&state)
 	return state, true
 }
 
@@ -675,6 +676,7 @@ func resolveStates(ctx context.Context, defs []Def, checkers map[string]Checker,
 			}
 			apply(&state, checkWithBudget(resolveCtx, checker, budget))
 		}
+		clearRecoveryActionWhenAvailable(&state)
 		states[i] = state
 	}
 	return states
@@ -797,6 +799,15 @@ func apply(state *State, result CheckResult) {
 	if result.ProviderFeatures != nil {
 		state.ProviderFeatures = maps.Clone(result.ProviderFeatures)
 	}
+}
+
+func clearRecoveryActionWhenAvailable(state *State) {
+	if state.Status != StatusAvailable {
+		return
+	}
+	state.ActionKind = ActionKindNone
+	state.ActionLabel = ""
+	state.OperatorCommand = ""
 }
 
 func stateFor(def Def, checkedAt string) State {

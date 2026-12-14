@@ -5,6 +5,7 @@
   "detector": "source-rule/card-wrapping-page-sections",
   "severity": "warning",
   "pastFailure": "Page sections were framed as repeated floating cards, obscuring the page hierarchy.",
+  "remediation": "Use page sections and spacing to express hierarchy; reserve cards for bounded content that needs its own surface.",
   "threshold": { "forbiddenPattern": "section-card-wrapper" },
   "calibration": "source-card-wrapping-page-sections.json"
 }

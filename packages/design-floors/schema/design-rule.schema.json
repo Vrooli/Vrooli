@@ -4,7 +4,7 @@
   "title": "Rendered design rule",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "order", "detector", "severity", "threshold", "fixTemplate", "pastFailure", "source", "calibration", "copy"],
+  "required": ["id", "order", "detector", "severity", "threshold", "fixTemplate", "pastFailure", "source", "calibration", "reportProfiles", "copy"],
   "properties": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
     "order": { "type": "integer", "minimum": 0 },
@@ -16,7 +16,8 @@
     "source": { "type": "string", "pattern": "^(fixture|L[0-9]{2})(://[a-z0-9-]+|\\.[0-9]+|\\.T[0-9]+)$" },
     "calibration": { "type": "string", "pattern": "^[a-z][a-z0-9-]*\\.json$" },
     "appliesTo": { "enum": ["every-reading", "natural-only", "reading-specific"] },
-    "core": { "type": "boolean" },
+    "surfaceProfiles": { "type": "array", "minItems": 1, "items": { "enum": ["operational", "marketing", "editorial"] } },
+    "reportProfiles": { "type": "array", "minItems": 1, "items": { "enum": ["fixture-checks/v1", "page-detector/v1"] } },
     "display": { "enum": ["core", "optional"] },
     "copy": {
       "type": "object",

@@ -138,19 +138,10 @@ func (a *ResourceApp) StandardLifecycleCommands() []CommandGroup {
 // `vrooli resource <subcommand> <resource>`.
 func (a *ResourceApp) DelegatingCommand(name, description string, resourceArgs ...string) Command {
 	return Command{
-		Name:        name,
-		Description: description,
+		Name:             name,
+		Description:      description,
+		RefreshBeforeRun: true,
 		Run: func(args []string) error {
-			if a.StaleChecker != nil {
-				a.StaleChecker.ReexecArgs = append([]string(nil), os.Args[1:]...)
-				restarted, staleErr := a.StaleChecker.CheckAndMaybeRebuild()
-				if staleErr != nil {
-					return staleErr
-				}
-				if restarted {
-					return nil
-				}
-			}
 			delegated := append([]string{"resource"}, resourceArgs...)
 			delegated = append(delegated, a.options.Name)
 			delegated = append(delegated, args...)

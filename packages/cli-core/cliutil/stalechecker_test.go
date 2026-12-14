@@ -100,7 +100,7 @@ func TestStaleCheckerRebuildsAndReexecs(t *testing.T) {
 	}
 	checker.CommandRunner = func(cmd *exec.Cmd) error {
 		ranCommand = true
-		return nil
+		return writeTestReceipt(cmd)
 	}
 	checker.Reexec = func(executable string, args []string) error {
 		restarted = true
@@ -220,14 +220,14 @@ func TestStaleCheckerPassesContextRelativeManifestToInstaller(t *testing.T) {
 	checker.LookPathFunc = func(file string) (string, error) { return "/usr/bin/go", nil }
 	checker.CommandRunner = func(cmd *exec.Cmd) error {
 		ranArgs = append([]string(nil), cmd.Args...)
-		return nil
+		return writeTestReceipt(cmd)
 	}
 	checker.Reexec = func(executable string, args []string) error { return nil }
 
 	if restarted := checkStaleForTest(t, checker); !restarted {
 		t.Fatalf("expected restart to be triggered")
 	}
-	if len(ranArgs) != 5 || ranArgs[1] != "cli-refresh" || ranArgs[2] != "resource" || ranArgs[3] != "demo" {
+	if len(ranArgs) != 6 || ranArgs[5] != "receipt-v1" || ranArgs[1] != "cli-refresh" || ranArgs[2] != "resource" || ranArgs[3] != "demo" {
 		t.Fatalf("refresh command args = %v, want typed resource target", ranArgs)
 	}
 	if _, err := os.Stat(ranArgs[4]); err != nil {
@@ -287,7 +287,7 @@ func TestStaleCheckerRebuildsOutsideScenarioPath(t *testing.T) {
 	}
 	checker.CommandRunner = func(cmd *exec.Cmd) error {
 		ranCommand = true
-		return nil
+		return writeTestReceipt(cmd)
 	}
 	checker.Reexec = func(executable string, args []string) error {
 		restarted = true
@@ -353,4 +353,9 @@ func TestComputeFreshnessFingerprintUsesDeclaredInputs(t *testing.T) {
 	if third == second {
 		t.Fatalf("declared file change should affect fingerprint")
 	}
+}
+
+func writeTestReceipt(cmd *exec.Cmd) error {
+	_, err := cmd.Stdout.Write([]byte(strings.Repeat("a", 64) + "\n"))
+	return err
 }

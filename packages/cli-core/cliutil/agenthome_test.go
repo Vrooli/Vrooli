@@ -49,6 +49,15 @@ func TestLaunchCodingAgentMaterializesWebConsoleCodexHome(t *testing.T) {
 	if info, err := os.Lstat(filepath.Join(gotHome, "sessions")); err != nil || !info.IsDir() {
 		t.Fatalf("sessions is not a real directory: %v", err)
 	}
+	for _, dir := range []string{"packages", ".tmp"} {
+		want := filepath.Join(home, ".codex", dir)
+		if target, err := os.Readlink(filepath.Join(gotHome, dir)); err != nil || target != want {
+			t.Errorf("%s link = %q, %v, want %q", dir, target, err, want)
+		}
+		if info, err := os.Stat(want); err != nil || !info.IsDir() {
+			t.Errorf("shared directory %s missing: %v", want, err)
+		}
+	}
 }
 
 func TestPrepareWebConsoleAgentHomeLeavesPlainEnvironmentUntouched(t *testing.T) {

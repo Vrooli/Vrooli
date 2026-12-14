@@ -10,14 +10,17 @@
       "material": 48,
       "desktop": 40,
       "absolute": 28
-    }
+    },
+    "minimumSizeTolerancePx": 0.5
   },
   "fixTemplate": "Increase interactive target size or add adequate padding.",
   "pastFailure": "undersized interactive control",
   "source": "fixture://touch",
   "calibration": "touch.json",
   "appliesTo": "every-reading",
-  "core": true,
+  "reportProfiles": [
+    "fixture-checks/v1"
+  ],
   "copy": {
     "labelKey": "workbench.component.fitLabelTouchPlain",
     "label": "Touch targets",

@@ -97,7 +97,7 @@ func TestResourceAppUsesStaleCheckerForDelegatingCommands(t *testing.T) {
 	app.StaleChecker.LookPathFunc = func(file string) (string, error) {
 		return "/usr/bin/go", nil
 	}
-	app.StaleChecker.CommandRunner = func(cmd *exec.Cmd) error { return nil }
+	app.StaleChecker.CommandRunner = writeTestReceipt
 	app.StaleChecker.Reexec = func(executable string, args []string) error {
 		restarted = true
 		return nil
@@ -175,4 +175,9 @@ func TestResourceAppChecksFreshnessOnUnknownCommandsOnly(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("unknown command checked freshness %d times, want 1", calls)
 	}
+}
+
+func writeTestReceipt(cmd *exec.Cmd) error {
+	_, err := cmd.Stdout.Write([]byte(strings.Repeat("a", 64) + "\n"))
+	return err
 }

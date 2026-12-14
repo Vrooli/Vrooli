@@ -1,0 +1,1 @@
+{"rule":"toast-stack-count","broken":{"input":{"measurement":{"violations":1,"count":4}},"expected":"fail"},"clean":{"input":{"measurement":{"violations":0,"count":3}},"expected":"pass"}}

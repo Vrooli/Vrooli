@@ -9,23 +9,14 @@ import (
 	"syscall"
 )
 
-// acquireRefreshLock opens path and takes a non-blocking exclusive flock on it.
-// It reports acquired=false, with no error, when another refresh holds the lock.
-// The lock belongs to the open file description, so a child that inherits the
-// file keeps it after the parent closes its copy.
-func acquireRefreshLock(path string) (*os.File, bool, error) {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
-	if err != nil {
-		return nil, false, err
-	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		f.Close()
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, false, nil
+func lockRefreshFile(file *os.File) (func(), error) {
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
+			return nil, errRefreshLockUnavailable
 		}
-		return nil, false, err
+		return nil, err
 	}
-	return f, true, nil
+	return func() { _ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN) }, nil
 }
 
 // detachProcess puts the refresh in its own session so the hook runner killing

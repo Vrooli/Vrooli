@@ -306,3 +306,15 @@ func (c *Client) protectedExchange(ctx context.Context, session Session, method,
 	}
 	return resp.StatusCode, nil
 }
+
+// CountRecords returns only the bounded count computed inside the driver.
+func (c *Client) CountRecords(ctx context.Context, session Session, path string) (int, error) {
+	var receipt struct {
+		Class string `json:"operation_class"`
+		Count *int   `json:"record_count"`
+	}
+	if err := c.protectedSessionRequest(ctx, session, http.MethodPost, "/count-records", map[string]string{"path": path}, &receipt); err != nil || receipt.Class != "protected_record_count" || receipt.Count == nil || *receipt.Count < 0 || *receipt.Count > 10000 {
+		return 0, ErrProtectedDriverOperation
+	}
+	return *receipt.Count, nil
+}

@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -63,9 +65,12 @@ func TestMissingInterpreterMatchesOnlyTheLoaderMessage(t *testing.T) {
 // The probe must widen PATH so an interpreted tool resolves its runtime, while
 // leaving the operator's own entries in front of ours.
 func TestManagedEnvironWidensPathWithoutShadowingExistingEntries(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix search order")
+	}
 	t.Setenv("PATH", "/usr/bin:/bin")
 	var path string
-	for _, item := range managedEnviron() {
+	for _, item := range ManagedEnviron() {
 		if value, ok := strings.CutPrefix(item, "PATH="); ok {
 			path = value
 		}
@@ -85,7 +90,7 @@ func TestManagedEnvironWidensPathWithoutShadowingExistingEntries(t *testing.T) {
 // find whose interpreter we cannot is the bug this package just shipped.
 func TestManagedLookPathSearchesTheSameEntriesAsTheChildPath(t *testing.T) {
 	home := t.TempDir()
-	entries := ManagedPathEntries(home)
+	entries := managedPathEntries("darwin", home, "")
 	for _, want := range []string{
 		"/usr/local/bin",
 		filepath.Join(home, ".local", "bin"),
@@ -119,8 +124,8 @@ func TestRunVersionBoundsEachCommandUnderACallerDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	start := time.Now()
-	if _, err := runVersion(ctx, sleep, []string{"60"}); err == nil {
-		t.Fatal("a hanging version command returned success")
+	if _, err := runVersion(ctx, sleep, []string{"60"}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a hanging command must report its deadline, got %v", err)
 	}
 	if elapsed := time.Since(start); elapsed > DefaultCommandTimeout+5*time.Second {
 		t.Fatalf("version command ran %s; the per-command bound did not apply", elapsed)
@@ -167,5 +172,86 @@ func TestProbeReportsAnInterpretedToolsMissingRuntime(t *testing.T) {
 	}
 	if !strings.Contains(got[0].Detail, "vrooli-absent-interpreter") {
 		t.Fatalf("detail %q does not name the missing interpreter", got[0].Detail)
+	}
+}
+
+func TestWindowsProbePathsFollowWinGetAndManagedBin(t *testing.T) {
+	home := t.TempDir()
+	local := filepath.Join(home, "AppData", "Local")
+	redirected := filepath.Join(home, "redirected")
+	want := []string{
+		filepath.Join(redirected, "Microsoft", "WinGet", "Links"),
+		filepath.Join(local, "Microsoft", "WinGet", "Links"),
+		filepath.Join(home, ".vrooli", "bin"),
+	}
+	if got := managedPathEntries("windows", home, redirected); !slices.Equal(got, want) {
+		t.Fatalf("redirected WinGet directories = %v, want %v", got, want)
+	}
+	if got := managedPathEntries("windows", home, local); !slices.Equal(got, want[1:]) {
+		t.Fatalf("default WinGet directories = %v, want %v", got, want[1:])
+	}
+}
+
+func TestManagedLookPathUsesHostResolverAndInheritedPriority(t *testing.T) {
+	home, first := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+	managed := filepath.Join(home, ".vrooli", "bin")
+	name := "fixture-agent"
+	if runtime.GOOS == "windows" {
+		managed = filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "WinGet", "Links")
+		name += ".exe"
+		t.Setenv("PATHEXT", ".EXE")
+	}
+	if err := os.MkdirAll(managed, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{managed, first} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", "")
+		if dir == first {
+			t.Setenv("PATH", first)
+		}
+		got, err := ManagedLookPath("fixture-agent")
+		if err != nil || !os.SameFile(mustStat(t, got), mustStat(t, filepath.Join(dir, name))) {
+			t.Fatalf("resolved %q, %v, want %s in %s", got, err, name, dir)
+		}
+	}
+}
+
+func mustStat(t *testing.T, path string) os.FileInfo {
+	t.Helper()
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info
+}
+
+func TestCanceledProbeKeepsInventoryWithoutStartingMoreLookups(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	got := ProbeWith(ctx, []Definition{{ID: "first"}, {ID: "last"}}, func(string) (string, error) {
+		t.Fatal("looked up a binary after cancellation")
+		return "", nil
+	}, nil, nil)
+	if len(got) != 2 || got[0].ID != "first" || got[1].ID != "last" || got[0].State != Unknown || got[1].State != Unknown {
+		t.Fatalf("canceled probe = %+v", got)
+	}
+}
+
+func TestWrapperLeavingOpenPipesDoesNotBlockInventory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX wrapper fixture")
+	}
+	if _, err := exec.LookPath("sleep"); err != nil {
+		t.Skip("requires sleep")
+	}
+	_, err := runVersion(t.Context(), "/bin/sh", []string{"-c", "sleep 2 & echo ready"})
+	if !errors.Is(err, exec.ErrWaitDelay) {
+		t.Fatalf("expected bounded pipe wait, got %v", err)
 	}
 }

@@ -48,9 +48,11 @@ type Command struct {
 	// hook entry point; the cost of forgetting is a hook timeout after any
 	// shared-package change.
 	LatencyBound bool
-	Args         ArgSchema
-	Run          func(args []string) error
-	RunCtx       func(ctx RunContext) error
+	// RefreshBeforeRun opts a local command into the same freshness gate as API commands.
+	RefreshBeforeRun bool
+	Args             ArgSchema
+	Run              func(args []string) error
+	RunCtx           func(ctx RunContext) error
 	// Architecture declares the command's renderer-separated primitive class
 	// (or an explicit exception class for legitimate special cases). It is
 	// optional and additive: a zero value means "unclassified/legacy" and
@@ -385,7 +387,7 @@ func (a *App) run(args []string) error {
 		return nil
 	}
 
-	if cmd.NeedsAPI && !nestedHelpDispatch {
+	if (cmd.NeedsAPI || cmd.RefreshBeforeRun || cmd.LatencyBound || cliutil.RefreshPending()) && !nestedHelpDispatch {
 		if restarted, staleErr := a.checkStaleAndMaybeRebuild(args, cmd.LatencyBound); staleErr != nil {
 			return staleErr
 		} else if restarted {
@@ -476,12 +478,8 @@ func (a *App) checkStaleAndMaybeRebuild(args []string, latencyBound bool) (bool,
 	if a.opts.StaleChecker == nil {
 		return false, nil
 	}
-	if latencyBound {
-		a.opts.StaleChecker.CheckLatencyBound()
-		return false, nil
-	}
 	a.opts.StaleChecker.ReexecArgs = append([]string(nil), args...)
-	return a.opts.StaleChecker.CheckAndMaybeRebuild()
+	return a.opts.StaleChecker.CheckCommand(latencyBound)
 }
 
 // dispatchCommand routes a Command's execution through either the declarative

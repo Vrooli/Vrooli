@@ -265,3 +265,27 @@ func TestLoadFromManifestCommandAliases(t *testing.T) {
 		t.Fatalf("expected alias collision error, got %v", err)
 	}
 }
+
+func TestLoadFromManifestByNameBindsValidatedCommandsOnce(t *testing.T) {
+	var resolved []string
+	group, err := LoadFromManifestByName([]byte(validManifest), "notes", func(name string) func(RunContext) error {
+		resolved = append(resolved, name)
+		return okHandler
+	})
+	if err != nil || strings.Join(resolved, ",") != "list,create,get" {
+		t.Fatalf("resolved = %v, %v", resolved, err)
+	}
+	create := findCommand(t, group, "create")
+	if !create.NeedsAPI || len(create.Args.Flags) != 2 || !create.Args.Flags[0].Required {
+		t.Fatalf("lost RPC or required argument: %+v", create)
+	}
+	if _, err := LoadFromManifestByName([]byte(validManifest), "notes", func(string) func(RunContext) error { return nil }); err == nil || !strings.Contains(err.Error(), "list") {
+		t.Fatalf("missing handler error = %v", err)
+	}
+	if _, err := LoadFromManifestByName([]byte("{"), "notes", func(string) func(RunContext) error {
+		t.Fatal("unvalidated manifest reached resolver")
+		return okHandler
+	}); err == nil {
+		t.Fatal("invalid manifest accepted")
+	}
+}

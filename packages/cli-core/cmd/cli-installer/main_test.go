@@ -5,13 +5,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/vrooli/cli-core/cliutil"
 )
 
 func TestCLIInstallerInstallsBinaryManifestAndMetadata(t *testing.T) {
-	moduleDir := filepath.Join(t.TempDir(), "demo-cli")
+	moduleDir := filepath.Join(t.TempDir(), "demo's CLI")
 	installDir := t.TempDir()
 	manifestPath := filepath.Join(moduleDir, "resource.json")
 
@@ -31,7 +32,7 @@ var (
 	buildSourceRoot  = ""
 )
 
-func main() { fmt.Println("demo") }
+func main() { fmt.Print(buildSourceRoot) }
 `), 0o644); err != nil {
 		t.Fatalf("write main.go: %v", err)
 	}
@@ -39,7 +40,7 @@ func main() { fmt.Println("demo") }
 		t.Fatalf("write manifest: %v", err)
 	}
 
-	cmd := exec.Command("go", "run", ".", "--module", moduleDir, "--manifest", manifestPath, "--install-dir", installDir, "--name", "demo-cli")
+	cmd := exec.Command("go", "run", ".", "--module", moduleDir, "--manifest", manifestPath, "--install-dir", installDir, "--name", "demo-cli", "--quiet")
 	cmd.Dir = "."
 	// The demo module lives in a temporary directory that may sit inside an
 	// unrelated git work tree (for example a home directory under version
@@ -50,10 +51,17 @@ func main() { fmt.Println("demo") }
 	if err != nil {
 		t.Fatalf("go run cli-installer failed: %v\n%s", err, output)
 	}
+	if strings.Contains(string(output), "installed CLI") || strings.Contains(string(output), "Add to PATH") {
+		t.Fatalf("quiet install printed a success notice: %s", output)
+	}
 
-	binaryPath := filepath.Join(installDir, "demo-cli")
+	binaryPath := filepath.Join(installDir, cliutil.InstalledExecutableName("demo-cli"))
 	if _, err := os.Stat(binaryPath); err != nil {
 		t.Fatalf("installed binary missing: %v", err)
+	}
+	root, err := exec.Command(binaryPath).Output()
+	if err != nil || string(root) != filepath.ToSlash(moduleDir) {
+		t.Fatalf("linked root = %q, %v; want %q", root, err, moduleDir)
 	}
 	installedManifest := cliutil.InstalledManifestPath(binaryPath)
 	data, err := os.ReadFile(installedManifest)
@@ -85,6 +93,9 @@ func main() { fmt.Println("demo") }
 	if err != nil {
 		t.Fatalf("read freshness manifest: %v", err)
 	}
+	if sha, err := cliutil.ImageSHA256(binaryPath); err != nil || sha != freshness.ImageSHA256 {
+		t.Fatalf("image digest = %q, want %q (%v)", freshness.ImageSHA256, sha, err)
+	}
 	if !ok || freshness.Digest == "" || len(freshness.Files) == 0 {
 		t.Fatalf("freshness manifest = %+v, want populated manifest", freshness)
 	}
@@ -107,7 +118,7 @@ func TestBuildFreshnessSpecUsesDeclaredContextAndInputs(t *testing.T) {
 	if len(spec.Inputs) != 2 {
 		t.Fatalf("Inputs = %v", spec.Inputs)
 	}
-	if len(spec.SkipFiles) != 1 || spec.SkipFiles[0] != "demo" {
+	if len(spec.SkipFiles) != 1 || spec.SkipFiles[0] != cliutil.InstalledExecutableName("demo") {
 		t.Fatalf("SkipFiles = %v", spec.SkipFiles)
 	}
 }
@@ -141,5 +152,42 @@ func TestBuildFreshnessSpecCanonicalizesRelativePaths(t *testing.T) {
 	}
 	if spec.ContextRoot != contextRoot {
 		t.Fatalf("ContextRoot = %q, want %q", spec.ContextRoot, contextRoot)
+	}
+}
+
+func TestLinkerAssignments(t *testing.T) {
+	got, err := linkerAssignments(`main.path=C:\project dir\"literal"`, "main.input=a\tb", `main.other='a"b`)
+	want := "-X 'main.path=C:\\project dir\\\"literal\"' -X 'main.input=a\tb' -X main.other='a\"b"
+	if err != nil || got != want {
+		t.Fatalf("flags = %q, %v; want %q", got, err, want)
+	}
+	if _, err := linkerAssignments(`main.path=both ' and " -X main.overwrite=value`); err == nil {
+		t.Fatal("expected rejection for an unrepresentable assignment")
+	}
+}
+
+func TestPublicationFailurePreservesWorkingFiles(t *testing.T) {
+	dir := t.TempDir()
+	dst := filepath.Join(dir, "é 雪.exe")
+	if err := os.WriteFile(dst, []byte("previous"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := publishFile(filepath.Join(dir, "missing"), dst); err == nil {
+		t.Fatal("published missing stage")
+	}
+	if err := writeSidecar(dst, func(f *os.File) error {
+		if _, err := f.WriteString("partial"); err != nil {
+			t.Fatal(err)
+		}
+		return os.ErrPermission
+	}); err == nil {
+		t.Fatal("published partial metadata")
+	}
+	b, err := os.ReadFile(dst)
+	if err != nil || string(b) != "previous" {
+		t.Fatalf("lost previous generation: %q %v", b, err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 1 {
+		t.Fatalf("staging leak: %v %v", files, err)
 	}
 }

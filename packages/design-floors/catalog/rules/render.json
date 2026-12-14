@@ -4,14 +4,17 @@
   "detector": "buildFixtureChecks",
   "severity": "error",
   "threshold": {
-    "minimumPaintedNodes": 1
+    "minimumPaintedNodes": 1,
+    "minimumVisibleOpacity": 0.01
   },
   "fixTemplate": "Render the component in the story fixture.",
   "pastFailure": "empty rendered component",
   "source": "fixture://render",
   "calibration": "render.json",
   "appliesTo": "every-reading",
-  "core": true,
+  "reportProfiles": [
+    "fixture-checks/v1"
+  ],
   "copy": {
     "labelKey": "workbench.component.fitLabelRender",
     "label": "Renders content",

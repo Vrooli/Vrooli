@@ -1,0 +1,53 @@
+{
+  "id": "tab-no-wrap",
+  "order": 21,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": {
+    "maxViolations": 0,
+    "maximumLines": 1,
+    "listSelector": "[role='tablist'], [data-rcl-tablist]",
+    "tabSelector": "[role='tab'], [data-rcl-tab]"
+  },
+  "fixTemplate": "Keep all tabs on one row or let the tab list scroll horizontally.",
+  "pastFailure": "Wrapped tabs hid the relationship between each tab and its panel.",
+  "source": "L02.115",
+  "calibration": "tab-no-wrap.json",
+  "reportProfiles": [
+    "page-detector/v1"
+  ],
+  "copy": {
+    "labelKey": "workbench.component.fitLabelTabNoWrap",
+    "label": "Tabs stay on one row",
+    "detailKey": "workbench.component.fitDetailTabNoWrapFail",
+    "detail": "Tabs should not wrap onto another row.",
+    "report": {
+      "probes": [
+        "{\"violations\":1,\"sample\":\"2 tab rows\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailTabNoWrapFail",
+        "fallback": "The tab list wraps onto multiple rows."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailTabNoWrapPass",
+        "fallback": "Tabs stay on one row."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  }
+}

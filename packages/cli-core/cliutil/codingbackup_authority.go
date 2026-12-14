@@ -17,6 +17,9 @@ import (
 
 const CodingBackupIdentity = "vrooli/coding-backup"
 
+// CodingSessionKeyEnv belongs only to the pane that obtained the child grant.
+const CodingSessionKeyEnv = "VROOLI_CODING_SESSION_KEY"
+
 // CodingBackupRecord belongs in the host credential authority. ParentKey is
 // service custody, never child environment, a command argument or a UI reply.
 // The same record lets an unattended launcher work without Web Console running.
@@ -49,7 +52,7 @@ func IssueCodingBackupSession(ctx context.Context, record CodingBackupRecord, ow
 	if record.RevocationPending || record.Owner != owner || owner == "" || !c.Valid(time.Now()) || record.ParentID == "" || record.ParentKey == "" {
 		return CodingBackupSession{}, errors.New("coding backup consent unavailable or expired")
 	}
-	source := ModelSource{ID: "Vrooli credits", Kind: "vrooli_credits", Model: c.Model, BaseURL: strings.TrimRight(record.BaseURL, "/") + "/api/v1/ai", SecretEnv: "VROOLI_CODING_SESSION_KEY"}
+	source := ModelSource{ID: "Vrooli credits", Kind: "vrooli_credits", Model: c.Model, BaseURL: strings.TrimRight(record.BaseURL, "/") + "/api/v1/ai", SecretEnv: CodingSessionKeyEnv}
 	// Validate the authority URL and adapter before handing it a credential.
 	if _, _, err := ResolveModelSource(c.Harness, source, nil, []string{source.SecretEnv + "=validation-only"}); err != nil {
 		return CodingBackupSession{}, err

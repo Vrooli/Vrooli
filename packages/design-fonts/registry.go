@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-//go:embed fonts/manifest.json fonts/*.ttf fonts/*OFL.txt
+//go:embed fonts/manifest.json fonts/*.ttf fonts/*OFL.txt catalog/typography.json
 var files embed.FS
 
 type Source struct {

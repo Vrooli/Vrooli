@@ -1,0 +1,5 @@
+{
+  "rule": "transition-all",
+  "broken": { "input": { "measurement": { "violations": 1 }, "sourceText": ".button { transition: all 180ms ease; }" }, "expected": "warn" },
+  "clean": { "input": { "measurement": { "violations": 0 }, "sourceText": ".button { transition: color 180ms ease; }" }, "expected": "pass" }
+}

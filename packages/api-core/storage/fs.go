@@ -250,6 +250,44 @@ func EnsureDirectory(path string, perm os.FileMode) error {
 	return nil
 }
 
+// OpenFile opens a managed filesystem object with an explicit creation mode.
+// Callers choose the access flags and own the returned handle.
+func OpenFile(path string, flags int, perm os.FileMode) (*os.File, error) {
+	if perm == 0 {
+		return nil, &Error{Kind: ErrInvalidInput, Message: "open file requires an explicit mode", Details: path}
+	}
+	file, err := os.OpenFile(path, flags, perm)
+	if err != nil {
+		return nil, &Error{Kind: ErrIO, Message: "open file", Details: path, Err: err}
+	}
+	return file, nil
+}
+
+// CreateTempDir creates a uniquely named managed scratch directory.
+func CreateTempDir(parent, pattern string) (string, error) {
+	path, err := os.MkdirTemp(parent, pattern)
+	if err != nil {
+		return "", &Error{Kind: ErrIO, Message: "create temporary directory", Details: parent, Err: err}
+	}
+	return path, nil
+}
+
+// CreateSymlink creates a managed symbolic link while preserving its exact link text.
+func CreateSymlink(target, path string) error {
+	if err := os.Symlink(target, path); err != nil {
+		return &Error{Kind: ErrIO, Message: "create symbolic link", Details: path, Err: err}
+	}
+	return nil
+}
+
+// RemoveTree removes a managed tree and all of its contents.
+func RemoveTree(path string) error {
+	if err := os.RemoveAll(path); err != nil {
+		return &Error{Kind: ErrIO, Message: "remove tree", Details: path, Err: err}
+	}
+	return nil
+}
+
 // OpenAppendFile opens a managed append-only file after creating its parent.
 // Callers remain responsible for closing the returned handle.
 func OpenAppendFile(path string, perm os.FileMode) (*os.File, error) {
