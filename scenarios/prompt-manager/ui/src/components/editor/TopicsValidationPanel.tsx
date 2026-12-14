@@ -52,8 +52,8 @@ function FindingRow({
   const Chevron = expanded ? ChevronDown : ChevronRight
   const tone =
     finding.severity === 'error'
-      ? 'text-rose-300 hover:bg-rose-500/10'
-      : 'text-amber-300 hover:bg-amber-500/10'
+      ? 'text-app-danger hover:bg-app-danger/10'
+      : 'text-app-warning hover:bg-app-warning/10'
 
   return (
     <div
@@ -152,7 +152,7 @@ export function TopicsValidationPanel({
       <div className="flex-1 overflow-y-auto p-2 space-y-3">
         {validation.findings.length === 0 && (
           <div className="flex flex-col items-center justify-center py-8 text-center">
-            <CheckCircle2 className="h-8 w-8 text-emerald-500 mb-2" />
+            <CheckCircle2 className="h-8 w-8 text-app-success mb-2" />
             <p className="text-xs text-muted-foreground">No findings</p>
           </div>
         )}

@@ -30,11 +30,11 @@ const STATUS_FILTERS = [
 ] as const
 
 const STATUS_DOT_COLORS: Record<string, string> = {
-  completed: 'bg-emerald-500',
-  running: 'bg-amber-500 animate-pulse',
-  failed: 'bg-red-500',
-  cancelled: 'bg-slate-400',
-  pending: 'bg-blue-400',
+  completed: 'bg-app-success',
+  running: 'bg-app-warning animate-pulse',
+  failed: 'bg-app-danger',
+  cancelled: 'bg-app-surface-muted',
+  pending: 'bg-app-primary',
 }
 
 function formatRelativeTime(iso?: string): string {
@@ -141,7 +141,7 @@ export function RunListPanel({
               <span
                 className={cn(
                   'inline-block h-2.5 w-2.5 rounded-full flex-shrink-0',
-                  STATUS_DOT_COLORS[run.status] ?? 'bg-slate-400'
+                  STATUS_DOT_COLORS[run.status] ?? 'bg-app-surface-muted'
                 )}
               />
 

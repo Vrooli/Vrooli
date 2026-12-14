@@ -13,9 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
+	commonpb "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/types/known/durationpb"
 )
 
 // newTestClient creates an AgentManagerClient pointed at the given test server.
@@ -209,44 +213,15 @@ func TestGetTaskRetainsPhasePromptIDs(t *testing.T) {
 }
 
 func TestCreateTask_Success(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("expected POST, got %s", r.Method)
-		}
-		if r.URL.Path != "/api/v1/tasks" {
-			t.Errorf("unexpected path: %s", r.URL.Path)
-		}
-		if r.Header.Get("Content-Type") != "application/json" {
-			t.Errorf("expected Content-Type application/json, got %s", r.Header.Get("Content-Type"))
-		}
-
-		// Decode request and verify structure
-		var req CreateTaskRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatalf("decode request: %v", err)
-		}
-		if req.Task == nil {
-			t.Fatal("expected task in request")
-		}
-		if req.Task.Title != "test-title" {
-			t.Errorf("expected title test-title, got %s", req.Task.Title)
-		}
-
-		resp := CreateTaskResponse{
-			Task: &Task{
-				ID:          "6a89415d-9f95-4ee0-a534-00619ce6fd5a",
-				Title:       req.Task.Title,
-				Description: req.Task.Description,
-				ScopePath:   req.Task.ScopePath,
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(resp)
-	}))
-	defer srv.Close()
-
-	client := newTestClient(t, srv)
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		createTask: func(_ context.Context, req *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
+			got := req.Msg.GetTask()
+			if got.GetTitle() != "test-title" || got.GetDescription() != "test-desc" || got.GetScopePath() != "/tmp" {
+				t.Errorf("task request = %+v", got)
+			}
+			return connect.NewResponse(&apipb.CreateTaskResponse{Task: taskProto("6a89415d-9f95-4ee0-a534-00619ce6fd5a", got.GetTitle(), got.GetDescription(), got.GetScopePath())}), nil
+		},
+	})
 	task, err := client.CreateTask(context.Background(), &Task{
 		Title:       "test-title",
 		Description: "test-desc",
@@ -279,13 +254,12 @@ func TestCreateTask_ServerError(t *testing.T) {
 }
 
 func TestCreateTaskApprovalPendingIsTypedAndDefinitive(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusAccepted)
-		_, _ = w.Write([]byte(`{"status":"approval_pending","detail":"operator approval requested"}`))
-	}))
-	defer server.Close()
-
-	_, err := newTestClient(t, server).CreateTask(context.Background(), &Task{Title: "scheduled"})
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		createTask: func(context.Context, *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
+			return nil, approvalPendingConnectError(t, "prompt-manager", "operator approval requested")
+		},
+	})
+	_, err := client.CreateTask(context.Background(), &Task{Title: "scheduled"})
 	var pending *ApprovalPendingError
 	if !errors.As(err, &pending) || pending.Stage != "creating_task" {
 		t.Fatalf("error=%v; want typed task-stage approval pending", err)
@@ -296,13 +270,12 @@ func TestCreateTaskApprovalPendingIsTypedAndDefinitive(t *testing.T) {
 }
 
 func TestCreateRunApprovalPendingIsTypedAndDefinitive(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusAccepted)
-		_, _ = w.Write([]byte(`{"status":"approval_pending","detail":"operator approval requested"}`))
-	}))
-	defer server.Close()
-
-	_, err := newTestClient(t, server).CreateRun(context.Background(), &CreateRunRequest{TaskID: "task-1", IdempotencyKey: "run-key"})
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		createRun: func(context.Context, *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+			return nil, approvalPendingConnectError(t, "prompt-manager", "operator approval requested")
+		},
+	})
+	_, err := client.CreateRun(withCreateRunCaller(context.Background(), "Bearer fixture-owner", ""), &CreateRunRequest{TaskID: "task-1", IdempotencyKey: "run-key"})
 	var pending *ApprovalPendingError
 	if !errors.As(err, &pending) || pending.Stage != "creating_run" {
 		t.Fatalf("error=%v; want typed run-stage approval pending", err)
@@ -315,22 +288,19 @@ func TestCreateRunApprovalPendingIsTypedAndDefinitive(t *testing.T) {
 func TestCreateRunReplayConflictIsUncertainButOrdinaryBadRequestIsRejected(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
-		status        int
-		code          string
+		code          connect.Code
 		wantUncertain bool
 	}{
-		{name: "accepted-key request conflict", status: http.StatusConflict, code: "STATE_IDEMPOTENCY_REPLAY_CONFLICT", wantUncertain: true},
-		{name: "ordinary validation refusal", status: http.StatusBadRequest, code: "VALIDATION_FIELD", wantUncertain: false},
+		{name: "accepted-key request conflict", code: connect.CodeAlreadyExists, wantUncertain: true},
+		{name: "ordinary validation refusal", code: connect.CodeInvalidArgument, wantUncertain: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(tc.status)
-				_, _ = fmt.Fprintf(w, `{"code":%q,"message":"request refused"}`, tc.code)
-			}))
-			defer server.Close()
-
-			_, err := newTestClient(t, server).CreateRun(
+			client := newConnectTestClient(t, agentManagerConnectFixture{
+				createRun: func(context.Context, *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+					return nil, connect.NewError(tc.code, errors.New("request refused"))
+				},
+			})
+			_, err := client.CreateRun(
 				withCreateRunCaller(context.Background(), "Bearer fixture-owner", ""),
 				&CreateRunRequest{TaskID: "task-1", IdempotencyKey: "run-key"},
 			)
@@ -381,36 +351,14 @@ func TestCancelTask_Success(t *testing.T) {
 // --- CreateRun ---
 
 func TestCreateRun_Success(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/runs" {
-			t.Errorf("unexpected path: %s", r.URL.Path)
-		}
-
-		var req CreateRunRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatalf("decode: %v", err)
-		}
-		if req.TaskID != "task-1" {
-			t.Errorf("expected task_id task-1, got %s", req.TaskID)
-		}
-		if req.ProfileRef == nil || req.ProfileRef.ProfileKey != "my-profile" {
-			t.Error("expected profile_ref with profile_key my-profile")
-		}
-
-		resp := CreateRunResponse{
-			Run: &Run{
-				ID:     "run-xyz",
-				TaskID: req.TaskID,
-				Status: "RUN_STATUS_RUNNING",
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(resp)
-	}))
-	defer srv.Close()
-
-	client := newTestClient(t, srv)
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		createRun: func(_ context.Context, req *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+			if req.Msg.GetTaskId() != "task-1" || req.Msg.GetProfileRef().GetProfileKey() != "my-profile" {
+				t.Errorf("run request = %+v", req.Msg)
+			}
+			return connect.NewResponse(&apipb.CreateRunResponse{Run: &domainpb.Run{Id: "run-xyz", TaskId: req.Msg.GetTaskId(), Status: domainpb.RunStatus_RUN_STATUS_RUNNING}}), nil
+		},
+	})
 	run, err := client.CreateRun(withCreateRunCaller(context.Background(), "Bearer fixture-owner", ""), &CreateRunRequest{
 		TaskID:     "task-1",
 		ProfileRef: &ProfileRef{ProfileKey: "my-profile"},
@@ -427,23 +375,19 @@ func TestCreateRunDelegatedKeepsAuthorityRequestLocal(t *testing.T) {
 	enforceAuth01(t)
 	const secret = "private-owner-bearer"
 	var auths []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		auths = append(auths, r.Header.Get("Authorization"))
-		var req CreateRunRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatal(err)
-		}
-		if req.TaskID == "delegated" && (req.RequestedScopes == nil || req.RequestedScopes.ExpectedOwnerSubject != "owner-a" || len(req.RequestedScopes.Scopes) != 1) {
-			t.Fatal("delegated authority constraints lost")
-		}
-		body, _ := json.Marshal(req)
-		if strings.Contains(string(body), secret) {
-			t.Fatal("credential leaked into request body")
-		}
-		_ = json.NewEncoder(w).Encode(CreateRunResponse{Run: &Run{ID: "run-1"}})
-	}))
-	defer srv.Close()
-	c := newTestClient(t, srv)
+	c := newConnectTestClient(t, agentManagerConnectFixture{
+		createRun: func(_ context.Context, req *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+			auths = append(auths, req.Header().Get("Authorization"))
+			if req.Msg.GetTaskId() == "delegated" && (req.Msg.GetRequestedScopes().GetExpectedOwnerSubject() != "owner-a" || len(req.Msg.GetRequestedScopes().GetScopes()) != 1) {
+				t.Fatal("delegated authority constraints lost")
+			}
+			body, _ := json.Marshal(req.Msg)
+			if strings.Contains(string(body), secret) {
+				t.Fatal("credential leaked into request body")
+			}
+			return connect.NewResponse(&apipb.CreateRunResponse{Run: &domainpb.Run{Id: "run-1"}}), nil
+		},
+	})
 	request := &CreateRunRequest{TaskID: "delegated", IdempotencyKey: "wake-1", RequestedScopes: &RunIdentityScopeRequest{Scopes: []string{"agent-manager:supervise"}, ExpectedOwnerSubject: "owner-a"}}
 	if _, err := c.CreateRunDelegated(context.Background(), request, secret); err != nil {
 		t.Fatal(err)
@@ -523,19 +467,14 @@ func TestCreateRunRequest_JSONFieldNames(t *testing.T) {
 // --- GetRun ---
 
 func TestGetRun_Success(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/runs/run-1" {
-			t.Errorf("unexpected path: %s", r.URL.Path)
-		}
-		resp := GetRunResponse{
-			Run: &Run{ID: "run-1", Status: "RUN_STATUS_COMPLETE"},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(resp)
-	}))
-	defer srv.Close()
-
-	client := newTestClient(t, srv)
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		getRun: func(_ context.Context, req *connect.Request[apipb.GetRunRequest]) (*connect.Response[apipb.GetRunResponse], error) {
+			if req.Msg.GetRunId() != "run-1" {
+				t.Errorf("run id = %q", req.Msg.GetRunId())
+			}
+			return connect.NewResponse(&apipb.GetRunResponse{Run: &domainpb.Run{Id: "run-1", Status: domainpb.RunStatus_RUN_STATUS_COMPLETE}}), nil
+		},
+	})
 	run, err := client.GetRun(context.Background(), "run-1")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -546,12 +485,11 @@ func TestGetRun_Success(t *testing.T) {
 }
 
 func TestGetRun_NotFound(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusNotFound)
-	}))
-	defer srv.Close()
-
-	client := newTestClient(t, srv)
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		getRun: func(context.Context, *connect.Request[apipb.GetRunRequest]) (*connect.Response[apipb.GetRunResponse], error) {
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("run not found"))
+		},
+	})
 	run, err := client.GetRun(context.Background(), "missing")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -634,19 +572,16 @@ func TestStopRun_Success(t *testing.T) {
 
 // --- Retry Logic ---
 
-func TestDoRequestWithRetry_RetriesOn5xx(t *testing.T) {
+func TestHealth_RetriesConnectUnavailable(t *testing.T) {
 	var callCount int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		n := atomic.AddInt32(&callCount, 1)
-		if n < 3 {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	client := newTestClient(t, srv)
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		health: func(context.Context, *connect.Request[apipb.HealthRequest]) (*connect.Response[apipb.HealthResponse], error) {
+			if atomic.AddInt32(&callCount, 1) < 3 {
+				return nil, connect.NewError(connect.CodeUnavailable, errors.New("temporarily unavailable"))
+			}
+			return connect.NewResponse(&apipb.HealthResponse{Status: commonpb.HealthStatus_HEALTH_STATUS_HEALTHY}), nil
+		},
+	})
 	ok, err := client.Health(context.Background())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -659,15 +594,14 @@ func TestDoRequestWithRetry_RetriesOn5xx(t *testing.T) {
 	}
 }
 
-func TestDoRequestWithRetry_ExhaustsRetries(t *testing.T) {
+func TestHealth_ExhaustsConnectRetries(t *testing.T) {
 	var callCount int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		atomic.AddInt32(&callCount, 1)
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-	defer srv.Close()
-
-	client := newTestClient(t, srv)
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		health: func(context.Context, *connect.Request[apipb.HealthRequest]) (*connect.Response[apipb.HealthResponse], error) {
+			atomic.AddInt32(&callCount, 1)
+			return nil, connect.NewError(connect.CodeInternal, errors.New("owner failure"))
+		},
+	})
 	_, err := client.Health(context.Background())
 	if err == nil {
 		t.Fatal("expected error after exhausting retries")
@@ -787,48 +721,36 @@ func TestParseErrorPreservesOnlyAllowlistedAdmissionReason(t *testing.T) {
 
 func TestCreateTaskSingleAttemptPreservesUncertainOutcome(t *testing.T) {
 	cases := []struct {
-		name         string
-		status       int
-		body         string
-		loseResponse bool
+		name    string
+		task    *domainpb.Task
+		code    connect.Code
+		failure bool
 	}{
-		{"accepted response lost", 0, "", true},
-		{"accepted but server error", http.StatusInternalServerError, `{"error":"owner response lost"}`, false},
-		{"malformed success", http.StatusCreated, `{`, false},
-		{"missing task", http.StatusCreated, `{"task":null}`, false},
-		{"empty identity", http.StatusOK, `{"task":{"id":""}}`, false},
-		{"blank identity", http.StatusCreated, `{"task":{"id":"  "}}`, false},
-		{"malformed identity", http.StatusCreated, `{"task":{"id":"not-uuid"}}`, false},
-		{"nil UUID", http.StatusCreated, `{"task":{"id":"00000000-0000-0000-0000-000000000000"}}`, false},
+		{name: "accepted response lost", task: taskProto("6a89415d-9f95-4ee0-a534-00619ce6fd5a", "original task", "", ""), code: connect.CodeUnavailable, failure: true},
+		{name: "accepted but server error", task: taskProto("6a89415d-9f95-4ee0-a534-00619ce6fd5a", "original task", "", ""), code: connect.CodeInternal, failure: true},
+		{name: "missing task"},
+		{name: "empty identity", task: taskProto("", "original task", "", "")},
+		{name: "blank identity", task: taskProto("  ", "original task", "", "")},
+		{name: "malformed identity", task: taskProto("not-uuid", "original task", "", "")},
+		{name: "nil UUID", task: taskProto("00000000-0000-0000-0000-000000000000", "original task", "", "")},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var accepted, calls int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				atomic.AddInt32(&calls, 1)
-				if r.Method != http.MethodPost || r.URL.Path != "/api/v1/tasks" {
-					t.Errorf("request=%s %s", r.Method, r.URL.Path)
-				}
-				var req CreateTaskRequest
-				if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Task == nil || req.Task.Title != "original task" {
-					t.Errorf("request=%+v err=%v", req, err)
-				}
-				// Acceptance precedes response loss; every repeat would create another task.
-				atomic.AddInt32(&accepted, 1)
-				if tc.loseResponse {
-					conn, _, err := w.(http.Hijacker).Hijack()
-					if err != nil {
-						t.Errorf("hijack: %v", err)
-						return
+			client := newConnectTestClient(t, agentManagerConnectFixture{
+				createTask: func(_ context.Context, req *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
+					atomic.AddInt32(&calls, 1)
+					if req.Msg.GetTask().GetTitle() != "original task" {
+						t.Errorf("task request = %+v", req.Msg.GetTask())
 					}
-					_ = conn.Close()
-					return
-				}
-				w.WriteHeader(tc.status)
-				_, _ = w.Write([]byte(tc.body))
-			}))
-			defer server.Close()
-			client := newTestClient(t, server)
+					// The owner may have accepted the write before returning an error.
+					atomic.AddInt32(&accepted, 1)
+					if tc.failure {
+						return nil, connect.NewError(tc.code, errors.New("owner response unavailable"))
+					}
+					return connect.NewResponse(&apipb.CreateTaskResponse{Task: tc.task}), nil
+				},
+			})
 			task, err := client.CreateTask(context.Background(), &Task{Title: "original task"})
 			var uncertain *DispatchUncertainError
 			if task != nil || !errors.As(err, &uncertain) || uncertain.Cause == nil {
@@ -850,7 +772,7 @@ func TestCreateTaskRefusesBodyResendingRedirectWithoutChangingOtherCalls(t *test
 			var original, redirected, health int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
-				case "/api/v1/tasks":
+				case apiconnect.AgentManagerServiceCreateTaskProcedure:
 					atomic.AddInt32(&original, 1)
 					w.Header().Set("Location", "/redirected-task")
 					w.WriteHeader(status)
@@ -862,7 +784,8 @@ func TestCreateTaskRefusesBodyResendingRedirectWithoutChangingOtherCalls(t *test
 				case "/health-target":
 					atomic.AddInt32(&health, 1)
 					w.Header().Set("Content-Type", "application/json")
-					_, _ = w.Write([]byte(`{"status":"HEALTH_STATUS_HEALTHY"}`))
+					body, _ := protojson.Marshal(&commonpb.HealthResponse{Status: commonpb.HealthStatus_HEALTH_STATUS_HEALTHY})
+					_, _ = w.Write(body)
 				default:
 					t.Errorf("unexpected request=%s %s", r.Method, r.URL.Path)
 				}
@@ -941,17 +864,24 @@ func TestCreateRunCancellationAfterRequestBeginsRemainsUncertain(t *testing.T) {
 	}
 }
 
-func TestCreateTaskDefinitiveRefusalNeverBecomesTransportUncertainty(t *testing.T) {
-	for _, status := range []int{400, 401, 403, 409, 422, 429} {
-		t.Run(fmt.Sprint(status), func(t *testing.T) {
+func TestCreateTaskDefinitiveConnectRefusalsNeverBecomeTransportUncertainty(t *testing.T) {
+	for _, code := range []connect.Code{
+		connect.CodeInvalidArgument,
+		connect.CodeUnauthenticated,
+		connect.CodePermissionDenied,
+		connect.CodeNotFound,
+		connect.CodeResourceExhausted,
+		connect.CodeFailedPrecondition,
+	} {
+		t.Run(code.String(), func(t *testing.T) {
 			var calls int
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls++
-				w.WriteHeader(status)
-				fmt.Fprint(w, `{"error":"timeout: owner unreachable"}`)
-			}))
-			defer server.Close()
-			_, err := newTestClient(t, server).CreateTask(context.Background(), &Task{Title: "original task"})
+			client := newConnectTestClient(t, agentManagerConnectFixture{
+				createTask: func(context.Context, *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
+					calls++
+					return nil, connect.NewError(code, errors.New("owner refused request"))
+				},
+			})
+			_, err := client.CreateTask(context.Background(), &Task{Title: "original task"})
 			if !IsDispatchRejected(err) || IsDispatchUncertain(err) || calls != 1 {
 				t.Fatalf("err=%v calls=%d", err, calls)
 			}
@@ -974,39 +904,42 @@ func TestResolveProfileExactReadContract(t *testing.T) {
 	key := "prompt-manager/heartbeat-judgment"
 	const identity = "6a89415d-9f95-4ee0-a534-00619ce6fd5a"
 	cases := []struct {
-		name, body string
-		wantErr    bool
+		name     string
+		profiles []*domainpb.AgentProfile
+		wantErr  bool
 	}{
-		{"owner snake case and preserved budget", `{"profiles":[{"id":"` + identity + `","profile_key":"` + key + `","max_weighted_tokens":"10000","timeout":"600s","max_turns":50,"owner_scenario":"prompt-manager","source_hash":"original","sandbox_config":{"mode":"SANDBOX_MODE_PROTECTED"}}],"total":1}`, false},
-		{"owner camel case", `{"profiles":[{"id":"` + identity + `","profileKey":"` + key + `"}],"total":1}`, false},
-		{"positive partial catalog", `{"profiles":[{"id":"` + identity + `","profile_key":"` + key + `"}],"total":12}`, false},
-		{"missing exact namespace", `{"profiles":[{"id":"` + identity + `","profile_key":"other/heartbeat-judgment"}]}`, true},
-		{"missing", `{"profiles":[]}`, true},
-		{"duplicates", `{"profiles":[{"id":"` + identity + `","profile_key":"` + key + `"},{"id":"` + identity + `","profile_key":"` + key + `"}]}`, true},
-		{"invalid identity", `{"profiles":[{"id":"not-uuid","profile_key":"` + key + `"}]}`, true},
-		{"null identity", `{"profiles":[{"profile_key":"` + key + `"}]}`, true},
-		{"unsupported schema", `{"profiles":[{"id":"` + identity + `","profile_key":"` + key + `","unknown_control":true}]}`, true},
-		{"truncated", `{"profiles":[`, true},
+		{name: "owner profile preserves budget and controls", profiles: []*domainpb.AgentProfile{{
+			Id: identity, ProfileKey: key, MaxWeightedTokens: 10000, Timeout: durationpb.New(600 * time.Second),
+			MaxTurns: 50, OwnerScenario: "prompt-manager", SourceHash: "original",
+			SandboxConfig: &domainpb.SandboxConfig{Mode: domainpb.SandboxMode_SANDBOX_MODE_PROTECTED},
+		}}},
+		{name: "positive partial catalog", profiles: []*domainpb.AgentProfile{{Id: identity, ProfileKey: key}}},
+		{name: "missing exact namespace", profiles: []*domainpb.AgentProfile{{Id: identity, ProfileKey: "other/heartbeat-judgment"}}, wantErr: true},
+		{name: "missing", profiles: []*domainpb.AgentProfile{}, wantErr: true},
+		{name: "duplicates", profiles: []*domainpb.AgentProfile{{Id: identity, ProfileKey: key}, {Id: identity, ProfileKey: key}}, wantErr: true},
+		{name: "invalid identity", profiles: []*domainpb.AgentProfile{{Id: "not-uuid", ProfileKey: key}}, wantErr: true},
+		{name: "missing identity", profiles: []*domainpb.AgentProfile{{ProfileKey: key}}, wantErr: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls int
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls++
-				if r.Method != http.MethodGet || r.URL.Path != "/api/v1/profiles" || r.URL.RawQuery != "" {
-					t.Errorf("unexpected request: %s %s", r.Method, r.URL)
-				}
-				fmt.Fprint(w, tc.body)
-			}))
-			defer server.Close()
-			profile, err := newTestClient(t, server).ResolveProfile(context.Background(), key)
+			client := newConnectTestClient(t, agentManagerConnectFixture{
+				listProfiles: func(_ context.Context, req *connect.Request[apipb.ListProfilesRequest]) (*connect.Response[apipb.ListProfilesResponse], error) {
+					calls++
+					if req.Msg == nil {
+						t.Fatal("missing ListProfiles request")
+					}
+					return connect.NewResponse(&apipb.ListProfilesResponse{Profiles: tc.profiles}), nil
+				},
+			})
+			profile, err := client.ResolveProfile(context.Background(), key)
 			if (err != nil) != tc.wantErr || calls != 1 {
 				t.Fatalf("profile=%v err=%v calls=%d", profile, err, calls)
 			}
 			if !tc.wantErr && (profile.Id != identity || profile.ProfileKey != key) {
 				t.Fatalf("identity lost: %v", profile)
 			}
-			if tc.name == "owner snake case and preserved budget" && (profile.MaxWeightedTokens != 10000 || profile.MaxTurns != 50 || profile.Timeout.AsDuration() != 600*time.Second || profile.OwnerScenario != "prompt-manager" || profile.SandboxConfig == nil) {
+			if tc.name == "owner profile preserves budget and controls" && (profile.MaxWeightedTokens != 10000 || profile.MaxTurns != 50 || profile.Timeout.AsDuration() != 600*time.Second || profile.OwnerScenario != "prompt-manager" || profile.SourceHash != "original" || profile.SandboxConfig == nil || profile.SandboxConfig.Mode != domainpb.SandboxMode_SANDBOX_MODE_PROTECTED) {
 				t.Fatalf("owner controls lost: %v", profile)
 			}
 		})

@@ -59,8 +59,9 @@ vi.mock('@/services/graphService', () => ({
   invalidateGraphCache: vi.fn(),
 }))
 
-vi.mock('@/hooks/useMediaQuery', () => ({
-  useIsMobile: vi.fn(() => false),
+vi.mock('@vrooli/react-component-library/useMediaQuery/1', () => ({
+  useMediaQuery: vi.fn(() => false),
+  useBreakpoint: () => true,
 }))
 
 vi.mock('@/hooks/use-theme', () => ({
@@ -173,8 +174,7 @@ vi.mock('@xyflow/react', async () => {
 import { getGraph } from '@/services/graphService'
 import { useGraphStore } from '@/stores/graphStore'
 import { GraphView } from './GraphView'
-import { useIsMobile } from '@/hooks/useMediaQuery'
-
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 function renderGraphView() {
   return render(<GraphView />)
 }
@@ -214,7 +214,7 @@ describe('GraphView', () => {
     localStorage.removeItem('pm.graphViewport')
     localStorage.removeItem('pm.graphViewSettings.v1')
     vi.clearAllMocks()
-    vi.mocked(useIsMobile).mockReturnValue(false)
+    vi.mocked(useMediaQuery).mockReturnValue(false)
   })
 
   afterEach(() => {
@@ -427,7 +427,7 @@ describe('GraphView', () => {
   it('should keep the mode toggle visible on mobile', async () => {
     const mockGetGraph = vi.mocked(getGraph)
     mockGetGraph.mockResolvedValue(MOCK_GRAPH_RESPONSE)
-    vi.mocked(useIsMobile).mockReturnValue(true)
+    vi.mocked(useMediaQuery).mockReturnValue(true)
 
     renderGraphView()
 

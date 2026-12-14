@@ -15,10 +15,11 @@ import { cn } from '@/lib/utils'
 import type { TeamDetails, TeamMember, UpdateMemberRequest } from '@/types/team'
 import type { AgentAppearance } from '@/types/agent'
 import { AgentColorBadge } from '@/components/shared/AgentColorBadge'
-import { CollapsibleSection } from '@/components/shared/CollapsibleSection'
+import { AlertDialog as ConfirmDialog } from '@vrooli/react-component-library/AlertDialog/2'
+import { MemberDetailDisclosure } from '@/components/shared/MemberDetailDisclosure'
 import * as heartbeatService from '@/services/heartbeatService'
 import * as memberFlowService from '@/services/memberFlowService'
-import { toast } from '@/hooks/use-toast'
+import { useNotifications } from '@/lib/notifications'
 import type { HeartbeatConfig } from '@/services/heartbeatService'
 import type { TopicDeclaration } from '@/types/topicsGraph'
 import { MemberScheduleSection } from './MemberScheduleSection'
@@ -27,7 +28,6 @@ import { MemberPromptPreview } from './MemberPromptPreview'
 import { MemberInboxTab } from './MemberInboxTab'
 import { useRunningAgents } from '@/hooks/useRunningAgents'
 import { useHeartbeatControlStatus } from '@/hooks/useHeartbeatControlStatus'
-import { ToastAction } from '@/components/ui/toast'
 import { runDetailPath } from '@/app/routes/route-paths'
 
 // ============================================================================
@@ -64,9 +64,9 @@ interface MemberDetailPanelProps {
 // ============================================================================
 
 const statusStyles: Record<string, string> = {
-  active: 'bg-green-500/20 text-green-400 border-green-500/30',
-  inactive: 'bg-slate-500/20 text-slate-400 border-slate-500/30',
-  pending: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
+  active: 'bg-app-success/20 text-app-success border-app-success/30',
+  inactive: 'bg-app-surface/20 text-app-muted-foreground border-app-border/30',
+  pending: 'bg-app-warning/20 text-app-warning border-app-warning/30',
 }
 
 function formatRelativePastTime(date: Date) {
@@ -110,6 +110,7 @@ export function MemberDetailPanel({
   onNavigateToAgentFiles,
   className,
 }: MemberDetailPanelProps) {
+  const toast = useNotifications()
   const navigate = useNavigate()
   // Running agent state from shared store
   const { runningAgents } = useRunningAgents()
@@ -164,6 +165,7 @@ export function MemberDetailPanel({
   // Dirty tracking
   const [isResponsibilitiesDirty, setIsResponsibilitiesDirty] = useState(false)
   const [isInstructionsDirty, setIsInstructionsDirty] = useState(false)
+  const [isRemoveConfirmOpen, setIsRemoveConfirmOpen] = useState(false)
 
   const reportNames = directReports.map((report) => report.displayName)
   const displayReports = reportNames.slice(0, 3)
@@ -322,14 +324,7 @@ export function MemberDetailPanel({
       toast({
         title: 'Heartbeat triggered',
         variant: 'success',
-        action: runId ? (
-          <ToastAction
-            altText="Open run"
-            onClick={() => navigate(runDetailPath(runId))}
-          >
-            Open Run
-          </ToastAction>
-        ) : undefined,
+        action: runId ? { label: 'Open Run', onSelect: () => navigate(runDetailPath(runId)) } : undefined,
       })
       const updated = await heartbeatService.getHeartbeat(team.id, member.agentId)
       if (updated) setHeartbeatConfig(updated)
@@ -339,7 +334,7 @@ export function MemberDetailPanel({
       console.error('Failed to trigger heartbeat:', err)
       toast({ title: 'Failed to trigger heartbeat', variant: 'destructive' })
     }
-  }, [team.id, member.agentId, navigate])
+  }, [team.id, member.agentId, navigate, toast])
 
   const recentHeartbeats = useMemo(() => {
     const entries: {
@@ -389,15 +384,17 @@ export function MemberDetailPanel({
   }, [heartbeatConfig?.lastExecution, recentHeartbeatLogs])
 
   // Handle remove member
-  const handleRemove = useCallback(async () => {
-    if (!confirm(`Remove ${member.displayName} from the team?`)) return
+  const handleRemove = useCallback(() => setIsRemoveConfirmOpen(true), [])
+
+  const confirmRemove = useCallback(async () => {
+    setIsRemoveConfirmOpen(false)
     try {
       await onRemoveMember(member.agentId)
       onClose()
     } catch (err) {
       console.error('Failed to remove member:', err)
     }
-  }, [member.agentId, member.displayName, onRemoveMember, onClose])
+  }, [member.agentId, onRemoveMember, onClose])
 
   const saveButton = (onClick: () => void, isDirty: boolean) => (
     <button
@@ -418,6 +415,14 @@ export function MemberDetailPanel({
 
   return (
     <div className={cn('h-full flex flex-col bg-card/50', className)}>
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." destructive closeLabel="Confirmation dialog"
+        open={isRemoveConfirmOpen}
+        title="Remove team member?"
+        description={`Remove ${member.displayName} from the team?`}
+        confirmLabel="Remove member"
+        onCancel={() => setIsRemoveConfirmOpen(false)}
+        onConfirm={() => void confirmRemove()}
+      />
       {/* Header */}
       <div className="flex-shrink-0 px-4 py-3 border-b border-border">
         <div className="flex items-center gap-3">
@@ -542,7 +547,7 @@ export function MemberDetailPanel({
         {activeSection === 'overview' && (
           <div className="space-y-4">
             {/* Relationships */}
-            <CollapsibleSection title="Relationships" defaultExpanded>
+            <MemberDetailDisclosure title="Relationships" defaultExpanded>
               <div className="grid gap-2">
                 <div className="flex items-center gap-2 text-sm">
                   <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
@@ -564,7 +569,7 @@ export function MemberDetailPanel({
                   )}
                 </div>
               </div>
-            </CollapsibleSection>
+            </MemberDetailDisclosure>
 
             {/* Roles */}
             <div className="space-y-4">
@@ -639,10 +644,10 @@ export function MemberDetailPanel({
                             <span
                               className={cn(
                                 'inline-block h-2 w-2 rounded-full flex-shrink-0',
-                                entry.status === 'completed' && 'bg-emerald-500',
-                                entry.status === 'failed' && 'bg-red-500',
-                                entry.status === 'cancelled' && 'bg-slate-400',
-                                entry.status === 'running' && 'bg-amber-500 animate-pulse'
+                                entry.status === 'completed' && 'bg-app-success',
+                                entry.status === 'failed' && 'bg-app-danger',
+                                entry.status === 'cancelled' && 'bg-app-surface-muted',
+                                entry.status === 'running' && 'bg-app-warning animate-pulse'
                               )}
                             />
                             <div className="min-w-0">
@@ -667,7 +672,7 @@ export function MemberDetailPanel({
                         )}
                       </div>
                       {(entry.status === 'failed' || entry.status === 'cancelled') && entry.error && (
-                        <p className="text-xs text-red-400 mt-1 px-3 truncate" title={entry.error}>
+                        <p className="text-xs text-app-danger mt-1 px-3 truncate" title={entry.error}>
                           {entry.error}
                         </p>
                       )}
@@ -678,7 +683,7 @@ export function MemberDetailPanel({
             </section>
 
             {/* Heartbeat Instructions */}
-            <CollapsibleSection
+            <MemberDetailDisclosure
               title="Heartbeat Instructions"
               id="section-heartbeat"
               isDirty={isInstructionsDirty}
@@ -714,10 +719,10 @@ Describe what this agent should do on each heartbeat..."
                   />
                 </div>
               )}
-            </CollapsibleSection>
+            </MemberDetailDisclosure>
 
             {/* Responsibilities */}
-            <CollapsibleSection
+            <MemberDetailDisclosure
               title="Responsibilities"
               id="section-responsibilities"
               isDirty={isResponsibilitiesDirty}
@@ -753,7 +758,7 @@ Describe what this agent is responsible for in this team..."
                   />
                 </div>
               )}
-            </CollapsibleSection>
+            </MemberDetailDisclosure>
           </div>
         )}
 

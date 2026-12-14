@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"prompt-manager/internal/store"
 
 	"github.com/gorilla/mux"
@@ -363,7 +365,7 @@ func TestTeamRunAccountingJoinsRecordedIDsAndDeduplicatesResumes(t *testing.T) {
 		"resumed": {
 			Id: "resumed", Status: ampb.RunStatus_RUN_STATUS_COMPLETE, HarnessKind: "codex", SessionId: "session",
 			RequestedModel: "requested", ActualModel: "actual", TerminalClass: "verdict", StopReason: "blocked",
-			Summary: &ampb.RunSummary{TokensUsed: 120},
+			Summary: &ampb.RunSummary{TokensUsed: 120, CostEstimate: 0.625},
 		},
 		"imported": {
 			Id: "imported", Status: ampb.RunStatus_RUN_STATUS_COMPLETE, ImportSourceHarness: "codex", ImportSourceSessionId: "session",
@@ -371,28 +373,14 @@ func TestTeamRunAccountingJoinsRecordedIDsAndDeduplicatesResumes(t *testing.T) {
 		},
 	}
 	reads := make(chan string, 10)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || !strings.HasPrefix(r.URL.Path, "/api/v1/runs/") {
-			t.Errorf("expected exact owner run read, got %s %s", r.Method, r.URL.Path)
-			http.Error(w, "unexpected request", http.StatusBadRequest)
-			return
-		}
-		id := r.URL.Path[len("/api/v1/runs/"):]
+	h.agentClient = newConnectTestClient(t, agentManagerConnectFixture{getRun: func(_ context.Context, req *connect.Request[amapi.GetRunRequest]) (*connect.Response[amapi.GetRunResponse], error) {
+		id := req.Msg.GetRunId()
 		reads <- id
 		if owner[id] == nil {
-			http.Error(w, "owner unavailable", http.StatusNotFound)
-			return
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("owner unavailable"))
 		}
-		wire, err := (protojson.MarshalOptions{UseProtoNames: true}).Marshal(&amapi.GetRunResponse{Run: owner[id]})
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(wire)
-	}))
-	defer server.Close()
-	h.agentClient = newTestClient(t, server)
+		return connect.NewResponse(&amapi.GetRunResponse{Run: owner[id]}), nil
+	}})
 	w := httptest.NewRecorder()
 	h.ListRuns(w, httptest.NewRequest(http.MethodGet, "/runs?accounting=true&team_id=team-a&start=2026-09-12T00:00:00Z&end=2026-09-13T00:00:00Z", nil))
 	if w.Code != http.StatusOK {
@@ -419,6 +407,9 @@ func TestTeamRunAccountingJoinsRecordedIDsAndDeduplicatesResumes(t *testing.T) {
 	usage := got["usage"].(map[string]any)
 	if usage["tokens"] != nil || usage["costUSD"] != nil || usage["qualifiedRuns"] != float64(0) || usage["reportedTokenRuns"] != float64(2) {
 		t.Fatalf("unqualified summary became qualified usage: %v", usage)
+	}
+	if got["estimatedCostUSD"] != 0.625 {
+		t.Fatalf("deduplicated reported estimate = %v, want 0.625", got["estimatedCostUSD"])
 	}
 	if len(reads) != 3 {
 		t.Fatalf("expected one read per exact owner id, got %d", len(reads))
@@ -642,15 +633,10 @@ func TestListRunsPreservesOwnerAccountingEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/runs" {
-			t.Errorf("unexpected owner request: %s %s", r.Method, r.URL)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(wire)
-	}))
-	defer server.Close()
-	h := NewHandlers(HandlersDeps{AgentClient: newTestClient(t, server)})
+	client := newConnectTestClient(t, agentManagerConnectFixture{listRuns: func(context.Context, *connect.Request[amapi.ListRunsRequest]) (*connect.Response[amapi.ListRunsResponse], error) {
+		return connect.NewResponse(owner), nil
+	}})
+	h := NewHandlers(HandlersDeps{AgentClient: client})
 	w := httptest.NewRecorder()
 	h.ListRuns(w, httptest.NewRequest(http.MethodGet, "/runs?limit=2", nil))
 	if w.Code != http.StatusOK {

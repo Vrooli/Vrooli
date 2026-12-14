@@ -99,7 +99,7 @@ export function LeversPanel({ tuning, override, onChange, onReset }: LeversPanel
                       {row.path.slice(group.length + 1)}
                     </label>
                     {row.impact && <p className="text-muted-foreground">{row.impact} update</p>}
-                    {errors[row.path] && <p id={`lever-error-${row.path}`} className="text-red-600 dark:text-red-400">{errors[row.path]}</p>}
+                    {errors[row.path] && <p id={`lever-error-${row.path}`} className="text-app-danger dark:text-app-danger">{errors[row.path]}</p>}
                   </td>
                   <td className="px-2 py-1 text-right">
                     {kind === 'choice' ? (

@@ -20,6 +20,7 @@ STATUSES = {"suspected", "open", "fixed", "inconclusive", "dismissed"}
 TERMINAL = {"fixed", "dismissed"}
 SEVERITIES = ("blocker", "major", "minor")
 PUBLICATION_BATCH_SIZE = 100
+_UNSET = object()
 
 # A publication cannot cite its own receipt as evidence. Imported baselines
 # stored the source report in this slot before an account was published.
@@ -58,6 +59,22 @@ def observed_at(data):
             raise ValueError()
     except ValueError:
         raise ValueError("observed_at must be the evidence time in RFC 3339 with a timezone") from None
+    return stamp.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def optional_review_at(data):
+    if "next_review_at" not in data or data["next_review_at"] is None:
+        return None
+    value = data["next_review_at"]
+    if (not isinstance(value, str) or
+            not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})", value.strip())):
+        raise ValueError("next_review_at must be an RFC 3339 timestamp with a timezone or null")
+    try:
+        stamp = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            raise ValueError()
+    except ValueError:
+        raise ValueError("next_review_at must be an RFC 3339 timestamp with a timezone or null") from None
     return stamp.astimezone(timezone.utc).isoformat(timespec="microseconds")
 
 
@@ -311,6 +328,9 @@ def decide(db, scope, decision):
     action = required(decision, "action")
     if action not in {"new", "update", "history", "handoff", "dismiss"}:
         raise ValueError(f"unknown action {action!r}")
+    if "next_review_at" in decision and action not in {"new", "update", "handoff"}:
+        raise ValueError("next_review_at is only supported for new, update, or handoff decisions")
+    review_at = optional_review_at(decision) if "next_review_at" in decision else _UNSET
     prior = prior_decision(db, scope, observation_id, decision)
     if prior is not None:
         return prior
@@ -338,7 +358,8 @@ def decide(db, scope, decision):
             return prior
         result = dict(observation_id=observation_id, action=action)
         if action != "dismiss":
-            result.update(advance_case(db, scope, observation_id, action, decision, sorted(observations), updates))
+            result.update(advance_case(db, scope, observation_id, action, decision, sorted(observations), updates,
+                                       review_at))
         db.execute(
             """INSERT INTO notices(memory_scope,observation_id,sequence,category_id,decision) VALUES (?,?,0,'',?)
                ON CONFLICT(memory_scope,observation_id) DO UPDATE SET decision=excluded.decision""",
@@ -347,7 +368,7 @@ def decide(db, scope, decision):
     return result
 
 
-def advance_case(db, scope, observation_id, action, decision, observations, updates):
+def advance_case(db, scope, observation_id, action, decision, observations, updates, review_at=_UNSET):
     if action == "new":
         associated = cases_for_evidence(db, scope, [observation_id])
         if associated:
@@ -391,6 +412,11 @@ def advance_case(db, scope, observation_id, action, decision, observations, upda
         for field in ("owner", "next_action"):
             if field in decision:
                 account[field] = required(decision, field)
+    if review_at is not _UNSET:
+        if review_at is None:
+            account.pop("next_review_at", None)
+        else:
+            account["next_review_at"] = review_at
     if action in {"history", "handoff"}:
         account["last_update"] = required(decision, "reason")
     else:

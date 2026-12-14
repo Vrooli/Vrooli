@@ -157,10 +157,9 @@ ID exists, PM retains that exact owner obligation as uncertain rather than
 creating competing work. Verified active/parked owners remain on the existing
 watch path, while a verified terminal owner allows a fresh dispatch under the
 current contract. Finite non-lead members and ordinary standing/non-delivery
-heartbeats remain supported without effort association. For receiver
-qualification and source handoff, follow §6.1 of the canonical
-[`large-effort-orchestration` skill](../../store/skills/packs/core/large-effort-orchestration/SKILL.md#61-commission-an-accurate-accessible-handoff)
-for the specific effort's goal home and source manifest.
+heartbeats remain supported without effort association. Finite delivery is
+retired ([RULES.md](../../../../docs/agent-system/RULES.md)); no receiver-qualification procedure is
+maintained for new finite teams.
 
 ### List Heartbeats
 

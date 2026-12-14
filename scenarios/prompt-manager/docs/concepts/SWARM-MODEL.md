@@ -65,7 +65,7 @@ The finite-team row describes an intended lifecycle, not a separate Prompt Manag
 
 ### Native delivery team commissioning
 
-Prepare the team and member heartbeat disabled. Before enablement, follow the reusable [large-effort-orchestration commissioning checklist](../../store/skills/packs/core/large-effort-orchestration/SKILL.md#61-commission-an-accurate-accessible-handoff) for receiver access to this effort's selected materials and for the actual member/profile/owner route. Keep source acceptance in the effort's canonical source manifest and immutable admitted task snapshot. Agent Manager owns effort enrollment and exact run identity. Prompt Manager has no bind/amend/retire or completion API for finite leaders. The normal parked orchestrator and child-watch route remains the continuation model; event check-ins are proposed and unavailable. See the [heartbeat CLI commissioning route](../reference/heartbeat-cli.md#native-delivery-team-commissioning).
+Prepare the team and member heartbeat disabled. Finite delivery is retired ([RULES.md](../../../../docs/agent-system/RULES.md)); do not enable a new delivery team. Keep source acceptance in the effort's canonical source manifest and immutable admitted task snapshot. Agent Manager owns effort enrollment and exact run identity. Prompt Manager has no bind/amend/retire or completion API for finite leaders. The normal parked orchestrator and child-watch route remains the continuation model; event check-ins are proposed and unavailable. See the [heartbeat CLI commissioning route](../reference/heartbeat-cli.md#native-delivery-team-commissioning).
 
 **Director Swarm and Effort Supervision have different decisions to make.**
 Director Swarm handles portfolio strategy, priorities, operator-readable work
@@ -75,7 +75,7 @@ justified, and whether delivery and supervision are worth their total cost. It
 normally addresses the orchestrator, not the orchestrator's workers. It does not
 replace Director Swarm, change the accepted destination, or obtain authority
 from being called a supervisor. See the
-[supervision ownership contract](../../../../docs/agent-system/EFFORT_SUPERVISION.md).
+[effort supervision contract](../../../agent-manager/docs/reference/effort-supervision.md#authority).
 
 The department analogy does not mean "one team per objective." Objectives and
 teams are many-to-many; a distinct regulated domain, cadence, and failure mode

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/researchhome"
@@ -321,7 +322,7 @@ func (h *handlers) list(ctx cliapp.OperationContext) (*libraryv1.ListLibraryResp
 		}
 		text := strings.ToLower(strings.Join([]string{p.GetName(), p.GetScenario(), p.GetPurpose(), p.GetDescription(), p.GetCoverage(), strings.Join(p.GetCalledBindingIds(), " ")}, " "))
 		score := 0
-		for _, term := range strings.Fields(query) {
+		for _, term := range searchTerms(query) {
 			if strings.Contains(text, term) {
 				score++
 			}
@@ -356,6 +357,12 @@ func (h *handlers) list(ctx cliapp.OperationContext) (*libraryv1.ListLibraryResp
 		programs = programs[:limit]
 	}
 	return &libraryv1.ListLibraryResponse{Programs: programs}, nil
+}
+
+func searchTerms(query string) []string {
+	return strings.FieldsFunc(strings.ToLower(query), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
+	})
 }
 
 func (h *handlers) get(ctx cliapp.OperationContext) (*libraryv1.GetLibraryResponse, error) {

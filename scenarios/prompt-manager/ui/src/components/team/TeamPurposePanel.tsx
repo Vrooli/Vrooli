@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Dialog } from '@/components/shared/Dialog'
+import { Dialog } from '@vrooli/react-component-library/Dialog/1'
 import { MarkdownRenderer } from '@/components/markdown/MarkdownRenderer'
 import type { Team, TeamDetails, UpdateTeamRequest } from '@/types/team'
 import { UpdateTeamRequestSchema } from '@/lib/schemas'
@@ -34,7 +34,7 @@ export function TeamModelHelp() {
   const ownerUrl = useAgentManagerUrl(open)
   return <>
     <button type="button" className="text-xs text-primary underline underline-offset-2" onClick={() => setOpen(true)}>How teams and efforts work</button>
-    <Dialog isOpen={open} onClose={() => setOpen(false)} title="Teams and efforts" maxWidth="max-w-3xl" appearance="theme">
+    <Dialog testId="prompt-manager-dialog" closeLabel="Close dialog" open={open} onClose={() => setOpen(false)} title="Teams and efforts" panelClassName="max-w-3xl" >
       <div className="space-y-4 text-sm text-muted-foreground">
         <p>A standing team maintains a responsibility over time. A finite delivery team works toward an accepted destination, then retires its recurring execution.</p>
         <p>Effort Supervision is a standing team. Its watches end individually while it remains available for other efforts. Director Swarm owns portfolio priorities; the effort orchestrator owns delivery and worker assignments.</p>

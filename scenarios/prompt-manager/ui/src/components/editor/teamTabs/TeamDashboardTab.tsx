@@ -85,12 +85,12 @@ const dashboardStatusCopy: Record<DashboardStatus, { label: string; tone: string
   loading: { label: 'Loading health', tone: 'text-muted-foreground', description: 'Reading current owner evidence.' },
   unknown: { label: 'Health unknown', tone: 'text-muted-foreground', description: 'Current owner health evidence is unavailable.' },
   idle: { label: 'Idle', tone: 'text-muted-foreground', description: 'The team is configured, but no owner execution has started yet.' },
-  healthy: { label: 'Healthy', tone: 'text-emerald-500', description: 'Recent owner evidence is current.' },
+  healthy: { label: 'Healthy', tone: 'text-app-success', description: 'Recent owner evidence is current.' },
   running: { label: 'Running', tone: 'text-primary', description: 'An owner execution is currently active.' },
-  attention: { label: 'Needs attention', tone: 'text-amber-500', description: 'Recent owner evidence includes a failed execution or retained unresolved ownership.' },
+  attention: { label: 'Needs attention', tone: 'text-app-warning', description: 'Recent owner evidence includes a failed execution or retained unresolved ownership.' },
   waiting: { label: 'Waiting for capacity', tone: 'text-muted-foreground', description: 'The exact owner request is retained and will retry on an eligible scheduled check when capacity is available.' },
-  blocked: { label: 'Blocked', tone: 'text-red-500', description: 'Work cannot advance until the next action is completed.' },
-  paused: { label: 'Paused', tone: 'text-amber-500', description: 'Execution is paused; current completion is not inferred.' },
+  blocked: { label: 'Blocked', tone: 'text-app-danger', description: 'Work cannot advance until the next action is completed.' },
+  paused: { label: 'Paused', tone: 'text-app-warning', description: 'Execution is paused; current completion is not inferred.' },
 }
 
 function initials(value: string): string {
@@ -674,7 +674,7 @@ export function TeamDashboardTab({
 
   return (
     <div className="space-y-6 pb-6 sm:pb-0" data-testid="team-dashboard" data-dashboard-status={dashboardStatus} data-dashboard-coverage={dashboardCoverage} data-dashboard-fixture={dashboardFixture ? 'true' : 'false'}>
-      {dashboardFixture && <div role="note" data-testid={selectors.teamDashboard.fixtureNotice} className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-300"><span className="font-semibold">Fixture preview:</span><span>{dashboardFixture.label} rendered against the current team shell. This is isolated visual evidence, not live execution health.</span></div>}
+      {dashboardFixture && <div role="note" data-testid={selectors.teamDashboard.fixtureNotice} className="flex items-start gap-2 rounded-xl border border-app-info/30 bg-app-info/10 px-3 py-2 text-xs text-app-info dark:text-app-info"><span className="font-semibold">Fixture preview:</span><span>{dashboardFixture.label} rendered against the current team shell. This is isolated visual evidence, not live execution health.</span></div>}
       <header className="space-y-4" aria-label="Team overview">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
@@ -699,9 +699,9 @@ export function TeamDashboardTab({
         </div>
 
         {dashboardStatus === 'paused' && (
-          <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
-            <PauseCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
-            <div><strong className="font-medium text-amber-500">Team is paused.</strong><p className="mt-0.5 text-muted-foreground">Existing activity is retained, but no current execution should be inferred.</p><p className="mt-1 text-foreground"><strong>Next:</strong> review retained evidence and resume only when explicitly authorized; then verify the next scheduled heartbeat.</p><a className="mt-2 inline-flex min-h-10 items-center rounded-lg border border-amber-500/40 px-3 text-xs font-medium text-amber-700 hover:bg-amber-500/10 dark:text-amber-300" href="#dashboard-activity">Review retained evidence</a></div>
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-app-warning/30 bg-app-warning/10 p-3 text-sm">
+            <PauseCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-app-warning" />
+            <div><strong className="font-medium text-app-warning">Team is paused.</strong><p className="mt-0.5 text-muted-foreground">Existing activity is retained, but no current execution should be inferred.</p><p className="mt-1 text-foreground"><strong>Next:</strong> review retained evidence and resume only when explicitly authorized; then verify the next scheduled heartbeat.</p><a className="mt-2 inline-flex min-h-10 items-center rounded-lg border border-app-warning/40 px-3 text-xs font-medium text-app-warning hover:bg-app-warning/10 dark:text-app-warning" href="#dashboard-activity">Review retained evidence</a></div>
           </div>
         )}
 
@@ -758,7 +758,7 @@ export function TeamDashboardTab({
       <section id="dashboard-people" aria-labelledby="people-heading" className="space-y-3">
         <div className="flex items-baseline justify-between gap-3"><h3 id="people-heading" className="text-base font-semibold text-foreground">People <span className="font-normal text-muted-foreground">({team.members.length})</span></h3><span className="text-xs text-muted-foreground">{team.members.length ? 'Registered members' : 'No members yet'}</span></div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {team.members.slice(0, 6).map((member) => <button key={member.agentId} type="button" onClick={() => onNavigateToMember?.(member.agentId)} className="flex min-h-12 items-start gap-3 rounded-xl border border-border bg-muted/20 px-3 py-2 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span aria-hidden="true" className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/15 text-xs font-semibold text-primary">{initials(member.displayName)}</span><span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium text-foreground">{member.displayName}</span><span className="block break-words text-xs text-muted-foreground">{member.status} · {member.roles.length ? member.roles.map((roleId) => roleNameMap.get(roleId) ?? roleId).join(', ') : 'registered member'}</span></span><span className={cn('mt-1 h-2 w-2 shrink-0 rounded-full', member.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400')} title={member.status} /></button>)}
+          {team.members.slice(0, 6).map((member) => <button key={member.agentId} type="button" onClick={() => onNavigateToMember?.(member.agentId)} className="flex min-h-12 items-start gap-3 rounded-xl border border-border bg-muted/20 px-3 py-2 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span aria-hidden="true" className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/15 text-xs font-semibold text-primary">{initials(member.displayName)}</span><span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium text-foreground">{member.displayName}</span><span className="block break-words text-xs text-muted-foreground">{member.status} · {member.roles.length ? member.roles.map((roleId) => roleNameMap.get(roleId) ?? roleId).join(', ') : 'registered member'}</span></span><span className={cn('mt-1 h-2 w-2 shrink-0 rounded-full', member.status === 'active' ? 'bg-app-success' : 'bg-app-surface-muted')} title={member.status} /></button>)}
           {team.members.length === 0 && <div className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground"><p>No members yet.</p><p className="mt-1">Add a member before expecting schedule or execution coverage.</p></div>}
         </div>
       </section>
@@ -811,7 +811,7 @@ export function TeamDashboardTab({
           </div>
           <p className="text-xs text-muted-foreground">{runtimeSummary}</p>
           {team.runtime.mode === 'single-process' && team.members.length === 0 && (
-            <p className="text-xs text-amber-600">Add at least one member before enabling single-process runtime.</p>
+            <p className="text-xs text-app-warning">Add at least one member before enabling single-process runtime.</p>
           )}
         </div>
       </section>
@@ -1023,10 +1023,10 @@ export function TeamDashboardTab({
 
         {/* Team-off warning */}
         {!team.enabled ? (
-          <div className="flex items-start gap-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg">
-            <Clock className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
+          <div className="flex items-start gap-3 p-3 bg-app-warning/10 border border-app-warning/30 rounded-lg">
+            <Clock className="h-4 w-4 text-app-warning mt-0.5 flex-shrink-0" />
             <div>
-                <p className="text-sm text-amber-500 font-medium">Scheduling is paused</p>
+                <p className="text-sm text-app-warning font-medium">Scheduling is paused</p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 No new heartbeats will run
                 {enabledHeartbeatCount > 0 ? ` (${enabledHeartbeatCount} configured)` : ''} while the team is paused.
@@ -1196,11 +1196,11 @@ export function TeamDashboardTab({
                   <span
                     className={cn(
                       'inline-block h-2 w-2 rounded-full flex-shrink-0',
-                      statusNormalized === 'completed' && 'bg-emerald-500',
-                      statusNormalized === 'failed' && 'bg-red-500',
-                      statusNormalized === 'cancelled' && 'bg-slate-400',
-                      statusNormalized === 'running' && 'bg-amber-500 animate-pulse',
-                      !['completed', 'failed', 'cancelled', 'running'].includes(statusNormalized) && 'bg-slate-400',
+                      statusNormalized === 'completed' && 'bg-app-success',
+                      statusNormalized === 'failed' && 'bg-app-danger',
+                      statusNormalized === 'cancelled' && 'bg-app-surface-muted',
+                      statusNormalized === 'running' && 'bg-app-warning animate-pulse',
+                      !['completed', 'failed', 'cancelled', 'running'].includes(statusNormalized) && 'bg-app-surface-muted',
                     )}
                   />
                   <span className="min-w-0 flex-1 break-words text-sm text-foreground">

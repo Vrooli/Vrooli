@@ -1,7 +1,12 @@
 package sourceledger
 
 import (
+	"bytes"
 	"context"
+	"log"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/vrooli/api-core/identity"
@@ -94,5 +99,43 @@ func TestInstallationRoutingRequiresLocalAuthority(t *testing.T) {
 				t.Fatalf("private installation transport = %v, want %v", got, tc.wantLocal)
 			}
 		})
+	}
+}
+
+func TestListPageFailureLogsRouteAndRedactedPageContext(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/vrooli.source_ledger.v1.journal.JournalService/ListEntries" {
+			t.Errorf("request path = %q", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"code":"invalid_argument","message":"request rejected"}`))
+	}))
+	defer server.Close()
+
+	var logs bytes.Buffer
+	previousWriter := log.Writer()
+	log.SetOutput(&logs)
+	defer log.SetOutput(previousWriter)
+
+	const cursor = "private-cursor-value"
+	client := NewAt(server.URL)
+	_, err := client.ListPage(context.Background(), "team:scenario-qa", cursor, 500)
+	if err == nil {
+		t.Fatal("ListPage error = nil, want HTTP 400")
+	}
+	line := logs.String()
+	for _, want := range []string{`transport="explicit"`, `endpoint="` + server.URL + `"`,
+		`resolved_url="` + server.URL + `/vrooli.source_ledger.v1.journal.JournalService/ListEntries"`,
+		`method="POST"`, `http_status=400`, `response_content_type="application/json"`,
+		`remote_error="invalid_argument:request rejected"`,
+		`scope="team:scenario-qa"`, `limit=500`, `cursor_present=true`,
+		`connect_code="invalid_argument"`, `request rejected`} {
+		if !strings.Contains(line, want) {
+			t.Errorf("diagnostic log missing %q: %s", want, line)
+		}
+	}
+	if strings.Contains(line, cursor) {
+		t.Fatalf("diagnostic log exposed raw cursor: %s", line)
 	}
 }

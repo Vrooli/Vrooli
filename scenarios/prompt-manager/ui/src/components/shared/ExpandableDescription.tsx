@@ -10,7 +10,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { cn } from '@/lib/utils'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vrooli/react-component-library/Skeleton/1'
 
 interface ExpandableDescriptionProps {
   value: string
@@ -114,8 +114,8 @@ export function ExpandableDescription({
   if (isLoading) {
     return (
       <div className={cn('space-y-1.5', className)}>
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-2/3" />
+        <Skeleton className="!min-h-0 !min-w-0 h-3 w-full" />
+        <Skeleton className="!min-h-0 !min-w-0 h-3 w-2/3" />
       </div>
     )
   }
@@ -144,13 +144,13 @@ export function ExpandableDescription({
           className={cn(
             'w-full px-2 py-1.5 bg-muted border rounded text-sm text-foreground resize-none',
             'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary',
-            error ? 'border-red-500' : 'border-border'
+            error ? 'border-app-danger' : 'border-border'
           )}
         />
         <p className="mt-0.5 text-[10px] text-muted-foreground">
           Ctrl+Enter to save, Escape to cancel
         </p>
-        {error && <p className="mt-1 text-xs text-red-400">{error}</p>}
+        {error && <p className="mt-1 text-xs text-app-danger">{error}</p>}
       </div>
     )
   }
@@ -171,7 +171,7 @@ export function ExpandableDescription({
         lineClampClass,
         disabled && 'cursor-not-allowed opacity-50',
         isEmpty && 'text-muted-foreground italic',
-        error && 'text-red-400',
+        error && 'text-app-danger',
         className
       )}
     >

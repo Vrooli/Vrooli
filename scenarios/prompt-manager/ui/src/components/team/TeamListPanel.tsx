@@ -124,8 +124,8 @@ export function TeamListPanel({
         className={cn(
           'px-1.5 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wide',
           isPaused
-            ? 'bg-red-500/15 text-red-500'
-            : 'bg-amber-500/15 text-amber-500'
+            ? 'bg-app-danger/15 text-app-danger'
+            : 'bg-app-warning/15 text-app-warning'
         )}
         title={status.pausedReason || status.resumeHint || 'Heartbeat auto-pause state'}
       >
@@ -201,7 +201,7 @@ export function TeamListPanel({
               if (!isSelectMode) onSelectTeam(team.id)
             }}
           >
-            <div className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full', team.archived ? 'bg-slate-500/20' : team.enabled ? 'bg-primary/20' : 'bg-muted')}><Users className={cn('h-4 w-4', team.archived ? 'text-slate-400' : team.enabled ? 'text-primary' : 'text-muted-foreground')} /></div>
+            <div className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full', team.archived ? 'bg-app-surface/20' : team.enabled ? 'bg-primary/20' : 'bg-muted')}><Users className={cn('h-4 w-4', team.archived ? 'text-app-muted-foreground' : team.enabled ? 'text-primary' : 'text-muted-foreground')} /></div>
             <div className="min-w-0 flex-1 space-y-1"><p className="truncate text-sm font-medium text-foreground">{team.displayName}</p><TeamPurposeBadges team={team} /><div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>{team.memberCount} member{team.memberCount !== 1 ? 's' : ''}</span><span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">{team.archived ? 'Archived' : team.enabled ? 'Enabled' : 'Disabled'}</span>{renderHeartbeatChip(team.id)}</div></div>
           </button>}
           className="h-full w-full"

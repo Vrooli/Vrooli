@@ -237,6 +237,32 @@ func TestLibraryDiscoveryOmitsSourceAndExplicitGetRetainsIt(t *testing.T) {
 	require.Equal(t, strings.Repeat("large source\n", 1000), got.Program.Source)
 }
 
+type healthDiscoveryLibraryServer struct {
+	libraryconnect.UnimplementedLibraryServiceHandler
+}
+
+func (healthDiscoveryLibraryServer) ListLibrary(context.Context, *connect.Request[libraryv1.ListLibraryRequest]) (*connect.Response[libraryv1.ListLibraryResponse], error) {
+	return connect.NewResponse(&libraryv1.ListLibraryResponse{Programs: []*sharedv1.LibraryProgram{{
+		Name: "program-runtime.supervision-sweep", Scenario: "program-runtime", Kind: "contract",
+		Purpose: "Read fleet lifecycle state and report running/health for named delivery-scenario sets.",
+	}}}), nil
+}
+
+func TestLibraryDiscoveryMatchesPunctuatedNeutralHealthQuery(t *testing.T) {
+	_, handler := libraryconnect.NewLibraryServiceHandler(healthDiscoveryLibraryServer{})
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	h := &handlers{client: libraryconnect.NewLibraryServiceClient(server.Client(), server.URL)}
+	ctx, err := cliapp.NewTestRunContextFromArgs(
+		cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "query", Required: true}}, Flags: []cliapp.Flag{{Name: "kind"}, {Name: "limit"}}},
+		[]string{"Find the service owner procedure, then check current service health.", "--kind", "contract", "--limit", "20"}, nil, nil, nil,
+	)
+	require.NoError(t, err)
+	got, err := h.list(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "program-runtime.supervision-sweep", got.Programs[0].Name)
+}
+
 // An agent session's library run counts as an agent run unless it says
 // otherwise; outside one, or with VROOLI_CALLER=human, it is the operator's.
 func TestUnsetProvenanceFollowsTheCaller(t *testing.T) {

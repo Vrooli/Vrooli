@@ -64,7 +64,7 @@ agents retain their actual grants, including fixed slice boundaries.
 | Reach a named maturity target. | The provider-owned target and evidence, not a copied ladder or local score. |
 | Fix a bounded defect. | Use the owning repair method directly; do not expand it into a campaign. |
 | Explore within a bounded investment. | Return findings and remaining work at the agreed limit, not a full-development claim. |
-| Run a long delivery goal continuously. | Use `large-effort-orchestration` (epochs); apply only this skill's evidence judgment inside an epoch. |
+| Run a long delivery goal continuously. | Make it a research topic (`research-coordination`); apply only this skill's evidence judgment inside a workstream. |
 
 A profile prioritizes work; it cannot redefine completion. Do not default to zero
 findings or a comprehensive green suite for ordinary development.

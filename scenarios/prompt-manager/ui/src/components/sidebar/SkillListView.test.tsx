@@ -64,7 +64,7 @@ describe('SkillListView', () => {
     const skills = [skill({ id: '1', name: 'A' })]
     render(<SkillListView {...defaultProps} skills={skills} dirtyItemIds={new Set(['1'])} />)
     // Dirty dot is a 2x2 amber circle
-    const dots = document.querySelectorAll('.bg-amber-500')
+    const dots = document.querySelectorAll('.bg-app-warning')
     expect(dots.length).toBeGreaterThan(0)
   })
 

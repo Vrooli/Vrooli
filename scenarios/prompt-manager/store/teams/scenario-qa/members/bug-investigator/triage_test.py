@@ -16,6 +16,7 @@ class Memory:
         self.notices = {}
         self.publications = {}
         self.recall_hits = []
+        self.recall_error = None
         self.missing_category = None
         self.lose_receipt = False
         self.publication_denied = False
@@ -34,6 +35,8 @@ class Memory:
         if args[:2] == ("recall", "zoom"):
             return {"constituents": [self.entries[args[-1]]]} if args[-1] in self.entries else {}
         if args[0] == "recall":
+            if self.recall_error:
+                raise ValueError(self.recall_error)
             return {"hits": self.recall_hits}
         if args[0] == "remember":
             if self.publication_denied:
@@ -138,6 +141,185 @@ class DefectTriageTest(unittest.TestCase):
         state = triage.lookup(self.db, case)[1]["states"][0]
         self.assertEqual(state["status"], "inconclusive")
         self.assertEqual(state["evidence_ids"], ["contradiction", "local-fix"])
+
+    def test_failed_command_publication_keeps_revision_for_supported_retry(self):
+        scope = triage.DEFAULT_SCOPE
+        self.memory.capture("source-observation", "The reported capture failure is reproducible")
+        decision = self.path.with_name("decision.json")
+        decision.write_text(json.dumps(dict(
+            action="new", observation_id="source-observation", title="Capture failure",
+            owner="bug-investigator", next_action="Verify the fix", scope="test build",
+            status="open", summary="Capture fails on the supported test build",
+            observed_at="2026-12-10T10:00:00Z",
+        )), encoding="utf-8")
+
+        def invoke(*args, exit_code=0):
+            output, errors = io.StringIO(), io.StringIO()
+            with patch.object(sys, "argv", ["triage.py", "--state", str(self.path), *args]), \
+                    redirect_stdout(output), redirect_stderr(errors):
+                self.assertEqual(triage.main(), exit_code, errors.getvalue())
+            return (json.loads(output.getvalue()) if exit_code == 0 else None), errors.getvalue()
+
+        self.memory.publication_denied = True
+        _, errors = invoke("decide", str(decision), exit_code=1)
+        self.assertIn("Decision saved locally for source-observation", errors)
+        self.assertIn("Retry publish when Memory recovers", errors)
+        state, _ = invoke("status")
+        self.assertEqual(state["pending_publications"], 1)
+        case = invoke("cases")[0]["cases"][0]
+        self.assertEqual(case["evidence_ids"], ["source-observation"])
+        self.assertEqual(case["states"][0]["decision_source_id"], "source-observation")
+        self.assertEqual(case["revision"], 1)
+        self.assertEqual(self.memory.entries.keys(), {"source-observation"})
+
+        self.memory.publication_denied = False
+        published, _ = invoke("publish")
+        self.assertEqual(published, {"published": 1, "pending_publications": 0})
+        replayed, _ = invoke("publish")
+        self.assertEqual(replayed, {"published": 0, "pending_publications": 0})
+        self.assertEqual(len(self.memory.publications), 1)
+        account = next(iter(self.memory.publications.values()))["evidence"]
+        self.assertEqual(account["evidence_ids"], ["source-observation"])
+        self.assertEqual(account["states"][0]["decision_source_id"], "source-observation")
+        self.assertEqual(len(self.memory.entries), 1)
+
+    def test_next_review_schedule_is_explicit_normalized_preserved_and_clearable(self):
+        scope = triage.DEFAULT_SCOPE
+        self.memory.capture("scheduled-report", "The supported build still fails")
+        created = triage.decide(self.db, scope, dict(
+            action="new", observation_id="scheduled-report", title="Persistent failure",
+            owner="bug-investigator", next_action="Reproduce on the supported build",
+            next_review_at="2026-12-20T12:00:00-05:00", scope="supported build", status="open",
+            summary="Failure is reproducible", observed_at="2026-12-12T10:00:00Z",
+        ))
+        case_id = created["case_id"]
+        account = triage.lookup(self.db, case_id)[1]
+        self.assertEqual(account["next_review_at"], "2026-12-20T17:00:00.000000+00:00")
+
+        self.memory.capture("follow-up", "The defect remains reproducible")
+        triage.decide(self.db, scope, dict(
+            action="update", observation_id="follow-up", case_id=case_id,
+            scope="supported build", status="open", summary="Follow-up confirms failure",
+            observed_at="2026-12-13T10:00:00Z",
+        ))
+        self.assertEqual(triage.lookup(self.db, case_id)[1]["next_review_at"],
+                         "2026-12-20T17:00:00.000000+00:00")
+
+        self.memory.capture("late-follow-up", "A late observation confirms the original failure")
+        late = triage.decide(self.db, scope, dict(
+            action="update", observation_id="late-follow-up", case_id=case_id,
+            scope="supported build", status="open", summary="Older evidence remains historical",
+            observed_at="2026-12-11T10:00:00Z", next_review_at="2026-12-21T10:00:00Z",
+        ))
+        self.assertEqual(late["effect"], "history")
+        self.assertEqual(triage.lookup(self.db, case_id)[1]["next_review_at"],
+                         "2026-12-21T10:00:00.000000+00:00")
+
+        self.memory.capture("schedule-cleared", "The review date is no longer agreed")
+        triage.decide(self.db, scope, dict(
+            action="handoff", observation_id="schedule-cleared", case_id=case_id,
+            reason="Review timing needs owner agreement", next_action="Confirm the review cadence",
+            next_review_at=None,
+        ))
+        self.assertNotIn("next_review_at", triage.lookup(self.db, case_id)[1])
+
+    def test_next_review_schedule_rejects_invalid_or_timezone_free_timestamps(self):
+        for value in ("not-a-date", "2026-12-20T12:00:00", "2026-12-20 12:00:00-05:00"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "next_review_at"):
+                triage.optional_review_at({"next_review_at": value})
+        with self.assertRaisesRegex(ValueError, "only supported"):
+            triage.decide(self.db, triage.DEFAULT_SCOPE, dict(
+                action="history", observation_id="history", case_id="unused",
+                reason="Historical observation", next_review_at="2026-12-20T12:00:00Z",
+            ))
+
+    def test_multiscope_case_stays_active_until_all_scopes_are_terminal_and_reopens(self):
+        scope = triage.DEFAULT_SCOPE
+        self.memory.capture("initial-report", "Capture fails on local and remote builds")
+        created = triage.decide(self.db, scope, dict(
+            action="new", observation_id="initial-report", title="Capture regression",
+            owner="bug-investigator", next_action="Check local and remote builds",
+            scope="local", status="suspected", summary="Scope not yet reproduced",
+            observed_at="2026-12-01T10:00:00Z",
+        ))
+        case_id = created["case_id"]
+
+        self.memory.capture("partial-fix", "Local passes, remote still times out")
+        triage.decide(self.db, scope, dict(
+            action="update", observation_id="partial-fix", case_id=case_id,
+            next_action="Resolve the remote timeout", states=[
+                dict(scope="local", status="fixed", observed_at="2026-12-02T10:00:00Z",
+                     summary="Local capture passes", evidence_ids=["initial-report"]),
+                dict(scope="remote", status="open", observed_at="2026-12-02T10:00:00Z",
+                     summary="Remote capture still times out", evidence_ids=["initial-report"]),
+            ],
+        ))
+        active = triage.cases(self.db, scope, "", 10, False, "")["cases"]
+        self.assertEqual([case["case_id"] for case in active], [case_id])
+        self.assertEqual({state["scope"]: state["status"] for state in active[0]["states"]},
+                         {"local": "fixed", "remote": "open"})
+
+        self.memory.capture("remote-dismissal", "The old remote environment is unsupported")
+        triage.decide(self.db, scope, dict(
+            action="update", observation_id="remote-dismissal", case_id=case_id,
+            next_action="Monitor supported environments", states=[
+                dict(scope="remote", status="dismissed", observed_at="2026-12-03T10:00:00Z",
+                     summary="Unsupported remote environment; retained as an explicit scoped disposition",
+                     evidence_ids=["initial-report"]),
+            ],
+        ))
+        self.assertEqual(triage.cases(self.db, scope, "", 10, False, "")["cases"], [])
+        closed = triage.cases(self.db, scope, "", 10, True, "")["cases"]
+        self.assertEqual(len(closed), 1)
+        self.assertEqual({state["scope"]: state["status"] for state in closed[0]["states"]},
+                         {"local": "fixed", "remote": "dismissed"})
+        self.assertIn("Unsupported remote environment", closed[0]["states"][1]["summary"])
+        self.assertEqual(closed[0]["evidence_ids"], ["initial-report", "partial-fix", "remote-dismissal"])
+
+        self.memory.capture("remote-contradiction", "The supported remote environment also fails")
+        triage.decide(self.db, scope, dict(
+            action="update", observation_id="remote-contradiction", case_id=case_id,
+            next_action="Reproduce and repair the supported remote failure", states=[
+                dict(scope="remote", status="inconclusive", observed_at="2026-12-04T10:00:00Z",
+                     summary="New supported-environment evidence contradicts the dismissal",
+                     evidence_ids=["remote-dismissal"]),
+            ],
+        ))
+        reopened = triage.cases(self.db, scope, "", 10, False, "")["cases"]
+        self.assertEqual([case["case_id"] for case in reopened], [case_id])
+        self.assertEqual({state["scope"]: state["status"] for state in reopened[0]["states"]},
+                         {"local": "fixed", "remote": "inconclusive"})
+        self.assertEqual(reopened[0]["next_action"], "Reproduce and repair the supported remote failure")
+        self.assertIn("remote-dismissal", reopened[0]["evidence_ids"])
+        self.assertIn("remote-contradiction", reopened[0]["evidence_ids"])
+
+    def test_old_case_stays_active_when_source_notice_disappears_or_unrelated_check_passes(self):
+        scope = triage.DEFAULT_SCOPE
+        self.memory.capture("old-failure", "A durable defect report")
+        created = triage.decide(self.db, scope, dict(
+            action="new", observation_id="old-failure", title="Persistent defect",
+            owner="bug-investigator", next_action="Verify the original failure",
+            scope="supported build", status="open", summary="The failure has not been resolved",
+            observed_at="2024-01-01T10:00:00Z",
+        ))
+        case_id = created["case_id"]
+
+        self.assertEqual(triage.sync(self.db, scope, 1)["accepted"], 0)
+        self.memory.capture("unrelated-green-check", "A different suite passed")
+        self.memory.notices["defect-report"] = [(1, "unrelated-green-check")]
+        self.assertEqual(triage.sync(self.db, scope, 1)["accepted"], 1)
+        reviewed = triage.review(self.db, scope, "unrelated-green-check", "different suite")
+        self.assertEqual(reviewed["related_cases"], [])
+        self.memory.recall_error = "semantic retrieval unavailable"
+        with self.assertRaisesRegex(ValueError, "semantic retrieval unavailable"):
+            triage.review(self.db, scope, "old-failure", "related issue")
+
+        active = triage.cases(self.db, scope, "", 10, False, "")["cases"]
+        self.assertEqual([case["case_id"] for case in active], [case_id])
+        self.assertEqual(active[0]["owner"], "bug-investigator")
+        self.assertEqual(active[0]["next_action"], "Verify the original failure")
+        self.assertEqual(active[0]["states"][0]["status"], "open")
+        self.assertEqual(active[0]["evidence_ids"], ["old-failure"])
 
     def test_ambiguous_notice_is_retained_without_case(self):
         scope = triage.DEFAULT_SCOPE

@@ -29,7 +29,10 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterable
 
-from contracts import _json_equal, _matches_type
+if __package__:
+    from .contracts import _json_equal, _matches_type
+else:  # standalone.py imports this module as a top-level host helper
+    from contracts import _json_equal, _matches_type
 try:
     from .bridge_transport import open_bridge_request as _open_bridge_request
 except ImportError:  # launched by absolute path without the host package on sys.path

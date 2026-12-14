@@ -283,7 +283,7 @@ export function RunInvestigationTab({ runId, className }: RunInvestigationTabPro
             <span>Refresh</span>
           </button>
         </div>
-        {error && <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3"><p className="text-sm text-red-400">{error}</p></div>}
+        {error && <div className="rounded-lg border border-app-danger/30 bg-app-danger/10 p-3"><p className="text-sm text-app-danger">{error}</p></div>}
         <div className="rounded-lg border border-border bg-muted/40 p-4 space-y-2">
           <p className="text-sm font-medium">{diagnosis ? `${diagnosis.condition ?? 'unknown'} · ${diagnosis.disposition ?? 'inconclusive'}` : 'Diagnosis pending'}</p>
           {diagnosis?.summary && <p className="text-sm text-muted-foreground">{diagnosis.summary}</p>}
@@ -299,8 +299,8 @@ export function RunInvestigationTab({ runId, className }: RunInvestigationTabPro
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
-          <p className="text-sm text-red-400">{error}</p>
+        <div className="rounded-lg border border-app-danger/30 bg-app-danger/10 p-3">
+          <p className="text-sm text-app-danger">{error}</p>
         </div>
       )}
 
@@ -430,7 +430,7 @@ export function RunInvestigationTab({ runId, className }: RunInvestigationTabPro
                 aria-label="Copy investigation JSON"
                 className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
               >
-                {copiedJson ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedJson ? <Check className="h-3.5 w-3.5 text-app-success" /> : <Copy className="h-3.5 w-3.5" />}
                 <span className="hidden sm:inline">{copiedJson ? 'Copied' : 'Copy JSON'}</span>
               </button>
             </div>
@@ -440,10 +440,10 @@ export function RunInvestigationTab({ runId, className }: RunInvestigationTabPro
             <span
               className={cn(
                 'h-2.5 w-2.5 rounded-full',
-                isActiveStatus(selectedInvestigation.status) && 'bg-emerald-500',
-                selectedInvestigation.status === 'completed' && 'bg-blue-500',
-                selectedInvestigation.status === 'failed' && 'bg-red-500',
-                !isActiveStatus(selectedInvestigation.status) && selectedInvestigation.status !== 'completed' && selectedInvestigation.status !== 'failed' && 'bg-slate-500'
+                isActiveStatus(selectedInvestigation.status) && 'bg-app-success',
+                selectedInvestigation.status === 'completed' && 'bg-app-primary',
+                selectedInvestigation.status === 'failed' && 'bg-app-danger',
+                !isActiveStatus(selectedInvestigation.status) && selectedInvestigation.status !== 'completed' && selectedInvestigation.status !== 'failed' && 'bg-app-surface'
               )}
             />
             <span className="text-xs text-muted-foreground">
@@ -533,7 +533,7 @@ export function RunInvestigationTab({ runId, className }: RunInvestigationTabPro
 
           {applyRun && (
             <div className="space-y-2">
-              <p className="text-xs text-amber-400 font-medium">Apply run ({applyRun.status})</p>
+              <p className="text-xs text-app-warning font-medium">Apply run ({applyRun.status})</p>
               <EventsDisplay runId={applyRun.id} live={isActiveStatus(applyRun.status)} />
             </div>
           )}

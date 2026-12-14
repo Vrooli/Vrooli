@@ -15,7 +15,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { toast } from '@/hooks/use-toast'
+import { useNotifications } from '@/lib/notifications'
 import type { Agent } from '@/types/agent'
 import type { PromptSection, AgentTeamMembership } from '@/lib/schemas'
 import * as agentService from '@/services/agentService'
@@ -51,6 +51,7 @@ export function PromptTab({
   selectedTeamId: controlledTeamId,
   onSelectedTeamIdChange,
 }: PromptTabProps) {
+  const toast = useNotifications()
   const [sections, setSections] = useState<PromptSection[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -114,7 +115,7 @@ export function PromptTab({
     } catch {
       toast({ title: 'Copy failed', description: 'Unable to copy. Try again.' })
     }
-  }, [sections])
+  }, [sections, toast])
 
   const toggleCollapsed = useCallback((index: number) => {
     setCollapsedSections((prev) => {
@@ -232,7 +233,7 @@ export function PromptTab({
 
       {/* Unsaved warning */}
       {hasUnsavedChanges && (
-        <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-200/90">
+        <div className="rounded-md border border-app-warning/40 bg-app-warning/10 px-3 py-2 text-xs text-app-warning dark:text-app-warning/90">
           Preview uses last saved files. Save changes to update.
         </div>
       )}
@@ -244,7 +245,7 @@ export function PromptTab({
             Building prompt preview…
           </div>
         ) : error ? (
-          <div className="flex h-32 items-center justify-center text-sm text-amber-700 dark:text-amber-200">
+          <div className="flex h-32 items-center justify-center text-sm text-app-warning dark:text-app-warning">
             {error}
           </div>
         ) : sections.length === 0 ? (

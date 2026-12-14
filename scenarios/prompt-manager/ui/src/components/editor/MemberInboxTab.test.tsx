@@ -166,7 +166,7 @@ describe('MemberInboxTab', () => {
     })
   })
 
-  it('drop action deletes entry and removes it from the view', async () => {
+  it('drop action closes entry and removes it from the unrouted view', async () => {
     mockedList.mockResolvedValue([sampleEntry])
     mockedDrop.mockResolvedValue(undefined)
 

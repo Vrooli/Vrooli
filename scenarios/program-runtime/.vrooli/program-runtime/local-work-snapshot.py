@@ -5,10 +5,10 @@ import json
 import os
 
 inputs = program.inputs()
-envelope = program.envelope('program-runtime.local-work-snapshot', '2')
+envelope = program.envelope('program-runtime.local-work-snapshot', '5')
 STATES = ('pending', 'starting', 'running', 'needs_review', 'parked', 'unknown', 'complete', 'failed', 'cancelled')
-SAMPLES = ('teams', 'objectives', 'swarm_goals', 'research_topics', 'research_runs', 'program_usage')
-DEFAULTS = {'research_root': '', 'row_limit': 4, 'run_statuses': list(STATES[:7]), 'run_offsets': {}, 'sample_offsets': {}, 'effort_page_token': '', 'usage_window_days': 7, 'team_ids': [], 'team_task_offsets': {}}
+SAMPLES = ('teams', 'objectives', 'swarm_goals', 'research_topics', 'research_commissions', 'program_usage')
+DEFAULTS = {'research_root': '', 'row_limit': 4, 'run_statuses': list(STATES[:7]), 'run_offsets': {}, 'sample_offsets': {}, 'swarm_execution_offset': 0, 'effort_page_token': '', 'usage_window_days': 7, 'team_ids': [], 'team_task_offsets': {}}
 RESEARCH_WORKSPACE_REVIEW_DIGEST = '7370a5f43c74f72277829a370a51221396e75f9a92a24eb1aa6f23cd41d37f97'
 config = {}
 
@@ -75,7 +75,7 @@ def failed(item, exc):
     envelope['errors'].append({'class': klass, 'detail': item['owner_locator'] + ': ' + detail, 'where': 'collect'})
 
 
-def rows_read(name, locator, scope, call, project, offset=0, page=False):
+def rows_read(name, locator, scope, call, project, offset=0, page=False, validate_meta=None):
     item = source(name, locator, scope)
     try:
         handle = call()
@@ -83,6 +83,8 @@ def rows_read(name, locator, scope, call, project, offset=0, page=False):
         meta = handle.meta()
         if not isinstance(meta, dict):
             raise ValueError('owner metadata is not an object')
+        if validate_meta is not None:
+            validate_meta(meta, count)
         item['response_rows'] = count
         take = min(count, offset + config['row_limit'], 200)
         rows = handle.head(take)
@@ -119,6 +121,8 @@ def step_validate():
         values = config[key]
         if not isinstance(values, dict) or any(k not in allowed or isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= maximum for k, v in values.items()):
             return program.fail('failed', 'invalid_input', 'invalid ' + key, 'validate')
+    if isinstance(config['swarm_execution_offset'], bool) or not isinstance(config['swarm_execution_offset'], int) or not 0 <= config['swarm_execution_offset'] <= 1000000:
+        return program.fail('failed', 'invalid_input', 'swarm_execution_offset outside allowed range', 'validate')
     team_ids = config['team_ids']
     if not isinstance(team_ids, list) or len(team_ids) > 4 or any(not isinstance(x, str) or not x or len(x) > 128 or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_' for c in x) for x in team_ids) or len(set(team_ids)) != len(team_ids):
         return program.fail('failed', 'invalid_input', 'team_ids must contain up to four unique owner IDs', 'validate')
@@ -134,7 +138,7 @@ def step_validate():
     envelope['inputs'] = config
     envelope['signals'] = {'collected_at': now(), 'sources': {}, 'output_truncated': False,
         'coverage': {'kind': 'bounded_observation', 'selected_team_ids': team_ids, 'unselected_run_statuses': [s for s in STATES if s not in statuses],
-                     'not_collected': ['native process liveness', 'team queues and task boards outside explicitly selected team_ids', 'Swarm execution records', 'research scientific acceptance', 'Flywheel ownership and matches']},
+                     'not_collected': ['native process liveness', 'team queues and task boards outside explicitly selected team_ids', 'research scientific acceptance', 'Flywheel ownership and matches']},
         'reconciliation': {'decision': 'review_required', 'relations': [],
             'allowed_relations': ['contributes_to', 'depends_on', 'duplicates', 'validates', 'informs', 'follow_up_candidate', 'local_only', 'cloud_only'],
             'required_per_relation': ['source-native identities', 'source evidence and time', 'confidence', 'owning outcome and reviewer'],
@@ -188,6 +192,16 @@ def effort_row(row):
 def goal_row(row):
     result = pick(row.get('goal'), ('name', 'title', 'status', 'targets', 'servesDeliverable', 'updated', 'archivedAt'))
     result.update(entity_type='swarm_goal', execution_liveness='not_checked', accepted_outcome='unverified')
+    return result
+
+
+def swarm_execution_row(row):
+    result = pick(row, ('executionId', 'backlogKind', 'backlogName', 'status', 'mode', 'createdAt', 'updatedAt', 'taskId', 'runId', 'startedAt', 'finishedAt', 'failureReason', 'startedBy', 'operation'))
+    if not isinstance(result.get('executionId'), str) or not result['executionId']:
+        raise ValueError('Swarm execution is missing its native identity')
+    if not isinstance(result.get('status'), str) or not result['status']:
+        raise ValueError('Swarm execution is missing its native status')
+    result.update(entity_type='swarm_execution', execution_liveness='unverified', accepted_outcome='unverified')
     return result
 
 
@@ -286,42 +300,100 @@ def teams_read():
             failed(item, exc)
 
 
+def research_topic_row(row):
+    topic = row.get('topic')
+    if not isinstance(topic, str) or not topic or len(topic) > 128 or '\0' in topic:
+        raise ValueError('Research Desk returned an invalid topic identity')
+    check = row.get('missionCheck')
+    if not isinstance(check, dict):
+        raise ValueError('Research Desk returned an invalid mission check')
+    evidence = check.get('evidence')
+    if not isinstance(evidence, dict) or evidence.get('known') is not True:
+        raise ValueError('Research Desk mission check is unknown or missing evidence')
+    workstreams = check.get('workstreams')
+    if not isinstance(workstreams, list) or any(
+            not isinstance(workstream, dict)
+            or not isinstance(workstream.get('id'), str) or not workstream['id']
+            or not isinstance(workstream.get('status'), str) or not workstream['status']
+            for workstream in workstreams):
+        raise ValueError('Research Desk returned invalid mission workstreams')
+    unreadable = row.get('unreadable', [])
+    if not isinstance(unreadable, list):
+        raise ValueError('Research Desk returned invalid unreadable-run evidence')
+    result = pick(row, ('topic', 'commissionIds', 'liveCommissionIds', 'pausedCommissionIds',
+                        'limitedCommissionIds', 'haltedCommissionIds', 'aliases'))
+    title = row.get('title')
+    if isinstance(title, dict) and 'value' in title:
+        result['title'] = bounded(title['value'])
+    mission = row.get('mission')
+    if isinstance(mission, dict):
+        result['mission'] = pick(mission, ('name', 'path', 'bytes', 'modified'))
+    result['mission_check'] = pick(check, ('mode', 'open', 'active', 'landed', 'errors', 'warnings', 'evidence'))
+    result['mission_check']['workstreams'] = [pick(workstream, ('id', 'status', 'title')) for workstream in workstreams[:8]]
+    result['mission_check']['workstreams_omitted'] = max(0, len(workstreams) - 8)
+    result['unreadable_run_evidence'] = bounded(unreadable)
+    last_write = row.get('lastResearchWrite')
+    if isinstance(last_write, dict):
+        result['last_research_write'] = pick(last_write, ('commissionId', 'commissionState', 'topic', 'at', 'note'))
+    last_review = row.get('lastReview')
+    if isinstance(last_review, dict):
+        result['last_review'] = pick(last_review, ('reviewId', 'file'))
+    result['entity_type'] = 'research_topic'
+    result['accepted_outcome'] = 'unverified'
+    return result
+
+
+def research_commission_row(row):
+    identity = row.get('id')
+    if not isinstance(identity, str) or not identity or len(identity) > 128 or '\0' in identity:
+        raise ValueError('Research Desk returned an invalid commission identity')
+    result = pick(row, ('id', 'folder', 'title', 'state', 'stateRule', 'stalled', 'topics', 'topicsEvidence',
+                        'started', 'allowanceEnd', 'lastWrite', 'claim', 'session', 'launchedBy', 'ended',
+                        'touchedAfterEnd', 'neverStarted'))
+    result['entity_type'] = 'research_commission'
+    result['accepted_outcome'] = 'unverified'
+    return result
+
+
 def research_read():
     root = config['research_root']
     if not root:
-        source('research_catalog', 'CATALOG.json', 'not requested')['status'] = 'not_requested'
+        source('research_topics', 'research-desk/activity/topics', 'not requested')['status'] = 'not_requested'
+        source('research_commissions', 'research-desk/activity/commissions', 'not requested')['status'] = 'not_requested'
         source('research_workspace', 'program-runtime.research-workspace-review', 'not requested')['status'] = 'not_requested'
         return
-    path = os.path.join(root, 'CATALOG.json')
-    item = source('research_catalog', path, 'one catalog file; retained entries, not live commissions')
-    try:
-        if os.path.commonpath((root, os.path.realpath(path))) != root:
-            raise ValueError('catalog resolves outside authorized root')
-        with open(path, 'rb') as stream:
-            data = stream.read(1048577)
-        if len(data) > 1048576:
-            raise ValueError('catalog exceeds 1 MiB read bound')
-        catalog = json.loads(data)
-        if not isinstance(catalog, dict):
-            raise ValueError('catalog is not an object')
-        item['producer_observed_at'] = catalog.get('updated_at')
-        item['file_mtime'] = datetime.datetime.fromtimestamp(os.stat(path).st_mtime, datetime.timezone.utc).isoformat()
-        item['content_sha256'] = hashlib.sha256(data).hexdigest()
-        item['catalog_version'] = catalog.get('version')
-        item['status'] = 'ok'
-        item['query_complete'] = True
-        item['summary'] = {}
-        for name, keys in (('topics', ('id', 'title', 'guide', 'selected_workspace')), ('runs', ('id', 'topic', 'kind', 'title', 'workspace', 'reading_guide', 'summary'))):
-            values = catalog.get(name)
-            if not isinstance(values, list):
-                raise ValueError('missing or invalid catalog ' + name)
-            offset = config['sample_offsets'].get('research_' + name, 0)
-            item['summary'][name + '_retained_entries'] = len(values)
-            item[name] = [pick(row, keys) for row in values[offset:offset + config['row_limit']]]
-            item[name + '_next_sample_offset'] = offset + len(item[name]) if offset + len(item[name]) < len(values) else None
-        item['note'] = 'Catalog paths are locators only; not followed. Resolve aliases and parent/support roles before joining. Directory counts have a different denominator.'
-    except Exception as exc:
-        failed(item, exc)
+
+    def validate_research_home(meta, _count):
+        owner_home = meta.get('researchHome')
+        if not isinstance(owner_home, str) or not owner_home or '\0' in owner_home or not os.path.isabs(owner_home):
+            raise ValueError('Research Desk omitted its canonical research home')
+        if os.path.realpath(owner_home) != root:
+            raise ValueError('caller research root does not match Research Desk canonical home')
+
+    topics_offset = config['sample_offsets'].get('research_topics', 0)
+    topics, topics_meta, _ = rows_read(
+        'research_topics', 'research-desk/activity/topics',
+        {'sample_offset': topics_offset, 'sample_limit': config['row_limit']},
+        lambda: research_desk.activity.topics(rows='topics'), research_topic_row,
+        offset=topics_offset, validate_meta=validate_research_home)
+    if topics_meta is not None:
+        topics['producer_observed_at'] = topics_meta.get('observedAt')
+        topics['research_home'] = topics_meta.get('researchHome')
+        topics['note'] = 'Research Desk owner projection. Topic and workstream facts remain distinct from filesystem run counts and accepted research outcomes.'
+        commissions_offset = config['sample_offsets'].get('research_commissions', 0)
+        commissions, _, _ = rows_read(
+            'research_commissions', 'research-desk/activity/commissions',
+            {'sample_offset': commissions_offset, 'sample_limit': config['row_limit'],
+             'research_home_verified_by': 'research-desk/activity/topics'},
+            lambda: research_desk.activity.commissions(), research_commission_row,
+            offset=commissions_offset)
+        commissions['research_home'] = root
+        commissions['note'] = 'Research Desk owner projection. Commission state and claims do not prove live execution or accepted outcome.'
+    else:
+        commissions = source('research_commissions', 'research-desk/activity/commissions',
+                             {'research_home_verified_by': 'research-desk/activity/topics'})
+        failed(commissions, ValueError('not queried because the Research Desk home could not be verified'))
+
     child_item = source('research_workspace', 'program-runtime.research-workspace-review', {'research_root': root})
     try:
         h = lib.program_runtime.research_workspace_review(research_root=root)
@@ -349,7 +421,8 @@ def step_collect():
             try:
                 total = integer(meta.get('total', 0))
                 more = meta.get('hasMore', False)
-                if not isinstance(more, bool) or total < item['response_rows'] or (not more and offset + item['response_rows'] < total):
+                if (not isinstance(more, bool) or total < item['response_rows']
+                        or more != (offset + item['response_rows'] < total)):
                     raise ValueError('inconsistent owner pagination')
                 item.update(total_in_scope=total, has_more=more, next_offset=offset + item['response_rows'] if more else None,
                             query_complete=offset == 0 and not more, note='Status is retained owner state; imported/attached running records do not prove live executors.')
@@ -404,8 +477,16 @@ def step_collect():
         item['selected_projection_sha256'] = digest(item['entities'])
         item['example_order'] = 'active declarations first, then updated descending within the inspected first 200 owner rows'
 
+    def validate_swarm_backlog_page(value, count):
+        total = integer(value.get('total', 0))
+        if count > limit:
+            raise ValueError('Swarm backlog returned more rows than the requested limit')
+        if total < count:
+            raise ValueError('Swarm backlog total is smaller than the returned row count')
+
     item, meta, handle = rows_read('swarm_backlog', 'swarm-manager/backlog/list', {'limit': limit, 'order': 'owner-defined; not necessarily active or newest'},
-        lambda: swarm_manager.backlog.list(limit=limit), lambda row: pick(row, ('kind', 'name', 'title', 'status', 'updated', 'planRef', 'stale')), page=True)
+        lambda: swarm_manager.backlog.list(limit=limit), lambda row: pick(row, ('kind', 'name', 'title', 'status', 'updated', 'planRef', 'stale')),
+        page=True, validate_meta=validate_swarm_backlog_page)
     if meta is not None:
         try:
             item['total_in_scope'] = integer(meta.get('total', 0))
@@ -413,8 +494,44 @@ def step_collect():
             item['continuation'] = 'No cursor advertised by this binding; narrow through owner CLI, do not infer absence from this sample.'
         except Exception as exc:
             failed(item, exc)
-    gap = source('swarm_executions', 'swarm-manager execution list --json', 'not collected by this program')
-    gap.update(status='not_collected', query_complete=False, reason='No execution list binding in the inspected governed catalog. Use the supported owner CLI separately; no shell fallback inside a program.')
+    offset = config['swarm_execution_offset']
+    item = source('swarm_executions', 'swarm-manager/execution/snapshot', {'limit': limit, 'offset': offset, 'order': 'owner-defined'})
+    try:
+        handle = swarm_manager.execution.snapshot(limit=limit, offset=offset)
+        meta = handle.meta()
+        if not isinstance(meta, dict):
+            raise ValueError('Swarm execution metadata is not an object')
+        # Typed protobuf scalars may be omitted at their default; explicit null is invalid.
+        total = integer(meta.get('totalCount', 0))
+        page_limit = integer(meta.get('limit', 0))
+        page_offset = integer(meta.get('offset', 0))
+        more = meta.get('hasMore', False)
+        observed = meta.get('observedAt')
+        count = integer(handle.count())
+        if not isinstance(more, bool) or page_limit != limit or page_offset != offset or not isinstance(observed, str) or not observed:
+            raise ValueError('Swarm execution pagination metadata does not match the request')
+        expected = min(limit, max(0, total - offset))
+        if count != expected or more != (offset + count < total):
+            raise ValueError('Swarm execution page rows and continuation disagree with total_count')
+        try:
+            observed_time = datetime.datetime.fromisoformat(observed.replace('Z', '+00:00'))
+        except ValueError as exc:
+            raise ValueError('Swarm execution observed_at is not an RFC3339 timestamp') from exc
+        if observed_time.tzinfo is None or observed_time.utcoffset() is None:
+            raise ValueError('Swarm execution observed_at must include a UTC offset')
+        rows = handle.head(limit)
+        if not isinstance(rows, list) or len(rows) != count:
+            raise ValueError('Swarm execution handle count and rows disagree')
+        item.update(status='ok', response_rows=count, returned_rows=count, total_in_scope=total,
+                    sample_offset=offset, has_more=more,
+                    next_sample_offset=offset + count if more else None,
+                    query_complete=offset == 0 and not more, output_complete=True,
+                    producer_observed_at=observed,
+                    entities=[swarm_execution_row(row) for row in rows])
+        item['selected_projection_sha256'] = digest(item['entities'])
+        item['note'] = 'Swarm-native persisted execution records. Status is not process liveness; run linkage and recorded completion do not prove accepted outcome.'
+    except Exception as exc:
+        failed(item, exc)
     research_read()
     item, meta, handle = rows_read('program_usage', 'program-runtime/programs/portfolio', {'window_days': config['usage_window_days']},
         lambda: program_runtime.programs.portfolio(window_days=config['usage_window_days']),

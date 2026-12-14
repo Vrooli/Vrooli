@@ -8,7 +8,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { cn } from '@/lib/utils'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vrooli/react-component-library/Skeleton/1'
 
 interface InlineEditableTextProps {
   value: string
@@ -106,7 +106,7 @@ export function InlineEditableText({
 
   if (isLoading) {
     const skeletonSize = as === 'h1' ? 'h-6 w-48' : as === 'h2' ? 'h-5 w-48' : as === 'h3' ? 'h-5 w-40' : 'h-4 w-32'
-    return <Skeleton className={cn(skeletonSize, className)} />
+    return <Skeleton className={cn('!min-h-0 !min-w-0', skeletonSize, className)} />
   }
 
   // Base styles for the text element
@@ -114,7 +114,7 @@ export function InlineEditableText({
     'cursor-pointer transition-colors rounded px-1 -mx-1',
     'hover:bg-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/50',
     disabled && 'cursor-not-allowed opacity-50',
-    error && 'text-red-400'
+    error && 'text-app-danger'
   )
 
   // Typography styles based on element type
@@ -140,13 +140,13 @@ export function InlineEditableText({
           className={cn(
             'w-full px-2 py-1 bg-muted border rounded text-foreground',
             'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary',
-            error ? 'border-red-500' : 'border-border',
+            error ? 'border-app-danger' : 'border-border',
             typographyStyles[as],
             inputClassName
           )}
           data-testid={inputTestId}
         />
-        {error && <p className="absolute -bottom-5 left-0 text-xs text-red-400">{error}</p>}
+        {error && <p className="absolute -bottom-5 left-0 text-xs text-app-danger">{error}</p>}
       </div>
     )
   }

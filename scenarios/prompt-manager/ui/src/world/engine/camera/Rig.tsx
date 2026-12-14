@@ -116,9 +116,9 @@ export function CameraRig({ ref, epoch, scene, camera, bounds, intro, reducedMot
 
   useEffect(() => {
     canvas.tabIndex = 0
-    canvas.classList.add('focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-sky-500')
+    canvas.classList.add('focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-app-info')
     canvas.setAttribute('aria-label', '3D world navigation')
-    return () => { canvas.classList.remove('focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-sky-500'); canvas.removeAttribute('tabindex'); canvas.removeAttribute('aria-label') }
+    return () => { canvas.classList.remove('focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-app-info'); canvas.removeAttribute('tabindex'); canvas.removeAttribute('aria-label') }
   }, [canvas])
   useEffect(() => {
     if (controls.current) (controls.current as WorldCameraControls).groundCeiling = groundCeiling

@@ -46,6 +46,10 @@ import {
   type RelevantContextItem,
 } from "@vrooli/proto-types/plan-manager/v1/shared/model_pb";
 import { cn } from "../../lib/utils";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 /**
  * Local wizard state. The session is the source of truth once started. Because
@@ -146,7 +150,7 @@ function SectionRow({
   const { t } = useTranslation();
   return (
     <li data-testid={selectors.authoring.section({ key: section.key })}>
-      <button
+      <RclButton
         type="button"
         onClick={onSelect}
         aria-current={active ? "true" : undefined}
@@ -176,7 +180,7 @@ function SectionRow({
             </span>
           ) : null}
         </span>
-      </button>
+      </RclButton>
     </li>
   );
 }
@@ -192,7 +196,7 @@ function PhaseRow({
 }) {
   return (
     <li>
-      <button
+      <RclButton
         type="button"
         onClick={onSelect}
         aria-current={active ? "true" : undefined}
@@ -209,7 +213,7 @@ function PhaseRow({
         <span className="text-xs text-app-muted-foreground">
           {phase.references.length > 0 || phase.noCodeRefsReason ? "refs" : "needs refs"}
         </span>
-      </button>
+      </RclButton>
     </li>
   );
 }
@@ -632,19 +636,13 @@ export function AuthoringWizard() {
               )}
             </div>
             <div className="flex flex-col gap-2">
-              <select
+              <RclSelect options={phaseFields.map(field => ({ value: field, label: field }))}
                 data-testid={selectors.authoring.phaseFieldSelect}
                 value={phaseField}
-                onChange={(e) => setPhaseField(e.target.value)}
+                onValueChange={(selectedValue) => setPhaseField(selectedValue)}
                 className="h-10 rounded-control border border-app-border bg-app-surface px-3 text-sm"
                 aria-label={t(strings.pages.authoring.phaseFieldLabel)}
-              >
-                {phaseFields.map((field) => (
-                  <option key={field} value={field}>
-                    {field}
-                  </option>
-                ))}
-              </select>
+              />
               <Textarea
                 data-testid={selectors.authoring.phaseFieldInput}
                 value={phaseDraft}
@@ -781,28 +779,14 @@ export function AuthoringWizard() {
                 {t(strings.pages.authoring.contextDiscover)}
               </Button>
               <div className="grid gap-2 sm:grid-cols-2">
-                <select
+                <RclSelect options={contextKinds.map(kind => ({ value: String(kind), label: contextKindLabel(kind, "lower") }))}
                   data-testid={selectors.authoring.contextKindSelect}
                   value={String(contextKind)}
-                  onChange={(e) => setContextKind(Number(e.target.value))}
+                  onValueChange={(selectedValue) => setContextKind(Number(selectedValue))}
                   className="h-10 rounded-control border border-app-border bg-app-surface px-3 text-sm"
                   aria-label={t(strings.pages.authoring.contextKindLabel)}
-                >
-                  {contextKinds.map((kind) => (
-                    <option key={kind} value={String(kind)}>
-                      {contextKindLabel(kind, "lower")}
-                    </option>
-                  ))}
-                </select>
-                <label className="flex h-10 items-center gap-2 rounded-control border border-app-border bg-app-surface px-3 text-sm">
-                  <input
-                    data-testid={selectors.authoring.contextPhaseToggle}
-                    type="checkbox"
-                    checked={contextPhaseScoped}
-                    onChange={(e) => setContextPhaseScoped(e.target.checked)}
-                  />
-                  {t(strings.pages.authoring.contextPhaseScoped)}
-                </label>
+                />
+                <RclCheckbox className="flex h-10 items-center gap-2 rounded-control border border-app-border bg-app-surface px-3 text-sm" label={<>{t(strings.pages.authoring.contextPhaseScoped)}</>} data-testid={selectors.authoring.contextPhaseToggle} checked={contextPhaseScoped} onChange={(e) => setContextPhaseScoped(e.target.checked)} />
               </div>
               <Input
                 data-testid={selectors.authoring.contextLabelInput}

@@ -1,7 +1,7 @@
 {
   "$schema": "../../schemas/program-contract.schema.json",
   "name": "program-runtime.local-work-snapshot",
-  "version": "2",
+  "version": "5",
   "helpers": {
     "program": "2"
   },
@@ -38,7 +38,12 @@
     "sample_offsets": {
       "type": "object",
       "default": {},
-      "description": "Nonnegative in-response offset for teams, objectives, swarm_goals, research_topics, research_runs or program_usage; owner order may change."
+      "description": "Nonnegative in-response offset for teams, objectives, swarm_goals, Research Desk topics and commissions, or program_usage; owner order may change."
+    },
+    "swarm_execution_offset": {
+      "type": "integer",
+      "default": 0,
+      "description": "Nonnegative offset for one bounded Swarm execution page, at most 1000000; owner order may change."
     },
     "effort_page_token": {
       "type": "string",
@@ -67,11 +72,14 @@
   ],
   "invariants": [
     "Read-only owner calls and selected research files only; no inference, delegation, retries, lifecycle changes or Flywheel writes.",
-    "Run labels, enabled teams, active goals, retained research and successful programs never prove live executors or accepted outcomes.",
+    "Run labels, enabled teams, active goals, Research Desk topic or commission claims, and successful programs never prove live executors or accepted outcomes.",
     "Sources retain separate denominators and collection/producer timestamps; absence and explicit null do not become zero.",
     "Composition pin: lib.program_runtime.research_workspace_review must match artifact digest 7370a5f43c74f72277829a370a51221396e75f9a92a24eb1aa6f23cd41d37f97; missing or drifted digests produce invalid_response and keep the parent partial.",
-    "At most 9 run pages, one team list, objective projection, effort page, goal list, backlog sample, usage window, research catalog and workspace child per call. For each of at most four selected teams, one execution-status read and one bounded task-board page.",
-    "Swarm execution listing is not collected by this version; its supported owner CLI remains an explicit gap. Normal useful results remain partial while that gap exists.",
+    "At most 9 run pages, one team list, objective projection, effort page, goal list, backlog sample, one Swarm execution page, usage window, one Research Desk topics response, one commissions response and one workspace child per call. Research Desk reads must agree with the caller's canonical research root. For each of at most four selected teams, one execution-status read and one bounded task-board page.",
+    "Swarm execution records are read through the typed owner binding in one page of at most row_limit rows. Native status is retained; no liveness or accepted outcome is inferred.",
+    "Swarm execution pagination metadata must match the requested limit/offset, row count and totalCount must imply the same page, hasMore must match the next offset, and observedAt must be timestamped; any mismatch leaves only that source unknown/incomplete with no projected count or entities, while sibling sources remain independently usable.",
+    "Research Desk topic projections require missionCheck evidence with known=true and a valid workstreams census; absent or unknown mission checks make the topic source unknown and expose no partial topic entities.",
+    "Per-topic Research Desk unreadable run-folder evidence remains attached to its topic projection; callers must not treat that topic's run inventory as complete while unreadable evidence is present.",
     "No automatic identity matching or task creation; relations require source evidence and owner review."
   ],
   "bindings": [
@@ -106,7 +114,22 @@
       "optional": true
     },
     {
+      "id": "swarm-manager/execution/snapshot",
+      "effect": "read",
+      "optional": true
+    },
+    {
       "id": "program-runtime/programs/portfolio",
+      "effect": "read",
+      "optional": true
+    },
+    {
+      "id": "research-desk/activity/topics",
+      "effect": "read",
+      "optional": true
+    },
+    {
+      "id": "research-desk/activity/commissions",
       "effect": "read",
       "optional": true
     },
@@ -142,7 +165,7 @@
       "sources": "Separate owner observations with scope, fetched and evidence timestamps, query/output coverage, native identities, summaries and continuation. No source sum is a count of work.",
       "collected_at": "UTC collection start, not evidence freshness.",
       "finished_at": "UTC collection end. Sources are not atomically sampled.",
-      "coverage": "Always bounded_observation; lists unselected run statuses and uncollected execution/acceptance evidence.",
+      "coverage": "Always bounded_observation; lists unselected Agent Manager run statuses and uncollected native liveness/acceptance evidence.",
       "reconciliation": "No inferred Flywheel relations; permitted relation vocabulary and required evidence.",
       "output_truncated": "Output reductions are explicit and leave source counts/continuations intact."
     },
@@ -178,6 +201,35 @@
     "output_bytes": 65536
   },
   "fixtures": [
+    {
+      "id": "live-bounded-owner-snapshot",
+      "inputs": {
+        "research_root": "/home/matthalloran8/.vrooli/research",
+        "row_limit": 1,
+        "run_statuses": [
+          "running",
+          "needs_review"
+        ],
+        "team_ids": [
+          "scenario-qa",
+          "meta-optimization"
+        ]
+      },
+      "expect": {
+        "status": [
+          "partial"
+        ]
+      },
+      "requires": [
+        "program-runtime",
+        "agent-manager",
+        "swarm-manager",
+        "prompt-manager",
+        "research-desk"
+      ],
+      "host_local": true,
+      "note": "Bounded read-only observation. Swarm execution page is retained separately from goals, backlog and Agent Manager runs; team reads do not dispatch or change owner state."
+    },
     {
       "id": "reject-zero-limit",
       "inputs": {

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,6 +63,131 @@ func TestFileSkillStoreRetireAndRestorePreservesSkillHistory(t *testing.T) {
 	if err != nil || !strings.Contains(string(lifecycle), `"action":"retired"`) || !strings.Contains(string(lifecycle), `"action":"restored"`) {
 		t.Fatalf("restore lifecycle history missing: %s err=%v", lifecycle, err)
 	}
+}
+
+func TestFileSkillStoreFailedRetirementMoveRemainsActiveAndRetryable(t *testing.T) {
+	s, config := retirementFixture(t)
+	ctx := context.Background()
+	s.moveDir = func(string, string) error { return errors.New("injected move failure") }
+	if _, err := s.Retire(ctx, "retire-demo", "operator", "verified no callers", []string{"audit://review"}); err == nil || !strings.Contains(err.Error(), "injected move failure") {
+		t.Fatalf("expected injected retirement move failure, got %v", err)
+	}
+	if _, err := s.Get(ctx, "retire-demo"); err != nil {
+		t.Fatalf("failed move removed active skill: %v", err)
+	}
+	lifecyclePath := filepath.Join(config, "skills", "packs", "core", "retire-demo", "lifecycle.jsonl")
+	if data, err := os.ReadFile(lifecyclePath); err != nil || !strings.Contains(string(data), `"action":"retire_requested"`) {
+		t.Fatalf("missing retryable retirement intent: %s err=%v", data, err)
+	}
+	s.moveDir = os.Rename
+	if _, err := s.Retire(ctx, "retire-demo", "operator", "verified no callers", []string{"audit://review"}); err != nil {
+		t.Fatalf("retry retirement: %v", err)
+	}
+	retiredLifecycle := filepath.Join(config, "skills", "retired", "core", "retire-demo", "lifecycle.jsonl")
+	if data, err := os.ReadFile(retiredLifecycle); err != nil || !strings.Contains(string(data), `"action":"retired"`) {
+		t.Fatalf("retry did not record completed retirement: %s err=%v", data, err)
+	}
+}
+
+func TestFileSkillStoreFailedRestoreMoveRemainsRetiredAndRetryable(t *testing.T) {
+	s, config := retirementFixture(t)
+	ctx := context.Background()
+	if _, err := s.Retire(ctx, "retire-demo", "operator", "verified no callers", []string{"audit://review"}); err != nil {
+		t.Fatal(err)
+	}
+	s.moveDir = func(string, string) error { return errors.New("injected move failure") }
+	if err := s.Restore(ctx, "retire-demo", "operator", "caller inventory changed"); err == nil || !strings.Contains(err.Error(), "injected move failure") {
+		t.Fatalf("expected injected restore move failure, got %v", err)
+	}
+	if _, err := s.Get(ctx, "retire-demo"); err == nil {
+		t.Fatal("failed restore move made the skill active")
+	}
+	s.moveDir = os.Rename
+	if err := s.Restore(ctx, "retire-demo", "operator", "caller inventory changed"); err != nil {
+		t.Fatalf("retry restore: %v", err)
+	}
+	if _, err := s.Get(ctx, "retire-demo"); err != nil {
+		t.Fatalf("retry did not restore active skill: %v", err)
+	}
+	lifecyclePath := filepath.Join(config, "skills", "packs", "core", "retire-demo", "lifecycle.jsonl")
+	if data, err := os.ReadFile(lifecyclePath); err != nil || !strings.Contains(string(data), `"action":"restore_requested"`) || !strings.Contains(string(data), `"action":"restored"`) {
+		t.Fatalf("retry did not preserve restore request and completion: %s err=%v", data, err)
+	}
+}
+
+func TestFileSkillStoreReconcilesRetirementWhenCompletionWriteFails(t *testing.T) {
+	s, config := retirementFixture(t)
+	ctx := context.Background()
+	appendCount := 0
+	s.appendLifecycle = func(path string, record *SkillRetirement) error {
+		appendCount++
+		if appendCount == 2 {
+			return errors.New("injected retirement completion write failure")
+		}
+		return AppendJSONL(path, record)
+	}
+	if _, err := s.Retire(ctx, "retire-demo", "operator", "verified no callers", []string{"audit://review"}); err == nil || !strings.Contains(err.Error(), "completion write failure") {
+		t.Fatalf("expected completion write failure, got %v", err)
+	}
+	if _, err := s.Get(ctx, "retire-demo"); err == nil {
+		t.Fatal("move succeeded but skill remained active")
+	}
+	s.appendLifecycle = nil
+	if err := s.Restore(ctx, "retire-demo", "operator", "recover interrupted retirement"); err != nil {
+		t.Fatalf("restore should reconcile interrupted retirement: %v", err)
+	}
+	if _, err := s.Get(ctx, "retire-demo"); err != nil {
+		t.Fatalf("reconciled skill is not active: %v", err)
+	}
+	lifecyclePath := filepath.Join(config, "skills", "packs", "core", "retire-demo", "lifecycle.jsonl")
+	if data, err := os.ReadFile(lifecyclePath); err != nil || !strings.Contains(string(data), `"action":"retire_requested"`) || !strings.Contains(string(data), `"action":"retired"`) || !strings.Contains(string(data), `"action":"restored"`) {
+		t.Fatalf("reconciliation lost lifecycle evidence: %s err=%v", data, err)
+	}
+}
+
+func TestFileSkillStoreReconcilesRestoreWhenCompletionWriteFails(t *testing.T) {
+	s, config := retirementFixture(t)
+	ctx := context.Background()
+	if _, err := s.Retire(ctx, "retire-demo", "operator", "verified no callers", []string{"audit://review"}); err != nil {
+		t.Fatal(err)
+	}
+	appendCount := 0
+	s.appendLifecycle = func(path string, record *SkillRetirement) error {
+		appendCount++
+		if appendCount == 2 {
+			return errors.New("injected restore completion write failure")
+		}
+		return AppendJSONL(path, record)
+	}
+	if err := s.Restore(ctx, "retire-demo", "operator", "caller inventory changed"); err == nil || !strings.Contains(err.Error(), "completion write failure") {
+		t.Fatalf("expected completion write failure, got %v", err)
+	}
+	if _, err := s.Get(ctx, "retire-demo"); err != nil {
+		t.Fatalf("move succeeded but skill did not become active: %v", err)
+	}
+	if err := s.Restore(ctx, "retire-demo", "operator", "retry completion"); err != nil {
+		t.Fatalf("restore retry should reconcile completion: %v", err)
+	}
+	lifecyclePath := filepath.Join(config, "skills", "packs", "core", "retire-demo", "lifecycle.jsonl")
+	if data, err := os.ReadFile(lifecyclePath); err != nil || !strings.Contains(string(data), `"action":"restore_requested"`) || !strings.Contains(string(data), `"action":"restored"`) {
+		t.Fatalf("reconciliation lost restore lifecycle evidence: %s err=%v", data, err)
+	}
+}
+
+func retirementFixture(t *testing.T) (*FileSkillStore, string) {
+	t.Helper()
+	config := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(config, "skills", "packs", "core"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveJSON(filepath.Join(config, "skills", "_pack-order.json"), &PackOrder{ActivePacks: []string{"core"}}); err != nil {
+		t.Fatal(err)
+	}
+	s := NewFileSkillStore(config)
+	if err := s.Create(context.Background(), "core", &Skill{ID: "retire-demo", Name: "Retire demo", Status: StatusActive}, "content"); err != nil {
+		t.Fatal(err)
+	}
+	return s, config
 }
 
 func TestFileSkillStoreRetireRequiresEvidenceAndRefusesImportedSkills(t *testing.T) {

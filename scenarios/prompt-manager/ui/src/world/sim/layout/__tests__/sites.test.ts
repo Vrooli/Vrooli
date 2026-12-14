@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { uniformTerrain, tuning } from '../../../config'
 import { isWater, buildTerrain, slopeAt } from '../../terrain'
-import { selectSites, selectSitesSteps } from '../sites'
+import { minimumSiteTerrainRadius, selectSites, selectSitesSteps } from '../sites'
 import { terraceSiteSteps } from '../terrace'
 import { runCooperatively } from '../../cooperative'
 
 const sizes = [[8, 6], [10, 6], [9, 6], [12, 6]] as const
 
 describe('site selection', () => {
+  it('reserves terrain extent for large footprints while retaining the configured minimum', () => {
+    const terrain = uniformTerrain(tuning.terrain)
+    expect(minimumSiteTerrainRadius([[8, 6]], tuning.layout, terrain)).toBe(tuning.terrain.radius)
+    expect(minimumSiteTerrainRadius([[52.4, 58]], tuning.layout, terrain)).toBe(107)
+  })
+
   it('can cancel candidate ranking without publishing sites or modifying terrain', async () => {
     const resolver = uniformTerrain(tuning.terrain)
     const field = buildTerrain({ seed: 1, tuning: resolver })

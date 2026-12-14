@@ -10,7 +10,7 @@ import { Archive, Bolt, CheckCircle2, Clipboard, Menu, Play, Plus, RotateCcw, Sa
 import { cn } from '@/lib/utils'
 import { useActionsData } from '@/hooks/useActionsData'
 import { copyToClipboard } from '@/lib/clipboard'
-import { toast } from '@/hooks/use-toast'
+import { useNotifications } from '@/lib/notifications'
 import type { Action, ActionRunResponse, ActionValidationResponse, UpdateActionRequest } from '@/types'
 import type { ActionExample, ActionInput, ActionInputType, ActionOutput, ActionOutputType, ActionPermissions, ActionStatus } from '@/lib/schemas'
 
@@ -48,6 +48,7 @@ export function ActionEditorPanel({
   onOpenSidebar,
   className,
 }: ActionEditorPanelProps) {
+  const toast = useNotifications()
   const {
     actions,
     isLoading,
@@ -195,7 +196,7 @@ export function ActionEditorPanel({
           <p className="text-xs text-muted-foreground truncate">{action.id}</p>
         </div>
         {isDirty && (
-          <span className="hidden min-[390px]:inline-flex px-2.5 py-1 bg-amber-500/20 text-amber-300 rounded-md text-xs font-medium">
+          <span className="hidden min-[390px]:inline-flex px-2.5 py-1 bg-app-warning/20 text-app-warning rounded-md text-xs font-medium">
             Unsaved
           </span>
         )}
@@ -222,7 +223,7 @@ export function ActionEditorPanel({
                   <p className="text-[11px] text-muted-foreground truncate">Validated by the API before persistence.</p>
                 </div>
                 <div className="flex items-center gap-1">
-                  <IconButton label="Copy JSON" onClick={() => void copyContract(jsonDraft)}>
+                  <IconButton label="Copy JSON" onClick={() => void copyContract(jsonDraft, toast)}>
                     <Clipboard className="h-4 w-4" />
                   </IconButton>
                   <IconButton label="Discard changes" onClick={handleDiscard} disabled={!isDirty}>
@@ -765,7 +766,7 @@ function ValidationPanel({ validation }: { validation: ActionValidationResponse 
   return (
     <section className="border border-border rounded-md" aria-live="polite">
       <div className="px-3 py-2 border-b border-border flex items-center gap-2">
-        <Icon className={cn('h-4 w-4', validation.valid ? 'text-emerald-400' : 'text-destructive')} />
+        <Icon className={cn('h-4 w-4', validation.valid ? 'text-app-success' : 'text-destructive')} />
         <h3 className="text-xs font-semibold text-foreground">
           {validation.valid ? 'Valid' : 'Invalid'}
         </h3>
@@ -776,12 +777,12 @@ function ValidationPanel({ validation }: { validation: ActionValidationResponse 
         </span>
       </div>
       {validation.unvalidated && (
-        <div className="px-3 py-2 border-b border-border bg-amber-500/5 text-[11px] text-amber-300">
+        <div className="px-3 py-2 border-b border-border bg-app-warning/5 text-[11px] text-app-warning">
           Unvalidated: the owning scenario has not declared <code className="font-mono">cli/manifest.json</code> governance for this command. The action will run, but its safety properties are not cataloged.
         </div>
       )}
       {validation.requiresConfirmation && (
-        <div className="px-3 py-2 border-b border-border bg-orange-500/5 text-[11px] text-orange-300">
+        <div className="px-3 py-2 border-b border-border bg-app-warning/5 text-[11px] text-app-warning">
           Requires confirmation: this command is governed as destructive (or its manifest declares <code className="font-mono">requires_confirmation: true</code>). The runner must confirm before invoking.
         </div>
       )}
@@ -791,7 +792,7 @@ function ValidationPanel({ validation }: { validation: ActionValidationResponse 
             <div className="flex items-center gap-2">
               <span className={cn(
                 'h-2 w-2 rounded-full flex-shrink-0',
-                check.status === 'passed' ? 'bg-emerald-400' : check.status === 'warning' ? 'bg-amber-400' : 'bg-destructive'
+                check.status === 'passed' ? 'bg-app-success' : check.status === 'warning' ? 'bg-app-warning' : 'bg-destructive'
               )} />
               <span className="text-xs font-medium text-foreground truncate">{check.code}</span>
               <span className="ml-auto text-[10px] text-muted-foreground">{check.status}</span>
@@ -903,7 +904,7 @@ function RunResult({ result }: { result: ActionRunResponse }) {
   return (
     <div className="rounded-md border border-border bg-muted/20">
       <div className="flex items-center gap-2 border-b border-border px-2.5 py-2">
-        <span className={cn('h-2 w-2 rounded-full', success ? 'bg-emerald-400' : 'bg-destructive')} />
+        <span className={cn('h-2 w-2 rounded-full', success ? 'bg-app-success' : 'bg-destructive')} />
         <span className="text-xs font-semibold text-foreground">{result.status}</span>
         <span className="ml-auto text-[11px] text-muted-foreground">{result.durationMs}ms</span>
       </div>
@@ -1208,12 +1209,12 @@ function defaultInput(): ActionInput {
   }
 }
 
-async function copyContract(json: string) {
+async function copyContract(json: string, notify: ReturnType<typeof useNotifications>) {
   try {
     await copyToClipboard(json)
-    toast({ title: 'Copied', description: 'Action contract JSON copied.' })
+    notify({ title: 'Copied', description: 'Action contract JSON copied.' })
   } catch (error) {
-    toast({
+    notify({
       title: 'Copy failed',
       description: error instanceof Error ? error.message : 'Unable to copy contract JSON.',
       variant: 'destructive',

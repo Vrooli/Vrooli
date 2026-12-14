@@ -60,7 +60,7 @@ func TestCommandsRegistersSkillCommand(t *testing.T) {
 
 func TestUsageTextDocumentsReadAndFilters(t *testing.T) {
 	text := usageText()
-	for _, want := range []string{"read", "--folder", "--tag", "--mode", "--without-programmatic-home", "--json"} {
+	for _, want := range []string{"read", "retire", "restore-retired", "--folder", "--tag", "--mode", "--without-programmatic-home", "--json"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("usage text missing %q: %s", want, text)
 		}
@@ -151,6 +151,26 @@ func TestCmdReadPostsContractPayload(t *testing.T) {
 	}
 	if strings.Join(payload.Identifiers, ",") != "unit-testing" || payload.Resolve != "name" || payload.Output != "combined" || payload.Format != "xml" || !payload.WithScope {
 		t.Fatalf("unexpected read payload: %+v", payload)
+	}
+}
+
+func TestCmdRetirePostsReviewedInventoryAndConfirmation(t *testing.T) {
+	ctx := clitest.NewContext(t)
+	ctx.Respond("POST", "/skills/retire-demo/retire", map[string]any{"id": "retire-demo", "status": "retired"})
+	args := []string{"retire-demo", "--actor=reviewer", "--reason=no callers", "--graph-inbound-edges=0", "--repository-mentions=0", "--usage-reads-90d=0", "--external-callers-reviewed", "--external-caller-count=0", "--evidence=graph:inventory", "--evidence=repository:inventory", "--evidence=usage:inventory", "--evidence=external-callers:inventory", "--confirm", "--json"}
+	if err := cmdRetire(ctx, args); err != nil {
+		t.Fatalf("cmdRetire: %v", err)
+	}
+	request := ctx.LastRequest()
+	if request.Method != "POST" || request.Path != "/skills/retire-demo/retire" {
+		t.Fatalf("request = %+v", request)
+	}
+	payload := request.Payload.(map[string]any)
+	if payload["actor"] != "reviewer" || payload["externalCallersReviewed"] != true || payload["usageReads90d"] != 0 {
+		t.Fatalf("retirement review payload = %#v", payload)
+	}
+	if got := payload["evidenceRefs"].(retirementEvidenceFlags); len(got) != 4 {
+		t.Fatalf("evidence references = %#v", got)
 	}
 }
 

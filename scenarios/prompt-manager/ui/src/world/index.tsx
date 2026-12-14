@@ -28,7 +28,7 @@ import { Box3, Color, Vector3 } from 'three'
 import { architecture } from './config/architecture'
 import { useSearchParams } from 'react-router-dom'
 import { ViewOverlay } from '@/components/shared/ViewOverlay'
-import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import {
   biomeSets,
   isPeriodId,
@@ -148,14 +148,14 @@ function WorldPreparationState({
       ? 'The world could not finish its renderer-backed preparation. Retry is safe; your existing layout remains available.'
       : 'Building the terrain, rooms, and presentation layers from the current world inputs.'
   return (
-    <div className="flex h-full min-h-[24rem] items-center justify-center bg-gradient-to-br from-slate-950 via-background to-background px-6" role={error ? 'alert' : 'status'} data-testid="world-preparation-state">
+    <div className="flex h-full min-h-[24rem] items-center justify-center bg-gradient-to-br from-app-surface via-background to-background px-6" role={error ? 'alert' : 'status'} data-testid="world-preparation-state">
       <section className="w-full max-w-lg rounded-2xl border border-border/80 bg-background/90 p-6 shadow-2xl backdrop-blur" aria-labelledby="world-preparation-title">
-        <div className={`mb-5 grid h-12 w-12 place-items-center rounded-2xl text-xl ${error ? 'bg-amber-500/15 text-amber-300' : 'bg-primary/15 text-primary'}`} aria-hidden="true">{error ? '!' : '✦'}</div>
+        <div className={`mb-5 grid h-12 w-12 place-items-center rounded-2xl text-xl ${error ? 'bg-app-warning/15 text-app-warning' : 'bg-primary/15 text-primary'}`} aria-hidden="true">{error ? '!' : '✦'}</div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">World operations</p>
         <h1 id="world-preparation-title" className="mt-2 text-xl font-semibold tracking-tight text-foreground">{title}</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
         {progressStage && !error && <div className="mt-5" aria-label={`Preparation stage: ${progressStage}`}><div className="mb-2 flex justify-between text-xs text-muted-foreground"><span>Current stage</span><span className="font-medium capitalize text-foreground">{progressStage}</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full w-1/2 animate-pulse rounded-full bg-primary" /></div></div>}
-        {error && <p className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-100">{error}</p>}
+        {error && <p className="mt-4 rounded-xl border border-app-warning/25 bg-app-warning/10 px-3 py-2 text-xs leading-5 text-app-warning">{error}</p>}
         <div className="mt-6 flex flex-wrap gap-2">
           <button type="button" className="min-h-10 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:brightness-110" onClick={layoutError ? onRetryLayout : onRetryWorld}>{error ? 'Retry preparation' : 'Keep waiting'}</button>
           {layoutError && <button type="button" className="min-h-10 rounded-xl border border-border px-4 text-sm font-medium text-foreground hover:bg-muted" onClick={onRetryWorld}>Continue without saved layout</button>}
@@ -769,7 +769,7 @@ export function WorldView(props: WorldViewProps) {
       {!webgl.ok && askedFor3D && (
         <div
           data-testid="world-webgl-banner"
-          className="absolute left-1/2 top-4 z-40 w-[min(92vw,36rem)] -translate-x-1/2 rounded-md border border-amber-500/60 bg-background/95 px-4 py-3 text-sm text-foreground shadow-lg"
+          className="absolute left-1/2 top-4 z-40 w-[min(92vw,36rem)] -translate-x-1/2 rounded-md border border-app-warning/60 bg-background/95 px-4 py-3 text-sm text-foreground shadow-lg"
           role="alert"
         >
           <p className="font-medium">3D world unavailable: {webgl.reason}</p>

@@ -17,6 +17,7 @@ import (
 	"prompt-manager/internal/paths"
 	"prompt-manager/internal/store"
 	"prompt-manager/internal/teamconfig"
+	"prompt-manager/internal/teamcontract"
 )
 
 func runningTestDelivery() *domainpb.EffortDelivery {
@@ -185,6 +186,14 @@ func TestFiniteEffortNonLeadMemberDispatchesWithoutOrchestratorReference(t *test
 		t.Fatal(err)
 	}
 	if err := relations.SetTeamMember(ctx, &store.TeamMemberRelation{TeamID: "team-1", AgentID: "reviewer-1", Status: store.MemberStatusActive}); err != nil {
+		t.Fatal(err)
+	}
+	team, err := teamStore.Get(ctx, "team-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	team.OperatingContract.Members["reviewer-1"] = teamcontract.MemberContract{Lane: "acceptance-review"}
+	if err := teamStore.Update(ctx, team.ID, team); err != nil {
 		t.Fatal(err)
 	}
 	if err := teamStore.SetHeartbeatConfig(ctx, "team-1", "reviewer-1", &store.HeartbeatConfig{TeamID: "team-1", AgentID: "reviewer-1", Schedule: "0 * * * *", Enabled: true, ProfileKey: profile}); err != nil {

@@ -24,9 +24,9 @@ interface TeamPromptMatrixTabProps {
 }
 
 const PROMPT_SIZE_RANGES = [
-  { label: 'Missing', range: '0 chars', tone: 'text-amber-500', icon: <AlertTriangle className="h-3 w-3" /> },
-  { label: 'Healthy', range: '1-12,000 chars', tone: 'text-green-500', icon: <Check className="h-3 w-3" /> },
-  { label: 'Large', range: '12,001-18,000 chars', tone: 'text-amber-500', icon: <AlertTriangle className="h-3 w-3" /> },
+  { label: 'Missing', range: '0 chars', tone: 'text-app-warning', icon: <AlertTriangle className="h-3 w-3" /> },
+  { label: 'Healthy', range: '1-12,000 chars', tone: 'text-app-success', icon: <Check className="h-3 w-3" /> },
+  { label: 'Large', range: '12,001-18,000 chars', tone: 'text-app-warning', icon: <AlertTriangle className="h-3 w-3" /> },
   { label: 'Too large', range: '>18,000 chars', tone: 'text-destructive', icon: <XCircle className="h-3 w-3" /> },
 ]
 
@@ -127,7 +127,7 @@ export function TeamPromptMatrixTab({
 
   if (error) {
     return (
-      <div className={cn('flex h-32 items-center justify-center text-sm text-amber-700 dark:text-amber-200', className)}>
+      <div className={cn('flex h-32 items-center justify-center text-sm text-app-warning dark:text-app-warning', className)}>
         {error}
       </div>
     )
@@ -300,8 +300,8 @@ function MemberRow({
                       : getPromptSizeStatus(totalChars, count) === 'too-large'
                         ? 'text-destructive hover:bg-muted'
                         : getPromptSizeStatus(totalChars, count) === 'large'
-                          ? 'text-amber-500 hover:bg-muted'
-                          : 'text-green-500 hover:bg-muted',
+                          ? 'text-app-warning hover:bg-muted'
+                          : 'text-app-success hover:bg-muted',
                   )}
                   title={`${count} section${count > 1 ? 's' : ''}, ${totalChars.toLocaleString()} chars`}
                 >
@@ -316,7 +316,7 @@ function MemberRow({
                 </button>
               ) : (
                 <span title="Missing">
-                  <AlertTriangle className="inline h-3 w-3 text-amber-500" />
+                  <AlertTriangle className="inline h-3 w-3 text-app-warning" />
                 </span>
               )}
             </td>

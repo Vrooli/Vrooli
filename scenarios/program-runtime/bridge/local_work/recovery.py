@@ -7,7 +7,6 @@ are deliberately absent from the webhook/periodic worker operation allowlist.
 from dataclasses import dataclass
 import json
 from .adapter import Hold,canonical,digest,opaque,validated_snapshot
-from .projection import project_v2
 
 
 @dataclass(frozen=True)

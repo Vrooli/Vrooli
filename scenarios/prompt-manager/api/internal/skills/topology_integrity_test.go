@@ -101,7 +101,7 @@ func TestScenarioPackSkillsResolveThroughReadIndex(t *testing.T) {
 		t.Fatalf("read scenarios: %v", err)
 	}
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 		matches, _ := filepath.Glob(filepath.Join(scenarioRoot, entry.Name(), "skills", "*", "SKILL.md"))
@@ -139,6 +139,9 @@ func TestSkillIDHasOneAuthoritativeSource(t *testing.T) {
 			t.Fatalf("glob skill sources: %v", err)
 		}
 		for _, match := range matches {
+			if strings.HasPrefix(filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(match)))), ".") {
+				continue // hidden scenario worktrees are not canonical skill owners
+			}
 			id := filepath.Base(filepath.Dir(match))
 			if previous, exists := sources[id]; exists {
 				t.Fatalf("skill %q has duplicate authoritative sources: %s and %s", id, previous, match)

@@ -19,7 +19,11 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+
+function sortableRowStyle(transform: ReturnType<typeof CSS.Transform.toString>, transition: string | undefined, isDragging: boolean): CSSProperties {
+  return { transform, transition, opacity: isDragging ? 0.6 : 1 }
+}
 
 export interface SortableHandle {
   attributes: DraggableAttributes
@@ -57,9 +61,10 @@ export function SortableRow({ id, className, render }: {
   render: (handle: SortableHandle) => ReactNode
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id })
+  const style = sortableRowStyle(CSS.Transform.toString(transform), transition, isDragging)
   return <li
     ref={setNodeRef}
-    style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 }}
+    style={style}
     className={className}
   >
     {render({ attributes, listeners, isDragging })}

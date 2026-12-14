@@ -19,6 +19,22 @@ export interface SiteTuning {
   terrain: TerrainResolver
 }
 
+export function maximumSiteReach(sizes: readonly Vec2[]): number {
+  return sizes.reduce((largest, size) => Math.max(largest, Math.hypot(size[0], size[1]) / 2), 0)
+}
+
+/**
+ * Large campsites need a larger terrain field so candidate placement has room
+ * for the footprint, two site gaps, the commons, and the terrace edge.
+ */
+export function minimumSiteTerrainRadius(sizes: readonly Vec2[], layout: LayoutTuning, terrain: TerrainResolver): number {
+  const base = terrain.base()
+  const reach = maximumSiteReach(sizes)
+  if (reach === 0) return base.radius
+  const required = reach * 2 + layout.siteSpacing * 2 + layout.commonsRadius + base.kerbWidth + base.cellSize
+  return Math.max(base.radius, Math.ceil(required / base.cellSize) * base.cellSize)
+}
+
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value))
 }
@@ -140,7 +156,7 @@ export function selectSites(...args: Parameters<typeof selectSitesSteps>): { com
 
 export function* selectSitesSteps(field: TerrainField, tuning: SiteTuning, sizes: readonly Vec2[], seed: number): Generator<SiteProgress, { commons: Site; sites: Site[] }> {
   const rng = new Rng(hashString(`sites:${seed}`))
-  const maxSiteReach = sizes.reduce((largest, size) => Math.max(largest, Math.hypot(size[0], size[1]) / 2), 0)
+  const maxSiteReach = maximumSiteReach(sizes)
   const capacityRadius = maxSiteReach * 2 + tuning.layout.siteSpacing * 2
   const insideTerrainRadius = field.radius - maxSiteReach - tuning.terrain.base().kerbWidth - field.cellSize
   const candidateRadius = Math.max(0, Math.min(insideTerrainRadius, Math.max(tuning.layout.siteRadiusMax, capacityRadius)))

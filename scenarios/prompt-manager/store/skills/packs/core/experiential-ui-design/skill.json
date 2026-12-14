@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "experiential-ui-design",
   "name": "experiential-ui-design",
-  "description": "Design a scenario UI to be genuinely beautiful, intuitive, cohesive, and market-standout across desktop and mobile as co-equal media — design the medium (not the screen size), model content once and compose it twice, work mockup-first, and unify the surfaces under one concept. Not token/primitive infrastructure (ui-design-system-migration), not i18n (ui-i18n-adoption), not usability heuristics alone (ux).",
+  "description": "Design distinctive scenario UIs around real tasks. Use rendered references to diagnose generic mockups, rebuild hierarchy, and prove the result on desktop and mobile. Preserve capabilities and share assets where their contracts fit.",
   "modes": [
     "steer",
     "ux"
@@ -46,7 +46,7 @@
       "verdict": ""
     }
   },
-  "revision": 7,
+  "revision": 15,
   "createdAt": "2026-09-21T00:00:00Z",
-  "updatedAt": "2026-11-14T15:55:05Z"
+  "updatedAt": "2026-12-14T15:23:58Z"
 }

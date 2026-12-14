@@ -14,10 +14,13 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"prompt-manager/internal/requestpolicy"
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/identity"
+	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	heartbeatconnect "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/heartbeat/heartbeat_v1connect"
 )
 
@@ -701,23 +704,25 @@ func TestClearCancelledTaskIntentRequiresCompleteOwnerProof(t *testing.T) {
 
 func TestClearCancelledTaskIntentRetainsChangedOwnerDuringRead(t *testing.T) {
 	var tec *TeamExecutionContext
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/api/v1/tasks/obsolete-task":
-			tec.mu.Lock()
-			tec.running["member"] = runningEntry{TaskID: "replacement-task", IdempotencyKey: "new-intent", DispatchStage: DispatchStageIntent, State: ObligationDispatchUncertain}
-			tec.mu.Unlock()
-			_, _ = w.Write([]byte(`{"task":{"id":"obsolete-task","status":"TASK_STATUS_CANCELLED"}}`))
-		case "/api/v1/runs":
-			if r.URL.Query().Get("task_id") != "obsolete-task" {
-				t.Error("wrong task inventory")
+	fixture := agentManagerConnectFixture{
+		listRuns: func(_ context.Context, req *connect.Request[apipb.ListRunsRequest]) (*connect.Response[apipb.ListRunsResponse], error) {
+			if req.Msg.GetTaskId() != "obsolete-task" || req.Msg.GetOffset() != 0 {
+				t.Errorf("wrong task inventory request: %+v", req.Msg)
 			}
-			_, _ = w.Write([]byte(`{}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
+			return connect.NewResponse(&apipb.ListRunsResponse{}), nil
+		},
+	}
+	path, connectHandler := apiconnect.NewAgentManagerServiceHandler(fixture)
+	mux := http.NewServeMux()
+	mux.Handle(path, connectHandler)
+	mux.HandleFunc("/api/v1/tasks/obsolete-task", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		tec.mu.Lock()
+		tec.running["member"] = runningEntry{TaskID: "replacement-task", IdempotencyKey: "new-intent", DispatchStage: DispatchStageIntent, State: ObligationDispatchUncertain}
+		tec.mu.Unlock()
+		_, _ = w.Write([]byte(`{"task":{"id":"obsolete-task","status":"TASK_STATUS_CANCELLED"}}`))
+	})
+	server := httptest.NewServer(mux)
 	defer server.Close()
 	tec = newTeamExecutionContext("team", &captureExecutor{}, t.TempDir(), newTestClient(t, server))
 	tec.running["member"] = runningEntry{TaskID: "obsolete-task", IdempotencyKey: "old-intent", DispatchStage: DispatchStageIntent, State: ObligationDispatchUncertain}

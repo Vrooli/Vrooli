@@ -315,7 +315,11 @@ describe("ExecutionRunner", () => {
       step,
       deduplicated: false,
     });
-    addNote.mockResolvedValue({
+    addNote.mockResolvedValueOnce({
+      entry: create(LogEntrySchema, { id: "n1", title: "operator note" }),
+      step,
+      deduplicated: false,
+    }).mockResolvedValue({
       entry: create(LogEntrySchema, { id: "n1", title: "Phase feedback reviewed: none" }),
       step,
       deduplicated: false,
@@ -345,7 +349,10 @@ describe("ExecutionRunner", () => {
     await user.type(screen.getByTestId(selectors.execution.noteTitle), "operator note");
     await user.click(screen.getByTestId(selectors.execution.recordNoteButton));
 
+    expect(await screen.findByText("operator note")).toBeInTheDocument();
     await user.click(screen.getByTestId(selectors.execution.noFeedbackButton));
+    expect(await screen.findByText("Phase feedback reviewed: none")).toBeInTheDocument();
+    expect(screen.queryByText("operator note")).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(addBug).toHaveBeenCalledWith("exec-1", "p1", "confirmed defect", {

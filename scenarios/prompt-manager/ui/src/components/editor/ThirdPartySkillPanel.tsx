@@ -30,10 +30,10 @@ export function ThirdPartySkillPanel({ skill, className }: ThirdPartySkillPanelP
     <section
       aria-label="Third-party skill attribution"
       data-testid="third-party-skill-panel"
-      className={cn('rounded-lg border border-violet-500/30 bg-violet-500/5 px-3 py-2 text-xs', className)}
+      className={cn('rounded-lg border border-app-accent/30 bg-app-accent/5 px-3 py-2 text-xs', className)}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="flex items-center gap-1.5 font-medium text-violet-300">
+        <span className="flex items-center gap-1.5 font-medium text-app-accent">
           <PackageOpen className="h-3.5 w-3.5" />
           Third-party skill
         </span>
@@ -50,7 +50,7 @@ export function ThirdPartySkillPanel({ skill, className }: ThirdPartySkillPanelP
         <span className="font-mono text-muted-foreground" title={origin.commit}>
           @{origin.commit.slice(0, 8)}
         </span>
-        <span className={cn('text-muted-foreground', verdict !== 'passed' && 'text-amber-400')}>
+        <span className={cn('text-muted-foreground', verdict !== 'passed' && 'text-app-warning')}>
           Review: {verdict}
           {origin.review?.reviewer ? ` by ${origin.review.reviewer}` : ''}
         </span>

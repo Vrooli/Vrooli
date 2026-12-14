@@ -10,14 +10,22 @@ vi.mock('@/services/teamService', async () => {
     listTeamSharedFiles: vi.fn(),
     getTeamSharedFileContent: vi.fn(),
     setTeamSharedFileContent: vi.fn(),
+    createTeamSharedFile: vi.fn(),
     listEffortWorkspaces: vi.fn(),
     getEffortWorkspaceContent: vi.fn(),
   }
 })
 
-vi.mock('@/hooks/use-toast', () => ({
-  toast: vi.fn(),
-  useToast: () => ({ toasts: [], toast: vi.fn(), dismiss: vi.fn() }),
+const toastMock = vi.hoisted(() => vi.fn())
+const media = vi.hoisted(() => ({ isMobile: false }))
+
+vi.mock('@/lib/notifications', () => ({
+  useNotifications: () => toastMock,
+}))
+
+vi.mock('@vrooli/react-component-library/useMediaQuery/1', () => ({
+  useMediaQuery: () => media.isMobile,
+  useBreakpoint: () => true,
 }))
 
 vi.mock('../SkillContentEditor', () => ({
@@ -33,9 +41,54 @@ const getEffortWorkspaceContent = vi.mocked(teamService.getEffortWorkspaceConten
 
 beforeEach(() => {
   vi.clearAllMocks()
+  media.isMobile = false
 })
 
 describe('TeamFilesTab isolation (R27)', () => {
+  it('persists its measured width and restores it after snap-close', async () => {
+    localStorage.removeItem('pm.teamFilesSidebarWidth')
+    listTeamSharedFiles.mockResolvedValue([])
+
+    render(<TeamFilesTab teamId="team-a" />)
+    const split = screen.getByRole('separator')
+    expect(split).toHaveAttribute('aria-orientation', 'vertical')
+    const sidebar = () => document.querySelector<HTMLElement>('[style*="--files-sidebar-width"]')
+    const initialWidth = Number(localStorage.getItem('pm.teamFilesSidebarWidth'))
+
+    expect(initialWidth).toBeGreaterThanOrEqual(180)
+    expect(sidebar()).toHaveStyle({ '--files-sidebar-width': `${initialWidth}px` })
+    Object.defineProperty(sidebar()?.parentElement, 'clientWidth', { configurable: true, value: 800 })
+
+    fireEvent.mouseDown(split, { clientX: 0 })
+    fireEvent.mouseMove(window, { clientX: 50 })
+    fireEvent.mouseUp(window)
+    const resizedWidth = initialWidth + 50
+    await waitFor(() => expect(localStorage.getItem('pm.teamFilesSidebarWidth')).toBe(String(resizedWidth)))
+    expect(sidebar()).toHaveStyle({ '--files-sidebar-width': `${resizedWidth}px` })
+
+    fireEvent.mouseDown(split, { clientX: 0 })
+    fireEvent.mouseMove(window, { clientX: -(resizedWidth - 80) })
+    fireEvent.mouseUp(window)
+    await waitFor(() => expect(localStorage.getItem('pm.teamFilesSidebarWidth')).toBe('0'))
+    fireEvent.click(screen.getByTitle('Expand file list'))
+    await waitFor(() => expect(localStorage.getItem('pm.teamFilesSidebarWidth')).toBe(String(resizedWidth)))
+    expect(sidebar()).toHaveStyle({ '--files-sidebar-width': `${resizedWidth}px` })
+  })
+
+  it('creates a team file through the released responsive dialog', async () => {
+    listTeamSharedFiles.mockResolvedValue([])
+    getTeamSharedFileContent.mockResolvedValue('')
+    vi.mocked(teamService.createTeamSharedFile).mockResolvedValue(undefined)
+
+    render(<TeamFilesTab teamId="team-a" />)
+    fireEvent.click(await screen.findByTitle('Add file'))
+    expect(screen.getByRole('dialog', { name: 'Create New File' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('File path'), { target: { value: 'team-notes.md' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+    await waitFor(() => expect(teamService.createTeamSharedFile).toHaveBeenCalledWith('team-a', { path: 'team-notes.md', content: '' }))
+  })
+
   it('never shows another team\u2019s shared files after navigation', async () => {
     listTeamSharedFiles.mockImplementation((teamId: string) =>
       Promise.resolve(
@@ -117,6 +170,7 @@ describe('TeamFilesTab isolation (R27)', () => {
   })
 
   it('renders HTML in an isolated preview and keeps a source escape hatch', async () => {
+    media.isMobile = true
     listTeamSharedFiles.mockResolvedValue([])
     listEffortWorkspaces.mockResolvedValue({
       teamId: 'team-a',
@@ -131,6 +185,7 @@ describe('TeamFilesTab isolation (R27)', () => {
     expect(screen.getByRole('button', { name: 'Open linked file brief.html' })).toHaveClass('min-h-11')
     const preview = await screen.findByTitle('brief.html rendered preview')
     expect(preview).toHaveAttribute('sandbox', '')
+    expect(document.querySelector('[style*="--files-sidebar-width"]')).toBeNull()
     const collectionPage = screen.getByTestId('team-file-artifact-preview').closest('[data-rcl-collection-page]')
     expect(collectionPage).toHaveAttribute('data-mobile-pane', 'inspector')
     const backToFiles = collectionPage?.querySelector<HTMLButtonElement>('[data-rcl-collection-back]')

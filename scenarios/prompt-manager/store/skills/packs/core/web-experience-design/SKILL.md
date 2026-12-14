@@ -9,9 +9,9 @@ metadata:
   tags: [web, landing-page, marketing, visual-design, performance, accessibility]
   icon: sparkles
   status: active
-  revision: 6
+  revision: 11
   createdAt: "2026-12-09T00:00:00Z"
-  updatedAt: "2026-12-10T07:22:00Z"
+  updatedAt: "2026-12-10T11:04:02Z"
   requires:
     scenarios: [prompt-manager]
     commands: [prompt-manager skill read]
@@ -52,11 +52,15 @@ Write one compact page brief before styling:
 
 Use the claim-evidence table in `path:docs/design/web-experiences/workflow.md#keep-claims-at-their-evidence-level` before styling. Keep wording at the level the recorded evidence supports.
 
+For a paid fixed-scope service, establish the acceptance evidence, sign-off point, and failure remedy from the owner's actual terms before presenting the offer. Show supported terms beside the price or action. Pair each defined acceptance check with the artifact the buyer keeps; state how the overall result governs sign-off or the owner's stated remedy. Stack these pairs on phone rather than requiring horizontal reading. Leave unknown terms unresolved and never invent a guarantee.
+
 Place the boundary beside any promise it qualifies. Mark synthetic examples as synthetic. Never turn a prototype action into a real intake, payment, download, or account flow unless that path exists and is authorized. If offer, proof, or boundary is unknown, preserve the gap and design around what is known.
+
+If agents are intended buyers, treat that as a visitor requirement rather than an art style. Make scope, price and currency, delivery, inputs, exclusions, evidence, and next action explicit. Keep structured offer data (for example JSON-LD) synchronized with the visible page from the same current source. Metadata can support discovery; it does not make availability, checkout, or buyer protection live. Use an API or commerce integration for actions only when the offer owner has a real supported contract and the change is authorized. Keep the human-readable page and semantic controls usable as well. See `path:docs/design/web-experiences/workflow.md#if-agents-are-intended-buyers` and verify current platform guidance before an integration.
 
 #### 2. Explore directions before polishing
 
-If the brief leaves the visual form open, count credible directions from the catalog. Compare both when exactly two fit. When three or more fit, compare the three that differ most in visual medium, composition, and proof presentation. If only one fits, proceed with it and record why. Give each concept a short thesis and reason it fits this offer. Study one craft move from a reference such as type hierarchy, proof placement, image crop, or interaction; do not copy its identity. Do not create multiple versions that vary only by palette.
+If the brief leaves the visual form open, count credible directions from the catalog and choose a proof-story pattern from what the visitor needs to decide. Compare both when exactly two directions fit. When three or more fit, compare the three that differ most in visual medium, composition, and proof presentation. If only one fits, proceed with it and record why. Give each concept a short thesis and reason it fits this offer. Study one craft move from a reference such as type hierarchy, proof placement, image crop, or interaction; do not copy its identity. Do not create multiple versions that vary only by palette.
 
 Compare the rendered first screen and a representative proof section. When the page uses hydrated or animated artwork, confirm the actual image is visible after startup and after the motion settles; DOM text does not prove the visual layer rendered. Keep a useful fallback for a failed visual layer. Ask a fresh reader to identify, within five seconds, what is offered, who it is for, and what to do next. If the direction cannot carry those answers, revise the hierarchy or reject it before implementation polish.
 
@@ -97,7 +101,7 @@ Use original or generated imagery when it gives the page a specific subject or m
 
 #### Make evidence scannable without losing its trail
 
-Keep the claim, its source/date, at least one decision-relevant example, and any material limit visible in the default reading path. Put secondary rows, full methodology, hashes, and supporting records behind a clearly named native disclosure or a direct file link. Do not hide scope, price, exclusions, risks, or details a visitor needs before using the primary action. Keep the evidence limitation beside the claim it qualifies. Consolidate repeated caveats and scope summaries; remove duplicate copy before hiding useful proof. On phone, review the full section sequence and page height. Treat height as a comparison signal, not a universal target.
+Keep the claim, its source/date, at least one decision-relevant example, and any material limit visible in the default reading path. Choose a proof-story pattern from the direction catalog: for example, source-to-disposition for an exception, cited claim for research, acceptance trace for a fixed-scope service, or separate capability records when a bundle is not established. Show where evidence came from, what it shows, and what remains uncertain; do not substitute isolated metric tiles when the underlying record is more informative. Put secondary rows, full methodology, hashes, and supporting records behind a clearly named native disclosure or a direct file link. Do not hide scope, price, exclusions, risks, or details a visitor needs before using the primary action. Keep the evidence limitation beside the claim it qualifies. Consolidate repeated caveats and scope summaries; remove duplicate copy before hiding useful proof. On phone, review the full section sequence and page height. Treat height as a comparison signal, not a universal target.
 
 #### 5. Judge the served experience and route back when it misses
 

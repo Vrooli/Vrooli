@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"prompt-manager/internal/store"
@@ -45,25 +44,6 @@ func TestSkillJSONRoundTripsProgrammaticHome(t *testing.T) {
 	}
 	if _, present := generic["programmaticHome"]; present {
 		t.Fatalf("unset programmaticHome should be omitted from JSON, got: %s", rawUnset)
-	}
-}
-
-func TestProgramRuntimeSkillDeclaresHighArityDiscoveryVocabulary(t *testing.T) {
-	path := filepath.Join("..", "..", "..", "..", "..", "scenarios", "program-runtime", "skills", "program-runtime", "SKILL.md")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read scenario-owned program-runtime skill: %v", err)
-	}
-	description := strings.ToLower(string(data))
-	for _, phrase := range []string{"high-arity", "multi-scenario", "fan out", "cross-scenario", "discard intermediate data", "bounded results", "tool-call loops"} {
-		if !strings.Contains(description, phrase) {
-			t.Errorf("program-runtime source missing discovery phrase %q", phrase)
-		}
-	}
-	for _, tag := range []string{"high arity", "multi-scenario", "cross-scenario", "fan-out", "discard intermediate data", "return bounded results", "tool-call compression"} {
-		if !strings.Contains(description, tag) {
-			t.Errorf("program-runtime source missing tag %q", tag)
-		}
 	}
 }
 

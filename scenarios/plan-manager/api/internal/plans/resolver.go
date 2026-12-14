@@ -670,6 +670,7 @@ func appendReconcileError(existing, next string) string {
 
 func (s *service) listIntakeSourcePaths(root string, includeArchived bool) ([]string, error) {
 	seen := map[string]bool{}
+	archived := map[string]bool{}
 	var out []string
 	indexPath := filepath.Join(root, fallbackIndexFilename)
 	if raw, err := s.reader.ReadFile(indexPath); err == nil {
@@ -678,14 +679,16 @@ func (s *service) listIntakeSourcePaths(root string, includeArchived bool) ([]st
 			return nil, fmt.Errorf("decode fallback plan index %q: %w", indexPath, err)
 		}
 		for _, record := range idx.Plans {
-			if record.Archived && !includeArchived {
-				continue
-			}
 			sourcePath := strings.TrimSpace(record.Path)
 			if sourcePath == "" {
 				sourcePath = filepath.Join(root, record.Slug+".md")
 			}
 			clean := filepath.Clean(sourcePath)
+			if record.Archived && !includeArchived {
+				// Don't rediscover an excluded index entry as loose markdown.
+				archived[clean] = true
+				continue
+			}
 			if _, err := s.reader.ReadFile(clean); err != nil {
 				if sourceMissing(err) {
 					continue
@@ -703,8 +706,13 @@ func (s *service) listIntakeSourcePaths(root string, includeArchived bool) ([]st
 		return nil, err
 	}
 	for _, path := range paths {
+		// Directory documentation is not a loose plan source. Explicitly
+		// indexed plans with this filename were already handled above.
+		if strings.EqualFold(filepath.Base(path), "README.md") {
+			continue
+		}
 		clean := filepath.Clean(path)
-		if !seen[clean] {
+		if !seen[clean] && !archived[clean] {
 			seen[clean] = true
 			out = append(out, clean)
 		}

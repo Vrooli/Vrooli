@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getVelocity } from "../../api/execution";
-import { AsyncBoundary } from "../../components/AsyncBoundary";
+import { QueryStateBoundary as AsyncBoundary } from "../../components/QueryStateBoundary";
 import { PlanSelect } from "../../components/PlanSelect";
 import { SectionPanel } from "../../components/Surfaces";
 import { selectors } from "../../consts/selectors";
@@ -12,6 +12,7 @@ import { formatDate, formatNumber } from "../../i18n/format";
 import { useTranslation } from "../../i18n";
 import { bigintToNumber } from "../../lib/planStatus";
 import { Completeness, type VelocityPoint } from "@vrooli/proto-types/plan-manager/v1/shared/model_pb";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const COMPLETENESS_LABELS: Record<Completeness, StringKey> = {
   [Completeness.UNSPECIFIED]: strings.pages.execution.completenessUnspecified,
@@ -106,7 +107,7 @@ export function VelocityBoard() {
           <SectionPanel title={t(strings.pages.velocity.title)} headingId="velocity-data-heading">
             <TokensChart points={points} />
             <div className="overflow-x-auto">
-              <table
+              <Table mode="semantic"
                 data-testid={selectors.velocity.table}
                 className="w-full min-w-[36rem] border-collapse text-sm"
               >
@@ -159,7 +160,7 @@ export function VelocityBoard() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           </SectionPanel>
         </AsyncBoundary>

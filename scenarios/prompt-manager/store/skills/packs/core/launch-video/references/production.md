@@ -146,11 +146,21 @@ for substantial films. Choose the footage balance explicitly; no fixed percentag
 replaces decisive genuine proof at a readable size. Custom scenes introduce,
 connect and resolve that proof. Review campaign films together for distinctness.
 
-Evaluate against the user's requested energy and the previous accepted film, not
-only the agent's own draft. “Clean,” “calm,” and “restrained” are direction choices,
-not universal definitions of premium. Look for a distinctive opening silhouette,
-sharp editorial contrast, one memorable interaction, motivated spatial continuity,
-and a concise ending. Do not equate added diagrams or more transitions with craft.
+Compare the requested energy and last accepted film with two ways to tell the
+same story. For example, let a real interaction lead one opening and a type-led
+argument lead the other. Use `marketing-creative/lists/01-video-style-vocabulary.md`
+under `~/.vrooli/research/library/` (`ui-choreography` and `kinetic-type-manifesto`).
+On mute, can a viewer name
+the subject and what they want to see resolved? Point to the shot that pays
+off that curiosity (`video-story-and-formats/lists/03-hooks.md`, `hook-single-job`).
+If only the transitions differ, change the opening action or order of proof.
+
+Pause on the poster and again after two muted seconds. Ask who is doing
+what. If a Git staging film reads as a shopping ad, open on the changed files
+and bring the cart into the diff. Preserve the stronger cut's type, color and
+motion while testing the clearer cut's story. Keep the rest of both edits
+identical when comparing openings. Record the viewer's answer separately
+from your prediction.
 
 For a craft-regression brief, write a compact preference card from current
 operator feedback. Name the reference exports/hashes and the traits to preserve:

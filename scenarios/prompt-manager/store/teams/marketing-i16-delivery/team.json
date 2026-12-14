@@ -64,24 +64,6 @@
             "effort-supervision"
           ],
           "useFor": "The full approved destination, exact sources and acceptance; article increment is not completion."
-        },
-        {
-          "id": "delivery-worker-card",
-          "hub": {
-            "base": "repo-root",
-            "path": "scenarios/prompt-manager/store/skills/packs/core/large-effort-orchestration/references/worker.md"
-          },
-          "paths": [
-            {
-              "base": "repo-root",
-              "path": "scenarios/prompt-manager/store/skills/packs/core/large-effort-orchestration/references/worker.md"
-            }
-          ],
-          "writePolicy": "Canonical skill owner only.",
-          "consumers": [
-            "marketing-i16-delivery"
-          ],
-          "useFor": "Worker protocol."
         }
       ],
       "sharedState": [

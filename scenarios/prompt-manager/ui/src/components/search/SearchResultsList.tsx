@@ -364,9 +364,9 @@ function ScoreBadge({ scorePercent }: { scorePercent: number }) {
         className={cn(
           'inline-flex items-center px-2 py-1 text-xs font-medium rounded-full',
           rounded >= 70
-            ? 'bg-green-500/20 text-green-400'
+            ? 'bg-app-success/20 text-app-success'
             : rounded >= 50
-              ? 'bg-yellow-500/20 text-yellow-400'
+              ? 'bg-app-warning/20 text-app-warning'
               : 'bg-muted text-muted-foreground'
         )}
       >
@@ -387,7 +387,7 @@ function SourceBadge({ source, topicId, topicName, topicDepth }: {
     const depthTitle = topicDepth != null ? `depth ${topicDepth}` : undefined
     return (
       <span
-        className="px-1.5 py-0.5 text-[10px] bg-blue-500/10 text-blue-400 rounded"
+        className="px-1.5 py-0.5 text-[10px] bg-app-primary/10 text-app-primary rounded"
         title={depthTitle}
       >
         via {label}

@@ -16,7 +16,7 @@ func Instruction(handle string) string {
 	if err == nil {
 		root, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyPlanArtifacts)
 		if err == nil && handle != "" && filepath.Base(handle) == handle && !strings.ContainsAny(handle, `/\\`) && handle != "." && handle != ".." {
-			return "Store optional planning source, submission files, and execution evidence in " + filepath.Join(root, handle) + ". The canonical plan is published separately by Plan Manager. Reference source files directly unless an immutable copy is required; keep these planning artifacts outside scenario source directories."
+			return "Store optional planning source, submission files, and execution evidence in " + filepath.Join(root, handle) + ". The canonical plan is published separately by Plan Manager. Reference source files directly unless an immutable copy is required. Keep build caches and downloadable datasets in their owner’s cache, with a pinned source and digest here when reproducible. Compress large raw exports before linking them and record the restore command. Keep planning artifacts outside scenario source directories."
 		}
 	}
 	return "Planning artifact location unavailable; resolve the runtime-home plan_artifacts contract before saving supporting files. Keep planning artifacts outside scenario source directories."

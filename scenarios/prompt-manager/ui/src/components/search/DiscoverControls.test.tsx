@@ -10,7 +10,7 @@ import { render, screen, fireEvent, within } from '@/test-utils/renderWithProvid
 import { DiscoverControls } from './DiscoverControls'
 import type { BudgetConfig, DiscoverFilterConfig } from '@/lib/schemas'
 
-vi.mock('@vrooli/react-component-library/OverlayActionBar/1.0.1', () => ({
+vi.mock('@vrooli/react-component-library/OverlayActionBar/1', () => ({
   OverlayActionBar: ({ actions, className }: {
     actions: Array<{ id: string; label: string; onSelect: () => void; disabled?: boolean; testId?: string }>
     className?: string

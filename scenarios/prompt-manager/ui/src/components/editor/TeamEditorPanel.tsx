@@ -10,7 +10,7 @@
  * - Keyboard shortcuts: Escape (close), Ctrl+S (save)
  */
 
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { Menu, X, Users, ChevronDown, ChevronUp, GripVertical, Folder, Power, MoreHorizontal, Trash2, PanelRightOpen, Eye, LayoutDashboard, Activity, UserPlus, Code, Archive } from 'lucide-react'
 import { TabList, TabTrigger } from '../shared/TabTrigger'
@@ -22,7 +22,7 @@ import { InlineEditableText } from '../shared/InlineEditableText'
 import { ExpandableDescription } from '../shared/ExpandableDescription'
 import { selectors } from '@/constants/selectors'
 import { useResizableSplitPanel } from '@/hooks/useResizableSplitPanel'
-import { useIsCompactHeader, useIsMobile } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import { useTeamEditorStore } from '@/hooks/useTeamEditorStore'
 import { useGlobalKeydown } from '@/hooks/useGlobalKeydown'
 import { useTopicsGraph } from '@/hooks/useTopicsGraph'
@@ -30,6 +30,8 @@ import { useTopicsGraph } from '@/hooks/useTopicsGraph'
 import { ToolbarDropdown, DropdownItem } from './ToolbarDropdown'
 import { TopicsGraphPanel } from './TopicsGraphPanel'
 import { MemberDetailPanel } from './MemberDetailPanel'
+
+const detailPanelStyle = (width: number | string): CSSProperties => ({ '--detail-panel-width': typeof width === 'number' ? `${width}px` : width } as CSSProperties)
 import type { MemberDetailSection } from './MemberDetailPanel'
 import { TeamCodeView } from './TeamCodeView'
 import { MemberPickerModal } from './teamTabs/MembersTab'
@@ -151,8 +153,8 @@ export function TeamEditorPanel({
   const [teamHealth, setTeamHealth] = useState<'green' | 'yellow' | 'red' | 'gray' | 'running'>('gray')
   const [lastActiveAt, setLastActiveAt] = useState<string | null>(null)
 
-  const isMobile = useIsMobile()
-  const isCompactHeader = useIsCompactHeader()
+  const isMobile = useMediaQuery("(max-width: 768px)")
+  const isCompactHeader = useMediaQuery("(max-width: 389px)")
   const isMobileSidebarToggle = Boolean(onOpenSidebar)
 
   // Mission expanded state
@@ -445,11 +447,11 @@ export function TeamEditorPanel({
               <span
                 className={cn(
                 'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card sm:h-3 sm:w-3',
-                  teamHealth === 'green' && 'bg-emerald-500',
-                  teamHealth === 'yellow' && 'bg-amber-500',
-                  teamHealth === 'red' && 'bg-red-500',
-                  teamHealth === 'running' && 'bg-sky-500',
-                  teamHealth === 'gray' && 'bg-slate-500',
+                  teamHealth === 'green' && 'bg-app-success',
+                  teamHealth === 'yellow' && 'bg-app-warning',
+                  teamHealth === 'red' && 'bg-app-danger',
+                  teamHealth === 'running' && 'bg-app-info',
+                  teamHealth === 'gray' && 'bg-app-surface',
                 )}
                 title={teamHealth === 'green' ? 'Latest recorded heartbeat completed; outcome acceptance is separate' : teamHealth === 'yellow' ? 'Heartbeat attention or recorded failures need review' : teamHealth === 'red' ? 'Latest recorded heartbeat failed' : teamHealth === 'running' ? 'A heartbeat execution is currently running' : 'Scheduling disabled or execution evidence unavailable'}
               />
@@ -479,7 +481,7 @@ export function TeamEditorPanel({
                 className={cn(
                   'flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors max-[389px]:hidden',
                   team.enabled
-                    ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/25'
+                    ? 'bg-app-success/15 text-app-success border-app-success/30 hover:bg-app-success/25'
                     : 'bg-muted text-muted-foreground border-border hover:bg-muted/80'
                 )}
                 title={team.archived ? 'Restore the team before enabling it' : team.enabled ? 'Turn team off' : 'Turn team on'}
@@ -554,8 +556,8 @@ export function TeamEditorPanel({
           {activeTab !== 'info' && ((team.managedTeamIds?.length ?? 0) > 0 || (team.managedByTeamIds?.length ?? 0) > 0) ? (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" data-testid="team-management-summary">
               <span className="font-semibold uppercase tracking-wide text-muted-foreground">Team management</span>
-              {(team.managedTeamIds?.length ?? 0) > 0 && <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-violet-700 dark:text-violet-300">Manages {team.managedTeamIds?.length} team{team.managedTeamIds?.length === 1 ? '' : 's'}</span>}
-              {(team.managedByTeamIds?.length ?? 0) > 0 && <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-sky-700 dark:text-sky-300">Managed by {team.managedByTeamIds?.length} team{team.managedByTeamIds?.length === 1 ? '' : 's'}</span>}
+              {(team.managedTeamIds?.length ?? 0) > 0 && <span className="rounded-full border border-app-accent/30 bg-app-accent/10 px-2 py-0.5 text-app-accent dark:text-app-accent">Manages {team.managedTeamIds?.length} team{team.managedTeamIds?.length === 1 ? '' : 's'}</span>}
+              {(team.managedByTeamIds?.length ?? 0) > 0 && <span className="rounded-full border border-app-info/30 bg-app-info/10 px-2 py-0.5 text-app-info dark:text-app-info">Managed by {team.managedByTeamIds?.length} team{team.managedByTeamIds?.length === 1 ? '' : 's'}</span>}
             </div>
           ) : null}
         </div>
@@ -696,9 +698,9 @@ export function TeamEditorPanel({
                     {/* Right panel: Member detail */}
                     {selectedMember && !isCollapsed && (
                       <div
-                        style={{ width: detailPanelWidth }}
+                        style={detailPanelStyle(detailPanelWidth)}
                         className={cn(
-                          'flex-shrink-0 h-full overflow-hidden',
+                          'w-[var(--detail-panel-width)] flex-shrink-0 h-full overflow-hidden',
                           !showDetailOnly && 'border-l border-border',
                         )}
                       >

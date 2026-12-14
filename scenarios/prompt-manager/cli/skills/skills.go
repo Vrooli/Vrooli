@@ -235,7 +235,7 @@ func Commands(ctx appctx.Context) []cliapp.CommandGroup {
 					Name:        "skill",
 					Aliases:     []string{"skills", "s"},
 					NeedsAPI:    true,
-					Description: "Manage skills (list|topology|refresh|show|read|add|update|delete|sync|rate|versions|revert|import|review-import|import-staleness)",
+					Description: "Manage skills (list|topology|refresh|show|read|add|update|delete|retire|restore-retired|sync|rate|versions|revert|import|review-import|import-staleness)",
 					Usage:       "prompt-manager skill <subcommand> [args]",
 					HelpText:    usageText(),
 					Run: func(args []string) error {
@@ -273,6 +273,10 @@ func route(ctx appctx.Context, args []string) error {
 		return cmdUpdate(ctx, subArgs)
 	case "delete", "rm":
 		return cmdDelete(ctx, subArgs)
+	case "retire":
+		return cmdRetire(ctx, subArgs)
+	case "restore-retired":
+		return cmdRestoreRetired(ctx, subArgs)
 	case "use", "copy":
 		return fmt.Errorf("skill use/copy was removed; use `skill read <id>` — it records the read and takes --copy for the clipboard")
 	case "sync":
@@ -316,6 +320,8 @@ Subcommands:
   add, create <name>    Create a new skill
   update, edit <id>     Update an existing skill
   delete, rm <id>       Delete a skill
+  retire <id>           Retire an authored skill after a complete zero-caller/use review
+  restore-retired <id>  Restore a retired authored skill with actor and reason
   sync                  Sync skills with hash-based change detection
   rate <id> <1-5>       Rate skill effectiveness
   versions, history <id> Show version history
@@ -327,6 +333,81 @@ Subcommands:
   import-staleness <id> --upstream-version <version>
                        Compare the recorded upstream version with a current version
   activation-hook       Read a native tool-activation event from stdin and report it fail-open`
+}
+
+type retirementEvidenceFlags []string
+
+func (f *retirementEvidenceFlags) String() string { return strings.Join(*f, ",") }
+func (f *retirementEvidenceFlags) Set(value string) error {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return fmt.Errorf("evidence reference cannot be empty")
+	}
+	*f = append(*f, value)
+	return nil
+}
+
+func cmdRetire(ctx appctx.Context, args []string) error {
+	fs := flag.NewFlagSet("retire", flag.ContinueOnError)
+	actor := fs.String("actor", "", "Reviewer or owner identity")
+	reason := fs.String("reason", "", "Why the skill is being retired")
+	graphEdges := fs.Int("graph-inbound-edges", -1, "Reviewed inbound graph edge count (must be 0)")
+	repoMentions := fs.Int("repository-mentions", -1, "Reviewed repository mention count (must be 0)")
+	usageReads := fs.Int("usage-reads-90d", -1, "Persisted 90-day usage count (must be 0)")
+	externalCount := fs.Int("external-caller-count", -1, "Reviewed external caller count (must be 0)")
+	externalReviewed := fs.Bool("external-callers-reviewed", false, "Confirm external callers were reviewed")
+	jsonOut := fs.Bool("json", false, "Output machine-readable JSON")
+	confirmed := fs.Bool("confirm", false, "Confirm the reviewed retirement")
+	var evidence retirementEvidenceFlags
+	fs.Var(&evidence, "evidence", "Evidence reference (repeat for graph, repository, usage, and external-callers inventories)")
+	if err := cliutil.ParseInterspersed(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 || strings.TrimSpace(*actor) == "" || strings.TrimSpace(*reason) == "" {
+		return fmt.Errorf("usage: skill retire <id> --actor <id> --reason <text> --graph-inbound-edges 0 --repository-mentions 0 --usage-reads-90d 0 --external-callers-reviewed --external-caller-count 0 --evidence <kind:ref> (repeat 4 times) [--confirm]")
+	}
+	if !*confirmed {
+		fmt.Printf("Retire skill %q after the reviewed zero-caller/use inventory? [y/N]: ", fs.Arg(0))
+		reader := bufio.NewReader(os.Stdin)
+		response, _ := reader.ReadString('\n')
+		response = strings.TrimSpace(strings.ToLower(response))
+		if response != "y" && response != "yes" {
+			fmt.Println("Cancelled")
+			return nil
+		}
+	}
+	payload := map[string]any{"actor": *actor, "reason": *reason, "graphInboundEdges": *graphEdges, "repositoryMentions": *repoMentions, "usageReads90d": *usageReads, "externalCallersReviewed": *externalReviewed, "externalCallerCount": *externalCount, "evidenceRefs": evidence}
+	var result map[string]any
+	if err := ctx.Post(fmt.Sprintf("/skills/%s/retire", url.PathEscape(fs.Arg(0))), payload, &result); err != nil {
+		return fmt.Errorf("failed to retire skill: %w", err)
+	}
+	if *jsonOut {
+		return json.NewEncoder(os.Stdout).Encode(result)
+	}
+	fmt.Printf("Retired skill: %s\n", fs.Arg(0))
+	return nil
+}
+
+func cmdRestoreRetired(ctx appctx.Context, args []string) error {
+	fs := flag.NewFlagSet("restore-retired", flag.ContinueOnError)
+	actor := fs.String("actor", "", "Restoring owner identity")
+	reason := fs.String("reason", "", "Why the skill is being restored")
+	jsonOut := fs.Bool("json", false, "Output machine-readable JSON")
+	if err := cliutil.ParseInterspersed(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 || strings.TrimSpace(*actor) == "" || strings.TrimSpace(*reason) == "" {
+		return fmt.Errorf("usage: skill restore-retired <id> --actor <id> --reason <text>")
+	}
+	var result map[string]any
+	if err := ctx.Post(fmt.Sprintf("/skills/%s/restore", url.PathEscape(fs.Arg(0))), map[string]string{"actor": *actor, "reason": *reason}, &result); err != nil {
+		return fmt.Errorf("failed to restore skill: %w", err)
+	}
+	if *jsonOut {
+		return json.NewEncoder(os.Stdout).Encode(result)
+	}
+	fmt.Printf("Restored skill: %s\n", fs.Arg(0))
+	return nil
 }
 
 // cmdActivationHook is designed for native PreToolUse/skill hooks. It never

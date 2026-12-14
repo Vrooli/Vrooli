@@ -161,7 +161,7 @@ function Combobox({
 
         {/* Custom value badge */}
         {isCustomValue && inputValue.trim() && (
-          <span className="absolute -right-14 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-medium bg-emerald-600/30 text-emerald-300 rounded">
+          <span className="absolute -right-14 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-medium bg-app-success/30 text-app-success rounded">
             NEW
           </span>
         )}
@@ -281,7 +281,7 @@ export function CategoryPathEditor({
       {/* Label */}
       <label className="block text-sm font-medium text-muted-foreground">
         {label}
-        {required && <span className="text-red-400 ml-1">*</span>}
+        {required && <span className="text-app-danger ml-1">*</span>}
       </label>
 
       {/* Combobox levels */}
@@ -324,7 +324,7 @@ export function CategoryPathEditor({
       <p className="text-xs text-muted-foreground">Path: {pathPreview}</p>
 
       {/* Error message */}
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-app-danger">{error}</p>}
     </div>
   )
 }

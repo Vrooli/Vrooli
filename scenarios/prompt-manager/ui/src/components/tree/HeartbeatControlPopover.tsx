@@ -1,7 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { AlertTriangle, HeartPulse, Loader2, Pause, Play } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { HeartbeatControlStatus } from '@/services/heartbeatService'
+
+const menuPositionStyle = (position: { top: number; left: number; width: number }): CSSProperties => ({
+    '--menu-top': `${position.top}px`,
+    '--menu-left': `${position.left}px`,
+    '--menu-width': `${position.width}px`,
+  } as CSSProperties)
 
 interface HeartbeatControlPopoverProps {
   status: HeartbeatControlStatus | null
@@ -27,12 +33,12 @@ function statusLabel(status?: string) {
 function statusClasses(status?: string) {
   switch (status) {
     case 'warning-idle-soon':
-      return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25'
+      return 'bg-app-warning/15 text-app-warning dark:text-app-warning hover:bg-app-warning/25'
     case 'paused-auto-idle':
     case 'paused-manual':
-      return 'bg-red-500/15 text-red-600 dark:text-red-400 hover:bg-red-500/25'
+      return 'bg-app-danger/15 text-app-danger dark:text-app-danger hover:bg-app-danger/25'
     default:
-      return 'bg-sky-500/15 text-sky-600 dark:text-sky-400 hover:bg-sky-500/25'
+      return 'bg-app-info/15 text-app-info dark:text-app-info hover:bg-app-info/25'
   }
 }
 
@@ -132,20 +138,13 @@ export function HeartbeatControlPopover({
       {isOpen && (
         <div
           ref={dropdownRef}
-          style={{
-            position: 'fixed',
-            top: position.top,
-            left: position.left,
-            width: position.width,
-            maxWidth: 'calc(100vw - 16px)',
-            maxHeight: 'calc(100vh - 16px)',
-          }}
-          className="z-50 overflow-y-auto bg-popover border border-border rounded-lg shadow-lg animate-in fade-in-0 zoom-in-95 duration-100"
+          style={menuPositionStyle(position)}
+          className="fixed top-[var(--menu-top)] left-[var(--menu-left)] w-[var(--menu-width)] max-w-[calc(100vw-16px)] max-h-[calc(100vh-16px)] z-50 overflow-y-auto bg-popover border border-border rounded-lg shadow-lg animate-in fade-in-0 zoom-in-95 duration-100"
         >
           <div className="px-3 py-2 border-b border-border">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-foreground">Heartbeat Control</span>
-              <span className={cn('text-[10px] font-medium uppercase tracking-wide', isPaused ? 'text-red-500' : isWarning ? 'text-amber-500' : 'text-sky-500')}>
+              <span className={cn('text-[10px] font-medium uppercase tracking-wide', isPaused ? 'text-app-danger' : isWarning ? 'text-app-warning' : 'text-app-info')}>
                 {statusLabel(status?.status)}
               </span>
             </div>

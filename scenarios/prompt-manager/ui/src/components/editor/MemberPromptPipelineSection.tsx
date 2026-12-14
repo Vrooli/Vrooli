@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { copyToClipboard } from '@/lib/clipboard'
 import { RefreshCw, Copy, ExternalLink, Pencil, Link } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { toast } from '@/hooks/use-toast'
+import { useNotifications } from '@/lib/notifications'
 import * as agentService from '@/services/agentService'
 import type { PromptSection } from '@/lib/schemas'
 
@@ -97,6 +97,7 @@ function extractAgentFileBlocks(sectionContent: string): AgentFileBlock[] {
 }
 
 export function MemberPromptPipelineSection({ teamId, memberId, onNavigateToTab, onNavigateToAgentFiles }: MemberPromptPipelineSectionProps) {
+  const toast = useNotifications()
   const [promptSections, setPromptSections] = useState<PromptSection[]>([])
   const [promptError, setPromptError] = useState<string | null>(null)
   const [isPromptLoading, setIsPromptLoading] = useState(false)
@@ -134,7 +135,7 @@ export function MemberPromptPipelineSection({ teamId, memberId, onNavigateToTab,
         description: 'Unable to copy the prompt. Try again.',
       })
     }
-  }, [promptPreview])
+  }, [promptPreview, toast])
 
   // Auto-load prompt preview on mount
   useEffect(() => {
@@ -250,7 +251,7 @@ export function MemberPromptPipelineSection({ teamId, memberId, onNavigateToTab,
                     <span
                       className={cn(
                         'px-2 py-0.5 text-[11px] rounded-full',
-                        'bg-emerald-500/10 text-emerald-500'
+                        'bg-app-success/10 text-app-success'
                       )}
                     >
                       Included

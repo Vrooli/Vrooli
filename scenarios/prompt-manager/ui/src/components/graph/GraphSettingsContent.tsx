@@ -94,7 +94,7 @@ function GraphDisplaySettings() {
                 className={cn(
                   'flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border transition-colors',
                   btn.active
-                    ? 'bg-indigo-500/30 border-indigo-500/50 text-indigo-700 dark:text-indigo-300'
+                    ? 'bg-app-primary/30 border-app-primary/50 text-app-primary dark:text-app-primary'
                     : 'bg-muted border-border text-muted-foreground hover:text-foreground hover:border-border/80',
                 )}
                 title={`${btn.active ? 'Hide' : 'Show'} ${btn.label}`}
@@ -128,7 +128,7 @@ function GraphDisplaySettings() {
             className={cn(
               'flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium rounded-lg border transition-colors',
               filters.collapseCLIs
-                ? 'bg-indigo-500/30 border-indigo-500/50 text-indigo-700 dark:text-indigo-300'
+                ? 'bg-app-primary/30 border-app-primary/50 text-app-primary dark:text-app-primary'
                 : 'bg-muted border-border text-muted-foreground hover:text-foreground hover:border-border/80',
             )}
             title={filters.collapseCLIs ? 'Expand individual CLI nodes' : 'Collapse CLI nodes into one cluster'}
@@ -145,7 +145,7 @@ function GraphDisplaySettings() {
             className={cn(
               'flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium rounded-lg border transition-colors',
               filters.showLowSignalEdges
-                ? 'bg-indigo-500/30 border-indigo-500/50 text-indigo-700 dark:text-indigo-300'
+                ? 'bg-app-primary/30 border-app-primary/50 text-app-primary dark:text-app-primary'
                 : 'bg-muted border-border text-muted-foreground hover:text-foreground hover:border-border/80',
             )}
             title={filters.showLowSignalEdges ? 'Hide low-signal edges' : 'Show low-signal edges'}
@@ -162,7 +162,7 @@ function GraphDisplaySettings() {
             className={cn(
               'flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium rounded-lg border transition-colors',
               filters.autoFitOnChange
-                ? 'bg-indigo-500/30 border-indigo-500/50 text-indigo-700 dark:text-indigo-300'
+                ? 'bg-app-primary/30 border-app-primary/50 text-app-primary dark:text-app-primary'
                 : 'bg-muted border-border text-muted-foreground hover:text-foreground hover:border-border/80',
             )}
             title={filters.autoFitOnChange ? 'Disable auto-fit after changes' : 'Enable auto-fit after changes'}
@@ -189,7 +189,7 @@ function GraphDisplaySettings() {
               className={cn(
                 'px-2 py-1.5 text-xs font-medium rounded-lg border transition-colors',
                 layoutMode === option.id
-                  ? 'bg-indigo-500/30 border-indigo-500/50 text-indigo-700 dark:text-indigo-300'
+                  ? 'bg-app-primary/30 border-app-primary/50 text-app-primary dark:text-app-primary'
                   : 'bg-muted border-border text-muted-foreground hover:text-foreground hover:border-border/80',
               )}
             >
@@ -205,7 +205,7 @@ function GraphDisplaySettings() {
             className={cn(
               'flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border transition-all',
               layoutDirection === 'LR'
-                ? 'bg-indigo-500/30 border-indigo-500/50 text-indigo-700 dark:text-indigo-300'
+                ? 'bg-app-primary/30 border-app-primary/50 text-app-primary dark:text-app-primary'
                 : 'bg-muted border-border text-muted-foreground hover:text-foreground hover:border-border/80',
             )}
           >
@@ -218,7 +218,7 @@ function GraphDisplaySettings() {
             className={cn(
               'flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border transition-all',
               layoutDirection === 'TB'
-                ? 'bg-indigo-500/30 border-indigo-500/50 text-indigo-700 dark:text-indigo-300'
+                ? 'bg-app-primary/30 border-app-primary/50 text-app-primary dark:text-app-primary'
                 : 'bg-muted border-border text-muted-foreground hover:text-foreground hover:border-border/80',
             )}
           >
@@ -310,7 +310,7 @@ function GraphHealthSettings() {
         </p>
         <p className={cn(
           'text-xs',
-          dirty ? 'text-amber-600 dark:text-amber-300' : 'text-muted-foreground',
+          dirty ? 'text-app-warning dark:text-app-warning' : 'text-muted-foreground',
         )}>
           {dirty ? 'Unsaved preview active (graph is using draft health config)' : 'No unsaved health changes'}
         </p>
@@ -390,7 +390,7 @@ function GraphHealthSettings() {
       </section>
 
       {error && (
-        <p className="text-xs text-red-600 dark:text-red-300">{error}</p>
+        <p className="text-xs text-app-danger dark:text-app-danger">{error}</p>
       )}
 
       <div className="flex gap-2">
@@ -410,7 +410,7 @@ function GraphHealthSettings() {
           onClick={() => void onSave()}
           disabled={saving || loading}
           className={cn(
-            'flex-1 px-3 py-2 text-xs font-medium rounded-lg border border-indigo-500/50 bg-indigo-500/30 text-indigo-700 dark:text-indigo-100',
+            'flex-1 px-3 py-2 text-xs font-medium rounded-lg border border-app-primary/50 bg-app-primary/30 text-app-primary dark:text-app-primary',
             (saving || loading) && 'opacity-60 cursor-not-allowed',
           )}
         >
@@ -433,7 +433,7 @@ export function GraphSettingsContent() {
           className={cn(
             'px-3 py-2 text-xs font-medium rounded-lg border transition-colors',
             tab === 'display'
-              ? 'bg-indigo-500/30 border-indigo-500/50 text-indigo-700 dark:text-indigo-300'
+              ? 'bg-app-primary/30 border-app-primary/50 text-app-primary dark:text-app-primary'
               : 'bg-muted border-border text-muted-foreground hover:text-foreground hover:border-border/80',
           )}
         >
@@ -445,7 +445,7 @@ export function GraphSettingsContent() {
           className={cn(
             'px-3 py-2 text-xs font-medium rounded-lg border transition-colors flex items-center justify-center gap-2',
             tab === 'health'
-              ? 'bg-indigo-500/30 border-indigo-500/50 text-indigo-700 dark:text-indigo-300'
+              ? 'bg-app-primary/30 border-app-primary/50 text-app-primary dark:text-app-primary'
               : 'bg-muted border-border text-muted-foreground hover:text-foreground hover:border-border/80',
           )}
         >

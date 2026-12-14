@@ -8,7 +8,6 @@
   "source": "validation-provider",
   "orderHint": 19,
   "timeout": "10m",
-  "findingSource": "skills",
   "phaseClass": "quality",
   "runtimeClass": "execution",
   "dimensions": ["tests"],
@@ -38,7 +37,12 @@
     }
   },
   "targets": {"kinds": ["scenario"], "selection": "enumerate"},
-  "applicability": {"default": "applies"},
+  "applicability": {
+    "default": "not_applicable",
+    "any": [
+      {"fileExists": "store/skills/packs/core/launch-video/scripts/test_production_gate_corpus.py"}
+    ]
+  },
   "policy": {
     "selection": "explicit_only",
     "providerReadiness": "required_when_applicable",

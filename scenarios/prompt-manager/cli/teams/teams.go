@@ -51,10 +51,11 @@ type Team struct {
 // TeamDetails represents full team details
 type TeamDetails struct {
 	Team
-	Roles                []Role      `json:"roles"`
-	Members              []Member    `json:"members"`
-	ManagementAuthorized bool        `json:"managementAuthorized"`
-	Revision             json.Number `json:"revision"`
+	Roles                []Role           `json:"roles"`
+	Members              []Member         `json:"members"`
+	ManagementAuthorized bool             `json:"managementAuthorized"`
+	Revision             json.Number      `json:"revision"`
+	ValidationFindings   []map[string]any `json:"validationFindings,omitempty"`
 }
 
 // Role represents a team role
@@ -593,6 +594,14 @@ func routeSubcommand(ctx appctx.Context, subcommand string, subArgs []string) er
 		return cmdExecutionStatus(ctx, subArgs)
 	case "heartbeat-control":
 		return cmdTeamHeartbeatControl(ctx, subArgs)
+	case "heartbeat-control-status":
+		return cmdTeamHeartbeatControlStatus(ctx, subArgs)
+	case "heartbeat-control-pause":
+		return cmdTeamHeartbeatControlPause(ctx, subArgs)
+	case "heartbeat-control-resume":
+		return cmdTeamHeartbeatControlResume(ctx, subArgs)
+	case "heartbeat-control-policy-set":
+		return cmdTeamHeartbeatControlPolicySet(ctx, subArgs)
 	case "queue-clear":
 		return cmdQueueClear(ctx, subArgs)
 	case "responsibilities":
@@ -645,6 +654,8 @@ func routeSubcommand(ctx appctx.Context, subcommand string, subArgs []string) er
 		return cmdRetention(ctx, subArgs)
 	case "prune":
 		return cmdPrune(ctx, subArgs)
+	case "spend":
+		return cmdTeamSpend(ctx, subArgs)
 	default:
 		return fmt.Errorf("unknown subcommand: %s\n\n%s", subcommand, usageText())
 	}
@@ -671,6 +682,8 @@ Subcommands:
   roles-set <team-id> --file <path> Replace team roles from a JSON array
 
 Heartbeat Commands:
+  spend [--start RFC3339] [--end RFC3339]       Read bounded team run spend and coverage
+  search <query> [--text|--content]             Search team names or shared file contents
   heartbeat-list <team-id>                    List all heartbeat configs
   heartbeat-fleet-health                      Count durable work products, blocked runs, and failures in the last 24 hours
   heartbeat <team-id> <agent-id>              Show heartbeat config
@@ -681,6 +694,10 @@ Heartbeat Commands:
   heartbeat-attempts <team-id> <agent-id>      List bounded dispatch attempts (--limit 1..200)
   execution-status <team-id>                   Read current execution queue ownership
   heartbeat-control <team-id> <action>        Status, pause, resume, or set team auto-pause policy
+  heartbeat-control-status <team-id>           Read team heartbeat-control status
+  heartbeat-control-pause <team-id> [--reason <text>] Pause team heartbeat scheduling
+  heartbeat-control-resume <team-id>           Resume team heartbeat scheduling
+  heartbeat-control-policy-set <team-id>       Update team heartbeat-control policy
   queue-clear <team-id> <agent-id>            Clear a stuck running entry from the team queue
 
 Member Document Commands:
@@ -711,6 +728,9 @@ Knowledge Log Commands:
   knowledge-update <team-id> <id>       Update a knowledge entry
   knowledge-delete <team-id> <id>       Delete a knowledge entry (fixture stores only; the ledger is append-only)
   knowledge-close <team-id> <id>        Close a resolved entry (--reason=fixed|stale|duplicate-of|routed-to [--ref=...])
+
+Friction Commands:
+  friction-capture <team-id> [flags]    Record typed workflow friction with caller attribution
 
 Retention Commands:
   retention <team-id>                         Show effective retention config
@@ -1062,14 +1082,26 @@ func cmdValidateContract(ctx appctx.Context, args []string) error {
 	if team.OperatingContract == nil {
 		return fmt.Errorf("contract validation failed: team %q does not have an operating contract", team.ID)
 	}
+	valid := len(team.ValidationFindings) == 0
 
 	if *jsonOut {
-		resp := map[string]any{"teamId": team.ID, "valid": true}
+		resp := map[string]any{"teamId": team.ID, "valid": valid, "findings": team.ValidationFindings}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
-		return enc.Encode(resp)
+		if err := enc.Encode(resp); err != nil {
+			return err
+		}
+	} else if !valid {
+		fmt.Printf("Operating contract invalid: %s (%d finding(s))\n", team.ID, len(team.ValidationFindings))
+		for _, finding := range team.ValidationFindings {
+			fmt.Printf("  %v: %v\n", finding["field"], finding["message"])
+		}
+	} else {
+		fmt.Printf("Operating contract valid: %s\n", team.ID)
 	}
-	fmt.Printf("Operating contract valid: %s\n", team.ID)
+	if !valid {
+		return fmt.Errorf("contract validation failed: %d finding(s)", len(team.ValidationFindings))
+	}
 	return nil
 }
 
@@ -1512,6 +1544,65 @@ func cmdTeamHeartbeatControl(ctx appctx.Context, args []string) error {
 	default:
 		return fmt.Errorf("unknown team heartbeat-control action %q", args[1])
 	}
+}
+
+func splitTeamHeartbeatControlArgs(args []string, command string) (string, []string, error) {
+	if len(args) == 0 || strings.TrimSpace(args[0]) == "" {
+		return "", nil, fmt.Errorf("usage: team %s <team-id> [args]", command)
+	}
+	return args[0], args[1:], nil
+}
+
+func printTeamHeartbeatControlHelp(args []string, command, detail string) bool {
+	if len(args) != 1 || (args[0] != "-h" && args[0] != "--help") {
+		return false
+	}
+	fmt.Printf("Usage: prompt-manager team %s <team-id>%s\n", command, detail)
+	return true
+}
+
+func cmdTeamHeartbeatControlStatus(ctx appctx.Context, args []string) error {
+	if printTeamHeartbeatControlHelp(args, "heartbeat-control-status", " [--json]") {
+		return nil
+	}
+	teamID, rest, err := splitTeamHeartbeatControlArgs(args, "heartbeat-control-status")
+	if err != nil {
+		return err
+	}
+	return cmdHeartbeatControlStatus(ctx, rest, teamID)
+}
+
+func cmdTeamHeartbeatControlPause(ctx appctx.Context, args []string) error {
+	if printTeamHeartbeatControlHelp(args, "heartbeat-control-pause", " [--reason <text>] [--json]") {
+		return nil
+	}
+	teamID, rest, err := splitTeamHeartbeatControlArgs(args, "heartbeat-control-pause")
+	if err != nil {
+		return err
+	}
+	return cmdHeartbeatControlPause(ctx, rest, teamID)
+}
+
+func cmdTeamHeartbeatControlResume(ctx appctx.Context, args []string) error {
+	if printTeamHeartbeatControlHelp(args, "heartbeat-control-resume", " [--json]") {
+		return nil
+	}
+	teamID, rest, err := splitTeamHeartbeatControlArgs(args, "heartbeat-control-resume")
+	if err != nil {
+		return err
+	}
+	return cmdHeartbeatControlResume(ctx, rest, teamID)
+}
+
+func cmdTeamHeartbeatControlPolicySet(ctx appctx.Context, args []string) error {
+	if printTeamHeartbeatControlHelp(args, "heartbeat-control-policy-set", " [--mode <inherit|disabled|custom>] [--pause-after <days>] [--warning-after <days>] [--resume-mode manual] [--json]") {
+		return nil
+	}
+	teamID, rest, err := splitTeamHeartbeatControlArgs(args, "heartbeat-control-policy-set")
+	if err != nil {
+		return err
+	}
+	return cmdHeartbeatControlPolicySet(ctx, rest, teamID)
 }
 
 func cmdHeartbeatControlStatus(ctx appctx.Context, args []string, teamID string) error {

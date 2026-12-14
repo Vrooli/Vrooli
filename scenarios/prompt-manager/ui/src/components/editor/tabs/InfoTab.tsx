@@ -171,18 +171,18 @@ export function InfoTab({ agent }: InfoTabProps) {
 const profileState = membershipReadState === 'loading'
     ? { label: 'Reading evidence', tone: 'text-muted-foreground', detail: 'Loading membership and latest-run evidence for this agent.' }
     : membershipReadState === 'unavailable'
-      ? { label: 'Coverage unavailable', tone: 'text-amber-500', detail: 'The membership owner did not return a usable agent-scoped response.' }
+      ? { label: 'Coverage unavailable', tone: 'text-app-warning', detail: 'The membership owner did not return a usable agent-scoped response.' }
       : memberships.length === 0
         ? { label: 'No memberships', tone: 'text-muted-foreground', detail: 'The membership owner returned no team membership evidence for this agent.' }
         : heartbeatUnavailableCount === memberships.length
-          ? { label: 'Signals unavailable', tone: 'text-amber-500', detail: 'Memberships are known, but latest-run heartbeat evidence is unavailable for every membership.' }
+          ? { label: 'Signals unavailable', tone: 'text-app-warning', detail: 'Memberships are known, but latest-run heartbeat evidence is unavailable for every membership.' }
           : heartbeatUnavailableCount > 0
-            ? { label: 'Partial coverage', tone: 'text-amber-500', detail: `${heartbeatUnavailableCount} membership signal${heartbeatUnavailableCount === 1 ? '' : 's'} could not be read; displayed values are partial.` }
+            ? { label: 'Partial coverage', tone: 'text-app-warning', detail: `${heartbeatUnavailableCount} membership signal${heartbeatUnavailableCount === 1 ? '' : 's'} could not be read; displayed values are partial.` }
       : failedMemberships > 0
-      ? { label: 'Needs attention', tone: 'text-amber-500', detail: `${failedMemberships} membership${failedMemberships === 1 ? '' : 's'} has a failed latest run.` }
+      ? { label: 'Needs attention', tone: 'text-app-warning', detail: `${failedMemberships} membership${failedMemberships === 1 ? '' : 's'} has a failed latest run.` }
       : staleMemberships > 0
-        ? { label: 'Stale evidence', tone: 'text-amber-500', detail: `${staleMemberships} membership${staleMemberships === 1 ? '' : 's'} has evidence older than the freshness window.` }
-      : { label: 'Observed', tone: 'text-emerald-500', detail: `${activeMemberships} active membership${activeMemberships === 1 ? '' : 's'} ${activeMemberships === 1 ? 'is' : 'are'} registered; latest run evidence is shown below.` }
+        ? { label: 'Stale evidence', tone: 'text-app-warning', detail: `${staleMemberships} membership${staleMemberships === 1 ? '' : 's'} has evidence older than the freshness window.` }
+      : { label: 'Observed', tone: 'text-app-success', detail: `${activeMemberships} active membership${activeMemberships === 1 ? '' : 's'} ${activeMemberships === 1 ? 'is' : 'are'} registered; latest run evidence is shown below.` }
 
   return (
     <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
@@ -212,7 +212,7 @@ const profileState = membershipReadState === 'loading'
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">Evidence coverage</p>
             <h3 id="agent-evidence-heading" className="mt-1 text-lg font-semibold text-foreground">What this profile can prove</h3>
           </div>
-          <span className={cn('rounded-full border px-2 py-1 text-xs font-medium', runReadState === 'ready' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600' : 'border-amber-500/30 bg-amber-500/10 text-amber-600')}>{runReadState === 'ready' ? 'Agent-scoped run evidence observed' : 'Agent-scoped run evidence ' + runHistoryState.label.toLowerCase()}</span>
+          <span className={cn('rounded-full border px-2 py-1 text-xs font-medium', runReadState === 'ready' ? 'border-app-success/30 bg-app-success/10 text-app-success' : 'border-app-warning/30 bg-app-warning/10 text-app-warning')}>{runReadState === 'ready' ? 'Agent-scoped run evidence observed' : 'Agent-scoped run evidence ' + runHistoryState.label.toLowerCase()}</span>
         </div>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">The page now reads owner-scoped run history directly and keeps current membership health separate. Freshness, ownership, and limitations remain visible; no agent-wide health classification is inferred from historical runs.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -379,8 +379,8 @@ const profileState = membershipReadState === 'loading'
                   className={cn(
                     'px-2 py-0.5 text-xs rounded-full',
                     connector.enabled
-                      ? 'bg-green-500/20 text-green-500'
-                      : 'bg-slate-500/20 text-slate-400'
+                      ? 'bg-app-success/20 text-app-success'
+                      : 'bg-app-surface/20 text-app-muted-foreground'
                   )}
                 >
                   {connector.enabled ? 'Enabled' : 'Disabled'}
@@ -515,11 +515,11 @@ function ProfileMetric({ label, value }: { label: string; value: string }) {
 
 function EvidenceCell({ label, state, detail }: { label: string; state: string; detail: string }) {
   const tone = state === 'Observed'
-    ? 'text-emerald-600'
+    ? 'text-app-success'
     : state === 'Unavailable' || state === 'Empty history' || state === 'Empty'
       ? 'text-muted-foreground'
       : state === 'Partial'
-        ? 'text-amber-600'
+        ? 'text-app-warning'
         : 'text-foreground'
   return (
     <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
@@ -541,14 +541,14 @@ interface StatusBadgeProps {
 
 function StatusBadge({ status }: StatusBadgeProps) {
   const statusStyles: Record<string, string> = {
-    active: 'bg-green-500/20 text-green-500',
-    completed: 'bg-green-500/20 text-green-500',
-    running: 'bg-amber-500/20 text-amber-500',
-    pending: 'bg-blue-500/20 text-blue-500',
-    failed: 'bg-red-500/20 text-red-500',
-    cancelled: 'bg-slate-500/20 text-slate-400',
-    inactive: 'bg-slate-500/20 text-slate-400',
-    suspended: 'bg-yellow-500/20 text-yellow-500',
+    active: 'bg-app-success/20 text-app-success',
+    completed: 'bg-app-success/20 text-app-success',
+    running: 'bg-app-warning/20 text-app-warning',
+    pending: 'bg-app-primary/20 text-app-primary',
+    failed: 'bg-app-danger/20 text-app-danger',
+    cancelled: 'bg-app-surface/20 text-app-muted-foreground',
+    inactive: 'bg-app-surface/20 text-app-muted-foreground',
+    suspended: 'bg-app-warning/20 text-app-warning',
   }
 
   return (

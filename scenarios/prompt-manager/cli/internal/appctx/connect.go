@@ -856,6 +856,22 @@ func callDiscovery(ctx context.Context, client discoveryconnect.DiscoveryService
 
 func callSkills(ctx context.Context, client skillsconnect.SkillsServiceClient, method string, s []string, query url.Values, payload any) ([]byte, bool, error) {
 	switch {
+	case method == "POST" && len(s) == 3 && s[2] == "retire":
+		req := &skillsv1.RetireSkillRequest{}
+		if err := unmarshalPayload(payload, req); err != nil {
+			return nil, true, err
+		}
+		req.Id = s[1]
+		resp, err := client.RetireSkill(ctx, connect.NewRequest(req))
+		return rpcBody(resp, "", true, err)
+	case method == "POST" && len(s) == 3 && s[2] == "restore":
+		req := &skillsv1.RestoreRetiredSkillRequest{}
+		if err := unmarshalPayload(payload, req); err != nil {
+			return nil, true, err
+		}
+		req.Id = s[1]
+		resp, err := client.RestoreRetiredSkill(ctx, connect.NewRequest(req))
+		return rpcBody(resp, "", true, err)
 	case method == "POST" && len(s) == 2 && s[1] == "refresh":
 		req := &skillsv1.RefreshProjectionRequest{}
 		if err := unmarshalPayload(payload, req); err != nil {

@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { create } from "@bufbuild/protobuf";
 
 import { renderWithProviders } from "../../test-utils";
@@ -35,6 +36,17 @@ vi.mock("../../api/plans", () => ({
 
 import { PlansList } from "./PlansList";
 
+function renderPlansList() {
+  return renderWithProviders(
+    <MemoryRouter
+      initialEntries={["/plans"]}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
+      <PlansList />
+    </MemoryRouter>,
+  );
+}
+
 const samplePlan = create(PlanSchema, {
   id: "plan-1",
   title: "Migrate auth",
@@ -56,19 +68,24 @@ describe("PlansList", () => {
     listPlans.mockResolvedValue([samplePlan]);
     listTemplates.mockResolvedValue([]);
 
-    renderWithProviders(<PlansList />);
+    renderPlansList();
 
     expect(
       await screen.findByTestId(selectors.plans.row({ id: "plan-1" })),
     ).toBeInTheDocument();
     expect(screen.getByTestId(selectors.plans.list)).toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Migrate auth" })).toHaveAttribute(
+      "href",
+      "/plans/plan-1",
+    );
   });
 
   it("renders the empty state when there are no plans", async () => {
     listPlans.mockResolvedValue([]);
     listTemplates.mockResolvedValue([]);
 
-    renderWithProviders(<PlansList />);
+    renderPlansList();
 
     await waitFor(() => {
       expect(
@@ -81,7 +98,7 @@ describe("PlansList", () => {
     listPlans.mockRejectedValue(new Error("boom"));
     listTemplates.mockResolvedValue([]);
 
-    renderWithProviders(<PlansList />);
+    renderPlansList();
 
     await waitFor(() => {
       expect(
@@ -98,7 +115,7 @@ describe("PlansList", () => {
     ]);
     createFromTemplate.mockResolvedValue(samplePlan);
 
-    renderWithProviders(<PlansList />);
+    renderPlansList();
 
     await screen.findByTestId(selectors.plans.createForm);
     // The template <option> only appears once listTemplates resolves.
@@ -119,7 +136,7 @@ describe("PlansList", () => {
   it("references the create button copy through the strings registry", async () => {
     listPlans.mockResolvedValue([]);
     listTemplates.mockResolvedValue([]);
-    renderWithProviders(<PlansList />);
+    renderPlansList();
     expect(await screen.findByText(strings.pages.plans.create)).toBeInTheDocument();
   });
 });

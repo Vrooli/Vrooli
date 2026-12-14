@@ -2,8 +2,9 @@
 
 ## Effort supervisor runtime
 
-[Effort supervision](../../../../docs/agent-system/EFFORT_SUPERVISION.md) specifies
-the reusable operational supervisor role. Prompt Manager owns its context and
+The effort supervisor served finite delivery, a retired construct
+([RULES.md](../../../../docs/agent-system/RULES.md)); its service contract is Agent Manager's
+[effort supervision reference](../../../agent-manager/docs/reference/effort-supervision.md#authority). Prompt Manager owns its context and
 schedule through existing heartbeat/team admission. It does not own a second
 effort, approval or directive store. Coalesce unchanged evidence, skip occupied
 or uncertain leaders, retain owner waits and verify retirement. The supervisor's

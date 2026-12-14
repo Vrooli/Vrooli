@@ -18,9 +18,9 @@ export function OperatingMapFlow() {
       // React Flow's default node stylesheet has a white background. Supply the
       // full token-based surface so this projection follows both app themes.
       style: {
-        background: 'hsl(var(--card))',
-        color: 'hsl(var(--card-foreground))',
-        border: '1px solid hsl(var(--primary))',
+        background: 'var(--color-surface)',
+        color: 'var(--color-foreground)',
+        border: '1px solid var(--color-primary)',
         borderRadius: 8,
         padding: 10,
         whiteSpace: 'pre-line',
@@ -31,9 +31,9 @@ export function OperatingMapFlow() {
       position: { x: 0, y: 0 },
       data: { label: topic.label },
       style: {
-        background: 'hsl(var(--secondary))',
-        color: 'hsl(var(--secondary-foreground))',
-        border: '1px solid hsl(var(--border))',
+        background: 'var(--color-surface-muted)',
+        color: 'var(--color-foreground)',
+        border: '1px solid var(--color-border)',
         borderRadius: 999,
         padding: 8,
       },
@@ -42,7 +42,7 @@ export function OperatingMapFlow() {
       id: `${edge.from}-${edge.to}-${index}`,
       source: edge.from,
       target: edge.to,
-      style: { stroke: 'hsl(var(--muted-foreground))', strokeWidth: 1.5 },
+      style: { stroke: 'var(--color-muted-foreground)', strokeWidth: 1.5 },
     }))
     return layoutFlowDagre([...teams, ...topics], edges, { direction: 'LR', nodeWidth: 220, nodeHeight: 72, nodeSep: 36, rankSep: 150 })
   }, [data])

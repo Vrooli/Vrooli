@@ -388,7 +388,7 @@ func buildFiniteDeliveryGuidance(team *store.Team) string {
 	}
 	section.WriteString("Deliver the whole approved destination. The leader owns technical strategy, dependencies, substantial worker assignments and independent acceptance. Implementation workers implement and verify their assigned outcomes. Current source, selected designs and required behavior determine the remaining work.\n\n")
 	if home := strings.TrimRight(strings.TrimSpace(team.HomePath), "/"); home != "" {
-		fmt.Fprintf(&section, "Read `%s/CHARTER.md` for the destination and `%s/STATUS.md` for the evolving allocation, active units, dependencies and forecast. Keep accepted outcomes in LOG.md and operator directions in FEEDBACK.md under that home. Use `prompt-manager skill read large-effort-orchestration` for this work model.\n\n", home, home)
+		fmt.Fprintf(&section, "Read `%s/CHARTER.md` for the destination and `%s/STATUS.md` for the evolving allocation, active units, dependencies and forecast. Keep accepted outcomes in LOG.md and operator directions in FEEDBACK.md under that home. The goal-home contract is `scenarios/agent-manager/docs/reference/effort-supervision.md`.\n\n", home, home)
 	} else {
 		section.WriteString("Use the managed work owner and destination declared in the operating contract. Keep its plan, family, qualification or investigation model; do not create a product home or parallel delivery ledger merely because the team is finite.\n\n")
 	}

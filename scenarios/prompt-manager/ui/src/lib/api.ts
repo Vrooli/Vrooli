@@ -107,6 +107,7 @@ import {
 import {
   TeamsService,
   AddMemberRequestSchema as AddTeamMemberRequestProtoSchema,
+  CloseKnowledgeRequestSchema as CloseTeamKnowledgeRequestProtoSchema,
   CreateSharedFileRequestSchema as CreateTeamSharedFileRequestProtoSchema,
   CreateTeamRequestSchema as CreateTeamRequestProtoSchema,
   DeleteSharedFileRequestSchema as DeleteTeamSharedFileRequestProtoSchema,
@@ -464,6 +465,17 @@ export async function connectSlice4Request(endpoint: string, options?: RequestIn
   }
 
   const empty = create(MemberflowEmptyRequestSchema)
+  if (method === 'POST' && s[0] === 'teams' && s[2] === 'knowledge' && s[4] === 'close') {
+    const closeBody = body && typeof body === 'object' && !Array.isArray(body) ? body : {}
+    await teamsClient.closeKnowledge(create(CloseTeamKnowledgeRequestProtoSchema, {
+      teamId: s[1],
+      knowledgeId: s[3],
+      reason: typeof closeBody.reason === 'string' ? closeBody.reason : '',
+      ref: typeof closeBody.ref === 'string' ? closeBody.ref : '',
+      note: typeof closeBody.note === 'string' ? closeBody.note : '',
+    }), callOptions)
+    return { handled: true, data: undefined }
+  }
   if (method === 'GET' && s[0] === 'teams' && s[2] === 'members' && s[4] === 'topics') return { handled: true, data: plainValue((await memberflowClient.getMemberTopics(create(MemberflowMemberRequestSchema, { teamId: s[1], agentId: s[3] }), callOptions)).data) }
   if (method === 'PUT' && s[0] === 'teams' && s[2] === 'members' && s[4] === 'topics') return { handled: true, data: plainValue((await memberflowClient.updateMemberTopics(create(UpdateMemberTopicsRequestSchema, { teamId: s[1], agentId: s[3], topics: body === undefined ? undefined : fromJson(ValueSchema, body) }), callOptions)).data) }
   if (method === 'GET' && s[0] === 'teams' && s[2] === 'topics') return { handled: true, data: plainValue((await memberflowClient.getTeamTopics(create(MemberflowTeamRequestSchema, { teamId: s[1] }), callOptions)).data) }

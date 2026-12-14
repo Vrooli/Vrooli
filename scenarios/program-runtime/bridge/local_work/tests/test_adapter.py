@@ -55,7 +55,7 @@ def receipt(**kw):
             'producer_observed_at':None,'query_complete':False,'output_complete':False,
             'errors':[],'entities':[{'title':'PRIVATE_TEXT','secret':'PRIVATE_SECRET'}]}
     source.update(kw)
-    value={'program':'program-runtime.local-work-snapshot','version':'2','phase':'report','status':'partial',
+    value={'program':'program-runtime.local-work-snapshot','version':'4','phase':'report','status':'partial',
            'signals':{'collected_at':AT,'finished_at':AT,'coverage':{'kind':'bounded_observation'},
                       'output_truncated':False,'sources':{'team_execution/PRIVATE_TEAM':source}},'errors':[]}
     return {'program':{'id':'prog_fixture','program_digest':'a'*64,'status':'PROGRAM_STATUS_SUCCEEDED','stdout':canonical(value)}}
@@ -193,6 +193,36 @@ class AdapterTests(unittest.TestCase):
         for index,(producer,expected) in enumerate(cases):
             body=self.prepare(str(index),receipt(producer_observed_at=producer))
             self.assertEqual(body['snapshot']['sources'][0]['producer_freshness'],expected)
+    def test_v4_projection_accepts_all_current_families_without_forwarding_entities(self):
+        value=receipt()
+        body=json.loads(value['program']['stdout'])
+        source=body['signals']['sources'].pop('team_execution/PRIVATE_TEAM')
+        families=('runs','teams','objectives','team_execution','team_tasks','efforts','team_activity',
+                  'swarm_goals','swarm_backlog','swarm_executions','research_topics','research_commissions',
+                  'research_workspace','program_usage')
+        for family in families:
+            body['signals']['sources'][family+'/PRIVATE_SCOPE']=copy.deepcopy(source)
+        body['signals']['sources']['swarm_executions/PRIVATE_SCOPE']['entities']=[
+            {'id':'PRIVATE_NATIVE_ID','reconciliation':'PRIVATE_RECONCILIATION','title':'PRIVATE_TEXT'}]
+        value['program']['stdout']=canonical(body)
+        packet=self.prepare(r=value)
+        encoded=canonical(packet)
+        for private in ('PRIVATE_TEXT','PRIVATE_NATIVE_ID','PRIVATE_RECONCILIATION','PRIVATE_SCOPE'):
+            self.assertNotIn(private,encoded)
+        self.assertEqual({item['family'] for item in packet['snapshot']['sources']},
+                         set(families))
+        self.assertEqual(packet['snapshot']['relations'],'not_inferred')
+        self.assertEqual(packet['snapshot']['effect_authority'],'none')
+    def test_collector_contract_rejects_v2_and_malformed_v4_metadata(self):
+        old=receipt(); body=json.loads(old['program']['stdout']); body['version']='2'
+        old['program']['stdout']=canonical(body)
+        self.accept(); self.box.qualify_event('event-1',envelope(),NOW)
+        with self.assertRaisesRegex(Hold,'collector_contract_mismatch'):
+            self.box.prepare(['event-1'],old,NOW+60)
+        malformed=receipt(); body=json.loads(malformed['program']['stdout']); body['phase']='aggregate'
+        malformed['program']['stdout']=canonical(body)
+        with self.assertRaisesRegex(Hold,'collector_domain_not_report'):
+            self.box.prepare(['event-1'],malformed,NOW+60)
     def test_partial_unknown_stale_and_no_authority_preserved(self):
         b=self.prepare(r=receipt(status='unavailable',query_complete=None,producer_observed_at='2026-10-07T01:00:00Z'))
         self.assertEqual(b['snapshot']['sources'][0]['producer_freshness'],'stale')

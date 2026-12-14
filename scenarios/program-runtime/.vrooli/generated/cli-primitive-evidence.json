@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "program-runtime",
   "generator": "v1.0.0",
-  "manifest_hash": "fcbfe2e0092209f25e09ac26051d6762fc1866a58b4b845a8833a401dfae897d",
+  "manifest_hash": "50b0858b6e965932425160a0c0029dcf0f219f5507019f8434cca25e143a7c23",
   "commands": [
     {
       "path": "authoring eval",

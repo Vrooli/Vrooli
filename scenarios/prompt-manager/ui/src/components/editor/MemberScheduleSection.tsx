@@ -196,10 +196,10 @@ export function MemberScheduleSection({
       </div>
 
       {isRunning && (
-        <div className="flex items-center justify-between gap-2 px-2 py-1.5 bg-purple-500/10 border border-purple-500/20 rounded-md">
+        <div className="flex items-center justify-between gap-2 px-2 py-1.5 bg-app-accent/10 border border-app-accent/20 rounded-md">
           <div className="flex items-center gap-2">
-            <Loader2 className="h-3.5 w-3.5 text-purple-500 animate-spin" />
-            <span className="text-xs font-medium text-purple-500">
+            <Loader2 className="h-3.5 w-3.5 text-app-accent animate-spin" />
+            <span className="text-xs font-medium text-app-accent">
               Currently running{runDuration ? ` (${runDuration})` : ''}
             </span>
           </div>
@@ -209,7 +209,7 @@ export function MemberScheduleSection({
               onClick={() => onOpenRun(runningRunId)}
               className={cn(
                 'inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-md',
-                'bg-purple-500/20 hover:bg-purple-500/30 text-purple-400 transition-colors'
+                'bg-app-accent/20 hover:bg-app-accent/30 text-app-accent transition-colors'
               )}
               aria-label="Open run view"
               title="Open run view"
@@ -222,10 +222,10 @@ export function MemberScheduleSection({
       )}
 
       {isHeartbeatPaused && (
-        <div className="flex items-start gap-2 px-2.5 py-2 bg-red-500/10 border border-red-500/20 rounded-md">
-          <AlertTriangle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+        <div className="flex items-start gap-2 px-2.5 py-2 bg-app-danger/10 border border-app-danger/20 rounded-md">
+          <AlertTriangle className="h-4 w-4 text-app-danger mt-0.5 flex-shrink-0" />
           <div className="min-w-0">
-            <p className="text-xs font-medium text-red-500">
+            <p className="text-xs font-medium text-app-danger">
               Heartbeats are paused{heartbeatControlStatus.scope === 'global' ? ' globally' : ''}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -272,7 +272,7 @@ export function MemberScheduleSection({
                 className={cn(
                   'px-2 py-0.5 text-[11px] font-medium rounded-full border transition-colors',
                   heartbeatConfig?.enabled
-                    ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/25'
+                    ? 'bg-app-success/15 text-app-success border-app-success/30 hover:bg-app-success/25'
                     : 'bg-muted text-muted-foreground border-border hover:bg-muted/80'
                 )}
                 title={heartbeatConfig?.enabled ? 'Disable heartbeat' : 'Enable heartbeat'}
@@ -284,7 +284,7 @@ export function MemberScheduleSection({
           <div className="flex items-center gap-2 text-xs">
             <span className={cn(
               'rounded-full border px-2 py-0.5 font-medium',
-              effectiveState === 'scheduled' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500' : 'border-amber-500/30 bg-amber-500/10 text-amber-500'
+              effectiveState === 'scheduled' ? 'border-app-success/30 bg-app-success/10 text-app-success' : 'border-app-warning/30 bg-app-warning/10 text-app-warning'
             )}>
               {effectiveLabel}
             </span>

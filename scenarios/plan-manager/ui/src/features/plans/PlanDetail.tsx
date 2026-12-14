@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Archive } from "lucide-react";
 
-import { AsyncBoundary } from "../../components/AsyncBoundary";
+import { QueryStateBoundary as AsyncBoundary } from "../../components/QueryStateBoundary";
 import { PlanStatusChip } from "../../components/PlanStatusChip";
 import { Card, MetaRow, SectionPanel } from "../../components/Surfaces";
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -27,6 +27,7 @@ import {
 } from "@vrooli/proto-types/plan-manager/v1/shared/model_pb";
 import { useArchivePlan, usePlanDetail, usePlanGraph, usePlanMarkdown } from "./usePlans";
 import { cn } from "../../lib/utils";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 /** Map the autofilled work posture enum to a human label. */
 function workPostureLabel(posture: WorkPosture): string {
@@ -107,7 +108,7 @@ function MarkdownBlock({ content, onMermaidOpen }: { content: string; onMermaidO
 
 function DefinitionsTable({ definitions }: { definitions: readonly PlanDefinition[] }) {
   if (definitions.length === 0) return null;
-  return <table className="w-full border-collapse text-sm"><thead><tr><th className="border border-app-border px-2 py-1 text-left">Term</th><th className="border border-app-border px-2 py-1 text-left">Meaning</th></tr></thead><tbody>{definitions.map((definition) => <tr key={`${definition.term}-${definition.meaning}`}><td className="border border-app-border px-2 py-1 font-medium">{definition.term}</td><td className="border border-app-border px-2 py-1">{definition.meaning}</td></tr>)}</tbody></table>;
+  return <Table mode="semantic" className="w-full border-collapse text-sm"><thead><tr><th className="border border-app-border px-2 py-1 text-left">Term</th><th className="border border-app-border px-2 py-1 text-left">Meaning</th></tr></thead><tbody>{definitions.map((definition) => <tr key={`${definition.term}-${definition.meaning}`}><td className="border border-app-border px-2 py-1 font-medium">{definition.term}</td><td className="border border-app-border px-2 py-1">{definition.meaning}</td></tr>)}</tbody></Table>;
 }
 
 function PhaseCard({ phase, onMermaidOpen }: { phase: Phase; onMermaidOpen: (code: string) => void }) {

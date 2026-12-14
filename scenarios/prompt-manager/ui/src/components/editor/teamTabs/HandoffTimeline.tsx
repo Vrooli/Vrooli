@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import type { TeamMember } from '@/types/team'
 import type { Agent } from '@/types/agent'
 import { AgentColorBadge } from '@/components/shared/AgentColorBadge'
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { AlertDialog as ConfirmDialog } from '@vrooli/react-component-library/AlertDialog/2'
 import { MarkdownRenderer } from '@/components/markdown'
 import { formatRelativePastTime, formatDateGroup } from '@/lib/timeUtils'
 import * as heartbeatService from '@/services/heartbeatService'
@@ -291,15 +291,15 @@ export function HandoffTimeline({ teamId, members, allAgents }: HandoffTimelineP
         </div>
       )}
 
-      <ConfirmDialog
-        isOpen={showClearConfirm}
-        onClose={() => setShowClearConfirm(false)}
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." closeLabel="Confirmation dialog"
+        open={showClearConfirm}
+        onCancel={() => setShowClearConfirm(false)}
         onConfirm={() => void handleClear()}
         title="Clear Handoff History"
-        message={clearMessage}
+        description={clearMessage}
         confirmLabel="Clear"
-        variant="danger"
-        isLoading={clearing}
+        destructive={true}
+        busy={clearing}
       />
     </div>
   )

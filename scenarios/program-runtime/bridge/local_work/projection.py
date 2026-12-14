@@ -80,11 +80,11 @@ class Policy:
 
 
 SOURCE_FAMILIES = {'runs', 'teams', 'objectives', 'team_execution', 'team_tasks', 'efforts',
-                   'swarm_goals', 'swarm_backlog', 'swarm_executions', 'research_catalog',
-                   'research_workspace', 'program_usage'}
+                   'team_activity', 'swarm_goals', 'swarm_backlog', 'swarm_executions',
+                   'research_topics', 'research_commissions', 'research_workspace', 'program_usage'}
 
 
-def project_v2(receipt, now, policy):
+def project_v4(receipt, now, policy):
     """Allowlist-only wake summary. Raw stdout, entities, paths and text never escape."""
     parent = receipt.get('program', {})
     if parent.get('status') != 'PROGRAM_STATUS_SUCCEEDED':
@@ -96,7 +96,7 @@ def project_v2(receipt, now, policy):
         body = json.loads(raw, parse_constant=lambda _: (_ for _ in ()).throw(Hold('invalid_json_number')))
     except (ValueError, TypeError) as exc:
         raise Hold('invalid_collector_json') from exc
-    if not isinstance(body, dict) or body.get('program') != 'program-runtime.local-work-snapshot' or body.get('version') != '2':
+    if not isinstance(body, dict) or body.get('program') != 'program-runtime.local-work-snapshot' or body.get('version') != '4':
         raise Hold('collector_contract_mismatch')
     if body.get('status') != 'partial' or body.get('phase') != 'report':
         raise Hold('collector_domain_not_report')

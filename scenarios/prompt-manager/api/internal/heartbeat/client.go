@@ -308,7 +308,7 @@ func (c *AgentManagerClient) CreateTask(ctx context.Context, task *Task) (*Task,
 			return nil, NewApprovalPendingError("creating_task", cause)
 		}
 		code := connect.CodeOf(err)
-		if code == connect.CodeInvalidArgument || code == connect.CodePermissionDenied || code == connect.CodeUnauthenticated || code == connect.CodeFailedPrecondition {
+		if code == connect.CodeInvalidArgument || code == connect.CodeNotFound || code == connect.CodePermissionDenied || code == connect.CodeResourceExhausted || code == connect.CodeUnauthenticated || code == connect.CodeFailedPrecondition {
 			return nil, NewDispatchRejectedError(connectError(err))
 		}
 		return nil, NewDispatchUncertainError(connectError(err))
@@ -423,7 +423,16 @@ func (c *AgentManagerClient) CreateRun(ctx context.Context, req *CreateRunReques
 		if cause, pending := connectApprovalPending(err); pending {
 			return nil, NewApprovalPendingError("creating_run", redactCreateRunCallerError(cause, proof))
 		}
-		safeError := redactCreateRunCallerError(connectError(err), proof)
+		translatedError := connectError(err)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			var ownerError *AgentManagerHTTPError
+			if errors.As(translatedError, &ownerError) && ownerError != nil {
+				ownerError.Cause = ctxErr
+			} else {
+				translatedError = fmt.Errorf("%v: %w", translatedError, ctxErr)
+			}
+		}
+		safeError := redactCreateRunCallerError(translatedError, proof)
 		code := connect.CodeOf(err)
 		// The owner compatibility handler maps REST 409 to FailedPrecondition
 		// without preserving its machine code. A 409 can mean the idempotency key
@@ -431,7 +440,7 @@ func (c *AgentManagerClient) CreateRun(ctx context.Context, req *CreateRunReques
 		if code == connect.CodeAlreadyExists || code == connect.CodeAborted || code == connect.CodeFailedPrecondition {
 			return nil, NewDispatchUncertainError(safeError)
 		}
-		if code == connect.CodeInvalidArgument || code == connect.CodeUnauthenticated || code == connect.CodePermissionDenied {
+		if code == connect.CodeInvalidArgument || code == connect.CodeNotFound || code == connect.CodePermissionDenied || code == connect.CodeResourceExhausted || code == connect.CodeUnauthenticated {
 			return nil, NewDispatchRejectedError(safeError)
 		}
 		return nil, NewDispatchUncertainError(safeError)
@@ -506,7 +515,7 @@ func (c *AgentManagerClient) GetRun(ctx context.Context, runID string) (*Run, er
 		}
 		return err
 	})
-	if connect.CodeOf(err) == connect.CodeNotFound {
+	if status, ok := statusCodeFromConnectError(err); ok && status == http.StatusNotFound {
 		return nil, nil
 	}
 	return result, err

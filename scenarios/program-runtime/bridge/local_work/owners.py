@@ -20,7 +20,7 @@ NAME='program-runtime.local-work-snapshot'
 LIB='/vrooli.program_runtime.v1.library.LibraryService/'
 PROGRAMS='/vrooli.program_runtime.v1.programs.ProgramService/'
 INPUTS={'effort_page_token','research_root','row_limit','run_offsets','run_statuses',
-        'sample_offsets','team_ids','team_task_offsets','usage_window_days'}
+        'sample_offsets','swarm_execution_offset','team_ids','team_task_offsets','usage_window_days'}
 TERMINAL={'PROGRAM_STATUS_SUCCEEDED','PROGRAM_STATUS_FAILED','PROGRAM_STATUS_CANCELLED'}
 
 

@@ -197,13 +197,19 @@
         "bundle_policy": "either"
       },
       "web-console": {
+        "type": "scenario",
+        "enabled": true,
         "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Program Runtime reads explicitly selected native research thread state through governed Web Console bindings and imports no Web Console packages.",
         "startup_policy": "try_start",
         "degraded_behavior": "The research supervision read reports native thread state as unavailable or partial and preserves other selected evidence.",
         "versionRange": ">=0.0.1",
         "description": "Native thread and goal state for explicitly selected research subjects."
       },
       "notification-hub": {
+        "type": "scenario",
+        "enabled": true,
         "required": false,
         "runtime_only": true,
         "runtime_only_rationale": "Research decision delivery evidence is read through governed Notification Hub bindings.",
@@ -213,21 +219,33 @@
         "description": "Owner of operator asks and notification delivery receipts."
       },
       "visited-tracker": {
+        "type": "scenario",
+        "enabled": true,
         "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Program Runtime reads revision-aware attention through governed Visited Tracker bindings and imports no Visited Tracker packages.",
         "startup_policy": "try_start",
         "degraded_behavior": "The improvement evidence program preserves the unavailable attention child as partial evidence and does not authorize a claim.",
         "versionRange": ">=1.0.0",
         "description": "Revision-aware attention candidates for the improvement evidence program."
       },
       "prompt-manager": {
+        "type": "scenario",
+        "enabled": true,
         "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Program Runtime reads owning skill content and selected team activity through governed Prompt Manager bindings and imports no Prompt Manager packages.",
         "startup_policy": "try_start",
         "degraded_behavior": "Program preparation exposes missing or unavailable owning skill content instead of presenting it as a complete read.",
         "versionRange": ">=1.0.0",
         "description": "Owning skill content for preparing a selected reusable program."
       },
       "swarm-manager": {
+        "type": "scenario",
+        "enabled": true,
         "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Program Runtime reads explicitly selected Swarm goals and backlog through governed bindings and imports no Swarm Manager packages.",
         "startup_policy": "try_start",
         "degraded_behavior": "Availability is inferred from source evidence; verify this scenario's capability contract before relying on it.",
         "versionRange": ">=0.0.1",
@@ -300,6 +318,36 @@
         "required": false,
         "runtime_only": true,
         "runtime_only_rationale": "Program Runtime invokes Audio Tools only through manifest-backed governed Connect bindings; no scenario package import is used. Non-live program-runtime instances may opt into same-variant Audio Tools routing through lifecycle variant dependencies.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "research-desk": {
+        "degraded_behavior": "Research Desk source failures remain explicitly unknown or unavailable and the broader snapshot stays partial; other owner reads continue.",
+        "description": "Optional current Research Desk topic and commission inventory used by local-work-snapshot.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Program Runtime reads the Research Desk Connect owner APIs in a governed runtime call and imports no Research Desk packages.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "browser-automation-studio": {
+        "degraded_behavior": "The cross-surface task reports its browser branch unknown or unavailable while independent branches remain observable.",
+        "description": "Optional browser automation operations used by program-runtime.cross-surface-task.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Program Runtime invokes Browser Automation Studio through declared governed bindings with no package import.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "device-control": {
+        "degraded_behavior": "The device branch reports its owner source as unknown or unavailable; no cross-surface device action is inferred or automatically accepted.",
+        "description": "Optional device enumeration and explicitly requested control operations used by program-runtime.cross-surface-task.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Program Runtime consumes Device Control through declared governed bindings and does not import Device Control packages.",
         "startup_policy": "ignore",
         "type": "scenario"
       }

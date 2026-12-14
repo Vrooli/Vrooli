@@ -8,7 +8,7 @@
   - `run-execution` → `friction-report/run-execution/<date>/<slug>` (run-introspector)
   - `prompt-team-agent-storage` → `friction-report/prompt-team-agent-storage/<date>/<slug>` (team-agent-optimizer)
   - `recurring-workaround` → `friction-report/recurring-workaround/<date>/<slug>` (debt-curator)
-- Drop `one-off`-severity entries with a triage note explaining the drop. Never silently delete.
+- Keep the daily triage record as the audit trail for each drained entry. `HEARTBEAT.md` owns disposition judgment; the generated `Inbox Flow` section owns command mechanics.
 - Hand off to `debt-curator` (via continuity record, not a direct write) when:
   - Scope is `unknown` and reclassification fails after one heartbeat
   - Inbox volume exceeds `dailyInboxDrainCap` (default 25/day) — emit `inbox-overflow` triage entry and pause further routing this heartbeat
@@ -20,7 +20,7 @@
 - **Never direct-edit `friction-report/recurring-workaround/*` from an `unknown`-scope entry.** Reclassify into one of the four real scopes, or hand off to debt-curator. Recurring-workaround carries a specific synthesis semantic.
 - **Never silently delete an inbox entry.** Every drained entry leaves a record in `friction-triage-record/<YYYY-MM-DD>`.
 - **Never edit other teams' topics directly.** Your reach is bounded to meta-optimization.
-- **Never bypass the friction-report taxonomy when validating.** If a producer's entry is malformed, drop it with a triage note citing the missing fields.
+- **Validate every producer entry against the friction-report taxonomy.** Use the generated `Inbox Flow` section for command mechanics.
 - **Never improvise a routing rule.** Routing is determinate; capability work items and toolchain-violations are raised by the destination scoped-topic owners after they drain routed entries. When routing needs judgment an operator must approve, surface the gap as a `meta-self-improvement` proposal naming the missing scope or rule.
 
 ## Cross-references

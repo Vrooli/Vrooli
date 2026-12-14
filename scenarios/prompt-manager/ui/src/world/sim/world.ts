@@ -18,6 +18,8 @@ import { sceneBiomes } from '../config/biomes'
 import { centreLevelSteps, centreWeight, levelCentreSteps, regionForBounds, terrainForBounds } from './layout/centre'
 import { scatterDecorSteps } from './layout/scatter'
 import { canonical, canonicalRosterSteps, canonicalTopologySteps, structuralRoster } from './recipe'
+import { campsiteSizesForRoster } from './layout/spaces'
+import { minimumSiteTerrainRadius } from './layout/sites'
 
 export const DEFAULT_COLORS: ActorColors = { body: '#6366f1', head: '#818cf8', accent: '#fbbf24' }
 const HALF = 0.5
@@ -74,6 +76,12 @@ export function* generateWorldSteps(input: Omit<CreateWorldInput, 'now'>, tuning
   const topologyIdentity = yield* stageRows('roster', canonicalTopologySteps(roster))
   const scene = scenes[input.scene]
   let terrainTuning = resolveTerrain(scene, tuning)
+  if (scene.layoutStrategy === 'clearings') {
+    terrainTuning = overrideTerrain(terrainTuning, {
+      radius: minimumSiteTerrainRadius(campsiteSizesForRoster(input.teams, input.agents), tuning.layout, terrainTuning),
+    })
+  }
+  const terrainRadius = terrainTuning.base().radius
   const terrain = yield* stageRows('terrain', buildTerrainSteps({ seed: input.seed, tuning: terrainTuning }))
   const biomeSet = sceneBiomes(scene)
   // Layout owns placement and terraces; dressing classifies the completed terrain.
@@ -111,7 +119,7 @@ export function* generateWorldSteps(input: Omit<CreateWorldInput, 'now'>, tuning
   const region = regionForBounds(scene, layout.bounds)
   if (region) {
     const level = yield* stageRows('terrain', centreLevelSteps(terrain, scene, layout.bounds, tuning.terrain))
-    terrainTuning = terrainForBounds(scene, tuning.terrain, layout.bounds)
+    terrainTuning = overrideTerrain(terrainForBounds(scene, tuning.terrain, layout.bounds), { radius: terrainRadius })
     yield* stageRows('terrain', rebuildTerrainRegionSteps(terrain, { seed: input.seed, tuning: terrainTuning }, (x, z) => centreWeight(region, x, z) > 0))
     if (level !== undefined) yield* stageRows('terrain', levelCentreSteps(terrain, region, level))
     biomes = yield* stageRows('biomes', biomeGridSteps(terrain, terrainTuning, biomeSet, (x, z) => biomeSets[

@@ -25,7 +25,7 @@ Find the defects that make Vrooli wrong, slow, confusing or expensive to change,
 
 Read once per session: `prompt-manager skill read improvement-do-and-dont` (D1-D7), `path:docs/agent-system/README.md#where-does-this-paragraph-go`, `path:docs/TESTING.md`, `references/playbook.md` (techniques, lens questions; before your first fix) and, to commission a hunt, `references/goal.md`. `references/` is relative to this skill's directory (`prompt-manager skill show ecosystem-hunt --json` reports `skillDir`).
 
-**Scope.** Code, tests, docs, skills, prompts, templates, generators, configs and shared packages anywhere in the repository when the operator's request authorizes it; this skill grants no authority. Host and out-of-repository state changes go through the owner (the `internal/` control plane, the scenario's CLI). A single known bug is `scientific-debugging`; a multi-day delivery is `large-effort-orchestration`.
+**Scope.** Code, tests, docs, skills, prompts, templates, generators, configs and shared packages anywhere in the repository when the operator's request authorizes it; this skill grants no authority. Host and out-of-repository state changes go through the owner (the `internal/` control plane, the scenario's CLI). A single known bug is `scientific-debugging`; a multi-day delivery is a research topic (`research-coordination`).
 
 ### 1. Stance
 

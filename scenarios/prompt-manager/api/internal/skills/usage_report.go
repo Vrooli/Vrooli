@@ -28,6 +28,13 @@ import (
 // SkillUsageRow is one skill's demand picture over the window.
 type SkillUsageRow struct {
 	SkillID string `json:"skillId"`
+	// CatalogStatus is the current canonical-store identity for this telemetry
+	// ID: active, retired, missing, or unresolved.
+	CatalogStatus string `json:"catalogStatus"`
+	CatalogPack   string `json:"catalogPack,omitempty"`
+	// LifecycleAction is present for IDs found in retirement custody.
+	LifecycleAction string `json:"lifecycleAction,omitempty"`
+	RetiredAt       string `json:"retiredAt,omitempty"`
 	// Returned counts discover calls whose result set included this skill.
 	Returned int `json:"returned"`
 	// Reads counts every recorded read, whatever the caller kind.
@@ -59,6 +66,9 @@ type SkillUsageRow struct {
 // SkillUsageReport is the windowed aggregation across all skills seen.
 type SkillUsageReport struct {
 	Since string `json:"since"`
+	// CatalogStatus reports whether the identity join ran against the canonical
+	// skill store. Usage counts remain available if the catalog is unavailable.
+	CatalogStatus string `json:"catalogStatus"`
 	// Unread names skills discovery returned in the window that were never
 	// read. These are the precision suspects, ordered by how often they were
 	// offered.
@@ -68,10 +78,17 @@ type SkillUsageReport struct {
 
 // UsageReporter builds SkillUsageReport from the two telemetry logs.
 type UsageReporter struct {
-	reads           *skillreads.Service
-	calls           *store.DiscoveryCallStore
-	projectedDir    string
-	outcomeResolver RunStatusResolver
+	reads            *skillreads.Service
+	calls            *store.DiscoveryCallStore
+	projectedDir     string
+	outcomeResolver  RunStatusResolver
+	identityResolver SkillUsageIdentityResolver
+}
+
+// SkillUsageIdentityResolver joins telemetry IDs against the canonical skill
+// catalog and lifecycle store.
+type SkillUsageIdentityResolver interface {
+	UsageIdentityIndex(context.Context) (map[string]store.SkillUsageIdentity, error)
 }
 
 // RunStatusResolver is the narrow composition seam for the opt-in outcomes
@@ -89,6 +106,10 @@ func (ur *UsageReporter) SetOutcomeResolver(resolver RunStatusResolver) {
 	ur.outcomeResolver = resolver
 }
 
+func (ur *UsageReporter) SetIdentityResolver(resolver SkillUsageIdentityResolver) {
+	ur.identityResolver = resolver
+}
+
 // Report aggregates the window. A nil store contributes zero rather than
 // failing, so the report degrades to whichever half is wired.
 func (ur *UsageReporter) Report(window time.Duration, outcomes ...bool) (SkillUsageReport, error) {
@@ -96,9 +117,16 @@ func (ur *UsageReporter) Report(window time.Duration, outcomes ...bool) (SkillUs
 }
 
 func (ur *UsageReporter) ReportContext(ctx context.Context, window time.Duration, outcomes ...bool) (SkillUsageReport, error) {
-	report := SkillUsageReport{Since: window.String(), Rows: []SkillUsageRow{}}
+	report := SkillUsageReport{Since: window.String(), CatalogStatus: "unavailable", Rows: []SkillUsageRow{}}
 	if ur == nil {
 		return report, nil
+	}
+	identities := map[string]store.SkillUsageIdentity{}
+	if ur.identityResolver != nil {
+		if resolved, err := ur.identityResolver.UsageIdentityIndex(ctx); err == nil {
+			identities = resolved
+			report.CatalogStatus = "available"
+		}
 	}
 	rows := map[string]*SkillUsageRow{}
 	runIDs := map[string]map[string]struct{}{}
@@ -106,7 +134,17 @@ func (ur *UsageReporter) ReportContext(ctx context.Context, window time.Duration
 		if existing, ok := rows[id]; ok {
 			return existing
 		}
-		created := &SkillUsageRow{SkillID: id, ReadsByCallerKind: map[string]int{}}
+		created := &SkillUsageRow{SkillID: id, ReadsByCallerKind: map[string]int{}, CatalogStatus: "unresolved"}
+		if report.CatalogStatus == "available" {
+			if identity, ok := identities[id]; ok {
+				created.CatalogStatus = identity.Status
+				created.CatalogPack = identity.Pack
+				created.LifecycleAction = identity.LifecycleAction
+				created.RetiredAt = identity.RetiredAt
+			} else {
+				created.CatalogStatus = "missing"
+			}
+		}
 		rows[id] = created
 		return created
 	}
@@ -208,7 +246,9 @@ func (ur *UsageReporter) ReportContext(ctx context.Context, window time.Duration
 			r.ReadsByCallerKind = nil
 		}
 		report.Rows = append(report.Rows, *r)
-		if r.Reads == 0 && r.Returned > 0 {
+		// The unread shortlist is actionable only for skills still in the active
+		// catalog. Historical/missing IDs remain in Rows with their identity state.
+		if r.CatalogStatus == "active" && r.Reads == 0 && r.Returned > 0 {
 			report.Unread = append(report.Unread, r.SkillID)
 		}
 	}

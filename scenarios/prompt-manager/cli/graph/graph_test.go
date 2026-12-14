@@ -13,14 +13,22 @@ func TestCommandsRegistersGraphCommand(t *testing.T) {
 	if group.Title != "Graph" || len(group.Commands) != 1 {
 		t.Fatalf("unexpected command group: %+v", group)
 	}
-	if group.Commands[0].Name != "graph" || !group.Commands[0].NeedsAPI {
+	if group.Commands[0].Name != "graph" || !group.Commands[0].NeedsAPI || !group.Commands[0].PassHelpToRun {
 		t.Fatalf("unexpected command metadata: %+v", group.Commands[0])
 	}
 }
 
 func TestUsageTextDocumentsHealthCommand(t *testing.T) {
-	if !strings.Contains(usageText(), "health") {
-		t.Fatalf("usage text missing health command: %s", usageText())
+	for _, command := range []string{"health", "cliless-skills", "runtime"} {
+		if !strings.Contains(usageText(), command) {
+			t.Errorf("usage text missing %q command: %s", command, usageText())
+		}
+	}
+}
+
+func TestHelpRoutesToSubcommandUsageWithoutReadingTheGraph(t *testing.T) {
+	if err := route(nil, []string{"--help"}); err != nil {
+		t.Fatalf("route --help error = %v", err)
 	}
 }
 

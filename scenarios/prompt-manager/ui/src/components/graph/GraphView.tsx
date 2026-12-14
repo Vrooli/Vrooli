@@ -31,7 +31,7 @@ import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useGraphStore, selectFilteredNodes, selectEffectiveHealthScores, type GraphLayoutMode } from '@/stores/graphStore'
 import { useShallow } from 'zustand/react/shallow'
-import { useIsMobile } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import { useResolvedTheme } from '@/hooks/use-theme'
 import { GraphFlowNode, type GraphNodeData } from './GraphNode'
 import { GraphNodePopover } from './GraphNodePopover'
@@ -73,7 +73,7 @@ const nodeTypes = {
 // ============================================================================
 
 const EDGE_STYLES: Record<string, { stroke: string; strokeDasharray?: string }> = {
-  membership: { stroke: 'hsl(var(--muted-foreground))' },
+  membership: { stroke: 'var(--color-muted-foreground)' },
   'cli-read': { stroke: '#8b5cf6' },
   'bold-listed': { stroke: '#8b5cf6', strokeDasharray: '5 3' },
   'path-ref': { stroke: '#a855f7' },
@@ -211,7 +211,7 @@ interface SelectedNodeState {
 
 function GraphViewInner({ className }: GraphViewInnerProps) {
   const navigate = useNavigate()
-  const isMobile = useIsMobile()
+  const isMobile = useMediaQuery("(max-width: 768px)")
   const resolvedTheme = useResolvedTheme()
   const { fitView, setViewport, getViewport, flowToScreenPosition } = useReactFlow()
   const [viewMode, setViewMode] = useState<'visual' | 'json'>('visual')
@@ -451,7 +451,7 @@ function GraphViewInner({ className }: GraphViewInnerProps) {
     return edgesAfterQueryMode
       .filter((e) => renderedNodeIds.has(e.from) && renderedNodeIds.has(e.to))
       .map((edge, i): FlowEdge => {
-        const defaultStyle: { stroke: string; strokeDasharray?: string } = { stroke: 'hsl(var(--muted-foreground))' }
+        const defaultStyle: { stroke: string; strokeDasharray?: string } = { stroke: 'var(--color-muted-foreground)' }
         const edgeStyle = EDGE_STYLES[edge.kind] ?? defaultStyle
         const isConnectedToSelection = querySelectedNodeIds.has(edge.from) || querySelectedNodeIds.has(edge.to)
         const edgeOpacity = dimNonSelected && !isConnectedToSelection ? 0.15 : 1
@@ -715,7 +715,7 @@ function GraphViewInner({ className }: GraphViewInnerProps) {
           className={cn(
             'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors',
             viewMode === 'visual'
-              ? 'bg-indigo-500/30 text-indigo-300'
+              ? 'bg-app-primary/30 text-app-primary'
               : 'text-muted-foreground hover:text-foreground',
           )}
         >
@@ -729,7 +729,7 @@ function GraphViewInner({ className }: GraphViewInnerProps) {
           className={cn(
             'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors',
             viewMode === 'json'
-              ? 'bg-indigo-500/30 text-indigo-300'
+              ? 'bg-app-primary/30 text-app-primary'
               : 'text-muted-foreground hover:text-foreground',
           )}
         >
@@ -757,7 +757,7 @@ function GraphViewInner({ className }: GraphViewInnerProps) {
             proOptions={{ hideAttribution: true }}
             className="bg-background"
           >
-            <Background color="hsl(var(--border))" gap={20} />
+            <Background color="var(--color-border)" gap={20} />
             <Controls showInteractive={false} />
             {showMiniMap && (
               <MiniMap

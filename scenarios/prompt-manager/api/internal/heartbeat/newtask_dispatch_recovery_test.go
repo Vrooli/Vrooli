@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	amapi "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	amdomain "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
@@ -123,8 +124,9 @@ func TestResolveTaskDispatchLostCreateResponseUsesExactLookup(t *testing.T) {
 	}
 }
 
-func TestResolveTaskDispatchRealHTTPRecoversLostCreateResponse(t *testing.T) {
+func TestResolveTaskDispatchConnectRecoversLostCreateResponse(t *testing.T) {
 	request := dispatchTaskFixture()
+	request.Status = "TASK_STATUS_QUEUED"
 	snapshot, err := freezeTaskDispatchRequest(request)
 	if err != nil {
 		t.Fatal(err)
@@ -132,50 +134,34 @@ func TestResolveTaskDispatchRealHTTPRecoversLostCreateResponse(t *testing.T) {
 	var mu sync.Mutex
 	var stored *Task
 	var postIDs []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/tasks/"+request.ID:
-			mu.Lock()
-			current := cloneDispatchTask(stored)
-			mu.Unlock()
-			if current == nil {
-				http.NotFound(w, r)
-				return
-			}
-			_ = json.NewEncoder(w).Encode(CreateTaskResponse{Task: current})
-		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/tasks":
-			var body CreateTaskRequest
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Task == nil {
-				http.Error(w, "invalid task request", http.StatusBadRequest)
-				return
-			}
-			mu.Lock()
-			postIDs = append(postIDs, body.Task.ID)
-			stored = cloneDispatchTask(body.Task)
-			mu.Unlock()
-			// Simulate the owner committing the row and losing the response.
-			hijacker, ok := w.(http.Hijacker)
-			if !ok {
-				t.Error("test server response writer does not support hijacking")
-				return
-			}
-			conn, _, err := hijacker.Hijack()
-			if err != nil {
-				t.Errorf("hijack response: %v", err)
-				return
-			}
-			_ = conn.Close()
-		default:
+	fallback := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/tasks/"+request.ID {
 			http.NotFound(w, r)
+			return
 		}
-	}))
-	defer server.Close()
-
-	client := &AgentManagerClient{
-		httpClient:  server.Client(),
-		testBaseURL: server.URL,
-		sleep:       func(context.Context, time.Duration) error { return nil },
-	}
+		mu.Lock()
+		current := cloneDispatchTask(stored)
+		mu.Unlock()
+		if current == nil {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(CreateTaskResponse{Task: current})
+	})
+	client := newConnectTestClientWithFallback(t, agentManagerConnectFixture{createTask: func(_ context.Context, req *connect.Request[amapi.CreateTaskRequest]) (*connect.Response[amapi.CreateTaskResponse], error) {
+		task := req.Msg.GetTask()
+		mu.Lock()
+		postIDs = append(postIDs, task.GetId())
+		var response CreateTaskResponse
+		convertErr := unmarshalConnectProjection(&amapi.CreateTaskResponse{Task: task}, &response)
+		stored = cloneDispatchTask(response.Task)
+		mu.Unlock()
+		if convertErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, convertErr)
+		}
+		// Model a committed create whose response is lost at the owner boundary.
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("response lost after owner insert"))
+	}}, fallback, nil)
 	resolved, err := resolveTaskDispatch(context.Background(), client, snapshot)
 	if err != nil {
 		t.Fatal(err)
@@ -452,6 +438,6 @@ func dispatchTaskFixture() *Task {
 		ScopePath:          "/workspace",
 		ProjectRoot:        "/workspace/project",
 		Status:             "queued",
-		ContextAttachments: []byte(`{"refs":["work-1"]}`),
+		ContextAttachments: []byte(`[{"type":"note","content":"work-1"}]`),
 	}
 }

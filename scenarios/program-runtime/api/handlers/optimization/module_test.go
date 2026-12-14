@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,12 +42,57 @@ func (connectFixtureAdapter) Acquire(_ context.Context, runID string, request in
 
 func (connectFixtureAdapter) Evaluate(_ context.Context, runID string, request internaloptimization.Request, _ []internaloptimization.Evidence) (internaloptimization.Evidence, error) {
 	results := make(map[string]any, len(request.Candidates))
+	digests := make(map[string]string, len(request.Candidates))
 	for _, candidate := range request.Candidates {
-		results[candidate.ID] = map[string]any{"case_count": 1, "case_digest": fixtureCaseDigest(request.CaseIDs), "score": 1.0}
+		digests[candidate.ID] = candidate.ArtifactDigest
+		results[candidate.ID] = map[string]any{
+			"case_count": 1, "case_digest": fixtureCaseDigest(request.CaseIDs), "score": 1.0,
+			"quality_passed": true, "artifact_digest": candidate.ArtifactDigest,
+		}
+	}
+	readiness := connectReadyModelEvalFixture()
+	readinessBytes, _ := json.Marshal(readiness)
+	readinessDigest := sha256.Sum256(readinessBytes)
+	scope := struct {
+		Target                   string            `json:"target"`
+		Subject                  map[string]any    `json:"subject"`
+		SuiteID                  string            `json:"suite_id"`
+		CaseIDs                  []string          `json:"case_ids"`
+		MinimumCases             int               `json:"minimum_cases"`
+		CandidateArtifactDigests map[string]string `json:"candidate_artifact_digests"`
+	}{request.Target, request.Subject, request.SuiteID, request.CaseIDs, request.MinimumCases, digests}
+	scopeBytes, _ := json.Marshal(scope)
+	scopeDigest := sha256.Sum256(scopeBytes)
+	attempt := map[string]any{
+		"schema_version": "program-runtime.evaluation-attempt.v1", "run_id": request.RunID,
+		"attempt_id": request.RunID + ":evaluate", "suite_id": request.SuiteID,
+		"case_digest": fixtureCaseDigest(request.CaseIDs), "acquisition_receipt_id": runID + "/acquire",
+		"candidate_artifact_digests": digests, "scope_sha256": hex.EncodeToString(scopeDigest[:]),
 	}
 	return internaloptimization.Evidence{Stage: internaloptimization.StageEvaluate, ReceiptID: runID + "/evaluate", Details: map[string]any{
 		"suite_id": request.SuiteID, "case_count": 1, "case_digest": fixtureCaseDigest(request.CaseIDs), "candidate_results": results,
+		"evaluation_attempt": attempt, "readiness": readiness, "readiness_sha256": hex.EncodeToString(readinessDigest[:]),
 	}}, nil
+}
+
+func connectReadyModelEvalFixture() map[string]any {
+	coverage := func(key, name string) []any {
+		return []any{map[string]any{key: name, "accepted_cases": 20, "required_cases": 20, "deficient": false}}
+	}
+	corpus := make([]any, 35)
+	for i := range corpus {
+		corpus[i] = map[string]any{"suite_id": "suite-" + strconv.Itoa(i), "validated_at": time.Now().UTC().Format(time.RFC3339Nano),
+			"positives": 1, "live": 1, "hard": 0, "stale": 0, "inconclusive": 0, "provider_errors": 0}
+	}
+	return map[string]any{
+		"schema_version": "1.0.0", "ready": true, "registered_suites": 35, "required_retrieval_suites": 35,
+		"suite_inventory_deficit": 0, "fixed_denominator_set_sha256": strings.Repeat("a", 64),
+		"corpus_validation": corpus, "missing_denominator_suite_ids": []any{}, "invalid_denominator_suite_ids": []any{},
+		"missing_corpus_validation_suite_ids": []any{}, "invalid_corpus_validation_suite_ids": []any{},
+		"missing_coverage_inventories": []any{}, "role_coverage": coverage("role", "chat.default"),
+		"task_role_coverage": coverage("role", "chat.default"), "consumer_coverage": coverage("role", "scenario-x"),
+		"caller_shape_coverage": []any{map[string]any{"shape_id": "shape-1", "accepted_cases": 1}},
+	}
 }
 
 func (connectFixtureAdapter) CheckRights(_ context.Context, runID string, stage internaloptimization.Stage, request internaloptimization.Request, evidence []internaloptimization.Evidence) (internaloptimization.Evidence, error) {

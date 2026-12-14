@@ -20,11 +20,11 @@ interface AgentCardProps {
 }
 
 const STATE_TONE: Partial<Record<ActorView['state'], string>> = {
-  working: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
-  walkingToDesk: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
-  failed: 'bg-red-500/15 text-red-700 dark:text-red-300',
-  gathered: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  walkingToTable: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  working: 'bg-app-info/15 text-app-info dark:text-app-info',
+  walkingToDesk: 'bg-app-info/15 text-app-info dark:text-app-info',
+  failed: 'bg-app-danger/15 text-app-danger dark:text-app-danger',
+  gathered: 'bg-app-warning/15 text-app-warning dark:text-app-warning',
+  walkingToTable: 'bg-app-warning/15 text-app-warning dark:text-app-warning',
 }
 
 /** The focused agent: state, last run, skills, and every action the world offers. */
@@ -100,7 +100,7 @@ export function AgentCard({ actor, teamName, now, actions, following, onFollowCh
         {actor.failedError && (
           <>
             <dt className="text-muted-foreground">Error</dt>
-            <dd className="truncate text-red-600 dark:text-red-400" title={actor.failedError}>{actor.failedError}</dd>
+            <dd className="truncate text-app-danger dark:text-app-danger" title={actor.failedError}>{actor.failedError}</dd>
           </>
         )}
         <dt className="text-muted-foreground">Skills</dt>

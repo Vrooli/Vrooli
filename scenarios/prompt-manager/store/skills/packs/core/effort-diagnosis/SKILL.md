@@ -26,8 +26,9 @@ from the effort's own transcripts, and fix it where it lives. A diagnosis that b
 wording alone is usually wrong: measure the structure first.
 
 Required reading:
-- `path:docs/agent-system/LONG_EFFORT_DESIGN.md` — the design rules, the effort structures,
-  verified harness settings and the measured baselines.
+- `path:docs/agent-system/LONG_EFFORT_DESIGN.md` — harness facts: effort structures,
+  verified harness settings and the measured baselines. How a manager runs research is
+  `research-coordination`; how goals and briefs are written is `harness-goal-authoring`.
 - `references/mechanisms.md` — the mechanism catalog (M1–M31) with signatures and fix owners.
 - `references/transcripts.md` — where transcripts, goals and records live and how to read them.
 
@@ -38,7 +39,7 @@ Paths under `references/` and `scripts/` are relative to this skill's directory
 Manager runs, sub-agent trees, research cohorts, ecosystem hunts, delivery epochs and any
 effort that runs for hours. Out: one failed command (`scientific-debugging`), a scenario
 defect (`scenario-work-ladder`), cost accounting alone (`agent-manager usage`), and
-supervising a live delivery effort (`large-effort-supervision`). This skill reads
+managing a live research commission (`research-coordination`). This skill reads
 transcripts and records; it changes goals, skills and code only within the operator's
 current request.
 
@@ -72,7 +73,7 @@ python3 $A summary <scratch>/scan.jsonl                             # lifetime t
 python3 $A claude ~/.claude/projects/<project>/<session>.jsonl --events   # Claude Code sessions
 ```
 
-`drift` is also the live tripwire. A scheduler runs it on each owner at each segment return.
+`drift` is also the live tripwire. A manager runs it on each owner at each segment return.
 It fires on these patterns:
 - objective loss after a compaction (M1);
 - a root-thread compaction that kept no user message carrying the stance (M1). Pass
@@ -132,7 +133,7 @@ layers.
 | This goal's text | Rewrite with `harness-goal-authoring` (kernel, destination with magnitude, stance, exits, one unit per turn). |
 | A method skill (hunt, research, orchestration) | Edit the canonical `SKILL.md` in `scenarios/prompt-manager/store/skills/packs/<pack>/<id>/`; refresh native copies per `docs/reference/cli-commands.md` §"Editing projected skills". |
 | Root instructions | `AGENTS.md` (also `CLAUDE.md` through its symlink). Independent review is required (`ecosystem-hunt` §8 step 6). |
-| Design canon | `docs/agent-system/LONG_EFFORT_DESIGN.md`: new structures, verified settings, new baselines. |
+| Harness facts | `docs/agent-system/LONG_EFFORT_DESIGN.md`: structures, verified settings, baselines. Manager rules go to `research-coordination`, goal-writing rules to `harness-goal-authoring`. |
 | Harness configuration | Declared in `resources/<harness>/native-settings.json` and applied by `resource-<harness> ensure` (run by `vrooli setup`); change the document, not `~/.codex/config.toml`. Verify each new setting with a probe before declaring it. |
 | Platform capability | The owning scenario: Agent Manager for runs and goal-bearing children, Web Console for native sessions. File with `vrooli-memory remember` when outside the current request. |
 

@@ -3,11 +3,11 @@
  *
  * Shows one section per intake prefix declared on the member's topics.json.
  * Each section lists the unrouted entries under that prefix, with inline
- * actions to promote (retag to a destination prefix) or drop (delete).
+ * actions to promote (retag to a destination prefix) or drop (append closure).
  *
  * Promote/drop translates to the same CLI verbs the agent uses:
  *   prompt-manager team knowledge-update <team> <id> --topic=<destination>
- *   prompt-manager team knowledge-delete <team> <id>
+ *   prompt-manager team knowledge-close <team> <id> --reason=stale
  *
  * After every action, the entry leaves the unrouted set — the inbox view is
  * the unrouted set by the inbox-router-drain invariant.

@@ -3,7 +3,39 @@
 Agent-maintained document tracking issues, debt, and cleanup history.
 
 ## Last Updated
-2026-11-12
+2026-12-11
+
+## Archive historical unattributed exposures (2026-12-11)
+
+The live SQLite file measured 8,852,344,832 bytes with 31 free pages. The
+highest exposure ID was 32,217,968, dated November 13. A normal vacuum alone
+would recover little. The earlier write-path fix appears to be holding.
+
+During a scheduled maintenance window, drain Prompt Manager and stop it through
+the scenario lifecycle. Reserve scratch space for the compressed archive, a
+restored copy, SQLite journals and vacuum output. Allow four times the database
+size. Run from `scenarios/prompt-manager/api` with the closed database and a
+fresh output directory on a private volume.
+
+```sh
+go run ./cmd/archive-exposures --db ../data/prompt-manager.db --out "${PRIVATE_VOLUME:?set the private output volume}/pm-archive"
+```
+
+The command refuses SQLite sidecars. Never remove them by hand. It verifies
+`original.db.gz` by restoring it and checking the original SHA-256. Only this
+restore is modified. Unattributed exposures with empty experiment, variant,
+run, execution, node and attempt IDs remain recoverable from the archive.
+The command preserves all other receipts and publishes `candidate.db` after
+compaction and an integrity check. Ignore any `unverified.db` from a failed run.
+
+The tool does not install the candidate. Before any owner-managed cutover,
+confirm the original still matches the printed checksum, has no sidecars and
+remains offline. Preserve database ownership and access controls. Keep the
+original available for rollback until managed startup and application reads
+pass. Never promote a candidate after the source has resumed accepting writes.
+
+Tested with `go test ./cmd/archive-exposures` on fixtures. The live service
+was active with a WAL, so no cutover or live reclamation occurred.
 
 ## Work ladder — exposure receipt storage growth (2026-11-12)
 

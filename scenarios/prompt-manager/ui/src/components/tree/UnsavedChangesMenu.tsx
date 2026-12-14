@@ -8,7 +8,7 @@
  * - Save or discard all changes at once
  */
 
-import { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
+import { useState, useRef, useEffect, useCallback, useLayoutEffect, type CSSProperties } from 'react'
 import { ChevronDown, Save, X, FileText, User, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Skill } from '@/types'
@@ -19,6 +19,12 @@ interface UnsavedItem {
   name: string
   type: 'skill' | 'agent' | 'team-member'
 }
+
+const menuPositionStyle = (position: { top: number; left: number; width: number }): CSSProperties => ({
+    '--menu-top': `${position.top}px`,
+    '--menu-left': `${position.left}px`,
+    '--menu-width': `${position.width}px`,
+  } as CSSProperties)
 
 interface UnsavedChangesMenuProps {
   /** Total count of unsaved items */
@@ -240,8 +246,8 @@ export function UnsavedChangesMenu({
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
           'flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium',
-          'bg-amber-500/20 text-amber-400 rounded',
-          'hover:bg-amber-500/30 transition-colors cursor-pointer'
+          'bg-app-warning/20 text-app-warning rounded',
+          'hover:bg-app-warning/30 transition-colors cursor-pointer'
         )}
         title="Click to view unsaved changes"
       >
@@ -253,16 +259,9 @@ export function UnsavedChangesMenu({
       {isOpen && (
         <div
           ref={dropdownRef}
-          style={{
-            position: 'fixed',
-            top: position.top,
-            left: position.left,
-            width: position.width,
-            maxWidth: 'calc(100vw - 16px)',
-            maxHeight: 'calc(100vh - 16px)',
-          }}
+          style={menuPositionStyle(position)}
           className={cn(
-            'z-50 overflow-y-auto',
+            'fixed top-[var(--menu-top)] left-[var(--menu-left)] w-[var(--menu-width)] max-w-[calc(100vw-16px)] max-h-[calc(100vh-16px)] z-50 overflow-y-auto',
             'bg-card border border-border rounded-lg shadow-lg',
             'animate-in fade-in-0 zoom-in-95 duration-100'
           )}
@@ -394,8 +393,8 @@ export function UnsavedChangesCollapsedBadge({
       onClick={onClick}
       className={cn(
         'w-6 h-6 flex items-center justify-center text-[10px] font-medium',
-        'bg-amber-500/20 text-amber-400 rounded-full',
-        'hover:bg-amber-500/30 transition-colors cursor-pointer'
+        'bg-app-warning/20 text-app-warning rounded-full',
+        'hover:bg-app-warning/30 transition-colors cursor-pointer'
       )}
       title={`${dirtyCount} unsaved changes - click to expand`}
     >

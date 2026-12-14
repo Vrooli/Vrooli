@@ -5,19 +5,34 @@ import { SWEEP_SEEDS } from '../../__tests__/seeds'
 import { standMask } from '../stands'
 import { makeWorld } from '../../__tests__/fixtures'
 
-function neighbourVariance(state: ReturnType<typeof makeWorld>): number {
+function relativeRegionalDensityVariance(state: ReturnType<typeof makeWorld>): number {
   const trees = state.decor.filter((spot) => spot.kind === 'tree')
-  const distances = trees.map((tree, index) => Math.min(...trees.filter((_, other) => other !== index).map((other) => Math.hypot(tree.position[0] - other.position[0], tree.position[1] - other.position[1]))))
-  expect(distances.length).toBeGreaterThan(2)
-  const mean = distances.reduce((sum, distance) => sum + distance, 0) / distances.length
-  return distances.reduce((sum, distance) => sum + (distance - mean) ** 2, 0) / distances.length
+  const tile = 12
+  const radius = state.terrain.radius
+  const bins = new Map<number, number>()
+  const columns = Math.ceil(radius * 2 / tile)
+  for (let row = 0; row < columns; row += 1) for (let col = 0; col < columns; col += 1) {
+    const x = -radius + (col + 0.5) * tile
+    const z = -radius + (row + 0.5) * tile
+    if (Math.hypot(x, z) <= radius) bins.set(row * columns + col, 0)
+  }
+  for (const tree of trees) {
+    const col = Math.floor((tree.position[0] + radius) / tile)
+    const row = Math.floor((tree.position[1] + radius) / tile)
+    const key = row * columns + col
+    if (bins.has(key)) bins.set(key, (bins.get(key) ?? 0) + 1)
+  }
+  const counts = [...bins.values()]
+  expect(counts.length).toBeGreaterThan(2)
+  const mean = counts.reduce((sum, count) => sum + count, 0) / counts.length
+  const variance = counts.reduce((sum, count) => sum + (count - mean) ** 2, 0) / counts.length
+  return variance / (mean * mean)
 }
 
 describe('vegetation stands', () => {
-  it.each(SWEEP_SEEDS)('has more varied tree spacing than uniform scatter at seed %i', (seed) => {
-    const clustered = neighbourVariance(makeWorld({ teams: 5, agents: 25, ...{ seed }, treeVariants: 3 }))
-    const uniform = neighbourVariance(makeWorld({ teams: 5, agents: 25, ...{ seed }, tuning: { ...tuning, layout: { ...tuning.layout, stands: { ...tuning.layout.stands, floor: 1 } } }, treeVariants: 3 }))
-    console.info(JSON.stringify({ seed, clusteredVariance: clustered, uniformVariance: uniform, factor: clustered / uniform }))
+  it.each(SWEEP_SEEDS)('has greater relative regional tree-density variation than uniform scatter at seed %i', (seed) => {
+    const clustered = relativeRegionalDensityVariance(makeWorld({ teams: 5, agents: 25, seed, treeVariants: 3 }))
+    const uniform = relativeRegionalDensityVariance(makeWorld({ teams: 5, agents: 25, seed, tuning: { ...tuning, layout: { ...tuning.layout, stands: { ...tuning.layout.stands, floor: 1 } } }, treeVariants: 3 }))
     expect(clustered).toBeGreaterThan(uniform)
   })
 

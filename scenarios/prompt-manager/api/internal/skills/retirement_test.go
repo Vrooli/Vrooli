@@ -82,6 +82,25 @@ func TestRetireSkillMovesOnlyAfterCompleteOwnerReviewAndPreservesHistory(t *test
 	}
 }
 
+func TestRestoreRetiredSkillReturnsSkillAndPreservesLifecycleHistory(t *testing.T) {
+	fs, h, _, config := newRetirementHandler(t, 0)
+	ctx := context.Background()
+	if err := h.RetireSkill(ctx, "retire-demo", completeRetirementReview()); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.RestoreSkill(ctx, "retire-demo", "reviewer", "restoring after updated caller inventory"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fs.Get(ctx, "retire-demo"); err != nil {
+		t.Fatalf("restored skill is not active: %v", err)
+	}
+	lifecyclePath := filepath.Join(config, "skills", "packs", "core", "retire-demo", "lifecycle.jsonl")
+	lifecycle, err := os.ReadFile(lifecyclePath)
+	if err != nil || !strings.Contains(string(lifecycle), `"action":"retired"`) || !strings.Contains(string(lifecycle), `"action":"restored"`) {
+		t.Fatalf("restore did not preserve both lifecycle events: %s err=%v", lifecycle, err)
+	}
+}
+
 func newRetirementHandler(t *testing.T, usage int) (*store.FileSkillStore, *Handlers, *retirementMetrics, string) {
 	t.Helper()
 	config := t.TempDir()

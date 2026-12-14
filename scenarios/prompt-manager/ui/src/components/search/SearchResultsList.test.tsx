@@ -200,8 +200,8 @@ describe('SearchResultsList', () => {
 
       const badge = screen.getByText('via Coaching')
       expect(badge).toBeDefined()
-      expect(badge.className).toContain('bg-blue-500/10')
-      expect(badge.className).toContain('text-blue-400')
+      expect(badge.className).toContain('bg-app-primary/10')
+      expect(badge.className).toContain('text-app-primary')
     })
 
     it('falls back to topicId when topicName is empty', () => {

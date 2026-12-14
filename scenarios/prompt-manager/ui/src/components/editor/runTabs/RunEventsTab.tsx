@@ -1,11 +1,11 @@
 import { useState, useCallback, useMemo } from 'react'
 import { copyToClipboard } from '@/lib/clipboard'
 import { Search, Filter, FileOutput } from 'lucide-react'
-import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1.0.1'
+import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1'
 import { cn } from '@/lib/utils'
 import { EventsDisplay } from '@/components/shared/EventsDisplay'
-import { Dialog } from '@/components/shared/Dialog'
-import { toast } from '@/hooks/use-toast'
+import { Dialog } from '@vrooli/react-component-library/Dialog/1'
+import { useNotifications } from '@/lib/notifications'
 import type { RunEvent } from '@/services/heartbeatService'
 
 interface RunEventsTabProps {
@@ -74,6 +74,7 @@ function runEventsToXml(events: RunEvent[]): string {
 }
 
 export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
+  const toast = useNotifications()
   const [filterTypes, setFilterTypes] = useState<RunEvent['eventType'][]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [filteredEvents, setFilteredEvents] = useState<RunEvent[]>([])
@@ -109,7 +110,7 @@ export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
       console.error('Failed to copy exported events:', err)
       toast({ title: 'Failed to copy export', variant: 'destructive' })
     }
-  }, [exportFormat, exportText])
+  }, [exportFormat, exportText, toast])
 
   const handleDownloadExport = useCallback(() => {
     const mimeType = exportFormat === 'xml' ? 'application/xml' : 'application/json'
@@ -194,14 +195,14 @@ export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
         onFilteredEventsChange={setFilteredEvents}
       />
 
-      <Dialog
-        isOpen={isFilterDialogOpen}
+      <Dialog testId="prompt-manager-dialog" closeLabel="Close dialog"
+        open={isFilterDialogOpen}
         onClose={() => setIsFilterDialogOpen(false)}
         title="Filter Events"
-        maxWidth="max-w-md"
+        panelClassName="max-w-md"
       >
         <div className="space-y-4">
-          <p className="text-sm text-slate-300">Choose event types to include.</p>
+          <p className="text-sm text-app-muted-foreground">Choose event types to include.</p>
           <div className="flex gap-1.5 flex-wrap">
             {EVENT_TYPES.map((type) => (
               <button
@@ -225,11 +226,11 @@ export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
         </div>
       </Dialog>
 
-      <Dialog
-        isOpen={isExportDialogOpen}
+      <Dialog testId="prompt-manager-dialog" closeLabel="Close dialog"
+        open={isExportDialogOpen}
         onClose={() => setIsExportDialogOpen(false)}
         title="Export Events"
-        maxWidth="max-w-md"
+        panelClassName="max-w-md"
       >
         <div className="space-y-4">
           <div>

@@ -88,6 +88,31 @@ func TestDeclaredBindingsReachSessionPreflightWithEmptyScopeDistinguished(t *tes
 	require.True(t, wasRestricted)
 }
 
+func TestDeclaredSubmissionRejectsProtectedRuntimeDefinitionBeforeExecution(t *testing.T) {
+	runner := &admissionRunner{}
+	service := NewService(Options{
+		Store:  newProgramsTestDB(t),
+		Runner: runner,
+		Preflight: func(source string) []*programsv1.Diagnostic {
+			return ResolveSource(source, RuntimeSurfaceNames(), analyzerPath())
+		},
+	})
+	for _, source := range []string{
+		"def validate():\n    return {'status': 'ok'}",
+		"validate = lambda: {'status': 'ok'}",
+	} {
+		program, diagnostics, err := service.SubmitDeclared(t.Context(), "session", source, programsv1.Provenance_PROVENANCE_TEST, false, false, Identity{ProgramName: "fixture.protected-name"}, Caller{})
+		require.NoError(t, err)
+		require.Equal(t, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, program.GetStatus())
+		require.Equal(t, "protected_name_misuse", program.GetFailureShape())
+		require.Equal(t, programsv1.FailureCause_FAILURE_CAUSE_PROTECTED_NAME_MISUSE, program.GetFailureCause())
+		require.Len(t, diagnostics, 1)
+		require.Equal(t, "validate", diagnostics[0].GetName())
+		require.Equal(t, `protected runtime name "validate" cannot be assigned`, diagnostics[0].GetMessage())
+		require.Zero(t, runner.calls.Load(), "preflight refusal must happen before execution")
+	}
+}
+
 func TestSchemaBackedOutputDistinguishesTruncation(t *testing.T) {
 	compiler := jsonschema.NewCompiler()
 	require.NoError(t, compiler.AddResource("output.json", bytes.NewBufferString(`{"type":"object","required":["status"]}`)))

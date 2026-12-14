@@ -31,15 +31,15 @@ describe('OperatingMapFlow', () => {
     expect(nodes[0]?.data.label).toContain('primary: Broadcast')
     expect(nodes[0]?.data.label).toContain('contract: valid')
     expect(nodes[0]?.style).toMatchObject({
-      background: 'hsl(var(--card))',
-      color: 'hsl(var(--card-foreground))',
+      background: 'var(--color-surface)',
+      color: 'var(--color-foreground)',
     })
     expect(nodes[1]?.style).toMatchObject({
-      background: 'hsl(var(--secondary))',
-      color: 'hsl(var(--secondary-foreground))',
+      background: 'var(--color-surface-muted)',
+      color: 'var(--color-foreground)',
     })
     const edges = state.latestProps?.edges as Array<{ style: Record<string, unknown> }>
-    expect(edges[0]?.style).toMatchObject({ stroke: 'hsl(var(--muted-foreground))' })
+    expect(edges[0]?.style).toMatchObject({ stroke: 'var(--color-muted-foreground)' })
     const onNodeClick = state.latestProps?.onNodeClick as (_: unknown, node: { id: string }) => void
     onNodeClick({}, { id: 'marketing-crew' })
     expect(navigate).toHaveBeenCalledWith('/teams/marketing-crew?tab=members&subTab=topics')

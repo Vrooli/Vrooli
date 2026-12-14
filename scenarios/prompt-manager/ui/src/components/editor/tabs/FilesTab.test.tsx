@@ -13,12 +13,14 @@ vi.mock('@/services/agentService', async () => {
     listAgentFileTemplates: vi.fn(),
     getAgentFileContent: vi.fn(),
     setAgentFileContent: vi.fn(),
+    createAgentFile: vi.fn(),
   }
 })
 
-vi.mock('@/hooks/use-toast', () => ({
-  toast: vi.fn(),
-  useToast: () => ({ toasts: [], toast: vi.fn(), dismiss: vi.fn() }),
+const toastMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/lib/notifications', () => ({
+  useNotifications: () => toastMock,
 }))
 
 vi.mock('../SkillContentEditor', () => ({
@@ -76,6 +78,19 @@ describe('FilesTab file states (R27)', () => {
     expect(screen.getByText('AGENTS.md')).toBeInTheDocument()
     expect(screen.queryByText(/No files yet/)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('creates the selected file through the released responsive dialog', async () => {
+    listAgentFiles.mockResolvedValue([])
+    vi.mocked(agentService.createAgentFile).mockResolvedValue(undefined)
+
+    renderFilesTab('brand-manager')
+    fireEvent.click(await screen.findByTitle('Add file'))
+    expect(screen.getByRole('dialog', { name: 'Create New File' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('File path'), { target: { value: 'SOUL.md' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+    await waitFor(() => expect(agentService.createAgentFile).toHaveBeenCalledWith('brand-manager', { path: 'SOUL.md', content: '' }))
   })
 
   it('renders an empty listing distinctly from a failure', async () => {

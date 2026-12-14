@@ -20,7 +20,7 @@ import { cn, compactIdentityLabel } from '@/lib/utils'
 import type { Agent } from '@/types/agent'
 import type { NormalizedAgentFormState } from '@/stores/agentEditorStore'
 import type { ValidationResult } from '@/types/entityEditorStore'
-import { useIsCompactHeader } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import { InlineEditableText } from '../shared/InlineEditableText'
 import { ExpandableDescription } from '../shared/ExpandableDescription'
 import { selectors } from '@/constants/selectors'
@@ -130,7 +130,7 @@ export function AgentEditorPanel({
   void _onSaveAll
   // Active tab state
   const [activeTab, setActiveTab] = useState(initialTab ?? 'info')
-  const isCompactHeader = useIsCompactHeader()
+  const isCompactHeader = useMediaQuery("(max-width: 389px)")
 
   // Shared persona context: one selection drives both the agent-page chat and
   // the prompt preview, so the preview always matches the selected conversation.
@@ -224,7 +224,7 @@ export function AgentEditorPanel({
 
           {/* Unsaved indicator */}
           {isDirty && (
-            <div className="hidden min-[390px]:flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/20 text-amber-300 rounded-md text-xs font-medium flex-shrink-0">
+            <div className="hidden min-[390px]:flex items-center gap-1.5 px-2.5 py-1 bg-app-warning/20 text-app-warning rounded-md text-xs font-medium flex-shrink-0">
               Unsaved
             </div>
           )}
@@ -410,9 +410,9 @@ interface AgentStatusToggleProps {
 
 function AgentStatusToggle({ status, onChange, disabled, className }: AgentStatusToggleProps) {
   const statusColors: Record<string, string> = {
-    active: 'bg-green-500/20 text-green-500 border-green-500/30',
-    inactive: 'bg-slate-500/20 text-slate-400 border-slate-500/30',
-    suspended: 'bg-yellow-500/20 text-yellow-500 border-yellow-500/30',
+    active: 'bg-app-success/20 text-app-success border-app-success/30',
+    inactive: 'bg-app-surface/20 text-app-muted-foreground border-app-border/30',
+    suspended: 'bg-app-warning/20 text-app-warning border-app-warning/30',
   }
 
   return (

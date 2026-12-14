@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 import type { TeamMember } from '@/types/team'
 import type { Agent } from '@/types/agent'
 import { AgentColorBadge } from '@/components/shared/AgentColorBadge'
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { AlertDialog as ConfirmDialog } from '@vrooli/react-component-library/AlertDialog/2'
 import { MarkdownRenderer } from '@/components/markdown'
 import { formatRelativePastTime } from '@/lib/timeUtils'
 import * as heartbeatService from '@/services/heartbeatService'
@@ -269,7 +269,7 @@ export function KnowledgeLogView({ teamId, members, allAgents }: KnowledgeLogVie
 
       {/* Mutation error banner */}
       {mutationError && (
-        <div className="flex items-center justify-between gap-2 text-xs text-destructive bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+        <div className="flex items-center justify-between gap-2 text-xs text-destructive bg-app-danger/10 border border-app-danger/20 rounded-lg px-3 py-2">
           <span>{mutationError}</span>
           <button onClick={clearMutationError} className="text-muted-foreground hover:text-foreground">
             <X className="h-3 w-3" />
@@ -475,7 +475,7 @@ export function KnowledgeLogView({ teamId, members, allAgents }: KnowledgeLogVie
                             </div>
 
                             {entry.supersedes && (
-                              <div className="text-xs text-amber-600 mt-0.5">
+                              <div className="text-xs text-app-warning mt-0.5">
                                 supersedes: {entry.supersedes}
                               </div>
                             )}
@@ -491,7 +491,7 @@ export function KnowledgeLogView({ teamId, members, allAgents }: KnowledgeLogVie
                               <button
                                 onClick={() => setDeleteTarget(entry)}
                                 title="Delete"
-                                className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-red-500/10 transition-colors"
+                                className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-app-danger/10 transition-colors"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -508,16 +508,16 @@ export function KnowledgeLogView({ teamId, members, allAgents }: KnowledgeLogVie
         })
       )}
 
-      <ConfirmDialog
-        isOpen={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." closeLabel="Confirmation dialog"
+        open={deleteTarget !== null}
+        onCancel={() => setDeleteTarget(null)}
         onConfirm={() => void handleConfirmDelete()}
         title="Delete Knowledge"
-        message={deleteTarget ? `Are you sure you want to delete this knowledge entry? This action cannot be undone.` : ''}
+        description={deleteTarget ? `Are you sure you want to delete this knowledge entry? This action cannot be undone.` : ''}
         confirmLabel="Delete"
         cancelLabel="Cancel"
-        variant="danger"
-        isLoading={deleteLoading}
+        destructive={true}
+        busy={deleteLoading}
       />
     </div>
   )

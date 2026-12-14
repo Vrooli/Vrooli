@@ -14,7 +14,7 @@ import { useGraphStore } from '@/stores/graphStore'
 import { getGraphNode } from '@/services/graphService'
 import { selectors } from '@/constants/selectors'
 import type { GraphEdge, Reference } from '@/lib/schemas'
-import { Dialog } from '@/components/shared/Dialog'
+import { Dialog } from '@vrooli/react-component-library/Dialog/1'
 import { graphPath, routeForEntity } from '@/app/routes/route-paths'
 
 interface CrossReferencePanelProps {
@@ -184,11 +184,11 @@ export function CrossReferencePanel({ skillId, onNavigateToReference, className 
         )}
       </button>
 
-      <Dialog
-        isOpen={isOpen}
+      <Dialog closeLabel="Close dialog"
+        open={isOpen}
         onClose={() => setIsOpen(false)}
         title={`Referenced by (${loading ? '...' : total})`}
-        maxWidth="max-w-2xl"
+        panelClassName="max-w-2xl"
         testId={selectors.xrefs.panel}
       >
         <div className="space-y-3">
@@ -202,8 +202,8 @@ export function CrossReferencePanel({ skillId, onNavigateToReference, className 
               }}
               className={cn(
                 'inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-sm',
-                'bg-indigo-600/20 text-indigo-200 border border-indigo-500/30',
-                'hover:bg-indigo-600/30 transition-colors',
+                'bg-app-primary/20 text-app-primary border border-app-primary/30',
+                'hover:bg-app-primary/30 transition-colors',
               )}
             >
               <Network className="h-4 w-4" />
@@ -213,11 +213,11 @@ export function CrossReferencePanel({ skillId, onNavigateToReference, className 
 
           <div className="space-y-1.5" data-testid={selectors.xrefs.list}>
             {loading && (
-              <div className="text-sm text-slate-300">Loading...</div>
+              <div className="text-sm text-app-muted-foreground">Loading...</div>
             )}
 
             {!loading && refs.length === 0 && (
-              <div className="text-sm text-slate-300">No references found</div>
+              <div className="text-sm text-app-muted-foreground">No references found</div>
             )}
 
             {!loading &&
@@ -228,7 +228,7 @@ export function CrossReferencePanel({ skillId, onNavigateToReference, className 
 
                 return (
                   <div key={type}>
-                    <div className="flex items-center gap-1.5 text-sm font-medium text-slate-300 mb-1">
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-app-muted-foreground mb-1">
                       <Icon className="h-4 w-4" />
                       <span>{config.label}</span>
                     </div>
@@ -239,13 +239,13 @@ export function CrossReferencePanel({ skillId, onNavigateToReference, className 
                         onClick={() => handleClick(ref)}
                         className={cn(
                           'block w-full text-left px-3 py-2 text-sm rounded-md transition-colors',
-                          'text-slate-200 hover:text-white hover:bg-white/10'
+                          'text-app-muted-foreground hover:text-white hover:bg-white/10'
                         )}
                         data-testid={selectors.xrefs.item}
                       >
                         <span className="font-medium">{ref.entityName}</span>
                         {ref.filePath && (
-                          <span className="text-slate-400 ml-2">
+                          <span className="text-app-muted-foreground ml-2">
                             {ref.filePath}
                             {ref.lineNumber > 0 && `:${ref.lineNumber}`}
                           </span>

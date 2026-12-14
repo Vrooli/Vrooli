@@ -9,10 +9,11 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Globe, Network, Settings, HelpCircle, BarChart3, Search, X, Menu, Users } from 'lucide-react'
-import { Button } from '@vrooli/react-component-library/Button/2.2.14'
+import { Globe, Network, Settings, HelpCircle, BarChart3, Search, Menu, Users } from 'lucide-react'
+import { Button } from '@vrooli/react-component-library/Button/2'
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1'
 import { selectors } from '@/constants/selectors'
-import { useIsMobile } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import { StatsBar } from './StatsBar'
 import { FloatingPanel } from './FloatingPanel'
 import { AgentPickerList } from './AgentPickerList'
@@ -52,7 +53,7 @@ export function ViewOverlay({
   const [activeMobilePanel, setActiveMobilePanel] = useState<'stats' | 'left' | 'agents' | null>(null)
 
   const graphViewActive = homeView === 'graph'
-  const isMobile = useIsMobile()
+  const isMobile = useMediaQuery("(max-width: 768px)")
 
   const panelAnchorX = useMemo(() => {
     if (typeof window === 'undefined') return 24
@@ -64,25 +65,6 @@ export function ViewOverlay({
       setActiveMobilePanel(null)
     }
   }, [activeMobilePanel, isMobile])
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      if (activeMobilePanel) {
-        setActiveMobilePanel(null)
-        return
-      }
-      if (isHelpOpen) {
-        setIsHelpOpen(false)
-        return
-      }
-      if (isSettingsOpen) {
-        setIsSettingsOpen(false)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeMobilePanel, isHelpOpen, isSettingsOpen])
 
   const mobilePanelTitle = activeMobilePanel === 'stats' ? 'Stats' : activeMobilePanel === 'agents' ? 'Agents' : 'Queries'
 
@@ -107,7 +89,7 @@ export function ViewOverlay({
                     <Menu className="h-4 w-4" />
                   </Button>
                   {(pendingWorkCount > 0 || runningAgentCount > 0) && (
-                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 text-[9px] font-bold text-white px-1 pointer-events-none">
+                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-app-warning text-[9px] font-bold text-white px-1 pointer-events-none">
                       {pendingWorkCount + runningAgentCount}
                     </span>
                   )}
@@ -199,38 +181,20 @@ export function ViewOverlay({
         </div>
       </div>
 
-      {isMobile && activeMobilePanel && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-black/50"
-            onClick={() => setActiveMobilePanel(null)}
-            data-testid={selectors.viewOverlay.mobilePanelBackdrop}
-          />
-          <div
-            className="fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto rounded-t-2xl border border-border bg-popover text-popover-foreground shadow-2xl"
-            role="dialog"
-            aria-modal="true"
-            aria-label={mobilePanelTitle}
-            data-testid={selectors.viewOverlay.mobilePanelSheet}
-          >
-            <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-border" />
-            <div className="flex items-center justify-between border-b border-border px-4 py-3">
-              <p className="text-sm font-medium">{mobilePanelTitle}</p>
-              <button
-                type="button"
-                onClick={() => setActiveMobilePanel(null)}
-                className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Close mobile panel"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-4">
-              {activeMobilePanel === 'stats' ? <StatsBar compact /> : activeMobilePanel === 'agents' ? <AgentPickerList onSelect={() => setActiveMobilePanel(null)} /> : leftPanelContent}
-            </div>
-          </div>
-        </>
-      )}
+      <ResponsiveDialog
+        open={isMobile && activeMobilePanel !== null}
+        onClose={() => setActiveMobilePanel(null)}
+        title={mobilePanelTitle}
+        ariaLabel={mobilePanelTitle}
+        closeLabel="Close mobile panel"
+        dismissAffordance="close"
+        size="sm"
+        contentPadding="comfortable"
+        testId={selectors.viewOverlay.mobilePanelSheet}
+        backdropClassName="[&]:!bg-black/50"
+      >
+        {activeMobilePanel === 'stats' ? <StatsBar compact /> : activeMobilePanel === 'agents' ? <AgentPickerList onSelect={() => setActiveMobilePanel(null)} /> : leftPanelContent}
+      </ResponsiveDialog>
 
       {/* Settings panel */}
       <FloatingPanel

@@ -16,6 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/owneridentity"
+	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 	"prompt-manager/internal/paths"
 	"prompt-manager/internal/store"
 	"prompt-manager/internal/teamconfig"
@@ -1712,74 +1716,29 @@ func TestExecute_EndToEndWithHTTPServer(t *testing.T) {
 	var taskCreated bool
 	var runCreated bool
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/tasks":
-			var req CreateTaskRequest
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-				t.Errorf("decode task request: %v", err)
-				http.Error(w, "bad request", http.StatusBadRequest)
-				return
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		createTask: func(_ context.Context, req *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
+			task := req.Msg.GetTask()
+			if task == nil || task.GetTitle() == "" || task.GetScopePath() == "" {
+				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("task title and scope are required"))
 			}
-			if req.Task == nil {
-				http.Error(w, `{"error":"task is required"}`, http.StatusBadRequest)
-				return
-			}
-			if req.Task.Title == "" {
-				http.Error(w, `{"error":"title is required"}`, http.StatusBadRequest)
-				return
-			}
-			if req.Task.ScopePath == "" {
-				http.Error(w, `{"error":"scope_path is required"}`, http.StatusBadRequest)
-				return
-			}
-
-			// Reject unknown fields by re-marshalling and comparing
 			taskCreated = true
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusCreated)
-			created := *req.Task
-			created.Status = "TASK_STATUS_QUEUED"
-			_ = json.NewEncoder(w).Encode(CreateTaskResponse{Task: &created})
-
-		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/runs":
-			var req CreateRunRequest
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-				http.Error(w, `{"error":"bad request"}`, http.StatusBadRequest)
-				return
+			task.Status = domainpb.TaskStatus_TASK_STATUS_QUEUED
+			return connect.NewResponse(&apipb.CreateTaskResponse{Task: task}), nil
+		},
+		createRun: func(_ context.Context, req *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+			if req.Msg.GetTaskId() == "" {
+				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("task_id is required"))
 			}
-			if req.TaskID == "" {
-				http.Error(w, `{"error":"task_id is required"}`, http.StatusBadRequest)
-				return
-			}
-
 			runCreated = true
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusCreated)
-			_ = json.NewEncoder(w).Encode(CreateRunResponse{
-				Run: &Run{
-					ID:     "run-srv-1",
-					TaskID: req.TaskID,
-					Status: "RUN_STATUS_RUNNING",
-				},
-			})
-
-		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/runs/"):
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(GetRunResponse{
-				Run: &Run{
-					ID:     "run-srv-1",
-					Status: "RUN_STATUS_COMPLETE",
-				},
-			})
-
-		default:
-			http.Error(w, "not found", http.StatusNotFound)
-		}
-	}))
-	defer srv.Close()
-
-	client := newTestClient(t, srv)
+			return connect.NewResponse(&apipb.CreateRunResponse{Run: &domainpb.Run{
+				Id: "run-srv-1", TaskId: req.Msg.GetTaskId(), Status: domainpb.RunStatus_RUN_STATUS_RUNNING,
+			}}), nil
+		},
+		getRun: func(context.Context, *connect.Request[apipb.GetRunRequest]) (*connect.Response[apipb.GetRunResponse], error) {
+			return connect.NewResponse(&apipb.GetRunResponse{Run: &domainpb.Run{Id: "run-srv-1", Status: domainpb.RunStatus_RUN_STATUS_COMPLETE}}), nil
+		},
+	})
 	client.createCallerVerifier = auth01ConversationVerifier{}
 	registry := NewRunRegistry(t.TempDir())
 	executor := newTestExecutor(t, teamStore, agentStore, client, t.TempDir(), registry, nil)
@@ -1858,44 +1817,30 @@ func TestExecute_AgentManagerAuthorizationFailuresRouteToOwner(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			teamStore, agentStore, _ := setupExecutorTestEnv(t)
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method == http.MethodPost && r.URL.Path == "/api/v1/tasks" {
+			refusal := func() error {
+				code := connect.CodePermissionDenied
+				if tc.status == http.StatusUnauthorized {
+					code = connect.CodeUnauthenticated
+				}
+				err := connect.NewError(code, errors.New("authorization refused"))
+				if tc.admissionReason != "" {
+					err.Meta().Set(owneridentity.RunAdmissionReasonHeader, tc.admissionReason)
+				}
+				return err
+			}
+			client := newConnectTestClient(t, agentManagerConnectFixture{
+				createTask: func(_ context.Context, req *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
 					if !tc.refuseRun {
-						w.WriteHeader(tc.status)
-						body := `{"error":"authorization refused"}`
-						if tc.admissionReason != "" {
-							body = `{"error":"authorization refused","admission_reason":"` + tc.admissionReason + `"}`
-						}
-						_, _ = w.Write([]byte(body))
-						return
+						return nil, refusal()
 					}
-					var req CreateTaskRequest
-					if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Task == nil {
-						t.Errorf("decode task request: %v", err)
-						http.Error(w, "bad request", http.StatusBadRequest)
-						return
-					}
-					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(http.StatusCreated)
-					created := *req.Task
-					created.Status = "TASK_STATUS_QUEUED"
-					_ = json.NewEncoder(w).Encode(CreateTaskResponse{Task: &created})
-					return
-				}
-				if r.Method == http.MethodPost && r.URL.Path == "/api/v1/runs" {
-					w.WriteHeader(tc.status)
-					body := `{"message":"authorization refused"}`
-					if tc.admissionReason != "" {
-						body = `{"message":"authorization refused","admission_reason":"` + tc.admissionReason + `"}`
-					}
-					_, _ = w.Write([]byte(body))
-					return
-				}
-				http.NotFound(w, r)
-			}))
-			defer srv.Close()
-
-			client := newTestClient(t, srv)
+					task := req.Msg.GetTask()
+					task.Status = domainpb.TaskStatus_TASK_STATUS_QUEUED
+					return connect.NewResponse(&apipb.CreateTaskResponse{Task: task}), nil
+				},
+				createRun: func(context.Context, *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+					return nil, refusal()
+				},
+			})
 			executor := newTestExecutor(t, teamStore, agentStore, client, t.TempDir(), nil, nil)
 			if _, err := executor.Execute(context.Background(), "team-1", "agent-1", "p"); err == nil {
 				t.Fatal("expected authorization refusal")
@@ -1922,17 +1867,9 @@ func TestExecute_AgentManagerAuthorizationFailuresRouteToOwner(t *testing.T) {
 // cannot start when either manifest-declared key is absent from the catalog.
 func TestSchedulerStartRejectsUnresolvedDeclaredProfile(t *testing.T) {
 	teamStore, _, _ := setupExecutorTestEnv(t)
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/profiles" {
-			t.Errorf("unexpected profile write or route: %s %s", r.Method, r.URL.Path)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"profiles":[],"total":0}`)
-	}))
-	defer srv.Close()
-
-	client := newTestClient(t, srv)
+	client := newConnectTestClient(t, agentManagerConnectFixture{listProfiles: func(context.Context, *connect.Request[apipb.ListProfilesRequest]) (*connect.Response[apipb.ListProfilesResponse], error) {
+		return connect.NewResponse(&apipb.ListProfilesResponse{}), nil
+	}})
 
 	scheduler := NewScheduler(nil, client, teamStore, nil)
 	if err := scheduler.Start(context.Background()); err == nil || !strings.Contains(err.Error(), "is not installed") {
@@ -1978,35 +1915,16 @@ func TestExecute_CreateRunUsesDeclaredProfile(t *testing.T) {
 func TestExecute_AgentManagerReturnsProfileNotFound(t *testing.T) {
 	teamStore, agentStore, _ := setupExecutorTestEnv(t)
 
-	var reqCount int
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		reqCount++
-		switch {
-		case r.URL.Path == "/api/v1/tasks":
-			var req CreateTaskRequest
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Task == nil {
-				t.Errorf("decode task request: %v", err)
-				http.Error(w, "bad request", http.StatusBadRequest)
-				return
-			}
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusCreated)
-			created := *req.Task
-			created.Status = "TASK_STATUS_QUEUED"
-			_ = json.NewEncoder(w).Encode(CreateTaskResponse{Task: &created})
-
-		case r.URL.Path == "/api/v1/runs":
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = w.Write([]byte(`{"error":"profile 'nonexistent-profile' not found"}`))
-
-		default:
-			http.Error(w, "not found", http.StatusNotFound)
-		}
-	}))
-	defer srv.Close()
-
-	client := newTestClient(t, srv)
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		createTask: func(_ context.Context, req *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
+			task := req.Msg.GetTask()
+			task.Status = domainpb.TaskStatus_TASK_STATUS_QUEUED
+			return connect.NewResponse(&apipb.CreateTaskResponse{Task: task}), nil
+		},
+		createRun: func(context.Context, *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("profile 'nonexistent-profile' not found"))
+		},
+	})
 	client.createCallerVerifier = auth01ConversationVerifier{}
 	executor := newTestExecutor(t, teamStore, agentStore, client, t.TempDir(), nil, nil)
 
@@ -2366,7 +2284,10 @@ func TestRecoveredTerminalWaitCannotOverwriteOrReleaseNewerOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	newerConfig.LastExecution = &store.HeartbeatExecResult{RunID: "newer-run", Status: store.HeartbeatStatusRunning, StartedAt: "2026-10-19T15:10:00Z", LogPath: "newer.log"}
+	newerConfig.LastExecution = &store.HeartbeatExecResult{StartedAt: "2026-10-19T15:10:00Z", LogPath: "newer.log"}
+	if err := newerConfig.LastExecution.BeginRun("2026-10-19T15:10:00Z", "newer-run"); err != nil {
+		t.Fatal(err)
+	}
 	if err := teamStore.SetHeartbeatConfig(ctx, "team-1", "agent-1", newerConfig); err != nil {
 		t.Fatal(err)
 	}
@@ -2428,7 +2349,10 @@ func TestRecoveredTerminalWaitReleasesOnlyItsRetainedSlotAfterNewerProjection(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	config.LastExecution = &store.HeartbeatExecResult{RunID: "newer-run", Status: store.HeartbeatStatusRunning, StartedAt: "2026-10-19T15:10:00Z", LogPath: "newer.log"}
+	config.LastExecution = &store.HeartbeatExecResult{StartedAt: "2026-10-19T15:10:00Z", LogPath: "newer.log"}
+	if err := config.LastExecution.BeginRun("2026-10-19T15:10:00Z", "newer-run"); err != nil {
+		t.Fatal(err)
+	}
 	if err := teamStore.SetHeartbeatConfig(ctx, "team-1", "agent-1", config); err != nil {
 		t.Fatal(err)
 	}

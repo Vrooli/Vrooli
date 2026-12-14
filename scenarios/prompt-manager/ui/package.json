@@ -54,7 +54,7 @@
     "postprocessing": "^6.39.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-markdown": "^9.1.0",
+    "react-markdown": "^10.1.0",
     "react-router-dom": "^6.30.6",
     "remark-gfm": "^4.0.1",
     "shiki": "^1.29.2",

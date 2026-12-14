@@ -11,7 +11,7 @@ import { useAgentData } from '@/hooks/useAgentData'
 import { DEFAULT_AGENT_COLORS, type Agent } from '@/types/agent'
 import { AgentColorBadge } from '@/components/shared/AgentColorBadge'
 import { selectors } from '@/constants/selectors'
-import { toast } from '@/hooks/use-toast'
+import { useNotifications } from '@/lib/notifications'
 
 function agentActions(
   onDuplicate: (id: string) => void,
@@ -62,6 +62,7 @@ export function AgentListPanel({
   selectedIds,
   onToggleSelection,
 }: AgentListPanelProps) {
+  const toast = useNotifications()
   const { agents, isLoading, isError, createAgent, deleteAgent } = useAgentData()
 
   const filteredAgents = useMemo(() => {
@@ -93,16 +94,12 @@ export function AgentListPanel({
     }
   }
 
-  const handleDeleteAgent = async (id: string) => {
-    await deleteAgent(id)
-  }
-
   const actions = useMemo(
     () => agentActions(
       onDuplicateAgent ?? (() => {}),
       onCustomizeAgent ?? (() => {}),
       onPreviewPrompt ?? (() => {}),
-      (id) => void handleDeleteAgent(id),
+      (id) => void deleteAgent(id),
     ),
     [onCustomizeAgent, onDuplicateAgent, onPreviewPrompt, deleteAgent],
   )

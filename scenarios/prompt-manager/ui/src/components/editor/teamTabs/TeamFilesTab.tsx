@@ -13,6 +13,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type MouseEvent as ReactMouseEvent,
 } from 'react'
@@ -30,7 +31,6 @@ import {
   Plus,
   RefreshCw,
   Trash2,
-  X,
   MoreHorizontal,
   Search,
   Download,
@@ -39,11 +39,12 @@ import {
   Type,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Input } from "@vrooli/react-component-library/Input/1.3.6"
-import { toast } from '@/hooks/use-toast'
+import { Input } from "@vrooli/react-component-library/Input/1"
+import { FilePathDialog } from '../FilePathDialog'
+import { useNotifications } from '@/lib/notifications'
 import { useResizableSplitPanel } from '@/hooks/useResizableSplitPanel'
 import { useGlobalKeydown } from '@/hooks/useGlobalKeydown'
-import { useIsMobile } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1'
 import type { TeamSharedFileEntry } from '@/types/team'
 import type { HighlightRequest } from '@/lib/highlight'
 import type { ContentSearchMatch, EffortWorkspace, EffortWorkspaceFile } from '@/lib/schemas'
@@ -53,9 +54,14 @@ import { SkillContentEditor } from '../SkillContentEditor'
 import { FilePathMenu } from '../FilePathMenu'
 import { DropdownItem, ToolbarDropdown } from '../ToolbarDropdown'
 import { MarkdownRenderer } from '@/components/markdown'
-import { CopyIconButton } from '@vrooli/react-component-library/CopyIconButton/1.0.2'
-import { CollectionPage } from '@vrooli/react-component-library/CollectionPage/1.7.3'
+import { CopyIconButton } from '@vrooli/react-component-library/CopyIconButton/1'
+import { CollectionPage } from '@vrooli/react-component-library/CollectionPage/1'
 import { selectors } from '@/constants/selectors'
+import { AlertDialog as ConfirmDialog } from '@vrooli/react-component-library/AlertDialog/2'
+
+const treeIndentStyle = (depth: number): CSSProperties => ({ '--tree-indent': `${8 + depth * 14}px` } as CSSProperties)
+const filesSidebarStyle = (width: number): CSSProperties => ({ '--files-sidebar-width': `${width}px` } as CSSProperties)
+const contextMenuStyle = (x: number, y: number): CSSProperties => ({ '--menu-left': `${x}px`, '--menu-top': `${y}px` } as CSSProperties)
 
 interface TeamFilesTabProps {
   teamId: string
@@ -73,6 +79,14 @@ interface FileNode {
   path: string
   isDir: boolean
   children: FileNode[]
+}
+
+interface PendingConfirmation {
+  title: string
+  message: string
+  confirmLabel: string
+  variant: 'danger' | 'warning'
+  onConfirm: () => void
 }
 
 const RECOMMENDED_TEAM_FILES = ['TEAM.md'] as const
@@ -175,7 +189,8 @@ function isDataUrl(content: string): boolean {
 }
 
 export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRequest, onHighlightHandled, className }: TeamFilesTabProps) {
-  const isMobile = useIsMobile()
+  const toast = useNotifications()
+  const isMobile = useMediaQuery("(max-width: 768px)")
   const {
     width: filesSidebarWidth,
     isResizing: isFilesSidebarResizing,
@@ -222,6 +237,7 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
   // Cross-reference highlight state
   const [highlightMatches, setHighlightMatches] = useState<ContentSearchMatch[]>([])
   const [highlightScrollToLine, setHighlightScrollToLine] = useState<number | null>(null)
+  const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null)
 
   const filteredFiles = useMemo(() => {
     const query = fileFilter.trim().toLowerCase()
@@ -282,7 +298,7 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
         description: 'Check the API server and try again.',
       })
     }
-  }, [teamId])
+  }, [teamId, toast])
 
   useEffect(() => {
     void refreshFiles()
@@ -375,7 +391,7 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
     return () => {
       cancelled = true
     }
-  }, [teamId, selectedPath, isDirectorySelected, selectedEffortFile])
+  }, [teamId, selectedPath, isDirectorySelected, selectedEffortFile, toast])
 
   useEffect(() => {
     if (!selectedEffortFile) return
@@ -402,7 +418,7 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
     return () => {
       cancelled = true
     }
-  }, [selectedEffortFile])
+  }, [selectedEffortFile, toast])
 
   // Handle highlight request: auto-select file and create match decorations
   useEffect(() => {
@@ -458,7 +474,7 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
     setExpandedPaths(newExpanded)
   }, [expandedPaths])
 
-  const handleSelectPath = useCallback((path: string, isDir: boolean) => {
+  const selectPath = useCallback((path: string, isDir: boolean, afterSelect?: () => void) => {
     setContextMenu(null)
     if (path === selectedPath) {
       if (isDir) {
@@ -471,13 +487,8 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
           }
           return next
         })
-      }
+      } else afterSelect?.()
       return
-    }
-
-    if (isFileDirty) {
-      const confirmLeave = window.confirm('You have unsaved changes. Discard them?')
-      if (!confirmLeave) return
     }
 
     if (isDir) {
@@ -496,15 +507,47 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
     ensureExpandedForPath(path)
     setSelectedEffortFile(null)
     setSelectedPath(path)
-  }, [ensureExpandedForPath, isFileDirty, selectedPath])
+    afterSelect?.()
+  }, [ensureExpandedForPath, selectedPath])
 
-  const handleSelectEffortFile = useCallback((workspace: EffortWorkspace, file: EffortWorkspaceFile) => {
-    if (file.isDir) return
-    if (isFileDirty && !window.confirm('You have unsaved changes. Discard them?')) return
+  const handleSelectPath = useCallback((path: string, isDir: boolean, afterSelect?: () => void) => {
+    if (isFileDirty) {
+      setPendingConfirmation({
+        title: 'Discard unsaved changes?',
+        message: 'You have unsaved changes. Discard them?',
+        confirmLabel: 'Discard changes',
+        variant: 'warning',
+        onConfirm: () => selectPath(path, isDir, afterSelect),
+      })
+      return
+    }
+    selectPath(path, isDir, afterSelect)
+  }, [isFileDirty, selectPath])
+
+  const selectEffortFile = useCallback((workspace: EffortWorkspace, file: EffortWorkspaceFile) => {
     setContextMenu(null)
     setSelectedPath(null)
     setSelectedEffortFile({ workspace, file })
-  }, [isFileDirty])
+  }, [])
+
+  const handleSelectEffortFile = useCallback((workspace: EffortWorkspace, file: EffortWorkspaceFile, afterSelect?: () => void) => {
+    if (file.isDir) return
+    if (isFileDirty) {
+      setPendingConfirmation({
+        title: 'Discard unsaved changes?',
+        message: 'You have unsaved changes. Discard them?',
+        confirmLabel: 'Discard changes',
+        variant: 'warning',
+        onConfirm: () => {
+          selectEffortFile(workspace, file)
+          afterSelect?.()
+        },
+      })
+      return
+    }
+    selectEffortFile(workspace, file)
+    afterSelect?.()
+  }, [isFileDirty, selectEffortFile])
 
   const handleSaveFile = useCallback(async () => {
     if (!selectedPath || !isFileEditorActive || !isFileDirty) return
@@ -525,7 +568,7 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
     } finally {
       setIsFileSaving(false)
     }
-  }, [teamId, selectedPath, isFileEditorActive, isFileDirty, fileContent])
+  }, [teamId, selectedPath, isFileEditorActive, isFileDirty, fileContent, toast])
 
   const handleDiscardFile = useCallback(() => {
     setFileContent(originalContent)
@@ -579,7 +622,7 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
         return false
       }
     },
-    [teamId, ensureExpandedForPath, refreshFiles, selectedPath]
+    [teamId, ensureExpandedForPath, refreshFiles, selectedPath, toast]
   )
 
   const handleConfirmDialog = useCallback(async () => {
@@ -617,33 +660,36 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
     ensureExpandedForPath,
     handleCloseDialog,
     handleRenameFile,
+    toast,
     refreshFiles,
   ])
 
+  const deleteFile = useCallback(async (target: string) => {
+    try {
+      await teamService.deleteTeamSharedFile(teamId, target)
+      if (selectedPath === target) setSelectedPath(null)
+      await refreshFiles()
+    } catch (error) {
+      console.warn('[TeamFilesTab] Failed to delete file:', error)
+      toast({ title: 'Unable to delete file', description: 'Check the API server and try again.' })
+    } finally {
+      setContextMenu(null)
+    }
+  }, [teamId, refreshFiles, selectedPath, toast])
+
   const handleDelete = useCallback(
-    async (path?: string) => {
+    (path?: string) => {
       const target = path ?? selectedPath
       if (!target) return
-      const confirmed = window.confirm(`Delete ${target}? This cannot be undone.`)
-      if (!confirmed) return
-
-      try {
-        await teamService.deleteTeamSharedFile(teamId, target)
-        if (selectedPath === target) {
-          setSelectedPath(null)
-        }
-        await refreshFiles()
-      } catch (error) {
-        console.warn('[TeamFilesTab] Failed to delete file:', error)
-        toast({
-          title: 'Unable to delete file',
-          description: 'Check the API server and try again.',
-        })
-      } finally {
-        setContextMenu(null)
-      }
+      setPendingConfirmation({
+        title: 'Delete file?',
+        message: `Delete ${target}? This cannot be undone.`,
+        confirmLabel: 'Delete file',
+        variant: 'danger',
+        onConfirm: () => void deleteFile(target),
+      })
     },
-    [teamId, refreshFiles, selectedPath]
+    [deleteFile, selectedPath]
   )
 
   const handleContextMenu = useCallback(
@@ -661,13 +707,11 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
   )
 
   const selectSharedPath = useCallback((path: string, isDir: boolean) => {
-    handleSelectPath(path, isDir)
-    if (!isDir) setMobilePreview(true)
+    handleSelectPath(path, isDir, () => { if (!isDir) setMobilePreview(true) })
   }, [handleSelectPath])
 
   const selectEffortPath = useCallback((workspace: EffortWorkspace, file: EffortWorkspaceFile) => {
-    handleSelectEffortFile(workspace, file)
-    if (!file.isDir) setMobilePreview(true)
+    handleSelectEffortFile(workspace, file, () => { if (!file.isDir) setMobilePreview(true) })
   }, [handleSelectEffortFile])
 
   const handleRenameSelectedFile = useCallback(
@@ -742,7 +786,6 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
     return filePathMenu ?? fileActionsMenu
   }, [fileActionsMenu, filePathMenu])
 
-  const isDialogValid = pendingPath.trim().length > 0
 
   const renderNode = (node: FileNode, depth = 0): ReactNode => {
     if (!node.path) {
@@ -765,10 +808,11 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
           onClick={() => selectSharedPath(node.path, node.isDir)}
           onContextMenu={(event) => handleContextMenu(event, node)}
           className={cn(
-            'min-h-11 w-full flex items-center gap-2 rounded-md px-2 py-1 text-sm text-left sm:min-h-8',
+            'min-h-11 w-full flex items-center gap-2 rounded-md px-2 py-1 pl-[var(--tree-indent)] text-sm text-left sm:min-h-8',
             isSelected ? 'bg-primary/15 text-primary' : 'hover:bg-muted'
           )}
-          style={{ paddingLeft: 8 + depth * 14 }}
+          style={treeIndentStyle(depth)}
+          data-depth={depth}
         >
           {icon}
           <span className="min-w-0 flex-1 whitespace-normal break-all">{node.name}</span>
@@ -809,8 +853,8 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
         ) : (
           <>
             <div
-              className={cn('flex-shrink-0 border-r border-border flex min-w-0 flex-col min-h-0 w-full md:w-auto', mobilePreview && 'hidden md:flex')}
-              style={isMobile ? undefined : { width: filesSidebarWidth }}
+              className={cn('w-full md:w-[var(--files-sidebar-width)] flex-shrink-0 border-r border-border flex min-w-0 flex-col min-h-0', mobilePreview && 'hidden md:flex')}
+              style={isMobile ? undefined : filesSidebarStyle(filesSidebarWidth)}
             >
               <div className="flex items-center justify-between px-3 py-2 border-b border-border">
                 <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Files</span>
@@ -974,6 +1018,19 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
 
   return (
     <>
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." closeLabel="Confirmation dialog"
+        open={pendingConfirmation !== null}
+        title={pendingConfirmation?.title ?? ''}
+        description={pendingConfirmation?.message ?? ''}
+        confirmLabel={pendingConfirmation?.confirmLabel ?? 'Confirm'}
+        destructive={pendingConfirmation?.variant === 'danger'}
+        onCancel={() => setPendingConfirmation(null)}
+        onConfirm={() => {
+          const action = pendingConfirmation?.onConfirm
+          setPendingConfirmation(null)
+          action?.()
+        }}
+      />
       <div className={cn('team-files-surface h-full min-h-0 min-w-0 max-w-full overflow-x-hidden', className)}>
         <CollectionPage
           state="ready"
@@ -992,109 +1049,16 @@ export function TeamFilesTab({ teamId, showEffortWorkspaces = false, highlightRe
         />
       </div>
 
-      {fileDialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={handleCloseDialog}
-          />
-          <div
-            className={cn(
-              'relative w-full max-w-md mx-4 p-4',
-              'bg-card border border-border rounded-lg shadow-xl',
-              'animate-in fade-in-0 zoom-in-95 duration-200'
-            )}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-foreground">
-                {dialogMode === 'add' ? 'Create New File' : 'Rename File'}
-              </h2>
-              <button
-                type="button"
-                onClick={handleCloseDialog}
-                className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                aria-label="Close"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {dialogMode === 'add' && recommendedMissing.length > 0 && (
-              <div className="mb-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Recommended Files
-                </div>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {recommendedMissing.map((name) => {
-                    const isSelected = pendingPath.trim().toLowerCase() === name.toLowerCase()
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => setPendingPath(name)}
-                        className={cn(
-                          'px-2 py-1 rounded-md text-xs border transition-colors',
-                          isSelected
-                            ? 'bg-primary/20 border-primary text-primary'
-                            : 'border-border text-foreground hover:bg-muted'
-                        )}
-                      >
-                        {name}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="mb-4 space-y-2">
-              <label className="text-sm font-medium text-foreground" htmlFor="team-file-path">
-                File path
-              </label>
-              <Input
-                id="team-file-path"
-                value={pendingPath}
-                onChange={(event) => setPendingPath(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    void handleConfirmDialog()
-                  }
-                }}
-                placeholder="path/to/file.md"
-              />
-              <p className="text-xs text-muted-foreground">
-                You can create folders by including slashes in the path.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={handleCloseDialog}
-                className={cn(
-                  'px-4 py-2 text-sm rounded-lg transition-colors',
-                  'bg-muted hover:bg-muted/80 text-foreground'
-                )}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleConfirmDialog()}
-                disabled={!isDialogValid}
-                className={cn(
-                  'px-4 py-2 text-sm rounded-lg transition-colors',
-                  'bg-primary hover:bg-primary/90 text-primary-foreground',
-                  !isDialogValid && 'opacity-50 cursor-not-allowed'
-                )}
-              >
-                {dialogMode === 'add' ? 'Create' : 'Rename'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <FilePathDialog
+        owner="team"
+        open={fileDialogOpen}
+        mode={dialogMode}
+        path={pendingPath}
+        recommendations={recommendedMissing}
+        onChange={setPendingPath}
+        onClose={handleCloseDialog}
+        onConfirm={handleConfirmDialog}
+      />
 
       {contextMenu && (
         <TeamFileContextMenu
@@ -1185,7 +1149,7 @@ function TeamFileArtifactPreview({
               <div className="min-w-0">
                 <h4 className="break-all text-sm font-semibold text-foreground">{path}</h4>
                 <p className="mt-0.5 text-xs text-muted-foreground">{kindLabel(kind)} · {formatFileSize(size)} · {sourceLabel}</p>
-                {isTruncated && <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">Preview truncated at the transport limit. Open the owning workspace for the complete artifact.</p>}
+                {isTruncated && <p className="mt-1 text-xs font-medium text-app-warning dark:text-app-warning">Preview truncated at the transport limit. Open the owning workspace for the complete artifact.</p>}
               </div>
             </div>
           </div>
@@ -1206,14 +1170,14 @@ function TeamFileArtifactPreview({
               </>
             )}
             {canDownload && <>
-              <button type="button" onClick={download} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-2 text-xs font-medium hover:bg-muted sm:min-h-8"><Download className="h-3.5 w-3.5" aria-hidden="true" />Download</button>
-              <button type="button" onClick={open} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-2 text-xs font-medium hover:bg-muted sm:min-h-8"><ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />Open</button>
+              <button type="button" onClick={() => void download()} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-2 text-xs font-medium hover:bg-muted sm:min-h-8"><Download className="h-3.5 w-3.5" aria-hidden="true" />Download</button>
+              <button type="button" onClick={() => void open()} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-2 text-xs font-medium hover:bg-muted sm:min-h-8"><ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />Open</button>
             </>}
             <span className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-1 text-xs font-medium hover:bg-muted sm:min-h-8">
               <CopyIconButton value={path} aria-label="Copy file path" title={copied ? 'Path copied' : 'Copy file path'} copiedLabel="Path copied" failedLabel="Copy failed" onCopied={() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600) }} className="h-10 w-10 sm:h-7 sm:w-7" />
               <span aria-hidden="true" className="pr-1">{copied ? 'Copied' : 'Copy path'}</span>
             </span>
-            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">{readOnly ? 'Read only' : 'Editable'}</span>
+            <span className="rounded-full border border-app-warning/30 bg-app-warning/10 px-2 py-1 text-[11px] font-medium text-app-warning dark:text-app-warning">{readOnly ? 'Read only' : 'Editable'}</span>
           </div>
         </div>
       </header>
@@ -1224,7 +1188,7 @@ function TeamFileArtifactPreview({
         </div>
       ) : kind === 'html' && mode === 'rendered' ? (
         <div className="min-h-0 flex-1 overflow-auto p-5">
-          <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
+          <div className="mb-3 flex items-start gap-2 rounded-xl border border-app-warning/30 bg-app-warning/10 p-3 text-sm text-app-warning dark:text-app-warning">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>HTML is isolated in a sandboxed preview. Scripts, forms, and same-origin access are disabled.</span>
           </div>
@@ -1249,8 +1213,8 @@ function TeamFileArtifactPreview({
 
 function TeamFileSource({ content, lines = content.split('\n'), className = 'text-xs', wrap = false }: { content: string; lines?: string[]; className?: string; wrap?: boolean }) {
   return (
-    <pre className={cn('overflow-auto rounded-2xl border border-border bg-slate-950 p-4 leading-6 text-slate-100 shadow-inner', className, wrap && 'whitespace-pre-wrap break-words')} data-testid="team-file-source">
-      {lines.map((line, index) => <span key={index} className="block"><span className="mr-4 inline-block w-8 select-none text-right text-slate-500">{index + 1}</span>{line || ' '}</span>)}
+    <pre className={cn('overflow-auto rounded-2xl border border-border bg-app-surface p-4 leading-6 text-app-muted-foreground shadow-inner', className, wrap && 'whitespace-pre-wrap break-words')} data-testid="team-file-source">
+      {lines.map((line, index) => <span key={index} className="block"><span className="mr-4 inline-block w-8 select-none text-right text-app-muted-foreground">{index + 1}</span>{line || ' '}</span>)}
     </pre>
   )
 }
@@ -1327,7 +1291,7 @@ function TeamFileContextMenu({
     cn(
       'w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm transition-colors',
       variant === 'danger'
-        ? 'text-rose-600 hover:text-rose-700 hover:bg-rose-50'
+        ? 'text-app-danger hover:text-app-danger hover:bg-app-danger'
         : 'text-foreground hover:bg-muted'
     )
 
@@ -1338,11 +1302,11 @@ function TeamFileContextMenu({
     <div
       ref={menuRef}
       className={cn(
-        'fixed z-50 min-w-[180px] overflow-visible rounded-md',
+        'fixed left-[var(--menu-left)] top-[var(--menu-top)] z-50 min-w-[180px] overflow-visible rounded-md',
         'bg-popover border border-border shadow-lg',
         'animate-in fade-in-0 zoom-in-95 duration-100'
       )}
-      style={{ left: x, top: y }}
+      style={contextMenuStyle(x, y)}
     >
       <div className="break-words px-2 pt-2 pb-1 text-xs text-muted-foreground">
         {displayName}

@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { selectors } from '@/constants/selectors'
 import type { ActorView, NavGrid, TeamView } from '../sim'
 import type { TerrainField } from '../sim/terrain'
 import type { WaterGeometryData } from '../sim/terrain/waterSurface'
 import type { WeatherState } from '../sim'
 import { STATE_LABEL, formatDuration } from './format'
+
+const cssVar = (name: `--${string}`, value: string | number): CSSProperties => ({ [name]: value } as CSSProperties)
+const healthShare = (count: number, total: number) => `${Math.max(0, Math.min(100, total ? (count / total) * 100 : 0))}%`
 
 interface TwoDModeProps {
   actors: ActorView[]
@@ -190,10 +193,10 @@ export function TwoDMode({ actors, teams, places = [], bounds, terrain, biomes, 
 
   return (
     <div className="grid h-full min-h-0 items-start gap-3 overflow-auto p-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:overflow-hidden" data-testid={selectors.world.hud.twoDMode}>
-      <section className="relative min-h-[320px] overflow-hidden rounded-2xl border border-border bg-slate-950/80 shadow-inner sm:min-h-[360px] lg:h-[620px] lg:min-h-[400px]" aria-label="2D world map" data-testid={selectors.world.hud.map}>
-        <div className="absolute inset-0 opacity-40" style={{ backgroundImage: 'linear-gradient(rgba(148,163,184,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.12) 1px, transparent 1px)', backgroundSize: '32px 32px' }} aria-hidden="true" />
-        <div className="absolute inset-[7%] rounded-[2rem] border border-emerald-300/20 bg-emerald-950/20" aria-hidden="true" />
-        <svg className="absolute inset-[7%] h-[86%] w-[86%] overflow-visible transition-transform duration-200" style={{ transform: `scale(${mapZoom})`, transformOrigin: 'center' }} viewBox="0 0 100 100" aria-label="Terrain, water, navigation, places, and agent positions">
+      <section className="relative min-h-[320px] overflow-hidden rounded-2xl border border-border bg-app-surface/80 shadow-inner sm:min-h-[360px] lg:h-[620px] lg:min-h-[400px]" aria-label="2D world map" data-testid={selectors.world.hud.map}>
+        <div className="pm-world-map-grid absolute inset-0 opacity-40" aria-hidden="true" />
+        <div className="absolute inset-[7%] rounded-[2rem] border border-app-success/20 bg-app-success/20" aria-hidden="true" />
+        <svg className="absolute inset-[7%] h-[86%] w-[86%] overflow-visible origin-center scale-[var(--map-zoom)] transition-transform duration-200" style={cssVar('--map-zoom', Math.max(0.85, Math.min(1.45, mapZoom)))} viewBox="0 0 100 100" aria-label="Terrain, water, navigation, places, and agent positions">
           {terrainCells?.cells.map((cell, index) => {
             const point = project([cell.x, cell.z])
             const size = Math.max(1, (terrainCells.stride * (terrain?.cellSize ?? 1) / worldWidth) * 86)
@@ -224,22 +227,22 @@ export function TwoDMode({ actors, teams, places = [], bounds, terrain, biomes, 
             <line key={`leader-${actor.id}`} x1={Math.max(5, Math.min(95, zoomCoordinate(anchorX)))} y1={Math.max(9, Math.min(91, zoomCoordinate(anchorY)))} x2={Math.max(5, Math.min(95, zoomCoordinate(markerX)))} y2={Math.max(9, Math.min(91, zoomCoordinate(markerY)))} stroke="rgba(226,232,240,.55)" strokeWidth=".35" strokeDasharray="1 1" />
           ))}
         </svg>}
-        <div className="absolute left-3 top-3 max-w-[13rem] rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-[11px] text-slate-200 backdrop-blur sm:max-w-none sm:text-xs"><p className="font-semibold">Operational map</p><p className="mt-1 text-slate-400">{biomeSetId ? `${biomeSetId} terrain · ` : ''}live positions · rooms · paths</p></div>
-        {feedNotice && <p className="absolute left-3 top-[4.75rem] max-w-[15rem] rounded-lg border border-amber-300/30 bg-amber-950/70 px-3 py-2 text-[11px] text-amber-100 shadow-sm" role="status" aria-live="polite" data-testid={selectors.world.hud.snapshotStatus}>{feedNotice}</p>}
+        <div className="absolute left-3 top-3 max-w-[13rem] rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-[11px] text-app-muted-foreground backdrop-blur sm:max-w-none sm:text-xs"><p className="font-semibold">Operational map</p><p className="mt-1 text-app-muted-foreground">{biomeSetId ? `${biomeSetId} terrain · ` : ''}live positions · rooms · paths</p></div>
+        {feedNotice && <p className="absolute left-3 top-[4.75rem] max-w-[15rem] rounded-lg border border-app-warning/30 bg-app-warning/70 px-3 py-2 text-[11px] text-app-warning shadow-sm" role="status" aria-live="polite" data-testid={selectors.world.hud.snapshotStatus}>{feedNotice}</p>}
         <div className="absolute right-3 top-3 flex items-center gap-1 rounded-lg border border-white/10 bg-black/60 p-1 backdrop-blur" aria-label="Map camera controls">
-          <button type="button" className="grid h-8 w-8 place-items-center rounded-md text-sm text-slate-100 hover:bg-white/10" aria-label="Zoom out map" onClick={() => setMapZoom((value) => Math.max(0.85, Number((value - 0.15).toFixed(2))))}>−</button>
-          <button type="button" className="grid h-8 min-w-10 place-items-center rounded-md px-1 text-[11px] font-medium text-slate-200 hover:bg-white/10" aria-label="Recenter map" onClick={() => setMapZoom(1)}>{Math.round(mapZoom * 100)}%</button>
-          <button type="button" className="grid h-8 w-8 place-items-center rounded-md text-sm text-slate-100 hover:bg-white/10" aria-label="Zoom in map" onClick={() => setMapZoom((value) => Math.min(1.45, Number((value + 0.15).toFixed(2))))}>+</button>
+          <button type="button" className="grid h-8 w-8 place-items-center rounded-md text-sm text-app-muted-foreground hover:bg-white/10" aria-label="Zoom out map" onClick={() => setMapZoom((value) => Math.max(0.85, Number((value - 0.15).toFixed(2))))}>−</button>
+          <button type="button" className="grid h-8 min-w-10 place-items-center rounded-md px-1 text-[11px] font-medium text-app-muted-foreground hover:bg-white/10" aria-label="Recenter map" onClick={() => setMapZoom(1)}>{Math.round(mapZoom * 100)}%</button>
+          <button type="button" className="grid h-8 w-8 place-items-center rounded-md text-sm text-app-muted-foreground hover:bg-white/10" aria-label="Zoom in map" onClick={() => setMapZoom((value) => Math.min(1.45, Number((value + 0.15).toFixed(2))))}>+</button>
         </div>
-        {places.length > visiblePlaceLabels.size && <p className="absolute right-3 bottom-14 max-w-[15rem] rounded bg-black/70 px-2 py-1 text-right text-[10px] text-slate-300 sm:bottom-3">{denseOverview ? 'Dense roster · use the activity list for exact identity.' : 'Overview labels decluttered · use the activity list for exact identity.'}</p>}
-        {selectedActor && <div className="absolute right-3 top-3 max-w-[12rem] rounded-lg border border-primary/40 bg-black/70 px-3 py-2 text-xs text-slate-100 backdrop-blur"><p className="font-semibold">Selected agent</p><p className="mt-1">{selectedActor.name}</p><p className="text-slate-400">{STATE_LABEL[selectedActor.state]} · {selectedActor.teamId ?? 'Unassigned'}</p></div>}
-        <div className="absolute bottom-3 left-3 flex flex-wrap gap-2 rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-[10px] text-slate-300 backdrop-blur"><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-blue-300/70" />Team room</span><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-amber-300/80" />Gathering</span><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-sky-300/80" />Water</span><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-orange-400/80" />Blocked</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-white/80" />Agent</span></div>
+        {places.length > visiblePlaceLabels.size && <p className="absolute right-3 bottom-14 max-w-[15rem] rounded bg-black/70 px-2 py-1 text-right text-[10px] text-app-muted-foreground sm:bottom-3">{denseOverview ? 'Dense roster · use the activity list for exact identity.' : 'Overview labels decluttered · use the activity list for exact identity.'}</p>}
+        {selectedActor && <div className="absolute right-3 top-3 max-w-[12rem] rounded-lg border border-primary/40 bg-black/70 px-3 py-2 text-xs text-app-muted-foreground backdrop-blur"><p className="font-semibold">Selected agent</p><p className="mt-1">{selectedActor.name}</p><p className="text-app-muted-foreground">{STATE_LABEL[selectedActor.state]} · {selectedActor.teamId ?? 'Unassigned'}</p></div>}
+        <div className="absolute bottom-3 left-3 flex flex-wrap gap-2 rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-[10px] text-app-muted-foreground backdrop-blur"><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-app-primary/70" />Team room</span><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-app-warning/80" />Gathering</span><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-app-info/80" />Water</span><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-app-warning/80" />Blocked</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-white/80" />Agent</span></div>
         {actorMarkerLayout.map(({ actor, markerX, markerY, offset }) => {
           const label = `${actor.name} · ${STATE_LABEL[actor.state]}${offset ? ' · displayed offset for dense map' : ''}`
-          return <button key={actor.id} type="button" aria-label={`Focus ${actor.name}`} title={label} aria-pressed={focusedId === actor.id} onClick={() => onFocus(focusedId === actor.id ? null : actor.id)} className={`absolute grid ${denseOverview ? 'h-5 w-5 text-[8px] sm:h-6 sm:w-6 sm:text-[9px]' : 'h-6 w-6 text-[9px] sm:h-7 sm:w-7'} -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border font-bold text-white shadow-lg transition-transform hover:scale-125 ${focusedId === actor.id ? 'z-10 scale-125 border-white ring-4 ring-primary/40' : 'border-white/60'}`} style={{ left: `${Math.max(5, Math.min(95, zoomCoordinate(markerX)))}%`, top: `${Math.max(9, Math.min(91, zoomCoordinate(markerY)))}%`, backgroundColor: actor.colors.body }}>{actor.name.slice(0, 1).toUpperCase()}</button>
+          return <button key={actor.id} type="button" aria-label={`Focus ${actor.name}`} title={label} aria-pressed={focusedId === actor.id} onClick={() => onFocus(focusedId === actor.id ? null : actor.id)} className={`absolute left-[var(--marker-left)] top-[var(--marker-top)] bg-[var(--actor-color)] grid ${denseOverview ? 'h-5 w-5 text-[8px] sm:h-6 sm:w-6 sm:text-[9px]' : 'h-6 w-6 text-[9px] sm:h-7 sm:w-7'} -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border font-bold text-white shadow-lg transition-transform hover:scale-125 ${focusedId === actor.id ? 'z-10 scale-125 border-white ring-4 ring-primary/40' : 'border-white/60'}`} style={Object.assign(cssVar('--marker-left', `${Math.max(5, Math.min(95, zoomCoordinate(markerX)))}%`), cssVar('--marker-top', `${Math.max(9, Math.min(91, zoomCoordinate(markerY)))}%`), cssVar('--actor-color', actor.colors.body))}>{actor.name.slice(0, 1).toUpperCase()}</button>
         })}
-        {actors.length === 0 && <div className="absolute inset-0 grid place-items-center px-6 text-center" data-testid={selectors.world.hud.emptyState}><div><p className="text-sm font-medium text-slate-200">{totalActors === 0 ? 'No agents are connected yet' : 'No agents match these filters'}</p><p className="mt-1 max-w-xs text-xs text-slate-400">{totalActors === 0 ? 'When an agent joins the roster, its position and team will appear here.' : filtersActive ? 'Clear or broaden the active filters to restore the world roster.' : 'The current world snapshot contains no visible agents.'}</p></div></div>}
-        {!terrainCells && <p className="absolute right-3 bottom-3 rounded bg-black/70 px-2 py-1 text-[10px] text-amber-200">World layers are still loading.</p>}
+        {actors.length === 0 && <div className="absolute inset-0 grid place-items-center px-6 text-center" data-testid={selectors.world.hud.emptyState}><div><p className="text-sm font-medium text-app-muted-foreground">{totalActors === 0 ? 'No agents are connected yet' : 'No agents match these filters'}</p><p className="mt-1 max-w-xs text-xs text-app-muted-foreground">{totalActors === 0 ? 'When an agent joins the roster, its position and team will appear here.' : filtersActive ? 'Clear or broaden the active filters to restore the world roster.' : 'The current world snapshot contains no visible agents.'}</p></div></div>}
+        {!terrainCells && <p className="absolute right-3 bottom-3 rounded bg-black/70 px-2 py-1 text-[10px] text-app-warning">World layers are still loading.</p>}
       </section>
       <aside aria-label="2D world activity" className="min-w-0 space-y-3 lg:max-h-[620px] lg:overflow-y-auto lg:pr-1">
         {weather && <p className="rounded-xl border border-border bg-background/70 p-3 text-sm text-muted-foreground" data-testid={selectors.world.hud.weather}><span className="font-medium text-foreground">{weather.state.charAt(0).toUpperCase() + weather.state.slice(1)}</span> — health pressure {Math.round(weather.pressure * 100)}%.</p>}
@@ -252,12 +255,12 @@ export function TwoDMode({ actors, teams, places = [], bounds, terrain, biomes, 
             <span className="text-xs font-semibold tabular-nums text-foreground">{healthCounts.total} visible</span>
           </div>
           <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${healthCounts.healthy} healthy and ${healthCounts.attention} needing attention`}>
-            {healthCounts.healthy > 0 && <span className="bg-emerald-500" style={{ width: `${(healthCounts.healthy / Math.max(healthCounts.total, 1)) * 100}%` }} />}
-            {healthCounts.attention > 0 && <span className="bg-amber-500" style={{ width: `${(healthCounts.attention / Math.max(healthCounts.total, 1)) * 100}%` }} />}
+            {healthCounts.healthy > 0 && <span className="bg-app-success w-[var(--health-width)]" style={cssVar('--health-width', healthShare(healthCounts.healthy, healthCounts.total))} />}
+            {healthCounts.attention > 0 && <span className="bg-app-warning w-[var(--health-width)]" style={cssVar('--health-width', healthShare(healthCounts.attention, healthCounts.total))} />}
           </div>
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-            <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" />{healthCounts.healthy} healthy</span>
-            <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500" />{healthCounts.attention} attention</span>
+            <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-app-success" />{healthCounts.healthy} healthy</span>
+            <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-app-warning" />{healthCounts.attention} attention</span>
           </div>
         </section>
         <section className="rounded-xl border border-border bg-background/80 p-3 shadow-sm" aria-label="World attention queue">
@@ -266,7 +269,7 @@ export function TwoDMode({ actors, teams, places = [], bounds, terrain, biomes, 
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Attention queue</p>
               <p className="mt-1 text-xs text-muted-foreground">Failed and waiting signals need review.</p>
             </div>
-            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">{healthCounts.attention}</span>
+            <span className="rounded-full border border-app-warning/30 bg-app-warning/10 px-2 py-0.5 text-[11px] font-semibold text-app-warning dark:text-app-warning">{healthCounts.attention}</span>
           </div>
           {attentionActors.length === 0 ? (
             <p className="mt-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">No active attention signals in the visible roster.</p>
@@ -276,7 +279,7 @@ export function TwoDMode({ actors, teams, places = [], bounds, terrain, biomes, 
                 <li key={actor.id}>
                   <button type="button" onClick={() => onFocus(actor.id)} className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-xs hover:bg-muted" aria-label={`Review ${actor.name}`}>
                     <span className="min-w-0 truncate font-medium text-foreground">{actor.name}</span>
-                    <span className="shrink-0 capitalize text-amber-700 dark:text-amber-300">{STATE_LABEL[actor.state]}</span>
+                    <span className="shrink-0 capitalize text-app-warning dark:text-app-warning">{STATE_LABEL[actor.state]}</span>
                   </button>
                 </li>
               ))}
@@ -300,9 +303,9 @@ export function TwoDMode({ actors, teams, places = [], bounds, terrain, biomes, 
                     data-testid={selectors.world.hud.actorRow}
                   >
                     <span className="flex items-center gap-2">
-                      <span className="inline-block h-3 w-3 rounded-full" style={{ backgroundColor: actor.colors.body }} aria-hidden="true" />
+                      <span className="inline-block h-3 w-3 rounded-full bg-[var(--actor-color)]" style={cssVar('--actor-color', actor.colors.body)} aria-hidden="true" />
                       <span className="font-medium">{actor.name}</span>
-                      {actor.memberType === 'contractor' && <span className="rounded border border-dashed border-amber-500/50 px-1 text-[10px] text-amber-600 dark:text-amber-400">Contractor</span>}
+                      {actor.memberType === 'contractor' && <span className="rounded border border-dashed border-app-warning/50 px-1 text-[10px] text-app-warning dark:text-app-warning">Contractor</span>}
                     </span>
                     <span className="flex items-center gap-3 text-xs text-muted-foreground">
                       <span>{STATE_LABEL[actor.state]}</span>

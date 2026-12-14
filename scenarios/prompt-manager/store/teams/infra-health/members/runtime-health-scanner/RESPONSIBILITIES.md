@@ -36,7 +36,7 @@ Never cite the event-weighted `actions uptime` aggregate for a per-scenario clai
 The capacity broker (`vrooli capacity`) arbitrates GPU/RAM/CPU claims. Infra-health supervises coverage and honesty; it never operates the broker (no policy-lever changes, no degrade/preempt/release):
 
 - `vrooli capacity reconcile --json` — UNCLAIMED / OVER_CLAIM rows are the error signal; the same owner unclaimed across 2+ heartbeats is out of band.
-- `vrooli capacity recommend --json` — granted reserve sustained above 2× observed peak is declared-usage drift.
+- `vrooli capacity list --json` — a resource claim whose `sized_bytes` differs from `amount_bytes` has not converged to its measured footprint since its last admission.
 
 Route persistent mismatches as `runtime-health-finding` work items.
 

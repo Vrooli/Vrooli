@@ -29,27 +29,16 @@ Out of scope: direct catalog storage changes, claiming adoption without CLI evid
 
 1. Record build and test results for every scenario you will touch. Existing failures are a baseline, not a success condition.
 2. Inspect the selected catalog asset and target scenario integration points.
-3. Update target scenario code. Replace local usages when appropriate. Keep imports, theme wiring, and asset-specific integration correct.
-4. Run `react-component-library adoptions preflight <component-id> <scenario>` and inspect the complete adoptability verdict. If tokens are missing, run `react-component-library adoptions tokens-sync <scenario> --dry-run`, review collisions, then apply the sync before retrying preflight.
+3. Replace compatible local implementations with the pinned asset. Inspect its stories and variants, including responsive layout and theme behavior. If a shared defect prevents adoption, open an RCL draft with `react-component-library components draft-begin <component-id>` and verify the repair before linking. Follow the publication and consumer verification steps in `ui-design-system-migration`. A draft cannot be consumed by a release alias. A registry link alone proves neither the installed version nor the served bundle.
+4. Run `react-component-library adoptions preflight <component-id> <scenario>` and inspect the complete adoptability verdict. If tokens are missing, run `react-component-library adoptions tokens-sync <scenario> --dry-run true`, review collisions, then apply the sync before retrying preflight.
 5. Link the selected pinned version with `react-component-library adoptions link <component-id> <scenario>`. The link must install the managed locale bridge and derived English keys, and must generate and compose `ui/src/consts/selectors.library.ts` into the adopter selector registry.
-6. If the published contract and `className` restyle seam cannot express a deliberate local behavior, stop for review and use `react-component-library adoptions eject <component-id> <scenario> --reason "..."`; ejection is the only source-writing exception.
-7. Read the CLI result. A completed agent run is not proof that adoption committed. Run `react-component-library adoptions obligations <scenario> --json` and verify the token, locale-bridge, and selector dimensions.
-8. Verify the adoption through the RCL CLI. Re-run the recorded checks and show no new build or test failures in touched scenarios.
+6. Keep scenario-specific behavior in scenario-owned composition when the published contract and `className` cannot express it. Use the draft path for shared defects.
+7. Verify the link with `react-component-library adoptions obligations <scenario>`. Check tokens, the locale bridge, and selectors. For an application shell, inspect `shell_status`. The shell entry must import the recorded package subpath. Run `ui-health validate scenario <scenario> --static-only --json` and inspect `standard_shell_ownership` for mount and entry-point reachability evidence.
+8. Re-run the baseline checks. Resolve new failures or report the adoption as incomplete.
 
 ## Requested operation
 
 {{.operation}}
-
-## Decision table
-
-| Condition | Action |
-| --- | --- |
-| Target has a compatible local use | Replace it and verify imports. |
-| Target needs theme or provider wiring | Add the integration before final validation. |
-| Adoption CLI fails | Do not claim success. Return evidence for the failure. |
-| Published contract is insufficient | Require a reasoned `adoptions eject`; never fall back to an untracked copy. |
-| Preflight has unsatisfied tokens | Run `react-component-library adoptions tokens-sync <scenario>`, resolve collisions, and rerun preflight; do not hide the finding. |
-| Post-change check adds a failure | Fix it or return `blocked` or `needs_review`. |
 
 ## Output expectations
 

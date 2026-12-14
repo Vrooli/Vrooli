@@ -9,7 +9,13 @@
  */
 
 import { cn } from '@/lib/utils'
+import type { CSSProperties } from 'react'
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1'
+import { Progress } from '@vrooli/react-component-library/Progress/1'
 import type { GraphNode, GraphEdge, HealthScore, EdgeKind } from '@/lib/schemas'
+import './GraphNodePopover.css'
+
+const popoverPositionStyle = (x: number, y: number): CSSProperties => ({ '--popover-left': `${x}px`, '--popover-top': `${y}px` } as CSSProperties)
 
 const EDGE_KIND_LABELS: Record<EdgeKind, string> = {
   'cli-read': 'CLI Read',
@@ -23,11 +29,11 @@ const EDGE_KIND_LABELS: Record<EdgeKind, string> = {
 }
 
 const TYPE_BADGES: Record<string, { label: string; className: string }> = {
-  team: { label: 'Team', className: 'bg-blue-500/20 text-blue-700 dark:text-blue-300 border-blue-500/40' },
-  agent: { label: 'Agent', className: 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/40' },
-  skill: { label: 'Skill', className: 'bg-violet-500/20 text-violet-700 dark:text-violet-300 border-violet-500/40' },
-  action: { label: 'Action', className: 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border-cyan-500/40' },
-  cli: { label: 'CLI', className: 'bg-orange-500/20 text-orange-700 dark:text-orange-300 border-orange-500/40' },
+  team: { label: 'Team', className: 'bg-app-primary/20 text-app-primary dark:text-app-primary border-app-primary/40' },
+  agent: { label: 'Agent', className: 'bg-app-success/20 text-app-success dark:text-app-success border-app-success/40' },
+  skill: { label: 'Skill', className: 'bg-app-accent/20 text-app-accent dark:text-app-accent border-app-accent/40' },
+  action: { label: 'Action', className: 'bg-app-info/20 text-app-info dark:text-app-info border-app-info/40' },
+  cli: { label: 'CLI', className: 'bg-app-warning/20 text-app-warning dark:text-app-warning border-app-warning/40' },
 }
 
 interface GraphNodePopoverProps {
@@ -72,10 +78,8 @@ function GraphNodeDetails({
 
   return (
     <>
-      {variant === 'mobile' && <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-border" />}
-
       {/* Header */}
-      <div className="flex items-start justify-between gap-2 px-3 pt-3 pb-2">
+      {variant !== 'mobile' && <div className="flex items-start justify-between gap-2 px-3 pt-3 pb-2">
         <div className="min-w-0">
           <p className="font-semibold text-sm break-words">{node.label}</p>
           <span className={cn('inline-block mt-1 px-1.5 py-0.5 text-[10px] border rounded', badge.className)}>
@@ -92,7 +96,7 @@ function GraphNodeDetails({
             <path d="M3 3l8 8M11 3l-8 8" />
           </svg>
         </button>
-      </div>
+      </div>}
 
       {/* Health section */}
       <div className="px-3 py-2 border-t border-border">
@@ -102,26 +106,24 @@ function GraphNodeDetails({
               <span className="text-muted-foreground">Health</span>
               <span className={cn(
                 'font-semibold',
-                healthScore.score < 0.3 && 'text-red-400',
-                healthScore.score >= 0.3 && healthScore.score < 0.6 && 'text-yellow-400',
-                healthScore.score >= 0.6 && 'text-green-400',
+                healthScore.score < 0.3 && 'text-app-danger',
+                healthScore.score >= 0.3 && healthScore.score < 0.6 && 'text-app-warning',
+                healthScore.score >= 0.6 && 'text-app-success',
               )}>
                 {Math.round(healthScore.score * 100)}%
               </span>
             </div>
 
             {/* Health bar */}
-            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-              <div
-                className={cn(
-                  'h-full rounded-full transition-all',
-                  healthScore.score < 0.3 && 'bg-red-500',
-                  healthScore.score >= 0.3 && healthScore.score < 0.6 && 'bg-yellow-500',
-                  healthScore.score >= 0.6 && 'bg-green-500',
-                )}
-                style={{ width: `${Math.round(healthScore.score * 100)}%` }}
-              />
-            </div>
+            <Progress
+              className="graph-health-progress"
+              label={`Node health ${String(Math.round(healthScore.score * 100))}%`}
+              value={Math.round(healthScore.score * 100)}
+              max={100}
+              showValue={false}
+              size="sm"
+              tone={healthScore.score < 0.3 ? 'danger' : healthScore.score < 0.6 ? 'warning' : 'success'}
+            />
 
             {Object.keys(healthScore.factors).length > 0 && (
               <div className="space-y-0.5 pt-1">
@@ -141,9 +143,9 @@ function GraphNodeDetails({
                   <div key={message.key} className="space-y-0.5">
                     <p className={cn(
                       'font-medium',
-                      message.severity === 'critical' && 'text-red-300',
-                      message.severity === 'warning' && 'text-yellow-300',
-                      message.severity === 'info' && 'text-sky-300',
+                      message.severity === 'critical' && 'text-app-danger',
+                      message.severity === 'warning' && 'text-app-warning',
+                      message.severity === 'info' && 'text-app-info',
                     )}>
                       {message.summary}
                     </p>
@@ -208,17 +210,21 @@ export function GraphNodePopover({
   variant = 'desktop',
 }: GraphNodePopoverProps) {
   if (variant === 'mobile') {
+    const badge = TYPE_BADGES[node.type] ?? { label: node.type, className: 'bg-muted text-muted-foreground border-border' }
     return (
-      <>
-        <div data-testid="graph-node-popover-backdrop" className="fixed inset-0 z-[100] bg-black/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200" onClick={onClose} />
-        <div
-          data-testid="graph-node-popover-mobile"
-          className="fixed inset-x-0 bottom-0 z-[101] max-h-[80vh] overflow-y-auto rounded-t-2xl border border-border bg-popover text-popover-foreground text-xs shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-6 motion-safe:fade-in-0 motion-safe:duration-200"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Graph node ${node.label}`}
-          onClick={(e) => e.stopPropagation()}
-        >
+      <ResponsiveDialog
+        open
+        onClose={onClose}
+        title={node.label}
+        ariaLabel={`Graph node ${node.label}`}
+        closeLabel="Close graph node details"
+        dismissAffordance="close"
+        headerActions={<span className={cn('px-1.5 py-0.5 text-[10px] border rounded', badge.className)}>{badge.label}</span>}
+        size="sm"
+        contentPadding="none"
+        panelClassName="max-h-[80vh] text-xs"
+        testId="graph-node-popover-mobile"
+      >
           <GraphNodeDetails
             node={node}
             healthScore={healthScore}
@@ -227,16 +233,15 @@ export function GraphNodePopover({
             onNavigate={onNavigate}
             variant={variant}
           />
-        </div>
-      </>
+      </ResponsiveDialog>
     )
   }
 
   return (
     <div
       data-testid="graph-node-popover-desktop"
-      className="fixed z-[100] w-[280px] bg-popover border border-border rounded-lg shadow-xl text-popover-foreground text-xs motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-150"
-      style={{ left: screenX, top: screenY }}
+      className="fixed left-[var(--popover-left)] top-[var(--popover-top)] z-[100] w-[280px] bg-popover border border-border rounded-lg shadow-xl text-popover-foreground text-xs motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-150"
+      style={popoverPositionStyle(screenX, screenY)}
       onClick={(e) => e.stopPropagation()}
     >
       <GraphNodeDetails

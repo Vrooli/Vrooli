@@ -168,7 +168,7 @@ func TestPR4Discovery30ExactRoutesRemainSearchableAndPartialsStayPartial(t *test
 			}
 		})
 	}
-	require.Equal(t, 8, exactCount)
+	require.Equal(t, 12, exactCount)
 	require.Equal(t, "partial", workflowByID["WF-92455EF5"].Coverage, "raw test logs remain a partial workflow")
 	require.Equal(t, "partial", workflowByID["WF-AE8EA03F"].Coverage, "run status and raw logs remain unsupported")
 }

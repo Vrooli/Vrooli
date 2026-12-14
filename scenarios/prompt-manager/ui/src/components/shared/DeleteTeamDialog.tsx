@@ -7,9 +7,9 @@
 
 import { useState, useEffect, useId, useCallback } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1.0.1'
+import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1'
 import { cn } from '@/lib/utils'
-import { Dialog } from './Dialog'
+import { Dialog } from '@vrooli/react-component-library/Dialog/1'
 import { getTeamExclusiveMembers } from '@/services/teamService'
 import type { ExclusiveMember } from '@/lib/schemas'
 
@@ -108,21 +108,21 @@ export function DeleteTeamDialog({
 
   return (
     <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      isLoading={isLoading}
-      maxWidth="max-w-md"
-      titleId="delete-team-title"
-      descriptionId="delete-team-description"
+      open={isOpen}
+      onClose={() => { if (!isLoading) onClose() }}
+      title="Delete Team"
+      description={`Are you sure you want to delete "${teamName}"? This cannot be undone.`}
+      panelClassName="max-w-md [&>header]:justify-end [&>header>div:first-child]:hidden"
+      testId="prompt-manager-dialog"
+      closeLabel="Close dialog"
     >
       {/* Icon */}
-      <div className="w-12 h-12 mx-auto mb-4 rounded-full flex items-center justify-center bg-red-500/20">
-        <AlertTriangle className="h-6 w-6 text-red-400" />
+      <div className="w-12 h-12 mx-auto mb-4 rounded-full flex items-center justify-center bg-app-danger/20">
+        <AlertTriangle className="h-6 w-6 text-app-danger" />
       </div>
 
       {/* Title */}
       <h2
-        id="delete-team-title"
         className="text-lg font-semibold text-white text-center mb-2"
       >
         Delete Team
@@ -130,8 +130,7 @@ export function DeleteTeamDialog({
 
       {/* Message */}
       <p
-        id="delete-team-description"
-        className="text-sm text-slate-400 text-center mb-4"
+        className="text-sm text-app-muted-foreground text-center mb-4"
       >
         Are you sure you want to delete &ldquo;{teamName}&rdquo;? This cannot be undone.
       </p>
@@ -139,13 +138,13 @@ export function DeleteTeamDialog({
       {/* Exclusive members section */}
       {isFetching ? (
         <div className="flex items-center justify-center py-3 mb-4">
-          <Loader2 className="h-4 w-4 animate-spin text-slate-400 mr-2" />
-          <span className="text-sm text-slate-400">Checking for exclusive agents...</span>
+          <Loader2 className="h-4 w-4 animate-spin text-app-muted-foreground mr-2" />
+          <span className="text-sm text-app-muted-foreground">Checking for exclusive agents...</span>
         </div>
       ) : exclusiveMembers.length > 0 ? (
         <div className="mb-4">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-sm text-slate-300">
+            <p className="text-sm text-app-muted-foreground">
               These agents only belong to this team:
             </p>
             <button
@@ -157,7 +156,7 @@ export function DeleteTeamDialog({
               {selectedAgentIds.size === exclusiveMembers.length ? 'Deselect all' : 'Select all'}
             </button>
           </div>
-          <div className="max-h-40 overflow-y-auto rounded-lg border border-white/10 bg-slate-800/50">
+          <div className="max-h-40 overflow-y-auto rounded-lg border border-white/10 bg-app-surface/50">
             {exclusiveMembers.map((member) => (
               <label
                 key={member.agentId}
@@ -172,13 +171,13 @@ export function DeleteTeamDialog({
                   checked={selectedAgentIds.has(member.agentId)}
                   onChange={() => toggleAgent(member.agentId)}
                   disabled={isLoading}
-                  className="rounded border-slate-600 bg-slate-700 text-primary focus:ring-primary/50"
+                  className="rounded border-app-border bg-app-surface text-primary focus:ring-primary/50"
                 />
                 <div className="min-w-0 flex-1">
                   <span className="text-sm text-white truncate block">
                     {member.displayName}
                   </span>
-                  <span className="text-xs text-slate-500 truncate block">
+                  <span className="text-xs text-app-muted-foreground truncate block">
                     {member.agentId}
                   </span>
                 </div>

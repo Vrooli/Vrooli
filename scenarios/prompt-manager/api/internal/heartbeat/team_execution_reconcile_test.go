@@ -1,6 +1,7 @@
 package heartbeat
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 	"prompt-manager/internal/store"
 
 	"github.com/google/uuid"
@@ -62,21 +66,19 @@ func TestServiceCallerReplayRefreshesProofWithoutChangingRequestBody(t *testing.
 	tokens := &rotatingCreateRunServiceToken{}
 	var bodies []string
 	var authorizations []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	client := newConnectTestClientWithRequestHook(t, agentManagerConnectFixture{createRun: func(_ context.Context, req *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+		return connect.NewResponse(&apipb.CreateRunResponse{Run: &domainpb.Run{Id: "run-original", TaskId: req.Msg.GetTaskId(), Status: domainpb.RunStatus_RUN_STATUS_RUNNING}}), nil
+	}}, func(r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			t.Errorf("read request body: %v", err)
-			w.WriteHeader(http.StatusBadRequest)
+			t.Errorf("read Connect request body: %v", err)
 			return
 		}
 		bodies = append(bodies, string(body))
 		authorizations = append(authorizations, r.Header.Get("Authorization"))
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"run":{"id":"run-original","task_id":"task-1","status":"RUN_STATUS_RUNNING"}}`))
-	}))
-	defer server.Close()
-	client := &AgentManagerClient{serviceToken: tokens, httpClient: server.Client(), testBaseURL: server.URL}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+	})
+	client.serviceToken = tokens
 	request := CreateRunRequest{
 		IdempotencyKey: "key-snapshot",
 		TaskID:         "task-1",
@@ -103,8 +105,11 @@ func TestServiceCallerReplayRefreshesProofWithoutChangingRequestBody(t *testing.
 	if tokens.calls != 2 || len(bodies) != 2 || len(authorizations) != 2 {
 		t.Fatalf("expected two fresh proofs and requests, calls=%d bodies=%d auth=%d", tokens.calls, len(bodies), len(authorizations))
 	}
-	if bodies[0] != string(firstBody) || bodies[1] != bodies[0] {
+	if bodies[0] != bodies[1] {
 		t.Fatalf("service token refresh changed the immutable CreateRun body: first=%s second=%s", bodies[0], bodies[1])
+	}
+	if afterReplay, marshalErr := json.Marshal(&request); marshalErr != nil || string(firstBody) != string(afterReplay) {
+		t.Fatalf("CreateRun replay mutated the caller's request: before=%s after=%s err=%v", firstBody, afterReplay, marshalErr)
 	}
 	if authorizations[0] != "Bearer service-token-1" || authorizations[1] != "Bearer service-token-2" {
 		t.Fatalf("expected rotated service proof per send, got %v", authorizations)

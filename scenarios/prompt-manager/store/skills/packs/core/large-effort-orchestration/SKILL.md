@@ -59,8 +59,12 @@ and qualify it against current owner state. An enrolled Agent Manager effort use
 `agent-manager effort decision raise`: its verified-run decision event is the supported
 Notification Hub ask path. Confirm the configured Notification Hub recipient/channel through
 its read owner. Direct `notification-hub notifications send` and `conversations ask` need no
-identity or permission. A configurable per-source leaky bucket limits device pushes; even when
-empty, the Hub stores each request and continues delivery through other configured channels.
+identity or permission. Do not ask the operator for permission to create or send a notification
+or decision ask; the answer authorizes only the underlying choice, not the act of asking. A
+configurable per-source leaky bucket limits device pushes; even when empty, the Hub stores each
+request and continues delivery through other configured channels. See the canonical
+[`notification-hub` skill](../../../../../../notification-hub/skills/notification-hub/SKILL.md)
+for ask construction and delivery details.
 Do not make a test ask. On the first real decision, verify the Hub ask and its delivery receipt;
 event publication alone is not proof of delivery.
 

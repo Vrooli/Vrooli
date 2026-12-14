@@ -1,5 +1,13 @@
 # Audio and delivered-file review
 
+For an editable handoff, keep voice, music and effects independently mutable
+from the same timeline origin. In a copy, mute music and check that speech
+and action cues survive. Restore it and compare the recombined tracks with
+the approved mix at the opening, proof and end card. If timing drifts, check
+track offsets and retest before calling the score replaceable.
+See `~/.vrooli/research/library/video-production-craft/lists/09-timelines-stems-and-rerender.md`
+(`stem-set-and-roles`, `stems-sum-to-mix`).
+
 ## Select sound deliberately
 
 Choose the governed generator from current listening evidence and the brief.

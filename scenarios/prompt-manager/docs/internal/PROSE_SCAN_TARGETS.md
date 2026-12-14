@@ -77,7 +77,7 @@ Skill scanning is **conditional on skill kind** — the prose layer is held to a
 
 | Skill id | `writer-skill` tag in `skill.json` | What it writes |
 |---|---|---|
-| `report-friction` | ✅ tagged | `friction-inbox/*` via `team knowledge-add meta-optimization` |
+| `report-friction` | ✅ tagged | `friction-inbox/*` via structured `team friction-capture meta-optimization`; generic `team knowledge-add` remains available for other team corpora |
 | `morning-vision-walk` | ✅ tagged | `research-inbox/*`, `opportunity-inbox/*`, `validation-inbox/*`, `vision-walk-record/*` across multiple teams |
 
 Every skill that effectively writes is tagged `writer-skill` and carries a `writes_to[]` declaration. Adding a new writer skill means tagging it and populating its `writes_to[]` set in the same change.

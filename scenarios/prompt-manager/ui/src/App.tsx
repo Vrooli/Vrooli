@@ -12,10 +12,11 @@
 
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { getProxyInfo } from '@vrooli/api-base'
-import { ErrorBoundary } from './components/ErrorBoundary'
+import { ErrorBoundary } from './components/AppErrorBoundary'
 import { ThemeProvider } from './hooks/use-theme'
 import { SkillManagerLayout } from './components/layout/SkillManagerLayout'
-import { Toaster } from './components/ui/toaster'
+import { Toast } from '@vrooli/react-component-library/Toast/1'
+import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1'
 
 function getRouterBasename(): string {
 	const proxyInfo = getProxyInfo()
@@ -29,22 +30,24 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
-        <BrowserRouter basename={basename}>
-          <Routes>
-            <Route path="/" element={<Navigate to="/world" replace />} />
-            <Route path="/world" element={<SkillManagerLayout />} />
-            <Route path="/graph" element={<SkillManagerLayout />} />
-            <Route path="/skills/:skillId" element={<SkillManagerLayout />} />
-            <Route path="/agents/:agentId" element={<SkillManagerLayout />} />
-            <Route path="/teams/:teamId" element={<SkillManagerLayout />} />
-            <Route path="/runs/:runId" element={<SkillManagerLayout />} />
-            <Route path="/topics/new" element={<SkillManagerLayout />} />
-            <Route path="/topics/:topicId" element={<SkillManagerLayout />} />
-            <Route path="/actions/:actionId" element={<SkillManagerLayout />} />
-            <Route path="*" element={<Navigate to="/world" replace />} />
-          </Routes>
-        </BrowserRouter>
-        <Toaster />
+        <ToastManagerProvider defaultDurationMs={4000} maxVisible={5}>
+          <BrowserRouter basename={basename}>
+            <Routes>
+              <Route path="/" element={<Navigate to="/world" replace />} />
+              <Route path="/world" element={<SkillManagerLayout />} />
+              <Route path="/graph" element={<SkillManagerLayout />} />
+              <Route path="/skills/:skillId" element={<SkillManagerLayout />} />
+              <Route path="/agents/:agentId" element={<SkillManagerLayout />} />
+              <Route path="/teams/:teamId" element={<SkillManagerLayout />} />
+              <Route path="/runs/:runId" element={<SkillManagerLayout />} />
+              <Route path="/topics/new" element={<SkillManagerLayout />} />
+              <Route path="/topics/:topicId" element={<SkillManagerLayout />} />
+              <Route path="/actions/:actionId" element={<SkillManagerLayout />} />
+              <Route path="*" element={<Navigate to="/world" replace />} />
+            </Routes>
+          </BrowserRouter>
+          <Toast label="Notifications" />
+        </ToastManagerProvider>
       </ThemeProvider>
     </ErrorBoundary>
   )

@@ -43,6 +43,7 @@ import type {
   PhaseContext,
 } from "@vrooli/proto-types/plan-manager/v1/execution/execution_pb";
 import { cn } from "../../lib/utils";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 interface RunnerState {
   execution?: Execution;
@@ -85,6 +86,15 @@ function StringList({ items, empty }: { items: readonly string[]; empty: string 
 
 function commaSeparated(value: string): string[] {
   return value.split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+// A retried capture can return the same persisted entry with updated status.
+function upsertEntry(entries: LogEntry[], entry: LogEntry): LogEntry[] {
+  const index = entries.findIndex(current => current.id === entry.id);
+  if (index < 0) return [...entries, entry];
+  const next = entries.slice();
+  next[index] = entry;
+  return next;
 }
 
 function logEntriesByType(entries: readonly LogEntry[]): Pick<RunnerState, "decisions" | "findings" | "bugs" | "records" | "notes"> {
@@ -443,7 +453,7 @@ export function ExecutionRunner() {
       });
       const dec = res.entry;
       if (dec) {
-        setState((prev) => ({ ...prev, decisions: [...prev.decisions, dec], step: res.step }));
+        setState((prev) => ({ ...prev, decisions: upsertEntry(prev.decisions, dec), step: res.step }));
         setDecisionSummary("");
         setDecisionDetail("");
         await refreshStatus(execution.id);
@@ -459,7 +469,7 @@ export function ExecutionRunner() {
       });
       const finding = res.entry;
       if (finding) {
-        setState((prev) => ({ ...prev, findings: [...prev.findings, finding], step: res.step }));
+        setState((prev) => ({ ...prev, findings: upsertEntry(prev.findings, finding), step: res.step }));
         setFindingTitle("");
         setFindingDetail("");
         await refreshStatus(execution.id);
@@ -483,7 +493,7 @@ export function ExecutionRunner() {
       });
       const bug = res.entry;
       if (bug) {
-        setState((prev) => ({ ...prev, bugs: [...prev.bugs, bug], step: res.step }));
+        setState((prev) => ({ ...prev, bugs: upsertEntry(prev.bugs, bug), step: res.step }));
         setBugTitle("");
         setBugDetail("");
         setBugSignalType("");
@@ -513,7 +523,7 @@ export function ExecutionRunner() {
       });
       const record = res.entry;
       if (record) {
-        setState((prev) => ({ ...prev, records: [...prev.records, record], step: res.step }));
+        setState((prev) => ({ ...prev, records: upsertEntry(prev.records, record), step: res.step }));
         setRecordTitle("");
         setRecordDetail("");
         setRecordKind("");
@@ -535,7 +545,7 @@ export function ExecutionRunner() {
       });
       const note = res.entry;
       if (note) {
-        setState((prev) => ({ ...prev, notes: [...prev.notes, note], step: res.step }));
+        setState((prev) => ({ ...prev, notes: upsertEntry(prev.notes, note), step: res.step }));
         setNoteTitle("");
         setNoteDetail("");
         await refreshStatus(execution.id);
@@ -555,7 +565,7 @@ export function ExecutionRunner() {
       );
       const note = res.entry;
       if (note) {
-        setState((prev) => ({ ...prev, notes: [...prev.notes, note], step: res.step }));
+        setState((prev) => ({ ...prev, notes: upsertEntry(prev.notes, note), step: res.step }));
         await refreshStatus(execution.id);
       }
     });
@@ -914,18 +924,12 @@ export function ExecutionRunner() {
                 <span className="text-xs text-app-muted-foreground">
                   {t(strings.pages.execution.transitionTo)}
                 </span>
-                <select
+                <RclSelect options={TRANSITION_TARGETS.map(target => ({ value: String(target.value), label: t(target.labelKey) }))}
                   data-testid={selectors.execution.transitionSelect}
                   value={String(toStatus)}
-                  onChange={(e) => setToStatus(Number(e.target.value))}
+                  onValueChange={(selectedValue) => setToStatus(Number(selectedValue))}
                   className="h-10 rounded-control border border-app-border bg-app-surface px-3 text-app-foreground"
-                >
-                  {TRANSITION_TARGETS.map((target) => (
-                    <option key={target.value} value={String(target.value)}>
-                      {t(target.labelKey)}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               <Button
                 type="button"

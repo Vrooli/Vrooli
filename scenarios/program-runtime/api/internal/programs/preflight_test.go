@@ -212,6 +212,21 @@ func TestResolveSourceWarnsOnShadowAndRefusesProtected(t *testing.T) {
 	}
 }
 
+func TestResolveSourceRefusesDefiningOrAssigningProtectedRuntimeVerb(t *testing.T) {
+	for _, source := range []string{
+		"def validate():\n    return {'status': 'ok'}",
+		"validate = lambda: {'status': 'ok'}",
+	} {
+		diagnostics := ResolveSource(source, RuntimeSurfaceNames(), analyzerPath())
+		if diagnostics == nil {
+			t.Fatal("analyzer unavailable; protected-name regression was not exercised")
+		}
+		if len(diagnostics) != 1 || !IsProtectedNameMisuseDiagnostic(diagnostics[0]) || diagnostics[0].GetName() != "validate" || diagnostics[0].GetMessage() != `protected runtime name "validate" cannot be assigned` {
+			t.Fatalf("source %q: expected the protected-name refusal, got %+v", source, diagnostics)
+		}
+	}
+}
+
 // TestResolveSourceDegradesOnSyntaxError keeps a syntax error owned by the
 // kernel, which reports it with the kernel_syntax cause. Refusing it here would
 // attribute it to name resolution instead.

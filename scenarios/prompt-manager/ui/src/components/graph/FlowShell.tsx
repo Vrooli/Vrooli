@@ -26,7 +26,7 @@ export interface FlowShellProps<NodeType extends Node = Node, EdgeType extends E
 export function FlowShell<NodeType extends Node = Node, EdgeType extends Edge = Edge>({ children, miniMapNodeColor, className = 'bg-background', ...flowProps }: FlowShellProps<NodeType, EdgeType>) {
   return (
     <ReactFlow<NodeType, EdgeType> {...flowProps} className={className} proOptions={{ hideAttribution: true }}>
-      <Background color="hsl(var(--border))" gap={20} />
+      <Background color="var(--color-border)" gap={20} />
       <Controls showInteractive={false} />
       <MiniMap<NodeType> nodeColor={miniMapNodeColor} maskColor="rgba(0, 0, 0, 0.5)" />
       {children}

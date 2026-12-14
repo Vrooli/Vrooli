@@ -55,10 +55,10 @@ vi.mock('@dnd-kit/utilities', () => ({
   },
 }))
 
-// Mock ConfirmDialog to inspect its props
-vi.mock('@/components/shared/ConfirmDialog', () => ({
-  ConfirmDialog: ({ isOpen, title, onConfirm }: { isOpen: boolean; title: string; onConfirm: () => void }) =>
-    isOpen ? (
+// Mock the released confirmation owner to inspect the action contract.
+vi.mock('@vrooli/react-component-library/AlertDialog/2', () => ({
+  AlertDialog: ({ open, title, onConfirm }: { open: boolean; title: string; onConfirm: () => void }) =>
+    open ? (
       <div data-testid="confirm-dialog">
         <span>{title}</span>
         <button onClick={onConfirm}>Confirm</button>

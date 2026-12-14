@@ -17,6 +17,13 @@ export default defineConfig({
         singleFork: false,
       },
     },
+    server: {
+      deps: {
+        // RCL ships ESM components that import versioned JSON usage contracts.
+        // Inline it so Vitest's transformer handles those imports instead of Node.
+        inline: ['@vrooli/react-component-library'],
+      },
+    },
     coverage: {
       reportOnFailure: true,
       include: ['src/**/*.{ts,tsx}'],

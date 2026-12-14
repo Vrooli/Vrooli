@@ -10,7 +10,7 @@
 import { useState, type ReactNode } from 'react'
 import { NavigationTree } from '@vrooli/react-component-library/NavigationTree/1'
 import { Tabs } from '@vrooli/react-component-library/Tabs/1'
-import { useIsMobile } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import { describeSaveState, type WorldPreferencesSaveState } from '../data/config'
 import type { WorldSettingsSection } from './settingsGroups'
 
@@ -39,7 +39,7 @@ export function SettingsOverlay({
   testId = 'world-settings-overlay',
   saveState,
 }: SettingsOverlayProps) {
-  const isMobile = useIsMobile()
+  const isMobile = useMediaQuery("(max-width: 768px)")
   const first = sections[0]?.id ?? ''
   const initial = sections.some((section) => section.id === defaultSection) ? (defaultSection as string) : first
   const [selected, setSelected] = useState(initial)
@@ -56,7 +56,7 @@ export function SettingsOverlay({
           data-testid={`${testId}-save-status`}
           className={
             failed
-              ? 'flex items-center justify-between gap-2 rounded-md border border-amber-500/60 bg-amber-500/10 px-2.5 py-1.5 text-xs text-foreground'
+              ? 'flex items-center justify-between gap-2 rounded-md border border-app-warning/60 bg-app-warning/10 px-2.5 py-1.5 text-xs text-foreground'
               : 'rounded-md px-2.5 py-1.5 text-xs text-muted-foreground'
           }
         >

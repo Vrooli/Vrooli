@@ -16,11 +16,11 @@
 
 import { Profiler, useState, useCallback, useEffect, useRef, useMemo, type CSSProperties } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { toast } from '@/hooks/use-toast'
-import { Home, X, GripVertical, Settings } from 'lucide-react'
+import { useNotifications } from '@/lib/notifications'
+import { Home, GripVertical, Settings } from 'lucide-react'
 import { getIcon } from '@/lib/icons'
 import { copyToClipboard } from '@/lib/clipboard'
-import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { AlertDialog as ConfirmDialog } from '@vrooli/react-component-library/AlertDialog/2'
 import { DeleteTeamDialog } from '../shared/DeleteTeamDialog'
 import { PanelErrorBoundary } from '../PanelErrorBoundary'
 import { SkillTreeSidebar } from '../tree/SkillTreeSidebar'
@@ -67,6 +67,7 @@ import { onProfilerRender } from '@/lib/profiler'
 import { DEFAULT_AGENT_COLORS } from '@/types/agent'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppBack } from '@/app/routes/useAppBack'
+import { SidebarShell } from '@vrooli/react-component-library/SidebarShell/2'
 import {
   actionDetailPath,
   agentDetailPath,
@@ -79,9 +80,10 @@ import {
   worldPath,
   routeForEntity,
 } from '@/app/routes/route-paths'
-import { Heading } from '@vrooli/react-component-library/Heading/1.1.5'
+import { Heading } from '@vrooli/react-component-library/Heading/1'
 
 const COLLAPSED_SIDEBAR_WIDTH = 60
+const sidebarWidthStyle = (width: number): CSSProperties => ({ '--pm-sidebar-width': `${width}px` } as CSSProperties)
 
 function getRouteHome(pathname: string): 'world' | 'graph' {
   return pathname.startsWith('/graph') ? 'graph' : 'world'
@@ -113,6 +115,7 @@ export function SkillManagerLayout() {
 }
 
 function SkillManagerLayoutImpl() {
+  const toast = useNotifications()
   const navigate = useNavigate()
   const location = useLocation()
   const params = useParams<{
@@ -539,7 +542,7 @@ function SkillManagerLayoutImpl() {
       .finally(() => {
         setIsCombineCopying(false)
       })
-  }, [combineSelectedIds, combineFormat, combineEntityType, setIsCombineCopying, prefetchedContent])
+  }, [combineSelectedIds, combineFormat, combineEntityType, setIsCombineCopying, prefetchedContent, toast])
 
   // Skill editor state
   const {
@@ -671,7 +674,7 @@ function SkillManagerLayoutImpl() {
         variant: 'destructive',
       })
     }
-  }, [])
+  }, [toast])
 
   // Wrapped save functions with toast notifications
   const handleSaveCurrentSkill = useCallback(async () => {
@@ -879,7 +882,7 @@ function SkillManagerLayoutImpl() {
         description: 'Unable to duplicate agent. Try again.',
       })
     }
-  }, [agentFromEditor, createAgent, isMobile, navigate])
+  }, [agentFromEditor, createAgent, isMobile, navigate, toast])
 
   // Context menu: duplicate any agent by ID (not just the currently selected one)
   const handleDuplicateAgentById = useCallback(async (agentId: string) => {
@@ -914,7 +917,7 @@ function SkillManagerLayoutImpl() {
         description: 'Unable to duplicate agent. Try again.',
       })
     }
-  }, [agents, createAgent, isMobile, navigate])
+  }, [agents, createAgent, isMobile, navigate, toast])
 
   // Context menu: open customize modal for a specific agent (selects and opens editor)
   const handleCustomizeAgentById = useCallback((agentId: string) => {
@@ -951,7 +954,7 @@ function SkillManagerLayoutImpl() {
         variant: 'destructive',
       })
     }
-  }, [teams, updateTeam])
+  }, [teams, updateTeam, toast])
 
   const handleConfirmDeleteAgent = useCallback(async () => {
     if (!agentFromEditor) {
@@ -971,7 +974,7 @@ function SkillManagerLayoutImpl() {
     } finally {
       setShowDeleteAgentDialog(false)
     }
-  }, [agentFromEditor, deleteCurrentAgent, navigate])
+  }, [agentFromEditor, deleteCurrentAgent, navigate, toast])
 
   const handleConfirmDeleteTeam = useCallback(async (agentIdsToDelete: string[]) => {
     if (!selectedTeamId) {
@@ -1011,7 +1014,7 @@ function SkillManagerLayoutImpl() {
       setIsTeamDeleting(false)
       setShowDeleteTeamDialog(false)
     }
-  }, [selectedTeamId, deleteTeam, deleteAgent, navigate])
+  }, [selectedTeamId, deleteTeam, deleteAgent, navigate, toast])
 
   // Handle move to folder (update skill modes)
   const handleMoveToFolder = useCallback(async (skillId: string, path: string[]) => {
@@ -1122,7 +1125,7 @@ function SkillManagerLayoutImpl() {
         description: `"${state.name}" has been saved.`,
       })
     }
-  }, [skills, updateSkills, selectedSkillId, navigate])
+  }, [skills, updateSkills, selectedSkillId, navigate, toast])
 
   const handleDiscardSkillById = useCallback((skillId: string) => {
     useEditorStore.getState().discardChanges(skillId)
@@ -1155,7 +1158,7 @@ function SkillManagerLayoutImpl() {
       title: 'Agent saved',
       description: `"${state.displayName}" has been saved.`,
     })
-  }, [agents, updateAgent])
+  }, [agents, updateAgent, toast])
 
   const handleDiscardAgentById = useCallback((agentId: string) => {
     useAgentEditorStore.getState().discardChanges(agentId)
@@ -1175,7 +1178,7 @@ function SkillManagerLayoutImpl() {
       title: 'All changes saved',
       description: `Saved ${skillDirtyCount + agentDirtyCount} item${skillDirtyCount + agentDirtyCount !== 1 ? 's' : ''}.`,
     })
-  }, [skillDirtyCount, agentDirtyCount, saveAllChanges, saveAllAgentChanges])
+  }, [skillDirtyCount, agentDirtyCount, saveAllChanges, saveAllAgentChanges, toast])
 
   const handleDiscardAllFromMenu = useCallback(() => {
     useEditorStore.getState().discardAllChanges()
@@ -1458,13 +1461,13 @@ function SkillManagerLayoutImpl() {
   )
 
   return (
-    <div ref={containerRef} className="flex h-[100dvh] min-h-0 overflow-hidden bg-gradient-to-br from-background to-background dark:from-slate-950 dark:to-slate-900">
+    <div ref={containerRef} className="flex h-[100dvh] min-h-0 overflow-hidden bg-gradient-to-br from-background to-background dark:from-app-surface dark:to-app-surface">
       {/* Desktop sidebar with resize handle */}
       {!isMobile && (
         <div
           ref={sidebarPanelRef}
           className="relative flex-shrink-0 w-[var(--pm-sidebar-width)] data-[resizing=true]:transition-none"
-          style={{ '--pm-sidebar-width': `${isCollapsed ? COLLAPSED_SIDEBAR_WIDTH : sidebarWidth}px` } as CSSProperties}
+          style={sidebarWidthStyle(isCollapsed ? COLLAPSED_SIDEBAR_WIDTH : sidebarWidth)}
         >
           {sidebar}
           {/* Resize handle - wider hit area (12px) with narrow visual indicator */}
@@ -1657,17 +1660,17 @@ function SkillManagerLayoutImpl() {
       </div>
 
       {/* Mobile sidebar overlay */}
-      {isMobile && isMobileSidebarOpen && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Skill manager navigation">
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={() => setIsMobileSidebarOpen(false)}
-          />
-
-          {/* Sidebar drawer */}
-          <div className="absolute left-0 top-0 h-full w-full bg-card shadow-2xl animate-in slide-in-from-left duration-200">
-            <div className="flex items-center justify-between px-3 py-3 border-b border-border">
+      {isMobile && <SidebarShell
+        mode="responsive"
+        mobileOpen={isMobile && isMobileSidebarOpen}
+        onMobileClose={() => setIsMobileSidebarOpen(false)}
+        mobileLabel="Skill manager navigation"
+        desktopLabel="Skill manager navigation"
+        closeLabel="Close menu"
+        side="inline-start"
+        testId="skill-manager-navigation"
+        mobileHeader={(
+          <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 min-w-0">
                 <button
                   type="button"
@@ -1709,17 +1712,12 @@ function SkillManagerLayoutImpl() {
                 >
                   <Settings className="h-5 w-5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setIsMobileSidebarOpen(false)}
-                  className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                  aria-label="Close menu"
-                >
-                  <X className="h-5 w-5" />
-                </button>
               </div>
-            </div>
-            <div className="h-[calc(100%-53px)]">
+          </div>
+        )}
+        className="bg-card"
+        contentClassName="min-h-0"
+      >
               <SkillTreeSidebar
                 treeNodes={filteredTreeNodes}
                 skills={skills}
@@ -1830,10 +1828,7 @@ function SkillManagerLayoutImpl() {
                 hideTopControlsRow={true}
                 className="border-r-0"
               />
-            </div>
-          </div>
-        </div>
-      )}
+      </SidebarShell>}
 
       {/* New folder dialog */}
       <NewFolderDialog
@@ -1844,27 +1839,27 @@ function SkillManagerLayoutImpl() {
       />
 
       {/* Delete confirmation dialog */}
-      <ConfirmDialog
-        isOpen={showDeleteDialog}
-        onClose={() => setShowDeleteDialog(false)}
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." closeLabel="Confirmation dialog"
+        open={showDeleteDialog}
+        onCancel={() => setShowDeleteDialog(false)}
         onConfirm={() => void handleConfirmDelete()}
         title="Delete Skill"
-        message={`Are you sure you want to delete "${currentSkill?.name}"? This action cannot be undone.`}
+        description={`Are you sure you want to delete "${currentSkill?.name}"? This action cannot be undone.`}
         confirmLabel="Delete"
-        variant="danger"
-        isLoading={isDeleting}
+        destructive={true}
+        busy={isDeleting}
       />
 
       {/* Delete agent confirmation dialog */}
-      <ConfirmDialog
-        isOpen={showDeleteAgentDialog}
-        onClose={() => setShowDeleteAgentDialog(false)}
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." closeLabel="Confirmation dialog"
+        open={showDeleteAgentDialog}
+        onCancel={() => setShowDeleteAgentDialog(false)}
         onConfirm={() => void handleConfirmDeleteAgent()}
         title="Delete Agent"
-        message={`Are you sure you want to delete "${agentFromEditor?.displayName}"? This action cannot be undone.`}
+        description={`Are you sure you want to delete "${agentFromEditor?.displayName}"? This action cannot be undone.`}
         confirmLabel="Delete"
-        variant="danger"
-        isLoading={isAgentDeleting}
+        destructive={true}
+        busy={isAgentDeleting}
       />
 
       {/* Delete team dialog with exclusive member cleanup */}
@@ -1878,27 +1873,27 @@ function SkillManagerLayoutImpl() {
       />
 
       {/* Delete folder confirmation dialog */}
-      <ConfirmDialog
-        isOpen={deleteFolderDialog !== null}
-        onClose={() => setDeleteFolderDialog(null)}
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." closeLabel="Confirmation dialog"
+        open={deleteFolderDialog !== null}
+        onCancel={() => setDeleteFolderDialog(null)}
         onConfirm={() => void handleConfirmDeleteFolder()}
         title="Delete Folder?"
-        message={deleteFolderDialog
+        description={deleteFolderDialog
           ? `Are you sure you want to delete the folder "${deleteFolderDialog.folderLabel}" and all ${deleteFolderDialog.skillIds.length} skill${deleteFolderDialog.skillIds.length !== 1 ? 's' : ''} inside it? This action cannot be undone.`
           : ''
         }
         confirmLabel="Delete All"
         cancelLabel="Cancel"
-        variant="danger"
+        destructive={true}
       />
 
       {/* Loading overlay */}
       {isLoading && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
+          role="status"
           aria-label="Loading prompt manager data"
+          aria-live="polite"
         >
           <div className="text-center">
             <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />

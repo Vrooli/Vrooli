@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@/test-utils/renderWithProviders'
-import type React from 'react'
 import { MemberDetailPanel } from './MemberDetailPanel'
 import type { TeamDetails, TeamMember } from '@/types/team'
 import * as heartbeatService from '@/services/heartbeatService'
@@ -14,8 +13,8 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 
 const toastMock = vi.fn()
 
-vi.mock('@/hooks/use-toast', () => ({
-  toast: (...args: unknown[]) => toastMock(...args),
+vi.mock('@/lib/notifications', () => ({
+  useNotifications: () => (...args: unknown[]) => toastMock(...args),
 }))
 
 vi.mock('./MemberScheduleSection', () => ({
@@ -86,15 +85,15 @@ describe('MemberDetailPanel', () => {
       action: expect.anything(),
     }))
 
-    const toastArg = toastMock.mock.calls[0]?.[0] as { action?: React.ReactElement }
+    const toastArg = toastMock.mock.calls[0]?.[0] as { action?: { label: string; onSelect: () => void } }
     expect(toastArg.action).toBeTruthy()
 
     if (!toastArg.action) {
       throw new Error('Expected toast action to exist')
     }
 
-    render(toastArg.action)
-    fireEvent.click(screen.getByRole('button', { name: 'Open Run' }))
+    expect(toastArg.action.label).toBe('Open Run')
+    toastArg.action.onSelect()
 
     expect(navigateMock).toHaveBeenCalledWith('/runs/run-new-1')
   })

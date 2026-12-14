@@ -347,6 +347,15 @@ func TestSourceGateRejectsInvalidConfiguration(t *testing.T) {
 	}
 }
 
+func TestSourceGateAcceptsV4SwarmExecutionOffset(t *testing.T) {
+	g, _, b := sourceFixture(t, SourceCollector)
+	cfg := SourceGateConfig{Enabled: true, Policy: g.policy, Verifier: sourceCanonicalVerifier(g.policy.Purpose, g.clock()), Bindings: b}
+	cfg.Policy.CollectorInputs = json.RawMessage(`{"swarm_execution_offset":0}`)
+	if _, err := NewSourceGate(cfg); err != nil {
+		t.Fatalf("v4 fixed input rejected: %v", err)
+	}
+}
+
 func TestSourceGateHeaderAndBodyShapeBounds(t *testing.T) {
 	for name, change := range map[string]func(*http.Request){
 		"case duplicate": func(r *http.Request) { r.Header["authorization"] = []string{"Bearer other"} },

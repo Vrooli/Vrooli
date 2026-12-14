@@ -3,9 +3,8 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../test-utils";
-import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { ErrorBoundary } from "./AppErrorBoundary";
 
 // Throw is the canonical fixture: a component that synchronously throws
 // during render when `when` is true. Sharing one fixture across cases
@@ -42,7 +41,7 @@ describe("ErrorBoundary", () => {
       </ErrorBoundary>,
     );
     expect(screen.getByTestId("ok")).toBeInTheDocument();
-    expect(screen.queryByTestId(selectors.errorBoundary.root)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("renders the default fallback when a child throws", () => {
@@ -51,12 +50,12 @@ describe("ErrorBoundary", () => {
         <Throw when={true} />
       </ErrorBoundary>,
     );
-    expect(screen.getByTestId(selectors.errorBoundary.root)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
     // cimode (the test-setup default) returns the key path verbatim;
     // asserting on the key proves the fallback consulted the registry
     // rather than hard-coding English copy.
     expect(screen.getByText(strings.errorBoundary.title)).toBeInTheDocument();
-    expect(screen.getByTestId(selectors.errorBoundary.retryButton)).toBeInTheDocument();
+    expect(screen.getByRole("button")).toBeInTheDocument();
   });
 
   it("invokes onError with the thrown error", () => {
@@ -83,7 +82,7 @@ describe("ErrorBoundary", () => {
     );
     expect(screen.getByTestId("custom-fallback")).toBeInTheDocument();
     // Default fallback must be absent when a custom one is supplied.
-    expect(screen.queryByTestId(selectors.errorBoundary.root)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("recovers when retry is clicked and children stop throwing", async () => {
@@ -105,12 +104,12 @@ describe("ErrorBoundary", () => {
         <Recoverable />
       </ErrorBoundary>,
     );
-    expect(screen.getByTestId(selectors.errorBoundary.root)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
 
     control.value = false;
-    await user.click(screen.getByTestId(selectors.errorBoundary.retryButton));
+    await user.click(screen.getByRole("button"));
 
     expect(screen.getByTestId("ok")).toBeInTheDocument();
-    expect(screen.queryByTestId(selectors.errorBoundary.root)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

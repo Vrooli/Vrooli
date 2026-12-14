@@ -242,6 +242,29 @@ func (h *connectHandler) DeleteSkill(ctx context.Context, req *connect.Request[s
 	return connect.NewResponse(&skillsv1.DeleteSkillResponse{Id: req.Msg.GetId(), Deleted: true}), nil
 }
 
+func (h *connectHandler) RetireSkill(ctx context.Context, req *connect.Request[skillsv1.RetireSkillRequest]) (*connect.Response[skillsv1.RetireSkillResponse], error) {
+	if err := h.legacy.RetireSkill(ctx, req.Msg.GetId(), domain.SkillRetirementReview{
+		Actor: req.Msg.GetActor(), Reason: req.Msg.GetReason(),
+		GraphInboundEdges: int(req.Msg.GetGraphInboundEdges()), RepositoryMentions: int(req.Msg.GetRepositoryMentions()),
+		UsageReads90d: int(req.Msg.GetUsageReads_90D()), ExternalCallersReviewed: req.Msg.GetExternalCallersReviewed(),
+		ExternalCallerCount: int(req.Msg.GetExternalCallerCount()), EvidenceRefs: req.Msg.GetEvidenceRefs(),
+	}); err != nil {
+		code := connect.CodeFailedPrecondition
+		if errors.Is(err, domain.ErrSkillRetirementReview) {
+			code = connect.CodeInvalidArgument
+		}
+		return nil, connect.NewError(code, err)
+	}
+	return connect.NewResponse(&skillsv1.RetireSkillResponse{Id: req.Msg.GetId(), Status: "retired"}), nil
+}
+
+func (h *connectHandler) RestoreRetiredSkill(ctx context.Context, req *connect.Request[skillsv1.RestoreRetiredSkillRequest]) (*connect.Response[skillsv1.RestoreRetiredSkillResponse], error) {
+	if err := h.legacy.RestoreSkill(ctx, req.Msg.GetId(), req.Msg.GetActor(), req.Msg.GetReason()); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewResponse(&skillsv1.RestoreRetiredSkillResponse{Id: req.Msg.GetId(), Status: "active"}), nil
+}
+
 func (h *connectHandler) SyncSkills(ctx context.Context, req *connect.Request[skillsv1.SyncSkillsRequest]) (*connect.Response[skillsv1.SyncSkillsResponse], error) {
 	result, err := h.legacy.SyncSkills(ctx, req.Msg.GetTag())
 	if err != nil {

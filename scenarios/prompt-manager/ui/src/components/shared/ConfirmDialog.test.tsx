@@ -1,14 +1,13 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from '@/test-utils/renderWithProviders'
-import { ConfirmDialog } from './ConfirmDialog'
+import { AlertDialog as ConfirmDialog } from '@vrooli/react-component-library/AlertDialog/2'
 
-vi.mock('@vrooli/react-component-library/OverlayActionBar/1.0.1', () => ({
-  OverlayActionBar: ({ actions, className }: {
+vi.mock('@vrooli/react-component-library/OverlayActionBar/1', () => ({
+  OverlayActionBar: ({ actions }: {
     actions: Array<{ id: string; label: string; onSelect: () => void; disabled?: boolean; testId?: string }>
-    className?: string
   }) => (
-    <div className={className} data-rcl-overlay-action-bar role="group" aria-label="Actions">
+    <div role="group" aria-label="Confirmation actions">
       {actions.map((action) => (
         <button key={action.id} type="button" data-testid={action.testId} disabled={action.disabled} onClick={action.onSelect}>
           {action.label}
@@ -18,44 +17,44 @@ vi.mock('@vrooli/react-component-library/OverlayActionBar/1.0.1', () => ({
   ),
 }))
 
-describe('ConfirmDialog action footer', () => {
-  it('uses one shared row and preserves danger, confirm, cancel, and loading behavior', () => {
+describe('ConfirmDialog', () => {
+  it('presents the decision and invokes its explicit actions', () => {
     const onClose = vi.fn()
     const onConfirm = vi.fn()
-    const { rerender } = render(
-      <ConfirmDialog
-        isOpen
-        onClose={onClose}
+    render(
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." destructive closeLabel="Confirmation dialog"
+        open
+        onCancel={onClose}
         onConfirm={onConfirm}
         title="Delete prompt?"
-        message="This cannot be undone."
+        description="This cannot be undone."
         confirmLabel="Delete"
-        variant="danger"
       />,
     )
 
-    const actionGroup = screen.getByRole('group', { name: 'Actions' })
-    const actionBar = actionGroup
-    const deleteButton = within(actionGroup).getByRole('button', { name: 'Delete' })
-    expect(actionBar.hasAttribute('data-rcl-overlay-action-bar')).toBe(true)
-    expect(actionBar.className).toContain('prompt-overlay-actions--danger')
-    expect(actionBar.querySelectorAll(':scope > button')).toHaveLength(2)
-    fireEvent.click(deleteButton)
+    expect(screen.getByRole('alertdialog', { name: 'Delete prompt?' })).toHaveTextContent('This cannot be undone.')
+    const actions = within(screen.getByRole('group', { name: 'Confirmation actions' }))
+    fireEvent.click(actions.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(actions.getByRole('button', { name: 'Delete' }))
     expect(onConfirm).toHaveBeenCalledOnce()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
 
-    rerender(
-      <ConfirmDialog
-        isOpen
-        onClose={onClose}
-        onConfirm={onConfirm}
+  it('disables both actions while the decision is processing', () => {
+    render(
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." destructive closeLabel="Confirmation dialog"
+        open
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
         title="Delete prompt?"
-        message="This cannot be undone."
+        description="This cannot be undone."
         confirmLabel="Delete"
-        variant="danger"
-        isLoading
+        busy
       />,
     )
-    expect(within(screen.getByRole('group', { name: 'Actions' })).getByRole('button', { name: 'Processing...' })).toBeDisabled()
-    expect(within(screen.getByRole('group', { name: 'Actions' })).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+
+    const actions = within(screen.getByRole('group', { name: 'Confirmation actions' }))
+    expect(actions.getByRole('button', { name: 'Processing...' })).toBeDisabled()
+    expect(actions.getByRole('button', { name: 'Cancel' })).toBeDisabled()
   })
 })

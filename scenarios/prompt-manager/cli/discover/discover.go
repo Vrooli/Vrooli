@@ -107,12 +107,14 @@ Options:
 				Name:        "skill-usage",
 				Aliases:     []string{"usage"},
 				NeedsAPI:    true,
-				Description: "Show per-skill demand: how often discovery returned a skill vs how often an agent read it",
+				Description: "Show per-skill demand and current catalog identity",
 				Usage:       "prompt-manager skill-usage [options]",
 				HelpText: `Options:
   --since <window>       Window to report, e.g. 7d, 24h, 30m (default: 7d)
   --limit <n>            Maximum number of rows to show (default: 20)
   --outcomes              Join attributed reads to agent-manager run outcomes
+	Catalog status identifies active, retired, missing, or unresolved historical IDs.
+	The unread shortlist includes active skills only.
   --json                 Emit JSON output instead of human format`,
 				Run: func(args []string) error {
 					return cmdSkillUsage(ctx, args)
@@ -512,6 +514,10 @@ func formatNumber(n int) string {
 // SkillUsageRow mirrors one row of GET /skill-usage.
 type SkillUsageRow struct {
 	SkillID           string         `json:"skillId"`
+	CatalogStatus     string         `json:"catalogStatus"`
+	CatalogPack       string         `json:"catalogPack,omitempty"`
+	LifecycleAction   string         `json:"lifecycleAction,omitempty"`
+	RetiredAt         string         `json:"retiredAt,omitempty"`
 	Returned          int            `json:"returned"`
 	Reads             int            `json:"reads"`
 	DemandReads       int            `json:"demandReads"`
@@ -528,9 +534,10 @@ type SkillUsageRow struct {
 
 // SkillUsageResponse wraps the per-skill demand aggregation.
 type SkillUsageResponse struct {
-	Since  string          `json:"since"`
-	Unread []string        `json:"unread,omitempty"`
-	Rows   []SkillUsageRow `json:"rows"`
+	Since         string          `json:"since"`
+	CatalogStatus string          `json:"catalogStatus"`
+	Unread        []string        `json:"unread,omitempty"`
+	Rows          []SkillUsageRow `json:"rows"`
 }
 
 func cmdSkillUsage(ctx appctx.Context, args []string) error {
@@ -564,9 +571,12 @@ func cmdSkillUsage(ctx appctx.Context, args []string) error {
 		fmt.Printf("No skill reads or discovery results recorded in the last %s.\n", *since)
 		return nil
 	}
+	if resp.CatalogStatus != "available" {
+		fmt.Println("Catalog identity unavailable; rows and historical usage are shown as unresolved, and no unread shortlist is produced.")
+	}
 
 	fmt.Printf("Skill demand (last %s, %d skill(s) seen):\n\n", *since, len(resp.Rows))
-	fmt.Printf("  %-42s %8s %8s %8s %8s  %s\n", "SKILL", "RETURNED", "READS", "DEMAND", "VIA-DISC", "CONV")
+	fmt.Printf("  %-34s %-12s %8s %8s %8s %8s  %s\n", "SKILL", "CATALOG", "RETURNED", "READS", "DEMAND", "VIA-DISC", "CONV")
 	shown := 0
 	for _, row := range resp.Rows {
 		if shown >= *limit {
@@ -576,7 +586,7 @@ func cmdSkillUsage(ctx appctx.Context, args []string) error {
 		if row.ConversionRate != nil {
 			conv = fmt.Sprintf("%.2f", *row.ConversionRate)
 		}
-		fmt.Printf("  %-42s %8d %8d %8d %8d  %s\n", truncateID(row.SkillID, 42), row.Returned, row.Reads, row.DemandReads, row.ViaDiscovery, conv)
+		fmt.Printf("  %-34s %-12s %8d %8d %8d %8d  %s\n", truncateID(row.SkillID, 34), row.CatalogStatus, row.Returned, row.Reads, row.DemandReads, row.ViaDiscovery, conv)
 		shown++
 	}
 	if len(resp.Rows) > shown {
@@ -584,7 +594,7 @@ func cmdSkillUsage(ctx appctx.Context, args []string) error {
 	}
 
 	if len(resp.Unread) > 0 {
-		fmt.Printf("\nReturned but never read (%d) — search-precision suspects, most-offered first:\n", len(resp.Unread))
+		fmt.Printf("\nActive skills returned but never read (%d) — search-precision suspects, most-offered first:\n", len(resp.Unread))
 		for i, id := range resp.Unread {
 			if i >= 10 {
 				fmt.Printf("  ... %d more\n", len(resp.Unread)-i)

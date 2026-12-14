@@ -11,21 +11,21 @@ binary directly.
 ## Contract and maturity
 
 `cli/manifest.json` is the machine-readable command contract. The current
-surface contains 130 declared command leaves: 120 generated Connect bindings
-and 10 intentionally local compatibility/meta commands. The 75 proto methods
-without a standalone CLI workflow are listed in `omitted[]` with method-specific
-reasons; they remain available to generated clients. Eighteen runtime
-multiplexers or composite/local renderer modes are recorded in `exceptions[]`.
+surface, generated Connect bindings, intentionally local commands, omitted
+methods, and route exceptions are declared there. The manifest is the source of
+truth for that inventory; use CLI Health to validate it against generated
+descriptors and the installed CLI.
 
 CLI Health validates the manifest against the generated descriptors and Program
 Runtime resolves its callable bindings from the same file. A new command is not
 complete until its binding, arguments, effect, run eligibility, and permissions
 describe the behavior users actually invoke.
 
-Nine read commands also declare live analytical measures: `action list`,
+Read commands that declare live analytical measures include `action list`,
 `agent list`, `discovery-metrics`, `graph health`, `skill-usage`, `skill list`,
 `tag list`, `team list`, and `topic list`. Their compute paths are served at
-`/measures` and read the same domain stores as the typed RPCs.
+`/measures` and read the same domain stores as the typed RPCs; the manifest
+owns the current set.
 
 ## Global Options
 
@@ -49,13 +49,21 @@ Nine read commands also declare live analytical measures: `action list`,
 | `prompt-manager discover` | Discover relevant skills and opt-in Action matches |
 | `prompt-manager discovery-gaps` | Clustered unmet-capability queries (discovery misses) |
 | `prompt-manager discovery-metrics` | Inspect persisted discovery telemetry |
-| `prompt-manager skill-usage` | Inspect persisted skill-read and discovery usage |
+| `prompt-manager skill-usage` | Inspect persisted skill-read and discovery usage, joined to active/retired catalog identity |
 | `prompt-manager heartbeat-control` | Inspect and control global heartbeat scheduling |
 | `prompt-manager action` | Manage typed executable Action contracts |
 | `prompt-manager graph` | Relationship graph analysis |
 | `prompt-manager metadata` | Fetch URL metadata |
 | `prompt-manager status` | Check API health |
 | `prompt-manager configure` | View/update CLI settings |
+
+`prompt-manager skill-usage` preserves historical telemetry rows and annotates
+each with canonical identity: `active` is in the current catalog, `retired` has
+retirement custody, `missing` is in neither, and `unresolved` means the store
+could not prove the state or lifecycle is incomplete. The report-level
+`catalogStatus` is `available` or `unavailable`; an unavailable join suppresses
+the unread shortlist. That shortlist includes active skills only. Missing or
+zero-read rows are not retirement recommendations.
 
 Action and skill command validation delegates Vrooli-owned command truth to CLI
 Health. Prompt Manager owns action policy, placeholders, permissions, and
@@ -186,6 +194,27 @@ prompt-manager skill delete <id> [--force]
 | Flag | Description |
 |------|-------------|
 | `--force` | Skip confirmation prompt |
+
+### prompt-manager skill retire and restore-retired
+
+Retire an authored core/local skill only after reviewing graph callers,
+repository mentions, persisted 90-day usage, and external callers. Supply an
+evidence reference for each inventory; Prompt Manager enforces zero counts,
+checks persisted usage again, and preserves the skill directory, versions, and
+lifecycle history under `skills/retired/`.
+
+```bash
+prompt-manager skill retire <id> --actor <id> --reason <text> \
+  --graph-inbound-edges 0 --repository-mentions 0 --usage-reads-90d 0 \
+  --external-callers-reviewed --external-caller-count 0 \
+  --evidence graph:<inventory> --evidence repository:<inventory> \
+  --evidence usage:<inventory> --evidence external-callers:<inventory> --confirm
+prompt-manager skill restore-retired <id> --actor <id> --reason <text>
+```
+
+Without `--confirm`, the CLI asks for an interactive confirmation. `skill
+delete` is only for disposable local/draft skills. Retirement is a reviewed
+disposition with a recovery route, not permanent deletion.
 
 ### prompt-manager skill sync
 
@@ -411,6 +440,23 @@ prompt-manager team show engineering
 # Org Chart: alice -> bob
 ```
 
+### prompt-manager team search
+
+Search team names and missions with the default AI search, force text search,
+or search shared file contents. Content-only flags apply to shared-file search.
+
+Syntax: `prompt-manager team search <query> [--text] [--content] [--case-sensitive] [--whole-word] [--regex] [--limit=N] [--json]`.
+
+`--text` skips AI search. `--content` searches shared files and supports
+`--case-sensitive`, `--whole-word`, and `--regex`. `--limit` sets the maximum
+result count for AI or content search. AI search falls back to text search when
+the AI endpoint is unavailable.
+
+Team heartbeat control also supports the `heartbeat-control-status`,
+`heartbeat-control-pause`, `heartbeat-control-resume`, and
+`heartbeat-control-policy-set` aliases. Their argument forms and policy
+semantics are documented in the [heartbeat CLI reference](heartbeat-cli.md#heartbeat-auto-pause-control).
+
 ### prompt-manager team create
 
 Create a new team.
@@ -484,13 +530,16 @@ The output is the `team.json.operatingContract` object. Heartbeat prompts render
 
 ### prompt-manager team validate-contract
 
-Validate the team's operating contract through the API load path.
+Validate the team's operating contract through the API load path and print the
+owner-provided findings. The command exits nonzero when validation reports
+findings.
 
 ```bash
 prompt-manager team validate-contract <team-id> [--json]
 ```
 
-Invalid contracts fail with the same validation errors used by team loading and heartbeat prompt building.
+The result includes contract validation findings, including the same validation
+errors used by team loading and heartbeat prompt building.
 
 Enabled leader-led teams require `coordination.leadAgentId` to reference an active team member. The API will reject updates that would enable an invalid lead configuration.
 
@@ -577,13 +626,56 @@ prompt-manager team execution-status <team-id> [--json]
 
 The JSON output preserves the API response, including each queued/running member's phase, dispatch state, and available task/run identifiers. It does not include task contents or request snapshots.
 
+### prompt-manager team spend
+
+Read bounded run-cost estimates and source coverage for every declared team. The default window is the API's last 24 hours; explicit windows use RFC3339 timestamps and may span at most 31 days. Unknown or unavailable owner reads remain visible in the run counts and mark that team's result partial.
+
+```bash
+prompt-manager team spend [--start RFC3339] [--end RFC3339] [--json]
+```
+
+`estimatedCostUSD` is an estimate from available Agent Manager run summaries, not a settled charge. Declaration history is bounded, owner reads are not an atomic snapshot, and missing/unknown usage is not treated as zero. A partial result should be read together with `knownRuns`, `observedRuns`, `unavailableRuns`, and `unqueriedRuns`.
+
+### prompt-manager team friction-capture
+
+Capture workflow friction in the meta-optimization knowledge inbox with caller
+attribution. Supply typed fields, or provide a complete report file; the two
+forms are mutually exclusive.
+
+Use `prompt-manager team friction-capture meta-optimization` with the typed
+flags below, or use `--report-file=<path.json>` to provide a complete report.
+
+Typed reports require `--scope`, `--severity`, `--expected`, `--actual`,
+`--description`, and a kebab-case `--slug`; `--honesty-flags` is optional.
+Scopes are `toolchain`, `run-execution`, `prompt-team-agent-storage`,
+`recurring-workaround`, and `unknown`. Severities are `blocking`, `recurring`,
+and `one-off`.
+`--report-file` supplies the complete report JSON and cannot be combined with
+typed report flags.
+
 ---
 
 ## Graph
 
 [CODE: cli/graph/graph.go]
+[CODE: cli/graph/operating_model.go]
+[CODE: cli/graph/map.go]
 
 Inspect the relationship graph between teams, agents, skills, and CLI tools. See [Graph Concepts](../concepts/GRAPH.md) for background.
+
+### prompt-manager graph operating-model
+
+List declared plan-of-record models, validate their contracts, compare declared
+models with their sources, or inspect team coverage.
+
+Syntax: `prompt-manager graph operating-model <list|validate|diff|coverage> [--team X] [--id ID] [--json]`.
+
+### prompt-manager graph map
+
+Render the team operating map. `--write` updates `MAP.md`; `--depth` selects
+team-level or member-level detail.
+
+Syntax: `prompt-manager graph map [--json] [--write] [--depth team|member]`.
 
 ### prompt-manager graph show
 

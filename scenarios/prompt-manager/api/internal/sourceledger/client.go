@@ -5,8 +5,13 @@
 package sourceledger
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"strings"
 
@@ -84,15 +89,69 @@ type WakeResult struct {
 
 type Client struct {
 	installation  *Client
+	endpoint      string
+	transport     string
 	Journal       journalconnect.JournalServiceClient
 	RecallService recallconnect.RecallServiceClient
 	Scopes        scopesconnect.ScopesServiceClient
 	Facets        facetsconnect.FacetsServiceClient
 }
 
+type resolvedTargetKey struct{}
+
+type targetCapturingHTTPClient struct {
+	next connect.HTTPClient
+}
+
+type requestObservation struct {
+	resolvedURL         string
+	method              string
+	requestContentType  string
+	requestAccept       string
+	connectVersion      string
+	httpStatus          int
+	responseContentType string
+	remoteError         string
+}
+
+func (c targetCapturingHTTPClient) Do(req *http.Request) (*http.Response, error) {
+	response, err := c.next.Do(req)
+	observation, _ := req.Context().Value(resolvedTargetKey{}).(*requestObservation)
+	if observation == nil {
+		return response, err
+	}
+	observation.method = req.Method
+	observation.requestContentType = req.Header.Get("Content-Type")
+	observation.requestAccept = req.Header.Get("Accept")
+	observation.connectVersion = req.Header.Get("Connect-Protocol-Version")
+	if response != nil {
+		if response.Request != nil {
+			observation.resolvedURL = response.Request.URL.String()
+		}
+		observation.httpStatus = response.StatusCode
+		observation.responseContentType = response.Header.Get("Content-Type")
+		if response.StatusCode >= http.StatusBadRequest && response.Body != nil {
+			body, readErr := io.ReadAll(io.LimitReader(response.Body, 1024))
+			response.Body = io.NopCloser(io.MultiReader(bytes.NewReader(body), response.Body))
+			if readErr == nil {
+				var envelope struct {
+					Code    string `json:"code"`
+					Message string `json:"message"`
+				}
+				if json.Unmarshal(body, &envelope) == nil {
+					observation.remoteError = envelope.Code + ":" + envelope.Message
+				}
+			}
+		}
+	}
+	return response, err
+}
+
 func New() *Client {
 	network, base := discovery.NewScenarioConnectClient("source-ledger")
 	client := newAt(base, network)
+	client.endpoint = base
+	client.transport = "scenario-discovery"
 	if localhttp.Supported {
 		client.installation = NewInstallation()
 	}
@@ -101,15 +160,22 @@ func New() *Client {
 
 // NewInstallation is for the scenario's own local setup and scheduled work.
 func NewInstallation() *Client {
-	return newAt(localhttp.BaseURL, &http.Client{Transport: localhttp.NewScenarioTransport("source-ledger", false)})
+	client := newAt(localhttp.BaseURL, &http.Client{Transport: localhttp.NewScenarioTransport("source-ledger", false)})
+	client.endpoint = localhttp.BaseURL
+	client.transport = "local-installation"
+	return client
 }
 
 func NewAt(base string) *Client {
-	return newAt(base, http.DefaultClient)
+	client := newAt(base, http.DefaultClient)
+	client.endpoint = base
+	client.transport = "explicit"
+	return client
 }
 
 func newAt(base string, httpClient connect.HTTPClient) *Client {
 	base = strings.TrimRight(base, "/")
+	httpClient = targetCapturingHTTPClient{next: httpClient}
 	return &Client{
 		Journal:       journalconnect.NewJournalServiceClient(httpClient, base),
 		RecallService: recallconnect.NewRecallServiceClient(httpClient, base),
@@ -240,8 +306,20 @@ func (c *Client) List(ctx context.Context, scope string, limit int) ([]Entry, er
 }
 
 func (c *Client) ListPage(ctx context.Context, scope, cursor string, limit int) (EntryPage, error) {
-	response, err := c.forCaller(ctx).Journal.ListEntries(ctx, connect.NewRequest(&journalv1.ListEntriesRequest{Scope: scope, Cursor: cursor, Limit: int32(limit)}))
+	client := c.forCaller(ctx)
+	observation := &requestObservation{}
+	ctx = context.WithValue(ctx, resolvedTargetKey{}, observation)
+	response, err := client.Journal.ListEntries(ctx, connect.NewRequest(&journalv1.ListEntriesRequest{Scope: scope, Cursor: cursor, Limit: int32(limit)}))
 	if err != nil {
+		cursorDigest := "none"
+		if cursor != "" {
+			digest := sha256.Sum256([]byte(cursor))
+			cursorDigest = fmt.Sprintf("%x", digest[:8])
+		}
+		log.Printf("prompt-manager source-ledger ListEntries failed transport=%q endpoint=%q resolved_url=%q method=%q request_content_type=%q request_accept=%q connect_protocol_version=%q http_status=%d response_content_type=%q remote_error=%q scope=%q limit=%d cursor_present=%t cursor_sha256_8=%q connect_code=%q error=%q",
+			client.transport, client.endpoint, observation.resolvedURL, observation.method, observation.requestContentType, observation.requestAccept,
+			observation.connectVersion, observation.httpStatus, observation.responseContentType, observation.remoteError,
+			scope, limit, cursor != "", cursorDigest, connect.CodeOf(err).String(), err.Error())
 		return EntryPage{}, fmt.Errorf("list source-ledger entries: %w", err)
 	}
 	entries := make([]Entry, 0, len(response.Msg.GetEntries()))

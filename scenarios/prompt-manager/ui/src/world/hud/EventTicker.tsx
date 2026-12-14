@@ -32,7 +32,7 @@ export function EventTicker({ events, names, teamNames, limit, onFocusActor }: E
       {shown.length === 0 && <li className="text-muted-foreground">No events yet</li>}
       {shown.map((event) => {
         const who = event.agentId ? (names[event.agentId] ?? event.agentId) : event.teamId ? (teamNames[event.teamId] ?? event.teamId) : 'World'
-        const tone = event.kind === 'run.failed' ? 'text-red-600 dark:text-red-400' : event.kind === 'run.started' ? 'text-sky-600 dark:text-sky-400' : 'text-foreground'
+        const tone = event.kind === 'run.failed' ? 'text-app-danger dark:text-app-danger' : event.kind === 'run.started' ? 'text-app-info dark:text-app-info' : 'text-foreground'
         return (
           <li key={event.seq} className="flex gap-2">
             <span className="tabular-nums text-muted-foreground">{formatClock(event.at)}</span>

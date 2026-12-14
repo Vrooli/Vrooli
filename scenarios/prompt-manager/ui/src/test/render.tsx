@@ -3,7 +3,8 @@ import { renderHook, type RenderHookOptions } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '@/hooks/use-theme'
-import { Toaster } from '@/components/ui/toaster'
+import { Toast } from '@vrooli/react-component-library/Toast/1'
+import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1'
 import { createTestQueryClient } from './query'
 
 interface ProviderOptions {
@@ -12,7 +13,7 @@ interface ProviderOptions {
   withRouter?: boolean
   withQueryClient?: boolean
   withTheme?: boolean
-  withToaster?: boolean
+  withNotifications?: boolean
 }
 
 export function createTestWrapper(options: ProviderOptions = {}) {
@@ -22,7 +23,7 @@ export function createTestWrapper(options: ProviderOptions = {}) {
     withRouter = true,
     withQueryClient = true,
     withTheme = true,
-    withToaster = false,
+    withNotifications = false,
   } = options
 
   return function TestWrapper({ children }: { children: React.ReactNode }) {
@@ -47,12 +48,12 @@ export function createTestWrapper(options: ProviderOptions = {}) {
       tree = <QueryClientProvider client={queryClient}>{tree}</QueryClientProvider>
     }
 
-    if (withToaster) {
+    if (withNotifications) {
       tree = (
-        <>
+        <ToastManagerProvider defaultDurationMs={4000} maxVisible={5}>
           {tree}
-          <Toaster />
-        </>
+          <Toast label="Notifications" />
+        </ToastManagerProvider>
       )
     }
 

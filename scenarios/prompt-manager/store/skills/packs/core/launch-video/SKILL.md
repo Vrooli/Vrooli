@@ -9,9 +9,9 @@ metadata:
   tags: ["marketing", "video", "launch"]
   icon: "video"
   status: "active"
-  revision: 50
+  revision: 51
   createdAt: "2026-09-17T00:00:00Z"
-  updatedAt: "2026-11-22T00:00:00Z"
+  updatedAt: "2026-12-13T00:00:00Z"
   requires:
     scenarios: ["prompt-manager", "landing-page-business-suite", "brand-manager", "device-studio", "program-runtime"]
     commands: ["prompt-manager skill read", "brand-manager", "vrooli scenario port", "program-runtime library run", "device-studio renders export"]
@@ -21,6 +21,12 @@ metadata:
 ## Tools focus: Launch Video
 
 Produce a launch-video draft for **one sellable scenario**: discover useful customer workflows, select benefits the intended offer reliably provides, and show genuine product proof. Preserve approved claim meaning and record every source. The render is a draft for operator judgement, never a published or approved asset; a blocked launch stays incomplete (a concept study is no substitute).
+
+Read `prompt-manager skill read creative-pairs` before storyboarding. Apply the profile below per cut. Share verified capture across cuts and keep the total within the authorized budget. Never burn demo, sample, status or production labels into the video. Check both edges of every exported shot. Keep provenance in the review files.
+
+Before a revision, replay the exact rated film and locate the objection on its timeline. Separate the story the operator preferred from the look they preferred. A checkout illustration once made a developer tool look like a shopping ad. On mute, can a new viewer identify whose work is changing from the first action? For a narrative hook, let the footage earn curiosity before adding a title. Keep the meaningful action legible at phone width.
+
+For each complaint, record the old beat, what changed in the export, and what remains unresolved. Reordering shots over one track tests the opening. It cannot establish better music or voice acting. Compare sound separately, then check the join in the whole film. Keep any unavailable baseline visible as a recovery issue.
 
 Direct understanding before polish: problem, promise, decisive genuine product proof, a usable next action. Duration follows the workflow and readable proof unless a channel or operator limit applies; a changed value proposition means a rebrief.
 
@@ -62,9 +68,13 @@ Device treatment goes through `device-studio.launch-video-shot` in Program Runti
 Show the actual product; never rebuild its interface in composition HTML. Prefer a **presentation instance** (`docs/architecture/presentation-instances.md`). Complete `safety-report.md` from `references/safety.md` (what database, storage, dependencies and effects follow the instance), then start only what it establishes as safe:
 
 ```bash
-vrooli scenario start <scenario> --instance presentation --variant-dependencies <verified-duplicable-dependencies>
-vrooli scenario status <scenario> --instance presentation
+vrooli scenario start "<scenario>" --instance presentation --variant-dependencies "<verified-duplicable-dependencies>"
+vrooli scenario wait "<scenario>"
+vrooli scenario status "<scenario>" --instance presentation
 ```
+
+Run wait once after start. Use status only as a single diagnostic snapshot
+when you need the instance's ports or lifecycle details.
 
 The follow list changes dependency discovery and does not isolate startup; a listed missing variant fails closed (never remove it). A shared-build refusal is a stop, never a reason to restart live or rebuild common packages. Stop only instances you started. If safe capture is unavailable, reuse current verified evidence or report the blocker; live read-only capture needs the task's authority and a privacy assessment, never an automatic fallback. Authorized mocked data uses the bounded frontend fixture path (`capture_mode: ui-fixture`, `proof_scope: ui`, claims limited to what the UI shows).
 

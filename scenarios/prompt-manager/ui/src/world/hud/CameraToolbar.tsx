@@ -21,7 +21,7 @@ interface Props {
   zoomTarget: 'cursor' | 'center'
   onZoomTarget: (value: 'cursor' | 'center') => void
 }
-const button = 'inline-flex h-8 min-w-8 items-center justify-center rounded border border-border bg-background px-2 text-xs hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500 disabled:opacity-40'
+const button = 'inline-flex h-8 min-w-8 items-center justify-center rounded border border-border bg-background px-2 text-xs hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-info disabled:opacity-40'
 export function CameraToolbar(props: Props) {
   const state = useSyncExternalStore(props.telemetry.subscribe, props.telemetry.read)
   const [open, setOpen] = useState(false)
@@ -37,10 +37,10 @@ export function CameraToolbar(props: Props) {
     <div className="pointer-events-auto absolute left-3 top-16 z-30 flex flex-col items-start gap-1">
     <button type="button" aria-label="Camera controls" title="Camera controls" aria-expanded={open} aria-controls="world-camera-panel"
       data-testid={selectors.world.hud.cameraToggle} onClick={() => setOpen(value => !value)}
-      className={`inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded border bg-background/95 px-2 text-xs hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500 ${open ? 'border-sky-500 text-sky-600' : 'border-border'}`}>
+      className={`inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded border bg-background/95 px-2 text-xs hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-info ${open ? 'border-app-info text-app-info' : 'border-border'}`}>
       <Camera size={NAV_VISUALS.iconPixels} />
       <span className="sr-only">Camera controls</span>
-      {(state.blocked || state.message) && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
+      {(state.blocked || state.message) && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-app-warning" />}
     </button>
     {open && (
     <section id="world-camera-panel" aria-label="Camera navigation" className="w-60 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-background/95 p-2 shadow-md backdrop-blur">
@@ -63,7 +63,7 @@ export function CameraToolbar(props: Props) {
       </div>
       {!walking ? <>
         <div className="my-2 flex gap-1" role="group" aria-label="Drag tool">
-          {(['orbit', 'pan'] as const).map(tool => <button key={tool} className={`${button} flex-1 ${props.tool === tool ? 'border-sky-500 text-sky-600' : ''}`} aria-pressed={props.tool === tool} onClick={() => props.onTool(tool)}>{tool === 'orbit' ? 'Orbit drag' : 'Pan drag'}</button>)}
+          {(['orbit', 'pan'] as const).map(tool => <button key={tool} className={`${button} flex-1 ${props.tool === tool ? 'border-app-info text-app-info' : ''}`} aria-pressed={props.tool === tool} onClick={() => props.onTool(tool)}>{tool === 'orbit' ? 'Orbit drag' : 'Pan drag'}</button>)}
         </div>
         <div className="flex gap-1" role="group" aria-label="Camera views">
           {(['top', 'front', 'isometric'] as const).map(view => <button key={view} className={`${button} flex-1 capitalize`} onClick={() => props.onPreset(view)}>{view}</button>)}
@@ -75,7 +75,7 @@ export function CameraToolbar(props: Props) {
         <p className="mt-2 text-[11px] text-muted-foreground">WASD: walk. Arrow keys: look around. Click an agent to invite them over. Shift: run. Space: jump. Drag to look. Esc releases mouse; Esc again returns to Explore.</p>
         <button className={`${button} mt-2 w-full`} onClick={() => props.onMode('explore')}>Return to Explore</button>
       </>}
-      <p role="status" aria-live="polite" className="mt-1 text-xs text-amber-700">{state.message || (state.blocked ? 'Movement blocked by terrain, furniture, or a wall.' : '')}</p>
+      <p role="status" aria-live="polite" className="mt-1 text-xs text-app-warning">{state.message || (state.blocked ? 'Movement blocked by terrain, furniture, or a wall.' : '')}</p>
       <details className="mt-2 border-t border-border pt-2 text-xs">
         <summary className="cursor-pointer">Input settings</summary>
         <div className="mt-2 space-y-2">

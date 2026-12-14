@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -68,6 +69,18 @@ func TestValidateScenarioHonoursExplicitScenarioPath(t *testing.T) {
 	}
 	if resp.Msg.GetStatus() != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED {
 		t.Fatalf("status = %v with findings %v, want PASSED from the explicit path", resp.Msg.GetStatus(), resp.Msg.GetAssessment().GetLocal().GetBlockingFindingCodes())
+	}
+}
+
+func TestValidateScenarioDispatchesLaunchVideoMedia(t *testing.T) {
+	request := connect.NewRequest(&scenariovalidationv1.ValidateScenarioRequest{
+		Scenario:         "prompt-manager",
+		Phase:            lv3MediaPhase,
+		IncludeExecution: true,
+	})
+	_, err := (&handler{}).ValidateScenario(context.Background(), request)
+	if err == nil || connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "requires exactly one retained producer evidence set") {
+		t.Fatalf("launch-video-media dispatch error = %v, want retained-evidence precondition", err)
 	}
 }
 

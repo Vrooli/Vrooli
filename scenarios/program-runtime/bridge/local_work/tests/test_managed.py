@@ -41,6 +41,9 @@ class OwnerTests(unittest.TestCase):
         for origin in ['http://localhost:1234','https://127.0.0.1:1234','http://127.0.0.1:1/path','http://user@127.0.0.1:1','http://192.168.1.1:1234']:
             with self.assertRaises(Hold):config(events_origin=origin)
         with self.assertRaises(Hold):config(inputs_json='{"unknown":"x"}')
+    def test_v4_swarm_execution_offset_is_accepted_as_fixed_scope(self):
+        value=config(inputs_json='{"swarm_execution_offset":0}')
+        self.assertEqual(value.inputs_json,'{"swarm_execution_offset":0}')
     def test_disabled_access_performs_no_request(self):
         self.client.config=config(enabled=False)
         with self.client.bounded_cycle(),self.assertRaisesRegex(Hold,'disabled'):self.client.resolve('event-1')

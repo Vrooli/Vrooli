@@ -24,4 +24,12 @@ describe('SkillManagerLayout new-skill lifecycle', () => {
     expect(layoutSource).toContain('isDirty={isDirty || creatingSkillDraft}')
     expect(layoutSource).toContain('if ((isDirty || creatingSkillDraft) && validation.valid)')
   })
+
+  it('delegates the mobile navigation frame to the released sidebar contract', () => {
+    expect(layoutSource).toContain("import { SidebarShell } from '@vrooli/react-component-library/SidebarShell/2'")
+    expect(layoutSource).toContain('<SidebarShell')
+    expect(layoutSource).toContain('onMobileClose={() => setIsMobileSidebarOpen(false)}')
+    expect(layoutSource).toContain('role="status"')
+    expect(layoutSource).not.toMatch(/role="dialog"\s+aria-modal="true"\s+aria-label="Loading prompt manager data"/)
+  })
 })

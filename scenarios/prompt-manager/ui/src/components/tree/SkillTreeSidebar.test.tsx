@@ -262,7 +262,9 @@ describe('SkillTreeSidebar', () => {
       )
 
       expect(screen.getByText('development')).toBeInTheDocument()
-      expect(screen.getByText('Skill One')).toBeInTheDocument()
+      const skillRow = screen.getByRole('button', { name: /Skill One/ })
+      expect(skillRow).toHaveAttribute('data-depth', '1')
+      expect(skillRow.style.getPropertyValue('--tree-indent')).toBe('20px')
     })
 
     it('should not show children of collapsed category', () => {

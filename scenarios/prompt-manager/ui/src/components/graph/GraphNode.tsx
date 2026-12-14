@@ -46,24 +46,24 @@ function getHealthClasses(score: number | null): { background: string; border: s
 
   if (score < 0.3) {
     return {
-      background: 'bg-red-500/20',
-      border: 'border-red-400/90',
-      text: 'text-red-900 dark:text-red-100',
+      background: 'bg-app-danger/20',
+      border: 'border-app-danger/90',
+      text: 'text-app-danger dark:text-app-danger',
     }
   }
 
   if (score < 0.6) {
     return {
-      background: 'bg-yellow-500/20',
-      border: 'border-yellow-300/90',
-      text: 'text-yellow-900 dark:text-yellow-100',
+      background: 'bg-app-warning/20',
+      border: 'border-app-warning/90',
+      text: 'text-app-warning dark:text-app-warning',
     }
   }
 
   return {
-    background: 'bg-emerald-500/20',
-    border: 'border-emerald-300/80',
-    text: 'text-emerald-900 dark:text-emerald-100',
+    background: 'bg-app-success/20',
+    border: 'border-app-success/80',
+    text: 'text-app-success dark:text-app-success',
   }
 }
 

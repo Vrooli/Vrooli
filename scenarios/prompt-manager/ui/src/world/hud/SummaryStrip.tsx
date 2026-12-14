@@ -15,10 +15,10 @@ interface SummaryStripProps {
 }
 
 const COUNTS: Array<{ id: SummaryFilter; label: string; tone: string }> = [
-  { id: 'running', label: 'Running', tone: 'text-sky-600 dark:text-sky-400' },
-  { id: 'gathered', label: 'Gathering', tone: 'text-amber-600 dark:text-amber-400' },
+  { id: 'running', label: 'Running', tone: 'text-app-info dark:text-app-info' },
+  { id: 'gathered', label: 'Gathering', tone: 'text-app-warning dark:text-app-warning' },
   { id: 'idle', label: 'Idle', tone: 'text-muted-foreground' },
-  { id: 'failed', label: 'Failed', tone: 'text-red-600 dark:text-red-400' },
+  { id: 'failed', label: 'Failed', tone: 'text-app-danger dark:text-app-danger' },
 ]
 
 /** "What is my swarm doing right now": four counts that double as filters, and the next heartbeat. */

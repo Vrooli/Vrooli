@@ -164,7 +164,7 @@ export function SavedSetEditor({
 
         {/* Error */}
         {error && (
-          <span className="text-xs text-red-400">{error}</span>
+          <span className="text-xs text-app-danger">{error}</span>
         )}
       </div>
 

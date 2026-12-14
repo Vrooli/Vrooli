@@ -177,7 +177,7 @@ func NewSourceGate(cfg SourceGateConfig) (*SourceGate, error) {
 		if err != nil {
 			return nil, ErrSourceAuthority
 		}
-		allowed := []string{"effort_page_token", "research_root", "row_limit", "run_offsets", "run_statuses", "sample_offsets", "team_ids", "team_task_offsets", "usage_window_days"}
+		allowed := []string{"effort_page_token", "research_root", "row_limit", "run_offsets", "run_statuses", "sample_offsets", "swarm_execution_offset", "team_ids", "team_task_offsets", "usage_window_days"}
 		for k := range value {
 			if !slices.Contains(allowed, k) {
 				return nil, ErrSourceAuthority

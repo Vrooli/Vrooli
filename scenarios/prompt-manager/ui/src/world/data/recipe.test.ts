@@ -106,6 +106,13 @@ describe('world generation identity', () => {
     expect(membership.layoutIdentity).not.toBe(before.layoutIdentity)
     expect(worldRecipe({ ...input, seed: input.seed + 1 }, tuning).terrainIdentity).not.toBe(before.terrainIdentity)
   })
+  it('includes roster-derived terrain extent in the terrain cache identity', () => {
+    const ordinary = makeWorldInput({ teams: 4, agents: 100 })
+    const large = makeWorldInput({ teams: 4, agents: 1000 })
+    expect(worldRecipe(ordinary, tuning).terrainIdentity).toBe(worldRecipe(makeWorldInput(), tuning).terrainIdentity)
+    expect(worldRecipe(large, tuning).terrainIdentity).not.toBe(worldRecipe(ordinary, tuning).terrainIdentity)
+    expect(worldRecipe({ ...large, scene: 'office' }, tuning).terrainIdentity).toBe(worldRecipe({ ...makeWorldInput({ teams: 4, agents: 1000 }), scene: 'office' }, tuning).terrainIdentity)
+  })
   it.each([-1, 0x100000000, NaN, Infinity, 0.5])('rejects invalid seed %s before generation', seed => {
     expect(() => worldRecipe({ ...makeWorldInput(), seed }, tuning)).toThrow(/seed/)
   })

@@ -5,6 +5,8 @@ import { getInvestigationPolicy, updateInvestigationPolicy } from "../../api/inv
 import { Card, SectionPanel } from "../../components/Surfaces";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { RadioGroup } from "@vrooli/react-component-library/RadioGroup/1";
 
 type PolicyDocument = { mode?: "shadow" | "automatic"; version?: string; rules?: unknown[]; limits?: Record<string, unknown> };
 
@@ -76,14 +78,24 @@ export function InvestigationPolicyPanel() {
               </ul>
             ) : <p>{t(strings.pages.settings.investigationUnknown)}</p>}
           </div>
-          <fieldset className="flex flex-wrap gap-3" aria-label={t(strings.pages.settings.investigationModeLabel)}>
-            <label className="flex items-center gap-2"><input type="radio" name="investigation-mode" checked={mode === "shadow"} onChange={() => setMode("shadow")} /> {t(strings.pages.settings.investigationShadow)}</label>
-            <label className="flex items-center gap-2"><input type="radio" name="investigation-mode" checked={mode === "automatic"} onChange={() => setMode("automatic")} /> {t(strings.pages.settings.investigationAutomatic)}</label>
-          </fieldset>
+          <RadioGroup
+            name="investigation-mode"
+            label={<span className="sr-only">{t(strings.pages.settings.investigationModeLabel)}</span>}
+            options={[
+              { value: "shadow", label: t(strings.pages.settings.investigationShadow) },
+              { value: "automatic", label: t(strings.pages.settings.investigationAutomatic) },
+            ]}
+            value={mode}
+            onValueChange={(value) => {
+              if (value === "shadow" || value === "automatic") setMode(value);
+            }}
+            orientation="horizontal"
+            className="flex flex-wrap gap-3"
+          />
           <p className="text-xs text-app-muted-foreground">{t(strings.pages.settings.investigationNote)}</p>
           <p className="text-xs text-app-muted-foreground">{t(strings.pages.settings.investigationPendingState)}</p>
           <div className="flex items-center gap-3">
-            <button type="button" className="rounded-control bg-app-primary px-3 py-1.5 text-sm font-medium text-app-primary-foreground disabled:opacity-50" disabled={save.isPending || mode === policy.data.mode} onClick={() => void save.mutateAsync()}>{save.isPending ? t(strings.pages.settings.investigationSaving) : t(strings.pages.settings.investigationSave)}</button>
+            <RclButton type="button" className="rounded-control bg-app-primary px-3 py-1.5 text-sm font-medium text-app-primary-foreground disabled:opacity-50" disabled={save.isPending || mode === policy.data.mode} onClick={() => void save.mutateAsync()}>{save.isPending ? t(strings.pages.settings.investigationSaving) : t(strings.pages.settings.investigationSave)}</RclButton>
             {save.isError ? <span className="text-sm text-app-danger">{save.error instanceof Error ? save.error.message : t(strings.pages.settings.investigationSaveFailed)}</span> : null}
             {save.isSuccess ? <span className="text-sm text-app-success">{t(strings.pages.settings.investigationSaved)}</span> : null}
           </div>

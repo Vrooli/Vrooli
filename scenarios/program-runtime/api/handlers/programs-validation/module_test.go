@@ -404,6 +404,63 @@ func (r *fixtureTestRunner) RunDeclaredProgram(_ context.Context, req *connect.R
 	return connect.NewResponse(&libraryv1.RunDeclaredProgramResponse{Terminal: true, Program: &programsv1.Program{Status: programsv1.ProgramStatus_PROGRAM_STATUS_SUCCEEDED, Stdout: `{"status":"invented"}`}}), nil
 }
 
+type privateFailureFixtureRunner struct{}
+
+func (privateFailureFixtureRunner) RunDeclaredProgram(context.Context, *connect.Request[libraryv1.RunDeclaredProgramRequest]) (*connect.Response[libraryv1.RunDeclaredProgramResponse], error) {
+	return connect.NewResponse(&libraryv1.RunDeclaredProgramResponse{Terminal: true, Program: &programsv1.Program{
+		Status: programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, FailureCause: programsv1.FailureCause_FAILURE_CAUSE_PROTECTED_NAME_MISUSE,
+		FailureDetail: "private failure secret: s3cr3t", Stdout: `{"private":"s3cr3t"}`,
+	}}), nil
+}
+
+func TestFixtureExecutionFailureHasSafeStructuredDiagnostic(t *testing.T) {
+	root, err := filepath.Abs("../../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry, err := bindings.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &handler{repoRoot: root, registry: registry, runner: privateFailureFixtureRunner{}}
+	response, err := h.ValidateScenario(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateScenarioRequest{Scenario: "tech-tree-designer", IncludeExecution: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var detail structpb.Struct
+	if err := response.Msg.GetNativeDetail().UnmarshalTo(&detail); err != nil {
+		t.Fatal(err)
+	}
+	findings := detail.GetFields()["findings"].GetListValue().GetValues()
+	if !slices.ContainsFunc(findings, func(value *structpb.Value) bool {
+		return strings.HasSuffix(value.GetStringValue(), "execution_unavailable")
+	}) {
+		t.Fatalf("stable execution finding was lost: %v", findings)
+	}
+	diagnostics := detail.GetFields()["diagnostics"].GetListValue().GetValues()
+	var fixtureDiagnostic *structpb.Struct
+	for _, value := range diagnostics {
+		candidate := value.GetStructValue()
+		if candidate != nil && candidate.GetFields()["kind"].GetStringValue() == "fixture_execution_unavailable" {
+			fixtureDiagnostic = candidate
+			break
+		}
+	}
+	if fixtureDiagnostic == nil {
+		t.Fatalf("fixture failure diagnostic missing: %v", diagnostics)
+	}
+	fields := fixtureDiagnostic.GetFields()
+	if fields["program"].GetStringValue() == "" || fields["fixture"].GetStringValue() == "" ||
+		fields["failure_category"].GetStringValue() != "program_failed" ||
+		fields["status"].GetStringValue() != programsv1.ProgramStatus_PROGRAM_STATUS_FAILED.String() ||
+		fields["cause"].GetStringValue() != programsv1.FailureCause_FAILURE_CAUSE_PROTECTED_NAME_MISUSE.String() {
+		t.Fatalf("diagnostic lacks safe actionable classification and identity: %v", fixtureDiagnostic)
+	}
+	if strings.Contains(detail.String(), "s3cr3t") || strings.Contains(detail.String(), "private failure") {
+		t.Fatalf("private failure detail leaked into validation diagnostics: %s", detail.String())
+	}
+}
+
 func TestExecutionValidationActuallyRunsShippedFixtures(t *testing.T) {
 	root, err := filepath.Abs("../../../../..")
 	if err != nil {

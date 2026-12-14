@@ -43,7 +43,7 @@ export function WorldCanvas({ profile, camera, children, testId = 'world-canvas'
       camera={{ fov: camera.fov, near: camera.near, far: camera.far, position: camera.initialPosition }}
       onCreated={onCreated}
       data-testid={testId}
-      style={{ position: 'absolute', inset: 0 }}
+      className="pm-world-canvas"
     >
       {capture && <CaptureBridge />}
       {children}

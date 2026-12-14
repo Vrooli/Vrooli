@@ -182,6 +182,39 @@ func TestHeartbeatControlStore_ManualPauseAndResume(t *testing.T) {
 	}
 }
 
+func TestGlobalResumePreservesTeamManualHold(t *testing.T) {
+	now := time.Date(2026, 10, 24, 13, 0, 0, 0, time.UTC)
+	s := newControlStoreForTest(t, now)
+	teamReason := "Operator hold: finite delivery team. Resume individually case-by-case when ready. Do NOT reenable via global resume."
+	if _, err := s.Pause(context.Background(), "team-a", teamReason, operatorAttribution()); err != nil {
+		t.Fatalf("Pause team: %v", err)
+	}
+	if _, err := s.Pause(context.Background(), "", "hold all teams until infrastructure fixes complete", operatorAttribution()); err != nil {
+		t.Fatalf("Pause global: %v", err)
+	}
+
+	if _, err := s.Resume(context.Background(), "", operatorAttribution()); err != nil {
+		t.Fatalf("Resume global: %v", err)
+	}
+
+	teamStatus, err := s.TeamStatus(context.Background(), "team-a")
+	if err != nil {
+		t.Fatalf("read team status: %v", err)
+	}
+	if teamStatus.Status != HeartbeatControlStatusPausedManual {
+		t.Fatalf("team status after global resume = %q, want team manual hold", teamStatus.Status)
+	}
+	if teamStatus.PausedReason != teamReason {
+		t.Fatalf("team pause reason after global resume = %q, want preserved reason", teamStatus.PausedReason)
+	}
+	if _, err := s.AllowStart(context.Background(), "team-a"); !errors.Is(err, ErrHeartbeatPaused) {
+		t.Fatalf("team-specific manual hold was released by global resume: %v", err)
+	}
+	if _, err := s.AllowStart(context.Background(), "team-b"); err != nil {
+		t.Fatalf("unpaused team should be allowed after global resume: %v", err)
+	}
+}
+
 func TestTeamResumeReleasesOnlyItsCurrentGlobalManualHold(t *testing.T) {
 	now := time.Date(2026, 10, 24, 13, 0, 0, 0, time.UTC)
 	s := newControlStoreForTest(t, now)

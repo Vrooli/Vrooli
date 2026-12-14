@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen } from '@/test-utils/renderWithProviders'
 import { SettingsOverlay } from './SettingsOverlay'
 import { WORLD_SETTINGS_SECTIONS } from './settingsGroups'
-import { useIsMobile } from '@/hooks/useMediaQuery'
-
-vi.mock('@/hooks/useMediaQuery', () => ({
-  useIsMobile: vi.fn(() => false),
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
+vi.mock('@vrooli/react-component-library/useMediaQuery/1', () => ({
+  useMediaQuery: vi.fn(() => false),
+  useBreakpoint: () => true,
 }))
 
 function renderOverlay() {
@@ -20,7 +20,7 @@ function renderOverlay() {
 
 describe('SettingsOverlay', () => {
   beforeEach(() => {
-    vi.mocked(useIsMobile).mockReturnValue(false)
+    vi.mocked(useMediaQuery).mockReturnValue(false)
   })
 
   it('uses side navigation on desktop and renders only the active group', () => {
@@ -36,7 +36,7 @@ describe('SettingsOverlay', () => {
   })
 
   it('uses compact tabs on narrow screens with the same selection state', () => {
-    vi.mocked(useIsMobile).mockReturnValue(true)
+    vi.mocked(useMediaQuery).mockReturnValue(true)
     renderOverlay()
     expect(screen.queryByTestId('world-settings-overlay-nav-world')).not.toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'World' })).toHaveAttribute('aria-selected', 'true')

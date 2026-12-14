@@ -10,8 +10,8 @@ vi.mock('@/services/heartbeatService', () => ({
   retryRun: vi.fn(),
 }))
 
-vi.mock('@/hooks/use-toast', () => ({
-  toast: (...args: unknown[]) => toastMock(...args),
+vi.mock('@/lib/notifications', () => ({
+  useNotifications: () => (...args: unknown[]) => toastMock(...args),
 }))
 
 vi.mock('@/components/shared/EventsDisplay', () => ({

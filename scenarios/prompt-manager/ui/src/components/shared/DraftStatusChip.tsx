@@ -1,6 +1,6 @@
 import { Circle, CheckCircle2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@vrooli/react-component-library/Skeleton/1'
 
 interface DraftStatusChipProps {
   isDraft: boolean
@@ -18,7 +18,7 @@ export function DraftStatusChip({
   className,
 }: DraftStatusChipProps) {
   if (isLoading) {
-    return <Skeleton className={cn('h-7 w-20 rounded-md', className)} />
+    return <Skeleton className={cn('!min-h-0 !min-w-0 h-7 w-20 rounded-md', className)} />
   }
 
   const label = isDraft ? 'Draft' : 'Published'
@@ -38,8 +38,8 @@ export function DraftStatusChip({
         'h-7 px-2 flex items-center gap-1.5 rounded-md text-xs font-medium transition-colors',
         'focus:outline-none focus:ring-2 focus:ring-offset-1',
         isDraft
-          ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 focus:ring-amber-500/50'
-          : 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 focus:ring-emerald-500/50',
+          ? 'bg-app-warning/20 text-app-warning hover:bg-app-warning/30 focus:ring-app-warning/50'
+          : 'bg-app-success/20 text-app-success hover:bg-app-success/30 focus:ring-app-success/50',
         disabled && 'opacity-50 cursor-not-allowed',
         className
       )}

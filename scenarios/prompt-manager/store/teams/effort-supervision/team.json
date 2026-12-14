@@ -43,24 +43,12 @@
           "id": "effort-supervision-contract",
           "hub": {
             "base": "repo-root",
-            "path": "docs/agent-system/EFFORT_SUPERVISION.md"
+            "path": "scenarios/prompt-manager/docs/concepts/HEARTBEATS.md"
           },
           "paths": [
             {
               "base": "repo-root",
-              "path": "docs/agent-system/EFFORT_SUPERVISION.md"
-            },
-            {
-              "base": "repo-root",
-              "path": "scenarios/prompt-manager/store/skills/packs/core/large-effort-supervision/SKILL.md"
-            },
-            {
-              "base": "repo-root",
               "path": "scenarios/prompt-manager/docs/concepts/HEARTBEATS.md"
-            },
-            {
-              "base": "repo-root",
-              "path": "scenarios/prompt-manager/store/skills/packs/core/large-effort-orchestration/SKILL.md"
             }
           ],
           "writePolicy": "owner-authorized amendments only",

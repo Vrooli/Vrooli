@@ -1,6 +1,6 @@
 {
   "createdAt": "2026-11-23T00:00:00Z",
-  "description": "Find an owner skill and exact Program Runtime contract before repeating multi-step CLI work.",
+  "description": "At task time, find the owner skill and exact Program Runtime coverage for recurring multi-step work from a neutral task description.",
   "entry": "SKILL.md",
   "icon": "search",
   "id": "program-discovery",
@@ -27,7 +27,7 @@
       "program-runtime"
     ]
   },
-  "revision": 5,
+  "revision": 10,
   "schemaVersion": 1,
   "status": "active",
   "tags": [
@@ -35,5 +35,5 @@
     "workflow",
     "discovery"
   ],
-  "updatedAt": "2026-11-23T23:36:00Z"
+  "updatedAt": "2026-12-07T00:00:00Z"
 }

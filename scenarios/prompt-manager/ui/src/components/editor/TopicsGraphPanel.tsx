@@ -57,7 +57,7 @@ const nodeTypes = {
 }
 
 const EDGE_STYLES: Record<TopicEdgeKind, { stroke: string; dashed?: boolean }> = {
-  intake: { stroke: 'hsl(var(--primary))' },
+  intake: { stroke: 'var(--color-primary)' },
   output: { stroke: '#22d3ee' },
   external_producer: { stroke: '#f59e0b', dashed: true },
   work_item: { stroke: '#f43f5e', dashed: true },
@@ -120,7 +120,7 @@ function buildFlow(
       type: 'smoothstep' as const,
       label: shortenPrefix(e.prefix),
       labelStyle: { fontSize: 10, fontFamily: 'monospace' },
-      labelBgStyle: { fill: 'hsl(var(--background))' },
+      labelBgStyle: { fill: 'var(--color-background)' },
       labelBgPadding: [3, 1] as [number, number],
       labelBgBorderRadius: 3,
       style: {
@@ -218,7 +218,7 @@ export function TopicsGraphPanel({
   if (error) {
     return (
       <div className={cn('h-full flex flex-col items-center justify-center text-center p-6', className)}>
-        <AlertTriangle className="h-10 w-10 text-rose-500 mb-3" />
+        <AlertTriangle className="h-10 w-10 text-app-danger mb-3" />
         <p className="text-sm text-muted-foreground max-w-sm mb-3">
           Failed to load topics graph: {error}
         </p>
@@ -294,16 +294,16 @@ export function TopicsGraphPanel({
                   </p>
                 )}
                 {validation.errors === 0 && validation.warnings === 0 ? (
-                  <p className="text-[10px] text-emerald-400">Validation: clean</p>
+                  <p className="text-[10px] text-app-success">Validation: clean</p>
                 ) : (
                   <p className="text-[10px] text-muted-foreground">
                     Validation:{' '}
                     {validation.errors > 0 && (
-                      <span className="text-rose-400">{validation.errors} error(s)</span>
+                      <span className="text-app-danger">{validation.errors} error(s)</span>
                     )}
                     {validation.errors > 0 && validation.warnings > 0 && ' · '}
                     {validation.warnings > 0 && (
-                      <span className="text-amber-400">{validation.warnings} warning(s)</span>
+                      <span className="text-app-warning">{validation.warnings} warning(s)</span>
                     )}
                   </p>
                 )}

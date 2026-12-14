@@ -2,6 +2,7 @@ package bindings
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -453,6 +454,38 @@ func TestMalformedManifestIsSkippedAndReported(t *testing.T) {
 	malformedUnbound := r.Unbound("broken")
 	require.Len(t, malformedUnbound, 1)
 	require.Equal(t, bindingsv1.UnboundReason_UNBOUND_REASON_MALFORMED_MANIFEST, malformedUnbound[0].GetReason())
+}
+
+func TestImageToolsHandlerFamilyManifestAndProgramBindings(t *testing.T) {
+	root := repoRoot(t)
+	imageToolsManifest := filepath.Join(root, "scenarios/image-tools/cli/manifest.json")
+	deviceStudioManifest := filepath.Join(root, "scenarios/device-studio/cli/manifest.json")
+	unknownManifest := filepath.Join(t.TempDir(), "unknown", "manifest.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(unknownManifest), 0o755))
+	require.NoError(t, os.WriteFile(unknownManifest, []byte(`{"name":"unknown-kind","groups":[{"name":"sample","commands":[{"name":"run","binding":{"kind":"unrecognized"},"governance":{"effect":"read","run_eligible":true}}]}]}`), 0o644))
+
+	descriptor := filepath.Join(root, "packages/proto/gen/descriptor/image.binpb")
+	registry, err := LoadFiles(descriptor, []string{imageToolsManifest, deviceStudioManifest, unknownManifest})
+	require.NoError(t, err)
+	require.Zero(t, registry.Doctor("image-tools").GetSkippedManifestCount(), "cli-core handler-family bindings are valid manifest declarations")
+	require.Equal(t, int32(1), registry.Doctor("unknown-kind").GetSkippedManifestCount(), "unknown binding kinds must remain fail-closed")
+	require.Len(t, registry.Doctor("unknown-kind").GetSkippedManifests(), 1)
+	require.Contains(t, registry.Doctor("unknown-kind").GetSkippedManifests()[0].GetParseError(), `binding.kind "unrecognized" is not supported`)
+
+	contractPath := filepath.Join(root, "scenarios/image-tools/.vrooli/program-runtime/scene-preparation-stage.json")
+	contractData, err := os.ReadFile(contractPath)
+	require.NoError(t, err)
+	var contract struct {
+		Bindings []struct {
+			ID string `json:"id"`
+		} `json:"bindings"`
+	}
+	require.NoError(t, json.Unmarshal(contractData, &contract))
+	require.Len(t, contract.Bindings, 9)
+	for _, binding := range contract.Bindings {
+		_, ok := registry.Binding(binding.ID)
+		require.True(t, ok, "declared program binding %q must resolve", binding.ID)
+	}
 }
 
 func TestMissingDescriptorImageRemainsFatal(t *testing.T) {

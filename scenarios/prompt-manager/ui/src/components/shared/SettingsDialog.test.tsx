@@ -41,7 +41,8 @@ describe('SettingsDialog', () => {
         <SettingsDialog isOpen={true} onClose={vi.fn()} />
       )
 
-      expect(screen.getByText('Settings')).toBeInTheDocument()
+      expect(screen.getAllByText('Settings')).toHaveLength(2)
+      expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument()
     })
   })
 
@@ -52,7 +53,7 @@ describe('SettingsDialog', () => {
         <SettingsDialog isOpen={true} onClose={onClose} />
       )
 
-      const closeButton = screen.getByLabelText('Close dialog')
+      const closeButton = screen.getByTestId('settings-dialog.close')
       fireEvent.click(closeButton)
 
       expect(onClose).toHaveBeenCalledTimes(1)

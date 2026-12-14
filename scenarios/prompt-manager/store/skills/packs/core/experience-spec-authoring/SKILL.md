@@ -60,7 +60,7 @@ or whole-atlas regeneration is required.
 2. Ensure `experience/index.json` lists one page spec per real route that users
    should experience.
 3. Keep each `page.prd_refs[]` linked to real PRD operational targets.
-4. Validate early: `experience-manager spec validate <scenario> --json`.
+4. Check the source contract early with `experience-manager spec validate <scenario> --json`.
 
 Then deepen each page only as evidence becomes real:
 
@@ -89,46 +89,20 @@ Bindings are the volatile seam. Refactors should usually update
 
 ## Affordance Heuristics
 
-Declare the affordances users need to operate a component, not just the
-component's existence. A table, list, form, or chooser that is present but
-missing the expected controls is experience drift.
+Follow the shared [affordance claims guidance](path:docs/reference/experience-alignment.md#affordance-claims): declare the controls and user-visible states needed to do the intended work, not only component presence.
 
-Use these defaults unless the PRD or page purpose clearly says otherwise:
-
-- Tables with more than 10 expected rows declare sort on the primary decision
-  columns, filter on status/category columns, and search when row names or free
-  text are part of the workflow.
-- Lists, queues, galleries, and catalogs declare search when users may need to
-  locate a known item, and filter when the list has durable states, owners,
-  types, or severities. State the authorized search scope, important lifecycle states
-  (including outstanding work), and traversal beyond the first page. Search/state filtering
-  must apply before page boundaries when the task requires full-inventory findability.
-  Declare loading, continuation/retry, honest end/no-match, and drill-in return context;
-  a bounded page size is not a product-wide result cap. Use realistic volume to verify them.
-- Forms declare validation states for required fields, invalid values,
-  submission failure, and successful save or create feedback.
-- Destructive or irreversible actions declare confirmation, cancellation, and
-  post-action feedback affordances.
-- Long-running actions declare progress, stale/refresh, retry, and failure
-  affordances.
-- Multi-step flows declare the current step, completed steps, next action, and
-  a safe way to leave without losing context.
-
-For now, encode these as grounded claims using the closest deterministic claim
+Encode affordances as grounded claims using the closest deterministic claim
 type available, or as `custom` manual/aspirational claims when no checker exists
-yet. Keep the referenced controls in `elements` and `bindings` so the future
-affordance checker can promote them without rewriting the page intent.
+yet. Keep referenced controls in `elements` and `bindings` so automation can
+evaluate them without rewriting page intent.
 
 ## Validation And Fix Loop
 
-Use the deterministic loop before and after edits:
-
-```bash
-experience-manager spec validate "<scenario>" --json
-experience-manager spec render "<scenario>" "<page>" --json
-experience-manager fix preview "<scenario>" --json
-experience-manager fix apply "<scenario>" --json
-```
+Recheck the source contract after editing with
+`experience-manager spec validate <scenario> --json`. This can reconcile the
+live UI through Browser Automation Studio when capture is admitted. Apply any
+mechanical repair through its owning scenario or shared component, then
+revalidate the affected claim.
 
 For manual claims:
 

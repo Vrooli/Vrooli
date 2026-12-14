@@ -1673,7 +1673,7 @@ export function SkillTreeSidebar({
                   return (
                     <>
                       {method === 'text' && (
-                        <div className="mb-2 px-2 py-1 text-[10px] bg-yellow-500/10 text-yellow-500 rounded">
+                        <div className="mb-2 px-2 py-1 text-[10px] bg-app-warning/10 text-app-warning rounded">
                           Using text fallback (AI unavailable)
                         </div>
                       )}

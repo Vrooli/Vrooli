@@ -1,19 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen } from '@/test-utils/renderWithProviders'
+import { fireEvent, render, screen, waitFor } from '@/test-utils/renderWithProviders'
 import { ViewOverlay } from './ViewOverlay'
-import { useIsMobile } from '@/hooks/useMediaQuery'
-
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 vi.mock('./StatsBar', () => ({
   StatsBar: () => <div data-testid="view-overlay-stats" />,
 }))
 
-vi.mock('@/hooks/useMediaQuery', () => ({
-  useIsMobile: vi.fn(() => false),
+vi.mock('@vrooli/react-component-library/useMediaQuery/1', () => ({
+  useMediaQuery: vi.fn(() => false),
+  useBreakpoint: () => true,
 }))
 
 describe('ViewOverlay', () => {
   beforeEach(() => {
-    vi.mocked(useIsMobile).mockReturnValue(false)
+    vi.mocked(useMediaQuery).mockReturnValue(false)
   })
 
   it('opens settings and help as independent floating panels on desktop', () => {
@@ -68,8 +68,8 @@ describe('ViewOverlay', () => {
     expect(onSettingsClose).toHaveBeenCalledTimes(2)
   })
 
-  it('shows compact mobile controls and opens/closes stats + queries sheets', () => {
-    vi.mocked(useIsMobile).mockReturnValue(true)
+  it('shows compact mobile controls and opens/closes stats + queries sheets', async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true)
     const onOpenMobileSidebar = vi.fn()
 
     render(
@@ -93,12 +93,14 @@ describe('ViewOverlay', () => {
     expect(screen.getByText('Stats')).toBeInTheDocument()
     expect(screen.getByTestId('view-overlay-stats')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByTestId('view-overlay-mobile-panel-backdrop'))
-    expect(screen.queryByTestId('view-overlay-mobile-panel-sheet')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('view-overlay-mobile-panel-sheet.backdrop'))
+    await waitFor(() => expect(screen.queryByTestId('view-overlay-mobile-panel-sheet')).not.toBeInTheDocument())
 
     fireEvent.click(screen.getByTestId('view-overlay-mobile-left-panel-button'))
     expect(screen.getByTestId('view-overlay-mobile-panel-sheet')).toBeInTheDocument()
     expect(screen.getByText('Queries')).toBeInTheDocument()
     expect(screen.getByText('Query Body')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('view-overlay-mobile-panel-sheet')).not.toBeInTheDocument())
   })
 })

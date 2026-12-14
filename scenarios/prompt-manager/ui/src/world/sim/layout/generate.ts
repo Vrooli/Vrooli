@@ -15,7 +15,7 @@ import { fitSavedSiteSteps, selectSitesSteps, snappedRotation, type Site } from 
 import { terraceSiteSteps } from './terrace'
 import { sortSteps } from '../cooperative'
 import { scatterDecorSteps } from './scatter'
-import { campsiteFor, campsiteStation, campsiteSize, spacePoint } from './spaces'
+import { campsiteFor, campsiteStation, campsiteSize, campsiteSizesForRoster, spacePoint } from './spaces'
 import { architecture } from '../../config/architecture'
 
 export interface GeneratedLayout {
@@ -93,6 +93,7 @@ export function* generateLayoutSteps(teams: TeamInput[], agents: AgentInput[], l
     if (!agentById.has(agent.id)) agentById.set(agent.id, agent)
   }
   const orderedTeams = yield* sortSteps(teams, (a, b) => a.id.localeCompare(b.id))
+  const siteSizes = campsiteSizesForRoster(orderedTeams, agents)
   const membersByTeam = new Map<string, string[]>()
   const places: Place[] = []
   const deskSeatByAgent: Record<string, string> = {}
@@ -100,7 +101,6 @@ export function* generateLayoutSteps(teams: TeamInput[], agents: AgentInput[], l
   // The seed chooses buildable ground first; the org graph only assigns teams
   // to those stable sites in team-id order.
   const teamSizes: Array<{ width: number; depth: number; columns: number }> = []
-  const siteSizes: Vec2[] = []
   for (const [index, team] of orderedTeams.entries()) {
     if (index % 128 === 0) yield { completed: index, total: orderedTeams.length }
     const members: string[] = []
@@ -109,10 +109,9 @@ export function* generateLayoutSteps(teams: TeamInput[], agents: AgentInput[], l
       if (agentById.has(id)) members.push(id)
     }
     membersByTeam.set(team.id, members)
-    const [width, depth] = campsiteSize(members.length)
+    const [width, depth] = siteSizes[index] ?? campsiteSize(members.length)
     const columns = Math.ceil(Math.sqrt(Math.max(1, members.length)))
     teamSizes.push({ width, depth, columns })
-    siteSizes.push([width, depth])
   }
   const selected = yield* selectSitesSteps(options.terrain, { layout, terrain: options.terrainTuning }, siteSizes, options.seed)
   const commonsSite = selected.commons

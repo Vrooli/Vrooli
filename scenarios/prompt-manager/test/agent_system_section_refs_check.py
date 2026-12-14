@@ -10,7 +10,7 @@ import re
 import sys
 
 ROOT = os.getcwd()
-DOCS = ["SKILL_AUTHORING", "STANDING_TEAMS", "LEVELS", "LONG_EFFORT_DESIGN", "SCENARIO_DEVELOPMENT", "README", "RULES", "EFFORT_SUPERVISION"]
+DOCS = ["SKILL_AUTHORING", "STANDING_TEAMS", "LONG_EFFORT_DESIGN", "SCENARIO_DEVELOPMENT", "README", "RULES"]
 SKIP_DIRS = {"node_modules", "dist", ".git", "testdata", "retired-docs", "standing-team-route-investigation-2026-11-09", "research-experimentation"}
 EXTS = (".md", ".go", ".json")
 HEAD = re.compile(r"^#{1,6}\s+(.*)$", re.M)

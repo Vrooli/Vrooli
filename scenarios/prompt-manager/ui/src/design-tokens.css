@@ -6,7 +6,6 @@
   --color-focus: #2563eb;
   --color-primary-strong: var(--color-primary);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-focus) 35%, transparent);
-  --surface-border: var(--color-border);
   --layer-base: 0;
   --layer-raised: 150;
   --layer-sticky: 100;
@@ -19,7 +18,6 @@
   --layer-menu: 610;
   --layer-alert: 700;
   --tap-target-min: 44px;
-  --radius-md: 0.5rem;
 /* rcl:tokens:begin */
   --border-hairline: 1px;
   --border-strong: 2px;

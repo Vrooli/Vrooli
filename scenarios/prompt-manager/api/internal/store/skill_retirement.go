@@ -78,17 +78,20 @@ func (s *FileSkillStore) Retire(ctx context.Context, id, actor, reason string, e
 	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
 		return nil, fmt.Errorf("creating retirement custody: %w", err)
 	}
-	// Append the disposition into the source directory before the atomic rename,
-	// so a successful move can never lack its custody record. JSONL retains each
-	// retire/restore cycle instead of overwriting prior lifecycle history.
-	record.Action = "retired"
-	if err := AppendJSONL(filepath.Join(source, "lifecycle.jsonl"), record); err != nil {
-		return nil, fmt.Errorf("writing retirement record: %w", err)
+	// Record intent before the move, then completion after it. If the move fails,
+	// the active directory remains retryable; if completion recording fails, the
+	// retired directory carries enough intent for Restore to reconcile it.
+	intent := *record
+	intent.Action = "retire_requested"
+	if err := s.recordLifecycle(filepath.Join(source, "lifecycle.jsonl"), &intent); err != nil {
+		return nil, fmt.Errorf("writing retirement request: %w", err)
 	}
-	if err := os.Rename(source, destination); err != nil {
-		// Keep the failed attempt's audit entry: the source remains active, and
-		// the caller can distinguish an attempted move from an accomplished one.
+	if err := s.moveDirectory(source, destination); err != nil {
 		return nil, fmt.Errorf("moving skill into retirement custody: %w", err)
+	}
+	record.Action = "retired"
+	if err := s.recordLifecycle(filepath.Join(destination, "lifecycle.jsonl"), record); err != nil {
+		return nil, fmt.Errorf("recording completed retirement: %w", err)
 	}
 	original.roots.RecordWrite(ctx)
 	return record, nil
@@ -113,28 +116,36 @@ func (s *FileSkillStore) Restore(ctx context.Context, id, actor, reason string) 
 		file, err := os.Open(lifecyclePath)
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
+				// A prior restore may have moved the directory successfully but
+				// failed while recording its completion. Complete that transition
+				// idempotently from the active copy on retry.
+				activeLifecycle := filepath.Join(s.packsDir(), pack, id, "lifecycle.jsonl")
+				activeRecord, active, readErr := readLastSkillRetirement(activeLifecycle)
+				if readErr != nil {
+					return fmt.Errorf("reading active lifecycle history for %s: %w", id, readErr)
+				}
+				if active && activeRecord.Action == "restore_requested" && activeRecord.SkillID == id && activeRecord.Pack == pack {
+					activeRecord.Action = "restored"
+					activeRecord.RetiredAt = time.Now().UTC().Format(time.RFC3339)
+					if err := s.recordLifecycle(activeLifecycle, &activeRecord); err != nil {
+						return fmt.Errorf("recording completed restore for %s: %w", id, err)
+					}
+					original.roots.RecordWrite(ctx)
+					return nil
+				}
 				continue
 			}
 			return fmt.Errorf("reading lifecycle history for %s: %w", id, err)
 		}
-		var last SkillRetirement
-		scanner := bufio.NewScanner(file)
-		for scanner.Scan() {
-			var entry SkillRetirement
-			if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
-				_ = file.Close()
-				return fmt.Errorf("parsing lifecycle history for %s: %w", id, err)
-			}
-			last = entry
-		}
-		if err := scanner.Err(); err != nil {
+		last, found, readErr := scanLastSkillRetirement(file)
+		if readErr != nil {
 			_ = file.Close()
-			return fmt.Errorf("reading lifecycle history for %s: %w", id, err)
+			return fmt.Errorf("reading lifecycle history for %s: %w", id, readErr)
 		}
 		if err := file.Close(); err != nil {
 			return fmt.Errorf("closing lifecycle history for %s: %w", id, err)
 		}
-		if last.Action != "retired" || last.SkillID != id || last.Pack != pack {
+		if !found || (last.Action != "retired" && last.Action != "retire_requested" && last.Action != "restore_requested") || last.SkillID != id || last.Pack != pack {
 			return fmt.Errorf("skill %s is not currently retired", id)
 		}
 		destination := filepath.Join(s.packsDir(), pack, id)
@@ -143,19 +154,73 @@ func (s *FileSkillStore) Restore(ctx context.Context, id, actor, reason string) 
 		} else if !os.IsNotExist(err) {
 			return fmt.Errorf("checking active skill destination: %w", err)
 		}
-		last.Action = "restored"
+		if last.Action == "retire_requested" {
+			last.Action = "retired"
+			last.RetiredAt = time.Now().UTC().Format(time.RFC3339)
+			if err := s.recordLifecycle(lifecyclePath, &last); err != nil {
+				return fmt.Errorf("reconciling retirement for %s: %w", id, err)
+			}
+		}
+		last.Action = "restore_requested"
 		last.RetiredAt = time.Now().UTC().Format(time.RFC3339)
 		last.RetiredBy = actor
 		last.Reason = reason
-		last.Evidence = nil
-		if err := AppendJSONL(lifecyclePath, last); err != nil {
-			return fmt.Errorf("recording restore for %s: %w", id, err)
+		if err := s.recordLifecycle(lifecyclePath, &last); err != nil {
+			return fmt.Errorf("writing restore request for %s: %w", id, err)
 		}
-		if err := os.Rename(source, destination); err != nil {
+		if err := s.moveDirectory(source, destination); err != nil {
 			return fmt.Errorf("restoring skill %s: %w", id, err)
+		}
+		last.Action = "restored"
+		last.RetiredAt = time.Now().UTC().Format(time.RFC3339)
+		if err := s.recordLifecycle(filepath.Join(destination, "lifecycle.jsonl"), &last); err != nil {
+			return fmt.Errorf("recording completed restore for %s: %w", id, err)
 		}
 		original.roots.RecordWrite(ctx)
 		return nil
 	}
 	return fmt.Errorf("retired skill not found: %s", id)
+}
+
+func (s *FileSkillStore) moveDirectory(source, destination string) error {
+	if s.moveDir != nil {
+		return s.moveDir(source, destination)
+	}
+	return os.Rename(source, destination)
+}
+
+func (s *FileSkillStore) recordLifecycle(path string, record *SkillRetirement) error {
+	if s.appendLifecycle != nil {
+		return s.appendLifecycle(path, record)
+	}
+	return AppendJSONL(path, record)
+}
+
+func readLastSkillRetirement(path string) (SkillRetirement, bool, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return SkillRetirement{}, false, nil
+		}
+		return SkillRetirement{}, false, err
+	}
+	defer file.Close()
+	return scanLastSkillRetirement(file)
+}
+
+func scanLastSkillRetirement(file *os.File) (SkillRetirement, bool, error) {
+	var last SkillRetirement
+	found := false
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		var entry SkillRetirement
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			return SkillRetirement{}, false, err
+		}
+		last, found = entry, true
+	}
+	if err := scanner.Err(); err != nil {
+		return SkillRetirement{}, false, err
+	}
+	return last, found, nil
 }

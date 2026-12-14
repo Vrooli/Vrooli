@@ -59,6 +59,13 @@ prompt-manager team heartbeat-control <team-id> policy show [--json]
 prompt-manager team heartbeat-control <team-id> policy set --mode=inherit|disabled|custom --pause-after=21d --warning-after=14d [--json]
 ```
 
+The direct team aliases are `heartbeat-control-status <team-id> [--json]`,
+`heartbeat-control-pause <team-id> [--reason <text>] [--json]`,
+`heartbeat-control-resume <team-id> [--json]`, and
+`heartbeat-control-policy-set <team-id> --mode=inherit|disabled|custom
+[--pause-after=21d] [--warning-after=14d] [--json]`. They follow `prompt-manager
+team` and use the same policy semantics described above.
+
 Pause is separate from member heartbeat `enabled`. A paused team can still have enabled heartbeat configs; they simply will not start until resumed.
 
 ---
@@ -69,7 +76,7 @@ Pause is separate from member heartbeat `enabled`. A paused team can still have 
 
 Prompt Manager does not have finite-leader bind, amend, retire, completion, reopen, or restart commands. Configure a delivery team through the existing team contract: `EffortRefs` identifies the effort, `Coordination.LeadAgentID` identifies its leader, the operating contract carries member and plan-of-record/source paths, and the leader member heartbeat selects its Agent Manager `ProfileKey`. Keep the team and heartbeat disabled during preparation. The current verified creator may manage its own team without a separate operation grant. `GetTeam` reports the owner-computed `managementAuthorized` decision and revision; Agent Manager uses that authenticated read for the team's declared effort enrollment. Other agents require existing exact team-management coverage. Invalid presented identity refuses creation before any team record is written.
 
-Before enablement, follow the reusable [product receiver-qualification procedure](../../store/skills/packs/core/large-effort-orchestration/references/commissioning.md) when the team declares a product home. Qualify its actual member/profile/owner route and selected sources; retain the receipt in that home. Managed finite plans, families, qualifications and investigations instead retain their declared owner and existing handoff. Verify the same actual identity/source boundary there, without creating a product home or copying another effort's source list.
+Finite delivery is retired ([RULES.md](../../../../docs/agent-system/RULES.md)); do not enable a team that declares a product home. Managed finite plans, families, qualifications and investigations instead retain their declared owner and existing handoff. Verify the same actual identity/source boundary there, without creating a product home or copying another effort's source list.
 
 The ordinary member heartbeat route (`team heartbeat-enable`, `team heartbeat-trigger`) creates and dispatches the task/run. For the configured finite delivery lead, Prompt Manager requires a valid team contract, declared leader, active member, matching profile, and exact current Agent Manager enrollment before creating a task or run. It adds the enrollment's non-withdrawn `TargetRevision` as a public, verified `orchestrator` WorkReference to the immutable CreateRun request; it does not derive verification from environment labels or accept a locally supplied revision. A missing, unavailable, or mismatched identity fails admission. If a prior run ID exists, PM preserves that exact owner obligation as uncertain until it can be verified and does not launch competing work. Active/parked verified owners are watched through the existing owner path; a verified terminal owner permits a fresh dispatch using current configuration. Finite non-lead members and ordinary standing/non-delivery heartbeats remain supported without orchestrator association. WorkReferences describe work; they do not grant authority.
 
@@ -202,9 +209,9 @@ prompt-manager team heartbeat-disable my-team agent-1
 Manually trigger a heartbeat execution.
 
 For a caller carrying an operation grant or request-operation authority, the exact
-member-trigger route checks the existing `run.create` operation on `agent-manager:*`
-with `agent-manager:write`. Team configuration uses its separate `team.manage`
-contract. The trigger still enters the existing caller, membership, pause and
+member-trigger route checks the existing `run.create` operation against the
+wildcard Agent Manager resource with `agent-manager:write`. Team configuration
+uses its separate `team.manage` contract. The trigger still enters the existing caller, membership, pause and
 queue-deduplication checks; AUTH-01 retains its declared caller-proof mode.
 
 ```bash
@@ -513,5 +520,5 @@ prompt-manager team remove-member ops-team monitor-bot --force
 
 - [CODE: cli/teams/teams.go] - Team and heartbeat CLI commands
 - [CODE: cli/agents/agents.go] - Agent and soul CLI commands
-- [CODE: api/heartbeat/handlers.go] - HTTP handlers
-- [CODE: api/heartbeat/scheduler.go] - Cron scheduler
+- [CODE: api/handlers/heartbeat/connect_handler.go] - Connect handlers
+- [CODE: api/internal/heartbeat/scheduler.go] - Cron scheduler

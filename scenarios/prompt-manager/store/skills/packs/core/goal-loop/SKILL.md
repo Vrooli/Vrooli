@@ -49,12 +49,11 @@ Swarm goal points to the work package and grants nothing by itself; the harness
 goal, when the run has one, is composed by `harness-goal-authoring` and names the
 finish line. This skill reads both and selects the posture; it writes neither.
 
-For an orchestrated long-running effort, epochs, their boundaries and their
-acceptance belong to `large-effort-orchestration`; route development there.
-Development that runs unattended for hours is a long effort under
-`path:docs/agent-system/LONG_EFFORT_DESIGN.md`: the author of its harness goal uses
-`harness-goal-authoring` §2a (stance message, kernel, charter), and the campaign ends
-turns per intervention and sends closure to the challenger.
+Development that runs unattended for hours is a research topic (RULES.md
+"Which construct to use"), managed with `research-coordination`: the author of its
+harness goal uses `harness-goal-authoring` §2 (stance message, kernel, charter), the
+campaign ends turns per intervention, and closure is the manager's call above it,
+never the campaign's (`research-coordination` "Closure").
 
 ### 2. Observe or perform authorized curation
 

@@ -12,7 +12,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { GripVertical, Plus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useModalBehavior } from '@/hooks/useModalBehavior'
+import { FullPageDrawer } from '@vrooli/react-component-library/FullPageDrawer/1'
 
 interface TagManagementModalProps {
   /** Whether the modal is visible (default: true, for backward compat with conditional rendering) */
@@ -37,29 +37,29 @@ export function TagManagementModal({
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const editInputRef = useRef<HTMLInputElement>(null)
-  const modalRef = useRef<HTMLDivElement>(null)
 
-  // Shared dismiss behavior: Escape closes (unless editing), scroll lock
-  useModalBehavior({
-    isOpen,
-    onClose,
-    ref: modalRef,
-    preventBodyScroll: true,
-    disableCloseOnEsc: editingIndex !== null,
-    disableCloseOnOutsideClick: true,
-  })
-
-  // When editing and Escape is pressed, cancel editing (not handled by useModalBehavior
-  // since disableCloseOnEsc is true during editing)
+  useEffect(() => {
+    if (!isOpen) return
+    const hideBackdropControl = () => {
+      const backdrop = document.querySelector<HTMLButtonElement>('[data-testid="tag-management-drawer.backdrop"]')
+      if (!backdrop) return
+      backdrop.tabIndex = -1
+      backdrop.setAttribute('aria-hidden', 'true')
+    }
+    const observer = new MutationObserver(hideBackdropControl)
+    observer.observe(document.body, { childList: true, subtree: true })
+    hideBackdropControl()
+    return () => observer.disconnect()
+  }, [isOpen])
   useEffect(() => {
     if (!isOpen || editingIndex === null) return
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setEditingIndex(null)
-      }
+    const cancelRename = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopImmediatePropagation()
+      setEditingIndex(null)
     }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
+    document.addEventListener('keydown', cancelRename, true)
+    return () => document.removeEventListener('keydown', cancelRename, true)
   }, [isOpen, editingIndex])
 
   // Focus add input on mount
@@ -188,30 +188,16 @@ export function TagManagementModal({
   const trimmedInput = inputValue.trim()
   const isNewTag = trimmedInput && !availableTags.includes(trimmedInput) && !tags.includes(trimmedInput)
 
-  if (!isOpen) return null
-
   return (
-    <div
-      ref={modalRef}
-      className="fixed inset-0 z-50 bg-background flex flex-col"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Manage Tags"
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-        <h2 className="text-sm font-semibold">Manage Tags</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-          aria-label="Close"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-
-      {/* Add tag input */}
+    <FullPageDrawer
+      open={isOpen}
+      onClose={onClose}
+      title="Manage Tags"
+      closeLabel="Close"
+      dismissAffordance="close"
+      backdropClassName="pointer-events-none"
+      contentPadding="none"
+      subheader={(
       <div className="px-4 py-3 border-b border-border">
         <div className="flex items-center gap-2">
           <input
@@ -221,58 +207,31 @@ export function TagManagementModal({
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleAddKeyDown}
             placeholder="Add a tag..."
-            className={cn(
-              'flex-1 px-3 py-2 text-sm',
-              'bg-muted border border-border rounded-md',
-              'text-foreground placeholder:text-muted-foreground',
-              'focus:outline-none focus:ring-2 focus:ring-primary'
-            )}
+            className={cn('flex-1 px-3 py-2 text-sm bg-muted border border-border rounded-md text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary')}
           />
           <button
             type="button"
             onClick={() => addTag(inputValue)}
             disabled={!inputValue.trim()}
-            className={cn(
-              'p-2 rounded-md transition-colors',
-              inputValue.trim()
-                ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                : 'bg-muted text-muted-foreground cursor-not-allowed'
-            )}
+            className={cn('p-2 rounded-md transition-colors', inputValue.trim() ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-muted text-muted-foreground cursor-not-allowed')}
             aria-label="Add tag"
           >
             <Plus className="h-4 w-4" />
           </button>
         </div>
-
-        {/* Suggestions */}
         {inputValue && (filteredSuggestions.length > 0 || isNewTag) && (
           <div className="mt-2 max-h-40 overflow-y-auto rounded-md border border-border bg-popover">
-            {isNewTag && (
-              <button
-                type="button"
-                onClick={() => addTag(inputValue)}
-                className="w-full px-3 py-2 text-left text-sm hover:bg-muted transition-colors flex items-center justify-between"
-              >
-                <span className="text-foreground">Create &ldquo;{trimmedInput}&rdquo;</span>
-                <span className="px-1.5 py-0.5 text-[10px] bg-emerald-600/30 text-emerald-300 rounded">
-                  NEW
-                </span>
-              </button>
-            )}
-            {filteredSuggestions.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => addTag(suggestion)}
-                className="w-full px-3 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-              >
-                {suggestion}
-              </button>
-            ))}
+            {isNewTag && <button type="button" onClick={() => addTag(inputValue)} className="w-full px-3 py-2 text-left text-sm hover:bg-muted transition-colors flex items-center justify-between"><span className="text-foreground">Create &ldquo;{trimmedInput}&rdquo;</span><span className="px-1.5 py-0.5 text-[10px] bg-app-success/30 text-app-success rounded">NEW</span></button>}
+            {filteredSuggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => addTag(suggestion)} className="w-full px-3 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">{suggestion}</button>)}
           </div>
         )}
       </div>
-
+      )}
+      footer={(
+        <p className="text-[10px] text-muted-foreground text-center">Tap tag name to rename. Drag to reorder.</p>
+      )}
+      testId="tag-management-drawer"
+    >
       {/* Tag list */}
       <div className="flex-1 overflow-y-auto">
         {tags.length === 0 ? (
@@ -340,12 +299,6 @@ export function TagManagementModal({
         )}
       </div>
 
-      {/* Footer hint */}
-      <div className="px-4 py-2 border-t border-border">
-        <p className="text-[10px] text-muted-foreground text-center">
-          Tap tag name to rename. Drag to reorder.
-        </p>
-      </div>
-    </div>
+    </FullPageDrawer>
   )
 }

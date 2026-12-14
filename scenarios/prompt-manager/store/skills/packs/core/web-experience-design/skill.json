@@ -21,7 +21,7 @@
       "prompt-manager"
     ]
   },
-  "revision": 6,
+  "revision": 11,
   "schemaVersion": 1,
   "status": "active",
   "tags": [
@@ -32,5 +32,5 @@
     "performance",
     "accessibility"
   ],
-  "updatedAt": "2026-12-10T07:22:00Z"
+  "updatedAt": "2026-12-10T11:04:02Z"
 }

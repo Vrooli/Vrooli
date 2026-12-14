@@ -80,25 +80,25 @@ describe('GraphFlowNode', () => {
 
   it('should apply red fill/border for critical health (<0.3)', () => {
     const { container } = renderNode({ healthScore: 0.1 })
-    const shape = container.querySelector('.bg-red-500\\/20.border-red-400\\/90')
+    const shape = container.querySelector('.bg-app-danger\\/20.border-app-danger\\/90')
     expect(shape).toBeInTheDocument()
   })
 
   it('should apply yellow fill/border for warning health (0.3-0.6)', () => {
     const { container } = renderNode({ healthScore: 0.45 })
-    const shape = container.querySelector('.bg-yellow-500\\/20.border-yellow-300\\/90')
+    const shape = container.querySelector('.bg-app-warning\\/20.border-app-warning\\/90')
     expect(shape).toBeInTheDocument()
   })
 
   it('should apply green fill/border for healthy score (>=0.6)', () => {
     const { container } = renderNode({ healthScore: 0.8 })
-    expect(container.querySelector('.bg-emerald-500\\/20.border-emerald-300\\/80')).toBeInTheDocument()
+    expect(container.querySelector('.bg-app-success\\/20.border-app-success\\/80')).toBeInTheDocument()
   })
 
   it('should preserve health colors and add ring when queryState is selected', () => {
     const { container } = renderNode({ queryState: 'selected', healthScore: 0.8 })
     // Health colors preserved (green)
-    expect(container.querySelector('.bg-emerald-500\\/20.border-emerald-300\\/80')).toBeInTheDocument()
+    expect(container.querySelector('.bg-app-success\\/20.border-app-success\\/80')).toBeInTheDocument()
     // Selection ring indicator
     expect(container.querySelector('.ring-2')).toBeInTheDocument()
   })

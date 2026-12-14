@@ -585,6 +585,7 @@ func main() {
 	skillReadStore := skillreads.NewService(skillreads.NewSQLRepository(db))
 	skillHandlers.SetReadRecorder(skills.NewReadRecorder(skillReadStore, discoveryCallStore, metricsAdapter))
 	usageReporter := skills.NewUsageReporter(skillReadStore, discoveryCallStore)
+	usageReporter.SetIdentityResolver(fileStore.FileSkills())
 	skillHandlers.SetUsageReporter(usageReporter)
 	// Opt-in threshold-clipping probe (default off). DISCOVERY_PROBE_SAMPLE=N
 	// samples 1-in-N calls to re-search at threshold 0 and count clipped hits.

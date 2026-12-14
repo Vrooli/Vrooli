@@ -549,7 +549,7 @@ In development the HUD settings panel has a Levers tab that edits these live.
 |---|---|---|---|---|
 | `camera.minimumProjectionAspect` | number | min 0.000001, max 1 | `0.01` | Minimum aspect ratio used by the framing solver (width/height ratio) |
 | `camera.minimumFrameFill` | number | min 0.001, max 1 | `0.05` | Minimum requested viewport share used by the framing solver (ratio) |
-| `camera.initialPosition` | array<unknown> | — | `[0,20,40]` | Initialization-only camera position before the framing rig is ready (metres, x/y/z) |
+| `camera.initialPosition` | array<unknown> | length 3 | `[0,20,40]` | Initialization-only camera position before the framing rig is ready (metres, x/y/z) |
 | `camera.boundaryHeight` | number | min 1, max 200 | `30` | Maximum camera target boundary height (metres) |
 | `camera.frameHeight` | number | min 0.1, max 20 | `2` | Default framed box height for walls, actors and labels (metres) |
 | `camera.input.mouse.left` | "none" \| "rotate" \| "truck" \| "offset" \| "dolly" \| "zoom" | — | `"rotate"` | Left-button drag action |
@@ -593,14 +593,14 @@ In development the HUD settings panel has a Levers tab that edits these live.
 | `lighting.rig.shadowExtentPadding` | number | min 0, max 50 | `6` | Additional shadow half extent (metres) |
 | `lighting.rig.hemisphereHeight` | number | min 1, max 200 | `50` | Hemisphere light height (metres) |
 | `lighting.rig.keyPanel.intensity` | number | min 0, max 10 | `1.2` | Environment panel radiance (multiplier) |
-| `lighting.rig.keyPanel.position` | array<unknown> | — | `[8,6,-8]` | Environment panel position (metres, x/y/z) |
-| `lighting.rig.keyPanel.scale` | array<unknown> | — | `[8,4,1]` | Environment panel dimensions (metres, x/y/z) |
+| `lighting.rig.keyPanel.position` | array<unknown> | length 3 | `[8,6,-8]` | Environment panel position (metres, x/y/z) |
+| `lighting.rig.keyPanel.scale` | array<unknown> | length 3 | `[8,4,1]` | Environment panel dimensions (metres, x/y/z) |
 | `lighting.rig.fillPanel.intensity` | number | min 0, max 10 | `0.6` | Environment panel radiance (multiplier) |
-| `lighting.rig.fillPanel.position` | array<unknown> | — | `[-9,4,4]` | Environment panel position (metres, x/y/z) |
-| `lighting.rig.fillPanel.scale` | array<unknown> | — | `[6,3,1]` | Environment panel dimensions (metres, x/y/z) |
+| `lighting.rig.fillPanel.position` | array<unknown> | length 3 | `[-9,4,4]` | Environment panel position (metres, x/y/z) |
+| `lighting.rig.fillPanel.scale` | array<unknown> | length 3 | `[6,3,1]` | Environment panel dimensions (metres, x/y/z) |
 | `lighting.rig.topPanel.intensity` | number | min 0, max 10 | `0.4` | Environment panel radiance (multiplier) |
-| `lighting.rig.topPanel.position` | array<unknown> | — | `[0,10,0]` | Environment panel position (metres, x/y/z) |
-| `lighting.rig.topPanel.scale` | array<unknown> | — | `[6,6,6]` | Environment panel dimensions (metres, x/y/z) |
+| `lighting.rig.topPanel.position` | array<unknown> | length 3 | `[0,10,0]` | Environment panel position (metres, x/y/z) |
+| `lighting.rig.topPanel.scale` | array<unknown> | length 3 | `[6,6,6]` | Environment panel dimensions (metres, x/y/z) |
 | `lighting.rig.topPanelColor` | string | — | `"#ffffff"` | Top environment ring colour (hex colour) |
 | `lighting.lampLightIntensity` | number | min 0, max 200 | `1` | Lamp point-light intensity before period scaling (candela) |
 | `lighting.lampLightDistance` | number | min 0.1, max 100 | `14` | Maximum range of lamp point lights (metres) |

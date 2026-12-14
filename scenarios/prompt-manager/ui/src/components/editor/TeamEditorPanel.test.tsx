@@ -20,7 +20,7 @@ vi.mock('@/hooks/useResizableSplitPanel', () => ({
     handleResizeStart: vi.fn(), expand: vi.fn(), collapse: vi.fn(),
   }),
 }))
-vi.mock('@/hooks/useMediaQuery', () => ({ useIsCompactHeader: () => false, useIsMobile: () => false }))
+vi.mock('@vrooli/react-component-library/useMediaQuery/1', () => ({ useMediaQuery: () => false, useBreakpoint: () => true }))
 vi.mock('@/hooks/useGlobalKeydown', () => ({ useGlobalKeydown: vi.fn() }))
 vi.mock('@/hooks/useTopicsGraph', () => ({ useTopicsGraph: () => ({ graph: null }) }))
 vi.mock('@/services/effortService', () => ({ useTeamContractors: () => ({ contractors: [] }) }))
@@ -76,7 +76,7 @@ describe('TeamEditorPanel health summary labels', () => {
     renderPanel()
 
     await waitFor(() => expect(screen.getByTestId('team-editor-header')).toBeInTheDocument())
-    expect(screen.getByTitle('A heartbeat execution is currently running')).toHaveClass('bg-sky-500')
+    expect(screen.getByTitle('A heartbeat execution is currently running')).toHaveClass('bg-app-info')
   })
 
   it('labels yellow callback as owner attention or failure, not only failure', async () => {

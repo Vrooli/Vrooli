@@ -66,6 +66,8 @@ func TestRenderInboxFlow_SingleIntake_AllSectionsPresent(t *testing.T) {
 		"prompt-manager team knowledge-list marketing-crew --topic-prefix=research-inbox/",
 		"## Drain procedure (universal)",
 		"prompt-manager team knowledge-close marketing-crew",
+		"the inbox query shows that latest topic while retaining history",
+		"does not remain open until the capability gap is fixed",
 		"## Destinations",
 		"audience-scan/*",
 		"monetization-benchmark-adjacent-record/*",

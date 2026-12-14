@@ -21,18 +21,18 @@ const NODE_TYPES: LegendItem[] = [
 ]
 
 const HEALTH_LEVELS = [
-  { label: 'Critical (<30%)', classes: 'bg-red-500/20 border-red-400/90' },
-  { label: 'Warning (30-60%)', classes: 'bg-yellow-500/20 border-yellow-300/90' },
-  { label: 'Healthy (>60%)', classes: 'bg-emerald-500/20 border-emerald-300/80' },
+  { label: 'Critical (<30%)', classes: 'bg-app-danger/20 border-app-danger/90' },
+  { label: 'Warning (30-60%)', classes: 'bg-app-warning/20 border-app-warning/90' },
+  { label: 'Healthy (>60%)', classes: 'bg-app-success/20 border-app-success/80' },
 ]
 
 const EDGE_TYPES = [
   { label: 'Membership', classes: 'border-muted-foreground' },
-  { label: 'CLI Read', classes: 'border-violet-500' },
-  { label: 'Bold-listed Reference', classes: 'border-violet-500 border-dashed' },
-  { label: 'Path Reference', classes: 'border-purple-500' },
-  { label: 'Default Scope', classes: 'border-blue-500 border-dashed' },
-  { label: 'Code Usage', classes: 'border-orange-500' },
+  { label: 'CLI Read', classes: 'border-app-accent' },
+  { label: 'Bold-listed Reference', classes: 'border-app-accent border-dashed' },
+  { label: 'Path Reference', classes: 'border-app-accent' },
+  { label: 'Default Scope', classes: 'border-app-primary border-dashed' },
+  { label: 'Code Usage', classes: 'border-app-warning' },
 ]
 
 interface GraphLegendProps {

@@ -64,6 +64,7 @@ type AgentManagerHTTPError struct {
 	Code            string
 	Message         string
 	AdmissionReason string
+	Cause           error
 }
 
 // normalizeAgentManagerAdmissionReason preserves only Agent Manager's
@@ -100,6 +101,13 @@ func (e *AgentManagerHTTPError) Error() string {
 		return "agent-manager error: status " + strconv.Itoa(e.StatusCode) + ": " + e.Message
 	}
 	return "agent-manager error: status " + strconv.Itoa(e.StatusCode)
+}
+
+func (e *AgentManagerHTTPError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Cause
 }
 
 // AgentManagerAuthorizationStatus returns the exact owner authorization status

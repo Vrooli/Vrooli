@@ -700,6 +700,45 @@ func TestReconcileMirrorRepairHonorsWorkspaceScope(t *testing.T) {
 	require.Equal(t, plans.ReconcileActionMirrorRepairNeeded, report.Items[0].Action)
 }
 
+func TestReconcileLeavesDirectoryReadmeUntouched(t *testing.T) {
+	d, clk := newDB(t)
+	path := filepath.Join("docs", "plans", "ReadMe.md")
+	const doc = "# Plan sources and design context\n"
+	reader := fakeReader{files: map[string]string{path: doc}}
+	svc := newServiceWith(t, d, clk, reader, newFakeMirrorStore(t.TempDir()))
+	for _, dryRun := range []bool{true, false} {
+		report, err := svc.Reconcile(context.Background(), plans.ReconcileRequest{
+			DryRun: dryRun, SourceIntake: true, SourceDocsPlans: true, RetireSources: true,
+		})
+		require.NoError(t, err)
+		require.Empty(t, report.Items)
+		require.Equal(t, doc, reader.files[path])
+	}
+}
+
+func TestReconcileRespectsIndexDuringLooseMarkdownScan(t *testing.T) {
+	d, clk := newDB(t)
+	dir := filepath.Join("docs", "plans")
+	readme := filepath.Join(dir, "README.md")
+	archived := filepath.Join(dir, "old.md")
+	reader := fakeReader{files: map[string]string{
+		filepath.Join(dir, "_index.json"): `{"plans":[{"slug":"README"},{"slug":"old","archived":true}]}`,
+		readme:                            "# Indexed plan\n",
+		archived:                          "# Old plan\n",
+	}}
+	svc := newServiceWith(t, d, clk, reader, newFakeMirrorStore(t.TempDir()))
+	req := plans.ReconcileRequest{DryRun: true, SourceIntake: true, SourceDocsPlans: true}
+	report, err := svc.Reconcile(context.Background(), req)
+	require.NoError(t, err)
+	require.Len(t, report.Items, 1)
+	require.Equal(t, readme, report.Items[0].SourcePath)
+	req.IncludeArchivedSources = true
+	report, err = svc.Reconcile(context.Background(), req)
+	require.NoError(t, err)
+	require.Len(t, report.Items, 2)
+	require.ElementsMatch(t, []string{readme, archived}, []string{report.Items[0].SourcePath, report.Items[1].SourcePath})
+}
+
 func TestReconcileAdoptsLegacyPlansNonDestructively(t *testing.T) {
 	d, clk := newDB(t)
 	mirror := newFakeMirrorStore(t.TempDir())

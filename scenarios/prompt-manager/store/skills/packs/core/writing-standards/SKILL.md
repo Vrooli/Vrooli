@@ -31,6 +31,7 @@ holds the placement map only; each owning skill carries the applied detail.
 
 | Artifact | Standard | Applied detail lives in |
 |---|---|---|
+| Creative deliverables for operator or external review | Audience comparison and anti-slop review | `creative-pairs`, plus `proposal-writing` for client pitches |
 | Plan procedural content (steps, validation, acceptance, boundaries) | ASD-STE100 Simplified Technical English | `implementation-plan-authoring` §3 |
 | Development contract and draft review | Use each constituent artifact's standard below; plain-language rationale and explicit desired/observed/evidenced states | `docs/agent-system/SCENARIO_DEVELOPMENT.md` |
 | Plan flows with 3+ actors/steps | Mermaid diagram (fenced block), not prose arrow chains | `implementation-plan-authoring` §0 |
@@ -45,7 +46,7 @@ holds the placement map only; each owning skill carries the applied detail.
 | Skill procedural prose itself | STE-100 | `docs/agent-system/SKILL_AUTHORING.md` "Universal quality bars" |
 | Workflow prompt contracts | STE-100 | `docs/agent-system/SKILL_AUTHORING.md` §"Contract skills: machine-invoked workflow prompts" |
 | Procedural docs (operations/, guides/, runbooks) | STE-100 | this skill (no dedicated doc-style skill yet) |
-| Operator-facing decision text / rationale | Plain-summary-first + terms-defined-at-first-use; rationale in normal prose (NOT STE) | `docs/agent-system/LEVELS.md` (the decision page, R9) and the `notification-hub` skill |
+| Operator-facing decision text / rationale | Plain-summary-first + terms-defined-at-first-use; rationale in normal prose (NOT STE) | `scenarios/research-desk/skills/research-coordination/references/operator-attention.md` (the decision page, R9) and the `notification-hub` skill |
 | Decision content placement (outcome vs evidence vs prescribed route) | Three content classes; a prescribed route forecloses | classes defined in `swarm-manager-work-authoring` |
 
 ### 2. Where the standards do NOT apply

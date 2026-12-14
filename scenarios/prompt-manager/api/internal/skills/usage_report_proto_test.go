@@ -8,14 +8,12 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-func TestSkillUsageReportRoundTripsProjectedFieldIntoProto(t *testing.T) {
+func TestSkillUsageReportRoundTripsCatalogIdentityAndProjectedFieldsIntoProto(t *testing.T) {
 	report := SkillUsageReport{
-		Since: "168h0m0s",
+		Since: "168h0m0s", CatalogStatus: "available",
 		Rows: []SkillUsageRow{{
-			SkillID:   "example-skill",
-			Returned:  2,
-			Reads:     1,
-			Projected: true,
+			SkillID: "example-skill", Returned: 2, Reads: 1, Projected: true,
+			CatalogStatus: "retired", CatalogPack: "core", LifecycleAction: "retired", RetiredAt: "2026-12-13T00:00:00Z",
 		}},
 	}
 
@@ -33,5 +31,8 @@ func TestSkillUsageReportRoundTripsProjectedFieldIntoProto(t *testing.T) {
 	}
 	if !response.GetRows()[0].GetProjected() {
 		t.Fatal("projected = false, want true")
+	}
+	if response.GetCatalogStatus() != "available" || response.GetRows()[0].GetCatalogStatus() != "retired" || response.GetRows()[0].GetLifecycleAction() != "retired" {
+		t.Fatalf("catalog identity was lost in proto conversion: %#v", response)
 	}
 }

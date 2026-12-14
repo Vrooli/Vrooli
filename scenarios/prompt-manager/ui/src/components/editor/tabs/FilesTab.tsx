@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
   type DragEvent as ReactDragEvent,
+  type CSSProperties,
   type ReactNode,
   type MouseEvent as ReactMouseEvent,
 } from 'react'
@@ -32,12 +33,11 @@ import {
   RotateCcw,
   Sparkles,
   Trash2,
-  X,
   MoreHorizontal,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Input } from "@vrooli/react-component-library/Input/1.3.6"
-import { toast } from '@/hooks/use-toast'
+import { FilePathDialog } from '../FilePathDialog'
+import { useNotifications } from '@/lib/notifications'
 import type { NormalizedAgentFormState } from '@/stores/agentEditorStore'
 import type { AgentFileEntry } from '@/types/agent'
 import type { HighlightRequest } from '@/lib/highlight'
@@ -50,6 +50,11 @@ import { AppearanceTab } from './AppearanceTab'
 import { EditorActionButtons, SkillContentEditor } from '../SkillContentEditor'
 import { DropdownItem, ToolbarDropdown } from '../ToolbarDropdown'
 import { FilePathMenu } from '../FilePathMenu'
+import { AlertDialog as ConfirmDialog } from '@vrooli/react-component-library/AlertDialog/2'
+
+const treeIndentStyle = (depth: number): CSSProperties => ({ '--tree-indent': `${8 + depth * 14}px` } as CSSProperties)
+const filesSidebarStyle = (width: number): CSSProperties => ({ '--files-sidebar-width': `${width}px` } as CSSProperties)
+const contextMenuStyle = (x: number, y: number): CSSProperties => ({ '--menu-left': `${x}px`, '--menu-top': `${y}px` } as CSSProperties)
 
 interface FilesTabProps {
   agentId: string
@@ -85,6 +90,14 @@ interface TemplateOption {
   id: string
   label: string
   content: string
+}
+
+interface PendingConfirmation {
+  title: string
+  message: string
+  confirmLabel: string
+  variant: 'danger' | 'warning'
+  onConfirm: () => void
 }
 
 const RESERVED_AGENT_FILE = 'agent.json'
@@ -181,6 +194,7 @@ export function FilesTab({
   highlightRequest,
   onHighlightHandled,
 }: FilesTabProps) {
+  const toast = useNotifications()
   void _updateFields
 
   const {
@@ -228,6 +242,7 @@ export function FilesTab({
   // Cross-reference highlight state
   const [highlightMatches, setHighlightMatches] = useState<ContentSearchMatch[]>([])
   const [highlightScrollToLine, setHighlightScrollToLine] = useState<number | null>(null)
+  const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null)
 
   const tree = useMemo(() => buildFileTree(files), [files])
   const recommendedMissing = useMemo(
@@ -322,7 +337,7 @@ export function FilesTab({
         description: classified.description,
       })
     }
-  }, [agentId])
+  }, [agentId, toast])
 
   useEffect(() => {
     void refreshFiles()
@@ -363,7 +378,7 @@ export function FilesTab({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [toast])
 
   useEffect(() => {
     setExpandedPaths(new Set())
@@ -426,7 +441,7 @@ export function FilesTab({
     return () => {
       cancelled = true
     }
-  }, [agentId, selectedPath, isDirectorySelected, isReservedSelected])
+  }, [agentId, selectedPath, isDirectorySelected, isReservedSelected, toast])
 
   // Handle highlight request: auto-select file and create match decorations
   useEffect(() => {
@@ -486,7 +501,7 @@ export function FilesTab({
     setExpandedPaths(newExpanded)
   }, [expandedPaths])
 
-  const handleSelectPath = useCallback((path: string, isDir: boolean) => {
+  const selectPath = useCallback((path: string, isDir: boolean) => {
     setContextMenu(null)
     if (path === selectedPath) {
       if (isDir) {
@@ -501,11 +516,6 @@ export function FilesTab({
         })
       }
       return
-    }
-
-    if (isFileDirty) {
-      const confirmLeave = window.confirm('You have unsaved changes. Discard them?')
-      if (!confirmLeave) return
     }
 
     if (isDir) {
@@ -523,7 +533,25 @@ export function FilesTab({
 
     ensureExpandedForPath(path)
     setSelectedPath(path)
-  }, [ensureExpandedForPath, isFileDirty, selectedPath])
+  }, [ensureExpandedForPath, selectedPath])
+
+  const handleSelectPath = useCallback((path: string, isDir: boolean) => {
+    if (path === selectedPath) {
+      selectPath(path, isDir)
+      return
+    }
+    if (isFileDirty) {
+      setPendingConfirmation({
+        title: 'Discard unsaved changes?',
+        message: 'You have unsaved changes. Discard them?',
+        confirmLabel: 'Discard changes',
+        variant: 'warning',
+        onConfirm: () => selectPath(path, isDir),
+      })
+      return
+    }
+    selectPath(path, isDir)
+  }, [isFileDirty, selectPath, selectedPath])
 
   const handleSaveFile = useCallback(async () => {
     if (!selectedPath || !isFileEditorActive || !isFileDirty) return
@@ -544,7 +572,7 @@ export function FilesTab({
     } finally {
       setIsFileSaving(false)
     }
-  }, [agentId, selectedPath, isFileEditorActive, isFileDirty, fileContent])
+  }, [agentId, selectedPath, isFileEditorActive, isFileDirty, fileContent, toast])
 
   const handleDiscardFile = useCallback(() => {
     setFileContent(originalContent)
@@ -619,8 +647,14 @@ export function FilesTab({
   const handleApplyTemplate = useCallback(
     (content: string) => {
       if (isFileDirty) {
-        const confirmed = window.confirm('Replace the current draft with this template?')
-        if (!confirmed) return
+        setPendingConfirmation({
+          title: 'Replace current draft?',
+          message: 'Replace the current draft with this template?',
+          confirmLabel: 'Replace draft',
+          variant: 'warning',
+          onConfirm: () => setFileContent(content),
+        })
+        return
       }
       setFileContent(content)
     },
@@ -677,7 +711,7 @@ export function FilesTab({
         return false
       }
     },
-    [agentId, ensureExpandedForPath, files, refreshFiles, renameFileOrderPath, selectedPath]
+    [agentId, ensureExpandedForPath, files, refreshFiles, renameFileOrderPath, selectedPath, toast]
   )
 
   const handleConfirmDialog = useCallback(async () => {
@@ -716,32 +750,35 @@ export function FilesTab({
     handleCloseDialog,
     handleRenameFile,
     refreshFiles,
+    toast,
   ])
 
+  const deleteFile = useCallback(async (target: string) => {
+    try {
+      await agentService.deleteAgentFile(agentId, target)
+      if (selectedPath === target) setSelectedPath(null)
+      await refreshFiles()
+    } catch (error) {
+      console.warn('[FilesTab] Failed to delete file:', error)
+      toast({ title: 'Unable to delete file', description: 'Check the API server and try again.' })
+    } finally {
+      setContextMenu(null)
+    }
+  }, [agentId, refreshFiles, selectedPath, toast])
+
   const handleDelete = useCallback(
-    async (path?: string) => {
+    (path?: string) => {
       const target = path ?? selectedPath
       if (!target || isReservedPath(target)) return
-      const confirmed = window.confirm(`Delete ${target}? This cannot be undone.`)
-      if (!confirmed) return
-
-      try {
-        await agentService.deleteAgentFile(agentId, target)
-        if (selectedPath === target) {
-          setSelectedPath(null)
-        }
-        await refreshFiles()
-      } catch (error) {
-        console.warn('[FilesTab] Failed to delete file:', error)
-        toast({
-          title: 'Unable to delete file',
-          description: 'Check the API server and try again.',
-        })
-      } finally {
-        setContextMenu(null)
-      }
+      setPendingConfirmation({
+        title: 'Delete file?',
+        message: `Delete ${target}? This cannot be undone.`,
+        confirmLabel: 'Delete file',
+        variant: 'danger',
+        onConfirm: () => void deleteFile(target),
+      })
     },
-    [agentId, refreshFiles, selectedPath]
+    [deleteFile, selectedPath]
   )
 
   const handleContextMenu = useCallback(
@@ -895,7 +932,6 @@ export function FilesTab({
     return filePathMenu ?? templateHeader ?? fileActionsMenu
   }, [fileActionsMenu, filePathMenu, templateHeader])
 
-  const isDialogValid = pendingPath.trim().length > 0
 
   const renderNode = (node: FileNode, depth = 0): ReactNode => {
     if (!node.path) {
@@ -917,10 +953,11 @@ export function FilesTab({
           onClick={() => handleSelectPath(node.path, node.isDir)}
           onContextMenu={(event) => handleContextMenu(event, node)}
           className={cn(
-            'w-full flex items-center gap-2 rounded-md px-2 py-1 text-sm text-left',
+            'w-full flex items-center gap-2 rounded-md px-2 py-1 pl-[var(--tree-indent)] text-sm text-left',
             isSelected ? 'bg-primary/15 text-primary' : 'hover:bg-muted'
           )}
-          style={{ paddingLeft: 8 + depth * 14 }}
+          style={treeIndentStyle(depth)}
+          data-depth={depth}
         >
           {icon}
           <span className="truncate">{node.name}</span>
@@ -932,6 +969,19 @@ export function FilesTab({
 
   return (
     <>
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." closeLabel="Confirmation dialog"
+        open={pendingConfirmation !== null}
+        title={pendingConfirmation?.title ?? ''}
+        description={pendingConfirmation?.message ?? ''}
+        confirmLabel={pendingConfirmation?.confirmLabel ?? 'Confirm'}
+        destructive={pendingConfirmation?.variant === 'danger'}
+        onCancel={() => setPendingConfirmation(null)}
+        onConfirm={() => {
+          const action = pendingConfirmation?.onConfirm
+          setPendingConfirmation(null)
+          action?.()
+        }}
+      />
       <div ref={filesContainerRef} className={cn('h-full flex min-h-0', isFilesSidebarResizing && 'select-none')}>
         {isFilesSidebarCollapsed ? (
           <div className="flex-shrink-0 w-10 border-r border-border flex flex-col items-center py-2">
@@ -946,7 +996,7 @@ export function FilesTab({
           </div>
         ) : (
           <>
-            <div className="flex-shrink-0 border-r border-border flex flex-col min-h-0" style={{ width: filesSidebarWidth }}>
+            <div className="w-[var(--files-sidebar-width)] flex-shrink-0 border-r border-border flex flex-col min-h-0" style={filesSidebarStyle(filesSidebarWidth)}>
               <div className="flex items-center justify-between px-3 py-2 border-b border-border">
                 <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Agent Files</span>
                 <div className="flex items-center gap-1">
@@ -1007,7 +1057,7 @@ export function FilesTab({
                   <>
                     {filesStatus === 'error' && (
                       <div
-                        className="mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-200/90 space-y-1"
+                        className="mb-2 rounded-md border border-app-warning/40 bg-app-warning/10 px-2 py-1.5 text-xs text-app-warning/90 space-y-1"
                         role="alert"
                       >
                         <div>{filesError?.title ?? 'Unable to load files'}</div>
@@ -1095,7 +1145,7 @@ export function FilesTab({
                 )}
 
                 {hasExplicitOrder && (missingOrderEntries.length > 0 || unlistedFiles.length > 0) && (
-                  <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200/90 space-y-1">
+                  <div className="rounded-md border border-app-warning/40 bg-app-warning/10 px-3 py-2 text-xs text-app-warning/90 space-y-1">
                     {missingOrderEntries.length > 0 && (
                       <div>
                         Missing files in order: {missingOrderEntries.join(', ')}
@@ -1127,7 +1177,7 @@ export function FilesTab({
                         onDragEnd={handleDragEnd}
                         className={cn(
                           'flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs',
-                          entry.exists ? 'border-border/70 bg-background/70' : 'border-amber-500/40 bg-amber-500/10',
+                          entry.exists ? 'border-border/70 bg-background/70' : 'border-app-warning/40 bg-app-warning/10',
                           orderEntries.length > 1 && 'cursor-grab active:cursor-grabbing',
                           draggedIndex === index && 'opacity-60'
                         )}
@@ -1138,8 +1188,8 @@ export function FilesTab({
                           className={cn(
                             'rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide',
                             entry.exists
-                              ? 'bg-emerald-500/15 text-emerald-200'
-                              : 'bg-amber-500/20 text-amber-200'
+                              ? 'bg-app-success/15 text-app-success'
+                              : 'bg-app-warning/20 text-app-warning'
                           )}
                         >
                           {entry.exists ? 'Ready' : 'Missing'}
@@ -1220,109 +1270,16 @@ export function FilesTab({
         </div>
       </div>
 
-      {fileDialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={handleCloseDialog}
-          />
-          <div
-            className={cn(
-              'relative w-full max-w-md mx-4 p-4',
-              'bg-card border border-border rounded-lg shadow-xl',
-              'animate-in fade-in-0 zoom-in-95 duration-200'
-            )}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-foreground">
-                {dialogMode === 'add' ? 'Create New File' : 'Rename File'}
-              </h2>
-              <button
-                type="button"
-                onClick={handleCloseDialog}
-                className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                aria-label="Close"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {dialogMode === 'add' && recommendedMissing.length > 0 && (
-              <div className="mb-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Recommended Files
-                </div>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {recommendedMissing.map((name) => {
-                    const isSelected = pendingPath.trim().toLowerCase() === name.toLowerCase()
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => setPendingPath(name)}
-                        className={cn(
-                          'px-2 py-1 rounded-md text-xs border transition-colors',
-                          isSelected
-                            ? 'bg-primary/20 border-primary text-primary'
-                            : 'border-border text-foreground hover:bg-muted'
-                        )}
-                      >
-                        {name}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="mb-4 space-y-2">
-              <label className="text-sm font-medium text-foreground" htmlFor="agent-file-path">
-                File path
-              </label>
-              <Input
-                id="agent-file-path"
-                value={pendingPath}
-                onChange={(event) => setPendingPath(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    void handleConfirmDialog()
-                  }
-                }}
-                placeholder="path/to/file.md"
-              />
-              <p className="text-xs text-muted-foreground">
-                You can create folders by including slashes in the path.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={handleCloseDialog}
-                className={cn(
-                  'px-4 py-2 text-sm rounded-lg transition-colors',
-                  'bg-muted hover:bg-muted/80 text-foreground'
-                )}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleConfirmDialog()}
-                disabled={!isDialogValid}
-                className={cn(
-                  'px-4 py-2 text-sm rounded-lg transition-colors',
-                  'bg-primary hover:bg-primary/90 text-primary-foreground',
-                  !isDialogValid && 'opacity-50 cursor-not-allowed'
-                )}
-              >
-                {dialogMode === 'add' ? 'Create' : 'Rename'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <FilePathDialog
+        owner="agent"
+        open={fileDialogOpen}
+        mode={dialogMode}
+        path={pendingPath}
+        recommendations={recommendedMissing}
+        onChange={setPendingPath}
+        onClose={handleCloseDialog}
+        onConfirm={handleConfirmDialog}
+      />
 
       {contextMenu && (
         <AgentFileContextMenu
@@ -1423,7 +1380,7 @@ function AgentFileContextMenu({
       'w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm transition-colors',
       enabled
         ? variant === 'danger'
-          ? 'text-rose-600 hover:text-rose-700 hover:bg-rose-50'
+          ? 'text-app-danger hover:text-app-danger hover:bg-app-danger'
           : 'text-foreground hover:bg-muted'
         : 'text-muted-foreground/50 cursor-not-allowed'
     )
@@ -1435,11 +1392,11 @@ function AgentFileContextMenu({
     <div
       ref={menuRef}
       className={cn(
-        'fixed z-50 min-w-[180px] overflow-visible rounded-md',
+        'fixed left-[var(--menu-left)] top-[var(--menu-top)] z-50 min-w-[180px] overflow-visible rounded-md',
         'bg-popover border border-border shadow-lg',
         'animate-in fade-in-0 zoom-in-95 duration-100'
       )}
-      style={{ left: x, top: y }}
+      style={contextMenuStyle(x, y)}
     >
       <div className="px-2 pt-2 pb-1 text-xs text-muted-foreground truncate">
         {displayName}

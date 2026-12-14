@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -23,6 +24,10 @@ func (c *AgentManagerClient) connectClient(ctx context.Context, denyRedirect boo
 	baseURL, err := c.resolveBaseURL(ctx)
 	if err != nil {
 		return nil, err
+	}
+	parsedURL, parseErr := url.Parse(baseURL)
+	if parseErr != nil || parsedURL.Host == "" || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
+		return nil, fmt.Errorf("invalid agent-manager service URL")
 	}
 	httpClient := c.httpClient
 	if httpClient == nil {
@@ -77,6 +82,7 @@ func connectError(err error) error {
 		Code:            ce.Code().String(),
 		Message:         ce.Message(),
 		AdmissionReason: normalizeAgentManagerAdmissionReason(status, ce.Meta().Get(owneridentity.RunAdmissionReasonHeader)),
+		Cause:           err,
 	}
 }
 

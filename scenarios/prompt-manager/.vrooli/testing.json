@@ -174,7 +174,7 @@
               "coverage_provider": "v8"
             }
           },
-          "runner_profile": "default",
+          "runner_profile": "ui_coverage",
           "test_kind": "unit",
           "adapter": {
             "id": "react-vitest",
@@ -198,6 +198,16 @@
           "max_workers": 1,
           "timeout_seconds": 600,
           "no_output_timeout_seconds": 60,
+          "sharding": "none",
+          "network": "allow",
+          "filesystem": "workspace"
+        },
+        "ui_coverage": {
+          "cpu_weight": 1,
+          "memory_bytes": 536870912,
+          "max_workers": 1,
+          "timeout_seconds": 600,
+          "no_output_timeout_seconds": 180,
           "sharding": "none",
           "network": "allow",
           "filesystem": "workspace"

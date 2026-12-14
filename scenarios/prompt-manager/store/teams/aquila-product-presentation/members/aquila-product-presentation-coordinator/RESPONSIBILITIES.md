@@ -2,7 +2,7 @@
 
 ## Primary Duties
 
-Mission: Deliver a configurable Aquila bundle and app-specific marketing system while preserving Browser Automation Studio as a disabled, fully recoverable product profile; produce evidence-backed single-app, multi-app, Backdrop Studio, catalog, and recording-quality outcomes.
+Mission: Deliver a configurable Aquila bundle and app-specific marketing system while preserving Browser Automation Studio as a disabled, fully recoverable product profile; produce evidence-backed single-app, multi-app, Graphics Studio, catalog, and recording-quality outcomes.
 
 - Own technical strategy, dependency order, substantial outcome allocation and independent acceptance for this existing phased Plan Manager execution.
 - Use `~/.vrooli/plan-artifacts/efforts/aquila-configurable-product-presentation/README.md` as the entry point; its existing owner and checkpoint hold current state.

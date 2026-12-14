@@ -1,5 +1,5 @@
 import { architecture as A } from '../../config/architecture'
-import type { Place, SpaceLayout, Vec2, WorldState } from '../model'
+import type { AgentInput, Place, SpaceLayout, TeamInput, Vec2, WorldState } from '../model'
 import { hashString } from '../rng'
 
 export interface StructureBox {
@@ -39,6 +39,12 @@ export function campsiteSize(members: number): Vec2 {
   const columns = Math.max(1, Math.ceil(Math.sqrt(shelters)))
   const rows = Math.ceil(shelters / columns)
   return [columns * A.shelterPitch + A.siteMargin * 2, rows * A.shelterPitch + A.gatheringDepth + A.siteMargin]
+}
+
+/** Site footprints for the assigned roster, ignoring stale member references. */
+export function campsiteSizesForRoster(teams: readonly TeamInput[], agents: readonly AgentInput[]): Vec2[] {
+  const agentIds = new Set(agents.map(agent => agent.id))
+  return teams.map(team => campsiteSize(team.memberIds.reduce((count, id) => count + Number(agentIds.has(id)), 0)))
 }
 
 export function campsiteFor(teamId: string, members: string[], size: Vec2): SpaceLayout {

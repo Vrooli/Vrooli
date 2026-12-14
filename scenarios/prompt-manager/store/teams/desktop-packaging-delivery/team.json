@@ -75,38 +75,12 @@
           "useFor": "Destination, constraints, validation targets, quality bands and the cross-ramp packaging design."
         },
         {
-          "id": "delivery-worker-card",
-          "hub": {
-            "base": "repo-root",
-            "path": "scenarios/prompt-manager/store/skills/packs/core/large-effort-orchestration/references/worker.md"
-          },
-          "paths": [
-            {
-              "base": "repo-root",
-              "path": "scenarios/prompt-manager/store/skills/packs/core/large-effort-orchestration/references/worker.md"
-            }
-          ],
-          "writePolicy": "Owner-authorized amendments only.",
-          "consumers": [
-            "desktop-packaging-delivery"
-          ],
-          "useFor": "The epoch worker's rules; workers read this card, not the full skill."
-        },
-        {
           "id": "delivery-reference",
           "hub": {
             "base": "repo-root",
-            "path": "scenarios/prompt-manager/store/skills/packs/core/large-effort-orchestration/SKILL.md"
+            "path": "scenarios/scenario-to-desktop/docs/concepts/ARCHITECTURE.md"
           },
           "paths": [
-            {
-              "base": "repo-root",
-              "path": "scenarios/prompt-manager/store/skills/packs/core/large-effort-orchestration/SKILL.md"
-            },
-            {
-              "base": "repo-root",
-              "path": "docs/agent-system/EFFORT_SUPERVISION.md"
-            },
             {
               "base": "repo-root",
               "path": "scenarios/scenario-to-desktop/docs/concepts/ARCHITECTURE.md"

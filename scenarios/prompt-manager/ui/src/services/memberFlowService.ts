@@ -9,7 +9,7 @@
  * - GET    /teams/{id}/members/{agentId}/topics
  * - GET    /teams/{id}/knowledge?topic_prefix=<prefix>[&last=N]   (inbox listing)
  * - PUT    /teams/{id}/knowledge/{knowledgeId}                    (promote: retag)
- * - DELETE /teams/{id}/knowledge/{knowledgeId}                    (drop)
+ * - POST   /teams/{id}/knowledge/{knowledgeId}/close              (drop with append-only closure record)
  *
  * DOC: scenarios/prompt-manager/docs/internal/TOPICS_SCHEMA.md
  *      scenarios/prompt-manager/docs/internal/INTAKE_PIPELINE.md
@@ -130,12 +130,12 @@ export async function promoteInboxEntry(
 }
 
 /**
- * Drop an inbox entry as weak / duplicate / out-of-scope. Translates to
- * `prompt-manager team knowledge-delete <team> <id>`.
+ * Drop an inbox entry as weak / out-of-scope. Record an append-only stale
+ * closure so the entry leaves the unrouted view without deleting its history.
  */
 export async function dropInboxEntry(teamId: string, knowledgeId: string): Promise<void> {
   await apiRequest<unknown>(
-    `/teams/${encodeURIComponent(teamId)}/knowledge/${encodeURIComponent(knowledgeId)}`,
-    { method: 'DELETE', parseJson: false },
+    `/teams/${encodeURIComponent(teamId)}/knowledge/${encodeURIComponent(knowledgeId)}/close`,
+    { method: 'POST', body: { reason: 'stale', note: 'Dropped from member inbox UI' }, parseJson: false },
   )
 }

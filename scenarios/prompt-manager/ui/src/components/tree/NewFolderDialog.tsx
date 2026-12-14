@@ -6,8 +6,8 @@
  */
 
 import { useState, useCallback } from 'react'
-import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1.0.1'
-import { Dialog } from '@/components/shared/Dialog'
+import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1'
+import { Dialog } from '@vrooli/react-component-library/Dialog/1'
 import { CategoryPathEditor } from '../editor/CategoryPathEditor'
 
 interface NewFolderDialogProps {
@@ -54,12 +54,12 @@ export function NewFolderDialog({
 
   return (
     <Dialog
-      isOpen={isOpen}
+      open={isOpen}
       onClose={handleClose}
       title="Create New Folder"
-      maxWidth="max-w-md"
-      className="p-4 bg-card border-border rounded-lg"
-      testId="new-folder-dialog"
+      panelClassName="max-w-md p-4 bg-card border-border rounded-lg"
+      testId="prompt-manager-dialog"
+      closeLabel="Close dialog"
     >
       {/* Content */}
       <div className="mb-4">

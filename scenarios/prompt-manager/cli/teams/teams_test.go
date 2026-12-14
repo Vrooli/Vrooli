@@ -466,6 +466,107 @@ func TestUsageDescribesMemberContextAsTaskless(t *testing.T) {
 	}
 }
 
+func TestUsageExposesManifestDeclaredSearchAndTeamHeartbeatControlCommands(t *testing.T) {
+	usage := usageText()
+	for _, command := range []string{
+		"search <query>",
+		"heartbeat-control-status <team-id>",
+		"heartbeat-control-pause <team-id>",
+		"heartbeat-control-resume <team-id>",
+		"heartbeat-control-policy-set <team-id>",
+	} {
+		if !strings.Contains(usage, command) {
+			t.Errorf("team help is missing manifest command %q", command)
+		}
+	}
+}
+
+func TestManifestDeclaredTeamHeartbeatControlCommandsRouteToOwnerEndpoints(t *testing.T) {
+	tests := []struct {
+		name, method, path string
+		args               []string
+	}{
+		{name: "heartbeat-control-status", method: "GET", path: "/teams/alpha/heartbeats/control", args: []string{"heartbeat-control-status", "alpha", "--json"}},
+		{name: "heartbeat-control-pause", method: "POST", path: "/teams/alpha/heartbeats/control/pause", args: []string{"heartbeat-control-pause", "alpha", "--reason=review", "--json"}},
+		{name: "heartbeat-control-resume", method: "POST", path: "/teams/alpha/heartbeats/control/resume", args: []string{"heartbeat-control-resume", "alpha", "--json"}},
+		{name: "heartbeat-control-policy-set", method: "PUT", path: "/teams/alpha/heartbeats/control/policy", args: []string{"heartbeat-control-policy-set", "alpha", "--mode=disabled", "--json"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := &fakeContext{response: HeartbeatControlStatus{TeamID: "alpha", Status: "paused"}}
+			if err := route(ctx, tt.args); err != nil {
+				t.Fatalf("route(%v) error = %v", tt.args, err)
+			}
+			ctx.assertMethodPath(t, tt.method, tt.path)
+		})
+	}
+}
+
+func TestValidateContractReportsOwnerFindingsInsteadOfTreatingPresenceAsValid(t *testing.T) {
+	ctx := &fakeContext{response: TeamDetails{
+		Team: Team{ID: "alpha", OperatingContract: &teamcontract.OperatingContract{}},
+		ValidationFindings: []map[string]any{{
+			"source":  "teamconfig",
+			"field":   "runtime.mode",
+			"message": "unsupported mode",
+		}},
+	}}
+	output, err := captureTeamStdout(t, func() error {
+		return cmdValidateContract(ctx, []string{"alpha", "--json"})
+	})
+	if err == nil {
+		t.Fatal("invalid operating contract was reported as valid")
+	}
+	ctx.assertMethodPath(t, "GET", "/teams/alpha")
+	var response map[string]any
+	if err := json.Unmarshal([]byte(output), &response); err != nil {
+		t.Fatalf("decode validation response %q: %v", output, err)
+	}
+	if response["valid"] != false {
+		t.Fatalf("response valid = %v, want false", response["valid"])
+	}
+	findings, ok := response["findings"].([]any)
+	if !ok || len(findings) != 1 {
+		t.Fatalf("response findings = %#v, want one owner finding", response["findings"])
+	}
+}
+
+func TestValidateContractPassesOnlyWhenOwnerFindingsAreEmpty(t *testing.T) {
+	ctx := &fakeContext{response: TeamDetails{
+		Team: Team{ID: "alpha", OperatingContract: &teamcontract.OperatingContract{}},
+	}}
+	output, err := captureTeamStdout(t, func() error {
+		return cmdValidateContract(ctx, []string{"alpha", "--json"})
+	})
+	if err != nil {
+		t.Fatalf("valid contract returned an error: %v", err)
+	}
+	var response map[string]any
+	if err := json.Unmarshal([]byte(output), &response); err != nil {
+		t.Fatalf("decode validation response %q: %v", output, err)
+	}
+	if response["valid"] != true {
+		t.Fatalf("response valid = %v, want true", response["valid"])
+	}
+}
+
+func TestTeamHeartbeatControlCommandHelpDoesNotQueryTheOwner(t *testing.T) {
+	ctx := &fakeContext{t: t}
+	for _, command := range []string{
+		"heartbeat-control-status",
+		"heartbeat-control-pause",
+		"heartbeat-control-resume",
+		"heartbeat-control-policy-set",
+	} {
+		if err := route(ctx, []string{command, "--help"}); err != nil {
+			t.Errorf("route(%s --help) error = %v", command, err)
+		}
+	}
+	if ctx.gotMethod != "" {
+		t.Fatalf("help issued owner request %s %s", ctx.gotMethod, ctx.gotPath)
+	}
+}
+
 func TestTeamMetadataCLIChangesAndClearsAreExplicit(t *testing.T) {
 	ctx := &fakeContext{t: t, response: TeamDetails{Team: Team{ID: "aquila"}}}
 	_, err := captureTeamStdout(t, func() error {

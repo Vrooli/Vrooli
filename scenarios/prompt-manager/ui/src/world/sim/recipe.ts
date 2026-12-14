@@ -1,7 +1,9 @@
 import { generationActorTuning, generationLayoutTuning } from '../config/settingImpact'
-import type { WorldTuning } from '../config'
+import { resolveTerrain, scenes, type WorldTuning } from '../config'
 import { sortSteps, type WorkProgress } from './cooperative'
 import type { CreateWorldInput } from './model'
+import { campsiteSizesForRoster } from './layout/spaces'
+import { minimumSiteTerrainRadius } from './layout/sites'
 
 export const WORLD_GENERATOR_VERSION = 'living-world-v4'
 
@@ -79,7 +81,12 @@ export function structuralRoster(input: Pick<CreateWorldInput, 'teams' | 'agents
 /** Full canonical identities avoid collisions while the worker contract is introduced. */
 export function worldRecipe(input: Omit<CreateWorldInput, 'now'>, tuning: WorldTuning) {
   if (!Number.isInteger(input.seed) || input.seed < 0 || input.seed > 0xffffffff) throw new Error('World seed must be an unsigned 32-bit integer')
-  const terrainIdentity = canonical({ version: WORLD_GENERATOR_VERSION, scene: input.scene, seed: input.seed, terrain: tuning.terrain })
+  const scene = scenes[input.scene]
+  const terrain = resolveTerrain(scene, tuning)
+  const terrainRadius = scene.layoutStrategy === 'clearings'
+    ? minimumSiteTerrainRadius(campsiteSizesForRoster(input.teams, input.agents), tuning.layout, terrain)
+    : terrain.base().radius
+  const terrainIdentity = canonical({ version: WORLD_GENERATOR_VERSION, scene: input.scene, seed: input.seed, terrain: tuning.terrain, terrainRadius })
   const layoutIdentity = canonical({ terrainIdentity, topology: structuralRoster(input), layout: generationLayoutTuning(tuning.layout), ...generationActorTuning(tuning.actor), overrides: input.overrides ?? [] })
   const dressingIdentity = canonical({ layoutIdentity, clearPoints: input.clearPoints ?? [] })
   return { schemaVersion: 1 as const, generatorVersion: WORLD_GENERATOR_VERSION, terrainIdentity, layoutIdentity, dressingIdentity }

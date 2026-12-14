@@ -100,3 +100,24 @@ def test_analyzer_reports_import_roots_without_changing_scope_analysis():
     ]
     assert result["free"] == []
     assert {entry["name"] for entry in result["bound"]} >= {"vrooli", "recall", "payload"}
+
+
+@pytest.mark.parametrize(
+    ("source", "line"),
+    [
+        ("def validate():\n    return 1\n", 1),
+        ("class validate:\n    pass\n", 1),
+        ("validate = lambda: 1\n", 1),
+    ],
+)
+def test_analyzer_reports_top_level_runtime_name_definitions(source, line):
+    result = analyze.analyze(source)
+
+    assert {entry["name"] for entry in result["bound"]} >= {"validate"}
+    assert {entry["name"]: entry["line"] for entry in result["shadowed"]}["validate"] == line
+
+
+def test_analyzer_does_not_report_nested_runtime_name_definition_as_top_level():
+    result = analyze.analyze("def helper():\n    def validate():\n        return 1\n")
+
+    assert "validate" not in {entry["name"] for entry in result["shadowed"]}

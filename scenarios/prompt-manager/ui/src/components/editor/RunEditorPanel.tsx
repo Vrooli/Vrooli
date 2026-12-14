@@ -14,7 +14,7 @@ import { TabList, TabTrigger } from '../shared/TabTrigger'
 import { cn } from '@/lib/utils'
 import { getRunDetails, type RunDetails } from '@/services/heartbeatService'
 import { selectors } from '@/constants/selectors'
-import { useIsCompactHeader } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import { useGlobalKeydown } from '@/hooks/useGlobalKeydown'
 import { DropdownItem, ToolbarDropdown } from './ToolbarDropdown'
 import { RunInfoTab } from './runTabs/RunInfoTab'
@@ -29,11 +29,11 @@ interface RunEditorPanelProps {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  completed: 'bg-emerald-500',
-  running: 'bg-amber-500 animate-pulse',
-  failed: 'bg-red-500',
-  cancelled: 'bg-slate-400',
-  pending: 'bg-blue-400',
+  completed: 'bg-app-success',
+  running: 'bg-app-warning animate-pulse',
+  failed: 'bg-app-danger',
+  cancelled: 'bg-app-surface-muted',
+  pending: 'bg-app-primary',
 }
 
 function computeDuration(startedAt?: string, endedAt?: string): string | null {
@@ -62,7 +62,7 @@ export function RunEditorPanel({
   const [runDetails, setRunDetails] = useState<RunDetails | null>(null)
   const [loading, setLoading] = useState(true)
   const [elapsed, setElapsed] = useState('')
-  const isCompactHeader = useIsCompactHeader()
+  const isCompactHeader = useMediaQuery("(max-width: 389px)")
   const isMobileSidebarToggle = Boolean(onOpenSidebar)
 
   // Fetch run details
@@ -134,7 +134,7 @@ export function RunEditorPanel({
             <span
               className={cn(
                 'inline-block h-3 w-3 rounded-full flex-shrink-0',
-                STATUS_COLORS[status] ?? 'bg-slate-400'
+                STATUS_COLORS[status] ?? 'bg-app-surface-muted'
               )}
               title={status}
             />
@@ -158,12 +158,12 @@ export function RunEditorPanel({
           <span
             className={cn(
               'px-2 py-1 text-xs font-medium rounded-full capitalize max-[389px]:hidden',
-              status === 'completed' && 'bg-emerald-500/15 text-emerald-500',
-              status === 'running' && 'bg-amber-500/15 text-amber-500',
-              status === 'failed' && 'bg-red-500/15 text-red-500',
-              status === 'cancelled' && 'bg-slate-500/20 text-slate-400',
-              status === 'pending' && 'bg-blue-500/15 text-blue-400',
-              !['completed', 'running', 'failed', 'cancelled', 'pending'].includes(status) && 'bg-slate-500/20 text-slate-400'
+              status === 'completed' && 'bg-app-success/15 text-app-success',
+              status === 'running' && 'bg-app-warning/15 text-app-warning',
+              status === 'failed' && 'bg-app-danger/15 text-app-danger',
+              status === 'cancelled' && 'bg-app-surface/20 text-app-muted-foreground',
+              status === 'pending' && 'bg-app-primary/15 text-app-primary',
+              !['completed', 'running', 'failed', 'cancelled', 'pending'].includes(status) && 'bg-app-surface/20 text-app-muted-foreground'
             )}
           >
             {status}

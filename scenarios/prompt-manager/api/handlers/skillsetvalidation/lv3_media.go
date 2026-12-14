@@ -22,6 +22,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
 	maturityassessment "github.com/vrooli/maturity-go/assessment"
+	repocontract "github.com/vrooli/repo-contract-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	runspb "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/runs"
@@ -399,7 +400,11 @@ func (h *handler) verifyLV3ImplementationAndMaster(report lv3Report) error {
 	if err != nil {
 		return fmt.Errorf("resolve score-A owner home: %w", err)
 	}
-	expectedMaster := filepath.Join(home, ".vrooli", "research", "topics", "launch-video", "runs", "20261029-ending-concepts", "score-a", "aquila-prismatic-final.mp4")
+	researchRoot, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyResearch)
+	if err != nil {
+		return fmt.Errorf("resolve score-A research runtime-home entry: %w", err)
+	}
+	expectedMaster := filepath.Join(researchRoot, "topics", "launch-video", "runs", "20261029-ending-concepts", "score-a", "aquila-prismatic-final.mp4")
 	if filepath.Clean(report.ScoreA.Master) != filepath.Clean(expectedMaster) {
 		return fmt.Errorf("retained score-A path differs from the canonical immutable master")
 	}

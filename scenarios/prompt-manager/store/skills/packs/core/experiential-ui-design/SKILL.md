@@ -1,6 +1,6 @@
 ---
 name: experiential-ui-design
-description: Design a scenario UI to be genuinely beautiful, intuitive, cohesive, and market-standout across desktop and mobile as co-equal media — design the medium (not the screen size), model content once and compose it twice, work mockup-first, and unify the surfaces under one concept. Not token/primitive infrastructure (ui-design-system-migration), not i18n (ui-i18n-adoption), not usability heuristics alone (ux).
+description: Design distinctive scenario UIs around real tasks. Use rendered references to diagnose generic mockups, rebuild hierarchy, and prove the result on desktop and mobile. Preserve capabilities and share assets where their contracts fit.
 license: CC-BY-4.0
 metadata:
   kind: skill
@@ -10,9 +10,9 @@ metadata:
   tags: [ui, ux, visual, mobile, responsive, design, mockup, layout]
   icon: sparkles
   status: active
-  revision: 6
+  revision: 14
   createdAt: "2026-09-21T00:00:00Z"
-  updatedAt: "2026-10-25T00:00:00Z"
+  updatedAt: "2026-12-14T09:04:06Z"
   requires:
     scenarios: [prompt-manager]
     commands: [prompt-manager skill read]
@@ -26,11 +26,7 @@ Prioritize making the UI in `scenarios/{{TARGET}}/ui/` genuinely beautiful, intu
 
 Your goal is to design the medium and the experience — the information architecture, the composition, the interaction model, and the unifying concept per device — rather than to restyle components or add breakpoints to an unchanged layout.
 
-Required reading:
-- `prompt-manager skill read ux` — usability and responsive tactics (the mobile viewport test, touch targets, safe-area, spacing). This skill does not restate them; it decides the layout those tactics then refine.
-- `prompt-manager skill read ui-design-system-migration` — the token and primitive substrate. It owns the design system; this skill composes with those primitives, it does not define them.
-- `prompt-manager skill read polish` — final finish and consistency at R3, after the design holds.
-- `prompt-manager skill read harness-goal-authoring` §6 "Convergence goals" — how to drive the build to genuine excellence without stopping at first green. Beauty has no mechanical oracle; the convergence loop plus the human checkpoints below are how "done" is decided.
+Use the relevant owner guidance already in context. Read `ux` for usability and responsive checks, `typography` when selecting type roles or faces, and `harness-goal-authoring` §6 for sustained convergence work.
 
 ### 1. Scope
 
@@ -66,119 +62,85 @@ Desktop composes in **space** (put things side by side); mobile composes in **se
 
 **Model the content once, compose it twice.** List a surface's data and actions device-independently first, with no layout commitment. Both media must serve that whole list. Never remove content on mobile; re-sequence it. Rank the list by "what is the user here for, right now?" — the highest-ranked item, and where it fits the next one or two, must be reachable without scrolling on the mobile viewport that `ux` defines; the fold is a pressure to demote, not a countable gate. Demote the rest to scroll-below, a collapsed section, persistent chrome, or an on-demand sheet.
 
-**Compose with components, not only CSS.**
-
-```
-                 Does only the arrangement change?
-                            │
-             ┌──────────────┴───────────────┐
-           YES                              NO
-            │                    (interaction model or the set
-            ▼                     of components changes)
-   CSS media / container query           │
-   — reflow is correct here              ▼
-                             Conditional composition: a breakpoint
-                             hook (useBreakpoint / useIsMobile,
-                             matchMedia, SSR-safe) selects different
-                             components off the SAME data hook
-```
-
-Check whether the design-system library already exports such a hook before writing one. A bottom sheet that a next-step bar opens cannot be pure CSS; it is a different component, so it needs conditional composition.
+**Choose the simplest composition that fits the task.** Use responsive CSS when content order and interaction stay the same. Use different components when the device changes the task flow. Reuse existing data and interaction logic; do not add a hook or component tree just to satisfy a layout rule.
 
 The 44px touch floor belongs to the library, not to call sites: `ControlBase` (so `Button` and `Pressable`) and `IconButton` raise every sub-44px size on a coarse pointer, so do not write `min-h-11` or a `[data-rcl-control]` override; opt a control out with `denseTapTarget` only for a deliberately dense strip (`scenarios/react-component-library/docs/reference/sizing-contract.md#touch-floor`).
 
-**Work mockup-first, and reserve exactly two human checkpoints.** Produce side-by-side desktop and mobile mockups in `scenarios/{{TARGET}}/docs/mockups/` before writing product code. A human ratifies the **concept** and the **mockups** — those two only. Everything after is autonomous; drive it to genuine excellence with the convergence loop in `harness-goal-authoring` §6. Do not add a third human gate into the goal text (`harness-goal-authoring` §6 explains why a named reviewer makes agents stop early).
-
-**Unify the surfaces under one concept.** A saturated market is not won with prettier cards; it is won with a coherent world. Choose one concept or metaphor and make every surface a vantage point within it. The concept is structure, not decoration — it drives copy, iconography, and layout, not just a color.
-
-**Layer the assets: procedural first, illustration sparingly.** Star fields, gradients, glow, and theme washes belong in code or SVG — crisp at any size, animatable, theme-aware, tiny, and about ninety percent of the felt beauty. Build that layer before generating any art. Generated hero illustrations are a small set — one motif in a few framings — and are a nice-to-have, not a blocker. Keep glow procedural; it does not survive baking into a raster.
-
 ### 2a. Build toward the current design target
 
-Keep one current target in the scenario's existing durable design document (§6): selected mockups, applicable amendments, retained capabilities and verified refinements. An atlas specifies the selected concept; it is not a command to reproduce an awkward artifact or drop useful behavior a screenshot omits. Within product, safety and authority constraints, the latest explicit user decision beats an older design choice; a question or agent preference is not user approval.
+**Prove one change in the actual consumer before expanding scope.** Label each render with its source (mockup, fixture with draft aliases, installed imports, or served app). Follow the public imports and lazy route that users open. A fixture adapter, shadow URL or registry link can diverge from that path. For shared changes follow the release steps in `ui-design-system-migration`. While a release is blocked, report the exact missing dependency and preserve untracked sources. Avoid polishing another parallel implementation.
+
+**Before drawing, trace the live journey.** Decide which regions to preserve, enhance, replace or create. Mount strong regions from their real callers. For TSX, start at the repo root.
+
+1. Run `node packages/ux-feature-audit-tools/component-region.mjs --list consumer.tsx` to find relative imports, call sites and likely fixture inputs. Add `--all` for package imports. Inspect local definitions and dynamic composition separately.
+2. Replace `--list consumer.tsx` with `consumer.tsx Component preview.tsx requiredProp` to extract one invocation. Bind its inputs. Share the import, export, prop and flag checks between preview and browser test as in `scenarios/web-console/ui/tests/e2e/archive-reader.mjs`.
+3. Replay the caller. If reuse is blocked, label any capture as a stand-in and name the implementation to retain.
+
+Use the existing design document (§5) for user decisions and constraints. Explore uncertain changes in the chosen style. Recheck preserved behavior after composition, including entry, failure and return. For example, a redesigned archive should open the existing reader at the matched message and return to the selected row. Improve on mockups as evidence warrants.
 
 | Input | Action |
 | --- | --- |
 | Explicit user amendment (for example, keep bottom navigation) | Preserve the request and provenance; update the target and affected assignments and review criteria. A clear in-scope amendment needs no new atlas or concept ratification. |
-| Ordinary reversible refinement within the concept and workflows | Use judgment, verify it, record it as agent-authored and adopt when evidence supports it; no operator decision per spacing or component choice. |
-| Ambiguous alternatives with a consequential tradeoff, changed concept, removed capability or changed authority | Keep the working behavior and put the specific unresolved choice to its owner; never select by taste or claim human approval. |
+| Reversible redesign within the assignment | Make the strongest change that better serves the target, even when it replaces the page structure, navigation, or interaction model. Preserve required capabilities and recovery paths. Keep the old path available until the new one works; get parallel critique when useful, but do not make review ceremony a gate. |
+| Capability, data, safety, or authority change | Prototype the user-visible consequences and recommend a choice. Preserve the current behavior until the authorized owner decides. Do not silently remove a capability or change who may act. |
 
-Judge a refinement against the same task, state, theme and viewport:
+Judge a redesign by whether users can complete their real tasks more clearly, with all required capabilities and recovery paths intact:
 
 - **Task and hierarchy:** clearer main task, fewer competing controls; primary and frequent actions easy to find, secondary tools in a labelled menu.
 - **Completeness and recovery:** the task completes with realistic data, shows state and recovers errors. For searchable lists, search and filter the full authorized scope before pagination, expose continuation and an honest end, cover lifecycle states including outstanding work, and keep selection, query and return context through drill-in; a limitation banner does not repair unreachable records.
 - **Composition:** a clear attention order: task and distinguishing record content first, routine freshness and scope metadata subordinate, warning emphasis only for actionable exceptions, related filters grouped. Familiar icon buttons for unambiguous compact actions (menu, close, overflow) with accessible names; clear primary, destructive or unfamiliar actions keep their labels.
-- **Component fit:** prefer a suitable governed shared component over custom CSS copying a defect; inspect its actual contract, and change published assets through their owner workflow.
+- **Component fit** — For a list, history or queue, start with the field mapping in `scenarios/react-component-library/docs/concepts/COLLECTIONS.md`. Keep domain behavior in the scenario. Verify the installed contract and repair shared defects through `ui-design-system-migration`.
 - **Access and device fit:** keyboard and focus (a coherent indicator on composed controls), labels, contrast, touch targets, zoom, responsive behavior and safe areas; inspect the actual scrolling panes with long real content and machine identifiers; a flush drawer drops the outer gutter, not inner padding or inset handling.
-- **Evidence:** before and after captures plus operated behavior, with a realistic large dataset, an older match, an outstanding item, no-match and continuation failure where they apply; a cleaner screenshot or a small fixture does not prove a better interaction.
+- **Evidence:** inspect the served result on relevant desktop and phone sizes, then operate the journeys and failure states the redesign could have broken. Use realistic data where content volume changes the layout. A screenshot alone does not prove the interaction works.
 
-Record each material amendment or refinement in the existing target's decision section (no separate feedback manager) with a descriptive or author-scoped stable ID (check duplicates during parallel edits, preserve concurrent entries, no shared sequential numbers), source, author, date, affected surfaces and states, intended change and preserved behavior, rationale and tradeoff, evidence, disposition (proposed, adopted, rejected, superseded) and any superseded ID. Keep user-approved and agent-authored distinct and never relabel an untested proposal adopted; batch routine finishing adjustments that share a rationale. Use independent review for material refinement judgments inside the existing acceptance route, add no human gate, and revise or revert if verification disproves the benefit. Send the target and IDs to the implementer and reviewer, reconcile active briefs and native completion predicates when acceptance changes, and verify receipt and application rather than counting a file write as adoption.
+Record a short note in the existing design document only when a change materially departs from the accepted direction or affects a product capability. State the affected journey, what remains supported, the reason, evidence, and whether it is a proposal or implemented. Do not create IDs, approval records, or review steps for routine design refinements. Continue with reversible work inside the assignment; ask for a decision only when the change crosses the capability, data, safety, or authority boundary above.
 
-Compare the served result against the effective target on desktop and phone (applicable themes, states, accessibility), recording in the existing ledger the source and build identity, reference, amendment or refinement ID, expected difference and remaining defect. A verified amendment or refinement is an expected difference and does not block completion; a missing requirement, unverified change or genuine defect stays open. Keep original images and history, update only representative mockups when useful, and never demand full atlas regeneration or relax the quality bar to close a mismatch count.
+### 2b. Repair a generic or over-designed interface
+
+Use this pass before styling a new direction or when a rendered draft could belong to another product. For public websites, keep the offer and proof workflow in `web-experience-design` and apply this pass to the composition.
+
+| Finding in the rendered draft | Change before the next render |
+| --- | --- |
+| Another product's name fits the screen and nothing else needs to change | Inspect rendered examples in the same task family. Name the exact move each example makes (such as grouping exceptions alongside the relevant entries), the choice it informs, and why it fits this task. Use `prompt-manager skill read reference-intelligence` when the existing references are weak. Keep the product's own type roles, layout and materials specific to its subject. |
+| Repeated cards, chips, or equivalent headings make everything compete | Put realistic content into an unstyled hierarchy. Cut each element whose removal costs the user no information, action, or orientation. Group related content with alignment and spacing first. Keep the main object and action apparent in a thumbnail preview. |
+| The new direction still feels like a template or empty shell | Pick a single distinctive focal point from the product's own content, proportion or behavior. If it disappears when the decoration is hidden, try a different composition. Keep long-use work areas visually quiet. Introduce an image, effect or motion where it makes the subject clearer, then inspect its smallest intended rendering. |
+| The first screen reads, but a later state or phone layout falls apart | Put real-length content in the main, empty and relevant failure states. Make the next action or recovery legible within each state. Change the order or interaction on phone where the task warrants it. |
+
+Render the current draft and revision at the target desktop and phone sizes with the same realistic data. Name the largest visible defect and the change that removes it. Re-render after fixing it and operate the affected journey, including recovery when in scope. A generic silhouette sends the work back to composition. Once the hierarchy, product specificity, and task hold, route remaining finish to `prompt-manager skill read polish`. Keep the compared captures and reference links with existing design evidence (R2, R8).
+
+Craft sources: local `~/.vrooli/research/library/design-intelligence/lists/08-ai-slop-tells-and-unslop.md` (L08.1, L08.3, L08.6, L08.9, L08.18, L08.20–23) and `01-ui-craft-rules.md` (L01.3, L01.7). The loop above works when those optional source notes are unavailable.
 
 ### 3. Archetype model — classify each surface, then compose
 
-Walk this table per surface. Two agents reading the same surface must land in the same row.
+Classify each surface with the closed registry at [`templates/design/archetypes.json`](../../../../../../../templates/design/archetypes.json); use its mobile guidance to choose effort, not to mandate a component tree.
 
-| Surface archetype | Signal | Dominant risk | Mobile composition |
-|---|---|---|---|
-| Dashboard / multi-panel | Several panels side by side | Worst desktop→mobile mismatch | Bespoke mobile tree: fold-first content, thumb-zone action bar, overflow into sheets |
-| List / feed | Repeating rows | Low — already mobile-native | CSS reflow to one column plus a FAB; do **not** over-build |
-| Form / settings | Many fields | A long-scroll wall of inputs | Guided sequence, or summary rows that drill into sub-screens |
-| Immersive single-task | One focal action | Desktop wastes space | Mobile may exceed desktop: full-screen, chrome removed |
-| Data table | Columns | Horizontal-scroll trap | Card list; surface the one key metric per row |
+Effort should follow the actual mismatch: change the mobile flow when the task needs it; keep lists and stable forms simple when reflow serves them. Do not add a separate component tree, hook, backdrop, mockup set, or maturity rung to satisfy a proxy. The outcome is a polished, complete experience whose implementation is easier to change.
 
-Effort is proportional to the mismatch: dashboards and immersive tasks earn bespoke mobile trees; lists and stable forms do not. Recognizing which surfaces need less is part of the skill.
+### 4. Anti-gaming
 
-A **primary surface** is a top-level route the user navigates to directly — an entry in the app's main navigation or router — not a modal, drawer, or sub-screen reached only by drill-in. The maturity ladder (§4) gates on primary surfaces.
-
-### 4. Experiential maturity ladder
-
-This skill owns the ladder. Every rung is gated by a verifiable artifact, run against `scenarios/{{TARGET}}/`. Record the current rung and evidence in the durable doc (§6).
-
-| Rung | What exists (verify) | When to stop here |
-|---|---|---|
-| **L0 Reflow-only** | `rg -l -e useBreakpoint -e useIsMobile -e useMediaQuery scenarios/{{TARGET}}/ui/src` is empty **and** `scenarios/{{TARGET}}/docs/mockups/` is absent. One component tree, CSS media queries only. | Never — this is the disappointing baseline. |
-| **L1 Mockups + concept** | Side-by-side desktop and mobile mockups for every primary surface under `scenarios/{{TARGET}}/docs/mockups/`; the unifying concept is named in the scenario's durable design doc (§6). | The design is agreed but not built. Stop here only to get the two human ratifications. |
-| **L2 Medium-composed** | The breakpoint hook exists (`rg -e useBreakpoint -e useIsMobile scenarios/{{TARGET}}/ui/src` is non-empty) and every Dashboard/Immersive/Table archetype surface renders distinct desktop and mobile component trees, not one reflowed tree. | Composition is real but the concept and assets are not yet applied everywhere. |
-| **L3 Concept + asset system** | The unifying concept is applied on every primary surface; the procedural visual layer exists as a dedicated component or stylesheet under `scenarios/{{TARGET}}/ui/src/` (for example a `*Backdrop`, `*Scene`, or `theme/*.css` module the primary surfaces render), confirmable by `rg` or `ls`; an image brief exists at `scenarios/{{TARGET}}/docs/mockups/image-generation-brief.md` when illustration is used. | The world is coherent; visual parity is not yet verified against the mockups. |
-| **L4 Beauty verified** | Desktop and mobile captures (and Day/Night when themed) exist and are compared to the current design target (§2a), with expected differences linked to adopted amendments/refinements and no unresolved required visual or behavior findings; the selected concept and mockups carry their human ratification. | Ceiling. Stop. Adding ornamentation past the concept is a regression (`improvement-do-and-dont`), not a higher rung. |
-
-The terminal "is it genuinely beautiful?" judgment has no mechanical oracle. The two human checkpoints establish the concept and selected mockups; §2a governs later amendments and refinements. L4 verifies the current target, operated behavior and comparison evidence; exact pixel-match totals are not a substitute for judgment.
-
-This L0–L4 ladder is the *experiential* axis; it is distinct from the R0–R4 scenario maturity ladder (`scenario-work-ladder`). A surface can be R3-mature yet L1 on experience.
-
-### 5. Anti-gaming
-
-- Reflow is not composition. Do not claim a mobile design from added breakpoints while the component tree and interaction model are unchanged (that stays L0/L1).
+- A breakpoint is not a design outcome. Choose reflow or a distinct interaction flow based on what helps the user complete the task.
 - Do not remove content to "fit" mobile. Missing content is a different, worse product; re-sequence instead.
-- Do not add visual ornamentation unmoored from the concept to look "designed". Decoration that the concept did not call for is a finding, not progress.
-- A screenshot that renders is not a design that is beautiful. Judge captures against the current design target (§2a), not against "it loads". Neither personal taste nor a shared-component label excuses lost behavior or an unverified deviation. The gaming definitions live in `improvement-do-and-dont`; cite it.
+- A screenshot that renders is not proof of quality. Judge the hierarchy, task completion, retained behavior, visual craft, and relevant device states. Neither a reference image nor a shared-component label excuses a worse result.
 
-### 6. Memory management
+### 5. Memory management
 
-Findings, the chosen concept, and the current maturity rung land in the scenario's durable design doc — `scenarios/{{TARGET}}/docs/ARCHITECTURE.md` or the closest existing design document — via `knowledge-observatory-tools`. Mockups and the image brief live under `scenarios/{{TARGET}}/docs/mockups/`. Do **not** create a standalone `*_AUDIT.md`; it freezes one session's view and rots. Read the durable doc and the existing mockups at session start so you extend the design rather than restart it.
+Read the closest existing design document and relevant references at session start. Put durable product decisions there; keep temporary exploration with the work. Do not create a standalone `*_AUDIT.md` for a session snapshot.
 
-### 7. Output expectations
-
-You may:
-- Add or update mockups under `scenarios/{{TARGET}}/docs/mockups/` and the concept in the scenario's design doc.
-- Add a breakpoint hook and per-medium component trees in `scenarios/{{TARGET}}/ui/src/`.
-- Add the procedural visual layer and an image-generation brief.
+### 6. Output expectations
 
 You must:
-- Design the content model once and compose it for both media before writing product code.
-- Classify each surface with the archetype table and match effort to the mismatch.
+- Preserve required product behavior while making large, reversible design and architecture improvements within the assignment.
+- Simplify code, styles, adapters, tests, and docs when the current structure obstructs the experience or makes redesign costly.
+- Use the archetype table to choose effort, not as a requirement to build a particular component tree.
 - Keep the guidance transferable — use `{{TARGET}}`, never a hardcoded scenario name.
 
 You must NOT:
-- Restyle components without addressing composition and interaction model.
-- Edit tokens or primitives owned by `ui-design-system-migration`, add features, or change data contracts.
-- Add a third human review gate into a convergence goal's text.
+- Treat a mockup, existing page structure, or local assignment wording as a reason to preserve a weak solution when a better reversible solution fits the requested outcome.
+- Remove a product capability or change data, safety, or authority behavior without the owning decision.
+- Add code, tests, docs, or process that do not reduce user friction or protect a real invariant.
 
 ### Troubleshooting & Edge Cases
 
-- **"It's responsive but doesn't change enough."** The component tree is frozen and only CSS reflows. This is L0/L1. Add the breakpoint hook and compose the high-mismatch surfaces as distinct trees (L2).
+- **"It's responsive but doesn't change enough."** Identify the task that remains awkward, then change its hierarchy or interaction flow. Add a separate component only when it solves that task better.
 - **A utility surface feels over-themed.** The concept was applied as decoration to a surface that did not need it. Lists and stable forms take restraint, not the full treatment (§3).
-- **The concept reads as a skin, not a structure.** It was added as color and imagery only. Push it into copy, iconography, and layout, or drop it.
-- **Beauty stalls because tests are green.** Green is not done for a design (§4, L4). Drive the build with the `harness-goal-authoring` §6 convergence loop.
+- **Beauty stalls because tests are green.** Green proves only the behaviors covered by those tests. Inspect the served result, operate the important journeys, and continue until the user's goal is met.

@@ -1,6 +1,6 @@
 import { choiceSettings, integerSettings, parseIntegerSetting } from '../config/settings'
 import { type WeatherId, type PeriodId, type QualityProfileId, type QualityState, type SceneId, type TuningOverride, type WorldTuning } from '../config'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { WorldClock } from '../config/clock'
 import { LeversPanel } from './LeversPanel'
 import { WorkbenchStatus, type WorkbenchSnapshot } from './WorkbenchStatus'
@@ -10,6 +10,8 @@ import { type WorldSettingsGroup, type WorldSettingsGroupSelection } from './set
 import { ObjectiveAuthorityEditor } from '@/components/objectives'
 
 export type PeriodMode = { kind: 'clock' } | { kind: 'fixed'; period: PeriodId }
+
+const legendColorStyle = (color: string): CSSProperties => ({ '--legend-color': color } as CSSProperties)
 
 export interface WorldSettingsContentProps {
   worldClock?: WorldClock
@@ -166,7 +168,7 @@ export function WorldSettingsContent({
               <button type="button" onClick={applySeed} className="rounded-md border border-border px-2.5 py-1 text-xs hover:bg-muted">Apply seed</button>
             </div>
             <p id="world-seed-help" className="text-xs text-muted-foreground">{integerSettings.seed.description}</p>
-            {seedError && <p id="world-seed-error" role="alert" className="text-xs text-red-600 dark:text-red-400">{seedError}</p>}
+            {seedError && <p id="world-seed-error" role="alert" className="text-xs text-app-danger dark:text-app-danger">{seedError}</p>}
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -258,7 +260,7 @@ export function WorldSettingsContent({
               onChange={event => overlay.onChange(event.target.checked)} />{label}</label>
             {overlay.enabled && <>
               <div className="flex flex-wrap gap-2">{overlay.legend.map(entry => <span key={entry.label} className="flex items-center gap-1">
-                <span aria-hidden="true" className="inline-block h-3 w-3 rounded" style={{ backgroundColor: entry.color }} />{entry.label}
+                <span aria-hidden="true" className="inline-block h-3 w-3 rounded bg-[var(--legend-color)]" style={legendColorStyle(entry.color)} />{entry.label}
               </span>)}</div>
               <p role="status">{overlay.status}</p>
               <p>{label === 'Biome overlay' ? 'Markers show committed biome assignments at terrain samples, including beneath water and structures.' : 'Markers show committed habitat eligibility. Gray means excluded; movement still follows navigation.'}</p>
@@ -276,7 +278,7 @@ export function WorldSettingsContent({
               catch (error) { setExportError(error instanceof Error ? error.message : 'Recipe export failed.') }
             }}>Export synthetic recipe</button>
           <p className="mt-1 text-xs text-muted-foreground">Available after a synthetic world is ready. Includes tuning, layout and renderer details.</p>
-          {exportError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{exportError}</p>}
+          {exportError && <p role="alert" className="text-xs text-app-danger dark:text-app-danger">{exportError}</p>}
           {levers.importRecipe && <label className="mt-2 block text-xs">Import synthetic recipe
             <input type="file" accept="application/json,.json" className="mt-1 block max-w-full" onChange={event => {
               const file = event.target.files?.[0]

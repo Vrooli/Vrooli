@@ -171,6 +171,14 @@ def analyze(source: str) -> dict:
     free_lines = _first_line(tree, free, want_store=False)
 
     shadow_lines = _first_line(tree, module_bound, want_store=True)
+    # symtable correctly records a module-level function/class definition as
+    # binding its name, but the AST represents that binding on the definition
+    # node rather than as a Name(Store). Include those declarations so the Go
+    # preflight can reject definitions of protected runtime verbs as well as
+    # ordinary assignments.
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name in module_bound:
+            shadow_lines.setdefault(node.name, int(node.lineno))
 
     return {
         "ok": True,

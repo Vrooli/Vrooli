@@ -51,7 +51,7 @@ For a flagged scenario, use `program-runtime library run program-runtime.scenari
 
 Read `signals.attention` and `signals.unavailable` (reads not performed: unknown, never zero) on sweeps; `fleet-fanout` unavailable means the scenario is down (journal, never estimate). A contract runs as `program-runtime library run <scenario>.<name> --input k=v`: the runner validates inputs, owns the session, waits once, prints the envelope and reclaims the session. Inputs are JSON-decoded when valid, so quote numeric, boolean or null strings (`--input 'window="7"'`). Branch only on envelope `status` and `errors[0].class`.
 
-**Portfolio and usage.** `portfolio-audit` then `usage-triage` grade which programs need attention (branch on `status`, `fought_it`, `abandoned`, `wrong_program`; never spend inference or lower a band to improve a score); `programs portfolio --window-days N` counts use; `program-runtime.local-work-snapshot` is one bounded read-only observation of local work across Agent Manager, Prompt Manager teams, Swarm and retained research (`docs/guides/local-work-bridge.md`; normally `partial`).
+**Portfolio and usage.** `portfolio-audit` then `usage-triage` grade which programs need attention (branch on `status`, `fought_it`, `abandoned`, `wrong_program`; never spend inference or lower a band to improve a score); `programs portfolio --window-days N` counts use; `program-runtime.local-work-snapshot` is one bounded read-only observation of local work across Agent Manager, Prompt Manager teams, Swarm, Research Desk topics/commissions and research workspace files (`docs/guides/local-work-bridge.md`; normally `partial`).
 
 ### Runtime verbs and learning verbs
 

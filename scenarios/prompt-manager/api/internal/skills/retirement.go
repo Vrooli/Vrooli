@@ -26,10 +26,14 @@ type SkillRetirementReview struct {
 	EvidenceRefs            []string `json:"evidenceRefs"`
 }
 
-var errSkillRetirementReview = errors.New("skill retirement review is incomplete or reports callers/use")
+var ErrSkillRetirementReview = errors.New("skill retirement review is incomplete or reports callers/use")
 
 type skillRetirementStore interface {
 	RetireSkill(ctx context.Context, id, actor, reason string, evidence []string) error
+}
+
+type skillRestoreStore interface {
+	RestoreSkill(ctx context.Context, id, actor, reason string) error
 }
 
 // RetireSkill removes a core/local authored skill from active discovery only
@@ -42,7 +46,7 @@ func (h *Handlers) RetireSkill(ctx context.Context, id string, review SkillRetir
 		review.GraphInboundEdges != 0 || review.RepositoryMentions != 0 ||
 		review.UsageReads90d != 0 || !review.ExternalCallersReviewed || review.ExternalCallerCount != 0 ||
 		!hasRequiredRetirementEvidence(review.EvidenceRefs) {
-		return errSkillRetirementReview
+		return ErrSkillRetirementReview
 	}
 	if h.metrics == nil {
 		return fmt.Errorf("cannot retire skill %s without current persisted usage metrics", id)
@@ -99,4 +103,33 @@ func (a *StoreAdapter) RetireSkill(ctx context.Context, id, actor, reason string
 	}
 	_, err := retirer.Retire(ctx, id, actor, reason, evidence)
 	return err
+}
+
+// RestoreSkill delegates restoration to the canonical file store. The store
+// records the restore event beside the original retirement evidence.
+func (h *Handlers) RestoreSkill(ctx context.Context, id, actor, reason string) error {
+	id, actor, reason = strings.TrimSpace(id), strings.TrimSpace(actor), strings.TrimSpace(reason)
+	if id == "" || actor == "" || reason == "" {
+		return errors.New("skill restore requires id, actor, and reason")
+	}
+	store, ok := h.storeFor(ctx).(skillRestoreStore)
+	if !ok {
+		return errors.New("skill store does not support retirement restore")
+	}
+	if err := store.RestoreSkill(ctx, id, actor, reason); err != nil {
+		return err
+	}
+	graph.InvalidateIfPresent(h.graphInvalidator)
+	return nil
+}
+
+// RestoreSkill delegates to the canonical file store's lifecycle history.
+func (a *StoreAdapter) RestoreSkill(ctx context.Context, id, actor, reason string) error {
+	retirer, ok := a.skillStore.(interface {
+		Restore(context.Context, string, string, string) error
+	})
+	if !ok {
+		return errors.New("underlying skill store does not support retirement restore")
+	}
+	return retirer.Restore(ctx, id, actor, reason)
 }

@@ -76,6 +76,6 @@ describe('SkillCardView', () => {
   it('shows dirty indicator', () => {
     const skills = [skill({ id: '1' })]
     render(<SkillCardView {...defaultProps} skills={skills} dirtyItemIds={new Set(['1'])} />)
-    expect(document.querySelector('.bg-amber-500')).toBeInTheDocument()
+    expect(document.querySelector('.bg-app-warning')).toBeInTheDocument()
   })
 })

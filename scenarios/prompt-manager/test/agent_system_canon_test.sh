@@ -134,31 +134,17 @@ check "No active reference to skill-principles" no_active_refs_to "skill-princip
 check "No active reference to team-shared-docs-design" no_active_refs_to "team-shared-docs-design"
 
 # ---------------------------------------------------------------------------
-# 5. Large-effort supervision front door and Swarm disposition boundary
+# 5. Swarm disposition boundary (finite delivery skills retired 2026-12-10)
 # ---------------------------------------------------------------------------
 
-# Protects: effort supervisors once read goal-home files as proof of admission and
-# re-launched unknown work (R6). grep -E, not rg: the test runs where rg is absent.
-supervisor_uses_owner_observation() {
-    local sup=scenarios/prompt-manager/store/skills/packs/core/large-effort-supervision/SKILL.md
-    grep -q 'agent-manager\.supervision-observation-read' scenarios/prompt-manager/store/agents/effort-supervisor/AGENT.md \
-      && grep -Eq 'unknown.*needs_review|needs_review.*blocked' "$sup" \
-      && grep -q 'authorized_by' "$sup" \
-      && grep -q 'activeEpoch.*do not prove native admission' scenarios/prompt-manager/store/agents/effort-supervisor/AGENT.md
+# Protects: the retired "delivery teams never use Swarm" wording returning, and Swarm
+# launching runs without a manager's grant (RULES.md construct table).
+swarm_disposition_lives_in_rules() {
+    grep -q "Launches runs only under a manager's grant" docs/agent-system/RULES.md \
+      && ! grep -rEq 'Delivery teams (never|do not) use Swarm' docs/agent-system scenarios/research-desk/skills
 }
 
-# Protects: orchestrators routing in-scope repairs out as new work, and the retired
-# delivery-team wording surviving the 2026-11-20 retirement (RULES.md construct table).
-orchestration_preserves_swarm_disposition() {
-    local orc=scenarios/prompt-manager/store/skills/packs/core/large-effort-orchestration/SKILL.md
-    grep -q 'inside the approved destination stay with this effort' "$orc" \
-      && grep -q 'outside it to its owner' "$orc" \
-      && grep -q "Swarm Manager launches" "$orc" \
-      && ! grep -Eq 'Delivery teams (never|do not) use Swarm' "$orc"
-}
-
-check "Supervisor bootstrap points to the bounded owner observation and preserves unknown work" supervisor_uses_owner_observation
-check "Orchestration distinguishes in-scope repair from new Swarm disposition" orchestration_preserves_swarm_disposition
+check "Swarm disposition lives in RULES.md and the retired delivery wording stays gone" swarm_disposition_lives_in_rules
 
 # ---------------------------------------------------------------------------
 # 5. Technique-registry pairing: doc + paired skill discipline

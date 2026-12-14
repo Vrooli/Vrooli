@@ -13,8 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/owneridentity"
 	"github.com/vrooli/api-core/servicetoken"
+	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
 
 type fakeTokenSource struct {
@@ -184,44 +187,39 @@ func TestQueuedServiceModeRefreshesRequestCredential(t *testing.T) {
 	var authHeaders []string
 	var taskID string
 	var runTaskID string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/tasks" || r.URL.Path == "/api/v1/runs") {
-			authHeaders = append(authHeaders, r.Header.Get("Authorization"))
-		}
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/api/v1/tasks":
-			var request CreateTaskRequest
-			if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Task == nil {
-				mu.Unlock()
-				http.Error(w, "invalid task request", http.StatusBadRequest)
-				return
-			}
-			taskID = request.Task.ID
-			request.Task.Status = "queued"
-			response, _ := json.Marshal(CreateTaskResponse{Task: request.Task})
-			_, _ = w.Write(response)
-		case "/api/v1/runs":
-			var request CreateRunRequest
-			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-				mu.Unlock()
-				http.Error(w, "invalid run request", http.StatusBadRequest)
-				return
-			}
-			runTaskID = request.TaskID
-			_, _ = w.Write([]byte(`{"run":{"id":"run-1","task_id":"` + request.TaskID + `","status":"RUN_STATUS_COMPLETE"}}`))
-		case "/api/v1/runs/run-1":
-			_, _ = w.Write([]byte(`{"run":{"id":"run-1","task_id":"` + taskID + `","status":"RUN_STATUS_COMPLETE"}}`))
-		default:
-			mu.Unlock()
+	fallback := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/runs/run-1" {
 			http.NotFound(w, r)
 			return
 		}
-		mu.Unlock()
-	}))
-	defer server.Close()
-	client := &AgentManagerClient{serviceToken: tokens, httpClient: server.Client(), testBaseURL: server.URL}
+		mu.Lock()
+		defer mu.Unlock()
+		_ = json.NewEncoder(w).Encode(GetRunResponse{Run: &Run{ID: "run-1", TaskID: taskID, Status: "RUN_STATUS_COMPLETE"}})
+	})
+	client := newConnectTestClientWithFallback(t, agentManagerConnectFixture{
+		createTask: func(_ context.Context, req *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
+			mu.Lock()
+			defer mu.Unlock()
+			authHeaders = append(authHeaders, req.Header().Get("Authorization"))
+			task := req.Msg.GetTask()
+			taskID = task.GetId()
+			task.Status = domainpb.TaskStatus_TASK_STATUS_QUEUED
+			return connect.NewResponse(&apipb.CreateTaskResponse{Task: task}), nil
+		},
+		createRun: func(_ context.Context, req *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+			mu.Lock()
+			defer mu.Unlock()
+			authHeaders = append(authHeaders, req.Header().Get("Authorization"))
+			runTaskID = req.Msg.GetTaskId()
+			return connect.NewResponse(&apipb.CreateRunResponse{Run: &domainpb.Run{Id: "run-1", TaskId: runTaskID, Status: domainpb.RunStatus_RUN_STATUS_COMPLETE}}), nil
+		},
+		getRun: func(_ context.Context, req *connect.Request[apipb.GetRunRequest]) (*connect.Response[apipb.GetRunResponse], error) {
+			mu.Lock()
+			defer mu.Unlock()
+			return connect.NewResponse(&apipb.GetRunResponse{Run: &domainpb.Run{Id: req.Msg.GetRunId(), TaskId: runTaskID, Status: domainpb.RunStatus_RUN_STATUS_COMPLETE}}), nil
+		},
+	}, fallback, nil)
+	client.serviceToken = tokens
 	teamStore, agentStore, root := setupExecutorTestEnv(t)
 	executor := newTestExecutor(t, teamStore, agentStore, client, root, NewRunRegistry(t.TempDir()), nil)
 	queueDir := t.TempDir()
@@ -347,22 +345,21 @@ func TestEnqueuedServiceTaskApprovalAndRefusalDoNotCreateRun(t *testing.T) {
 			taskPosts := 0
 			runPosts := 0
 			var taskAuthorization string
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method == http.MethodPost && r.URL.Path == "/api/v1/tasks" {
+			client := newConnectTestClient(t, agentManagerConnectFixture{
+				createTask: func(_ context.Context, req *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
 					taskPosts++
-					taskAuthorization = r.Header.Get("Authorization")
-					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(tc.status)
-					_, _ = w.Write([]byte(tc.body))
-					return
-				}
-				if r.Method == http.MethodPost && r.URL.Path == "/api/v1/runs" {
+					taskAuthorization = req.Header().Get("Authorization")
+					if tc.name == "approval_pending" {
+						return nil, approvalPendingConnectError(t, "task", "operator approval pending")
+					}
+					return nil, connect.NewError(connect.CodePermissionDenied, errors.New("service authorization refused"))
+				},
+				createRun: func(context.Context, *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
 					runPosts++
-				}
-				http.NotFound(w, r)
-			}))
-			defer server.Close()
-			client := &AgentManagerClient{serviceToken: tokens, httpClient: server.Client(), testBaseURL: server.URL}
+					return nil, connect.NewError(connect.CodeInternal, errors.New("run must not be created"))
+				},
+			})
+			client.serviceToken = tokens
 			teamStore, agentStore, root := setupExecutorTestEnv(t)
 			executor := newTestExecutor(t, teamStore, agentStore, client, root, nil, nil)
 			q := newTeamExecutionContext("team-1", executor, t.TempDir(), client)

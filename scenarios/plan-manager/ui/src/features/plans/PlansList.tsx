@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Plus } from "lucide-react";
 
-import { AsyncBoundary } from "../../components/AsyncBoundary";
+import { QueryStateBoundary as AsyncBoundary } from "../../components/QueryStateBoundary";
 import { PlanStatusChip } from "../../components/PlanStatusChip";
 import { SectionPanel } from "../../components/Surfaces";
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -13,6 +13,8 @@ import { formatDate } from "../../i18n/format";
 import { useTranslation } from "../../i18n";
 import { countPhases, planStatusDescriptor } from "../../lib/planStatus";
 import { useCreateFromTemplate, usePlansList, useTemplates } from "./usePlans";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 /**
  * PlansList — the plans board. Lists every plan (including archived) with its
@@ -59,19 +61,12 @@ export function PlansList() {
             <span className="text-xs font-medium text-app-muted-foreground">
               {t(strings.pages.plans.templateLabel)}
             </span>
-            <select
+            <RclSelect options={[{ value: "", label: String(t(strings.common.selectPlaceholder)) }, ...(templates.data ?? []).map((tpl) => ({ value: String(tpl.id), label: String(tpl.name) }))]}
               data-testid={selectors.plans.templateSelect}
               value={templateId}
-              onChange={(e) => setTemplateId(e.target.value)}
+              onValueChange={(selectedValue) => setTemplateId(selectedValue)}
               className="h-10 rounded-control border border-app-border bg-app-surface px-3 text-app-foreground"
-            >
-              <option value="">{t(strings.common.selectPlaceholder)}</option>
-              {(templates.data ?? []).map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
-                  {tpl.name}
-                </option>
-              ))}
-            </select>
+            ></RclSelect>
           </label>
           <label className="flex flex-1 flex-col gap-1 text-sm">
             <span className="text-xs font-medium text-app-muted-foreground">
@@ -108,7 +103,7 @@ export function PlansList() {
           data-testid={selectors.plans.list}
           className="overflow-x-auto rounded-panel border border-app-border bg-app-surface"
         >
-          <table className="w-full min-w-[40rem] border-collapse text-sm">
+          <Table mode="semantic" className="w-full min-w-[40rem] border-collapse text-sm">
             <caption className="sr-only">{t(strings.pages.plans.title)}</caption>
             <thead>
               <tr className="border-b border-app-border text-left text-xs uppercase tracking-wide text-app-muted-foreground">
@@ -173,7 +168,7 @@ export function PlansList() {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       </AsyncBoundary>
     </div>

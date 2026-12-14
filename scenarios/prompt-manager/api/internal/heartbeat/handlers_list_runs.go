@@ -31,6 +31,7 @@ type teamRunAccounting struct {
 	ObservedExecutions     int                  `json:"observedExecutions"`
 	DuplicateExecutions    int                  `json:"duplicateExecutions"`
 	UnavailableSummaries   int                  `json:"unavailableSummaries"`
+	EstimatedCostUSD       *float64             `json:"estimatedCostUSD"`
 	ActualModels           map[string]int       `json:"actualModels"`
 	UnknownModelExecutions int                  `json:"unknownModelExecutions"`
 	RuntimeStates          map[string]int       `json:"runtimeStates"`
@@ -126,6 +127,7 @@ func (h *Handlers) listTeamRunAccounting(w http.ResponseWriter, r *http.Request)
 			"Known PM-declared runs only; retained heartbeat history is a bounded sample and does not prove complete team history.",
 			"Window selects PM declarations by start time; owner state is observed now. Reads are not an atomic snapshot.",
 			"Execution identity uses runner-qualified sessions when present, otherwise run IDs; missing session identity can hide duplicates.",
+			"estimatedCostUSD sums reported run-summary estimates for observed deduplicated executions; it can be incomplete and is not an actual charge.",
 			"AM summaries do not qualify per-attempt token usage or actual charges. Terminal state does not establish outcome acceptance.",
 		}},
 	}
@@ -272,6 +274,8 @@ func (h *Handlers) listTeamRunAccounting(w http.ResponseWriter, r *http.Request)
 	}
 	out.ObservedExecutions = len(executions)
 	out.DuplicateExecutions = out.ObservedRuns - out.ObservedExecutions
+	var estimatedCostUSD float64
+	var hasEstimatedCost bool
 	for _, row := range executions {
 		out.RuntimeStates[row.RuntimeState]++
 		if strings.TrimSpace(row.ActualModel) == "" {
@@ -282,6 +286,17 @@ func (h *Handlers) listTeamRunAccounting(w http.ResponseWriter, r *http.Request)
 		if IsTerminalStatus(row.run.Status) && row.StopReason != "" {
 			out.TerminalReasons[row.StopReason]++
 		}
+		if len(row.run.Summary) > 0 {
+			summary := &ampb.RunSummary{}
+			if err := (protojson.UnmarshalOptions{DiscardUnknown: false}).Unmarshal(row.run.Summary, summary); err == nil &&
+				summary.CostEstimate >= 0 && hasJSONValue(row.run.Summary, "cost_estimate", "costEstimate") {
+				estimatedCostUSD += summary.CostEstimate
+				hasEstimatedCost = true
+			}
+		}
+	}
+	if hasEstimatedCost {
+		out.EstimatedCostUSD = &estimatedCostUSD
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)

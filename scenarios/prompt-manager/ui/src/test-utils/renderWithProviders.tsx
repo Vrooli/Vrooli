@@ -12,6 +12,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderOptions, type RenderResult } from '@testing-library/react'
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
+import { Toast } from '@vrooli/react-component-library/Toast/1'
+import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1'
 import { createTestQueryClient } from '@/test/query'
 
 export type TestProvider = (children: ReactNode) => ReactNode
@@ -61,7 +63,12 @@ export function renderWithProviders(
   const resolvedWithoutRouter = withRouter === undefined ? withoutRouter : !withRouter
 
   const Wrapper = ({ children }: { children: ReactNode }) => {
-    const providerTree = extraProviders ? extraProviders(children) : children
+    const providerTree = (
+      <ToastManagerProvider defaultDurationMs={4000} maxVisible={5}>
+        {extraProviders ? extraProviders(children) : children}
+        <Toast label="Notifications" />
+      </ToastManagerProvider>
+    )
     const wrapped = LegacyWrapper ? <LegacyWrapper>{providerTree}</LegacyWrapper> : providerTree
     const routed = resolvedWithoutRouter ? wrapped : (
       <MemoryRouter

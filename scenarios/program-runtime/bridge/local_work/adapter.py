@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, asdict
 from typing import Callable
 
-from .projection import Hold, Policy, canonical, digest, opaque, timestamp, project_v2, validate_projection
+from .projection import Hold, Policy, canonical, digest, opaque, timestamp, project_v4, validate_projection
 
 PATH = '/api/bridge/local-work-events'
 ORIGIN = 'https://decision-inbox-experiment.mdhalloran.chatgpt.site'
@@ -190,7 +190,7 @@ def validated_snapshot(receipt,now,policy):
     if not isinstance(raw,str):raise Hold('invalid_collector_receipt')
     strict_json(raw.encode(),65536)
     try:
-        snapshot=project_v2(receipt,now,policy)
+        snapshot=project_v4(receipt,now,policy)
         validate_projection(snapshot,policy.producer_max_age)
         return snapshot
     except (TypeError,KeyError,AttributeError) as exc:

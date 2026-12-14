@@ -8,8 +8,10 @@ vi.mock('@/hooks/useActionsData', () => ({
   useActionsData: vi.fn(),
 }))
 
-vi.mock('@/hooks/use-toast', () => ({
-  toast: vi.fn(),
+const toastMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/lib/notifications', () => ({
+  useNotifications: () => toastMock,
 }))
 
 vi.mock('@/lib/clipboard', () => ({

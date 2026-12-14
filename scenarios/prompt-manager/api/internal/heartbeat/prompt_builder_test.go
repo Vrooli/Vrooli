@@ -411,6 +411,63 @@ func TestBuildStructuredMatchesRenderedPromptContract(t *testing.T) {
 	}
 }
 
+func TestFrictionCuratorPromptUsesAppendOnlyClosureRoute(t *testing.T) {
+	ctx := context.Background()
+	files := newFileStore(t, paths.RootsForRepoStoreTest(t, "../../../store"))
+	builder := NewPromptBuilder(files.Teams().(*store.FileTeamStore), files.Agents().(*store.FileAgentStore))
+	sections, err := builder.BuildStructured(ctx, PromptBuildRequest{TeamID: "meta-optimization", AgentID: "friction-curator"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	heartbeat := promptSectionContent(sections, promptSectionKindHeartbeatTask)
+	agentFiles := promptSectionContent(sections, promptSectionKindAgentFile)
+	inboxFlow := promptSectionContent(sections, promptSectionKindInboxFlow)
+	var prompt strings.Builder
+	for _, section := range sections {
+		prompt.WriteString(section.Content)
+	}
+	if !strings.Contains(inboxFlow, "knowledge-close meta-optimization <id> --reason=stale") {
+		t.Fatal("generated Inbox Flow does not direct drops through append-only knowledge closure")
+	}
+	if !strings.Contains(inboxFlow, "knowledge-list meta-optimization --topic-prefix=friction-inbox/") {
+		t.Fatal("generated Inbox Flow does not own the friction inbox listing command")
+	}
+	for name, content := range map[string]string{"agent files": agentFiles, "HEARTBEAT.md": heartbeat} {
+		if strings.Contains(content, "knowledge-list") {
+			t.Errorf("%s duplicates inbox listing mechanics from generated Inbox Flow", name)
+		}
+		if strings.Contains(content, "knowledge-close") {
+			t.Errorf("%s duplicates closure mechanics from generated Inbox Flow", name)
+		}
+	}
+	if strings.Contains(heartbeat, "knowledge-close") {
+		t.Fatal("HEARTBEAT.md duplicates command mechanics from generated Inbox Flow")
+	}
+	if strings.Contains(promptSectionContent(sections, promptSectionKindResponsibilities), "knowledge-close") {
+		t.Fatal("RESPONSIBILITIES.md duplicates command mechanics from generated Inbox Flow")
+	}
+	if got := strings.Count(inboxFlow, "knowledge-close meta-optimization <id> --reason=routed-to"); got == 0 {
+		t.Fatal("generated Inbox Flow does not direct routed entries through append-only knowledge closure")
+	}
+	if !strings.Contains(prompt.String(), "the inbox query shows that latest topic while retaining history") {
+		t.Fatal("friction curator prompt does not explain that retagging leaves the inbox view while retaining history")
+	}
+	if !strings.Contains(prompt.String(), "does not remain open until the capability gap is fixed") {
+		t.Fatal("friction curator prompt does not close capability-work entries after routing")
+	}
+	for _, stale := range []string{
+		"it leaves the original row in the inbox query",
+		"leave the inbox entry until the gap is closed",
+	} {
+		if strings.Contains(heartbeat, stale) {
+			t.Errorf("friction curator prompt retains contradictory closure instruction %q", stale)
+		}
+	}
+	if strings.Contains(heartbeat, "team knowledge-delete meta-optimization") {
+		t.Fatal("friction curator prompt still exposes fixture-only knowledge deletion")
+	}
+}
+
 func TestBundledProductLeadersReceiveTheirCurrentDestination(t *testing.T) {
 	ctx := context.Background()
 	files := newFileStore(t, paths.RootsForRepoStoreTest(t, "../../../store"))

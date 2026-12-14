@@ -1,7 +1,7 @@
 {
   "createdAt": "2025-01-15T00:00:00Z",
   "defaultScope": "work-scope",
-  "description": "User experience quality across all interfaces",
+  "description": "Improve a scenario journey using product intent and evidence from the UX, UI Health, Experience Manager and Test Genie owners",
   "entry": "SKILL.md",
   "icon": "users",
   "id": "ux",
@@ -24,7 +24,7 @@
       "prompt-manager"
     ]
   },
-  "revision": 50,
+  "revision": 51,
   "schemaVersion": 1,
   "status": "active",
   "tags": [
@@ -37,5 +37,5 @@
     "visual",
     "ui"
   ],
-  "updatedAt": "2026-02-17T17:17:26Z"
+  "updatedAt": "2026-12-09T00:00:00Z"
 }

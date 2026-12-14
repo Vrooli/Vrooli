@@ -70,10 +70,11 @@ func Commands(ctx appctx.Context) cliapp.CommandGroup {
 		Title: "Graph",
 		Commands: []cliapp.Command{
 			{
-				Name:        "graph",
-				Aliases:     []string{"g"},
-				NeedsAPI:    true,
-				Description: "Relationship graph (show|dump|node|regenerate|orphaned-skills|skillless-agents|empty-teams|unaffiliated-agents|cliless-skills|popular|circular-refs|health|topics|operating-model|map|objectives|instruments|audit|drain-status)",
+				Name:          "graph",
+				Aliases:       []string{"g"},
+				NeedsAPI:      true,
+				PassHelpToRun: true,
+				Description:   "Relationship graph (show|dump|node|regenerate|orphaned-skills|skillless-agents|empty-teams|unaffiliated-agents|cliless-skills|popular|circular-refs|health|topics|operating-model|map|objectives|instruments|audit|drain-status)",
 				Run: func(args []string) error {
 					return route(ctx, args)
 				},
@@ -84,6 +85,9 @@ func Commands(ctx appctx.Context) cliapp.CommandGroup {
 
 func route(ctx appctx.Context, args []string) error {
 	if len(args) == 0 {
+		return printUsage()
+	}
+	if args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
 		return printUsage()
 	}
 
@@ -178,6 +182,8 @@ Subcommands:
                                       runtime finding
   operating-model <list|validate|diff|coverage> [--team X] [--id ID] [--json]
                                       Plan-of-record Mermaid contract checks
+  map [--json] [--write] [--depth team|member]
+                                      Render the team operating map; --write updates MAP.md
   objectives [--json]                 Objective coverage from the objective
                                       authority, both directions, with the
                                       retained declarations as drift context

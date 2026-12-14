@@ -10,11 +10,17 @@
  * - Storage location toggle (Core/Local)
  */
 
-import { useState, useRef, useEffect, useLayoutEffect, useCallback, type ReactNode } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, useCallback, type CSSProperties, type ReactNode } from 'react'
 import { copyToClipboard } from '@/lib/clipboard'
 import { ChevronRight, Copy, Check, FolderOpen, HardDrive } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { FolderType } from '@/types'
+
+const menuPositionStyle = (position: { top: number; left: number; right?: number }): CSSProperties => ({
+  '--menu-top': `${position.top}px`,
+  '--menu-left': `${position.left}px`,
+  '--menu-right': position.right === undefined ? undefined : `${position.right}px`,
+} as CSSProperties)
 
 interface FilePathMenuProps {
   /** The filename (e.g., "my-skill.md") */
@@ -320,16 +326,10 @@ export function FilePathMenu({
       {isOpen && (
         <div
           ref={dropdownRef}
-          style={{
-            position: 'fixed',
-            top: position.top,
-            left: position.right !== undefined ? position.left : position.left,
-            right: position.right,
-            width: position.right !== undefined ? 'auto' : undefined,
-            maxWidth: 'calc(100vw - 16px)',
-          }}
+          style={menuPositionStyle(position)}
           className={cn(
-            'z-50 bg-card border border-border rounded-lg shadow-lg',
+            'fixed top-[var(--menu-top)] left-[var(--menu-left)] max-w-[calc(100vw-16px)] z-50 bg-card border border-border rounded-lg shadow-lg',
+            position.right !== undefined && 'right-[var(--menu-right)] w-auto',
             'p-3 space-y-3'
           )}
         >
@@ -346,7 +346,7 @@ export function FilePathMenu({
                   className={cn(
                     'flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm transition-colors',
                     folder === 'core'
-                      ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/30'
+                      ? 'bg-app-success/20 text-app-success border border-app-success/30'
                       : 'bg-muted text-muted-foreground hover:text-foreground border border-transparent hover:border-border'
                   )}
                 >
@@ -438,7 +438,7 @@ export function FilePathMenu({
               >
                 <span className="text-foreground">Copy relative path</span>
                 {copiedRelative ? (
-                  <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <Check className="h-4 w-4 text-app-success flex-shrink-0" />
                 ) : (
                   <Copy className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 )}
@@ -455,7 +455,7 @@ export function FilePathMenu({
               >
                 <span className="text-foreground">Copy project path</span>
                 {copiedProject ? (
-                  <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <Check className="h-4 w-4 text-app-success flex-shrink-0" />
                 ) : (
                   <Copy className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 )}
@@ -472,7 +472,7 @@ export function FilePathMenu({
               >
                 <span className="text-foreground">Copy full path</span>
                 {copiedFull ? (
-                  <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <Check className="h-4 w-4 text-app-success flex-shrink-0" />
                 ) : (
                   <Copy className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 )}

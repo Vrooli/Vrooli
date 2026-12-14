@@ -47,12 +47,12 @@ const KIND_LABEL: Record<TopicNodeKind, string> = {
 
 const KIND_STYLES: Record<TopicNodeKind, string> = {
   member: 'bg-card border-border',
-  external: 'bg-amber-500/10 border-amber-500/40',
-  por_file: 'bg-blue-500/10 border-blue-500/40',
-  work_item: 'bg-rose-500/10 border-rose-500/40',
-  skill_proposal: 'bg-emerald-500/10 border-emerald-500/40',
-  backlog: 'bg-slate-500/10 border-slate-500/40',
-  knowledge_sink: 'bg-cyan-500/10 border-cyan-500/40',
+  external: 'bg-app-warning/10 border-app-warning/40',
+  por_file: 'bg-app-primary/10 border-app-primary/40',
+  work_item: 'bg-app-danger/10 border-app-danger/40',
+  skill_proposal: 'bg-app-success/10 border-app-success/40',
+  backlog: 'bg-app-surface/10 border-app-border/40',
+  knowledge_sink: 'bg-app-info/10 border-app-info/40',
 }
 
 function nodeLabel(label: string | undefined, fallbackId: string): string {
@@ -86,7 +86,7 @@ function TopicsGraphNodeComponent({ data }: TopicsGraphNodeProps) {
         'hover:bg-muted/50 hover:border-primary/50',
         KIND_STYLES[graphNode.kind],
         isSelected && 'ring-2 ring-primary/60',
-        errorCount > 0 && 'ring-2 ring-rose-500/70'
+        errorCount > 0 && 'ring-2 ring-app-danger/70'
       )}
       data-node-id={graphNode.id}
       data-node-kind={graphNode.kind}
@@ -117,8 +117,8 @@ function TopicsGraphNodeComponent({ data }: TopicsGraphNodeProps) {
             className={cn(
               'flex items-center gap-0.5 text-[10px] font-mono px-1 py-0.5 rounded',
               errorCount > 0
-                ? 'bg-rose-500/20 text-rose-300'
-                : 'bg-amber-500/20 text-amber-300'
+                ? 'bg-app-danger/20 text-app-danger'
+                : 'bg-app-warning/20 text-app-warning'
             )}
             title={`${errorCount} error(s), ${warningCount} warning(s)`}
           >

@@ -114,18 +114,19 @@ The choice is structural, recorded in `topics.json`: setting `intake[].classifie
 
 The draining member uses its taxonomy (`intake[].taxonomy`) and, when judgment is needed, its classifier skill (`intake[].classifier_skill`) to **route each entry exactly once**. The heartbeat builder generates a universal `# Inbox Flow` section that names the prefix, the loaded taxonomy, the classifier (if any), the destination schemas, and the dispatch table. The classifier is portable and team-agnostic — it returns a recommendation; the member's drain procedure picks the action.
 
-After routing, the entry must leave the **unrouted set**. The knowledge store is append-only (Source Ledger), so an entry cannot be moved or removed:
+After routing, the entry must leave the **unrouted set**. The knowledge store is append-only (Source Ledger), so prior versions remain in history; the current version can be retagged, and closure records hide dropped or work-routed entries:
 
-- `prompt-manager team knowledge-delete <team> <id>` refuses with an append-only error; use `knowledge-close` instead.
-- `prompt-manager team knowledge-update <team> <id> --topic="<destination-topic>"` appends a new version under the new topic. The original row stays under `<inbox-name>/*`, so a retag alone does not take the entry out of the inbox listing.
+- The Member Inbox's drop action and curator drop path use `prompt-manager team knowledge-close <team> <id> --reason=stale`; this appends a closure record and hides the item from the default unrouted view while retaining its source entry.
+- `prompt-manager team knowledge-delete <team> <id>` is fixture-only and refuses with an append-only error for Source Ledger-backed entries.
+- `prompt-manager team knowledge-update <team> <id> --topic="<destination-topic>"` appends a new version with the same entry ID. Team-corpus queries resolve the latest version per ID before applying the topic filter, so retagging moves the current view out of `<inbox-name>/*` while retaining prior versions in Source Ledger history.
 
-The routed outcome is therefore recorded, not enacted on the row:
+Use retagging for `observe` and `promote-to-canon`; use a closure record for `drop`, `file-work`, and `capability work` after the destination record or work item exists. The routed outcome and its history remain discoverable by the same entry ID:
 
 - **Promoted to permanent canon** — write the durable entry under its destination prefix (`audience-scan/<slug>`, `competitor-record/<slug>`, `hook-record/<slug>`, `monetization-benchmark-adjacent-record/<slug>`, etc.), citing the inbox entry id.
 - **Filed as Swarm Manager work** — file the item and cite the inbox entry id in it.
 - **Dropped** as weak / duplicate / out-of-scope — record the drop and its reason, citing the inbox entry id.
 
-A **closure record** keyed by the inbox entry id is how an entry leaves the unrouted set: the unrouted set is the `<inbox-name>/*` rows minus the ids that carry a closure record. Write one with `prompt-manager team knowledge-close <team> <id> --reason=fixed|stale|duplicate-of|routed-to [--ref=<id-or-destination>] [--note="..."]` (`--ref` is required for `duplicate-of` and `routed-to`). Default `knowledge-list` output hides closed entries; `--include-closed` shows them. Close every entry in the same run that routes it. Permanent canon never uses any topic under `<inbox-name>/`; it lives under whichever destination prefix matches the routed surface.
+A **closure record** keyed by the inbox entry ID is how a dropped or work-routed entry leaves the unrouted set. Write one with `prompt-manager team knowledge-close <team> <id> --reason=fixed|stale|duplicate-of|routed-to [--ref=<id-or-destination>] [--note="..."]` (`--ref` is required for `duplicate-of` and `routed-to`). Default `knowledge-list` output hides closed entries; `--include-closed` shows them. Close each dropped or work-routed entry in the same run; `observe`/`promote-to-canon` entries leave the inbox by retagging the latest version. Permanent canon never uses any topic under `<inbox-name>/`; it lives under whichever destination prefix matches the routed surface.
 
 ### Drain conflicts
 

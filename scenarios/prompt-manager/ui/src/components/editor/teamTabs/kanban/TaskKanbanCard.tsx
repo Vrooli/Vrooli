@@ -20,11 +20,11 @@ import type { TeamTask } from '@/services/heartbeatService'
 // ---------------------------------------------------------------------------
 
 const PRIORITY_STYLES: Record<string, { bg: string; text: string }> = {
-  P1: { bg: 'bg-red-500/20', text: 'text-red-300' },
-  P2: { bg: 'bg-orange-500/20', text: 'text-orange-300' },
-  P3: { bg: 'bg-yellow-500/20', text: 'text-yellow-300' },
-  P4: { bg: 'bg-blue-500/20', text: 'text-blue-300' },
-  P5: { bg: 'bg-slate-500/20', text: 'text-slate-300' },
+  P1: { bg: 'bg-app-danger/20', text: 'text-app-danger' },
+  P2: { bg: 'bg-app-warning/20', text: 'text-app-warning' },
+  P3: { bg: 'bg-app-warning/20', text: 'text-app-warning' },
+  P4: { bg: 'bg-app-primary/20', text: 'text-app-primary' },
+  P5: { bg: 'bg-app-surface/20', text: 'text-app-muted-foreground' },
 }
 
 // ---------------------------------------------------------------------------
@@ -157,7 +157,7 @@ export function TaskKanbanCard({
     allAgents?.find(a => a.id === agentId)?.appearance ?? null
 
   const memberName = members.find(m => m.agentId === task.assignee)?.displayName ?? task.assignee
-  const priorityStyle = PRIORITY_STYLES[task.priority] ?? { bg: 'bg-yellow-500/20', text: 'text-yellow-300' }
+  const priorityStyle = PRIORITY_STYLES[task.priority] ?? { bg: 'bg-app-warning/20', text: 'text-app-warning' }
   const noteCount = task.notes?.length ?? 0
 
   const cardContent = (
@@ -204,7 +204,7 @@ export function TaskKanbanCard({
         <button
           onClick={e => { e.stopPropagation(); onDeleteTask(task) }}
           onPointerDown={e => e.stopPropagation()}
-          className="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-red-500/10 transition-colors"
+          className="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-app-danger/10 transition-colors"
           title="Delete task"
         >
           <Trash2 className="h-3.5 w-3.5" />

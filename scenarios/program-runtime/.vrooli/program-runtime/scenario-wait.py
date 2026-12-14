@@ -37,7 +37,8 @@ else:
             if isinstance(row.get("scenario"), dict):
                 row = row["scenario"]
             verdict = str(row.get("verdict") or "unknown")
-            exit_code = row.get("exitCode", row.get("exit_code", 1))
+            default_exit_code = {"healthy": 0, "running": 0, "degraded": 2, "timeout": 124}.get(verdict, 1)
+            exit_code = row.get("exitCode", row.get("exit_code", default_exit_code))
             if isinstance(exit_code, bool) or not isinstance(exit_code, int) or exit_code not in (0, 1, 2, 124):
                 exit_code = 1
             envelope["signals"].update({

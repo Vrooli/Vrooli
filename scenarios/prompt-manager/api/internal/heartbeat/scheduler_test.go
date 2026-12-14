@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
 	repocontract "github.com/vrooli/repo-contract-go"
 	"prompt-manager/internal/store"
 )
@@ -474,28 +476,18 @@ func installedHeartbeatProfiles(t *testing.T) []*AgentProfile {
 func TestSchedulerReadOnlyStartupRecoveryAndActualCallback(t *testing.T) {
 	profiles := installedHeartbeatProfiles(t)
 	unavailable := true
-	var writes, reads int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/profiles" {
-			writes++
-			http.Error(w, "writes forbidden", 403)
-			return
-		}
+	exec := &captureExecutor{}
+	var reads int
+	client := newConnectTestClient(t, agentManagerConnectFixture{listProfiles: func(_ context.Context, _ *connect.Request[apipb.ListProfilesRequest]) (*connect.Response[apipb.ListProfilesResponse], error) {
 		reads++
 		response := &apipb.ListProfilesResponse{}
 		if !unavailable {
 			response.Profiles = profiles
 			response.Total = 2
 		}
-		body, err := protojson.Marshal(response)
-		if err != nil {
-			t.Error(err)
-		}
-		w.Write(body)
-	}))
-	defer server.Close()
-	exec := &captureExecutor{}
-	scheduler := NewScheduler(exec, newTestClient(t, server), &stubConfigStore{config: &store.HeartbeatConfig{Enabled: true}}, nil)
+		return connect.NewResponse(response), nil
+	}})
+	scheduler := NewScheduler(exec, client, &stubConfigStore{config: &store.HeartbeatConfig{Enabled: true}}, nil)
 	if err := scheduler.Schedule("team", "member", "@every 1s"); err != nil {
 		t.Fatal(err)
 	}
@@ -514,8 +506,8 @@ func TestSchedulerReadOnlyStartupRecoveryAndActualCallback(t *testing.T) {
 	if err := scheduler.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if reads != 3 || writes != 0 {
-		t.Fatalf("profile reads=%d writes=%d", reads, writes)
+	if reads != 3 {
+		t.Fatalf("profile reads=%d, want 3 read-only owner calls", reads)
 	}
 	next := scheduler.GetNextRun("team", "member")
 	if next == nil || next.IsZero() {
@@ -557,18 +549,10 @@ func TestSchedulerStartupRejectsInstallationDriftAndOverride(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			profiles := installedHeartbeatProfiles(t)
 			tc.change(profiles[0])
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodGet {
-					t.Errorf("write: %s", r.Method)
-				}
-				body, err := protojson.Marshal(&apipb.ListProfilesResponse{Profiles: profiles, Total: 2})
-				if err != nil {
-					t.Fatal(err)
-				}
-				w.Write(body)
-			}))
-			defer server.Close()
-			scheduler := NewScheduler(nil, newTestClient(t, server), nil, nil)
+			client := newConnectTestClient(t, agentManagerConnectFixture{listProfiles: func(context.Context, *connect.Request[apipb.ListProfilesRequest]) (*connect.Response[apipb.ListProfilesResponse], error) {
+				return connect.NewResponse(&apipb.ListProfilesResponse{Profiles: profiles, Total: 2}), nil
+			}})
+			scheduler := NewScheduler(nil, client, nil, nil)
 			if err := scheduler.Start(context.Background()); err == nil || scheduler.State().Running {
 				t.Fatalf("drift starts cron: %v", err)
 			}
@@ -603,7 +587,15 @@ func TestHistoricalProfileReadsIgnoreNewSchedulingEligibility(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	handlers := NewHandlers(HandlersDeps{AgentClient: newTestClient(t, server)})
+	client := newConnectTestClientWithFallback(t, agentManagerConnectFixture{listProfiles: func(context.Context, *connect.Request[apipb.ListProfilesRequest]) (*connect.Response[apipb.ListProfilesResponse], error) {
+		return connect.NewResponse(&apipb.ListProfilesResponse{Profiles: profiles}), nil
+	}, listRuns: func(_ context.Context, req *connect.Request[apipb.ListRunsRequest]) (*connect.Response[apipb.ListRunsResponse], error) {
+		if req.Msg.GetAgentProfileId() != profiles[0].GetId() {
+			t.Errorf("historical identity filter lost: %s", req.Msg.GetAgentProfileId())
+		}
+		return connect.NewResponse(&apipb.ListRunsResponse{Runs: []*domainpb.Run{{Id: "historic-run"}}, Total: 1}), nil
+	}}, server.Config.Handler, nil)
+	handlers := NewHandlers(HandlersDeps{AgentClient: client})
 	response := httptest.NewRecorder()
 	handlers.ListRuns(response, httptest.NewRequest(http.MethodGet, "/runs?profile_key="+profiles[0].ProfileKey, nil))
 	if response.Code != http.StatusOK || writes != 0 {

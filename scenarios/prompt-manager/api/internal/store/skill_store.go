@@ -36,32 +36,34 @@ type FileSkillStore struct {
 	roots            *filerouting.RoutedRoots
 	scenarioRoots    []string
 	scenarioCacheDir string
+	moveDir          func(string, string) error
+	appendLifecycle  func(string, *SkillRetirement) error
 }
 
 // NewFileSkillStore creates a new file-based skill store
 func NewFileSkillStore(configDir string) *FileSkillStore {
-	return &FileSkillStore{configDir: configDir}
+	return &FileSkillStore{configDir: configDir, moveDir: os.Rename}
 }
 
 // NewFileSkillStoreWithScenarioRoots indexes scenario-owned skills in addition
 // to prompt-manager's governed packs. The scenario directories remain the
 // source of truth; the registry only synthesizes read metadata.
 func NewFileSkillStoreWithScenarioRoots(configDir string, scenarioRoots ...string) *FileSkillStore {
-	return &FileSkillStore{configDir: configDir, scenarioRoots: append([]string(nil), scenarioRoots...)}
+	return &FileSkillStore{configDir: configDir, scenarioRoots: append([]string(nil), scenarioRoots...), moveDir: os.Rename}
 }
 
 // NewFileSkillStoreWithScenarioRootsAndCache adds a rebuildable derived index
 // for scenario-owned skills. The cache is never read as authority: deleting it
 // cannot hide a source skill, and rebuilding always walks the declared roots.
 func NewFileSkillStoreWithScenarioRootsAndCache(configDir, cacheDir string, scenarioRoots ...string) *FileSkillStore {
-	return &FileSkillStore{configDir: configDir, scenarioRoots: append([]string(nil), scenarioRoots...), scenarioCacheDir: cacheDir}
+	return &FileSkillStore{configDir: configDir, scenarioRoots: append([]string(nil), scenarioRoots...), scenarioCacheDir: cacheDir, moveDir: os.Rename}
 }
 
 // NewRoutedFileSkillStore creates a skill store whose Config-class root is
 // selected for every request. The primary root stays in use outside test mode;
 // a dev-routing lease redirects only test-mode requests to its disposable copy.
 func NewRoutedFileSkillStore(roots *filerouting.RoutedRoots) *FileSkillStore {
-	return &FileSkillStore{roots: roots}
+	return &FileSkillStore{roots: roots, moveDir: os.Rename}
 }
 
 func (s *FileSkillStore) forContext(ctx context.Context) (*FileSkillStore, error) {

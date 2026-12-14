@@ -204,6 +204,47 @@
           }
         },
         {
+          "name": "retire",
+          "description": "Retire an authored skill after a complete zero-caller and zero-use review.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SkillsService",
+            "method": "RetireSkill"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "restore-retired",
+          "description": "Restore a retired authored skill and append lifecycle provenance.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SkillsService",
+            "method": "RestoreRetiredSkill"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
           "name": "sync",
           "description": "Synchronize the skill catalog.",
           "binding": {
@@ -1314,6 +1355,22 @@
           }
         },
         {
+          "name": "spend",
+          "description": "Read bounded per-team run spend and unknown coverage.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "HeartbeatService",
+            "method": "ListRuns"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "execution-status",
           "description": "Read one team execution queue and retained ownership; not native process liveness.",
           "binding": {
@@ -1394,6 +1451,92 @@
               "network:internal",
               "filesystem:write"
             ]
+          }
+        },
+        {
+          "name": "knowledge-list",
+          "description": "List team knowledge entries.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TeamsService",
+            "method": "ListKnowledge"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "knowledge-add",
+          "description": "Add team knowledge with attributed evidence.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TeamsService",
+            "method": "AddKnowledge"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "knowledge-update",
+          "description": "Update a team knowledge entry.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TeamsService",
+            "method": "UpdateKnowledge"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "knowledge-delete",
+          "description": "Delete a team knowledge entry from the fixture store.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TeamsService",
+            "method": "DeleteKnowledge"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ],
+            "requires_confirmation": true
+          }
+        },
+        {
+          "name": "knowledge-close",
+          "description": "Record an owner disposition for a team knowledge entry.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TeamsService",
+            "method": "CloseKnowledge"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ],
+            "requires_confirmation": true
           }
         }
       ]
@@ -2143,86 +2286,6 @@
           }
         },
         {
-          "name": "operating-model-list",
-          "description": "List operating models.",
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "MemberflowService",
-            "method": "GetOperatingModels"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          }
-        },
-        {
-          "name": "operating-model-validate",
-          "description": "Validate operating models.",
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "MemberflowService",
-            "method": "ValidateOperatingModels"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          }
-        },
-        {
-          "name": "operating-model-diff",
-          "description": "Read operating-model drift.",
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "MemberflowService",
-            "method": "DiffOperatingModels"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          }
-        },
-        {
-          "name": "operating-model-coverage",
-          "description": "Read operating-model coverage.",
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "MemberflowService",
-            "method": "GetOperatingModelCoverage"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          }
-        },
-        {
-          "name": "map",
-          "description": "Read the operating-model map.",
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "MemberflowService",
-            "method": "GetOperatingMap"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          }
-        },
-        {
           "name": "objectives",
           "description": "Read memberflow objectives.",
           "binding": {
@@ -2288,6 +2351,28 @@
           }
         }
       ]
+    },
+    {
+      "name": "skill-set",
+      "commands": [
+        {
+          "name": "skill-set",
+          "description": "Validate a scenario skill-role set.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "DiscoveryService",
+            "method": "ValidateSkillSet"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ],
+      "flat": true
     }
   ],
   "measures": {
@@ -2386,6 +2471,76 @@
     ]
   },
   "omitted": [
+    {
+      "service": "AISearchService",
+      "method": "GetBudgetConfig",
+      "reason": "AI search budget settings are read by the interactive search settings UI; no standalone CLI command is provided."
+    },
+    {
+      "service": "AISearchService",
+      "method": "GetDiscoverFilterConfig",
+      "reason": "AI discovery filters are read by the interactive search settings UI; no standalone CLI command is provided."
+    },
+    {
+      "service": "AISearchService",
+      "method": "SearchActions",
+      "reason": "Semantic action search is used by discovery and authoring consumers; the CLI has no standalone action-search command."
+    },
+    {
+      "service": "AISearchService",
+      "method": "UpdateBudgetConfig",
+      "reason": "AI search budget settings are edited by the interactive search settings UI; no standalone CLI command is provided."
+    },
+    {
+      "service": "AISearchService",
+      "method": "UpdateDiscoverFilterConfig",
+      "reason": "AI discovery filters are edited by the interactive search settings UI; no standalone CLI command is provided."
+    },
+    {
+      "service": "AgentsService",
+      "method": "CreateFile",
+      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+    },
+    {
+      "service": "AgentsService",
+      "method": "DeleteFile",
+      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+    },
+    {
+      "service": "AgentsService",
+      "method": "GetFile",
+      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+    },
+    {
+      "service": "AgentsService",
+      "method": "GetSoul",
+      "reason": "The combined agent soul command is bound to ManageSoul so one typed method faithfully supports both read and update modes."
+    },
+    {
+      "service": "AgentsService",
+      "method": "ListAgentTeams",
+      "reason": "The UI uses generated agent membership reads; the CLI has no standalone membership-list command."
+    },
+    {
+      "service": "AgentsService",
+      "method": "ListFiles",
+      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+    },
+    {
+      "service": "AgentsService",
+      "method": "RenameFile",
+      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+    },
+    {
+      "service": "AgentsService",
+      "method": "SetFile",
+      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+    },
+    {
+      "service": "AgentsService",
+      "method": "SetSoul",
+      "reason": "The combined agent soul command is bound to ManageSoul so one typed method faithfully supports both read and update modes."
+    },
     {
       "service": "GraphService",
       "method": "GetHealthConfig",
@@ -2488,6 +2643,16 @@
     },
     {
       "service": "HeartbeatService",
+      "method": "ReconcileSupervision",
+      "reason": "Supervision reconciliation is an owner-side lifecycle operation; the CLI exposes read and operator control routes, not direct reconciliation."
+    },
+    {
+      "service": "HeartbeatService",
+      "method": "RefreshSupervision",
+      "reason": "Supervision refresh is an owner-side lifecycle operation; the CLI exposes read and operator control routes, not direct refresh."
+    },
+    {
+      "service": "HeartbeatService",
       "method": "RetryRun",
       "reason": "Retry is governed by heartbeat orchestration state and generated operations tooling rather than exposed as an unsafe generic CLI action."
     },
@@ -2513,8 +2678,33 @@
     },
     {
       "service": "MemberflowService",
+      "method": "DiffOperatingModels",
+      "reason": "Consumed by the graph operating-model diff subcommand; the grouped custom dispatcher is declared as an exception rather than a flat CLI RPC."
+    },
+    {
+      "service": "MemberflowService",
       "method": "GetMemberTopics",
       "reason": "Per-member topic assignment is an interactive team-design surface; the CLI exposes aggregate topic graph and drain-status evidence."
+    },
+    {
+      "service": "MemberflowService",
+      "method": "GetOperatingMap",
+      "reason": "Consumed by graph map, which composes output and supports an explicit local documentation write mode rather than one plain proto command."
+    },
+    {
+      "service": "MemberflowService",
+      "method": "GetOperatingModelCoverage",
+      "reason": "Consumed by the graph operating-model coverage subcommand; the grouped custom dispatcher is declared as an exception rather than a flat CLI RPC."
+    },
+    {
+      "service": "MemberflowService",
+      "method": "GetOperatingModels",
+      "reason": "Consumed by the graph operating-model list subcommand; the grouped custom dispatcher is declared as an exception rather than a flat CLI RPC."
+    },
+    {
+      "service": "MemberflowService",
+      "method": "GetOrientationCost",
+      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
     },
     {
       "service": "MemberflowService",
@@ -2527,54 +2717,89 @@
       "reason": "Member topic editing is a structured interactive workflow and is intentionally not exposed as a generic CLI mutation."
     },
     {
-      "service": "AISearchService",
-      "method": "SearchActions",
-      "reason": "Semantic action search is used by discovery and authoring consumers; the CLI has no standalone action-search command."
+      "service": "MemberflowService",
+      "method": "ValidateOperatingModels",
+      "reason": "Consumed by the graph operating-model validate subcommand; the grouped custom dispatcher is declared as an exception rather than a flat CLI RPC."
     },
     {
-      "service": "AgentsService",
-      "method": "CreateFile",
-      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+      "service": "ObjectivesService",
+      "method": "AcknowledgeObjective",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
     },
     {
-      "service": "AgentsService",
-      "method": "DeleteFile",
-      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+      "service": "ObjectivesService",
+      "method": "AddRelation",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
     },
     {
-      "service": "AgentsService",
-      "method": "GetFile",
-      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+      "service": "ObjectivesService",
+      "method": "AttachObjective",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
     },
     {
-      "service": "AgentsService",
-      "method": "GetSoul",
-      "reason": "The combined agent soul command is bound to ManageSoul so one typed method faithfully supports both read and update modes."
+      "service": "ObjectivesService",
+      "method": "DeleteObjective",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
     },
     {
-      "service": "AgentsService",
-      "method": "ListAgentTeams",
-      "reason": "The UI uses generated agent membership reads; the CLI has no standalone membership-list command."
+      "service": "ObjectivesService",
+      "method": "DeleteRelation",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
     },
     {
-      "service": "AgentsService",
-      "method": "ListFiles",
-      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+      "service": "ObjectivesService",
+      "method": "DetachObjective",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
     },
     {
-      "service": "AgentsService",
-      "method": "RenameFile",
-      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+      "service": "ObjectivesService",
+      "method": "GetObjective",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
     },
     {
-      "service": "AgentsService",
-      "method": "SetFile",
-      "reason": "Agent file editing is an interactive UI workflow and has no standalone CLI command."
+      "service": "ObjectivesService",
+      "method": "GetTeamAttachmentRevision",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
     },
     {
-      "service": "AgentsService",
-      "method": "SetSoul",
-      "reason": "The combined agent soul command is bound to ManageSoul so one typed method faithfully supports both read and update modes."
+      "service": "ObjectivesService",
+      "method": "ListObjectives",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
+    },
+    {
+      "service": "ObjectivesService",
+      "method": "ListRelations",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
+    },
+    {
+      "service": "ObjectivesService",
+      "method": "ListTeamAttachments",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
+    },
+    {
+      "service": "ObjectivesService",
+      "method": "ReorderObjectives",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
+    },
+    {
+      "service": "ObjectivesService",
+      "method": "ReorderTeamAttachments",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
+    },
+    {
+      "service": "ObjectivesService",
+      "method": "UpdateAttachment",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
+    },
+    {
+      "service": "ObjectivesService",
+      "method": "UpsertObjective",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
+    },
+    {
+      "service": "ObjectivesService",
+      "method": "ValidateObjectives",
+      "reason": "Objective and team-attachment graph operations are exposed through the interactive objective editor; no standalone CLI command is provided."
     },
     {
       "service": "SearchService",
@@ -2608,13 +2833,28 @@
     },
     {
       "service": "SkillsService",
-      "method": "GetSkillVariant",
+      "method": "CreateSkillVariant",
+      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
+    },
+    {
+      "service": "SkillsService",
+      "method": "DeleteSkillVariant",
       "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
     },
     {
       "service": "SkillsService",
       "method": "GetSkillReadReceipt",
       "reason": "Scenario CLIs call it to remind an agent run that has not read the skill governing a command; an agent reads a skill with skill read, and the answer covers only the caller's own verified run."
+    },
+    {
+      "service": "SkillsService",
+      "method": "GetSkillVariant",
+      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
+    },
+    {
+      "service": "SkillsService",
+      "method": "ListSkillVariants",
+      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
     },
     {
       "service": "SkillsService",
@@ -2653,6 +2893,16 @@
     },
     {
       "service": "TeamsService",
+      "method": "ExportClaudeCodeTeam",
+      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
+    },
+    {
+      "service": "TeamsService",
+      "method": "GetEffortWorkspaceContent",
+      "reason": "Effort workspace content is accessed through the interactive team workspace UI; no standalone CLI command is provided."
+    },
+    {
+      "service": "TeamsService",
       "method": "GetExclusiveMembers",
       "reason": "Exclusive membership is an editor-side relation aid, not a standalone CLI operation."
     },
@@ -2668,8 +2918,18 @@
     },
     {
       "service": "TeamsService",
+      "method": "ImportClaudeCodeTeam",
+      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
+    },
+    {
+      "service": "TeamsService",
       "method": "ListAvailableClaudeCodeTeams",
       "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
+    },
+    {
+      "service": "TeamsService",
+      "method": "ListEffortWorkspaces",
+      "reason": "Effort workspaces are accessed through the interactive team workspace UI; no standalone CLI command is provided."
     },
     {
       "service": "TeamsService",
@@ -2713,18 +2973,13 @@
     },
     {
       "service": "WorldService",
-      "method": "GetWorldConfig",
-      "reason": "World preferences are an interactive UI setting with no CLI command."
-    },
-    {
-      "service": "WorldService",
-      "method": "SetWorldConfig",
-      "reason": "World preferences are an interactive UI setting with no CLI command."
-    },
-    {
-      "service": "WorldService",
       "method": "GetLayout",
       "reason": "World layout overrides are edited in the world editor; no CLI command."
+    },
+    {
+      "service": "WorldService",
+      "method": "GetWorldConfig",
+      "reason": "World preferences are an interactive UI setting with no CLI command."
     },
     {
       "service": "WorldService",
@@ -2733,38 +2988,13 @@
     },
     {
       "service": "WorldService",
+      "method": "SetWorldConfig",
+      "reason": "World preferences are an interactive UI setting with no CLI command."
+    },
+    {
+      "service": "WorldService",
       "method": "StreamWorldFeed",
       "reason": "The world feed is a server stream consumed by the UI; the CLI reads runs through heartbeat commands."
-    },
-    {
-      "service": "SkillsService",
-      "method": "ListSkillVariants",
-      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
-    },
-    {
-      "service": "SkillsService",
-      "method": "CreateSkillVariant",
-      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
-    },
-    {
-      "service": "SkillsService",
-      "method": "DeleteSkillVariant",
-      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
-    },
-    {
-      "service": "MemberflowService",
-      "method": "GetOrientationCost",
-      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
-    },
-    {
-      "service": "TeamsService",
-      "method": "ImportClaudeCodeTeam",
-      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
-    },
-    {
-      "service": "TeamsService",
-      "method": "ExportClaudeCodeTeam",
-      "reason": "Removed: the feature protected no loop part and had no data; the handler returns unimplemented."
     }
   ],
   "exceptions": [
@@ -2772,6 +3002,41 @@
       "command": "agent",
       "class": "passthrough",
       "reason": "Legacy top-level dispatcher preserves the established agent subcommand UX while every governed leaf uses a generated Connect client."
+    },
+    {
+      "command": "goal",
+      "class": "external_delegation",
+      "reason": "Loads the goal-loop skill and passes the caller-supplied sentence into its first phase; it delegates the workflow instead of owning a single service operation."
+    },
+    {
+      "command": "graph cliless-skills",
+      "class": "passthrough",
+      "reason": "CLI-less skill detection is a local presentation query over the typed graph and does not own a distinct server operation."
+    },
+    {
+      "command": "graph dump",
+      "class": "passthrough",
+      "reason": "Renders the same typed GetGraph operation as graph show with full node and edge detail; it is a custom view, not a second API operation."
+    },
+    {
+      "command": "graph map",
+      "class": "passthrough",
+      "reason": "Composes the typed operating-map read with optional member detail and an explicit local MAP.md write mode."
+    },
+    {
+      "command": "graph operating-model",
+      "class": "passthrough",
+      "reason": "Dispatches list, validate, diff, and coverage views over four typed Memberflow operations through one custom subcommand group."
+    },
+    {
+      "command": "graph runtime",
+      "class": "passthrough",
+      "reason": "Runtime is a local renderer over the same typed topic graph used by graph topics; it does not own a second RPC."
+    },
+    {
+      "command": "heartbeat-control",
+      "class": "passthrough",
+      "reason": "The global heartbeat-control dispatcher preserves status, pause, resume, and policy UX while each governed operation is declared separately."
     },
     {
       "command": "member",
@@ -2789,44 +3054,14 @@
       "reason": "Legacy top-level dispatcher preserves the tag subcommand UX while every governed leaf uses a generated Connect client."
     },
     {
-      "command": "team",
+      "command": "team friction-capture",
       "class": "passthrough",
-      "reason": "Team is a multi-domain dispatcher spanning teams, heartbeat, and memberflow generated clients; its governed leaves remain separately declared."
+      "reason": "Friction capture validates typed flags or a complete JSON file, reads the stable topic for bounded repeats, and conditionally invokes AddKnowledge; it is not one RPC binding."
     },
     {
-      "command": "topic",
+      "command": "team heartbeat-control",
       "class": "passthrough",
-      "reason": "Legacy top-level dispatcher preserves taxonomy subcommands while every governed leaf uses a generated Connect client."
-    },
-    {
-      "command": "graph",
-      "class": "passthrough",
-      "reason": "The graph dispatcher preserves rich human renderers while its governed read and mutation leaves are declared separately."
-    },
-    {
-      "command": "graph cliless-skills",
-      "class": "passthrough",
-      "reason": "CLI-less skill detection is a local presentation query over the typed graph and does not own a distinct server operation."
-    },
-    {
-      "command": "graph runtime",
-      "class": "passthrough",
-      "reason": "Runtime is a local renderer over the same typed topic graph used by graph topics; it does not own a second RPC."
-    },
-    {
-      "command": "graph audit",
-      "class": "passthrough",
-      "reason": "Audit composes several read-only typed services and writes an optional local artifact, so it is not a single plain RPC command."
-    },
-    {
-      "command": "heartbeat-control",
-      "class": "passthrough",
-      "reason": "The global heartbeat-control dispatcher preserves status, pause, resume, and policy UX while each governed operation is declared separately."
-    },
-    {
-      "command": "team heartbeat-enable",
-      "class": "passthrough",
-      "reason": "Enable conditionally creates or updates a heartbeat after a live existence read, so it cannot truthfully bind to one RPC."
+      "reason": "Compatibility dispatcher for team heartbeat status, pause, resume, and policy; each underlying Connect operation is declared as its own governed command."
     },
     {
       "command": "team heartbeat-disable",
@@ -2834,9 +3069,14 @@
       "reason": "Disable updates an existing heartbeat; explicit on-demand creation uses CreateHeartbeat with disabled scheduling and no timer. It remains outside the one-binding-per-operation registry."
     },
     {
-      "command": "team responsibilities",
+      "command": "team heartbeat-enable",
       "class": "passthrough",
-      "reason": "Responsibilities combines read, inline write, and file-backed write modes; those control modes cannot be represented as one safe binding."
+      "reason": "Enable conditionally creates or updates a heartbeat after a live existence read, so it cannot truthfully bind to one RPC."
+    },
+    {
+      "command": "team heartbeat-fleet-health",
+      "class": "passthrough",
+      "reason": "Bounded fleet summary aggregates multiple typed team and heartbeat reads plus durable-product checks; it is not one RPC."
     },
     {
       "command": "team heartbeat-instructions",
@@ -2844,9 +3084,24 @@
       "reason": "Heartbeat instructions combines read, inline write, and file-backed write modes; those control modes cannot be represented as one safe binding."
     },
     {
-      "command": "team friction-capture",
+      "command": "team operating-contract",
       "class": "passthrough",
-      "reason": "Friction capture validates typed flags or a complete JSON file, reads the stable topic for bounded repeats, and conditionally invokes AddKnowledge; it is not one RPC binding."
+      "reason": "Projects the owner-provided TeamDetails operating contract into a focused human-readable view; it adds no distinct service operation."
+    },
+    {
+      "command": "team responsibilities",
+      "class": "passthrough",
+      "reason": "Responsibilities combines read, inline write, and file-backed write modes; those control modes cannot be represented as one safe binding."
+    },
+    {
+      "command": "team validate-contract",
+      "class": "passthrough",
+      "reason": "Uses owner-provided TeamDetails.validationFindings to return validation status and diagnostics; validation is a local projection of the owner read."
+    },
+    {
+      "command": "topic",
+      "class": "passthrough",
+      "reason": "Legacy top-level dispatcher preserves taxonomy subcommands while every governed leaf uses a generated Connect client."
     }
   ]
 }

@@ -3,13 +3,18 @@ package heartbeat
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/owneridentity"
+	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
+	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
 
 func TestAuth01DirectCreateRunPreservesOfferedProofWithoutDefaultMutation(t *testing.T) {
@@ -25,42 +30,49 @@ func TestAuth01DirectCreateRunPreservesOfferedProofWithoutDefaultMutation(t *tes
 			}
 			calls := 0
 			parent := "fixture-parent"
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls++
-				if r.URL.Path != "/api/v1/runs" {
-					t.Error("credential redirected")
-				}
-				if r.Header.Get("Authorization") != auth || r.Header.Get("X-Agent-Identity-Token") != runProof {
-					t.Error("offered channel dropped/substituted")
-				}
-				var req CreateRunRequest
-				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-					t.Error(err)
-				}
-				if req.ParentRunID == nil || *req.ParentRunID != parent {
-					t.Error("explicit parent lost")
-				}
-				data, _ := json.Marshal(req)
-				if strings.Contains(string(data), "fixture-owner") || strings.Contains(string(data), "fixture-run") {
-					t.Error("proof persisted in body")
-				}
-				if kind == "refused" {
-					w.WriteHeader(http.StatusForbidden)
-					_, _ = w.Write([]byte(auth + " " + runProof))
-					return
-				}
-				if kind == "redirect" {
+			if kind == "redirect" {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					calls++
+					if r.URL.Path != apiconnect.AgentManagerServiceCreateRunProcedure {
+						t.Errorf("request path = %q", r.URL.Path)
+					}
+					if r.Header.Get("Authorization") != auth || r.Header.Get("X-Agent-Identity-Token") != runProof {
+						t.Error("offered channel dropped/substituted")
+					}
 					w.Header().Set("Location", "/other")
 					w.WriteHeader(http.StatusTemporaryRedirect)
-					return
+				}))
+				defer srv.Close()
+				client := newTestClient(t, srv)
+				ctx := withCreateRunCaller(context.Background(), auth, runProof)
+				got, err := client.CreateRun(ctx, &CreateRunRequest{TaskID: "fixture-task", ParentRunID: &parent, IdempotencyKey: "fixture-key"})
+				if got != nil || err == nil || calls != 1 {
+					t.Fatalf("redirect outcome=%v calls=%d, want one refused request", err, calls)
 				}
-				_, _ = w.Write([]byte(`{"run":{"id":"fixture-accepted"}}`))
-			}))
-			defer srv.Close()
-			client := newTestClient(t, srv)
+				return
+			}
+			client := newConnectTestClient(t, agentManagerConnectFixture{
+				createRun: func(_ context.Context, req *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+					calls++
+					if req.Header().Get("Authorization") != auth || req.Header().Get("X-Agent-Identity-Token") != runProof {
+						t.Error("offered channel dropped/substituted")
+					}
+					if req.Msg.GetParentRunId() != parent {
+						t.Error("explicit parent lost")
+					}
+					data, _ := json.Marshal(req.Msg)
+					if strings.Contains(string(data), "fixture-owner") || strings.Contains(string(data), "fixture-run") {
+						t.Error("proof persisted in body")
+					}
+					if kind == "refused" {
+						return nil, connect.NewError(connect.CodePermissionDenied, errors.New("refused"))
+					}
+					return connect.NewResponse(&apipb.CreateRunResponse{Run: &domainpb.Run{Id: "fixture-accepted"}}), nil
+				},
+			})
 			ctx := withCreateRunCaller(context.Background(), auth, runProof)
 			got, err := client.CreateRun(ctx, &CreateRunRequest{TaskID: "fixture-task", ParentRunID: &parent, IdempotencyKey: "fixture-key"})
-			if kind == "refused" || kind == "redirect" {
+			if kind == "refused" {
 				if got != nil || err == nil || strings.Contains(err.Error(), "fixture-owner") {
 					t.Fatalf("refusal ignored or proof leaked: %v", err)
 				}
@@ -68,7 +80,7 @@ func TestAuth01DirectCreateRunPreservesOfferedProofWithoutDefaultMutation(t *tes
 				t.Fatalf("proof forwarding failed: %v", err)
 			}
 			if calls != 1 {
-				t.Fatalf("creation retried/redirected %d", calls)
+				t.Fatalf("creation attempted %d times", calls)
 			}
 			if createRunCaller(context.Background()) != (createRunCallerProof{}) {
 				t.Fatal("default proof changed")
@@ -102,14 +114,14 @@ func TestAuth01DirectCreateRunIngressRejectsMissingOrMalformedProofBeforeOwnerCa
 // authorizes this heartbeat's task+run, not an unrelated sibling.
 func TestAuth01CreateTaskCarriesTheHeartbeatCallerProof(t *testing.T) {
 	enforceAuth01(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer fixture-owner" || r.Header.Get("X-Agent-Identity-Token") != "fixture-run" {
-			t.Errorf("task leg did not carry the heartbeat caller proof: auth=%q identity=%q", r.Header.Get("Authorization"), r.Header.Get("X-Agent-Identity-Token"))
-		}
-		_, _ = w.Write([]byte(`{"task":{"id":"6a89415d-9f95-4ee0-a534-00619ce6fd5a"}}`))
-	}))
-	defer srv.Close()
-	client := newTestClient(t, srv)
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		createTask: func(_ context.Context, req *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
+			if req.Header().Get("Authorization") != "Bearer fixture-owner" || req.Header().Get("X-Agent-Identity-Token") != "fixture-run" {
+				t.Errorf("task leg did not carry the heartbeat caller proof: auth=%q identity=%q", req.Header().Get("Authorization"), req.Header().Get("X-Agent-Identity-Token"))
+			}
+			return connect.NewResponse(&apipb.CreateTaskResponse{Task: taskProto("6a89415d-9f95-4ee0-a534-00619ce6fd5a", "fixture", "", "")}), nil
+		},
+	})
 	_, err := client.CreateTask(withCreateRunCaller(context.Background(), "Bearer fixture-owner", "fixture-run"), &Task{Title: "fixture"})
 	if err != nil {
 		t.Fatal(err)
@@ -120,14 +132,14 @@ func TestAuth01CreateTaskCarriesTheHeartbeatCallerProof(t *testing.T) {
 // leg stays anonymous — it never fabricates a credential.
 func TestAuth01CreateTaskStaysAnonymousWithoutProof(t *testing.T) {
 	enforceAuth01(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "" || r.Header.Get("X-Agent-Identity-Token") != "" {
-			t.Error("task leg fabricated a proof none was supplied")
-		}
-		_, _ = w.Write([]byte(`{"task":{"id":"6a89415d-9f95-4ee0-a534-00619ce6fd5a"}}`))
-	}))
-	defer srv.Close()
-	client := newTestClient(t, srv)
+	client := newConnectTestClient(t, agentManagerConnectFixture{
+		createTask: func(_ context.Context, req *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
+			if req.Header().Get("Authorization") != "" || req.Header().Get("X-Agent-Identity-Token") != "" {
+				t.Error("task leg fabricated a proof none was supplied")
+			}
+			return connect.NewResponse(&apipb.CreateTaskResponse{Task: taskProto("6a89415d-9f95-4ee0-a534-00619ce6fd5a", "fixture", "", "")}), nil
+		},
+	})
 	if _, err := client.CreateTask(context.Background(), &Task{Title: "fixture"}); err != nil {
 		t.Fatal(err)
 	}
@@ -137,18 +149,19 @@ func TestAuth01RESTIngressPreservesCallerAndExactParent(t *testing.T) {
 	enforceAuth01(t)
 	for _, headers := range [][2]string{{"Bearer fixture-owner", ""}, {"", "fixture-run"}, {"Bearer fixture-owner", "fixture-run"}} {
 		calls := 0
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			calls++
-			if r.Header.Get("Authorization") != headers[0] || r.Header.Get("X-Agent-Identity-Token") != headers[1] {
-				t.Error("ingress lost offered proof")
-			}
-			var payload CreateRunRequest
-			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || payload.ParentRunID == nil || *payload.ParentRunID != "fixture-parent" {
-				t.Error("ingress lost exact parent")
-			}
-			_, _ = w.Write([]byte(`{"run":{"id":"fixture-run"}}`))
-		}))
-		h := &Handlers{agentClient: newTestClient(t, srv)}
+		client := newConnectTestClient(t, agentManagerConnectFixture{
+			createRun: func(_ context.Context, req *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
+				calls++
+				if req.Header().Get("Authorization") != headers[0] || req.Header().Get("X-Agent-Identity-Token") != headers[1] {
+					t.Error("ingress lost offered proof")
+				}
+				if req.Msg.GetParentRunId() != "fixture-parent" {
+					t.Error("ingress lost exact parent")
+				}
+				return connect.NewResponse(&apipb.CreateRunResponse{Run: &domainpb.Run{Id: "fixture-run"}}), nil
+			},
+		})
+		h := &Handlers{agentClient: client}
 		req := httptest.NewRequest(http.MethodPost, "/runs", strings.NewReader(`{"task_id":"fixture-task","parent_run_id":"fixture-parent"}`))
 		if headers[0] != "" {
 			req.Header.Set("Authorization", headers[0])
@@ -158,7 +171,6 @@ func TestAuth01RESTIngressPreservesCallerAndExactParent(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		h.CreateRun(w, req)
-		srv.Close()
 		if w.Code != http.StatusOK || calls != 1 {
 			t.Fatalf("ingress: status%d calls%d body%s", w.Code, calls, w.Body.String())
 		}

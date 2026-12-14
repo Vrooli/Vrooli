@@ -8,8 +8,11 @@
  * throughout the application for displaying agent colors.
  */
 
+import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import { DEFAULT_AGENT_COLORS, type AgentAppearance } from '@/types/agent'
+
+const pmColorStyle = (color: string): CSSProperties => ({ '--pm-color': color } as CSSProperties)
 
 interface AgentColorBadgeProps {
   /** Agent appearance colors */
@@ -52,18 +55,18 @@ export function AgentColorBadge({
       {/* Left column - stacked head (top) and body (bottom) */}
       <div className="flex-1 flex flex-col">
         <div
-          className="flex-1"
-          style={{ backgroundColor: headColor }}
+          className="flex-1 pm-dynamic-color"
+          style={pmColorStyle(headColor)}
         />
         <div
-          className="flex-1"
-          style={{ backgroundColor: bodyColor }}
+          className="flex-1 pm-dynamic-color"
+          style={pmColorStyle(bodyColor)}
         />
       </div>
       {/* Right column - accent */}
       <div
-        className="w-1/3"
-        style={{ backgroundColor: accentColor }}
+        className="w-1/3 pm-dynamic-color"
+        style={pmColorStyle(accentColor)}
       />
     </div>
   )

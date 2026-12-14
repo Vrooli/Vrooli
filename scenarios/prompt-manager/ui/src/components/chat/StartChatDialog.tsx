@@ -14,9 +14,9 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Search } from 'lucide-react'
-import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1.0.1'
+import { OverlayActionBar, type OverlayActionList } from '@vrooli/react-component-library/OverlayActionBar/1'
 import { cn } from '@/lib/utils'
-import { Dialog } from '@/components/shared/Dialog'
+import { Dialog } from '@vrooli/react-component-library/Dialog/1'
 import { ChatPanel } from './ChatPanel'
 import { getSkill } from '@/services/skillService'
 import {
@@ -210,18 +210,18 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
 
   return (
     <Dialog
-      isOpen={isOpen}
-      onClose={handleClose}
+      open={isOpen}
+      onClose={() => { if (!isLaunching) handleClose() }}
       title={phase === 'configure' ? 'Start Agent Chat' : 'Agent Chat'}
-      maxWidth="max-w-2xl"
-      isLoading={isLaunching}
-      className={phase === 'active' ? 'flex flex-col h-[80vh]' : undefined}
+      panelClassName={`max-w-2xl ${phase === 'active' ? 'flex flex-col h-[80vh]' : ''}`}
+      testId="prompt-manager-dialog"
+      closeLabel="Close dialog"
     >
       {phase === 'configure' ? (
         <div className="space-y-4">
           {/* Message input */}
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-app-muted-foreground mb-1">
               Message
             </label>
             <textarea
@@ -230,8 +230,8 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
               placeholder="What would you like to discuss?"
               rows={3}
               className={cn(
-                'w-full rounded-lg border border-white/10 bg-slate-800 px-3 py-2 text-sm text-white',
-                'placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary',
+                'w-full rounded-lg border border-white/10 bg-app-surface px-3 py-2 text-sm text-white',
+                'placeholder:text-app-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary',
               )}
               autoFocus
             />
@@ -239,23 +239,23 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
 
           {/* Skill selector */}
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-app-muted-foreground mb-1">
               Skills for context ({selectedSkillIds.size} selected)
             </label>
             <div className="relative mb-2">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-app-muted-foreground" />
               <input
                 type="text"
                 value={skillFilter}
                 onChange={(e) => setSkillFilter(e.target.value)}
                 placeholder="Filter skills..."
                 className={cn(
-                  'w-full rounded-lg border border-white/10 bg-slate-800 pl-9 pr-3 py-2 text-sm text-white',
-                  'placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary',
+                  'w-full rounded-lg border border-white/10 bg-app-surface pl-9 pr-3 py-2 text-sm text-white',
+                  'placeholder:text-app-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary',
                 )}
               />
             </div>
-            <div className="max-h-48 overflow-y-auto space-y-1 rounded-lg border border-white/10 bg-slate-800/50 p-2">
+            <div className="max-h-48 overflow-y-auto space-y-1 rounded-lg border border-white/10 bg-app-surface/50 p-2">
               {filteredSkills.map((skill) => (
                 <label
                   key={skill.id}
@@ -270,14 +270,14 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
                     onChange={() => toggleSkill(skill.id)}
                     className="rounded border-white/20"
                   />
-                  <span className="text-sm text-slate-200 truncate">{skill.name}</span>
+                  <span className="text-sm text-app-muted-foreground truncate">{skill.name}</span>
                   {skill.id === initialSkill.id && (
                     <span className="text-xs text-primary ml-auto flex-shrink-0">current</span>
                   )}
                 </label>
               ))}
               {filteredSkills.length === 0 && (
-                <p className="text-sm text-slate-500 text-center py-2">No skills match filter</p>
+                <p className="text-sm text-app-muted-foreground text-center py-2">No skills match filter</p>
               )}
             </div>
           </div>

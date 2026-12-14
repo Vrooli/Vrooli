@@ -63,7 +63,7 @@ func redactCreateRunCallerError(err error, proof createRunCallerProof) error {
 	if errors.As(err, &response) && response != nil {
 		prefix := "agent-manager error: "
 		detail := strings.TrimPrefix(message, prefix)
-		return &AgentManagerHTTPError{StatusCode: response.StatusCode, Code: response.Code, Message: detail, AdmissionReason: response.AdmissionReason}
+		return &AgentManagerHTTPError{StatusCode: response.StatusCode, Code: response.Code, Message: detail, AdmissionReason: response.AdmissionReason, Cause: response.Cause}
 	}
 	return fmt.Errorf("%s", message)
 }

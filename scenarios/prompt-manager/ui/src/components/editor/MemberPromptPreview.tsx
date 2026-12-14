@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { copyToClipboard } from '@/lib/clipboard'
 import { Copy, Code, FileText, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { toast } from '@/hooks/use-toast'
+import { useNotifications } from '@/lib/notifications'
 import type { PromptSection } from '@/lib/schemas'
 import * as agentService from '@/services/agentService'
 import { SectionCard } from './tabs/SectionCard'
@@ -25,6 +25,7 @@ export function MemberPromptPreview({
   agentId,
   onNavigateToFile,
 }: MemberPromptPreviewProps) {
+  const toast = useNotifications()
   const [sections, setSections] = useState<PromptSection[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,7 +66,7 @@ export function MemberPromptPreview({
     } catch {
       toast({ title: 'Copy failed', description: 'Unable to copy. Try again.' })
     }
-  }, [sections])
+  }, [sections, toast])
 
   const toggleCollapsed = useCallback((index: number) => {
     setCollapsedSections((prev) => {
@@ -153,7 +154,7 @@ export function MemberPromptPreview({
             Building prompt preview…
           </div>
         ) : error ? (
-          <div className="flex h-32 items-center justify-center text-sm text-amber-700 dark:text-amber-200">
+          <div className="flex h-32 items-center justify-center text-sm text-app-warning dark:text-app-warning">
             {error}
           </div>
         ) : sections.length === 0 ? (

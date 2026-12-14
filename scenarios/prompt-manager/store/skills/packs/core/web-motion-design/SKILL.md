@@ -59,6 +59,7 @@ Prefer `transform` and `opacity` where they express the effect. Avoid per-frame 
 #### 4. Preserve access and agency
 
 - Provide a `prefers-reduced-motion` version. Replace large movement with an immediate state change or a small opacity change.
+- Verify the effective animation is disabled in reduced-motion mode at each breakpoint that changes motion rules; a more-specific responsive selector can override a broad accessibility rule.
 - Do not rely on hover alone. Provide keyboard, touch, and pointer paths for meaningful interactions.
 - Keep motion interruptible. Never make visitors wait for a transition before they can read or act.
 - Pair motion with text or a visible state. Color, movement, or sound alone must not carry essential meaning.

@@ -45,7 +45,7 @@ export function SkillCardView(props: SkillCardViewProps) {
             <div className="flex items-center gap-2">
               {props.renderItemIcon ? <span className="shrink-0">{props.renderItemIcon(skill)}</span> : null}
               <span className="truncate text-xs font-medium text-foreground">{skill.name}</span>
-              {props.dirtyItemIds.has(skill.id) ? <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" /> : null}
+              {props.dirtyItemIds.has(skill.id) ? <span className="h-2 w-2 shrink-0 rounded-full bg-app-warning" /> : null}
             </div>
             {props.detailMode === 'full' && <>
               <p className="line-clamp-2 text-[10px] text-muted-foreground">{skill.description}</p>

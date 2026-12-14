@@ -86,7 +86,7 @@ func (h *handler) ValidateScenario(ctx context.Context, req *connect.Request[sce
 	executable := len(findings) == 0
 	findings = append(findings, h.portfolioFindings(ctx, scenario, &diagnostics)...)
 	if executable && req.Msg.GetIncludeExecution() {
-		findings = append(findings, h.executeFixtures(ctx, scenario)...)
+		findings = append(findings, h.executeFixtures(ctx, scenario, &diagnostics)...)
 	}
 	clean := len(findings) == 0
 	level := "L1"
@@ -659,7 +659,7 @@ func matchesExpectation(actual, expected any) bool {
 	}
 }
 
-func (h *handler) executeFixtures(ctx context.Context, scenario string) []string {
+func (h *handler) executeFixtures(ctx context.Context, scenario string, details ...*[]any) []string {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	count := 0
@@ -724,8 +724,9 @@ func (h *handler) executeFixtures(ctx context.Context, scenario string) []string
 				}
 				continue
 			}
-			if err != nil || result == nil || !result.Msg.GetTerminal() || result.Msg.GetProgram().GetStatus() != programsv1.ProgramStatus_PROGRAM_STATUS_SUCCEEDED {
+			if err != nil || result == nil || result.Msg == nil || !result.Msg.GetTerminal() || result.Msg.GetProgram().GetStatus() != programsv1.ProgramStatus_PROGRAM_STATUS_SUCCEEDED {
 				findings = append(findings, prefix+"execution_unavailable")
+				appendFixtureExecutionDiagnostic(details, declaration.Name, fixture.ID, result, err)
 				continue
 			}
 			stdout := result.Msg.GetProgram().GetStdout()
@@ -746,4 +747,44 @@ func (h *handler) executeFixtures(ctx context.Context, scenario string) []string
 		}
 	}
 	return findings
+}
+
+// appendFixtureExecutionDiagnostic exposes only bounded runtime classification.
+// Fixture inputs, stdout, raw errors, and FailureDetail can contain secrets or
+// private source context, so they are deliberately never copied into validation
+// diagnostics.
+func appendFixtureExecutionDiagnostic(details []*[]any, program, fixture string, result *connect.Response[libraryv1.RunDeclaredProgramResponse], runErr error) {
+	if len(details) == 0 || details[0] == nil || len(*details[0]) >= 128 {
+		return
+	}
+	diagnostic := map[string]any{
+		"kind": "fixture_execution_unavailable", "program": program, "fixture": fixture,
+		"failure_category": "runner_error", "status": "not_returned",
+		"message": "fixture execution did not return a successful terminal program; inspect the runtime classification and repair the declared program or runtime prerequisite",
+	}
+	if runErr != nil {
+		// Connect codes are a fixed protocol enum; err.Error() may contain input
+		// values, provider output, or other private failure detail.
+		diagnostic["connect_status"] = connect.CodeOf(runErr).String()
+	} else if result == nil || result.Msg == nil {
+		diagnostic["failure_category"] = "empty_response"
+	} else if !result.Msg.GetTerminal() {
+		diagnostic["failure_category"] = "execution_nonterminal"
+		diagnostic["status"] = "nonterminal"
+	} else if programResult := result.Msg.GetProgram(); programResult != nil {
+		diagnostic["status"] = programResult.GetStatus().String()
+		if cause := programResult.GetFailureCause(); cause != programsv1.FailureCause_FAILURE_CAUSE_UNSPECIFIED {
+			diagnostic["cause"] = cause.String()
+		}
+		if programResult.GetStatus() == programsv1.ProgramStatus_PROGRAM_STATUS_SUCCEEDED {
+			diagnostic["failure_category"] = "unexpected_program_result"
+		} else if programResult.GetStatus() == programsv1.ProgramStatus_PROGRAM_STATUS_FAILED {
+			diagnostic["failure_category"] = "program_failed"
+		} else {
+			diagnostic["failure_category"] = "program_status_unavailable"
+		}
+	} else {
+		diagnostic["failure_category"] = "program_missing"
+	}
+	*details[0] = append(*details[0], diagnostic)
 }

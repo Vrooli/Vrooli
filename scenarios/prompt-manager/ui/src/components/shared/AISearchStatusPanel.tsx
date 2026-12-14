@@ -128,8 +128,8 @@ export function AISearchStatusPanel({ active, compact }: AISearchStatusPanelProp
               'inline-flex items-center gap-1 rounded-full px-2 py-0.5 w-fit',
               status
                 ? status.available
-                  ? 'bg-green-500/15 text-green-400'
-                  : 'bg-amber-500/15 text-amber-400'
+                  ? 'bg-app-success/15 text-app-success'
+                  : 'bg-app-warning/15 text-app-warning'
                 : 'bg-muted text-muted-foreground'
             )}
           >
@@ -174,10 +174,10 @@ export function AISearchStatusPanel({ active, compact }: AISearchStatusPanelProp
         </div>
         {statusError && <div className="text-xs text-destructive">{statusError}</div>}
         {status?.message && !status.available && (
-          <div className="text-xs text-amber-500">{status.message}</div>
+          <div className="text-xs text-app-warning">{status.message}</div>
         )}
         {status?.available && status.indexedCount === 0 && (
-          <div className="text-xs text-amber-500">
+          <div className="text-xs text-app-warning">
             No embeddings indexed yet. Run reindex to enable AI results.
           </div>
         )}
@@ -206,8 +206,8 @@ export function AISearchStatusPanel({ active, compact }: AISearchStatusPanelProp
             'inline-flex items-center gap-1 rounded-full px-2 py-0.5',
             status
               ? status.available
-                ? 'bg-green-500/15 text-green-400'
-                : 'bg-amber-500/15 text-amber-400'
+                ? 'bg-app-success/15 text-app-success'
+                : 'bg-app-warning/15 text-app-warning'
               : 'bg-muted text-muted-foreground'
           )}
         >
@@ -252,10 +252,10 @@ export function AISearchStatusPanel({ active, compact }: AISearchStatusPanelProp
       </div>
       {statusError && <div className="mt-1 text-xs text-destructive">{statusError}</div>}
       {status?.message && !status.available && (
-        <div className="mt-1 text-xs text-amber-500">{status.message}</div>
+        <div className="mt-1 text-xs text-app-warning">{status.message}</div>
       )}
       {status?.available && status.indexedCount === 0 && (
-        <div className="mt-1 text-xs text-amber-500">
+        <div className="mt-1 text-xs text-app-warning">
           No embeddings indexed yet. Run reindex to enable AI results.
         </div>
       )}
