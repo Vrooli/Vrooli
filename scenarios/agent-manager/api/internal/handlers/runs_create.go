@@ -242,6 +242,10 @@ func (h *Handler) CreateRun(w http.ResponseWriter, r *http.Request) {
 		if len(inline.ExtraFlags) > 0 || inline.ClearExtraFlags {
 			req.ExtraFlags = protoconv.RunnerExtraFlagsFromProto(inline.ExtraFlags)
 		}
+		if len(inline.McpServers) > 0 || inline.ClearMcpServers {
+			req.MCPServers = append([]string(nil), inline.McpServers...)
+			req.ClearMCPServers = inline.ClearMcpServers
+		}
 		if inline.NetworkAccess != nil {
 			na := protoconv.NetworkAccessFromProto(inline.GetNetworkAccess())
 			req.NetworkAccess = &na
@@ -603,13 +607,10 @@ func (h *Handler) listRunsProto(ctx context.Context, req *apipb.ListRunsRequest,
 		opts.Offset = int(req.GetOffset())
 	}
 
-	runs, err := h.svc.ListRuns(ctx, opts)
-	if err != nil {
-		return nil, err
-	}
-	// total is the size of the filtered population, independent of paging, so
-	// a limit=1 request answers "how many runs have this status".
-	total, err := h.svc.CountRuns(ctx, opts)
+	// The repository reads page and total in one SQLite snapshot, so a status
+	// transition cannot splice rows from one population with a matching count
+	// from a later population.
+	runs, total, err := h.svc.ListRunsWithTotal(ctx, opts)
 	if err != nil {
 		return nil, err
 	}

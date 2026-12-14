@@ -17,14 +17,14 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "../components/ui/dialog";
+} from "@vrooli/react-component-library/Dialog/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../components/ui/label";
 import { RoleSelector } from "../components/RoleSelector";
@@ -42,7 +42,7 @@ import { useConfirmAction } from "../components/feedback/useConfirmAction";
 import { readableTitle } from "../lib/runPresentation";
 import { TaskDetail } from "../components/TaskDetail";
 import { ContextAttachmentEditor } from "../components/ContextAttachmentEditor";
-import { useViewportSize } from "../hooks/useViewportSize";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useTasksRunDialogState } from "../hooks/useTasksRunDialogState";
 
 interface TasksPageProps {
@@ -150,7 +150,7 @@ export function TasksPage({
   const createTaskFormRef = useRef<HTMLFormElement>(null);
   const editTaskFormRef = useRef<HTMLFormElement>(null);
   const createProfileFormRef = useRef<HTMLFormElement>(null);
-  const { isDesktop } = useViewportSize();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
   const [searchParams] = useSearchParams();
   const taskIdParam = searchParams.get("taskId");
 
@@ -331,7 +331,7 @@ export function TasksPage({
 
   const taskActions = useConfirmAction("task-action");
   const taskTitle = (taskId: string) => readableTitle(tasks.find((task) => task.id === taskId)?.title ?? "");
-  const handleCancel = (taskId: string) => taskActions.confirm({
+  const handleCancel = (taskId: string) => taskActions.request({
     title: "Cancel task?",
     description: "Its active runs stop and the task is marked cancelled. History is kept.",
     confirmLabel: "Cancel task",
@@ -340,7 +340,7 @@ export function TasksPage({
     action: () => onCancelTask(taskId),
   });
 
-  const handleDelete = (taskId: string) => taskActions.confirm({
+  const handleDelete = (taskId: string) => taskActions.request({
     title: "Delete task?",
     description: "The task and its record are removed permanently. This cannot be undone.",
     confirmLabel: "Delete task",

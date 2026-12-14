@@ -4,7 +4,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "./ui/label";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
-import { Badge } from "./ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import type { ContextAttachmentData } from "../types";
 
 interface ContextAttachmentEditorProps {

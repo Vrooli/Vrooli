@@ -5,12 +5,12 @@ import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import type { WorkflowExecution } from "@vrooli/proto-types/agent-manager/v1/domain/workflow_pb";
 import { WorkflowExecutionStatus } from "@vrooli/proto-types/agent-manager/v1/domain/workflow_pb";
 import { useWorkflowExecutions, type WorkflowTraceView } from "../hooks/useApi";
-import { Badge } from "../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { DataState } from "../components/feedback/DataState";
 import { ErrorNotice } from "../components/feedback/ErrorNotice";
-import { useViewportSize } from "../hooks/useViewportSize";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 
 const statusNames: Record<number, string> = {
   [WorkflowExecutionStatus.PENDING]: "pending",
@@ -43,7 +43,7 @@ export function WorkflowsPage() {
   const [signalName, setSignalName] = useState("");
   const [signalPayload, setSignalPayload] = useState("{}");
   const [confirmCancel, setConfirmCancel] = useState(false);
-  const { isDesktop } = useViewportSize();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
   // Desktop shows list and detail side by side and opens the newest execution;
   // a phone shows one at a time, so detail opens only on an explicit tap.
   const [phoneDetailOpen, setPhoneDetailOpen] = useState(false);

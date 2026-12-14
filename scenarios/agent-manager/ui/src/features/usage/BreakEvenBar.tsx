@@ -30,9 +30,16 @@ export function BreakEvenBar({ value }: { value: BreakEven }) {
       <p className="m-0 text-sm" data-testid="break-even-sentence">{breakEvenSentence(value)}</p>
       <div role="img" aria-label={`Used ${formatRatio(value.used.value)} the reference tokens per accepted outcome, range ${ratioRangeText(value.used)}; break-even on these units is ${formatRatio(value.advantage)}. ${OUTCOME_TEXT[outcome]}`} className="relative h-6 w-full">
         <div className="absolute inset-x-0 top-2 h-2.5 rounded bg-muted" />
-        <div className={`absolute left-0 top-2 h-2.5 rounded-l ${FILL[outcome]}`} style={{ width: at(value.used.value) }} />
-        <div className="absolute top-0.5 h-5 border-x-2 border-foreground/70" style={{ left: at(value.used.low), width: `max(2px, calc(${at(value.used.high)} - ${at(value.used.low)}))` }} data-testid="break-even-range" />
-        <div className="absolute -top-0.5 h-7 w-0.5 bg-foreground" style={{ left: at(value.advantage) }} data-testid="break-even-marker" />
+        <div className={`absolute left-0 top-2 h-2.5 rounded-l ${FILL[outcome]}`} style={{
+          width: at(value.used.value),
+        }} />
+        <div className="absolute top-0.5 h-5 border-x-2 border-foreground/70" style={{
+          left: at(value.used.low),
+          width: `max(2px, calc(${at(value.used.high)} - ${at(value.used.low)}))`,
+        }} data-testid="break-even-range" />
+        <div className="absolute -top-0.5 h-7 w-0.5 bg-foreground" style={{
+          left: at(value.advantage),
+        }} data-testid="break-even-marker" />
       </div>
       <div className="flex justify-between gap-2 text-xs text-muted-foreground">
         <span>Used {formatRatio(value.used.value)} ({ratioRangeText(value.used)})</span>

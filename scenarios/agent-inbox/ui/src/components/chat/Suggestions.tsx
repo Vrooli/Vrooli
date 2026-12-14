@@ -102,7 +102,7 @@ export function Suggestions({
           </nav>
         </div>
         {onCreateTemplate && (
-          <button onClick={() => onCreateTemplate(currentModePath)} className="flex items-center gap-1 px-2 py-1 text-xs rounded-md bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 transition-colors">
+          <button onClick={() => onCreateTemplate(currentModePath)} className="flex items-center gap-1 px-2 py-1 text-xs rounded-md bg-app-primary/20 text-indigo-300 hover:bg-app-primary/30 transition-colors">
             <Plus className="h-3 w-3" />New
           </button>
         )}
@@ -122,7 +122,7 @@ export function Suggestions({
         {sortedTemplates.map((template) => {
           const IconComponent = getIconComponent(template.icon);
           return (
-            <div key={template.id} className="group relative flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-600/10 border border-indigo-500/20 text-sm text-indigo-200 hover:bg-indigo-600/20 hover:border-indigo-500/30 transition-all cursor-pointer" onClick={() => handleTemplateClick(template)}>
+            <div key={template.id} className="group relative flex items-center gap-2 px-3 py-1.5 rounded-lg bg-app-primary/10 border border-indigo-500/20 text-sm text-indigo-200 hover:bg-app-primary/20 hover:border-indigo-500/30 transition-all cursor-pointer" onClick={() => handleTemplateClick(template)}>
               {IconComponent && <IconComponent className="h-4 w-4" />}
               <span>{template.name}</span>
               <div className="hidden group-hover:flex items-center gap-1 ml-1">

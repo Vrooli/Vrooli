@@ -1,16 +1,16 @@
 // Status dialog showing health and WebSocket connection details
 
 import { AlertCircle, CheckCircle2, Wifi, WifiOff } from "lucide-react";
-import { Badge } from "../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { formatDuration } from "../../lib/format";
 import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogBody,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "../ui/dialog";
+} from "@vrooli/react-component-library/Dialog/1";
 import type { HealthResponse, JsonValue } from "../../types";
 import { healthView } from "../../lib/healthState";
 import { jsonValueToPlain } from "../../lib/utils";

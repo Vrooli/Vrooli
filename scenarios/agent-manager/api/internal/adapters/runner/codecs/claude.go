@@ -24,6 +24,8 @@ import (
 	"github.com/vrooli/cli-core/agenttranscript"
 )
 
+const claudeMCPConfigEnv = "VROOLI_AGENT_MCP_CONFIG"
+
 // ClaudeCLICommand is the binary name resolved on the host PATH.
 const ClaudeCLICommand = "claude"
 
@@ -162,19 +164,19 @@ func (c *Claude) BuildArgs(state State, req runner.ExecuteRequest) []string {
 			s.model = "unknown"
 		}
 	}
-	return c.buildCLIArgs(cfg, false, "", req.SystemPrompt)
+	return c.buildCLIArgs(cfg, false, "", req.SystemPrompt, req.Environment)
 }
 
 // BuildContinueArgs satisfies [Codec]. Claude has no per-run state to
 // stash; the state argument is unused.
 func (c *Claude) BuildContinueArgs(_ State, req runner.ContinueRequest) []string {
-	return c.buildCLIArgs(req.GetConfig(), true, req.SessionID, "")
+	return c.buildCLIArgs(req.GetConfig(), true, req.SessionID, "", req.Environment)
 }
 
 // buildCLIArgs owns the CLI envelope shared by fresh and continuing Claude
 // runs. The descriptor supplies the native resume flag; the remaining flags
 // and order are the same contract for both launch forms.
-func (c *Claude) buildCLIArgs(cfg *domain.RunConfig, continuation bool, sessionID, systemPrompt string) []string {
+func (c *Claude) buildCLIArgs(cfg *domain.RunConfig, continuation bool, sessionID, systemPrompt string, environment map[string]string) []string {
 	args := []string{"--print", "--output-format", "stream-json", "--verbose"}
 	if continuation {
 		format, ok := agenttranscript.FormatFor(agenttranscript.HarnessClaude)
@@ -199,6 +201,9 @@ func (c *Claude) buildCLIArgs(cfg *domain.RunConfig, continuation bool, sessionI
 	}
 	if extras, ok := cfg.ExtraFlags[domain.RunnerTypeClaudeCode]; ok {
 		args = append(args, extras...)
+	}
+	if mcpConfig := strings.TrimSpace(environment[claudeMCPConfigEnv]); mcpConfig != "" {
+		args = append(args, "--mcp-config", mcpConfig, "--strict-mcp-config")
 	}
 	return append(args, "-") // read prompt from stdin
 }

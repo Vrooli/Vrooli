@@ -39,7 +39,7 @@ import { InvestigateModal } from "../components/InvestigateModal";
 import { ResumeFromFailureModal } from "../components/ResumeFromFailureModal";
 import { RunDetail } from "../components/RunDetail";
 import { isRunTab, type RunTabId } from "../components/runTabs";
-import { useViewportSize } from "../hooks/useViewportSize";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useRunsPageState } from "../hooks/useRunsPageState";
 import { useSelectedRunController } from "../hooks/useSelectedRunController";
 
@@ -294,7 +294,7 @@ export function RunsPage({
   const { runId } = useParams<{ runId?: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { isDesktop } = useViewportSize();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
   const isDeselectingRef = useRef(false);
   const [mobileHeaderLeft, setMobileHeaderLeft] = useState<React.ReactNode>(null);
   const [mobileHeaderRight, setMobileHeaderRight] = useState<React.ReactNode>(null);

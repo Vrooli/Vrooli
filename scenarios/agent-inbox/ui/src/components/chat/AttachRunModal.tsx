@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link2, Loader2, AlertCircle, RefreshCw, ArrowLeft } from "lucide-react";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import type { AgentEvent, AgentRunSummary } from "../../lib/api";
 import { listAgentRuns, getRunEvents } from "../../lib/api";
 import { AgentEventList } from "./agent/AgentEventList";

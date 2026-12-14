@@ -104,6 +104,9 @@ func TestRunConfigFieldLivenessRegistryIsComplete(t *testing.T) {
 		"PendingModelRebase":      "applyPendingModelRebase",
 		"ModelRebases":            "applyPendingModelRebase",
 		"WorkspaceBinding":        "prepareContinuationSandbox",
+		"QueuedLaunch":            "recoverQueuedRun",
+		"MCPServers":              "validateMCPSelection",
+		"MCPCatalogDigest":        "validateMCPSelection",
 		"SkillPack":               "ProjectProfileSkills", "Admission": "dependentDelegationAdmissionError",
 	}
 	assertFieldRegistry(t, reflect.TypeOf(domain.RunConfig{}), "RunConfig", registry)

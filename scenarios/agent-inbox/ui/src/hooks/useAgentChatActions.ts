@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useToast } from "../components/ui/toast";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 import {
   startAgentMode,
   attachAgentRun,
@@ -19,7 +19,7 @@ export function useAgentChatActions({
   selectChat: (chatId: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const { addToast } = useToast();
+  const toast = useToastActions();
 
   // Handle starting an agent chat with message and config from EmptyState
   const handleStartAgentChat = useCallback(
@@ -58,10 +58,10 @@ export function useAgentChatActions({
         const msg = error instanceof AgentModeError
           ? error.message
           : error instanceof Error ? error.message : "Failed to start agent chat";
-        addToast(msg, "error", 8000);
+        toast.push({ tone: "error", title: msg, durationMs: 8000 });
       }
     },
-    [selectChat, queryClient, addToast]
+    [selectChat, queryClient, toast]
   );
 
   // Handle attaching an existing run from EmptyState (creates a chat first)
@@ -88,10 +88,10 @@ export function useAgentChatActions({
         const msg = error instanceof AgentModeError
           ? error.message
           : error instanceof Error ? error.message : "Failed to attach run";
-        addToast(msg, "error", 8000);
+        toast.push({ title: msg, tone: "error", durationMs: 8000 });
       }
     },
-    [selectChat, queryClient, addToast]
+    [selectChat, queryClient, toast]
   );
 
   return {

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { FileText, FileJson, File } from "lucide-react";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { exportChat, type ExportFormat } from "../../lib/api";
 
 interface RenameDialogProps {

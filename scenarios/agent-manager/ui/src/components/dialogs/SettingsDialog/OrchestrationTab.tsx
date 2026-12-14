@@ -6,7 +6,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../ui/label";
-import { Checkbox } from "../../ui/checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import type { OrchestrationSettings } from "../../../hooks/useOrchestrationSettings";
 import { queryClient } from "../../../providers/QueryProvider";
 import { apiRequest } from "../../../hooks/useApiTransport";

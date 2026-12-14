@@ -18,6 +18,7 @@ import {
   Clock,
 } from "lucide-react";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
+import { Progress } from "@vrooli/react-component-library/Progress/1";
 
 export type AsyncProgressVariant = "inline" | "card" | "modal";
 
@@ -158,12 +159,14 @@ export function AsyncProgressDisplay({
         {/* Progress bar for running operations */}
         {!isTerminal && hasProgress && (
           <div className="flex items-center gap-2">
-            <div
-              className={`${sizes.progress} bg-slate-700 rounded-full overflow-hidden`}
-            >
-              <div
-                className="h-full bg-yellow-400 transition-all duration-500"
-                style={{ width: `${progress}%` }}
+            <div className={`${sizes.progress} overflow-hidden`}>
+              <Progress
+                value={progress}
+                max={100}
+                size="sm"
+                tone="warning"
+                showValue={false}
+                className="agent-inbox-progress"
               />
             </div>
             <span className={`${sizes.text} text-slate-400`}>{progress}%</span>

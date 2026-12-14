@@ -1,3 +1,4 @@
+// This file verifies native workspace target grants and their run bindings.
 package orchestration
 
 import (

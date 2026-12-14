@@ -995,23 +995,24 @@ func TestRejectRun_MalformedBody(t *testing.T) {
 
 type capturedRunListService struct {
 	orchestration.RunService
-	listed  []orchestration.RunListOptions
-	counted []orchestration.RunListOptions
+	listedWithTotal []orchestration.RunListOptions
 }
 
 func (s *capturedRunListService) ListRuns(_ context.Context, options orchestration.RunListOptions) ([]*domain.Run, error) {
-	s.listed = append(s.listed, options)
 	return nil, nil
 }
 
 func (s *capturedRunListService) CountRuns(_ context.Context, options orchestration.RunListOptions) (int, error) {
-	s.counted = append(s.counted, options)
 	return 0, nil
 }
 
-// TestListRunsQueryFiltersReachRunService checks the effect of each public
-// filter on both the page query and count query. Previous success-path tests
-// only asserted HTTP 200, so a silently ignored filter passed.
+func (s *capturedRunListService) ListRunsWithTotal(_ context.Context, options orchestration.RunListOptions) ([]*domain.Run, int, error) {
+	s.listedWithTotal = append(s.listedWithTotal, options)
+	return nil, 0, nil
+}
+
+// TestListRunsQueryFiltersReachRunService checks that each public filter
+// reaches the snapshot-consistent page-and-total operation.
 func TestListRunsQueryFiltersReachRunService(t *testing.T) {
 	taskID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
 	profileID := uuid.MustParse("22222222-2222-4222-8222-222222222222")
@@ -1052,16 +1053,16 @@ func TestListRunsQueryFiltersReachRunService(t *testing.T) {
 				t.Fatalf("status = %d, want %d: %s", response.Code, tc.wantStatus, response.Body.String())
 			}
 			if tc.wantStatus != http.StatusOK {
-				if len(service.listed) != 0 || len(service.counted) != 0 {
-					t.Fatalf("invalid filter reached run service: listed=%+v counted=%+v", service.listed, service.counted)
+				if len(service.listedWithTotal) != 0 {
+					t.Fatalf("invalid filter reached run service: %+v", service.listedWithTotal)
 				}
 				return
 			}
-			if len(service.listed) != 1 || len(service.counted) != 1 {
-				t.Fatalf("service calls: ListRuns=%d CountRuns=%d, want one each", len(service.listed), len(service.counted))
+			if len(service.listedWithTotal) != 1 {
+				t.Fatalf("service calls: ListRunsWithTotal=%d, want one", len(service.listedWithTotal))
 			}
-			if !reflect.DeepEqual(service.listed[0], tc.want) || !reflect.DeepEqual(service.counted[0], tc.want) {
-				t.Fatalf("service options differ: ListRuns=%+v CountRuns=%+v, want %+v", service.listed[0], service.counted[0], tc.want)
+			if !reflect.DeepEqual(service.listedWithTotal[0], tc.want) {
+				t.Fatalf("service options differ: ListRunsWithTotal=%+v, want %+v", service.listedWithTotal[0], tc.want)
 			}
 		})
 	}

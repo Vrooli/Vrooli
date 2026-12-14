@@ -1,3 +1,4 @@
+// This file parses Cursor conversation snapshots into Agent Manager transcript events.
 package orchestration
 
 import (

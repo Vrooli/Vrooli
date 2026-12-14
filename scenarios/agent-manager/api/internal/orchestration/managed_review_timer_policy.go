@@ -1,3 +1,4 @@
+// This file projects managed review timer state into a ParkRun decision.
 package orchestration
 
 import (

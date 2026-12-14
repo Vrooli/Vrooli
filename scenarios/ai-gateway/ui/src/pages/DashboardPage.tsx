@@ -8,6 +8,7 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { errorMessage } from "../lib/errorMessage";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const failedEvents = (events: { status: string }[]) =>
   events.filter((event) => event.status.toLowerCase() !== "ok").length;
@@ -106,7 +107,7 @@ export function DashboardPage() {
           </h3>
           <div className="mt-3 overflow-hidden rounded-control border border-app-border">
             {(evidenceQuery.data?.events.length ?? 0) > 0 ? (
-              <table className="w-full min-w-[620px] text-left text-sm">
+              <Table mode="semantic" className="w-full min-w-[620px] text-left text-sm">
                 <thead className="bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
                   <tr>
                     <th className="px-3 py-2">{t(strings.pages.dashboard.columns.scenario)}</th>
@@ -129,7 +130,7 @@ export function DashboardPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             ) : (
               <p className="p-3 text-sm text-app-muted-foreground">
                 {evidenceQuery.isLoading ? t(strings.states.loading) : t(strings.pages.dashboard.noEvidence)}

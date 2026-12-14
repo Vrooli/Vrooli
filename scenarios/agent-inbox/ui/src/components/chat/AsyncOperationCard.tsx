@@ -17,7 +17,8 @@ import {
   Clock,
   Zap,
 } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Progress } from "@vrooli/react-component-library/Progress/1";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
 
 interface AsyncOperationCardProps {
@@ -176,12 +177,12 @@ export function AsyncOperationCard({
         {!operation.is_terminal && onCancel && (
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={() => { void handleCancel(); }}
             disabled={isCancelling}
             className="text-slate-400 hover:text-red-400 hover:bg-red-500/10 flex-shrink-0"
             data-testid={`cancel-${operation.tool_call_id}`}
-          >
+           shape="square">
             {isCancelling ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -198,12 +199,14 @@ export function AsyncOperationCard({
             <span>Progress</span>
             <span>{progressValue}%</span>
           </div>
-          <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden">
-            <div
-              className={`h-full ${
-                statusDisplay.color.replace("text-", "bg-")
-              } transition-all duration-500 ease-out`}
-              style={{ width: `${progressValue}%` }}
+          <div className="h-1.5 overflow-hidden">
+            <Progress
+              value={progressValue}
+              max={100}
+              size="sm"
+              tone={operation.status === "starting" ? "accent" : "warning"}
+              showValue={false}
+              className="agent-inbox-progress"
             />
           </div>
         </div>

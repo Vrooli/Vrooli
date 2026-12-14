@@ -1,3 +1,4 @@
+// This file adapts mail reply status into orchestration wait behavior.
 package orchestration
 
 import (

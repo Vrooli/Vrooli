@@ -2,11 +2,15 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 
 	"agent-manager/internal/domain"
 	"agent-manager/internal/repository"
+
+	"github.com/jmoiron/sqlx"
+	"github.com/jmoiron/sqlx/reflectx"
 )
 
 // runListWhere renders the shared WHERE clause for List and Count so a
@@ -116,10 +120,10 @@ func runOriginClause(origin string) string {
 	return ""
 }
 
-func (r *runRepository) List(ctx context.Context, filter repository.RunListFilter) ([]*domain.Run, error) {
+func runListQuery(filter repository.RunListFilter) (string, []interface{}, error) {
 	whereClause, args, err := runListWhere(filter)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 
 	// Use pruned column set — omits heavy fields (summary, resolved_config, etc.)
@@ -141,7 +145,67 @@ func (r *runRepository) List(ctx context.Context, filter repository.RunListFilte
 	)
 	queryWithPaging, pagingArgs := appendLimitOffset(base, filter.Limit, filter.Offset)
 	args = append(args, pagingArgs...)
-	query := queryWithPaging
+	return queryWithPaging, args, nil
+}
+
+func runCountQuery(filter repository.RunListFilter) (string, []interface{}, error) {
+	whereClause, args, err := runListWhere(filter)
+	if err != nil {
+		return "", nil, err
+	}
+	from := "runs"
+	if filter.ScopePrefix != "" {
+		from = "runs LEFT JOIN tasks t ON runs.task_id = t.id"
+	}
+	return "SELECT COUNT(*) FROM " + from + whereClause, args, nil
+}
+
+type runListQueryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func readRunListPage(ctx context.Context, queryer runListQueryer, mapper *reflectx.Mapper, query string, args []interface{}) ([]listRunLiteRow, error) {
+	cursor, err := queryer.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	if mapper == nil {
+		mapper = reflectx.NewMapper("db")
+	}
+	rows := &sqlx.Rows{Rows: cursor, Mapper: mapper}
+	var listed []listRunLiteRow
+	for rows.Next() {
+		var row listRunLiteRow
+		if err := rows.StructScan(&row); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		listed = append(listed, row)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	return listed, nil
+}
+
+func readRunListTotal(ctx context.Context, queryer runListQueryer, query string, args []interface{}) (int, error) {
+	var total int
+	if err := queryer.QueryRowContext(ctx, query, args...).Scan(&total); err != nil {
+		return 0, err
+	}
+	return total, nil
+}
+
+func (r *runRepository) List(ctx context.Context, filter repository.RunListFilter) ([]*domain.Run, error) {
+	query, args, err := runListQuery(filter)
+	if err != nil {
+		return nil, err
+	}
 
 	var rows []listRunLiteRow
 	if err := r.db.SelectContext(ctx, &rows, query, args...); err != nil {
@@ -155,20 +219,53 @@ func (r *runRepository) List(ctx context.Context, filter repository.RunListFilte
 	return result, nil
 }
 
+// ListWithTotal reads the page and filtered population from one SQLite read
+// transaction. The first SELECT pins the transaction's database snapshot, so
+// a concurrent status transition cannot splice a page from one population
+// together with a count from another.
+func (r *runRepository) ListWithTotal(ctx context.Context, filter repository.RunListFilter) ([]*domain.Run, int, error) {
+	listQuery, listArgs, err := runListQuery(filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	countQuery, countArgs, err := runCountQuery(filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, 0, wrapDBError("list_with_total_begin", "Run", "", err)
+	}
+	defer tx.Rollback()
+
+	listed, err := readRunListPage(ctx, tx, r.db.mapper, listQuery, listArgs)
+	if err != nil {
+		return nil, 0, wrapDBError("list_with_total_list", "Run", "", err)
+	}
+	total, err := readRunListTotal(ctx, tx, countQuery, countArgs)
+	if err != nil {
+		return nil, 0, wrapDBError("list_with_total_count", "Run", "", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, 0, wrapDBError("list_with_total_commit", "Run", "", err)
+	}
+	result := make([]*domain.Run, len(listed))
+	for i, row := range listed {
+		result[i] = row.toDomain()
+	}
+	return result, total, nil
+}
+
 // Count returns how many runs match filter, ignoring Limit and Offset. It
 // uses the same WHERE clause as List; the tasks join is added only when the
 // filter needs it, so status/tag/profile counts stay on the runs indexes.
 func (r *runRepository) Count(ctx context.Context, filter repository.RunListFilter) (int, error) {
-	whereClause, args, err := runListWhere(filter)
+	query, args, err := runCountQuery(filter)
 	if err != nil {
 		return 0, err
 	}
-	from := "runs"
-	if filter.ScopePrefix != "" {
-		from = "runs LEFT JOIN tasks t ON runs.task_id = t.id"
-	}
 	var total int
-	if err := r.db.GetContext(ctx, &total, "SELECT COUNT(*) FROM "+from+whereClause, args...); err != nil {
+	if err := r.db.GetContext(ctx, &total, query, args...); err != nil {
 		return 0, wrapDBError("count", "Run", "", err)
 	}
 	return total, nil

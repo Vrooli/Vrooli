@@ -1,6 +1,8 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { Button } from '@vrooli/react-component-library/Button/2';
+import { AlertDialog } from '@vrooli/react-component-library/AlertDialog/2';
+import { Input } from '@vrooli/react-component-library/Input/1';
 import {
   ArrowLeft,
   Cpu,
@@ -13,6 +15,9 @@ import {
 
 import apiClient from '../utils/api';
 import type { Chatbot, ModelConfig, WidgetConfig } from '../types';
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 interface ChatbotForm {
   name: string;
@@ -49,6 +54,9 @@ function ChatbotEditor() {
   const [formData, setFormData] = useState<ChatbotForm>(DEFAULT_FORM);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [embedSnippet, setEmbedSnippet] = useState('');
+  const [copyDialogError, setCopyDialogError] = useState('');
 
   useEffect(() => {
     let isMounted = true;
@@ -60,8 +68,7 @@ function ChatbotEditor() {
         setLoading(true);
         const response = await apiClient.get(`/api/v1/chatbots/${id}`);
         if (!response.ok) {
-          alert('Unable to load chatbot details.');
-          navigate('/chatbots');
+          setFeedback('Unable to load chatbot details.');
           return;
         }
 
@@ -87,8 +94,7 @@ function ChatbotEditor() {
         });
       } catch (error) {
         console.error('Failed to load chatbot:', error);
-        alert('Unable to load chatbot details.');
-        navigate('/chatbots');
+        setFeedback('Unable to load chatbot details.');
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -110,8 +116,8 @@ function ChatbotEditor() {
     }));
   };
 
-  const handleModelConfigChange = (field: keyof ModelConfig) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const value = event.target.type === 'number' ? Number(event.target.value) : event.target.value;
+  const handleModelConfigChange = (field: keyof ModelConfig) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement> | string) => {
+    const value = typeof event === 'string' ? event : event.target.type === 'number' ? Number(event.target.value) : event.target.value;
     setFormData((prev) => ({
       ...prev,
       model_config: {
@@ -122,9 +128,9 @@ function ChatbotEditor() {
   };
 
   const handleWidgetConfigChange = (field: keyof (WidgetConfig & { greeting?: string })) => (
-    event: ChangeEvent<HTMLInputElement | HTMLSelectElement>
+    event: ChangeEvent<HTMLInputElement | HTMLSelectElement> | string
   ) => {
-    const value = event.target.type === 'color' ? event.target.value : event.target.value;
+    const value = typeof event === 'string' ? event : event.target.value;
     setFormData((prev) => ({
       ...prev,
       widget_config: {
@@ -138,7 +144,7 @@ function ChatbotEditor() {
     event.preventDefault();
 
     if (!formData.name.trim()) {
-      alert('Please provide a descriptive name for this chatbot.');
+      setFeedback('Please provide a descriptive name for this chatbot.');
       return;
     }
 
@@ -149,30 +155,33 @@ function ChatbotEditor() {
         : await apiClient.post('/api/v1/chatbots', formData);
 
       if (!response.ok) {
-        alert('Something went wrong while saving.');
+        setFeedback('Something went wrong while saving.');
         return;
       }
 
       const payload = (await response.json()) as { chatbot?: Chatbot; id?: string };
       const chatbotId = id || payload?.chatbot?.id || payload?.id;
 
-      alert(isEditing ? 'Chatbot updated successfully.' : 'Chatbot created successfully.');
-
       if (!isEditing && chatbotId) {
-        const embedSnippet = `<script src="${window.location.origin}/widget.js" data-chatbot-id="${chatbotId}"></script>`;
-        if (window.confirm('Copy the embed snippet to deploy this chatbot?')) {
-          navigator.clipboard.writeText(embedSnippet).catch(() => {
-            alert('Unable to copy automatically. Please copy the snippet manually.');
-          });
-        }
+        setEmbedSnippet(`<script src="${window.location.origin}/widget.js" data-chatbot-id="${chatbotId}"></script>`);
+        return;
       }
 
       navigate('/chatbots');
     } catch (error) {
       console.error('Failed to save chatbot:', error);
-      alert('Unable to save chatbot. Please try again.');
+      setFeedback('Unable to save chatbot. Please try again.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const copyEmbedAndContinue = async () => {
+    try {
+      await navigator.clipboard.writeText(embedSnippet);
+      navigate('/chatbots');
+    } catch {
+      setCopyDialogError('Unable to copy automatically. Copy the snippet below manually.');
     }
   };
 
@@ -206,6 +215,8 @@ function ChatbotEditor() {
         </div>
       </header>
 
+      {feedback && <p role="alert">{feedback}</p>}
+
       <form className="editor-form" onSubmit={handleSubmit}>
         <section className="form-card">
           <header>
@@ -219,7 +230,7 @@ function ChatbotEditor() {
           <div className="form-grid">
             <div className="form-control">
               <label htmlFor="chatbot-name">Chatbot name *</label>
-              <input
+              <RclInput
                 id="chatbot-name"
                 type="text"
                 value={formData.name}
@@ -231,7 +242,7 @@ function ChatbotEditor() {
             </div>
             <div className="form-control">
               <label htmlFor="chatbot-description">Description</label>
-              <input
+              <RclInput
                 id="chatbot-description"
                 type="text"
                 value={formData.description}
@@ -242,7 +253,7 @@ function ChatbotEditor() {
             </div>
             <div className="form-control full">
               <label htmlFor="chatbot-personality">Personality & instructions *</label>
-              <textarea
+              <RclTextarea
                 id="chatbot-personality"
                 value={formData.personality}
                 onChange={handleFieldChange('personality')}
@@ -253,7 +264,7 @@ function ChatbotEditor() {
             </div>
             <div className="form-control full">
               <label htmlFor="chatbot-knowledge">Knowledge base</label>
-              <textarea
+              <RclTextarea
                 id="chatbot-knowledge"
                 value={formData.knowledge_base}
                 onChange={handleFieldChange('knowledge_base')}
@@ -277,14 +288,11 @@ function ChatbotEditor() {
           <div className="form-grid">
             <div className="form-control">
               <label htmlFor="model-select">Model Role</label>
-              <select id="model-select" value={formData.model_config?.model as string} onChange={handleModelConfigChange('model')}>
-                <option value="chat.default">chat.default</option>
-                <option value="chat.small">chat.small</option>
-              </select>
+              <RclSelect options={[{ value: "chat.default", label: "chat.default" }, { value: "chat.small", label: "chat.small" }]} id="model-select" value={formData.model_config?.model as string} onValueChange={handleModelConfigChange('model')}></RclSelect>
             </div>
             <div className="form-control">
               <label htmlFor="temperature">Temperature</label>
-              <input
+              <RclInput
                 id="temperature"
                 type="number"
                 min={0}
@@ -297,7 +305,7 @@ function ChatbotEditor() {
             </div>
             <div className="form-control">
               <label htmlFor="tokens">Max tokens</label>
-              <input
+              <RclInput
                 id="tokens"
                 type="number"
                 min={100}
@@ -323,24 +331,15 @@ function ChatbotEditor() {
           <div className="form-grid">
             <div className="form-control">
               <label htmlFor="widget-theme">Theme</label>
-              <select id="widget-theme" value={formData.widget_config?.theme as string} onChange={handleWidgetConfigChange('theme')}>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-                <option value="professional">Professional</option>
-                <option value="modern">Modern</option>
-              </select>
+              <RclSelect options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "professional", label: "Professional" }, { value: "modern", label: "Modern" }]} id="widget-theme" value={formData.widget_config?.theme as string} onValueChange={handleWidgetConfigChange('theme')}></RclSelect>
             </div>
             <div className="form-control">
               <label htmlFor="widget-position">Position</label>
-              <select id="widget-position" value={formData.widget_config?.position as string} onChange={handleWidgetConfigChange('position')}>
-                <option value="bottom-right">Bottom right</option>
-                <option value="bottom-left">Bottom left</option>
-                <option value="center">Center</option>
-              </select>
+              <RclSelect options={[{ value: "bottom-right", label: "Bottom right" }, { value: "bottom-left", label: "Bottom left" }, { value: "center", label: "Center" }]} id="widget-position" value={formData.widget_config?.position as string} onValueChange={handleWidgetConfigChange('position')}></RclSelect>
             </div>
             <div className="form-control">
               <label htmlFor="primary-color">Primary color</label>
-              <input
+              <RclInput
                 id="primary-color"
                 type="color"
                 value={(formData.widget_config?.primaryColor as string) || '#2563eb'}
@@ -349,7 +348,7 @@ function ChatbotEditor() {
             </div>
             <div className="form-control full">
               <label htmlFor="widget-greeting">Greeting message</label>
-              <input
+              <RclInput
                 id="widget-greeting"
                 type="text"
                 value={formData.widget_config?.greeting as string}
@@ -381,6 +380,20 @@ function ChatbotEditor() {
           </Button>
         </footer>
       </form>
+      <AlertDialog
+        open={Boolean(embedSnippet)}
+        title="Chatbot created"
+        description="Copy this embed snippet to deploy your chatbot, or skip and return to the chatbot list."
+        status={copyDialogError ? 'error' : 'default'}
+        errorMessage={copyDialogError}
+        confirmLabel="Copy snippet"
+        cancelLabel="Skip"
+        onConfirm={copyEmbedAndContinue}
+        onCancel={() => navigate('/chatbots')}
+      >
+        <label htmlFor="chatbot-embed-snippet">Embed snippet</label>
+        <Input id="chatbot-embed-snippet" value={embedSnippet} readOnly />
+      </AlertDialog>
     </div>
   );
 }

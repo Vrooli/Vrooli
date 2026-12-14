@@ -113,7 +113,10 @@ export function LearnSetupPage() {
                 <p className="m-0 text-base font-medium" data-testid="learn-headline">{planning ? "Estimating from your recent work." : lead.text}</p>
                 {lead.bar && !planning ? (
                   <div className="relative h-1.5 rounded bg-muted" aria-hidden="true">
-                    <div className="absolute inset-y-0 rounded bg-primary" style={{ left: `${lead.bar.from * 100}%`, width: `${Math.max(4, (lead.bar.to - lead.bar.from) * 100)}%` }} />
+                    <div className="absolute inset-y-0 rounded bg-primary" style={{
+                      left: `${lead.bar.from * 100}%`,
+                      width: `${Math.max(4, (lead.bar.to - lead.bar.from) * 100)}%`,
+                    }} />
                   </div>
                 ) : null}
                 {selected.map((role, index) => <RoleEstimate key={roleId(role)} role={role} plan={plans[index]?.data?.plan} refusal={plans[index]?.data?.refusal} />)}

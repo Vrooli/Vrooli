@@ -283,7 +283,7 @@ export function ChatList({
         </div>
       ) : showContentSearch ? (
         shouldVirtualizeContentRows ? (
-          <div className="relative" style={{ height: contentVirtualRows.totalHeight }}>
+          <div className="relative" style={{ height: `${contentVirtualRows.totalHeight}px` }}>
             {contentVirtualRows.virtualRows.map((virtualRow) => {
               const row = contentSearchRows[virtualRow.index];
               if (!row) return null;
@@ -311,7 +311,7 @@ export function ChatList({
           })
         )
       ) : shouldVirtualizeRows ? (
-        <div className="relative" style={{ height: virtualRows.totalHeight }}>
+        <div className="relative" style={{ height: `${virtualRows.totalHeight}px` }}>
           {virtualRows.virtualRows.map((row) => {
             const chat = displayChats[row.index];
             if (!chat) return null;

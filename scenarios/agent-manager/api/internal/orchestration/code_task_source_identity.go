@@ -1,3 +1,4 @@
+// This file issues source identity receipts for exact completed code task events.
 package orchestration
 
 import (

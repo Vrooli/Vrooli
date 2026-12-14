@@ -221,18 +221,14 @@ export function useTemplateActions({
 
   const handleDeleteTemplateFromSuggestions = useCallback(
     (templateId: string) => {
-      if (window.confirm("Are you sure you want to delete this template?")) {
-        deleteTemplate(templateId);
-      }
+      deleteTemplate(templateId);
     },
     [deleteTemplate],
   );
 
   const handleResetTemplateFromSuggestions = useCallback(
     (templateId: string) => {
-      if (window.confirm("Reset this template to its default state?")) {
-        resetTemplate(templateId);
-      }
+      resetTemplate(templateId);
     },
     [resetTemplate],
   );

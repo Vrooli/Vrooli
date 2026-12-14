@@ -3,17 +3,17 @@ import { AlertCircle, Paperclip, PlayCircle } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "./ui/dialog";
+} from "@vrooli/react-component-library/Dialog/1";
 import { Label } from "./ui/label";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
-import { AttachmentPreview } from "./AttachmentPreview";
+import { AttachmentPreviewList } from "./AttachmentPreviewList";
 import { useAttachments } from "../hooks/useAttachments";
 import type { Run } from "../types";
 import { useState } from "react";
@@ -108,10 +108,9 @@ export function ResumeFromFailureModal({
           <div className="space-y-2 pt-2 border-t">
             <Label>Image Attachments (optional)</Label>
             {attachments.length > 0 && (
-              <AttachmentPreview
+              <AttachmentPreviewList
                 attachments={attachments}
                 onRemove={removeAttachment}
-                isUploading={isUploading}
               />
             )}
             <Button

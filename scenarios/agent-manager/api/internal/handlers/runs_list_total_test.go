@@ -37,6 +37,7 @@ func TestListRunsTotalCountsTheFilteredPopulationIndependentOfPaging(t *testing.
 	}{
 		{"status=running&limit=1", 1, 3, true},
 		{"status=running&limit=1&offset=2", 1, 3, false},
+		{"status=running&limit=1&offset=9", 0, 3, false},
 		{"status=running&limit=10", 3, 3, false},
 		{"status=needs_review&limit=1", 1, 1, false},
 		{"status=failed&limit=1", 0, 0, false},

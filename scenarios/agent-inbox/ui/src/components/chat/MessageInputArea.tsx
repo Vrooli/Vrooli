@@ -5,8 +5,8 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Send, Loader2, Check } from "lucide-react";
-import { Button } from "../ui/button";
-import { Tooltip } from "../ui/tooltip";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import { AttachmentButton } from "./AttachmentButton";
 import { AIMergeOverlay } from "./AIMergeOverlay";
 import { SlashCommandPopup } from "./SlashCommandPopup";
@@ -198,7 +198,7 @@ export const MessageInputArea = memo(function MessageInputArea({ state, inputTes
         </span>
       )}
 
-      <Tooltip content={sendLogic.sendTooltip}>
+      <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
         <Button
           onClick={handleSendClick}
           disabled={!canSendDraft}
@@ -208,7 +208,7 @@ export const MessageInputArea = memo(function MessageInputArea({ state, inputTes
             isEditMode ? "save-edit-button" : sendButtonTestId
           }
           aria-label={isEditMode ? "Save edit" : "Send message"}
-        >
+         shape="square">
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : isEditMode ? (
@@ -217,7 +217,7 @@ export const MessageInputArea = memo(function MessageInputArea({ state, inputTes
             <Send className="h-4 w-4" />
           )}
         </Button>
-      </Tooltip>
+      </TooltipTrigger><TooltipContent>{sendLogic.sendTooltip}</TooltipContent></Tooltip>
     </div>
   );
 });

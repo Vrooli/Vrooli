@@ -4,7 +4,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../ui/label";
 import type { Run, RunDiff } from "../../types";
-import { DiffViewer } from "../DiffViewer";
+import { RunDiffFiles } from "./RunDiffFiles";
 
 interface DiffTabProps {
   run: Run;
@@ -87,7 +87,7 @@ export function DiffTab({ run, diff, diffLoading, sandboxUrl, openSandboxReview,
             Diff evidence is incomplete; changes and file count are unverified.
           </div>
         ) : (
-          <DiffViewer
+          <RunDiffFiles
             diff={diff}
             selectable={partialActive}
             selectedFiles={selectedFiles}

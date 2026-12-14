@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { X } from "lucide-react";
-import { AttachmentPreview } from "./AttachmentPreview";
+import { AttachmentPreviewList } from "./AttachmentPreviewList";
 import { TemplateVariableForm } from "./TemplateVariableForm";
 import { SuggestionsPanel } from "./SuggestionsPanel";
 import { MessageInputFooter } from "./MessageInputFooter";
@@ -50,7 +50,6 @@ export function MessageInput(props: MessageInputProps) {
     effectiveAttachments,
     hasIncompatibleAttachments,
     removeAttachment,
-    isUploading,
     templates,
     skills,
     skillsLoading,
@@ -198,10 +197,9 @@ export function MessageInput(props: MessageInputProps) {
       {/* Attachment preview */}
       {enableAttachments && effectiveAttachments.length > 0 && (
         <div className="mb-2">
-          <AttachmentPreview
+          <AttachmentPreviewList
             attachments={effectiveAttachments}
             onRemove={removeAttachment}
-            isUploading={isUploading}
           />
           {hasIncompatibleAttachments && (
             <div className="px-4 py-1 text-xs text-red-400">

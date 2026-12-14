@@ -1,9 +1,9 @@
 import { Suspense, lazy, memo, useCallback } from "react";
-import { ErrorBoundary } from "../ErrorBoundary";
-import { EmptyState } from "../chat/EmptyState";
+import { ErrorBoundary } from "../AppErrorBoundary";
+import { EmptyState } from "../chat/NewChatLanding";
 import type { ViewMode } from "../settings/Settings";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
-import type { ActiveToolCall } from "../../hooks/useChats";
+import type { ActiveToolCall, PendingApproval } from "../../hooks/useChats";
 import type { AsyncResultReference } from "../chat/AsyncResultChip";
 import type { MessagePayload } from "../chat/MessageInput";
 import type { AgentStartConfig } from "../chat/AgentStartModal";
@@ -25,6 +25,10 @@ interface MainContentProps {
   isGenerating: boolean;
   streamingContent: string;
   activeToolCalls: ActiveToolCall[];
+  pendingApprovals: PendingApproval[];
+  awaitingApprovals: boolean;
+  onApproveTool: (toolCallId: string) => void;
+  onRejectTool: (toolCallId: string, reason?: string) => void;
   generatedImages: string[];
   scrollToMessageId: string | null;
   chatViewCallbacks: {
@@ -83,6 +87,10 @@ export const MainContent = memo(function MainContent({
   isGenerating,
   streamingContent,
   activeToolCalls,
+  pendingApprovals,
+  awaitingApprovals,
+  onApproveTool,
+  onRejectTool,
   generatedImages,
   scrollToMessageId,
   chatViewCallbacks,
@@ -142,6 +150,10 @@ export const MainContent = memo(function MainContent({
               isGenerating={isGenerating}
               streamingContent={streamingContent}
               activeToolCalls={activeToolCalls}
+              pendingApprovals={pendingApprovals}
+              awaitingApprovals={awaitingApprovals}
+              onApproveTool={onApproveTool}
+              onRejectTool={onRejectTool}
               generatedImages={generatedImages}
               scrollToMessageId={scrollToMessageId}
               onScrollComplete={chatViewCallbacks.handleScrollComplete}

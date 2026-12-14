@@ -6,7 +6,7 @@
  */
 
 import { Paperclip, X, ExternalLink, CheckCircle2 } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 /** Reference to an async operation result */
 export interface AsyncResultReference {
@@ -51,20 +51,20 @@ export function AsyncResultChip({
       {/* View full button */}
       <Button
         variant="ghost"
-        size="sm"
+        size="xs"
         onClick={onViewFull}
         className="h-5 w-5 p-0 text-indigo-400 hover:text-indigo-300"
-      >
+       shape="square">
         <ExternalLink className="h-3 w-3" />
       </Button>
 
       {/* Remove button */}
       <Button
         variant="ghost"
-        size="sm"
+        size="xs"
         onClick={onRemove}
         className="h-5 w-5 p-0 text-slate-400 hover:text-slate-200"
-      >
+       shape="square">
         <X className="h-3 w-3" />
       </Button>
     </div>

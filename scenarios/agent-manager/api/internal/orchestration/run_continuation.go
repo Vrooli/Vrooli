@@ -730,6 +730,12 @@ func (o *Orchestrator) assembleContinuationEnv(ctx context.Context, run *domain.
 	if err != nil {
 		return nil, err
 	}
+	if sessionEnv == nil {
+		sessionEnv = make(map[string]string)
+	}
+	if err := PrepareRunMCPConfig(runStateRoot, run.ID, run.ResolvedConfig, sessionEnv); err != nil {
+		return nil, err
+	}
 	skillEnv, err := PrepareRunnerSkillScope(runStateRoot, run.ID, run.ResolvedConfig.RunnerType)
 	if err != nil {
 		return nil, err

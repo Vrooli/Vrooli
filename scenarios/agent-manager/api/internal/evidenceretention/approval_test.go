@@ -120,6 +120,9 @@ func TestAgentApplyRaisesOperatorDecisionInsteadOfRemoving(t *testing.T) {
 		}
 	}
 	corr, _ := event.Payload["correlation"].(map[string]any)
+	if corr[operatordecision.CorrelationProjectName] != "Demo" {
+		t.Fatalf("missing project label: %v", corr)
+	}
 	if corr[operatordecision.CorrelationRaisedByRunID] != agentRunID || corr[operatordecision.CorrelationWebConsoleSessionID] != "wc-session-1" || corr[operatordecision.CorrelationAgentAwaitKey] != id {
 		t.Fatalf("correlation = %+v", event.Payload["correlation"])
 	}

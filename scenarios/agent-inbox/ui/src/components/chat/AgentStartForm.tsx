@@ -21,7 +21,7 @@ export function AgentStartForm({
   const pathIsInvalid = !!projectPath && pathValidation !== null && !pathValidation.valid;
 
   return (
-    <form onSubmit={onSubmit} className="p-6 space-y-5">
+    <form id="agent-start-form" onSubmit={onSubmit} className="p-6 space-y-5">
       {/* Project Path */}
       <div>
         <label className="flex items-center gap-2 text-sm font-medium text-zinc-300 mb-2">

@@ -21,6 +21,8 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
+const receiptSummaryQueryLimit = 100
+
 type receiptCaptureDeclaration struct {
 	Policies []struct {
 		TargetScenario string `json:"targetScenario"`
@@ -120,24 +122,30 @@ func newReceiptSummaryReader(receipts eventbus.Client, targets []string, runtime
 		if !receipts.Enabled() {
 			return runreport.ReceiptSummary{Availability: runreport.Availability{State: runreport.AvailabilityUnavailable, Reason: "vrooli-events observations are not configured"}}, nil
 		}
-		observations, err := receipts.ReceiptQuery(ctx, id.String(), 100)
+		observations, err := receipts.ReceiptQuery(ctx, id.String(), receiptSummaryQueryLimit)
 		if err != nil {
 			return runreport.ReceiptSummary{}, err
 		}
+		// The Events query endpoint returns only an array, without a total or
+		// continuation token. A full page therefore cannot prove that the run's
+		// receipt set is complete. Keep the observed rows, but never present a
+		// cap-sized response as a complete receipt ledger.
+		queryCapped := len(observations) >= receiptSummaryQueryLimit
 		verified := 0
+		invalidRows := 0
 		eventIDs := []string{}
 		calls := []runreport.CrossScenarioCall{}
 		for _, raw := range observations {
 			envelope := &eventspb.EventEnvelope{}
-			if protojson.Unmarshal(raw, envelope) != nil || envelope.EventType != eventbus.ReceiptEventType || envelope.Correlation == nil || envelope.Correlation.AgentRunId != id.String() {
+			if protojson.Unmarshal(raw, envelope) != nil || strings.TrimSpace(envelope.EventId) == "" || envelope.EventType != eventbus.ReceiptEventType || envelope.Correlation == nil || envelope.Correlation.AgentRunId != id.String() {
+				// ReceiptQuery is scoped to one run and event type. A row that
+				// cannot be decoded or violates either identity is not evidence of
+				// an empty receipt set: it means this read is incomplete or stale.
+				invalidRows++
 				continue
 			}
-			call := runreport.CrossScenarioCall{TargetScenario: envelope.GetTarget().GetScenario(), Operation: envelope.GetTarget().GetOperation(), ReceiptEventID: envelope.EventId, Verified: envelope.GetAttribution() != nil && envelope.GetAttribution().GetVerified()}
-			if call.Verified {
-				call.MatchConfidence, call.MatchReason = "exact", "verified agent-run correlation"
-			} else {
-				call.MatchConfidence, call.MatchReason = "unmatched", "receipt correlation is not verified"
-			}
+			call := runreport.CrossScenarioCall{TargetScenario: envelope.GetTarget().GetScenario(), Operation: envelope.GetTarget().GetOperation(), ReceiptEventID: envelope.EventId}
+			attributionVerified := envelope.GetAttribution() != nil && envelope.GetAttribution().GetVerified()
 			if occurredAt := envelope.GetOccurredAt(); occurredAt != nil {
 				call.OccurredAt = occurredAt.AsTime()
 			}
@@ -145,9 +153,19 @@ func newReceiptSummaryReader(receipts eventbus.Client, targets []string, runtime
 			if envelope.GetData() != nil && envelope.GetData().UnmarshalTo(receipt) == nil {
 				call.Outcome, call.StatusCode, call.DurationMS = receipt.GetOutcome(), receipt.GetStatusCode(), receipt.GetDurationMs()
 				call.PolicyVersion = receipt.GetPolicyVersion()
+				call.Verified = attributionVerified
+				if call.Verified {
+					call.MatchConfidence, call.MatchReason = "exact", "verified agent-run correlation"
+				} else {
+					call.MatchConfidence, call.MatchReason = "unmatched", "receipt correlation is not verified"
+				}
 				if receipt.GetProjection() != nil {
 					call.Projection, call.ProjectionDropCount = boundProjection(receipt.GetProjection().AsMap())
 				}
+			} else {
+				invalidRows++
+				call.Verified = false
+				call.MatchConfidence, call.MatchReason = "unmatched", "receipt payload is missing or invalid"
 			}
 			calls = append(calls, call)
 			if call.Verified {
@@ -155,14 +173,34 @@ func newReceiptSummaryReader(receipts eventbus.Client, targets []string, runtime
 				eventIDs = append(eventIDs, envelope.EventId)
 			}
 		}
+		if invalidRows > 0 {
+			reason := fmt.Sprintf("%d of %d receipt rows were malformed or had mismatched event/run identity", invalidRows, len(observations))
+			if queryCapped {
+				reason += "; receipt query also reached its 100-record bound, so additional receipts may be unobserved"
+			}
+			return runreport.ReceiptSummary{
+				Availability:   runreport.Availability{State: runreport.AvailabilityDegraded, Reason: reason},
+				Count:          verified,
+				UnmatchedCount: len(calls) - verified,
+				EventIDs:       eventIDs,
+				Calls:          calls,
+			}, nil
+		}
 		if verified == 0 {
+			if queryCapped {
+				return runreport.ReceiptSummary{Availability: runreport.Availability{State: runreport.AvailabilityDegraded, Reason: "receipt query reached its 100-record bound; additional receipts may be unobserved"}, Calls: calls, UnmatchedCount: len(calls)}, nil
+			}
 			if summary, decisive := receiptCaptureAvailability(ctx, targets, runtime, declarationErr); decisive {
 				summary.Calls, summary.UnmatchedCount = calls, len(calls)
 				return summary, nil
 			}
 			return runreport.ReceiptSummary{Availability: runreport.Availability{State: runreport.AvailabilityUnobserved, Reason: "no verified receipts correlated to this run"}, Calls: calls, UnmatchedCount: len(calls)}, nil
 		}
-		return runreport.ReceiptSummary{Availability: runreport.Availability{State: runreport.AvailabilityAvailable}, Count: verified, UnmatchedCount: len(calls) - verified, EventIDs: eventIDs, Calls: calls}, nil
+		availability := runreport.Availability{State: runreport.AvailabilityAvailable}
+		if queryCapped {
+			availability = runreport.Availability{State: runreport.AvailabilityDegraded, Reason: "receipt query reached its 100-record bound; additional receipts may be unobserved"}
+		}
+		return runreport.ReceiptSummary{Availability: availability, Count: verified, UnmatchedCount: len(calls) - verified, EventIDs: eventIDs, Calls: calls}, nil
 	})
 }
 

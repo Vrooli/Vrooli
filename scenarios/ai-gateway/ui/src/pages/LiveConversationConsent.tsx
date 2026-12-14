@@ -3,6 +3,11 @@ import { issueLiveConsent, listLiveConsent, LiveConsentSessionRequired, revokeLi
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { formatDate, formatNumber } from "../i18n/format";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+
 
 const copy = strings.pages.settings.liveConsent;
 const durations = [1, 7, 30];
@@ -137,39 +142,31 @@ export function LiveConversationConsent() {
       {availability !== "ready" ? (
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
           <p role="status">{t(availability === "loading" ? copy.loading : availability === "signed-out" ? copy.signIn : copy.readError)}</p>
-          {availability !== "loading" && <button type="button" className={actionClass} onClick={refresh}>{t(copy.refresh)}</button>}
+          {availability !== "loading" && <RclButton type="button" className={actionClass} onClick={refresh}>{t(copy.refresh)}</RclButton>}
         </div>
       ) : (
         <>
           <form className="mt-4 grid gap-3" onSubmit={(event) => void grant(event)}>
             <label htmlFor="live-consent-duration" className="flex flex-wrap items-center gap-2 text-sm">
               {t(copy.duration)}
-              <select id="live-consent-duration" className={fieldClass} value={days} disabled={busy}
-                onChange={(event) => { setDays(Number(event.target.value)); setApproved(false); }}>
-                {durations.map((duration) => <option key={duration} value={duration}>
-                  {t(duration === 1 ? copy.oneDay : copy.days, { duration: formatNumber(duration) })}
-                </option>)}
-              </select>
+              <RclSelect options={[...durations.map((duration) => ({ value: String(duration), label: String(t(duration === 1 ? copy.oneDay : copy.days, { duration: formatNumber(duration) })) }))]} id="live-consent-duration" className={fieldClass} value={days} disabled={busy}
+                onValueChange={(selectedValue) => { setDays(Number(selectedValue)); setApproved(false); }}></RclSelect>
             </label>
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-0.5 size-5" checked={approved} disabled={busy}
-                onChange={(event) => setApproved(event.target.checked)} />
-              {t(copy.approval)}
-            </label>
-            <button type="submit" className={`${actionClass} justify-self-start bg-app-primary text-app-primary-foreground`} disabled={busy || !approved}>
+            <RclCheckbox className="flex items-start gap-2 text-sm" label={<>{t(copy.approval)}</>} checked={approved} disabled={busy} onChange={(event) => setApproved(event.target.checked)} />
+            <RclButton type="submit" className={`${actionClass} justify-self-start bg-app-primary text-app-primary-foreground`} disabled={busy || !approved}>
               {t(copy.issue)}
-            </button>
+            </RclButton>
           </form>
           {receipt && (
             <div className="mt-4 grid gap-2 rounded-control border border-app-border p-3 text-sm">
               <label htmlFor="live-consent-receipt">{t(copy.receipt)}</label>
-              <input id="live-consent-receipt" className={fieldClass} type={visible ? "text" : "password"}
+              <RclInput id="live-consent-receipt" aria-label={t(copy.receipt)} className={fieldClass} type={visible ? "text" : "password"}
                 value={receipt.value} readOnly autoComplete="off" spellCheck={false} />
               <p className="text-app-muted-foreground">{t(copy.receiptHint)}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={actionClass} onClick={() => void copyReceipt()}>{t(copy.copy)}</button>
-                <button type="button" className={actionClass} onClick={() => setVisible(!visible)}>{t(visible ? copy.hide : copy.show)}</button>
-                <button type="button" className={actionClass} onClick={clearReceipt}>{t(copy.close)}</button>
+                <RclButton type="button" className={actionClass} onClick={() => void copyReceipt()}>{t(copy.copy)}</RclButton>
+                <RclButton type="button" className={actionClass} onClick={() => setVisible(!visible)}>{t(visible ? copy.hide : copy.show)}</RclButton>
+                <RclButton type="button" className={actionClass} onClick={clearReceipt}>{t(copy.close)}</RclButton>
               </div>
             </div>
           )}
@@ -182,8 +179,8 @@ export function LiveConversationConsent() {
                 return (
                   <li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-app-border p-2">
                     <span>{t(revoked ? copy.revoked : expired ? copy.expired : copy.active)} · {t(copy.expiry)} <time dateTime={expiresAt}>{date}</time></span>
-                    {!expired && !revoked && <button type="button" className={actionClass} disabled={busy}
-                      aria-label={t(copy.revokeGrant, { date })} onClick={() => void revoke(id)}>{t(copy.revoke)}</button>}
+                    {!expired && !revoked && <RclButton type="button" className={actionClass} disabled={busy}
+                      aria-label={t(copy.revokeGrant, { date })} onClick={() => void revoke(id)}>{t(copy.revoke)}</RclButton>}
                   </li>
                 );
               })}

@@ -14,7 +14,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import * as LucideIcons from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { openScenarioViewerInNewTab } from "../scenarios/ScenarioViewer";
 import type { SkillAttachment } from "../../lib/tool-utils";
 import type { ComponentType, SVGProps } from "react";
@@ -135,10 +135,10 @@ export function SourceScenarioSection({
           </div>
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={handleOpenScenario}
             className="gap-1.5 text-indigo-400 hover:text-indigo-300 hover:bg-indigo-500/10 shrink-0"
-          >
+           shape="square">
             <ExternalLink className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Open Scenario</span>
           </Button>

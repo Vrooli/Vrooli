@@ -174,12 +174,15 @@ func buildRunAdmission(req CreateRunRequest, cfg *domain.RunConfig) *domain.RunA
 	admission := &domain.RunAdmission{
 		CreateRequestDigest: req.requestDigest,
 		RequestedRunner:     strings.TrimSpace(req.PreferredRunner),
+		RequestedMCPServers: append([]string(nil), req.MCPServers...),
 		EffectiveRunner:     string(cfg.RunnerType),
 		EffectiveModel:      cfg.Model,
 		EffectiveEffort:     string(cfg.Effort),
 		EffectiveTimeout:    cfg.Timeout,
 		EffectiveMaxTurns:   cfg.MaxTurns,
 		EffectiveUntil:      cfg.Until,
+		EffectiveMCPServers: append([]string(nil), cfg.MCPServers...),
+		MCPCatalogDigest:    cfg.MCPCatalogDigest,
 	}
 	if req.workflowIdentity != nil {
 		copy := *req.workflowIdentity

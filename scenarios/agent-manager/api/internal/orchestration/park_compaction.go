@@ -161,6 +161,12 @@ func (o *Orchestrator) compactRunSession(ctx context.Context, run *domain.Run) (
 	if err != nil {
 		return nil, err
 	}
+	if env == nil {
+		env = make(map[string]string)
+	}
+	if err := PrepareRunMCPConfig(root, run.ID, run.ResolvedConfig, env); err != nil {
+		return nil, err
+	}
 	workDir := ""
 	if task, err := o.tasks.Get(ctx, run.TaskID); err == nil && task != nil {
 		workDir = task.ProjectRoot

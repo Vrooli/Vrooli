@@ -14,7 +14,6 @@ const literalSelectors = {
     mobileMenuButton: 'mobile-menu-button',
     mobileBackButton: 'mobile-back-button',
     mobileStarButton: 'mobile-star-button',
-    mobileSidebarOverlay: 'mobile-sidebar-overlay',
     closeSidebarButton: 'close-sidebar-button',
   },
   // Sidebar
@@ -74,8 +73,6 @@ const literalSelectors = {
   // Empty state
   emptyState: {
     container: 'empty-state',
-    title: 'empty-state-title',
-    subtitle: 'empty-state-subtitle',
     modeHint: 'empty-state-mode-hint',
     mobileTips: 'empty-state-mobile-tips',
   },

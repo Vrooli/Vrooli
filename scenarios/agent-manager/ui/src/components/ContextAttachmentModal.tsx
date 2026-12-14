@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { Check, Copy, File, Link2, StickyNote, Tag } from "lucide-react";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "./ui/dialog";
+} from "@vrooli/react-component-library/Dialog/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
-import { Badge } from "./ui/badge";
-import { CodeBlock } from "./markdown/components/CodeBlock";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { CodeBlock } from "@vrooli/react-component-library/code-block/0";
+import { detectLanguage } from "./markdown/utils/languageDetection";
 import { useClipboardFeedback } from "../hooks/useClipboardFeedback";
 import type { ContextAttachmentData } from "../types";
 
@@ -149,7 +150,7 @@ export function ContextAttachmentModal({
               {attachment.content && (
                 <div className="space-y-2">
                   <span className="text-sm text-muted-foreground">Content</span>
-                  <CodeBlock code={attachment.content} />
+                  <CodeBlock code={attachment.content} language={detectLanguage(attachment.content)} />
                 </div>
               )}
             </div>

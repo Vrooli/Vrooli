@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"agent-manager/internal/adapters/database"
+	"agent-manager/internal/domain"
 	runidentity "agent-manager/internal/identity"
 	"agent-manager/internal/orchestration"
 	"agent-manager/internal/orchestration/testutil"
@@ -42,6 +43,10 @@ func TestVerifyIdentityTokenHTTPTransportsRealCredentialPair(t *testing.T) {
 	attached, err := service.AttachRun(ownerCtx, orchestration.AttachRunRequest{HarnessKind: "codex", HarnessSession: "identity-pair-handler", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatalf("attach baseline run: %v", err)
+	}
+	attached.Run.ResolvedConfig = &domain.RunConfig{RunnerType: domain.RunnerTypeCodex}
+	if err := repos.Runs.Update(context.Background(), attached.Run); err != nil {
+		t.Fatalf("persist attached run policy: %v", err)
 	}
 	grant, err := service.RequestAuthorization(context.Background(), orchestration.AuthorizationRequest{
 		RunID: attached.Run.ID, PID: os.Getpid(), HarnessKind: "codex", HarnessSession: attached.Run.HarnessSessionID,

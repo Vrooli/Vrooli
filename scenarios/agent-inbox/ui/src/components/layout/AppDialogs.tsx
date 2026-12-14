@@ -1,4 +1,4 @@
-import { ErrorBoundary } from "../ErrorBoundary";
+import { ErrorBoundary } from "../AppErrorBoundary";
 import { LabelManager } from "../labels/LabelManager";
 import { Settings, type ViewMode } from "../settings/Settings";
 import { KeyboardShortcuts } from "../settings/KeyboardShortcuts";

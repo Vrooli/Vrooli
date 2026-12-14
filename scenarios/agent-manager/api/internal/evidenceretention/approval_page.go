@@ -103,6 +103,9 @@ func approvalFacts(ask *operatordecision.PendingAsk) operatordecision.Facts {
 		correlationRequestID:                      ask.ID,
 		operatordecision.CorrelationAgentAwaitKey: ask.ID,
 	}
+	if len(efforts) == 1 {
+		correlation[operatordecision.CorrelationProjectName] = decisionpage.Name(efforts[0])
+	}
 	if x[extraRunID] != "" {
 		correlation[operatordecision.CorrelationRaisedByRunID] = x[extraRunID]
 	}

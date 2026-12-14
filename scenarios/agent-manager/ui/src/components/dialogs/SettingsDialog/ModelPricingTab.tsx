@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pencil, RefreshCw } from "lucide-react";
-import { Badge } from "../../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { Input } from "@vrooli/react-component-library/Input/1";

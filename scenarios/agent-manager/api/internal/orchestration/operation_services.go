@@ -36,6 +36,7 @@ type RunService interface {
 	FindImportProvenance(context.Context, string, string) ([]uuid.UUID, error)
 	GetRunByTag(context.Context, string) (*domain.Run, error)
 	ListRuns(context.Context, RunListOptions) ([]*domain.Run, error)
+	ListRunsWithTotal(context.Context, RunListOptions) ([]*domain.Run, int, error)
 	CountRuns(context.Context, RunListOptions) (int, error)
 	DeleteRun(context.Context, uuid.UUID) error
 	StopRun(context.Context, uuid.UUID) error

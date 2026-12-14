@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import { issueLiveConsent, listLiveConsent, revokeLiveConsent } from "../api/liveConsent";
 import { strings } from "../consts/strings";
 import { expectNoA11yViolations, renderWithProviders } from "../test-utils";
@@ -36,8 +37,10 @@ it("requires new approval after expiry edits and clears the one-time receipt on 
 
   const receipt = await screen.findByLabelText(copy.receipt);
   expect(receipt).toHaveAttribute("type", "password");
+  expect(receipt).toHaveValue("isolated-receipt");
   await user.click(screen.getByRole("button", { name: copy.show }));
   expect(receipt).toHaveAttribute("type", "text");
+  expect(receipt).toHaveValue("isolated-receipt");
   await expectNoA11yViolations(container);
   fireEvent(window, new Event("pagehide"));
   expect(screen.queryByLabelText(copy.receipt)).toBeNull();
@@ -46,4 +49,25 @@ it("requires new approval after expiry edits and clears the one-time receipt on 
   expect(revokeLiveConsent).toHaveBeenCalledTimes(1);
   expect(revokeLiveConsent).toHaveBeenCalledWith(grant.id);
   await waitFor(() => expect(screen.queryByRole("button", { name: copy.revokeGrant })).toBeNull());
+});
+
+it("keeps native checkbox names, checked state, labels, and successful values", async () => {
+  const user = userEvent.setup();
+  const { container } = render(
+    <form aria-label="Checkbox values">
+      <Checkbox name="implicit" label="Implicit value" />
+      <Checkbox name="explicit" value="confirmed" label="Explicit value" defaultChecked />
+    </form>,
+  );
+
+  const implicit = screen.getByRole("checkbox", { name: "Implicit value" });
+  const explicit = screen.getByRole("checkbox", { name: "Explicit value" });
+  expect(explicit).toBeChecked();
+  await user.click(implicit);
+  expect(implicit).toBeChecked();
+
+  const formData = new FormData(container.querySelector("form")!);
+  expect(formData.get("implicit")).toBe("on");
+  expect(formData.get("explicit")).toBe("confirmed");
+  await expectNoA11yViolations(container);
 });

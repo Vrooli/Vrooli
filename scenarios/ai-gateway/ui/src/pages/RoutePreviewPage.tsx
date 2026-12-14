@@ -14,6 +14,10 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { errorMessage } from "../lib/errorMessage";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const numberValue = (value: string, fallback: number) => {
   const parsed = Number(value);
@@ -65,7 +69,7 @@ export function RoutePreviewPage() {
           <div className="grid gap-3">
             <label className="grid gap-1 text-sm font-medium">
               {t(strings.pages.routePreview.fields.scenario)}
-              <input
+              <RclInput
                 data-testid={selectors.routePreview.scenarioInput}
                 value={form.scenario}
                 onChange={(event) => update("scenario", event.target.value)}
@@ -74,7 +78,7 @@ export function RoutePreviewPage() {
             </label>
             <label className="grid gap-1 text-sm font-medium">
               {t(strings.pages.routePreview.fields.operation)}
-              <input
+              <RclInput
                 value={form.operation}
                 onChange={(event) => update("operation", event.target.value)}
                 className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 font-mono text-sm"
@@ -82,7 +86,7 @@ export function RoutePreviewPage() {
             </label>
             <label className="grid gap-1 text-sm font-medium">
               {t(strings.pages.routePreview.fields.role)}
-              <input
+              <RclInput
                 value={form.role}
                 onChange={(event) => update("role", event.target.value)}
                 className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 font-mono text-sm"
@@ -91,41 +95,29 @@ export function RoutePreviewPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1 text-sm font-medium">
                 {t(strings.pages.routePreview.fields.profile)}
-                <select
+                <RclSelect options={[...profileOptions.map((option) => ({ value: String(option.value), label: String(t(option.labelKey)) }))]}
                   data-testid={selectors.routePreview.profileSelect}
                   value={form.profile}
-                  onChange={(event) => update("profile", numberValue(event.target.value, form.profile))}
+                  onValueChange={(selectedValue) => update("profile", numberValue(selectedValue, form.profile))}
                   className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm"
-                >
-                  {profileOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {t(option.labelKey)}
-                    </option>
-                  ))}
-                </select>
+                ></RclSelect>
                 <p className="text-xs font-normal text-app-muted-foreground">
                   {t(selectedProfile.descriptionKey)}
                 </p>
               </label>
               <label className="grid gap-1 text-sm font-medium">
                 {t(strings.pages.routePreview.fields.privacy)}
-                <select
+                <RclSelect options={[...privacyOptions.map((option) => ({ value: String(option.value), label: String(t(option.labelKey)) }))]}
                   value={form.privacyClass}
-                  onChange={(event) => update("privacyClass", numberValue(event.target.value, form.privacyClass))}
+                  onValueChange={(selectedValue) => update("privacyClass", numberValue(selectedValue, form.privacyClass))}
                   className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm"
-                >
-                  {privacyOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {t(option.labelKey)}
-                    </option>
-                  ))}
-                </select>
+                ></RclSelect>
               </label>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="grid gap-1 text-sm font-medium">
                 {t(strings.pages.routePreview.fields.timeout)}
-                <input
+                <RclInput
                   type="number"
                   value={form.timeoutMs}
                   onChange={(event) => update("timeoutMs", numberValue(event.target.value, form.timeoutMs))}
@@ -134,7 +126,7 @@ export function RoutePreviewPage() {
               </label>
               <label className="grid gap-1 text-sm font-medium">
                 {t(strings.pages.routePreview.fields.maxCost)}
-                <input
+                <RclInput
                   type="number"
                   step="0.01"
                   value={form.maxCostUsd}
@@ -144,7 +136,7 @@ export function RoutePreviewPage() {
               </label>
               <label className="grid gap-1 text-sm font-medium">
                 {t(strings.pages.routePreview.fields.maxTokens)}
-                <input
+                <RclInput
                   type="number"
                   value={form.maxOutputTokens}
                   onChange={(event) => update("maxOutputTokens", numberValue(event.target.value, form.maxOutputTokens))}
@@ -153,14 +145,14 @@ export function RoutePreviewPage() {
               </label>
             </div>
           </div>
-          <button
+          <RclButton
             type="submit"
             data-testid={selectors.routePreview.submit}
             className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-app-primary px-4 text-sm font-semibold text-app-primary-foreground"
           >
             <Route aria-hidden="true" size={17} />
             {previewMutation.isPending ? t(strings.states.loading) : t(strings.pages.routePreview.preview)}
-          </button>
+          </RclButton>
         </form>
       </div>
 
@@ -184,14 +176,14 @@ export function RoutePreviewPage() {
                 {t(strings.pages.routePreview.selectedRouteDescription)}
               </p>
             </div>
-            <button
+            <RclButton
               type="button"
               disabled={!previewMutation.data?.valid}
               className="inline-flex min-h-11 items-center gap-2 rounded-control border border-app-border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Play aria-hidden="true" size={16} />
               {t(strings.pages.routePreview.execute)}
-            </button>
+            </RclButton>
           </div>
 
           {previewMutation.data ? (
@@ -231,7 +223,7 @@ export function RoutePreviewPage() {
 
         {previewMutation.data ? (
           <div data-testid={selectors.routePreview.candidates} className="overflow-hidden rounded-panel border border-app-border bg-app-surface">
-            <table className="w-full min-w-[680px] text-left text-sm">
+            <Table mode="semantic" className="w-full min-w-[680px] text-left text-sm">
               <thead className="bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">{t(strings.pages.routePreview.columns.provider)}</th>
@@ -281,7 +273,7 @@ export function RoutePreviewPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         ) : null}
       </div>

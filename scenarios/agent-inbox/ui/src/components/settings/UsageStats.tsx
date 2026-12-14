@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { fetchUsageStats, UsageStats as UsageStatsType, ModelUsage } from "../../lib/api";
 
 interface UsageStatsProps {

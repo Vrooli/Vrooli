@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, KeyboardEvent } from 'react';
 import { useParams } from 'react-router-dom';
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { Button } from '@vrooli/react-component-library/Button/2';
+import { AlertDialog } from '@vrooli/react-component-library/AlertDialog/2';
 import {
   AlertTriangle,
   Bot,
@@ -13,6 +14,7 @@ import {
 
 import apiClient from '../utils/api';
 import type { Chatbot } from '../types';
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 
 interface ChatMessage {
   id: string;
@@ -32,6 +34,8 @@ function TestChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const [sessionId] = useState(() => `test-session-${Date.now()}`);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -43,7 +47,7 @@ function TestChat() {
       try {
         const response = await apiClient.get(`/api/v1/chatbots/${id}`);
         if (!response.ok) {
-          alert('Unable to load chatbot profile.');
+          setLoadError('Unable to load chatbot profile.');
           return;
         }
 
@@ -61,7 +65,7 @@ function TestChat() {
         }
       } catch (error) {
         console.error('Failed to load chatbot:', error);
-        alert('Unable to connect to the chatbot API.');
+        setLoadError('Unable to connect to the chatbot API.');
       }
     };
 
@@ -162,16 +166,15 @@ function TestChat() {
   };
 
   const clearChat = () => {
-    if (window.confirm('Clear this conversation history?')) {
-      setMessages([
-        {
-          id: `${Date.now()}-welcome`,
-          role: 'assistant',
-          content: 'Chat cleared. What scenario should we test next?',
-          timestamp: new Date(),
-        },
-      ]);
-    }
+    setMessages([
+      {
+        id: `${Date.now()}-welcome`,
+        role: 'assistant',
+        content: 'Chat cleared. What scenario should we test next?',
+        timestamp: new Date(),
+      },
+    ]);
+    setClearDialogOpen(false);
   };
 
   const statusPill = useMemo(() => {
@@ -190,8 +193,7 @@ function TestChat() {
   if (!chatbot) {
     return (
       <div className="card loading-card">
-        <div className="loading-spinner" />
-        <p>Loading chatbot playground…</p>
+        {loadError ? <p role="alert">{loadError}</p> : <><div className="loading-spinner" /><p>Loading chatbot playground…</p></>}
       </div>
     );
   }
@@ -203,7 +205,7 @@ function TestChat() {
           <h2>Conversation sandbox</h2>
           <p>Prototype new prompts, escalation sequences, and tone before deploying to production.</p>
         </div>
-        <Button className="ghost-button" variant="secondary" onClick={clearChat}>
+        <Button className="ghost-button" variant="secondary" onClick={() => setClearDialogOpen(true)}>
           <MessageCircle size={16} />
           <span>Reset chat</span>
         </Button>
@@ -262,7 +264,7 @@ function TestChat() {
             <div ref={messagesEndRef} />
           </div>
           <div className="chat-composer">
-            <textarea
+            <RclTextarea
               value={inputValue}
               onChange={(event) => setInputValue(event.target.value)}
               onKeyDown={handleKeyDown}
@@ -278,6 +280,15 @@ function TestChat() {
           </div>
         </div>
       </section>
+      <AlertDialog
+        open={clearDialogOpen}
+        title="Clear conversation history?"
+        description="This removes the messages from this test session."
+        confirmLabel="Clear history"
+        destructive
+        onConfirm={clearChat}
+        onCancel={() => setClearDialogOpen(false)}
+      />
     </div>
   );
 }

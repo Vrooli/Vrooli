@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ModelSelector } from "./ModelSelector";
 import { SettingsSection, SettingsSwitchRow, SettingsNumberField } from "./SettingsControls";
 import type { Model } from "../../lib/api";
@@ -135,7 +135,7 @@ export function SuggestionsSettingsTab({
             onClick={onSaveSuggestions}
             disabled={isSavingSuggestions || autoSuggestLoading}
             data-testid="save-suggestions-settings-button"
-          >
+           shape="square" size="md">
             {isSavingSuggestions ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />

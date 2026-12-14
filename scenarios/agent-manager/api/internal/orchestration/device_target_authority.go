@@ -1,3 +1,4 @@
+// This file verifies owner-bound authority for device target runs.
 package orchestration
 
 import (

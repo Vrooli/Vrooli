@@ -3,6 +3,10 @@ import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation } from "../i18n";
 import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
 import { LiveConversationConsent } from "./LiveConversationConsent";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 const THEME_LABEL_KEYS = {
@@ -43,28 +47,21 @@ export function SettingsPage() {
                 <label htmlFor="privacy-default" className="block text-sm font-medium">{t(strings.pages.settings.privacyDefault)}</label>
                 <span className="mt-1 block text-sm text-app-muted-foreground">{t(strings.pages.settings.privacyDefaultDetail)}</span>
               </span>
-              <select id="privacy-default" className="min-h-10 rounded-control border border-app-border bg-app-surface px-3 text-sm" defaultValue="internal">
-                <option value="internal">{t(strings.pages.settings.privacyInternal)}</option>
-                <option value="confidential">{t(strings.pages.settings.privacyConfidential)}</option>
-                <option value="secret">{t(strings.pages.settings.privacySecret)}</option>
-              </select>
+              <RclSelect options={[{ value: "internal", label: String(t(strings.pages.settings.privacyInternal)) }, { value: "confidential", label: String(t(strings.pages.settings.privacyConfidential)) }, { value: "secret", label: String(t(strings.pages.settings.privacySecret)) }]} id="privacy-default" className="min-h-10 rounded-control border border-app-border bg-app-surface px-3 text-sm" defaultValue="internal"></RclSelect>
             </div>
             <div className="flex items-start justify-between gap-4 rounded-control border border-app-border bg-app-surface-muted p-3">
               <span>
                 <label htmlFor="evidence-retention" className="block text-sm font-medium">{t(strings.pages.settings.evidenceRetention)}</label>
                 <span className="mt-1 block text-sm text-app-muted-foreground">{t(strings.pages.settings.evidenceRetentionDetail)}</span>
               </span>
-              <select id="evidence-retention" className="min-h-10 rounded-control border border-app-border bg-app-surface px-3 text-sm" defaultValue="metadata">
-                <option value="metadata">{t(strings.pages.settings.metadataOnly)}</option>
-                <option value="short">{t(strings.pages.settings.shortRetention)}</option>
-              </select>
+              <RclSelect options={[{ value: "metadata", label: String(t(strings.pages.settings.metadataOnly)) }, { value: "short", label: String(t(strings.pages.settings.shortRetention)) }]} id="evidence-retention" className="min-h-10 rounded-control border border-app-border bg-app-surface px-3 text-sm" defaultValue="metadata"></RclSelect>
             </div>
             <div className="flex items-start justify-between gap-4 rounded-control border border-app-border bg-app-surface-muted p-3">
               <span>
                 <label htmlFor="smoke-before-execute" className="block text-sm font-medium">{t(strings.pages.settings.smokeBeforeExecute)}</label>
                 <span className="mt-1 block text-sm text-app-muted-foreground">{t(strings.pages.settings.smokeBeforeExecuteDetail)}</span>
               </span>
-              <input id="smoke-before-execute" type="checkbox" defaultChecked className="mt-1 size-5" />
+              <RclCheckbox id="smoke-before-execute" defaultChecked />
             </div>
           </div>
         </section>
@@ -78,7 +75,7 @@ export function SettingsPage() {
               </h4>
               <div role="radiogroup" aria-label={t(strings.theme.switcherLabel)} className="flex flex-wrap gap-2">
                 {THEME_CHOICES.map((c) => (
-                  <button
+                  <RclButton
                     key={c}
                     type="button"
                     role="radio"
@@ -92,7 +89,7 @@ export function SettingsPage() {
                     }
                   >
                     {t(THEME_LABEL_KEYS[c])}
-                  </button>
+                  </RclButton>
                 ))}
               </div>
             </div>
@@ -103,7 +100,7 @@ export function SettingsPage() {
               </h4>
               <div role="radiogroup" aria-label={t(strings.locale.switcherLabel)} className="flex flex-wrap gap-2">
                 {SUPPORTED_LOCALES.map((lng) => (
-                  <button
+                  <RclButton
                     key={lng}
                     type="button"
                     role="radio"
@@ -117,7 +114,7 @@ export function SettingsPage() {
                     }
                   >
                     {getLocaleConfig(lng).nativeLabel}
-                  </button>
+                  </RclButton>
                 ))}
               </div>
             </div>

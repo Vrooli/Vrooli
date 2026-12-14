@@ -17,10 +17,10 @@ export interface ConfirmRequest {
  * runs from the dialog; a failure stays in the dialog as a human sentence so the
  * operator can retry or back out.
  */
-export function useConfirmAction(testIdPrefix = "confirm-action"): { confirm: (request: ConfirmRequest) => void; pending: ConfirmRequest | null; dialog: ReactNode } {
-  const [request, setRequest] = useState<ConfirmRequest | null>(null);
+export function useConfirmAction(testIdPrefix = "confirm-action"): { request: (request: ConfirmRequest) => void; pending: ConfirmRequest | null; dialog: ReactNode } {
+  const [pendingRequest, setRequest] = useState<ConfirmRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const confirm = useCallback((next: ConfirmRequest) => {
+  const requestAction = useCallback((next: ConfirmRequest) => {
     setError(null);
     setRequest(next);
   }, []);
@@ -30,19 +30,19 @@ export function useConfirmAction(testIdPrefix = "confirm-action"): { confirm: (r
   };
   const dialog = (
     <AlertDialog
-      open={request !== null}
+      open={pendingRequest !== null}
       destructive
-      title={request?.title ?? ""}
-      description={request?.description ?? ""}
-      confirmLabel={request?.confirmLabel}
-      busyLabel={request?.busyLabel}
+      title={pendingRequest?.title ?? ""}
+      description={pendingRequest?.description ?? ""}
+      confirmLabel={pendingRequest?.confirmLabel}
+      busyLabel={pendingRequest?.busyLabel}
       status={error ? "error" : "default"}
       errorMessage={error ?? undefined}
       onConfirm={async () => {
-        if (!request) return;
+        if (!pendingRequest) return;
         setError(null);
         try {
-          await request.action();
+          await pendingRequest.action();
           close();
         } catch (err) {
           setError(presentError(err).message);
@@ -51,8 +51,8 @@ export function useConfirmAction(testIdPrefix = "confirm-action"): { confirm: (r
       onCancel={close}
       testIdPrefix={testIdPrefix}
     >
-      {request?.subject ? <p className="break-words text-sm font-medium">{request.subject}</p> : error ? <span /> : null}
+      {pendingRequest?.subject ? <p className="break-words text-sm font-medium">{pendingRequest.subject}</p> : error ? <span /> : null}
     </AlertDialog>
   );
-  return { confirm, pending: request, dialog };
+  return { request: requestAction, pending: pendingRequest, dialog };
 }

@@ -1,6 +1,5 @@
 import { selectors } from "../consts/selectors";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   Activity,
   AlertCircle,
@@ -20,16 +19,17 @@ import {
   Wrench,
 } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Checkbox } from "./ui/checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
-import { CodeBlock } from "./markdown/components/CodeBlock";
-import { MarkdownRenderer } from "./markdown";
-import { AttachmentPreview } from "./AttachmentPreview";
+import { CodeBlock } from "@vrooli/react-component-library/code-block/0";
+import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
+import { openExternalMarkdownLink } from "../utils/markdownLinks";
+import { AttachmentPreviewList } from "./AttachmentPreviewList";
 import { useAttachments } from "../hooks/useAttachments";
 import { useDocumentEscape } from "../hooks/useDocumentEscape";
 import { usePersistedFormState } from "../hooks/usePersistedFormState";
-import { useViewportSize } from "../hooks/useViewportSize";
-import { getPopoverPosition, type PopoverPlacement } from "../lib/popoverPosition";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import {
   buildTimelineEntries,
   countTimelineEntriesByCategory,
@@ -67,14 +67,6 @@ interface RunTimelineProps {
   focusSequence?: string;
   onContinue: (message: string, attachmentIds?: string[]) => Promise<void>;
   onDeleteMessage: (eventId: string) => Promise<void>;
-}
-
-interface FilterPanelPosition {
-  top: number;
-  left: number;
-  width: number;
-  maxHeight: number;
-  placement: PopoverPlacement;
 }
 
 function loadPersistedFilters(): TimelineFilterState {
@@ -121,7 +113,6 @@ export function RunTimeline({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<TimelineFilterState>(() => loadPersistedFilters());
   const [linkedEventState, setLinkedEventState] = useState<"idle" | "focused" | "missing">("idle");
-  const [filterPanelPosition, setFilterPanelPosition] = useState<FilterPanelPosition | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const filterPanelRef = useRef<HTMLDivElement>(null);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
@@ -130,7 +121,7 @@ export function RunTimeline({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { attachments, addAttachment, removeAttachment, clearAttachments, isUploading, getUploadedIds } = useAttachments();
-  const { isDesktop } = useViewportSize();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   useEffect(() => {
     mountedRef.current = true;
@@ -171,39 +162,6 @@ export function RunTimeline({
   }, [filtersOpen]);
 
   useDocumentEscape(filtersOpen, () => setFiltersOpen(false));
-
-  useEffect(() => {
-    if (!filtersOpen) {
-      setFilterPanelPosition(null);
-      return;
-    }
-
-    const updatePosition = () => {
-      const anchor = filterButtonRef.current;
-      const panel = filterPanelRef.current;
-      if (!anchor || !panel || typeof window === "undefined") return;
-
-      const anchorRect = anchor.getBoundingClientRect();
-      const panelRect = panel.getBoundingClientRect();
-      const { top, left, width, maxHeight, placement } = getPopoverPosition({
-        anchorRect,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        preferredWidth: 320,
-        panelHeight: panelRect.height || 420,
-      });
-
-      setFilterPanelPosition({ top, left, width, maxHeight, placement });
-    };
-
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [filtersOpen]);
 
   const handleScroll = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -333,7 +291,7 @@ export function RunTimeline({
   };
 
   const messageActions = useConfirmAction("message-action");
-  const handleDelete = (messageId: string) => messageActions.confirm({
+  const handleDelete = (messageId: string) => messageActions.request({
     title: "Delete message?",
     description: "It is hidden from the conversation but stays in the run history.",
     confirmLabel: "Delete message",
@@ -372,22 +330,110 @@ export function RunTimeline({
     <>
       <div className="relative flex h-full flex-col">
         <div className="pointer-events-none absolute right-3 top-2.5 z-10 sm:right-4">
-          <Button
-            ref={filterButtonRef}
-            type="button"
-            variant="secondary"
-            size="icon"
-            className="pointer-events-auto relative h-9 w-9 rounded-full shadow-sm"
-            aria-expanded={filtersOpen}
-            aria-haspopup="dialog"
-            aria-label={`Open timeline filters. ${getTimelineModeLabel(filters.mode)} mode. ${visibleEntries.length} of ${timelineEntries.length} entries visible.`}
-            onClick={() => setFiltersOpen((prev) => !prev)}
-          >
-            <Filter className="h-4 w-4" />
-            <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
-              {timelineEntries.length}
-            </span>
-          </Button>
+          <Popover open={filtersOpen} onOpenChange={setFiltersOpen} placement="bottom-end" responsive="none">
+            <PopoverTrigger asChild>
+              <Button
+                ref={filterButtonRef}
+                type="button"
+                variant="secondary"
+                size="icon"
+                className="pointer-events-auto relative h-9 w-9 rounded-full shadow-sm"
+                aria-label={`Open timeline filters. ${getTimelineModeLabel(filters.mode)} mode. ${visibleEntries.length} of ${timelineEntries.length} entries visible.`}
+              >
+                <Filter className="h-4 w-4" />
+                <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
+                  {timelineEntries.length}
+                </span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              ref={filterPanelRef}
+              initialFocus="none"
+              className="fixed flex max-h-[420px] max-w-[20rem] flex-col overflow-hidden origin-bottom-right"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+                <div>
+                  <h4 className="text-sm font-semibold">Timeline Filters</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Choose how much execution detail stays in view.
+                  </p>
+                </div>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setFiltersOpen(false)}>
+                  Done
+                </Button>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                <div className="space-y-2">
+                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Display
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["conversation", "combined", "events"] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => updateMode(mode)}
+                        className={cn(
+                          "rounded-md border px-3 py-2 text-left text-xs transition-colors",
+                          filters.mode === mode
+                            ? "border-primary bg-primary/10 text-foreground"
+                            : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                        )}
+                      >
+                        <div className="font-medium">{getTimelineModeLabel(mode)}</div>
+                        <div className="mt-1 text-[11px] leading-snug opacity-80">
+                          {mode === "conversation"
+                            ? "Just message bubbles"
+                            : mode === "combined"
+                              ? "Messages plus selected events"
+                              : "Structured event feed only"}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-2">
+                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Event Types
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+                      Hybrid
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={enableAllFilters}>
+                      All
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="mt-2 space-y-2 pr-1">
+                  {TIMELINE_CATEGORY_ORDER.map((category) => (
+                    <label
+                      key={category}
+                      className="flex cursor-pointer items-start gap-3 rounded-md border border-transparent px-2 py-2 hover:bg-muted/50"
+                    >
+                      <Checkbox
+                        checked={filters.categories[category]}
+                        onCheckedChange={(checked) => updateCategory(category, checked === true)}
+                        className="mt-0.5"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium">{getTimelineCategoryLabel(category)}</span>
+                          <span className="text-xs text-muted-foreground">{categoryCounts[category]}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {categoryDescription(category)}
+                        </p>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
         <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
           <div className="sr-only" role="status" aria-live="polite">
@@ -477,10 +523,9 @@ export function RunTimeline({
             ) : null}
 
             {attachments.length > 0 ? (
-              <AttachmentPreview
+              <AttachmentPreviewList
                 attachments={attachments}
                 onRemove={removeAttachment}
-                isUploading={isUploading}
               />
             ) : null}
 
@@ -553,108 +598,6 @@ export function RunTimeline({
           </div>
         )}
       </div>
-      {filtersOpen && typeof document !== "undefined"
-        ? createPortal(
-            <div
-              ref={filterPanelRef}
-              className={cn(
-                "fixed z-50 flex flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl",
-                filterPanelPosition?.placement === "top" ? "origin-bottom-right" : "origin-top-right",
-                filterPanelPosition ? "opacity-100" : "opacity-0"
-              )}
-              style={{
-                top: filterPanelPosition?.top ?? 8,
-                left: filterPanelPosition?.left ?? 8,
-                width: filterPanelPosition?.width ?? 320,
-                maxHeight: filterPanelPosition?.maxHeight ?? 420,
-                visibility: filterPanelPosition ? "visible" : "hidden",
-              }}
-            >
-              <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-                <div>
-                  <h4 className="text-sm font-semibold">Timeline Filters</h4>
-                  <p className="text-xs text-muted-foreground">
-                    Choose how much execution detail stays in view.
-                  </p>
-                </div>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setFiltersOpen(false)}>
-                  Done
-                </Button>
-              </div>
-
-              <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                <div className="space-y-2">
-                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Display
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(["conversation", "combined", "events"] as const).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => updateMode(mode)}
-                        className={cn(
-                          "rounded-md border px-3 py-2 text-left text-xs transition-colors",
-                          filters.mode === mode
-                            ? "border-primary bg-primary/10 text-foreground"
-                            : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                        )}
-                      >
-                        <div className="font-medium">{getTimelineModeLabel(mode)}</div>
-                        <div className="mt-1 text-[11px] leading-snug opacity-80">
-                          {mode === "conversation"
-                            ? "Just message bubbles"
-                            : mode === "combined"
-                              ? "Messages plus selected events"
-                              : "Structured event feed only"}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between gap-2">
-                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Event Types
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
-                      Hybrid
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm" onClick={enableAllFilters}>
-                      All
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="mt-2 space-y-2 pr-1">
-                  {TIMELINE_CATEGORY_ORDER.map((category) => (
-                    <label
-                      key={category}
-                      className="flex cursor-pointer items-start gap-3 rounded-md border border-transparent px-2 py-2 hover:bg-muted/50"
-                    >
-                      <Checkbox
-                        checked={filters.categories[category]}
-                        onCheckedChange={(checked) => updateCategory(category, checked === true)}
-                        className="mt-0.5"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-medium">{getTimelineCategoryLabel(category)}</span>
-                          <span className="text-xs text-muted-foreground">{categoryCounts[category]}</span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          {categoryDescription(category)}
-                        </p>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>,
-            document.body
-          )
-        : null}
       {messageActions.dialog}
     </>
   );
@@ -733,7 +676,7 @@ function MessageBubble({
               </div>
             ) : null}
 
-            {entry.content ? <MarkdownRenderer content={entry.content} /> : null}
+            {entry.content ? <MarkdownRenderer content={entry.content} onLinkClick={openExternalMarkdownLink} /> : null}
           </div>
         ) : (
           <div className="text-sm italic text-muted-foreground">Message deleted</div>
@@ -1060,7 +1003,7 @@ function ReasoningItemRow({ entry }: { entry: TimelineEventEntry }) {
 
       {expanded ? (
         <div className="border-t border-border/40 bg-muted/5 px-3 pb-2 pt-1.5 ml-5">
-          <MarkdownRenderer content={summary} />
+          <MarkdownRenderer content={summary} onLinkClick={openExternalMarkdownLink} />
         </div>
       ) : null}
     </div>

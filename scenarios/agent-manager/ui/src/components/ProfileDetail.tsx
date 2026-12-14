@@ -1,5 +1,5 @@
 import { Edit, Trash2 } from "lucide-react";
-import { Badge } from "./ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { networkAccessLabel, sandboxModeLabel } from "../lib/utils";
 import { formatStandardDateTime } from "../lib/dateTime";

@@ -95,8 +95,8 @@ test("RunDetail offers no inline full-run approve/reject and points approvals to
 test("RunDetail approves only explicitly selected diff files", async () => {
   const partialApprove = vi.fn(async () => undefined);
   const diff = { runId: "run-1", fileCountVerified: true, files: [
-    { id: "file-a", path: "api/report.go", changeType: "modified", additions: 1, deletions: 0, patch: "@@ -1 +1 @@\n+report" },
-    { id: "file-b", path: "ui/report.tsx", changeType: "modified", additions: 1, deletions: 0, patch: "@@ -1 +1 @@\n+report" },
+    { id: "file-a", path: "api/report.go", changeType: "modified", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+report" },
+    { id: "file-b", path: "ui/report.tsx", changeType: "modified", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+report" },
   ] } as RunDiff;
   renderRunDetail({ run: makeRun({ actions: { ...makeRun().actions, canApprove: true } }), diff, initialTab: "diff", taskTitle: "Review task", profileName: "Profile", onPartialApprove: partialApprove });
   fireEvent.click(screen.getByRole("button", { name: "Partial Approve" }));

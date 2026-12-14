@@ -32,8 +32,13 @@ function IntervalBar({ range, top }: { range: UsageRange | undefined; top: numbe
   const at = (v: number) => `${Math.min(100, Math.max(0, (v / top) * 100))}%`;
   return (
     <span aria-hidden="true" className="relative mt-1 block h-2 w-full rounded bg-muted">
-      <i className="absolute top-0 block h-2 rounded bg-primary/50" style={{ left: at(range.low), width: `max(2px, calc(${at(range.high)} - ${at(range.low)}))` }} />
-      <i className="absolute top-[-2px] block h-3 w-0.5 bg-foreground" style={{ left: at(range.value) }} />
+      <i className="absolute top-0 block h-2 rounded bg-primary/50" style={{
+        left: at(range.low),
+        width: `max(2px, calc(${at(range.high)} - ${at(range.low)}))`,
+      }} />
+      <i className="absolute top-[-2px] block h-3 w-0.5 bg-foreground" style={{
+        left: at(range.value),
+      }} />
     </span>
   );
 }

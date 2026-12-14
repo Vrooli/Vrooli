@@ -4,14 +4,14 @@ import { useState } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "../ui/dialog";
+} from "@vrooli/react-component-library/Dialog/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../ui/label";
 

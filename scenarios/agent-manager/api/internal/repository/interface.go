@@ -197,6 +197,10 @@ type RunRepository interface {
 	// List retrieves runs with optional filtering.
 	List(ctx context.Context, filter RunListFilter) ([]*domain.Run, error)
 
+	// ListWithTotal retrieves one page and its filtered population from the
+	// same database snapshot.
+	ListWithTotal(ctx context.Context, filter RunListFilter) ([]*domain.Run, int, error)
+
 	// Count returns how many runs match filter, ignoring Limit and Offset.
 	Count(ctx context.Context, filter RunListFilter) (int, error)
 

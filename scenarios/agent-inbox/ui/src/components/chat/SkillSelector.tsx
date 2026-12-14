@@ -11,7 +11,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { Search, Plus, ChevronLeft, RefreshCw } from "lucide-react";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import type { Skill } from "@/lib/types/templates";
 import { SkillEditorModal } from "@/components/settings/SkillEditorModal";
 import { createSkill as apiCreateSkill } from "@/data/skills";

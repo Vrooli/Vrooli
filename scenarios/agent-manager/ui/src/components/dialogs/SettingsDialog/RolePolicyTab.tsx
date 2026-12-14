@@ -1,6 +1,6 @@
 import type { MessageShape } from "@bufbuild/protobuf";
 import type { GetRolePolicyCatalogResponseSchema } from "@vrooli/proto-types/agent-manager/v1/api/service_pb";
-import { Badge } from "../../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 
 type CatalogResponse = MessageShape<typeof GetRolePolicyCatalogResponseSchema>;
@@ -24,7 +24,7 @@ export function RolePolicyTab({
       <Card className="border-border bg-card/40">
         <CardContent className="space-y-2 py-5 text-sm">
           <div className="flex items-center gap-2">
-            <Badge variant={status.ready ? "default" : "destructive"}>{status.ready ? "Ready" : "Not ready"}</Badge>
+            <Badge variant={status.ready ? "primary" : "destructive"}>{status.ready ? "Ready" : "Not ready"}</Badge>
             <span className="font-mono text-xs break-all">{status.activeDigest || "no active revision"}</span>
           </div>
           <p><span className="text-muted-foreground">Path:</span> <span className="font-mono text-xs">{status.path}</span></p>

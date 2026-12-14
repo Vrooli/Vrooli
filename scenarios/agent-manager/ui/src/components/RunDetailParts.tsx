@@ -23,7 +23,7 @@ import {
   Wrench,
   ExternalLink,
 } from "lucide-react";
-import { Badge } from "./ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { formatUsdFixed } from "../lib/currency";
 import { formatCode, formatCount, formatDuration, runnerLabel } from "../lib/format";
@@ -37,7 +37,8 @@ import type {
 } from "../types";
 import { ApprovalState, ExecutionMode, RunMode, RunPhase, RunStatus, TaskStatus } from "../types";
 
-import { MarkdownRenderer } from "./markdown";
+import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
+import { openExternalMarkdownLink } from "../utils/markdownLinks";
 import { ContextAttachmentModal } from "./ContextAttachmentModal";
 import { reviewFileCount } from "../lib/reviewFileCount";
 
@@ -197,7 +198,7 @@ export function TaskSummary({ task }: { task: Task }) {
         </div>
         {task.description ? (
           <div className="text-sm text-muted-foreground">
-            <MarkdownRenderer content={task.description} />
+            <MarkdownRenderer content={task.description} onLinkClick={openExternalMarkdownLink} />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">No description provided</p>

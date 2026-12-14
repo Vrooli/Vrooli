@@ -5,7 +5,7 @@ import { useAsyncStatus } from "./hooks/useAsyncStatus";
 import { useActiveTemplate } from "./hooks/useActiveTemplate";
 import { useChatRoute, usePopStateListener } from "./hooks/useChatRoute";
 import { useResizableSidebar } from "./hooks/useResizableSidebar";
-import { useIsMobile } from "./hooks/useIsMobile";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useSidebarState } from "./hooks/useSidebarState";
 import { useAppModals } from "./hooks/useAppModals";
 import { useAsyncReferences } from "./hooks/useAsyncReferences";
@@ -16,7 +16,8 @@ import { AppRouter } from "./components/AppRouter";
 import { SidebarPanel } from "./components/layout/SidebarPanel";
 import { AppDialogs } from "./components/layout/AppDialogs";
 import { MainContent } from "./components/layout/MainContent";
-import { ToastProvider } from "./components/ui/toast";
+import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
 import { selectorsManifest } from "./consts/selectors";
 import { getViewMode, setViewMode, type ViewMode } from "./components/settings/Settings";
 import { deleteArchivedChats, markAllChatsAsRead } from "./lib/api";
@@ -24,7 +25,6 @@ import { deleteArchivedChats, markAllChatsAsRead } from "./lib/api";
 function AppContent() {
   const appTestIds = {
     container: selectorsManifest.selectors["app.container"]?.testId ?? "inbox-container",
-    mobileSidebarOverlay: selectorsManifest.selectors["app.mobileSidebarOverlay"]?.testId ?? "mobile-sidebar-overlay",
     closeSidebarButton: selectorsManifest.selectors["app.closeSidebarButton"]?.testId ?? "close-sidebar-button",
   };
 
@@ -33,7 +33,7 @@ function AppContent() {
   const [isMarkingAllAsRead, setIsMarkingAllAsRead] = useState(false);
   const [scrollToMessageId, setScrollToMessageId] = useState<string | null>(null);
   const queryClient = useQueryClient();
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 1023px)");
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const {
@@ -44,7 +44,7 @@ function AppContent() {
   const modals = useAppModals();
 
   const {
-    width: sidebarWidth, isResizing: isSidebarResizing,
+    isResizing: isSidebarResizing,
     panelRef: sidebarPanelRef, containerRef: sidebarContainerRef, handleResizeStart,
   } = useResizableSidebar({
     storageKey: "agent-inbox:sidebar-width",
@@ -59,7 +59,8 @@ function AppContent() {
 
   const {
     selectedChatId, currentView, isGenerating, streamingContent,
-    activeToolCalls, generatedImages, isRegenerating,
+    activeToolCalls, pendingApprovals, awaitingApprovals, approveTool, rejectTool,
+    generatedImages, isRegenerating,
     chats, chatData, models, labels, loadingChats, loadingChat,
     setCurrentView, selectChat, sendMessage, createChatWithMessage,
     createChat, deleteChat, deleteAllChats, updateChat,
@@ -70,6 +71,8 @@ function AppContent() {
     bulkOperate, forkConversation,
     isCreatingChat, isDeletingAllChats, isBulkOperating, isForking,
   } = useChats({ initialChatId, onChatChange: handleChatChange });
+  const handleApproveTool = useCallback((toolCallId: string) => { void approveTool(toolCallId); }, [approveTool]);
+  const handleRejectTool = useCallback((toolCallId: string, reason?: string) => { void rejectTool(toolCallId, reason); }, [rejectTool]);
 
   const {
     operations: asyncOperations, activeOperations: activeAsyncOperations,
@@ -232,7 +235,7 @@ function AppContent() {
         ref={searchInputRef}
         panelRef={sidebarPanelRef}
         sidebarOpen={sidebarOpen} chatListOpen={chatListOpen}
-        sidebarCollapsed={sidebarCollapsed} sidebarWidth={sidebarWidth}
+        sidebarCollapsed={sidebarCollapsed}
         isSidebarResizing={isSidebarResizing} isMobile={isMobile}
         handleResizeStart={handleResizeStart}
         setSidebarOpen={setSidebarOpen} setChatListOpen={setChatListOpen}
@@ -250,7 +253,6 @@ function AppContent() {
         isBulkOperating={isBulkOperating}
         onClearArchived={handleClearArchived} isClearingArchived={isClearingArchived}
         onDeselectChat={handleDeselectChat}
-        mobileSidebarOverlayTestId={appTestIds.mobileSidebarOverlay}
         closeSidebarButtonTestId={appTestIds.closeSidebarButton}
       />
 
@@ -258,6 +260,8 @@ function AppContent() {
         selectedChatId={selectedChatId} chatData={chatData} models={models} labels={labels}
         loadingChat={loadingChat} isGenerating={isGenerating}
         streamingContent={streamingContent} activeToolCalls={activeToolCalls}
+        pendingApprovals={pendingApprovals} awaitingApprovals={awaitingApprovals}
+        onApproveTool={handleApproveTool} onRejectTool={handleRejectTool}
         generatedImages={generatedImages} scrollToMessageId={scrollToMessageId}
         chatViewCallbacks={chatViewCallbacks}
         sendMessage={handleSendMessage}
@@ -298,10 +302,11 @@ function AppContent() {
 
 export default function App() {
   return (
-    <ToastProvider>
+    <ToastManagerProvider>
       <AppRouter>
         <AppContent />
       </AppRouter>
-    </ToastProvider>
+      <Toast />
+    </ToastManagerProvider>
   );
 }

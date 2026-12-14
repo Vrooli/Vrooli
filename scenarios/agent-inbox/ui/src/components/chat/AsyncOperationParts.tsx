@@ -19,9 +19,10 @@ import {
   BookOpen,
 } from "lucide-react";
 import * as LucideIcons from "lucide-react";
-import { Button } from "../ui/button";
-import { Tooltip } from "../ui/tooltip";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
+import { Progress } from "@vrooli/react-component-library/Progress/1";
 import { parseToolInput, type SkillAttachment } from "../../lib/tool-utils";
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement> & { className?: string }>;
@@ -60,12 +61,12 @@ export function OperationSkillChip({ skill }: { skill: SkillAttachment }) {
   );
 
   return (
-    <Tooltip content={skill.content.slice(0, 200) + (skill.content.length > 200 ? "..." : "")}>
+    <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
         <IconComp className="h-3 w-3" />
         <span>{skill.label}</span>
       </span>
-    </Tooltip>
+    </TooltipTrigger><TooltipContent>{skill.content.slice(0, 200) + (skill.content.length > 200 ? "..." : "")}</TooltipContent></Tooltip>
   );
 }
 
@@ -82,7 +83,7 @@ export function JsonDisplay({ data }: { data: unknown }) {
 
   return (
     <div className="relative">
-      <Button variant="ghost" size="sm" onClick={() => { void handleCopy(); }} className="absolute top-2 right-2 h-7 w-7 p-0 text-slate-500 hover:text-slate-300">
+      <Button variant="ghost" size="xs" onClick={() => { void handleCopy(); }} className="absolute top-2 right-2 h-7 w-7 p-0 text-slate-500 hover:text-slate-300" shape="square">
         {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
       </Button>
       <pre className="bg-slate-800/50 rounded-lg p-4 overflow-auto max-h-64 text-xs text-slate-300 font-mono">{jsonString}</pre>
@@ -138,7 +139,16 @@ export function OperationDetail({
       {progressValue !== undefined && !operation.is_terminal && (
         <div>
           <div className="flex justify-between text-xs text-slate-400 mb-1"><span>Progress</span><span>{progressValue}%</span></div>
-          <div className="h-2 bg-slate-700 rounded-full overflow-hidden"><div className="h-full bg-yellow-400 transition-all duration-500" style={{ width: `${progressValue}%` }} /></div>
+          <div className="h-2 overflow-hidden">
+            <Progress
+              value={progressValue}
+              max={100}
+              size="sm"
+              tone="warning"
+              showValue={false}
+              className="agent-inbox-progress"
+            />
+          </div>
         </div>
       )}
 
@@ -157,17 +167,17 @@ export function OperationDetail({
       <div className="flex items-center gap-2 pt-4 border-t border-slate-700/50">
         {!operation.is_terminal && (
           <>
-            <Button variant="outline" size="sm" onClick={() => { void handleRefresh(); }} disabled={isRefreshing} className="text-slate-300">
-              {isRefreshing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}Refresh
+            <Button variant="outline" size="xs" onClick={() => { void handleRefresh(); }} disabled={isRefreshing} className="text-slate-300" shape="square"
+              >{isRefreshing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}Refresh
             </Button>
-            <Button variant="outline" size="sm" onClick={() => { void handleCancel(); }} disabled={isCancelling} className="text-red-400 hover:text-red-300">
-              {isCancelling ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <XCircle className="h-4 w-4 mr-2" />}Cancel
+            <Button variant="outline" size="xs" onClick={() => { void handleCancel(); }} disabled={isCancelling} className="text-red-400 hover:text-red-300" shape="square"
+              >{isCancelling ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <XCircle className="h-4 w-4 mr-2" />}Cancel
             </Button>
           </>
         )}
         {operation.is_terminal && operation.result != null && (
-          <Button variant="outline" size="sm" onClick={() => onInsertReference(operation)} className="text-indigo-400 hover:text-indigo-300">
-            <MessageSquarePlus className="h-4 w-4 mr-2" />Ask About This
+          <Button variant="outline" size="xs" onClick={() => onInsertReference(operation)} className="text-indigo-400 hover:text-indigo-300" shape="square"
+            ><MessageSquarePlus className="h-4 w-4 mr-2" />Ask About This
           </Button>
         )}
       </div>
@@ -218,11 +228,11 @@ export function HistoryList({
               </div>
               <div className="flex items-center gap-2">
                 {op.result != null && (
-                  <Tooltip content="Ask about this">
-                    <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); onInsertReference(op); }} className="h-7 w-7 p-0 text-slate-500 hover:text-indigo-400">
+                  <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
+                    <Button variant="ghost" size="xs" onClick={(e) => { e.stopPropagation(); onInsertReference(op); }} className="h-7 w-7 p-0 text-slate-500 hover:text-indigo-400" shape="square">
                       <MessageSquarePlus className="h-3.5 w-3.5" />
                     </Button>
-                  </Tooltip>
+                  </TooltipTrigger><TooltipContent>Ask about this</TooltipContent></Tooltip>
                 )}
                 <ChevronRight className="h-4 w-4 text-slate-600" />
               </div>
@@ -232,8 +242,8 @@ export function HistoryList({
       </div>
       {hasMore && (
         <div className="p-4 text-center">
-          <Button variant="outline" size="sm" onClick={() => { void handleLoadMore(); }} disabled={isLoadingMore}>
-            {isLoadingMore ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <History className="h-4 w-4 mr-2" />}Load More
+          <Button variant="outline" size="xs" onClick={() => { void handleLoadMore(); }} disabled={isLoadingMore} shape="square"
+            >{isLoadingMore ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <History className="h-4 w-4 mr-2" />}Load More
           </Button>
         </div>
       )}

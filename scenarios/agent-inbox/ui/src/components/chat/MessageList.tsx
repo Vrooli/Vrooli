@@ -221,7 +221,7 @@ function MessageListInner({
       data-testid="message-list"
     >
       {shouldVirtualizeMessages ? (
-        <div className="relative" style={{ height: virtualRows.totalHeight }}>
+        <div className="relative" style={{ height: `${virtualRows.totalHeight}px` }}>
           {virtualRows.virtualRows.map((row) => {
             const message = filteredMessages[row.index];
             if (!message) return null;
@@ -235,7 +235,7 @@ function MessageListInner({
               </div>
             );
           })}
-          <div ref={endRef} className="absolute left-0 right-0 h-px" style={{ top: virtualRows.totalHeight }} />
+          <div ref={endRef} className="absolute left-0 right-0 h-px" style={{ top: `${virtualRows.totalHeight}px` }} />
         </div>
       ) : (
         filteredMessages.map((message) => renderMessage(message))

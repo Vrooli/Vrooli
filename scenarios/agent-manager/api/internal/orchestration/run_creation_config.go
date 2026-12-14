@@ -11,6 +11,7 @@ import (
 	"agent-manager/internal/domain"
 	"agent-manager/internal/structuredresult"
 	"github.com/google/uuid"
+	"github.com/vrooli/cli-core/mcpcatalog"
 	"github.com/vrooli/vrooli/packages/proto/contracts"
 )
 
@@ -152,6 +153,11 @@ func (o *Orchestrator) resolveRunConfig(ctx context.Context, req CreateRunReques
 			cfg.ExtraFlags[rt] = append([]string(nil), flags...)
 		}
 	}
+	if req.ClearMCPServers {
+		cfg.MCPServers = nil
+	} else if req.MCPServers != nil {
+		cfg.MCPServers = append([]string(nil), req.MCPServers...)
+	}
 	if req.NetworkAccess != nil {
 		cfg.NetworkAccess = *req.NetworkAccess
 	}
@@ -246,8 +252,37 @@ func (o *Orchestrator) resolveRunConfig(ctx context.Context, req CreateRunReques
 			}
 		}
 	}
+	if err := validateMCPSelection(cfg); err != nil {
+		return nil, nil, err
+	}
 
 	return cfg, profile, nil
+}
+
+func validateMCPSelection(cfg *domain.RunConfig) error {
+	if cfg == nil || len(cfg.MCPServers) == 0 {
+		if cfg != nil {
+			cfg.MCPCatalogDigest = ""
+		}
+		return nil
+	}
+	if cfg.NetworkAccess.Effective() == domain.NetworkAccessNone {
+		return domain.NewValidationErrorWithHint("mcpServers", "MCP servers are incompatible with network-denied execution", "remove --mcp; protected network-denied runs keep MCP configuration empty")
+	}
+	path, err := mcpcatalog.DefaultConfigPath()
+	if err != nil {
+		return err
+	}
+	catalog, err := mcpcatalog.Load(path)
+	if err != nil {
+		return domain.NewValidationErrorWithHint("mcpServers", err.Error(), "repair the shared MCP catalog before creating this run")
+	}
+	selection, err := catalog.ResolveSelection(string(cfg.RunnerType), cfg.MCPServers)
+	if err != nil {
+		return domain.NewValidationErrorWithHint("mcpServers", err.Error(), "choose enabled MCP IDs supported by the runner in `vrooli mcp inventory`")
+	}
+	cfg.MCPCatalogDigest = selection.Digest
+	return nil
 }
 
 // resolveBrowserSessionProfileMode persists the canonical BAS profile mode in

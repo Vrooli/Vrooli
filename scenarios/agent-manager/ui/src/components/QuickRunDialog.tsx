@@ -11,14 +11,14 @@ import {
   Rocket,
   Settings2,
 } from "lucide-react";
-import { Badge } from "./ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "./ui/label";
 import { RoleSelector } from "./RoleSelector";
-import { AttachmentPreview } from "./AttachmentPreview";
+import { AttachmentPreviewList } from "./AttachmentPreviewList";
 import { ScopePathsManager } from "./ScopePathsManager";
 import { Tabs as RclTabs } from "@vrooli/react-component-library/Tabs/1";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
@@ -507,10 +507,9 @@ export function QuickRunDialog({
               <div className="space-y-2">
                 <label className="text-sm font-medium">Image Attachments</label>
                 {attachments.length > 0 && (
-                  <AttachmentPreview
+                  <AttachmentPreviewList
                     attachments={attachments}
                     onRemove={removeAttachment}
-                    isUploading={isUploading}
                   />
                 )}
                 <Button

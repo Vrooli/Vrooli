@@ -13,7 +13,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { ArrowLeft, ExternalLink, RefreshCw, AlertCircle, Loader2 } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 interface ScenarioViewerProps {
   scenarioName: string;
@@ -98,10 +98,10 @@ export function ScenarioViewer({ scenarioName, path, onBack }: ScenarioViewerPro
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onBack}
             className="gap-2 text-slate-300 hover:text-white"
-          >
+           shape="square">
             <ArrowLeft className="h-4 w-4" />
             Back
           </Button>
@@ -112,20 +112,20 @@ export function ScenarioViewer({ scenarioName, path, onBack }: ScenarioViewerPro
         <div className="flex items-center gap-2">
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={handleRefresh}
             className="gap-2 text-slate-300 hover:text-white"
             disabled={loadState === "loading"}
-          >
+           shape="square">
             <RefreshCw className={`h-4 w-4 ${loadState === "loading" ? "animate-spin" : ""}`} />
             Refresh
           </Button>
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={() => { void handleOpenExternal(); }}
             className="gap-2 text-slate-300 hover:text-white"
-          >
+           shape="square">
             <ExternalLink className="h-4 w-4" />
             Open Direct
           </Button>
@@ -154,10 +154,10 @@ export function ScenarioViewer({ scenarioName, path, onBack }: ScenarioViewerPro
               <h2 className="text-lg font-medium text-white mb-2">Scenario Unavailable</h2>
               <p className="text-sm text-slate-400 mb-4">{errorMessage}</p>
               <div className="flex items-center justify-center gap-3">
-                <Button variant="outline" size="sm" onClick={onBack}>
-                  Go Back
+                <Button variant="outline" size="xs" onClick={onBack} shape="square"
+                  >Go Back
                 </Button>
-                <Button variant="default" size="sm" onClick={handleRefresh}>
+                <Button variant="primary" size="xs" onClick={handleRefresh} shape="square">
                   Try Again
                 </Button>
               </div>

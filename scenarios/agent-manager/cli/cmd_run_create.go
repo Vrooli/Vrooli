@@ -146,6 +146,9 @@ func (a *App) runCreate(args []string) error {
 	var targetInstances cliutil.StringList
 	fs.Var(&targetInstances, "target-instance", "Scenario instance this run changes, <scenario>@<instance> (repeatable); a quiesce of another instance skips the run")
 	maxWeightedTokens := fs.Int64("max-weighted-tokens", 0, "Observed weighted-token threshold; may only lower the profile limit; action depends on token-cap mode and usage reporting")
+	var mcpServers cliutil.StringList
+	fs.Var(&mcpServers, "mcp", "Enable one shared-catalog MCP server for this run (repeatable)")
+	clearMCPServers := fs.Bool("clear-mcp", false, "Clear MCP servers inherited from the selected profile")
 
 	if err := support.ParseFlags(fs, args); err != nil {
 		return err
@@ -233,6 +236,16 @@ func (a *App) runCreate(args []string) error {
 			req.InlineConfig = &domainpb.RunConfigOverrides{}
 		}
 		req.InlineConfig.MaxWeightedTokens = maxWeightedTokens
+	}
+	if len(mcpServers.Values()) > 0 || *clearMCPServers {
+		if len(mcpServers.Values()) > 0 && *clearMCPServers {
+			return fmt.Errorf("--mcp cannot be combined with --clear-mcp")
+		}
+		if req.InlineConfig == nil {
+			req.InlineConfig = &domainpb.RunConfigOverrides{}
+		}
+		req.InlineConfig.McpServers = mcpServers.Values()
+		req.InlineConfig.ClearMcpServers = *clearMCPServers
 	}
 	if *profileID != "" {
 		req.AgentProfileId = protoString(*profileID)

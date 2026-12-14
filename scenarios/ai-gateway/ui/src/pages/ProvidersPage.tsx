@@ -7,6 +7,8 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { errorMessage } from "../lib/errorMessage";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const statusTone = (status: string) => {
   const normalized = status.toLowerCase();
@@ -47,14 +49,14 @@ export function ProvidersPage() {
               {t(strings.pages.providers.description)}
             </p>
           </div>
-          <button
+          <RclButton
             type="button"
             onClick={() => void rolesQuery.refetch()}
             className="inline-flex min-h-10 items-center gap-2 rounded-control border border-app-border px-3 text-sm font-medium hover:bg-app-surface-muted"
           >
             <RefreshCw aria-hidden="true" size={16} />
             {t(strings.actions.refresh)}
-          </button>
+          </RclButton>
         </div>
       </header>
 
@@ -72,7 +74,7 @@ export function ProvidersPage() {
         </div>
       ) : (
         <div data-testid={selectors.providers.table} className="overflow-hidden rounded-panel border border-app-border bg-app-surface">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <Table mode="semantic" className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
               <tr>
                 <th className="px-4 py-3">{t(strings.pages.providers.columns.provider)}</th>
@@ -99,7 +101,7 @@ export function ProvidersPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
 
@@ -113,14 +115,14 @@ export function ProvidersPage() {
                   {t(strings.pages.providers.smokeDescription)}
                 </p>
               </div>
-              <button
+              <RclButton
                 type="button"
                 onClick={() => smokeMutation.mutate(provider)}
                 className="inline-flex min-h-10 items-center gap-2 rounded-control bg-app-primary px-3 text-sm font-medium text-app-primary-foreground"
               >
                 <RefreshCw aria-hidden="true" size={16} />
                 {t(strings.pages.providers.smoke)}
-              </button>
+              </RclButton>
             </div>
             {smokeMutation.variables === provider && smokeMutation.data ? (
               <p className="mt-3 text-sm">

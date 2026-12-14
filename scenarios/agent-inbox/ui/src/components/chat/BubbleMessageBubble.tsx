@@ -126,7 +126,7 @@ export function BubbleMessageBubble({
         {/* Avatar */}
         <div
           className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-            isUser ? "bg-indigo-600" : "bg-indigo-500/20"
+            isUser ? "bg-app-primary" : "bg-indigo-500/20"
           }`}
         >
           {isUser ? (
@@ -140,7 +140,7 @@ export function BubbleMessageBubble({
         <div
           className={`rounded-2xl px-4 py-3 ${
             isUser
-              ? "bg-indigo-600 text-white rounded-tr-md"
+              ? "bg-app-primary text-white rounded-tr-md"
               : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-tl-md"
           } min-w-0`}
         >

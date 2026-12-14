@@ -1,3 +1,4 @@
+// This file executes reserved Research Desk dispatch effects and records receipts.
 package orchestration
 
 import (

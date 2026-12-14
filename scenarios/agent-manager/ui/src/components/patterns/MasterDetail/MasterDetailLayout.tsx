@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "../../../lib/utils";
-import { useViewportSize } from "../../../hooks/useViewportSize";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useResizablePanel } from "../../../hooks/useResizablePanel";
 import { useCollapsiblePanel } from "../../../hooks/useCollapsiblePanel";
 import { onProfilerRender } from "../../../lib/profiler";
@@ -90,7 +90,7 @@ function MasterDetailLayoutImpl({
   minDetailWidth = DEFAULT_MIN_DETAIL_WIDTH,
   className,
 }: MasterDetailLayoutProps) {
-  const { isDesktop } = useViewportSize();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   // Calculate default width based on a reference container width
   // This will be adjusted when the container is measured
@@ -131,7 +131,9 @@ function MasterDetailLayoutImpl({
         >
           {/* List panel */}
           <div
-            style={{ width: effectiveListWidth }}
+            style={{
+              width: String(effectiveListWidth) + "px",
+            }}
             className={cn(
               "shrink-0 min-h-0 overflow-hidden border-r border-border",
               "transition-[width] duration-200 ease-in-out"

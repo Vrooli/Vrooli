@@ -444,6 +444,13 @@ func (e *RunExecutor) Execute(ctx context.Context) {
 			e.failWithError(execCtx, err)
 			return
 		}
+		if sessionEnv == nil {
+			sessionEnv = make(map[string]string)
+		}
+		if err := PrepareRunMCPConfig(e.runStateRoot, e.run.ID, e.run.ResolvedConfig, sessionEnv); err != nil {
+			e.failWithError(execCtx, err)
+			return
+		}
 		skillEnv, err := PrepareRunnerSkillScope(e.runStateRoot, e.run.ID, e.run.ResolvedConfig.RunnerType)
 		if err != nil {
 			e.failWithError(execCtx, err)

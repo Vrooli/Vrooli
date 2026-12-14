@@ -1,4 +1,5 @@
 import { Bot, Loader2, CheckCircle2, XCircle, AlertCircle, StopCircle, Copy, Check, Zap } from "lucide-react";
+import { Progress } from "@vrooli/react-component-library/Progress/1";
 import { useState, useCallback } from "react";
 import type { AgentRunStatus } from "../../../lib/api";
 import type { AgentMetric } from "./AgentEventList";
@@ -135,10 +136,14 @@ export function AgentStatusIndicator({
       {/* Progress bar */}
       {config.showProgress && progress > 0 && (
         <div className={inline ? "flex-1 max-w-[10rem]" : "flex-1 max-w-xs"}>
-          <div className="h-1.5 bg-zinc-700 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-blue-500 transition-all duration-300"
-              style={{ width: `${Math.min(progress, 100)}%` }}
+          <div className="h-1.5 overflow-hidden">
+            <Progress
+              value={progress}
+              max={100}
+              size="sm"
+              tone="accent"
+              showValue={false}
+              className="agent-inbox-progress"
             />
           </div>
         </div>

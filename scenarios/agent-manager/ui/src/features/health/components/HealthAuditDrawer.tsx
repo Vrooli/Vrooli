@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody } from "../../../components/ui/dialog";
+import { DialogRoot as Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody } from "@vrooli/react-component-library/Dialog/1";
 import { formatStandardDateTime } from "../../../lib/dateTime";
 import type { HealthAuditFilters } from "../api/types";
 import { useHealthAudit } from "../hooks/useHealth";

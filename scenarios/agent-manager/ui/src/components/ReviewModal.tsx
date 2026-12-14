@@ -1,9 +1,9 @@
 import { ExternalLink, FileCode } from "lucide-react";
-import { Badge } from "./ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { DiffViewer } from "./DiffViewer";
+import { RunDiffFiles } from "./runDetail/RunDiffFiles";
 import type { Run, RunDiff } from "../types";
 import { ApprovalState } from "../types";
 import { reviewFileCount } from "../lib/reviewFileCount";
@@ -133,7 +133,7 @@ export function ReviewModal({
                   <p className="mt-3 text-sm">Loading diff...</p>
                 </div>
               ) : hasVerifiedDiff && currentDiff ? (
-                <DiffViewer diff={currentDiff} />
+                <RunDiffFiles diff={currentDiff} />
               ) : currentDiff ? (
                 <div className="py-12 text-center text-muted-foreground text-sm">
                   Diff evidence is incomplete; changes and file count are unverified.

@@ -792,24 +792,27 @@ type RunAdmission struct {
 	EffortTaskProjection []byte `json:"effortTaskProjection,omitempty"`
 	// CreateCaller is internal admission evidence. Proto projection does not
 	// carry it; authentication/replay must read the full authoritative row.
-	CreateCaller      *CreateRunCaller `json:"createCaller,omitempty"`
-	RequestedRunner   string           `json:"requestedRunner,omitempty"`
-	RequestedModel    string           `json:"requestedModel,omitempty"`
-	RequestedRoleRef  string           `json:"requestedRoleRef,omitempty"`
-	RequestedEffort   string           `json:"requestedEffort,omitempty"`
-	RequestedTimeout  time.Duration    `json:"requestedTimeout,omitempty"`
-	RequestedMaxTurns int              `json:"requestedMaxTurns,omitempty"`
+	CreateCaller        *CreateRunCaller `json:"createCaller,omitempty"`
+	RequestedRunner     string           `json:"requestedRunner,omitempty"`
+	RequestedModel      string           `json:"requestedModel,omitempty"`
+	RequestedRoleRef    string           `json:"requestedRoleRef,omitempty"`
+	RequestedEffort     string           `json:"requestedEffort,omitempty"`
+	RequestedTimeout    time.Duration    `json:"requestedTimeout,omitempty"`
+	RequestedMaxTurns   int              `json:"requestedMaxTurns,omitempty"`
+	RequestedMCPServers []string         `json:"requestedMcpServers,omitempty"`
 
 	// RequestedGoalMode is "until" when the caller supplied a completion test,
 	// otherwise empty.
 	RequestedGoalMode string `json:"requestedGoalMode,omitempty"`
 
-	EffectiveRunner   string        `json:"effectiveRunner,omitempty"`
-	EffectiveModel    string        `json:"effectiveModel,omitempty"`
-	EffectiveEffort   string        `json:"effectiveEffort,omitempty"`
-	EffectiveTimeout  time.Duration `json:"effectiveTimeout,omitempty"`
-	EffectiveMaxTurns int           `json:"effectiveMaxTurns,omitempty"`
-	EffectiveUntil    string        `json:"effectiveUntil,omitempty"`
+	EffectiveRunner     string        `json:"effectiveRunner,omitempty"`
+	EffectiveModel      string        `json:"effectiveModel,omitempty"`
+	EffectiveEffort     string        `json:"effectiveEffort,omitempty"`
+	EffectiveTimeout    time.Duration `json:"effectiveTimeout,omitempty"`
+	EffectiveMaxTurns   int           `json:"effectiveMaxTurns,omitempty"`
+	EffectiveUntil      string        `json:"effectiveUntil,omitempty"`
+	EffectiveMCPServers []string      `json:"effectiveMcpServers,omitempty"`
+	MCPCatalogDigest    string        `json:"mcpCatalogDigest,omitempty"`
 
 	CatalogDigest   string `json:"catalogDigest,omitempty"`
 	PolicyDigest    string `json:"policyDigest,omitempty"`
@@ -917,6 +920,8 @@ type RunConfig struct {
 	ResultSpec *ResultSpec `json:"resultSpec,omitempty"`
 
 	// Tool permissions
+	MCPServers            []string              `json:"mcpServers,omitempty"`
+	MCPCatalogDigest      string                `json:"mcpCatalogDigest,omitempty"`
 	AllowedTools          []string              `json:"allowedTools,omitempty"`
 	DeniedTools           []string              `json:"deniedTools,omitempty"`
 	ToolRestrictionPolicy ToolRestrictionPolicy `json:"toolRestrictionPolicy,omitempty"`

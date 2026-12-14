@@ -2,9 +2,10 @@ import { useState } from "react";
 import { statusTone } from "../lib/display";
 import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { Edit, File, FolderOpen, Link2, Play, StickyNote, Tag, Trash2, XCircle } from "lucide-react";
-import { Badge } from "./ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { MarkdownRenderer } from "./markdown";
+import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
+import { openExternalMarkdownLink } from "../utils/markdownLinks";
 import { ContextAttachmentModal } from "./ContextAttachmentModal";
 import { formatStandardDateTime, formatStandardRelativeTime } from "../lib/dateTime";
 import type { ContextAttachmentData, Task } from "../types";
@@ -67,7 +68,7 @@ export function TaskDetail({
         )}
         {task.description ? (
           <div className="text-sm text-muted-foreground">
-            <MarkdownRenderer content={task.description} />
+            <MarkdownRenderer content={task.description} onLinkClick={openExternalMarkdownLink} />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">No description provided</p>

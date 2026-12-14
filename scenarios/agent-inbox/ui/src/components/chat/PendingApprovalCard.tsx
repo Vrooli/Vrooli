@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { Shield, Check, X, Loader2, ChevronDown, ChevronUp } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { PendingApproval } from "../../hooks/useCompletion";
 
 interface PendingApprovalCardProps {
@@ -126,7 +126,7 @@ export function PendingApprovalCard({
             disabled={isProcessing}
             className="flex-1 bg-green-600 hover:bg-green-700 text-white"
             data-testid={`approve-${approval.id}`}
-          >
+           shape="square" size="md">
             {isProcessing ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -142,7 +142,7 @@ export function PendingApprovalCard({
             disabled={isProcessing}
             className="flex-1"
             data-testid={`reject-${approval.id}`}
-          >
+           shape="square" size="md">
             <X className="h-4 w-4 mr-1" />
             Reject
           </Button>
@@ -162,9 +162,9 @@ export function PendingApprovalCard({
             <Button
               onClick={handleCancelReject}
               variant="ghost"
-              size="sm"
+              size="xs"
               className="flex-1"
-            >
+             shape="square">
               Cancel
             </Button>
             <Button
@@ -172,7 +172,7 @@ export function PendingApprovalCard({
               disabled={isProcessing}
               className="flex-1 bg-red-600 hover:bg-red-700 text-white"
               data-testid={`confirm-reject-${approval.id}`}
-            >
+             shape="square" size="md">
               {isProcessing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (

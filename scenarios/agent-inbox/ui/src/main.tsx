@@ -4,7 +4,7 @@ import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { installChunkReloadGuard } from "@vrooli/api-base";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ErrorBoundary } from "./components/AppErrorBoundary";
 import App from "./App";
 import { onProfilerRender } from "./lib/profiler";
 import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';

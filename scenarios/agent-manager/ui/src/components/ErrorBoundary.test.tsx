@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { ErrorBoundary } from "./AppErrorBoundary";
 import { renderWithProviders } from "../test-utils";
 
 afterEach(() => vi.restoreAllMocks());
@@ -16,6 +16,7 @@ test("section failure retries successfully after its dependency recovers", () =>
   renderWithProviders(createElement(ErrorBoundary, { section: "History" }, createElement(Child)));
   expect(screen.getByText("History encountered an error")).toBeInTheDocument();
   expect(screen.getByText("History unavailable")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Reload Page" })).toBeInTheDocument();
   failing = false;
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(screen.getByText("Recovered history")).toBeInTheDocument();

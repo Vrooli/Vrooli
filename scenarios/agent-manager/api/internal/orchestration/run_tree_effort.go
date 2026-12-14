@@ -1,3 +1,4 @@
+// This file reports additive active effort across a run tree and bounded time window.
 package orchestration
 
 import (

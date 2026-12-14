@@ -12,7 +12,7 @@ import { useCollapsiblePanel } from "../hooks/useCollapsiblePanel";
 import { useClipboardFeedback } from "../hooks/useClipboardFeedback";
 import { useDocumentEscape } from "../hooks/useDocumentEscape";
 import { useResizablePanel } from "../hooks/useResizablePanel";
-import { useViewportSize } from "../hooks/useViewportSize";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import type { Run, RunDiff, RunEvent, Task } from "../types";
 
 import { ReviewModal } from "./ReviewModal";
@@ -105,7 +105,7 @@ export function RunDetail({
   const [infoOpen, setInfoOpen] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const actionsMenuRef = useRef<HTMLDivElement>(null);
-  const { isDesktop } = useViewportSize();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   const { sandboxUrl, openSandboxReview } = useSandboxReview(run.sandboxId);
 

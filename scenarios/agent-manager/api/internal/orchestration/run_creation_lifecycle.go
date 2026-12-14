@@ -83,6 +83,16 @@ func (o *Orchestrator) ListRuns(ctx context.Context, opts RunListOptions) ([]*do
 	return o.attachRunActionsList(ctx, runs), nil
 }
 
+// ListRunsWithTotal returns the requested page and its filtered population
+// from one repository snapshot, then enriches the rows with current actions.
+func (o *Orchestrator) ListRunsWithTotal(ctx context.Context, opts RunListOptions) ([]*domain.Run, int, error) {
+	runs, total, err := o.runs.ListWithTotal(ctx, opts.repositoryFilter())
+	if err != nil {
+		return nil, 0, err
+	}
+	return o.attachRunActionsList(ctx, runs), total, nil
+}
+
 // ListRunsByWebConsoleThread resolves the persisted association index first,
 // then applies the immutable thread selector. Unlike ListRuns this is not
 // paginated: callers must inspect every run attached to the exact workspace

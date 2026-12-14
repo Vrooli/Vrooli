@@ -166,6 +166,8 @@ type CreateRunRequest struct {
 	EnableBrowser        *bool                         `json:"enableBrowser,omitempty"`
 	BrowserCapability    *browsercapability.Capability `json:"browserCapability,omitempty"`
 	ExtraFlags           domain.RunnerExtraFlags       `json:"extraFlags,omitempty"`
+	MCPServers           []string                      `json:"mcpServers,omitempty"`
+	ClearMCPServers      bool                          `json:"clearMcpServers,omitempty"`
 	NetworkAccess        *domain.NetworkAccess         `json:"networkAccess,omitempty"`
 	AllowedPaths         []string                      `json:"allowedPaths,omitempty"`
 	DeniedPaths          []string                      `json:"deniedPaths,omitempty"`

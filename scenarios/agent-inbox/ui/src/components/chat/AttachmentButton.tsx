@@ -6,8 +6,8 @@
  */
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Plus } from "lucide-react";
-import { Button } from "../ui/button";
-import { Tooltip } from "../ui/tooltip";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import type { Template } from "@/lib/types/templates";
 import {
   UploadMenuItems,
@@ -89,11 +89,11 @@ export function AttachmentButton({
       <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleImageChange} className="hidden" />
       <input ref={pdfInputRef} type="file" accept="application/pdf" onChange={handlePDFChange} className="hidden" />
 
-      <Tooltip content="Add attachment or enable features">
-        <Button ref={buttonRef} variant="ghost" size="icon" onClick={() => setIsOpen(!isOpen)} disabled={disabled} className="h-9 w-9 text-slate-400 hover:text-white hover:bg-white/10" data-testid="attachment-button" aria-label="Add attachment or tools">
+      <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
+        <Button ref={buttonRef} variant="ghost" size="icon" onClick={() => setIsOpen(!isOpen)} disabled={disabled} className="h-9 w-9 text-slate-400 hover:text-white hover:bg-white/10" data-testid="attachment-button" aria-label="Add attachment or tools" shape="square">
           <Plus className="h-5 w-5" />
         </Button>
-      </Tooltip>
+      </TooltipTrigger><TooltipContent>Add attachment or enable features</TooltipContent></Tooltip>
 
       {isOpen && (
         <div ref={dropdownRef} className="absolute bottom-full left-0 mb-2 w-56 rounded-lg border border-white/10 bg-slate-900 shadow-xl z-50" data-testid="attachment-dropdown">

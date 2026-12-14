@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/vrooli/api-core/storage"
 )
@@ -71,14 +72,34 @@ func TestSQLiteDSNPreservesCanonicalPathAndPragmasOnEveryConnection(t *testing.T
 	}
 }
 
-func TestSQLiteDSNRejectsPathsThatCouldRedirectTheDatabase(t *testing.T) {
+func TestSQLiteDSNPreservesQueryAndFragmentPathCharacters(t *testing.T) {
 	for _, suffix := range []string{"query?path", "fragment#path"} {
 		t.Run(suffix, func(t *testing.T) {
 			t.Setenv("VROOLI_STORAGE_ROOT", filepath.Join(t.TempDir(), suffix))
 			t.Setenv("VROOLI_STORAGE_NAMESPACE", "")
 			t.Setenv("SCENARIO_DATA_DIR", "")
-			if _, err := SQLiteDSN(nil); err == nil {
-				t.Fatal("expected unsafe DSN path to be rejected")
+			dsn, err := SQLiteDSN(nil)
+			if err != nil {
+				t.Fatalf("build DSN for a literal path: %v", err)
+			}
+			wantPath, err := SQLiteFilePath()
+			if err != nil {
+				t.Fatal(err)
+			}
+			db, err := sql.Open("sqlite", dsn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			var seq int
+			var name, gotPath string
+			if err := db.QueryRowContext(ctx, "PRAGMA database_list").Scan(&seq, &name, &gotPath); err != nil {
+				t.Fatal(err)
+			}
+			if gotPath != wantPath {
+				t.Fatalf("SQLite opened %q, want literal canonical path %q", gotPath, wantPath)
 			}
 		})
 	}

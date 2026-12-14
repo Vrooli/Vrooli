@@ -8,7 +8,8 @@
  */
 
 import type { ComponentType, SVGProps } from "react";
-import { X, Pencil, Info, Sparkles, Loader2 } from "lucide-react";
+import { Pencil, Info, Sparkles, Loader2 } from "lucide-react";
+import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
 import * as LucideIcons from "lucide-react";
 import { CategoryPathEditor } from "@/components/shared/CategoryPathEditor";
 import { ItemTreeSidebar } from "@/components/shared/ItemTreeSidebar";
@@ -56,8 +57,6 @@ export function TemplateEditorModal({
     onSaveAll,
   });
 
-  if (!open) return null;
-
   const modalTitle = readOnly
     ? "Template Preview"
     : form.isEditing
@@ -65,82 +64,62 @@ export function TemplateEditorModal({
       : "Create Template";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={form.handleClose}
-      />
-
-      {/* Modal */}
-      <div className={`relative bg-slate-900 border border-white/10 rounded-xl w-full max-h-[90vh] shadow-xl mx-4 flex flex-col ${
-        showSidebar ? "max-w-6xl" : "max-w-2xl md:max-w-5xl"
-      }`}>
-          {/* Header */}
-          <div className="flex-shrink-0 flex items-center justify-between p-4 border-b border-white/10">
-            <h2 className="text-lg font-semibold text-white">
-              {modalTitle}
-            </h2>
-            <div className="flex items-center gap-2">
-              {readOnly && onEdit && (
-                <button
-                  onClick={onEdit}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 transition-colors"
-                  title="Edit template"
-                >
-                  <Pencil className="h-4 w-4" />
-                  Edit
-                </button>
-              )}
-              <button
-                onClick={form.handleClose}
-                className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+    <FullPageDrawer
+      open={open}
+      onOpenChange={(next) => { if (!next) form.handleClose(); }}
+      title={modalTitle}
+      closeLabel="Close template editor"
+      contentPadding="none"
+      headerActions={readOnly && onEdit ? (
+        <button
+          onClick={onEdit}
+          className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-app-primary/20 text-indigo-300 hover:bg-app-primary/30 transition-colors"
+          title="Edit template"
+        >
+          <Pencil className="h-4 w-4" />
+          Edit
+        </button>
+      ) : undefined}
+      subheader={form.isEditingDefault ? (
+        <div className={`mx-4 mt-4 mb-4 p-3 rounded-lg flex items-start gap-3 ${
+          form.applyToDefault
+            ? "bg-indigo-900/20 border border-indigo-500/30"
+            : "bg-amber-900/20 border border-amber-500/30"
+        }`}>
+          <Info className={`h-5 w-5 flex-shrink-0 mt-0.5 ${form.applyToDefault ? "text-indigo-400" : "text-amber-400"}`} />
+          <div className="flex-1">
+            <p className={`text-sm font-medium ${form.applyToDefault ? "text-indigo-200" : "text-amber-200"}`}>
+              {form.applyToDefault ? "Updating default template" : "Editing a default template"}
+            </p>
+            <p className={`text-xs mt-1 ${form.applyToDefault ? "text-indigo-300/70" : "text-amber-300/70"}`}>
+              {form.applyToDefault
+                ? "Your changes will modify the default template directly. This affects all users."
+                : "Your changes will be saved as a custom version. The original default will remain available."}
+            </p>
           </div>
-
-          {/* Info banner for editing defaults */}
-          {form.isEditingDefault && (
-            <div className={`flex-shrink-0 mx-4 mt-4 p-3 rounded-lg flex items-start gap-3 ${
-              form.applyToDefault
-                ? "bg-indigo-900/20 border border-indigo-500/30"
-                : "bg-amber-900/20 border border-amber-500/30"
-            }`}>
-              <Info className={`h-5 w-5 flex-shrink-0 mt-0.5 ${
-                form.applyToDefault ? "text-indigo-400" : "text-amber-400"
-              }`} />
-              <div className="flex-1">
-                <p className={`text-sm font-medium ${
-                  form.applyToDefault ? "text-indigo-200" : "text-amber-200"
-                }`}>
-                  {form.applyToDefault
-                    ? "Updating default template"
-                    : "Editing a default template"}
-                </p>
-                <p className={`text-xs mt-1 ${
-                  form.applyToDefault ? "text-indigo-300/70" : "text-amber-300/70"
-                }`}>
-                  {form.applyToDefault
-                    ? "Your changes will modify the default template directly. This affects all users."
-                    : "Your changes will be saved as a custom version. The original default will remain available."}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => form.setApplyToDefault(!form.applyToDefault)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                  form.applyToDefault
-                    ? "bg-amber-600/20 text-amber-300 hover:bg-amber-600/30"
-                    : "bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30"
-                }`}
-              >
-                {form.applyToDefault ? "Save as custom" : "Apply to default"}
-              </button>
-            </div>
-          )}
-
+          <button type="button" onClick={() => form.setApplyToDefault(!form.applyToDefault)} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${form.applyToDefault ? "bg-amber-600/20 text-amber-300 hover:bg-amber-600/30" : "bg-app-primary/20 text-indigo-300 hover:bg-app-primary/30"}`}>
+            {form.applyToDefault ? "Save as custom" : "Apply to default"}
+          </button>
+        </div>
+      ) : undefined}
+      footer={
+        <div className="flex w-full items-center justify-end gap-3">
+          <button onClick={onClose} className="px-4 py-2 text-sm text-slate-400 hover:text-white transition-colors">
+            {readOnly ? "Close" : "Cancel"}
+          </button>
+          {!readOnly && (showSidebar && form.dirtyCount > 1 && onSaveAll ? (
+            <button onClick={() => { void form.handleSaveAll(); }} disabled={form.isSavingAll} className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-app-primary text-white rounded-lg hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+              {form.isSavingAll && <Loader2 className="h-4 w-4 animate-spin" />}
+              Save All Changes ({form.dirtyCount})
+            </button>
+          ) : (
+            <button onClick={form.handleSave} className="px-4 py-2 text-sm font-medium bg-app-primary text-white rounded-lg hover:bg-indigo-500 transition-colors">
+              {form.isEditing ? "Save Changes" : "Create Template"}
+            </button>
+          ))}
+        </div>
+      }
+    >
           {/* Content with optional sidebar */}
           <div className="flex-1 min-h-0 overflow-hidden flex">
             {/* Tree Sidebar */}
@@ -223,39 +202,6 @@ export function TemplateEditorModal({
           </div>
           </div>
 
-          {/* Footer */}
-          <div className="flex-shrink-0 flex items-center justify-end gap-3 p-4 border-t border-white/10">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-400 hover:text-white transition-colors"
-            >
-              {readOnly ? "Close" : "Cancel"}
-            </button>
-            {!readOnly && (
-              <>
-                {/* Show Save All when multiple items are dirty and onSaveAll is provided */}
-                {showSidebar && form.dirtyCount > 1 && onSaveAll ? (
-                  <button
-                    onClick={() => { void form.handleSaveAll(); }}
-                    disabled={form.isSavingAll}
-                    className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {form.isSavingAll && <Loader2 className="h-4 w-4 animate-spin" />}
-                    Save All Changes ({form.dirtyCount})
-                  </button>
-                ) : (
-                  <button
-                    onClick={form.handleSave}
-                    className="px-4 py-2 text-sm font-medium bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition-colors"
-                  >
-                    {form.isEditing ? "Save Changes" : "Create Template"}
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-      </div>
-
       {/* Unsaved changes confirmation dialog */}
       {form.showCloseConfirm && (
         <UnsavedChangesDialog
@@ -268,6 +214,6 @@ export function TemplateEditorModal({
           }}
         />
       )}
-    </div>
+    </FullPageDrawer>
   );
 }

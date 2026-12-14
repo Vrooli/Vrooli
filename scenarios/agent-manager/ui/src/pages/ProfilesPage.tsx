@@ -8,19 +8,19 @@ import {
   RefreshCw,
   Settings2,
 } from "lucide-react";
-import { Badge } from "../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "../components/ui/dialog";
+} from "@vrooli/react-component-library/Dialog/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../components/ui/label";
 import { RoleSelector } from "../components/RoleSelector";
@@ -31,7 +31,7 @@ import type { RolePolicyCatalog } from "@vrooli/proto-types/agent-manager/v1/api
 import type { AgentProfile, ProfileFormData } from "../types";
 import { NetworkAccess } from "../types";
 import { ProfileDetail } from "../components/ProfileDetail";
-import { useViewportSize } from "../hooks/useViewportSize";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { formatStandardDateTime } from "../lib/dateTime";
 
 import { MasterDetailLayout, ListPanel, DetailPanel } from "../components/patterns/MasterDetail";
@@ -131,7 +131,7 @@ export function ProfilesPage({
   rolePolicyCatalog,
 }: ProfilesPageProps) {
   const profileFormRef = useRef<HTMLFormElement>(null);
-  const { isDesktop } = useViewportSize();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   // Selection state
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
@@ -260,7 +260,7 @@ export function ProfilesPage({
   };
 
   const profileActions = useConfirmAction("profile-action");
-  const handleDelete = (id: string) => profileActions.confirm({
+  const handleDelete = (id: string) => profileActions.request({
     title: "Delete profile?",
     description: "Tasks and runs keep their history, but new runs can no longer use this profile.",
     confirmLabel: "Delete profile",

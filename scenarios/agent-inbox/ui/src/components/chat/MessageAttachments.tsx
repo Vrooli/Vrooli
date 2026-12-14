@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { XCircle } from "lucide-react";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { resolveAttachmentUrl, type Attachment } from "../../lib/api";
 
 // Component for displaying message attachments (images)
@@ -56,24 +56,20 @@ export function MessageAttachments({ attachments, isUser = false, compact = fals
 
       {/* Expanded image modal */}
       {expandedImage && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
-          onClick={() => setExpandedImage(null)}
+        <Dialog
+          open
+          onClose={() => setExpandedImage(null)}
+          title="Image preview"
+          closeLabel="Close image preview"
+          panelClassName="!w-[90vw] !max-w-[90vw] !max-h-[90vh] !border-0 !bg-transparent !p-0 !shadow-none"
+          contentClassName="!flex !items-center !justify-center !p-0"
         >
-          <button
-            className="absolute top-4 right-4 p-2 text-white hover:text-gray-300 transition-colors"
-            onClick={() => setExpandedImage(null)}
-            aria-label="Close"
-          >
-            <XCircle className="h-8 w-8" />
-          </button>
           <img
             src={expandedImage}
             alt="Expanded view"
-            className="max-w-[90vw] max-h-[90vh] object-contain rounded-lg"
-            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[80vh] object-contain rounded-lg"
           />
-        </div>
+        </Dialog>
       )}
     </>
   );

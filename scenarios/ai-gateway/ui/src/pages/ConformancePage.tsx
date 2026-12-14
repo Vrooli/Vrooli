@@ -8,6 +8,9 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { errorMessage } from "../lib/errorMessage";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 const severityTone = (severity: string) => {
   const normalized = severity.toLowerCase();
@@ -53,21 +56,21 @@ export function ConformancePage() {
       >
         <label className="grid flex-1 gap-1 text-sm font-medium">
           {t(strings.pages.conformance.scenario)}
-          <input
+          <RclInput
             data-testid={selectors.conformance.scenarioInput}
             value={scenario}
             onChange={(event) => setScenario(event.target.value)}
             className="min-h-10 rounded-control border border-app-border bg-app-surface px-3 font-mono text-sm"
           />
         </label>
-        <button
+        <RclButton
           type="submit"
           data-testid={selectors.conformance.submit}
           className="inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-app-primary px-4 text-sm font-semibold text-app-primary-foreground"
         >
           <Search aria-hidden="true" size={16} />
           {scanMutation.isPending ? t(strings.states.loading) : t(strings.pages.conformance.scan)}
-        </button>
+        </RclButton>
       </form>
 
       {scanMutation.isError ? (
@@ -102,7 +105,7 @@ export function ConformancePage() {
               </p>
             ) : (
               <div className="overflow-hidden rounded-panel border border-app-border">
-                <table className="w-full min-w-[760px] text-left text-sm">
+                <Table mode="semantic" className="w-full min-w-[760px] text-left text-sm">
                   <thead className="bg-app-surface-muted text-xs uppercase text-app-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">{t(strings.pages.conformance.columns.rule)}</th>
@@ -125,7 +128,7 @@ export function ConformancePage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
             )}
 

@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { Search, Bot, Clock } from "lucide-react";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import type { Model } from "../../lib/api";
 import { ModelCard } from "./ModelCard";
 import { ModelFilterBar } from "./ModelFilterBar";

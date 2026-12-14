@@ -470,7 +470,7 @@ func TestForcedQuiesceAdmitsOnlyTheTargetEffortsRunningOrchestrator(t *testing.T
 		"effort:bas": {EffortRef: "effort:bas", DestinationRef: "path:scenarios/browser-automation-studio/docs/internal/goal/GOAL.md"},
 		"effort:old": {EffortRef: "effort:old", DestinationRef: "scenarios/browser-automation-studio/docs/GOAL.md", Withdrawn: true},
 	}
-	quiesce := func(result *orchestration.IdentityVerifyResult, scenario string) (*httptest.ResponseRecorder, int) {
+	quiesce := func(result *orchestration.IdentityVerifyResult, scenario string, operator bool) (*httptest.ResponseRecorder, int) {
 		calls := 0
 		h := New(orchestration.HandlerServices{
 			IdentityService: guardIdentityService{result: result},
@@ -478,6 +478,10 @@ func TestForcedQuiesceAdmitsOnlyTheTargetEffortsRunningOrchestrator(t *testing.T
 			ProfileService:  lineageProfiles{profiles: profiles},
 		}, WithEffortEnrollments(enrollments))
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/runs/quiesce", strings.NewReader(`{"scenario":"`+scenario+`","force":true}`))
+		if operator {
+			principal := requestidentity.Principal{Kind: requestidentity.ActorHuman, Subject: "verified-test-operator", Verified: true, Scopes: []string{"agent-manager:write"}}
+			req = req.WithContext(requestidentity.WithPrincipal(req.Context(), principal))
+		}
 		if result != nil {
 			req.Header.Set(cliutil.HeaderAgentIdentityToken, "run-token")
 		}
@@ -489,13 +493,16 @@ func TestForcedQuiesceAdmitsOnlyTheTargetEffortsRunningOrchestrator(t *testing.T
 		return &orchestration.IdentityVerifyResult{Valid: true, Claims: &identity.Claims{RunID: id}}
 	}
 
-	if rr, calls := quiesce(caller(orchestrator), "browser-automation-studio"); rr.Code != http.StatusOK || calls != 1 {
+	if rr, calls := quiesce(caller(orchestrator), "browser-automation-studio", false); rr.Code != http.StatusOK || calls != 1 {
 		t.Fatalf("effort orchestrator quiescing its target: status=%d calls=%d body=%s", rr.Code, calls, rr.Body.String())
 	}
-	if rr, calls := quiesce(nil, "browser-automation-studio"); rr.Code != http.StatusOK || calls != 1 {
+	if rr, calls := quiesce(nil, "browser-automation-studio", true); rr.Code != http.StatusOK || calls != 1 {
 		t.Fatalf("operator quiesce: status=%d calls=%d body=%s", rr.Code, calls, rr.Body.String())
 	}
-	if rr, calls := quiesce(&orchestration.IdentityVerifyResult{Valid: false}, "browser-automation-studio"); rr.Code != http.StatusUnauthorized || calls != 0 {
+	if rr, calls := quiesce(nil, "browser-automation-studio", false); rr.Code != http.StatusUnauthorized || calls != 0 {
+		t.Fatalf("anonymous force request: status=%d calls=%d", rr.Code, calls)
+	}
+	if rr, calls := quiesce(&orchestration.IdentityVerifyResult{Valid: false}, "browser-automation-studio", false); rr.Code != http.StatusUnauthorized || calls != 0 {
 		t.Fatalf("unverified credential: status=%d calls=%d", rr.Code, calls)
 	}
 
@@ -513,7 +520,7 @@ func TestForcedQuiesceAdmitsOnlyTheTargetEffortsRunningOrchestrator(t *testing.T
 		{"withdrawn effort", withdrawn, "browser-automation-studio", "effort:old is withdrawn"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rr, calls := quiesce(caller(tc.caller), tc.scenario)
+			rr, calls := quiesce(caller(tc.caller), tc.scenario, false)
 			if rr.Code != http.StatusForbidden || calls != 0 {
 				t.Fatalf("status=%d calls=%d, want 403 without draining; body=%s", rr.Code, calls, rr.Body.String())
 			}

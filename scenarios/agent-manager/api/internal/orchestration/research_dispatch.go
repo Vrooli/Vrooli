@@ -1,3 +1,4 @@
+// This file defines and validates the governed Research Desk dispatch request.
 package orchestration
 
 import (

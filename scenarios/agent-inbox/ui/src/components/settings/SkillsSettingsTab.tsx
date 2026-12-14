@@ -142,7 +142,7 @@ export function SkillsSettingsTab({
             )}
             <button
               onClick={() => onEditSkill(null)}
-              className="flex items-center gap-1 px-2 py-1 text-xs bg-indigo-600 hover:bg-indigo-500 text-white rounded transition-colors"
+              className="flex items-center gap-1 px-2 py-1 text-xs bg-app-primary hover:bg-indigo-500 text-white rounded transition-colors"
             >
               <Plus className="h-3 w-3" />
               New Skill

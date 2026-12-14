@@ -1,4 +1,4 @@
-import { Checkbox } from "./ui/checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import type { InvestigationRecommendation } from "../types";
 
 const SEVERITY_STYLES: Record<string, string> = {

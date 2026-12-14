@@ -9,7 +9,7 @@ import {
   X,
   Bot,
 } from "lucide-react";
-import { Badge } from "../../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { SnippetHighlight } from "./SnippetHighlight";
 import type { Chat, Label, SearchResult } from "./types";
 

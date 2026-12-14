@@ -1,3 +1,4 @@
+// This file verifies run artifact references and reads their bounded contents.
 package orchestration
 
 import (

@@ -1,3 +1,4 @@
+// This file checks persisted Research Desk dispatch ownership at launch boundaries.
 package orchestration
 
 import (

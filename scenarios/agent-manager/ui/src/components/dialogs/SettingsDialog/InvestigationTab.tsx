@@ -7,7 +7,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
-import { Checkbox } from "../../ui/checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import { ensureProfile } from "../../../hooks/useApi";
 import type {
   InvestigationContextFlags,

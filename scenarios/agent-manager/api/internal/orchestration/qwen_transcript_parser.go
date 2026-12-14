@@ -1,3 +1,4 @@
+// This file parses Qwen transcript messages into Agent Manager events.
 package orchestration
 
 import (

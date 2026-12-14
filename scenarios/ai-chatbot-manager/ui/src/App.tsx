@@ -3,7 +3,6 @@ import {
   BrowserRouter as Router,
   Routes,
   Route,
-  Link,
   useLocation,
   useNavigate,
 } from 'react-router-dom';
@@ -19,7 +18,7 @@ import {
 } from 'lucide-react';
 import { AppShell as LibraryAppShell, type AppShellNavItem } from '@vrooli/react-component-library/AppShell/2';
 import { BaseStyles } from '@vrooli/react-component-library/BaseStyles/1';
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { Button } from '@vrooli/react-component-library/Button/2';
 
 import Dashboard from './components/Dashboard';
 import ChatbotList from './components/ChatbotList';
@@ -179,9 +178,6 @@ function AppShell() {
         </div>
       )}
       utility={<ApiStatusIndicator state={apiState} />}
-      renderLink={(item, { href, children, ...props }) => (
-        <Link to={href} {...props}>{children}</Link>
-      )}
       onNavigate={(item) => navigate(item.href)}
       sidebarStorageKey="ai-chatbot-manager.sidebar-width"
       testId="ai-chatbot-manager-shell"

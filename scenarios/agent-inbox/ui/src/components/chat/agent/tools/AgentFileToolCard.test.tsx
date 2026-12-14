@@ -14,7 +14,7 @@ import { screen } from "@testing-library/react";
 import { AgentFileToolCard } from "./AgentFileToolCard";
 import type { AgentEvent } from "../../../../lib/api";
 
-// Mock CodeBlock to avoid shiki/ToastProvider dependency
+// Mock CodeBlock so these card tests do not load Shiki.
 vi.mock("../../../markdown/components/CodeBlock", () => ({
   CodeBlock: ({ code }: { code: string; language?: string }) => (
     <pre data-testid="code-block">{code}</pre>

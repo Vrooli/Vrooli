@@ -34,7 +34,7 @@ interface UseResizableSidebarResult {
   /** Whether currently resizing */
   isResizing: boolean;
   /** Ref for the sidebar panel whose width is live-mutated during drag */
-  panelRef: React.RefObject<HTMLDivElement>;
+  panelRef: React.MutableRefObject<HTMLDivElement | null>;
   /** Ref to attach to the container element for ResizeObserver */
   containerRef: React.RefObject<HTMLDivElement>;
   /** Mouse down handler for the resize handle */

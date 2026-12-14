@@ -7,8 +7,8 @@ import {
   Archive,
   Loader2,
 } from "lucide-react";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { SettingsSection } from "./SettingsControls";
 
 interface DataSettingsTabProps {
@@ -73,7 +73,7 @@ export function DataSettingsTab({
           }}
           className="w-full justify-start gap-2"
           data-testid="usage-stats-button"
-        >
+         shape="square" size="md">
           <BarChart3 className="h-4 w-4" />
           View Usage Statistics
         </Button>
@@ -87,7 +87,7 @@ export function DataSettingsTab({
             disabled={isMarkingAllAsRead}
             className="w-full justify-start gap-2"
             data-testid="mark-all-read-button"
-          >
+           shape="square" size="md">
             {isMarkingAllAsRead ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -111,10 +111,10 @@ export function DataSettingsTab({
                 </div>
                 <Button
                   variant="secondary"
-                  size="sm"
+                  size="xs"
                   onClick={() => setShowClearArchivedConfirm(true)}
                   data-testid="clear-archived-settings-button"
-                >
+                 shape="square">
                   <Archive className="h-4 w-4" />
                 </Button>
               </div>
@@ -126,20 +126,20 @@ export function DataSettingsTab({
                 <div className="flex gap-2">
                   <Button
                     variant="secondary"
-                    size="sm"
+                    size="xs"
                     onClick={() => setShowClearArchivedConfirm(false)}
                     className="flex-1"
-                  >
+                   shape="square">
                     Cancel
                   </Button>
                   <Button
-                    variant="destructive"
-                    size="sm"
+                    variant="danger"
+                    size="xs"
                     onClick={() => { void handleClearArchived(); }}
                     disabled={isClearingArchived}
                     className="flex-1"
                     data-testid="confirm-clear-archived-settings-button"
-                  >
+                   shape="square">
                     {isClearingArchived ? (
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
                     ) : (
@@ -169,11 +169,11 @@ export function DataSettingsTab({
                 </p>
               </div>
               <Button
-                variant="destructive"
-                size="sm"
+                variant="danger"
+                size="xs"
                 onClick={() => setShowDeleteConfirm(true)}
                 data-testid="delete-all-button"
-              >
+               shape="square">
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>
@@ -194,20 +194,20 @@ export function DataSettingsTab({
               <div className="flex gap-2">
                 <Button
                   variant="secondary"
-                  size="sm"
+                  size="xs"
                   onClick={handleCancelDelete}
                   className="flex-1"
-                >
+                 shape="square">
                   Cancel
                 </Button>
                 <Button
-                  variant="destructive"
-                  size="sm"
+                  variant="danger"
+                  size="xs"
                   onClick={() => { void handleDeleteAll(); }}
                   disabled={deleteConfirmText !== "delete all" || isDeletingAll}
                   className="flex-1"
                   data-testid="confirm-delete-all-button"
-                >
+                 shape="square">
                   {isDeletingAll ? "Deleting..." : "Delete All"}
                 </Button>
               </div>

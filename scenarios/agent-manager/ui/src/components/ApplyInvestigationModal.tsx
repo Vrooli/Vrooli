@@ -2,20 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ChevronDown, ChevronRight, Info, Loader2, Paperclip, Search } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
-import { Checkbox } from "./ui/checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "./ui/dialog";
+} from "@vrooli/react-component-library/Dialog/1";
 import { Label } from "./ui/label";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { RecommendationItem } from "./RecommendationItem";
-import { AttachmentPreview } from "./AttachmentPreview";
+import { AttachmentPreviewList } from "./AttachmentPreviewList";
 import { getInvestigationFindings } from "../hooks/useApi";
 import { useAttachments } from "../hooks/useAttachments";
 import type { InvestigationRecommendationCategory, Run } from "../types";
@@ -262,7 +262,7 @@ export function ApplyInvestigationModal({
             <div className="space-y-2 pt-2 border-t">
               <Label>Image Attachments (optional)</Label>
               {attachments.length > 0 && (
-                <AttachmentPreview attachments={attachments} onRemove={removeAttachment} isUploading={isUploading} />
+                <AttachmentPreviewList attachments={attachments} onRemove={removeAttachment} />
               )}
               <Button type="button" variant="secondary" size="sm" onClick={() => imageInputRef.current?.click()}>
                 <Paperclip className="h-4 w-4 mr-2" />

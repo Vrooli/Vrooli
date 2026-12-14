@@ -11,8 +11,8 @@ import type { Run, RunEvent } from "./types";
 import { QueryProvider } from "./providers/QueryProvider";
 import { NAV_DESTINATIONS, sectionForPath } from "./components/layout/navigation";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Badge } from "./components/ui/badge";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { ErrorBoundary } from "./components/AppErrorBoundary";
 import { jsonValueToPlain } from "./lib/utils";
 import { onProfilerRender } from "./lib/profiler";
 import { healthView } from "./lib/healthState";
@@ -206,15 +206,7 @@ export function App() {
                 variant={healthState.kind === "unreachable" || ws.status === "error" || ws.status === "disconnected" ? "destructive" : healthState.kind === "degraded" ? "warning" : healthState.kind === "checking" || ws.status === "connecting" ? "secondary" : "success"}
                 className="min-h-11 cursor-pointer gap-1 sm:min-h-8 whitespace-nowrap text-xs"
                 onClick={() => setStatusOpen(true)}
-                role="button"
-                tabIndex={0}
                 aria-label="Open status details"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    setStatusOpen(true);
-                  }
-                }}
               >
                 {healthState.label} · {ws.status === "connected" ? "Live" : ws.status === "connecting" ? "Connecting" : ws.status === "error" ? "Error" : "Offline"}
               </Badge>

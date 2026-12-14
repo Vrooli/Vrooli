@@ -15,7 +15,7 @@ import {
   ConversationSearchSort,
 } from "@vrooli/proto-types/agent-manager/v1/domain/conversation_search_pb";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Checkbox } from "../../components/ui/checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import { cn } from "../../lib/utils";
 import {
   DEFAULT_CONVERSATION_FILTERS,

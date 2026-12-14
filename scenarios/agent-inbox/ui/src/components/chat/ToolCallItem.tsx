@@ -6,8 +6,8 @@ import {
 import * as LucideIcons from "lucide-react";
 import type { ToolCall, ToolCallRecord } from "../../lib/api";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
-import { Tooltip } from "../ui/tooltip";
-import { Button } from "../ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ToolCallDetailModal } from "./ToolCallDetailModal";
 import { parseToolInput, type SkillAttachment } from "../../lib/tool-utils";
 
@@ -34,7 +34,7 @@ function ToolCallSkillChip({
   );
 
   return (
-    <Tooltip content={`Skill: ${skill.label}`}>
+    <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
       <span
         className={`inline-flex items-center gap-1 rounded-full font-medium
           bg-indigo-500/20 text-indigo-300 border border-indigo-500/30
@@ -43,7 +43,7 @@ function ToolCallSkillChip({
         <IconComp className={compact ? "h-2.5 w-2.5" : "h-3 w-3"} />
         <span className="max-w-[80px] truncate">{skill.label}</span>
       </span>
-    </Tooltip>
+    </TooltipTrigger><TooltipContent>{`Skill: ${skill.label}`}</TooltipContent></Tooltip>
   );
 }
 
@@ -177,12 +177,12 @@ export function ToolCallItem({ toolCall, record, asyncOperation, variant, onOpen
 
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={() => setShowDetailsModal(true)}
             className={`h-6 px-2 text-xs text-slate-400 hover:text-slate-200 ${
               isCompact ? "h-5 px-1.5 text-[10px]" : ""
             }`}
-          >
+           shape="square">
             <ExternalLink className={isCompact ? "h-3 w-3 mr-0.5" : "h-3.5 w-3.5 mr-1"} />
             Details
           </Button>

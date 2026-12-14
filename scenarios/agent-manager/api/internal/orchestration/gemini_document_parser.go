@@ -1,3 +1,4 @@
+// This file parses Gemini conversation archives into Agent Manager transcript events.
 package orchestration
 
 import (

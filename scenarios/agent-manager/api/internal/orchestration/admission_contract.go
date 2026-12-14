@@ -1,3 +1,4 @@
+// This file validates opaque admission contract snapshots and bounded contract envelopes.
 package orchestration
 
 import (

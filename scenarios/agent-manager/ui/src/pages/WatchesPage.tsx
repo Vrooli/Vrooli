@@ -3,7 +3,7 @@ import { Binoculars, RefreshCw, ShieldCheck } from "lucide-react";
 import type { CohortWatch } from "@vrooli/proto-types/agent-manager/v1/domain/watch_pb";
 import { WatchDisposition, WatchStatus } from "@vrooli/proto-types/agent-manager/v1/domain/watch_pb";
 import { useCohortWatches, type CohortWatchActionView, type CohortWatchInspection } from "../hooks/useApi";
-import { Badge } from "../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 
 const watchStatuses: Record<number, string> = {

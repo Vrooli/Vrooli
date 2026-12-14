@@ -4,10 +4,10 @@ import type {
   DoctorPermissionPolicyResponseSchema,
   PermissionPolicyPlanSchema,
 } from "@vrooli/proto-types/agent-manager/v1/api/service_pb";
-import { Badge } from "../../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
-import { Checkbox } from "../../ui/checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import type { usePermissionPolicy } from "../../../hooks/useApi";
 
 type PermissionPolicyHook = ReturnType<typeof usePermissionPolicy>;
@@ -21,7 +21,7 @@ function PlanEvidence({ plan }: { plan: PermissionPolicyPlan | null }) {
       <CardContent className="space-y-3 py-5 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold">Resource projection</h3>
-          <Badge variant={plan.hardEnforcementSatisfied ? "default" : "destructive"}>
+          <Badge variant={plan.hardEnforcementSatisfied ? "primary" : "destructive"}>
             {plan.hardEnforcementSatisfied ? "Hard enforcement covered" : "Hard enforcement gap"}
           </Badge>
         </div>
@@ -81,7 +81,7 @@ export function PermissionPolicyTab({ policy }: { policy: PermissionPolicyHook }
       <Card className="border-border bg-card/40">
         <CardContent className="space-y-3 py-5 text-sm">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={status?.ready ? "default" : "destructive"}>{status?.ready ? "Declared state ready" : "Declared state not ready"}</Badge>
+            <Badge variant={status?.ready ? "primary" : "destructive"}>{status?.ready ? "Declared state ready" : "Declared state not ready"}</Badge>
             {lastReconcile && <Badge variant={lastReconcile.success ? "secondary" : "destructive"}>{lastReconcile.success ? "Last reconcile succeeded" : "Last reconcile incomplete"}</Badge>}
           </div>
           <p><span className="text-muted-foreground">Catalog path:</span> <span className="font-mono text-xs break-all">{status?.path || "unavailable"}</span></p>

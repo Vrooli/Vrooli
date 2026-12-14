@@ -2,16 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { Pencil, X } from "lucide-react";
-import { Badge } from "../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
   DialogBody,
-} from "../ui/dialog";
+} from "@vrooli/react-component-library/Dialog/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import {
   useModelOverrides,

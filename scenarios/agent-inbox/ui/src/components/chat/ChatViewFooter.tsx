@@ -3,7 +3,7 @@
  *
  * Extracted from ChatView to keep each module under 300 lines.
  */
-import { ErrorBoundary } from "../ErrorBoundary";
+import { ErrorBoundary } from "../AppErrorBoundary";
 import { MessageInput, type MessagePayload } from "./MessageInput";
 import { AgentStartModal } from "./AgentStartModal";
 import { AttachRunModal } from "./AttachRunModal";

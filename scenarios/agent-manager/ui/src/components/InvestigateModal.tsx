@@ -10,21 +10,21 @@ import {
 } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
-import { Checkbox } from "./ui/checkbox";
+import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "./ui/dialog";
+} from "@vrooli/react-component-library/Dialog/1";
 import { Label } from "./ui/label";
 import { RoleSelector } from "./RoleSelector";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { ScopePathsManager } from "./ScopePathsManager";
-import { AttachmentPreview } from "./AttachmentPreview";
+import { AttachmentPreviewList } from "./AttachmentPreviewList";
 import type {
   InvestigationContextFlags,
   InvestigationDepth,
@@ -402,10 +402,9 @@ Examples:
               {mode !== "typed" && <div className="space-y-2">
                 <Label>Image Attachments</Label>
                 {attachments.length > 0 && (
-                  <AttachmentPreview
+                  <AttachmentPreviewList
                     attachments={attachments}
                     onRemove={removeAttachment}
-                    isUploading={isUploading}
                   />
                 )}
                 <Button

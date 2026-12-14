@@ -6,9 +6,7 @@ import { RunDetail } from "./RunDetail.js";
 import { renderWithProviders } from "../test-utils/index.js";
 import { makeRun } from "../test-utils/fixtures/runs.js";
 
-vi.mock("../hooks/useViewportSize.js", () => ({
-  useViewportSize: () => ({ isDesktop: false }),
-}));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => false, useBreakpoint: () => true }));
 // Mobile action tests exercise the RunDetail shell; the report transport is
 // covered independently. Keeping it synchronous prevents jsdom's relative
 // fetch rejection/retry handles from outliving this worker.

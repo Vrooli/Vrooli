@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Badge } from "../ui/badge";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import type { Label } from "../../lib/api";
 
 interface LabelManagerProps {
@@ -100,12 +100,12 @@ export function LabelManager({
                 <button
                   key={color}
                   onClick={() => setSelectedColor(color)}
-                  className={`w-6 h-6 rounded-full transition-all ${
+                  className={`agent-inbox-label-preset-color w-6 h-6 rounded-full transition-all ${
                     selectedColor === color
                       ? "ring-2 ring-white ring-offset-2 ring-offset-slate-900"
                       : "hover:scale-110"
                   }`}
-                  style={{ backgroundColor: color }}
+                  data-label-preset-color={color}
                   data-testid={`color-${color}`}
                 />
               ))}
