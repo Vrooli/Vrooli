@@ -1,5 +1,4 @@
 import type { Alert, AlertSeverity, CardType } from '../../types';
-import type { ChartInspection } from './components/MetricSparkline';
 import { isRecord } from '../../shared/utils/typeGuards';
 
 export interface ConditionNavigationState {
@@ -12,17 +11,8 @@ export interface ConditionNavigationState {
   evaluatedAt?: string;
 }
 
-export interface SampleNavigationState {
-  selected: NonNullable<ChartInspection['selected']>;
-  zoom?: NonNullable<ChartInspection['zoom']>;
-  subject: string;
-  target: CardType;
-}
-
 export interface MetricNavigationState {
-  overviewSection?: string;
   condition?: ConditionNavigationState;
-  sample?: SampleNavigationState;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -80,41 +70,10 @@ function readCondition(value: unknown): ConditionNavigationState | undefined {
   };
 }
 
-function readSample(value: unknown): SampleNavigationState | undefined {
-  const sample = asRecord(value);
-  const selected = sample ? asRecord(sample['selected']) : undefined;
-  const raw = selected?.['raw'];
-  if (!sample || !selected || typeof selected['timestamp'] !== 'string'
-    || typeof raw !== 'number' || !Number.isFinite(raw)
-    || typeof sample['subject'] !== 'string' || !isCardType(sample['target'])) {
-    return undefined;
-  }
-
-  const zoomValue = sample['zoom'];
-  let zoom: NonNullable<ChartInspection['zoom']> | undefined;
-  if (zoomValue !== undefined && zoomValue !== null) {
-    const candidate = asRecord(zoomValue);
-    if (!candidate || typeof candidate['start'] !== 'string' || typeof candidate['end'] !== 'string') return undefined;
-    zoom = { start: candidate['start'], end: candidate['end'] };
-  }
-
-  return {
-    selected: { timestamp: selected['timestamp'], raw },
-    ...(zoom ? { zoom } : {}),
-    subject: sample['subject'],
-    target: sample['target'],
-  };
-}
-
 /** Parse untrusted React Router state into the dashboard's known navigation contract. */
 export function readMetricNavigationState(value: unknown): MetricNavigationState {
   const state = asRecord(value);
   if (!state) return {};
   const condition = readCondition(state['condition']);
-  const sample = readSample(state['sample']);
-  return {
-    ...(typeof state['overviewSection'] === 'string' ? { overviewSection: state['overviewSection'] } : {}),
-    ...(condition ? { condition } : {}),
-    ...(sample ? { sample } : {}),
-  };
+  return condition ? { condition } : {};
 }

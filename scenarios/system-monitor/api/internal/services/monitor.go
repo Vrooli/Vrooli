@@ -47,14 +47,18 @@ type MonitorService struct {
 	// Per-process sampling seams (3b/3c/3d). sampler walks /proc once per cycle;
 	// attributor maps each pid to its owning scenario; both are nil-safe so a
 	// service constructed without them simply skips process sampling.
-	snapshots         collectors.SnapshotProvider
-	deviceGraphs      collectors.DeviceGraphProvider
-	sampler           procsampler.Sampler
-	attributor        *procsampler.Attributor
-	procSampleEvery   time.Duration
-	procSampleTopN    int
-	procSampleOwners  []string
-	lastProcSampledAt time.Time
+	snapshots                  collectors.SnapshotProvider
+	deviceGraphs               collectors.DeviceGraphProvider
+	sampler                    procsampler.Sampler
+	attributor                 *procsampler.Attributor
+	procSampleEvery            time.Duration
+	procSampleTopN             int
+	procSampleOwners           []string
+	lastProcSampledAt          time.Time
+	latestProcessSamples       []procsampler.ProcessSample
+	latestProcessSamplesAt     time.Time
+	latestProcessSamplesStatus string
+	latestProcessSamplesReason string
 
 	lastCycleDuration       time.Duration
 	lastCycleForks          uint64
@@ -487,7 +491,24 @@ func (s *MonitorService) persistMetricCycle(ctx context.Context, cycleID string,
 		if data == nil {
 			continue
 		}
-		observations = append(observations, repository.MetricObservation{CollectorName: data.CollectorName, Values: data.Values})
+		values := make(map[string]interface{}, len(data.Values)+1)
+		for key, value := range data.Values {
+			values[key] = value
+		}
+		if data.CollectorName == "process" && !data.Timestamp.IsZero() {
+			// Process summary values share the native snapshot time, which can
+			// differ from the scheduler cycle time persisted by the repository.
+			values["process_snapshot_observed_at"] = data.Timestamp.UTC().Format(time.RFC3339Nano)
+		}
+		// Collector tags are part of the observation contract. Persist the
+		// source in the existing values envelope so current and historical
+		// projections identify the same native backend after a restart.
+		if data.Tags != nil && data.Tags["source"] != "" {
+			if _, exists := values["source"]; !exists {
+				values["source"] = data.Tags["source"]
+			}
+		}
+		observations = append(observations, repository.MetricObservation{CollectorName: data.CollectorName, Values: values})
 	}
 	if len(observations) == 0 {
 		return
@@ -548,8 +569,7 @@ func (s *MonitorService) updateLatestSnapshot(cycleID string, observedAt time.Ti
 	}
 	s.mu.RUnlock()
 	markObserved := func(state *models.MetricState) {
-		state.CycleID = cycleID
-		state.ObservedAt = observedAt
+		completeMetricObservation(state, cycleID, observedAt)
 	}
 	for _, metric := range data {
 		if metric == nil {
@@ -575,6 +595,8 @@ func (s *MonitorService) updateLatestSnapshot(cycleID string, observedAt time.Ti
 			response.NetworkEstablishedRate = metricState(metric, "established_rate_per_second", "established rate has not been sampled")
 			response.NetworkTimeWaitRate = metricState(metric, "time_wait_rate_per_second", "TIME_WAIT rate has not been sampled")
 			response.NetworkCloseWaitRate = metricState(metric, "close_wait_rate_per_second", "CLOSE_WAIT rate has not been sampled")
+			response.NetworkBandwidthIn = networkBandwidthState(metric, "in_mbps", "bandwidth_in")
+			response.NetworkBandwidthOut = networkBandwidthState(metric, "out_mbps", "bandwidth_out")
 			if value, ok := metric.Values["tcp_connections"].(int); ok {
 				response.TCPConnections = value
 			}
@@ -591,6 +613,8 @@ func (s *MonitorService) updateLatestSnapshot(cycleID string, observedAt time.Ti
 			if response.DiskState.Status == "measured" {
 				response.DiskUsage = response.DiskState.Value
 			}
+		case "process":
+			repository.HydrateMetricObservation(response, cycleID, metric.Timestamp, metric.CollectorName, metric.Values)
 		}
 	}
 	s.mu.Lock()
@@ -778,6 +802,11 @@ func (s *MonitorService) GetDetailedMetrics(ctx context.Context) (*models.Detail
 
 	populateCPUDetails(detailed, cpuData, processData, topCPUProcs, topCPUSecondsProcs)
 	populateMemoryDetails(detailed, memData, diskData, pressureData, topMemProcs, topPagingProcs)
+	diskInterval := s.EffectiveCollectionInterval()
+	if collector, ok := s.collectors.Get("disk"); ok && collector.GetInterval() > 0 {
+		diskInterval = collector.GetInterval()
+	}
+	markDiskDetailsStale(&detailed.MemoryDetails.DiskUsage, s.clock.Now(), diskInterval)
 	if memoryPressure, err := s.GetMemoryPressure(ctx); err == nil {
 		detailed.MemoryDetails.MemoryPressure = memoryPressure
 	}
@@ -786,8 +815,26 @@ func (s *MonitorService) GetDetailedMetrics(ctx context.Context) (*models.Detail
 		detailed.CPUDetails.StallFullAvg10 = pressureState(pressureData, "cpu_psi_full_avg10", "cpu_psi_status", "cpu_psi_reason")
 	}
 	populateNetworkDetails(detailed, netData)
+	s.markNetworkDetailsStale(&detailed.NetworkDetails, netData)
 	populateSystemDetails(detailed, diskData)
 	populateGPUDetails(detailed, gpuData)
+	if gpuData != nil {
+		interval := s.EffectiveCollectionInterval()
+		if collector, ok := s.collectors.Get("gpu"); ok && collector.GetInterval() > 0 {
+			interval = collector.GetInterval()
+		}
+		markGPUDetailsStale(detailed.GPUDetails, gpuData, s.clock.Now(), interval)
+	}
+	applyDetailedMetricFreshnessBudgets(detailed, func(name string) float64 {
+		interval := s.EffectiveCollectionInterval()
+		if collector, ok := s.collectors.Get(name); ok && collector.GetInterval() > 0 {
+			interval = collector.GetInterval()
+		}
+		if interval <= 0 {
+			interval = 20 * time.Second
+		}
+		return (2 * interval).Seconds()
+	})
 
 	detailed.SystemDetails.ServiceDependencies = s.infra.CheckServiceDependencies()
 
@@ -887,8 +934,8 @@ func (s *MonitorService) latestCollectorSnapshot() map[string]*collectors.Metric
 // mounted path plus storage-manager remediation guidance. Cleanup execution
 // remains owned by storage-manager policy/audit.
 func (s *MonitorService) GetDiskDetail(ctx context.Context, mount string, depth, limit int, includeFiles bool) (*models.DiskDetailResponse, error) {
-	if mount == "" {
-		mount = "/"
+	if mount == "" || mount == "/" {
+		mount = collectors.RootMountPath()
 	}
 	if depth < 1 {
 		depth = 2
@@ -905,6 +952,14 @@ func (s *MonitorService) GetDiskDetail(ctx context.Context, mount string, depth,
 		return nil, err
 	}
 	diskPartitions := diskPartitionsFromMaps(partitions)
+	diskInterval := s.EffectiveCollectionInterval()
+	if collector, ok := s.collectors.Get("disk"); ok && collector.GetInterval() > 0 {
+		diskInterval = collector.GetInterval()
+	}
+	if diskInterval <= 0 {
+		diskInterval = 30 * time.Second
+	}
+	markDiskPartitionsStale(diskPartitions, s.clock.Now(), diskInterval)
 	knownMount := false
 	for _, partition := range diskPartitions {
 		if partition.MountPoint == mount {
@@ -993,6 +1048,7 @@ func diskPartitionsFromMaps(rows []map[string]interface{}) []models.DiskPartitio
 		partitions = append(partitions, models.DiskPartitionInfo{
 			Device:         getStringValue(row, "device"),
 			MountPoint:     getStringValue(row, "mount_point"),
+			FilesystemType: getStringValue(row, "filesystem_type"),
 			SizeBytes:      getInt64Value(row, "size_bytes"),
 			SizeHuman:      getStringValue(row, "size_human"),
 			UsedBytes:      getInt64Value(row, "used_bytes"),
@@ -1000,9 +1056,25 @@ func diskPartitionsFromMaps(rows []map[string]interface{}) []models.DiskPartitio
 			AvailableBytes: getInt64Value(row, "available_bytes"),
 			AvailableHuman: getStringValue(row, "available_human"),
 			UsePercent:     getFloat64Value(row, "use_percent"),
+			Status:         getStringValue(row, "status"),
+			Reason:         getStringValue(row, "reason"),
+			Provenance:     getStringValue(row, "provenance"),
+			ObservedAt:     getTimeValue(row, "observed_at"),
 		})
 	}
 	return partitions
+}
+
+func getTimeValue(row map[string]interface{}, key string) time.Time {
+	switch value := row[key].(type) {
+	case time.Time:
+		return value
+	case string:
+		parsed, _ := time.Parse(time.RFC3339Nano, value)
+		return parsed
+	default:
+		return time.Time{}
+	}
 }
 
 func diskPressureForMount(partitions []models.DiskPartitionInfo, mount string) (float64, bool) {
@@ -1022,35 +1094,27 @@ func (s *MonitorService) GetProcessMonitorData(ctx context.Context) (*models.Pro
 		return nil, err
 	}
 
-	result := &models.ProcessMonitorData{
-		Timestamp: s.clock.Now(),
-	}
+	result := &models.ProcessMonitorData{}
 
 	if data == nil {
+		result.ProcessHealth = unavailableProcessHealth("not_yet_sampled", "process collector is disabled or has not returned a sample", time.Time{})
 		return result, nil
 	}
+	result.Timestamp = data.Timestamp
 
 	// Extract process health information
-	if healthData, ok := data.Values["process_health"].(map[string]interface{}); ok {
-		zombieCount := models.MetricState{
-			Status:     "not_yet_sampled",
-			Reason:     "the process collector did not report a zombie count",
-			Provenance: "system-monitor/process",
-			Units:      "count",
-			ObservedAt: data.Timestamp,
-		}
-		if _, ok := healthData["zombie_count"]; ok {
-			zombieCount = models.MetricState{
-				Status:     "measured",
-				Value:      float64(getIntValue(healthData, "zombie_count")),
-				Provenance: "system-monitor/process",
-				Units:      "count",
-				ObservedAt: data.Timestamp,
-			}
+	if _, ok := data.Values["process_health"].(map[string]interface{}); ok {
+		totalCount, zombieCount, highThreadCount, leakCandidateCount := repository.ProcessCountStates("", data.Timestamp, data.Values)
+		totalProcesses := 0
+		if totalCount.Status == "measured" && totalCount.Value <= float64(int(^uint(0)>>1)) {
+			totalProcesses = int(totalCount.Value)
 		}
 		result.ProcessHealth = &models.ProcessHealthInfo{
-			TotalProcesses: getIntValue(healthData, "total_count"),
-			ZombieCount:    zombieCount,
+			TotalProcesses:         totalProcesses,
+			TotalProcessCount:      totalCount,
+			HighThreadProcessCount: highThreadCount,
+			ZombieCount:            zombieCount,
+			LeakCandidateCount:     leakCandidateCount,
 		}
 
 		// Add zombie processes
@@ -1066,10 +1130,46 @@ func (s *MonitorService) GetProcessMonitorData(ctx context.Context) (*models.Pro
 				result.ProcessHealth.HighThreadCount = append(result.ProcessHealth.HighThreadCount, convertToProcessInfo(proc))
 			}
 		}
+	} else {
+		status := getStringValue(data.Values, "status")
+		reason := getStringValue(data.Values, "reason")
+		if reason == "" {
+			reason = "the process collector returned no health summary"
+		}
+		if status != "failed" && status != "unsupported" {
+			status = "not_yet_sampled"
+		}
+		result.ProcessHealth = unavailableProcessHealth(status, reason, data.Timestamp)
 	}
 
 	if result.ProcessHealth != nil {
 		result.ProcessHealth.ForkRate = forkRateFromValues(data.Values)
+		interval := s.EffectiveCollectionInterval()
+		if collector, ok := s.collectors.Get("process"); ok && collector.GetInterval() > 0 {
+			interval = collector.GetInterval()
+		}
+		if interval <= 0 {
+			interval = 20 * time.Second
+		}
+		budget := (2 * interval).Seconds()
+		for _, state := range []*models.MetricState{
+			&result.ProcessHealth.TotalProcessCount, &result.ProcessHealth.HighThreadProcessCount,
+			&result.ProcessHealth.ZombieCount, &result.ProcessHealth.LeakCandidateCount,
+		} {
+			state.FreshnessBudgetSeconds = budget
+			if state.Status != "measured" {
+				continue
+			}
+			if state.ObservedAt.IsZero() || s.clock.Now().Before(state.ObservedAt) {
+				state.Status, state.Value, state.Reason = "failed", 0, "process observation has an invalid timestamp"
+				continue
+			}
+			age := s.clock.Now().Sub(state.ObservedAt)
+			state.FreshnessSeconds = age.Seconds()
+			if age > 2*interval {
+				state.Status, state.Reason = "stale", "process observation is older than two collection intervals"
+			}
+		}
 	}
 
 	// Add top processes as resource matrix
@@ -1082,9 +1182,50 @@ func (s *MonitorService) GetProcessMonitorData(ctx context.Context) (*models.Pro
 	return result, nil
 }
 
+func unavailableProcessHealth(status, reason string, observedAt time.Time) *models.ProcessHealthInfo {
+	state := func(units string) models.MetricState {
+		return models.MetricState{
+			Status: status, Reason: reason, Provenance: collectors.ProcessSignalSource, Units: units, ObservedAt: observedAt,
+		}
+	}
+	return &models.ProcessHealthInfo{
+		TotalProcessCount:      state("processes"),
+		HighThreadProcessCount: state("processes"),
+		ZombieCount:            state("processes"),
+		LeakCandidateCount:     state("processes"),
+	}
+}
+
 // GetInfrastructureMonitorData retrieves infrastructure monitoring data
 func (s *MonitorService) GetInfrastructureMonitorData(ctx context.Context) (*models.InfrastructureMonitorData, error) {
-	return s.infra.GetInfrastructureMonitorData(ctx)
+	result, err := s.infra.GetInfrastructureMonitorData(ctx)
+	if err != nil || result == nil {
+		return result, err
+	}
+	interval := s.EffectiveCollectionInterval()
+	if collector, ok := s.collectors.Get("disk_io"); ok && collector.GetInterval() > 0 {
+		interval = collector.GetInterval()
+	}
+	if interval <= 0 {
+		interval = 20 * time.Second
+	}
+	now := s.clock.Now()
+	for _, state := range []*models.MetricState{&result.StorageIO.ReadRate, &result.StorageIO.WriteRate, &result.StorageIO.QueueDepthState, &result.StorageIO.IOWaitState} {
+		state.FreshnessBudgetSeconds = (2 * interval).Seconds()
+		if state.Status != "measured" {
+			continue
+		}
+		if state.ObservedAt.IsZero() || now.Before(state.ObservedAt) {
+			state.Status, state.Value, state.Reason = "failed", 0, "disk I/O observation has an invalid timestamp"
+			continue
+		}
+		age := now.Sub(state.ObservedAt)
+		state.FreshnessSeconds = age.Seconds()
+		if age > 2*interval {
+			state.Status, state.Reason = "stale", "disk I/O observation is older than two collection intervals"
+		}
+	}
+	return result, nil
 }
 
 func convertToProcessInfo(proc map[string]interface{}) models.ProcessInfo {

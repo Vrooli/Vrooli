@@ -1,25 +1,18 @@
-import { RefreshCw, WifiOff } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Alert } from '@vrooli/react-component-library/Alert/1';
+import { Button as RclButton } from '@vrooli/react-component-library/Button/2';
+import { formatCompactAge } from '../utils/formatters';
+
 
 interface ConnectionStatusBannerProps {
   isStale: boolean;
+  paused?: boolean;
   lastSuccessfulFetch: Date | null;
   onRefresh: () => void;
-  retryIntervalSeconds?: number;
-  retryAttempt?: number;
 }
 
-function formatTimeAgo(date: Date): string {
-  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (seconds < 10) return 'just now';
-  if (seconds < 60) return `${seconds} seconds ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} minute${minutes !== 1 ? 's' : ''} ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours} hour${hours !== 1 ? 's' : ''} ago`;
-}
-
-export function ConnectionStatusBanner({ isStale, lastSuccessfulFetch, onRefresh, retryIntervalSeconds = 15, retryAttempt = 0 }: ConnectionStatusBannerProps) {
+export function ConnectionStatusBanner({ isStale, paused = false, lastSuccessfulFetch, onRefresh }: ConnectionStatusBannerProps) {
   const [, setTick] = useState(0);
 
   // Update relative time display every 5 seconds
@@ -31,22 +24,21 @@ export function ConnectionStatusBanner({ isStale, lastSuccessfulFetch, onRefresh
 
   if (!isStale) return null;
 
-  const timeAgo = lastSuccessfulFetch ? formatTimeAgo(lastSuccessfulFetch) : 'never';
+  const age = lastSuccessfulFetch
+    ? <> · <time aria-hidden="true" dateTime={lastSuccessfulFetch.toISOString()}>{formatCompactAge((Date.now() - lastSuccessfulFetch.getTime()) / 1000)} ago</time></>
+    : null;
+  const title = paused ? 'Monitoring paused' : lastSuccessfulFetch ? 'Updates delayed' : 'No readings yet';
+  const context = lastSuccessfulFetch ? 'Showing the last known reading.' : 'No reading has arrived yet.';
 
   return (
-    <div className="connection-status-banner" role="status" aria-live="polite">
-      <div className="connection-status-banner__message">
-        <WifiOff size={16} aria-hidden="true" />
-        <span><strong>Showing the last reading.</strong> Last successful update: {timeAgo}. Retrying every {retryIntervalSeconds} seconds (attempt {retryAttempt}); reconnecting automatically.</span>
-      </div>
-      <button
-        type="button"
-        className="btn btn-sm connection-status-banner__action"
-        onClick={onRefresh}
-      >
+    <Alert
+      tone="warning"
+      title={title}
+      description={<>{context}{age}</>}
+      actions={<RclButton type="button" onClick={onRefresh} variant="secondary" size="sm" shape="square">
         <RefreshCw size={14} aria-hidden="true" />
-        Refresh Now
-      </button>
-    </div>
+        Refresh now
+      </RclButton>}
+    />
   );
 }

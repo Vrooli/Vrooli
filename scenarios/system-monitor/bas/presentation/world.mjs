@@ -14,6 +14,14 @@ export function world(now = Date.now(), step = 0) {
   const graph={collectedAt:stamp,platform:'demo workstation',available:true,devices:[['demo-gpu-01','gpu','Demo Compute GPU'],['demo-storage-01','storage','Demo NVMe'],['demo-network-01','network','Demo Ethernet']].map(([id,cl,model])=>({id,class:cl,model,vendor:'Demo',readings:{},rungs:[{rung:'RUNG_IDENTITY',grade:'RUNG_GRADE_MEASURED',mechanism:'presentation fixture',observedAt:stamp}]}))};
   return {current,detailed,timeline:{windowSeconds:3600,sampleIntervalSeconds:30,samples},graph,processes:{timestamp:stamp,processHealth:{totalProcesses:148},resourceMatrix:processes},infrastructure:{timestamp:stamp,storageIo:{diskQueueDepth:1.2,ioWaitPercent:1.7,readMbPerSec:128.4,writeMbPerSec:42.8},databasePools:[],httpClientPools:[]}};
 }
+
+/** Give every fixture endpoint the same timestamp and values within a sample cycle. */
+export function presentationFrame(originMs, nowMs, cadenceMs = 5000) {
+ if (![originMs, nowMs, cadenceMs].every(Number.isFinite) || cadenceMs <= 0) throw new Error('Presentation clock requires finite times and a positive cadence');
+ const step=Math.max(0,Math.floor((nowMs-originMs)/cadenceMs));
+ return {now:originMs+step*cadenceMs,step};
+}
+
 export function responseFor(path, body={}, now=Date.now(), step=0) {
  const w=world(now,step), method=path.split('/').pop();
  const services={metrics:{name:'MetricsService',methods:['GetCurrentMetrics','GetDetailedMetrics','GetMetricsTimeline','GetProcessMonitor','GetInfrastructureMonitor']},devicegraph:{name:'DeviceGraphService',methods:['GetDeviceGraph']},investigations:{name:'InvestigationsService',methods:['ListInvestigations','GetLatestInvestigation','GetCooldownStatus']},scripts:{name:'ScriptsService',methods:['ListScripts']},reports:{name:'ReportsService',methods:['ListReports']},settings:{name:'SettingsService',methods:['GetMaintenanceState']}};

@@ -1,5 +1,5 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCapacity } from './useCapacity';
 
 const mocks = vi.hoisted(() => ({
@@ -12,7 +12,10 @@ vi.mock('../api', () => ({
   setCapacityPolicy: mocks.setCapacityPolicy,
 }));
 vi.mock('../../../shared/hooks/usePolling', () => ({ usePolling: mocks.usePolling }));
-vi.mock('../../../shared/api/apiFetch', () => ({ extractErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback }));
+vi.mock('../../../shared/api/apiFetch', () => ({
+  extractErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : typeof error === 'object' && error !== null && 'error' in error ? String(error.error) : fallback,
+  toApiError: (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }),
+}));
 
 describe('useCapacity', () => {
   beforeEach(() => {
@@ -22,6 +25,8 @@ describe('useCapacity', () => {
     mocks.fetchCapacityPolicy.mockResolvedValue([{ key: 'gpu', value: 'auto' }]);
     mocks.setCapacityPolicy.mockResolvedValue([{ key: 'gpu', value: 'manual' }]);
   });
+
+  afterEach(() => { vi.useRealTimers(); });
 
   it('loads state, tolerates reconciliation failure, and saves policy', async () => {
     mocks.fetchCapacityReconciliation.mockRejectedValueOnce(new Error('reconcile unavailable'));
@@ -39,9 +44,24 @@ describe('useCapacity', () => {
     await waitFor(() => { expect(result.current.error).toBe('capacity failed'); });
     mocks.setCapacityPolicy.mockRejectedValueOnce('policy failed');
     await act(async () => { await result.current.savePolicy('gpu', 'bad'); });
-    expect(result.current.policyError).toBe('Failed to update gpu');
+    expect(result.current.policyError).toMatch(/update response was not confirmed/i);
+    expect(result.current.policyOutcomeUnknown?.key).toBe('gpu');
     mocks.fetchCapacityOverview.mockRejectedValueOnce(new DOMException('cancelled', 'AbortError'));
     await act(async () => { await result.current.refresh(); });
     expect(result.current.error).toBe('capacity failed');
+  });
+
+  it('releases loading and reports timeout when an observation never settles', async () => {
+    vi.useFakeTimers();
+    mocks.fetchCapacityOverview.mockImplementation(() => new Promise(() => {}));
+    mocks.fetchCapacityPolicy.mockImplementation(() => new Promise(() => {}));
+    const { result } = renderHook(() => useCapacity());
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.isPolicyLoading).toBe(false);
+    expect(result.current.error).toBe('Request timed out');
+    expect(result.current.policyLoadError).toBe('Request timed out');
   });
 });

@@ -32,6 +32,7 @@ const activeResponse = create(ListAlertsResponseSchema, {
 
 afterEach(() => {
   fetchServerAlerts.mockReset();
+  vi.useRealTimers();
 });
 
 describe('useServerAlerts', () => {
@@ -119,5 +120,21 @@ describe('useServerAlerts', () => {
 
     await Promise.resolve();
     expect(result.current.feed.status).toBe('loading');
+  });
+
+  it('marks a stalled alert read unavailable while preserving the last known alerts', async () => {
+    fetchServerAlerts.mockResolvedValueOnce(activeResponse);
+    const { result } = renderHook(() => useServerAlerts(true));
+    await waitFor(() => { expect(result.current.feed.status).toBe('ready'); });
+    vi.useFakeTimers();
+    fetchServerAlerts.mockImplementation(() => new Promise(() => {}));
+
+    let refresh: Promise<void> | undefined;
+    act(() => { refresh = result.current.refresh?.(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); await refresh; });
+
+    expect(result.current.feed.status).toBe('error');
+    expect(result.current.feed.error).toBe('Request timed out');
+    expect(result.current.alerts.map(alert => alert.id)).toEqual(['cond_orphaned_agents_host']);
   });
 });

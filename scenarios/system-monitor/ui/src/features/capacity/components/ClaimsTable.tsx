@@ -1,62 +1,118 @@
-import { formatBytes } from '../../../shared/utils/formatters';
+import { DataTable, type DataTableColumn } from '@vrooli/react-component-library/DataTable/1';
+import { StatusBadge, type StatusTone } from '@vrooli/react-component-library/StatusBadge/1';
+import { SurfaceCard } from '../../../shared/components/SurfaceCard';
+import { basisLabel, claimConcern, formatAmountBytes, poolShortLabel, tierLabel, toNumber } from '../capacityFormat';
 import type { CapacityClaim } from '../types';
+import './capacityMeaning.css';
+import './ClaimsTable.css';
 
 interface ClaimsTableProps {
   claims: CapacityClaim[];
 }
 
-const PRIORITY_LABEL: Record<string, string> = {
-  interactive: 'Interactive',
-  service: 'Service',
-  batch: 'Batch',
+const BASIS_TONE: Record<string, StatusTone> = { measured: 'success' };
+
+const IDLE_WORDS: Record<string, string> = {
+  active: 'active',
+  warm_idle: 'idle, inside its grace period',
+  cold_idle: 'idle past its grace period',
 };
 
-/** The active claim ledger as a table. */
+function sizingText(claim: CapacityClaim): string {
+  const declared = claim.declaredBytes;
+  const sized = claim.sizedBytes;
+  if (declared === undefined || sized === undefined) return 'Not sized by the broker; the owner sets the amount.';
+  const d = toNumber(declared);
+  const s = toNumber(sized);
+  if (s < d) return `Sized at ${formatAmountBytes(sized)}, below the ${formatAmountBytes(declared)} declared.`;
+  if (s === d) return `Matches the declared ${formatAmountBytes(declared)}.`;
+  return `Declared ${formatAmountBytes(declared)}, sized ${formatAmountBytes(sized)}.`;
+}
+
+const ownerLabel = (claim: CapacityClaim) => `${claim.ownerKind ? `${claim.ownerKind}/` : ''}${claim.ownerId}`;
+const poolLabel = (claim: CapacityClaim) =>
+  claim.resourceKind === 'vram' ? poolShortLabel('vram', claim.gpuIndex) : poolShortLabel(claim.resourceKind);
+
+const columns: DataTableColumn<CapacityClaim>[] = [
+  {
+    id: 'owner',
+    header: 'Owner',
+    accessor: claim => <>
+      <span>{ownerLabel(claim)}</span>
+      <div className="text-dim-sm">
+        {tierLabel(claim.priorityTier)}
+        {claim.protected && <> · <strong>protected while active</strong></>}
+        {claim.yieldWhenIdle && <> · gives way when idle</>}
+      </div>
+    </>,
+    searchValue: ownerLabel,
+  },
+  { id: 'pool', header: 'Pool', accessor: poolLabel },
+  {
+    id: 'state',
+    header: 'State',
+    accessor: claim => <>
+      {claim.status || 'unknown'}
+      <div className="text-dim-sm">{IDLE_WORDS[claim.idleReclaimState] ?? (claim.activityState || 'no activity reported')}</div>
+    </>,
+  },
+  {
+    id: 'claimed',
+    header: 'Claimed',
+    accessor: claim => <>
+      <span className="cap-number">{formatAmountBytes(claim.amountBytes)}</span>
+      {toNumber(claim.observedPeakBytes) > 0 && <div className="text-dim-sm cap-number">peak seen {formatAmountBytes(claim.observedPeakBytes)}</div>}
+    </>,
+  },
+  {
+    id: 'sizing',
+    header: 'How it was sized',
+    accessor: claim => {
+      const concern = claimConcern(claim);
+      return <>
+        <StatusBadge tone={BASIS_TONE[claim.basis] ?? 'neutral'}>{basisLabel(claim.basis, claim.basisPartial)}</StatusBadge>
+        <div className="text-dim-sm">{sizingText(claim)}</div>
+        {claim.basisPartial && <div className="text-dim-sm">Measured from its own processes only, so the measurement can raise the declared amount but never lower it.</div>}
+        {concern && <StatusBadge tone="warning">{concern}</StatusBadge>}
+        {claim.sizingNote && <div className="text-dim-sm">{claim.sizingNote}</div>}
+      </>;
+    },
+  },
+];
+
+/**
+ * "Are the claims right?" The active claim ledger with how each amount was
+ * decided: measured against declared, the declared amount beside the sized
+ * one, and what was seen in use, so an under-declared model stands out. A
+ * table on wide screens; one card per claim on a phone.
+ */
 export const ClaimsTable = ({ claims }: ClaimsTableProps) => {
   if (claims.length === 0) {
     return (
-      <div className="card" data-sm-style="sm-style-7b635e08e2">
+      <SurfaceCard className="p-md">
         No active capacity claims.
-      </div>
+      </SurfaceCard>
     );
   }
 
+  const concerns = claims.filter(claim => claimConcern(claim) !== null).length;
+
   return (
-    <div className="card" data-sm-style="sm-style-e685363b82">
-      <table data-sm-style="sm-style-e8222ffdff">
-        <thead>
-          <tr data-sm-style="sm-style-b5d228e679">
-            <th data-sm-style="sm-style-d9eef182f8">Owner</th>
-            <th data-sm-style="sm-style-d9eef182f8">Resource</th>
-            <th data-sm-style="sm-style-d9eef182f8">Status</th>
-            <th data-sm-style="sm-style-d9eef182f8">Priority</th>
-            <th data-sm-style="sm-style-d9eef182f8">Activity</th>
-            <th data-sm-style="sm-style-cb4435607b">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {claims.map((claim) => (
-            <tr key={claim.claimId} data-sm-style="sm-style-b67039a0c6">
-              <td data-sm-style="sm-style-d9eef182f8">
-                {claim.protected && <span title="protected while active" aria-label="protected">🛡 </span>}
-                {claim.ownerKind}/{claim.ownerId}
-              </td>
-              <td data-sm-style="sm-style-d9eef182f8">
-                {claim.resourceKind}
-                {claim.gpuIndex !== undefined ? ` (gpu ${String(claim.gpuIndex)})` : ''}
-              </td>
-              <td data-sm-style="sm-style-d9eef182f8">{claim.status}</td>
-              <td data-sm-style="sm-style-d9eef182f8">{PRIORITY_LABEL[claim.priorityTier] ?? claim.priorityTier}</td>
-              <td data-sm-style="sm-style-d9eef182f8">
-                <span className={claim.activityState === 'active' ? 'text-success' : 'text-muted'}>
-                  {claim.activityState || '—'}
-                </span>
-              </td>
-              <td data-sm-style="sm-style-cb4435607b">{formatBytes(Number(claim.amountBytes))}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+      <SurfaceCard className="claims-table">
+      <p className="claims-table__summary" data-attention={concerns > 0 || undefined}>
+        {concerns > 0 && <span className="cap-swatch" data-meaning="attention" aria-hidden="true" />}
+        {concerns > 0
+          ? `${String(concerns)} of ${String(claims.length)} claims look too small for what their owners use.`
+          : `${String(claims.length)} active ${claims.length === 1 ? 'claim' : 'claims'}; none looks too small for what it uses.`}
+      </p>
+      <DataTable
+        rows={claims}
+        columns={columns}
+        getRowKey={claim => claim.claimId}
+        caption="Active capacity claims"
+        hideQueryControls
+        hideDensityControl
+      />
+    </SurfaceCard>
   );
 };

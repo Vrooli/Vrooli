@@ -1,3 +1,5 @@
+import { Input } from '@vrooli/react-component-library/Input/1';
+
 interface TimeRangePickerProps {
   since: string;
   until: string;
@@ -11,24 +13,26 @@ interface TimeRangePickerProps {
  */
 export const TimeRangePicker = ({ since, until, onChange }: TimeRangePickerProps) => (
   <div className="logs-time-filter flex-row-center gap-sm">
-    <label className="text-xs text-muted" data-sm-style="sm-style-924f08a902">
+    <label className="text-xs text-muted flex-col">
       Since
-      <input
+      <Input
+        data-testid="logs-since-input"
         type="text"
         value={since}
         placeholder="10m ago"
         onChange={(e) => { onChange({ since: e.target.value }); }}
-        data-sm-style="sm-style-beca4cd211"
+        className="logs-time-filter__input"
       />
     </label>
-    <label className="text-xs text-muted" data-sm-style="sm-style-924f08a902">
+    <label className="text-xs text-muted flex-col">
       Until
-      <input
+      <Input
+        data-testid="logs-until-input"
         type="text"
         value={until}
         placeholder="now"
         onChange={(e) => { onChange({ until: e.target.value }); }}
-        data-sm-style="sm-style-beca4cd211"
+        className="logs-time-filter__input"
       />
     </label>
   </div>

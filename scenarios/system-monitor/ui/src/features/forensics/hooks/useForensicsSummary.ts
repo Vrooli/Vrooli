@@ -4,6 +4,7 @@ import { extractErrorMessage } from '../../../shared/api/apiFetch';
 import { fetchForensicsSummary } from '../api';
 import type { ForensicsSummary } from '../types';
 import { isAbortError } from '../../../shared/utils/errors';
+import { requestTimeoutError, requestWithDeadline } from '../../../shared/asyncRequest';
 
 export interface UseForensicsSummaryResult {
   summary: ForensicsSummary | null;
@@ -30,8 +31,13 @@ export function useForensicsSummary(intervalMs = 60_000): UseForensicsSummaryRes
     abortRef.current = controller;
     setIsLoading(true);
     try {
-      const data = await fetchForensicsSummary(controller.signal);
-      if (controller.signal.aborted) return;
+      const result = await requestWithDeadline(controller, signal => fetchForensicsSummary(signal));
+      if (result.kind === 'aborted') return;
+      if (result.kind === 'timeout') {
+        setError(requestTimeoutError().detail?.message ?? 'Forensics request timed out.');
+        return;
+      }
+      const data = result.value;
       setSummary(data);
       setLastReceivedAt(new Date().toISOString());
       setError(null);
@@ -39,13 +45,20 @@ export function useForensicsSummary(intervalMs = 60_000): UseForensicsSummaryRes
       if (isAbortError(err)) return;
       setError(extractErrorMessage(err, 'Failed to load forensics summary'));
     } finally {
-      if (!controller.signal.aborted) setIsLoading(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setIsLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void refresh();
-    return () => abortRef.current?.abort();
+    return () => {
+      const controller = abortRef.current;
+      abortRef.current = null;
+      controller?.abort();
+    };
   }, [refresh]);
 
   usePolling(refresh, intervalMs, true);

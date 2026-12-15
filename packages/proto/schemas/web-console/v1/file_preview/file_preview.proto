@@ -42,7 +42,22 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/
 //   - CLI: cli/domains/file_preview/register.go (Connect-Go client)
 // =============================================================================
 
+message ListProjectFoldersRequest {
+  // Empty opens the local home directory.
+  string path = 1;
+}
+
+message ListProjectFoldersResponse {
+  string path = 1;
+  string parent = 2;
+  repeated string folders = 3;
+  bool truncated = 4;
+}
+
 service FilePreviewService {
+  // Browse local project directories before a session exists.
+  rpc ListProjectFolders(ListProjectFoldersRequest) returns (ListProjectFoldersResponse);
+
   // Resolve translates a raw path string into a PreviewTarget: canonical path,
   // classification, capability flags, and an opaque preview_id the blob route
   // serves bytes against.

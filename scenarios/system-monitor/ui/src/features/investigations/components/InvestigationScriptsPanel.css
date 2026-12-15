@@ -1,0 +1,12 @@
+.investigation-scripts__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-sm);
+}
+.investigation-scripts__footer.is-embedded {
+  justify-content: center;
+}
+.investigation-scripts__more {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

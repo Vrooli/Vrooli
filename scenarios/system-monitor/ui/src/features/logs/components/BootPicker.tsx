@@ -1,4 +1,5 @@
 import type { BootRecord } from '../types';
+import { Select } from '@vrooli/react-component-library/Select/2';
 
 interface BootPickerProps {
   boots: BootRecord[];
@@ -7,18 +8,19 @@ interface BootPickerProps {
 }
 
 export const BootPicker = ({ boots, value, onChange }: BootPickerProps) => (
-  <label
-    className="logs-compact-filter text-xs text-muted"
-    data-sm-style="sm-style-975684b32c"
-  >
+  <label className="logs-compact-filter text-xs text-muted">
     Boot
-    <select value={value} onChange={(e) => { onChange(e.target.value); }}>
-      <option value="">All boots</option>
-      {boots.map((b) => (
-        <option key={b.bootId || `idx-${b.index}`} value={b.bootId || String(b.index)}>
-          {b.index === 0 ? 'Current boot' : `${b.index} · ${b.bootId.slice(0, 8) || '—'}`}
-        </option>
-      ))}
-    </select>
+    <Select
+      aria-label="Boot"
+      data-testid="logs-boot-filter"
+      variant="compact"
+      value={value}
+      onValueChange={onChange}
+      placeholder="All boots"
+      options={boots.map((boot) => ({
+        value: boot.bootId || String(boot.index),
+        label: boot.index === 0 ? 'Current boot' : `${boot.index} · ${boot.bootId.slice(0, 8) || '—'}`,
+      }))}
+    />
   </label>
 );

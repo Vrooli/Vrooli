@@ -4,6 +4,26 @@
 
 System Monitor provides real-time server monitoring with threshold-based anomaly detection, AI-driven investigation via agent-manager, and automated reporting. It collects metrics from 6 pluggable collectors, evaluates configurable thresholds, and spawns AI agents to investigate anomalies. Its ecosystem role is a programmatic observability capability: other scenarios should be able to call typed health, metrics, investigation, report, settings, maintenance, capacity, and scripts surfaces without scraping logs or hand-parsing JSON.
 
+## User-directed visual and design-system migration — 2026-12-08
+
+The operator rejected the previous UI and all prior authored visual directions, and authorized an independent whole-product redesign. Vega Dispatch is an unaccepted first-principles candidate: paired desktop/phone mockups cover all thirteen V01–V13 surface families; `docs/mockups/vega-dispatch/SURFACE-COMPOSITIONS.md` records the content model and device-specific composition. State coverage and exact-build visual acceptance remain outstanding. `docs/internal/DESIGN-ADOPTION.md` records the status and preserves earlier work only as behavior, feature-retention, and lineage evidence.
+
+**Intent.** Make the product feel calm, precise, powerful and unmistakably professional. Organize each task around machine identity, trustworthy signal state, comparable history and the next useful investigation. Remove nested panels, repeated headings, duplicate chart paths and decoration that compete with evidence. Compose desktop spatially and phone sequentially from the same evidence model. Keep light and dark appearances semantically equivalent.
+
+**Migration shape.** Current stylesheet line counts and the remaining 50% reduction gap live in [DESIGN-ADOPTION.md](../internal/DESIGN-ADOPTION.md), the single measurement record. The initial locator scan found 80 raw palette declarations, 90 broad legacy-class matches, 16 `!important` declarations and no local `cva` variants. Treat these as audit leads, not quality scores. Keep theme tokens global, shared interaction contracts in RCL, and route composition feature-owned; delete old styling only after its last caller moves.
+
+RCL `Select` 2.0.2 adds a content-width `toolbar` variant alongside full-width `field` and compact filters. System Monitor uses those variants for its shared time-range control, policy/script forms, disk analysis depth, and per-interface history. All regular app selects now use the RCL contract; the machine picker remains a presence-aware composite rather than a native select. A source invariant rejects reintroducing raw native select markup. The prior header-specific caret/field rules and disk-analysis selector skin were removed. This is a source-level adoption candidate; exact-build appearance and device fit remain under the DTI5 hold.
+
+**Dialog migration brief.** Use RCL `Dialog/1.3.12` for the four shared modal surfaces so one library contract owns focus containment, Escape/backdrop dismissal, scroll locking, and the mobile overlay frame. Preserve each dialog's title, close guard, width, content, and actions; feature code owns only its composition and bounded size variant. Do not redesign the modal workflows in this pass.
+
+**Constraints.** Preserve all ten routes, useful actions and data, source/unit/freshness/capability truth, machine context, remote/local boundaries, keyboard and screen-reader behavior, stable test selectors, privacy, and loading/error/recovery states. Missing or stale evidence stays unknown. Keep chart units and domains comparable. Use RCL contracts where they reduce local styling, and change shared assets only through the RCL draft/publish workflow. Use a scenario-owned corner-shape token with a safe rounded fallback so the visual shape is one-token configurable without making unsupported browsers or WebViews lose the fallback.
+
+The fixed-order detail composition is a candidate refinement, not an accepted feature decision. It keeps route-authored evidence order stable and phone sections discloseable, with pressure and selected-volume context first. It retires persistent hide/reorder/density/column preferences, which could conceal evidence but were previously useful customization. DTI3 must show the old behavior and candidate on the exact build before removal is accepted; see `VEGA-AGENT-20261208-fixed-detail-order-01` in `docs/internal/DESIGN-ADOPTION.md`.
+
+**Mockup and verification boundary.** The vector mockups are source design artifacts, not served captures. DTI5 still holds scenario capture and restart. Continue source-level and offline interaction checks; exact-build phone/desktop × light/dark visual acceptance waits for that route.
+
+`ui/src/features/monitoring/pages/OverviewPage.tsx` now owns Overview hierarchy, responsive composition, signal/alert/timeline assembly, and deferred diagnosis workspaces. `App.tsx` supplies one grouped evidence model and action set while retaining URL subject, cross-route navigation, and lifecycle state. This creates one feature-owned location for the next visual redesign; it is an architecture change, not a visual acceptance claim.
+
 ## Component Diagram
 
 ```
@@ -139,10 +159,14 @@ Level derivation (`collectors.DeriveMemoryPressureLevel`):
 
 - **Linux** — PSI decides: `critical` when `full avg60` ≥ 5% or swap-in ≥ 50 MiB/s;
   `elevated` when `some avg60` ≥ 10% or swap-in ≥ 10 MiB/s. Without PSI the
-  swap-in rate alone decides; with neither the level is `unknown`.
+  swap-in rate can still raise pressure, but a low swap rate alone cannot prove
+  `normal`. A normal result requires fresh measurements for some/full PSI and
+  swap-in; unavailable evidence yields `unknown` unless positive evidence has
+  already raised the level.
 - **macOS** — the kernel's own verdict is authoritative (1 → normal,
   2 warn → elevated, 4 → critical); the swap-in boundaries may raise it, never
-  lower it. Without the native level, swap-in alone decides.
+  lower it. Without the native level, swap-in can raise pressure, but low swap
+  alone yields `unknown`.
 - **Windows** — the low-memory notification is the only native verdict
   (signaled → critical, otherwise normal). Windows has no native elevated band,
   and Pages Input/sec is deliberately not used for the level because it counts
@@ -181,10 +205,14 @@ explicitly without discarding the pressure result. This is an observation of
 aggregate accounting; it does not identify a cache, allocator, or leak.
 
 The metrics timeline uses the requested interval to select the newest cycle in
-each time bucket. SQLite selects bucket candidates with bounded indexed seeks;
-the memory repository applies the same selection to its retained cycles. The
-response covers at most the newest 1,000 buckets and reports the resulting
-effective window when a finer interval would exceed that limit. Empty buckets
+each time bucket. When the caller omits an interval, the service chooses at
+least five seconds and raises it to `ceil(window / 1000)` when needed, so named
+long windows fit the bounded bucket budget by default. An explicitly finer
+interval remains supported and reports a shorter effective window when it
+exceeds the 1,000-bucket cap. SQLite selects bucket candidates with bounded
+indexed seeks; the memory repository applies the same selection to its retained
+cycles. This is newest-sample decimation, not min/max aggregation: short spikes
+inside a coarse bucket can be absent from the returned series. Empty buckets
 do not imply zero or continuous coverage.
 
 The native `process-read-activity` investigation is on demand. Linux reads at

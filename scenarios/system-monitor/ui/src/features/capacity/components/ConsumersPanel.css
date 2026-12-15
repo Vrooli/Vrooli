@@ -1,0 +1,22 @@
+.consumers { display: grid; gap: .8rem; min-inline-size: 0; }
+.consumers__totals,
+.consumers__leaders,
+.consumers__note { margin: 0; color: var(--color-text-secondary); font-size: .8rem; line-height: 1.5; overflow-wrap: break-word; }
+.consumers__totals { color: var(--color-foreground); }
+.consumers__note { color: var(--color-text-muted); font-size: .72rem; }
+.consumers__leader { margin-inline-end: .6rem; }
+.consumers__leader strong { color: var(--color-text-heading); font-weight: 650; }
+
+.consumers__units { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
+.consumers__unit { display: grid; gap: .3rem; min-inline-size: 0; }
+.consumers__name {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: .88rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.consumers__unread { color: var(--color-text-muted); font-style: italic; }
+.consumers__claims { margin: 0; color: var(--color-text-secondary); font-size: .72rem; line-height: 1.45; overflow-wrap: break-word; }
+
+

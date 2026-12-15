@@ -69,9 +69,11 @@ func parseBuddyInfo(raw string) buddyInfoResult {
 		if maxOrder >= 0 && (minOrder < 0 || maxOrder < minOrder) {
 			minOrder = maxOrder
 		}
+		node := strings.TrimSuffix(fields[1], ",")
 		zone := fields[3]
-		values["buddyinfo_"+zone] = counts
-		histogram[zone] = fmt.Sprint(counts)
+		identity := fmt.Sprintf("Node %s · %s", node, zone)
+		values["buddyinfo_Node"+node+"_"+zone] = counts
+		histogram[identity] = fmt.Sprint(counts)
 	}
 	if len(histogram) > 0 {
 		values["buddyinfo"] = histogram

@@ -1,6 +1,7 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLogQuery } from './useLogQuery';
+import { REQUEST_DEADLINE_MS } from '../../../shared/asyncRequest';
 
 const mocks = vi.hoisted(() => ({ fetchLogs: vi.fn() }));
 vi.mock('../api', () => ({ fetchLogs: mocks.fetchLogs }));
@@ -15,16 +16,17 @@ describe('useLogQuery', () => {
   });
 
   it('keeps free-form time edits until the shared range itself changes', async () => {
+    const initialRange: NonNullable<Parameters<typeof useLogQuery>[0]> = { since: '1h ago', until: 'now' };
     const { result, rerender } = renderHook(
-      ({ since, until }) => useLogQuery({ since, until }),
-      { initialProps: { since: '1h ago', until: 'now' } },
+      range => useLogQuery(range),
+      { initialProps: initialRange },
     );
     await waitFor(() => { expect(result.current.isLoading).toBe(false); });
     act(() => { result.current.setFilter({ since: 'yesterday', until: '10m ago' }); });
     expect(result.current.filters.since).toBe('yesterday');
     expect(result.current.filters.until).toBe('10m ago');
-    rerender({ since: '2h ago', until: 'now' });
-    await waitFor(() => { expect(result.current.filters.since).toBe('2h ago'); });
+    rerender({ since: '6h ago', until: 'now' });
+    await waitFor(() => { expect(result.current.filters.since).toBe('6h ago'); });
     expect(result.current.filters.until).toBe('now');
   });
 
@@ -50,8 +52,24 @@ describe('useLogQuery', () => {
     act(() => { result.current.setFilter({ grep: 'new' }); });
     await waitFor(() => { expect(result.current.entries[0]?.message).toBe('new query'); });
     await act(async () => { finishOld({ entries: [{ message: 'stale' }], available: true }); await Promise.resolve(); });
-    expect(result.current.entries[0].message).toBe('new query');
+    expect(result.current.entries.at(0)?.message).toBe('new query');
     expect(result.current.filters.grep).toBe('new');
+  });
+
+  it('turns a stalled log query into a retryable state instead of endless loading', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.fetchLogs.mockImplementationOnce(() => new Promise(() => undefined));
+      const { result } = renderHook(() => useLogQuery());
+      expect(result.current.isLoading).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS); });
+
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.error).toContain('No response after 15 seconds.');
+      expect(mocks.fetchLogs.mock.calls[0]?.[0]?.signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('loads logs, applies range/filter changes, paginates, and resets', async () => {
@@ -77,7 +95,7 @@ describe('useLogQuery', () => {
     mocks.fetchLogs.mockResolvedValueOnce({ available: false, reason: 'cursor expired' });
     act(() => { result.current.nextPage(); });
     await waitFor(() => { expect(result.current.error).toBe('cursor expired'); });
-    expect(result.current.entries[0].message).toBe('retained');
+    expect(result.current.entries.at(0)?.message).toBe('retained');
     expect(result.current.currentCursor).toBeUndefined();
     expect(result.current.nextCursor).toBe('older');
     expect(result.current.cursorStack).toEqual([]);
@@ -90,7 +108,7 @@ describe('useLogQuery', () => {
     mocks.fetchLogs.mockResolvedValueOnce({ available: false, error: 'older failed' });
     act(() => { result.current.nextPage(); });
     await waitFor(() => { expect(result.current.error).toBe('older failed'); });
-    expect(result.current.entries[0].message).toBe('retained');
+    expect(result.current.entries.at(0)?.message).toBe('retained');
     expect(result.current.retryCursorStack).toEqual(['older']);
     await act(async () => { await result.current.refreshBackground(); });
     expect(mocks.fetchLogs).toHaveBeenCalledTimes(2);
@@ -99,10 +117,10 @@ describe('useLogQuery', () => {
     mocks.fetchLogs.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     act(() => { result.current.retryFailed(); });
     expect(mocks.fetchLogs.mock.calls.at(-1)?.[0].cursor).toBe('older');
-    expect(result.current.entries[0].message).toBe('retained');
+    expect(result.current.entries.at(0)?.message).toBe('retained');
     await act(async () => { finish({ entries: [{ message: 'older result' }], available: true }); await Promise.resolve(); });
     await waitFor(() => { expect(result.current.currentCursor).toBe('older'); });
-    expect(result.current.entries[0].message).toBe('older result');
+    expect(result.current.entries.at(0)?.message).toBe('older result');
     expect(result.current.retryCursorStack).toBeUndefined();
   });
 
@@ -137,7 +155,7 @@ describe('useLogQuery', () => {
     mocks.fetchLogs.mockResolvedValueOnce({ available: false, error: 'invalid expression' });
     await act(async () => { await result.current.refresh(); });
     expect(result.current.error).toBe('invalid expression');
-    expect(result.current.entries[0].message).toBe('retained');
+    expect(result.current.entries.at(0)?.message).toBe('retained');
   });
 
   it('retains the prior page identity after a changed query fails and can retry the draft', async () => {
@@ -152,7 +170,7 @@ describe('useLogQuery', () => {
     await waitFor(() => { expect(result.current.error).toBe('query rejected'); });
     expect(result.current.filters.grep).toBe('new filter');
     expect(result.current.loadedPage?.currentCursor).toBe('older');
-    expect(result.current.entries[0].message).toBe('old page');
+    expect(result.current.entries.at(0)?.message).toBe('old page');
     act(() => { result.current.restoreLoaded(); });
     expect(result.current.currentCursor).toBe('older');
     expect(result.current.filters.grep).toBe('');
@@ -173,7 +191,7 @@ describe('useLogQuery', () => {
     await act(async () => { success = await result.current.returnToLatest(); });
     expect(success).toBe(false);
     expect(result.current.currentCursor).toBe('older');
-    expect(result.current.entries[0].message).toBe('older page');
+    expect(result.current.entries.at(0)?.message).toBe('older page');
   });
 
   it('does not cancel an explicit page request when scrolling pauses background updates', async () => {
@@ -185,7 +203,7 @@ describe('useLogQuery', () => {
     act(() => { result.current.nextPage(); result.current.cancelBackground(); });
     await act(async () => { finish({ entries: [{ message: 'older' }], available: true }); await Promise.resolve(); });
     await waitFor(() => { expect(result.current.currentCursor).toBe('older'); });
-    expect(result.current.entries[0].message).toBe('older');
+    expect(result.current.entries.at(0)?.message).toBe('older');
   });
 
   it('does not let a polling tick supersede an in-flight page request', async () => {

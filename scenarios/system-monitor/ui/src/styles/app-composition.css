@@ -1,0 +1,62 @@
+/* App composition sets the RCL shell's page width and safe gutters. */
+
+.app {
+  --app-content-width: 92.5rem;
+  --app-gutter: clamp(var(--space-sm), 2.4vw, var(--space-2xl));
+  min-height: 100dvh;
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+.main-content[data-rcl-app-shell-main] {
+  position: relative;
+  /* Page breakpoints follow the space left after shell navigation, not the
+     outer viewport. This keeps the overview from splitting too early. */
+  container: app-layout / inline-size;
+  width: min(100%, var(--app-content-width));
+  min-width: 0;
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding: var(--space-md) var(--app-gutter) var(--space-xl);
+}
+.async-content-region {
+  position: relative;
+  min-block-size: clamp(12rem, 32vh, 22rem);
+}
+.overview-deferred-workspace { position: relative; }
+.async-content-region--compact { min-block-size: 5rem; }
+.page-context { margin: calc(var(--space-2xs) * -1) 0 var(--space-sm); }
+
+.main-content .route-failure {
+  border-inline-start: 3px solid var(--color-danger);
+}
+.app-shell-logo {
+  width: var(--control-size-xs);
+  height: var(--control-size-xs);
+  object-fit: contain;
+}
+
+#infrastructure-workspace, #investigations-workspace { scroll-margin-top: calc(5rem + env(safe-area-inset-top)); }
+@media (max-width: 48rem) {
+  #infrastructure-workspace, #investigations-workspace { scroll-margin-top: calc(8rem + env(safe-area-inset-top)); }
+}
+
+.lazy-action-fallback {
+  position: fixed;
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  z-index: var(--layer-modal);
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-height: 3rem;
+  max-width: calc(100% - 2rem);
+  padding: .65rem .9rem;
+  border: var(--border-hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-raised);
+  color: var(--color-foreground);
+  box-shadow: var(--elev-modal);
+}
+.lazy-action-fallback__spinner { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: 0 0 auto; }
+

@@ -1914,7 +1914,10 @@ type AgentLaunch struct {
 	Provider           string `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
 	ContextLimitTokens int64  `protobuf:"varint,4,opt,name=context_limit_tokens,json=contextLimitTokens,proto3" json:"context_limit_tokens,omitempty"`
 	// Maximum credits this explicitly selected paid session may spend.
-	MaxCredits    int64 `protobuf:"varint,5,opt,name=max_credits,json=maxCredits,proto3" json:"max_credits,omitempty"`
+	MaxCredits      int64  `protobuf:"varint,5,opt,name=max_credits,json=maxCredits,proto3" json:"max_credits,omitempty"`
+	ReasoningEffort string `protobuf:"bytes,6,opt,name=reasoning_effort,json=reasoningEffort,proto3" json:"reasoning_effort,omitempty"`
+	// OpenCode agent step limit; zero leaves the configured value unchanged.
+	StepLimit     int64 `protobuf:"varint,7,opt,name=step_limit,json=stepLimit,proto3" json:"step_limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1980,6 +1983,20 @@ func (x *AgentLaunch) GetContextLimitTokens() int64 {
 func (x *AgentLaunch) GetMaxCredits() int64 {
 	if x != nil {
 		return x.MaxCredits
+	}
+	return 0
+}
+
+func (x *AgentLaunch) GetReasoningEffort() string {
+	if x != nil {
+		return x.ReasoningEffort
+	}
+	return ""
+}
+
+func (x *AgentLaunch) GetStepLimit() int64 {
+	if x != nil {
+		return x.StepLimit
 	}
 	return 0
 }
@@ -4564,14 +4581,17 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\x18agent_run_identity_token\x18\x13 \x01(\tR\x15agentRunIdentityToken\x12.\n" +
 	"\x13business_account_id\x18\x14 \x01(\tR\x11businessAccountId\x12N\n" +
 	"\fagent_launch\x18\x15 \x01(\v2+.vrooli.web_console.v1.sessions.AgentLaunchR\vagentLaunch\x12d\n" +
-	"\x14managed_tool_profile\x18\x16 \x01(\x0e22.vrooli.web_console.v1.sessions.ManagedToolProfileR\x12managedToolProfile\"\xad\x01\n" +
+	"\x14managed_tool_profile\x18\x16 \x01(\x0e22.vrooli.web_console.v1.sessions.ManagedToolProfileR\x12managedToolProfile\"\xf7\x01\n" +
 	"\vAgentLaunch\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x1a\n" +
 	"\bprovider\x18\x03 \x01(\tR\bprovider\x120\n" +
 	"\x14context_limit_tokens\x18\x04 \x01(\x03R\x12contextLimitTokens\x12\x1f\n" +
 	"\vmax_credits\x18\x05 \x01(\x03R\n" +
-	"maxCredits\"S\n" +
+	"maxCredits\x12)\n" +
+	"\x10reasoning_effort\x18\x06 \x01(\tR\x0freasoningEffort\x12\x1d\n" +
+	"\n" +
+	"step_limit\x18\a \x01(\x03R\tstepLimit\"S\n" +
 	"\x0eCreateResponse\x12A\n" +
 	"\asession\x18\x01 \x01(\v2'.vrooli.web_console.v1.sessions.SessionR\asession\"\r\n" +
 	"\vListRequest\"\x96\x02\n" +

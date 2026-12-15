@@ -10,6 +10,7 @@ import {
 import type { CapacityOverview, CapacityReconciliation, PolicyLever } from '../types';
 import type { APIError } from '../../../types';
 import { isAbortError } from '../../../shared/utils/errors';
+import { settleRequestWithDeadline } from '../../../shared/asyncRequest';
 
 export interface UseCapacityResult {
   overview: CapacityOverview | null;
@@ -47,29 +48,34 @@ export function useCapacity(intervalMs = 15_000): UseCapacityResult {
   const [policyError, setPolicyError] = useState<string | null>(null);
   const [policyOutcomeUnknown, setPolicyOutcomeUnknown] = useState<UseCapacityResult['policyOutcomeUnknown']>(null);
   const [isSavingPolicy, setIsSavingPolicy] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
+  const overviewAbortRef = useRef<AbortController | null>(null);
+  const reconciliationAbortRef = useRef<AbortController | null>(null);
   const policyAbortRef = useRef<AbortController | null>(null);
+  const policyWriteAbortRef = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    overviewAbortRef.current?.abort();
+    reconciliationAbortRef.current?.abort();
+    const overviewController = new AbortController();
+    const reconciliationController = new AbortController();
+    overviewAbortRef.current = overviewController;
+    reconciliationAbortRef.current = reconciliationController;
     setIsLoading(true);
-    const [overviewResult, reconciliationResult] = await Promise.allSettled([
-      fetchCapacityOverview(controller.signal),
-      fetchCapacityReconciliation(controller.signal),
+    const [overviewResult, reconciliationResult] = await Promise.all([
+      settleRequestWithDeadline(overviewController, fetchCapacityOverview),
+      settleRequestWithDeadline(reconciliationController, fetchCapacityReconciliation),
     ]);
-    if (controller.signal.aborted) return;
+    if (overviewAbortRef.current !== overviewController || reconciliationAbortRef.current !== reconciliationController) return;
     if (overviewResult.status === 'fulfilled') {
       setOverview(overviewResult.value);
       setError(null);
-    } else if (!isAbortError(overviewResult.reason)) {
+    } else if (overviewResult.status === 'rejected' && !isAbortError(overviewResult.reason)) {
       setError(extractErrorMessage(overviewResult.reason, 'Failed to load capacity state'));
     }
     if (reconciliationResult.status === 'fulfilled') {
       setReconciliation(reconciliationResult.value);
       setReconciliationError(null);
-    } else if (!isAbortError(reconciliationResult.reason)) {
+    } else if (reconciliationResult.status === 'rejected' && !isAbortError(reconciliationResult.reason)) {
       setReconciliationError(extractErrorMessage(reconciliationResult.reason, 'Failed to reconcile capacity state'));
     }
     setIsLoading(false);
@@ -82,8 +88,10 @@ export function useCapacity(intervalMs = 15_000): UseCapacityResult {
     setIsPolicyLoading(true);
     setPolicyLoadError(null);
     try {
-      const policyData = await fetchCapacityPolicy(controller.signal);
-      if (controller.signal.aborted) return;
+      const outcome = await settleRequestWithDeadline(controller, fetchCapacityPolicy);
+      if (policyAbortRef.current !== controller || outcome.status === 'aborted') return;
+      if (outcome.status === 'rejected') throw outcome.reason;
+      const policyData = outcome.value;
       setPolicy(policyData);
       setPolicyOutcomeUnknown(current => current ? {
         ...current,
@@ -99,16 +107,22 @@ export function useCapacity(intervalMs = 15_000): UseCapacityResult {
       setPolicyLoadError(message);
       setPolicyOutcomeUnknown(current => current ? { ...current, readbackError: message } : current);
     } finally {
-      if (!controller.signal.aborted) setIsPolicyLoading(false);
+      if (policyAbortRef.current === controller) setIsPolicyLoading(false);
     }
   }, []);
 
   const savePolicy = useCallback(async (key: string, value: string) => {
     if (policyOutcomeUnknown) return;
+    policyWriteAbortRef.current?.abort();
+    const controller = new AbortController();
+    policyWriteAbortRef.current = controller;
     setIsSavingPolicy(true);
     setPolicyError(null);
     try {
-      const updated = await setCapacityPolicy(key, value);
+      const outcome = await settleRequestWithDeadline(controller, signal => setCapacityPolicy(key, value, signal));
+      if (outcome.status === 'aborted') return;
+      if (outcome.status === 'rejected') throw outcome.reason;
+      const updated = outcome.value;
       setPolicy(updated);
       setPolicyOutcomeUnknown(null);
     } catch (err) {
@@ -122,7 +136,7 @@ export function useCapacity(intervalMs = 15_000): UseCapacityResult {
         await refreshPolicy();
       }
     } finally {
-      setIsSavingPolicy(false);
+      if (policyWriteAbortRef.current === controller) setIsSavingPolicy(false);
     }
   }, [policyOutcomeUnknown, refreshPolicy]);
 
@@ -136,8 +150,14 @@ export function useCapacity(intervalMs = 15_000): UseCapacityResult {
     void refresh();
     void refreshPolicy();
     return () => {
-      abortRef.current?.abort();
+      overviewAbortRef.current?.abort();
+      reconciliationAbortRef.current?.abort();
       policyAbortRef.current?.abort();
+      policyWriteAbortRef.current?.abort();
+      overviewAbortRef.current = null;
+      reconciliationAbortRef.current = null;
+      policyAbortRef.current = null;
+      policyWriteAbortRef.current = null;
     };
   }, [refresh, refreshPolicy]);
 

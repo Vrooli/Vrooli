@@ -8,7 +8,7 @@
 ## 🎯 Overview
 - **Purpose**: Real-time system monitoring with AI-driven anomaly detection and automated root-cause investigation. System Monitor gives Vrooli infrastructure observability — live CPU/memory/disk/network/GPU metrics, threshold-based anomaly detection, and agent-driven investigations — so the platform can proactively manage its own health.
 - **Primary users/verticals**: DevOps engineers, SREs, and system administrators; Vrooli operators and automated agents that need a reliable "is the system healthy?" signal and diagnostic context.
-- **Deployment surfaces**: CLI (`system-monitor`: health, metrics, status, metrics/investigations/reports/settings/maintenance/capacity domains), API (proto-first Connect-RPC contract plus health/log/forensics/tool REST exceptions), UI (governed responsive Vega dashboard using the selected Signal Workbench / Optical Observatory A target).
+- **Deployment surfaces**: CLI (`system-monitor`: health, metrics, status, metrics/investigations/reports/settings/maintenance/capacity domains), API (proto-first Connect-RPC contract plus health/log/forensics/tool REST exceptions), UI (governed responsive Vega; its first-principles visual target is being redesigned, with retained capabilities and evidence boundaries in `docs/internal/DESIGN-ADOPTION.md`).
 - **Value promise**: Prevents downtime and reduces mean-time-to-resolution by surfacing anomalies early and auto-investigating them with AI, consolidating multiple monitoring tools into one integrated, self-healing-capable scenario.
 - **Why it matters**: Shared observability is foundational infrastructure the whole platform builds on; AI root-cause analysis (threshold detection plus agent-manager-driven investigation) turns raw metrics into actionable findings; and the resulting performance baselines and anomaly patterns feed future auto-scaling, cost-optimization, and incident-response scenarios.
 
@@ -21,7 +21,7 @@
 - [ ] OT-P0-004 | Persistent time-series storage | The scenario shall persist metric history through its scenario-owned durable backend.
 - [ ] OT-P0-005 | Configurable warning/critical thresholds | Manage per-metric thresholds via API settings endpoints
 - [ ] OT-P0-006 | Report generation (daily/weekly) | Generate daily and weekly system reports via API endpoint
-- [ ] OT-P0-007 | Governed responsive monitoring dashboard | The Vega UI shall deliver the selected Signal Workbench / Optical Observatory A experience across desktop and phone, preserve existing workflows and truthful metric states, and expose live states to assistive technology; the effective target is docs/internal/DESIGN-ADOPTION.md
+- [ ] OT-P0-007 | Governed responsive monitoring dashboard | The Vega UI shall deliver the operator-directed first-principles redesign across desktop and phone, preserve useful workflows and truthful metric states, and expose live states to assistive technology; visual acceptance remains pending in docs/internal/DESIGN-ADOPTION.md
 - [ ] OT-P0-008 | Investigation script execution | The API shall expose the investigation catalog with typed native execution where collected facts are sufficient and explicitly declared shell-gated execution otherwise
 - [ ] OT-P0-009 | Process monitoring and management | Zombie detection and process insight (UI has kill dialog; API kill endpoint not yet implemented)
 - [ ] OT-P0-010 | Infrastructure monitoring | Monitor database pools, HTTP pools, message queues, and storage I/O
@@ -43,7 +43,7 @@
 - [ ] OT-P2-004 | WebSocket real-time updates | Push real-time updates (type defined; UI currently uses HTTP polling)
 
 ## 🧱 Tech Direction Snapshot
-- Preferred stacks / frameworks: Go API with proto-first Connect-RPC as the target contract, React + Vite UI using the selected Vega design target in docs/internal/DESIGN-ADOPTION.md with suitable governed shared components, Go CLI (`system-monitor`) generated from `cli/manifest.json` and migrating to generated Connect clients.
+- Preferred stacks / frameworks: Go API with proto-first Connect-RPC as the target contract, React + Vite UI using the operator-directed Vega redesign in docs/internal/DESIGN-ADOPTION.md with suitable governed shared components, Go CLI (`system-monitor`) generated from `cli/manifest.json` and migrating to generated Connect clients.
 - Data + storage expectations: Scenario-owned persistence for metric history and investigation/configuration state; SQLite is the runtime repository default, with explicit non-production memory mode. Redis supports alert distribution.
 - Integration strategy: agent-manager for AI investigations (Ollama `llama3.2:3b`); Redis for alert distribution; optional Grafana for advanced visualization; stable programmatic reuse through generated proto/Connect clients.
 - Non-goals / guardrails: not a cloud-provider-native monitor (local systems first); no plugin system for custom collectors yet; no built-in authentication.
@@ -56,10 +56,10 @@
 - Launch sequencing: (1) core metric collection + thresholds; (2) anomaly detection + agent-manager investigations; (3) dashboard + alerting; (4) reports; (5) extend trend analysis, custom metrics, and multi-channel routing post-launch.
 
 ## 🎨 UX & Branding
-- Look & feel: Vega — Signal Workbench composition with Optical Observatory A styling, five persistent history charts, the verified Vega logo, complete compact phone tasks, genuine code/JSON workspaces and calibrated dark/light appearances. The selected originals plus applicable owner amendments, retained capabilities and verified refinements form the effective target in docs/internal/DESIGN-ADOPTION.md.
+- Look & feel: Vega should be clean, sleek, powerful, concise, and production-ready, with carefully composed desktop and phone experiences that make the next useful diagnosis clear. The operator has rejected every existing authored UI target as a visual authority. Vega Dispatch is an unaccepted first-principles candidate with paired desktop/phone mockups for all thirteen surface families; comprehensive state coverage and exact-build acceptance remain in progress. Preserve the official Vega brand asset, useful workflows, truthful evidence, and genuine code/JSON workspaces. See `docs/internal/DESIGN-ADOPTION.md` for current status and delivery boundaries.
 - Accessibility: high-contrast mode, screen-reader support for alerts, keyboard navigation; CLI output human-readable by default with `--json` for machine consumption.
-- Voice & messaging: technical, authoritative, slightly ominous — conveys constant vigilance and god-mode visibility without sacrificing clarity.
-- Branding hooks: the selected Optical semantic palette with truthful severity coding, readable dense telemetry, the unchanged official Vega mark and purposeful reduced-motion-aware transitions; improvements over imperfect mockups require preserved behavior and evidence.
+- Voice & messaging: calm, direct, technically precise and concise; uncertainty and missing evidence are explicit.
+- Branding hooks: a new semantic color and shape system with truthful severity coding, readable telemetry, purposeful reduced-motion-aware transitions and a restrained Vega identity; improvements must preserve behavior and evidence.
 
 ## 📎 Appendix
 
@@ -77,8 +77,8 @@
 
 ---
 
-**Last Updated**: 2026-10-25
-**Status**: Full Vega redesign target defined; implementation acceptance pending. Operational-target completion requires current evidence.
+**Last Updated**: 2026-12-08
+**Status**: Full Vega redesign is in progress. Vega Dispatch has unaccepted paired desktop/phone mockups for all thirteen acceptance-surface families; complete state and served-product acceptance remain pending. Operational-target completion requires current evidence.
 **Owner**: AI Agent - Infrastructure Intelligence Module
 
 **Redesign scope** — The full existing-product redesign covers all ten existing routes and shared workspaces under `docs/internal/DESIGN-ADOPTION.md`, including necessary enabling repairs. Existing operational targets retain their IDs, priorities and obligations. Deferred capabilities are outside this delivery scope; redesign acceptance requires evidence for the affected journeys and does not establish full product certification.

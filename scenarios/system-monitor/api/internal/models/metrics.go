@@ -32,6 +32,13 @@ type MetricsResponse struct {
 	NetworkEstablishedRate      MetricState          `json:"network_established_rate"`
 	NetworkTimeWaitRate         MetricState          `json:"network_time_wait_rate"`
 	NetworkCloseWaitRate        MetricState          `json:"network_close_wait_rate"`
+	NetworkBandwidthIn          MetricState          `json:"network_bandwidth_in"`
+	NetworkBandwidthOut         MetricState          `json:"network_bandwidth_out"`
+	NetworkInterfaces           []NetworkInterface   `json:"network_interfaces,omitempty"`
+	ProcessTotalCount           MetricState          `json:"process_total_count"`
+	ProcessZombieCount          MetricState          `json:"process_zombie_count"`
+	ProcessHighThreadCount      MetricState          `json:"process_high_thread_count"`
+	ProcessLeakCandidateCount   MetricState          `json:"process_leak_candidate_count"`
 	GPUState                    MetricState          `json:"gpu_state"`
 	GPUProcessesState           MetricState          `json:"gpu_processes_state"`
 	SwapState                   MetricState          `json:"swap_state"`
@@ -45,14 +52,15 @@ type MetricsResponse struct {
 // MetricState is the internal representation of the API's five-state metric
 // contract. Value is meaningful only for measured states.
 type MetricState struct {
-	Status           string    `json:"status"`
-	Value            float64   `json:"value,omitempty"`
-	Reason           string    `json:"reason,omitempty"`
-	Provenance       string    `json:"provenance,omitempty"`
-	Units            string    `json:"units,omitempty"`
-	CycleID          string    `json:"cycle_id,omitempty"`
-	ObservedAt       time.Time `json:"observed_at,omitempty"`
-	FreshnessSeconds float64   `json:"freshness_seconds,omitempty"`
+	Status                 string    `json:"status"`
+	Value                  float64   `json:"value,omitempty"`
+	Reason                 string    `json:"reason,omitempty"`
+	Provenance             string    `json:"provenance,omitempty"`
+	Units                  string    `json:"units,omitempty"`
+	CycleID                string    `json:"cycle_id,omitempty"`
+	ObservedAt             time.Time `json:"observed_at,omitempty"`
+	FreshnessSeconds       float64   `json:"freshness_seconds,omitempty"`
+	FreshnessBudgetSeconds float64   `json:"freshness_budget_seconds,omitempty"`
 }
 
 // PressureSnapshot is the typed, low-overhead memory-pressure view. Available
@@ -127,6 +135,13 @@ type MetricTimelineSample struct {
 	NetworkEstablishedRate      MetricState          `json:"network_established_rate"`
 	NetworkTimeWaitRate         MetricState          `json:"network_time_wait_rate"`
 	NetworkCloseWaitRate        MetricState          `json:"network_close_wait_rate"`
+	NetworkBandwidthIn          MetricState          `json:"network_bandwidth_in"`
+	NetworkBandwidthOut         MetricState          `json:"network_bandwidth_out"`
+	NetworkInterfaces           []NetworkInterface   `json:"network_interfaces,omitempty"`
+	ProcessTotalCount           MetricState          `json:"process_total_count"`
+	ProcessZombieCount          MetricState          `json:"process_zombie_count"`
+	ProcessHighThreadCount      MetricState          `json:"process_high_thread_count"`
+	ProcessLeakCandidateCount   MetricState          `json:"process_leak_candidate_count"`
 }
 
 // MetricsTimelineResponse contains a windowed series of metric samples.
@@ -150,11 +165,15 @@ type DetailedMetrics struct {
 
 // GPUMetrics contains GPU-related metrics
 type GPUMetrics struct {
-	Summary GPUSummary         `json:"summary"`
-	Devices []GPUDeviceMetrics `json:"devices"`
-	Errors  []string           `json:"errors,omitempty"`
-	Driver  string             `json:"driver_version,omitempty"`
-	Model   string             `json:"primary_model,omitempty"`
+	Summary          GPUSummary         `json:"summary"`
+	Devices          []GPUDeviceMetrics `json:"devices"`
+	Errors           []string           `json:"errors,omitempty"`
+	Driver           string             `json:"driver_version,omitempty"`
+	Model            string             `json:"primary_model,omitempty"`
+	UtilizationState MetricState        `json:"utilization_state"`
+	TemperatureState MetricState        `json:"temperature_state"`
+	MemoryUsedState  MetricState        `json:"memory_used_state"`
+	MemoryTotalState MetricState        `json:"memory_total_state"`
 }
 
 // GPUSummary aggregates metrics across all devices
@@ -196,33 +215,35 @@ type GPUProcessInfo struct {
 
 // CPUMetrics contains CPU-related metrics
 type CPUMetrics struct {
-	Usage                    float64                `json:"usage"`
-	TopProcesses             []ProcessInfo          `json:"top_processes"`
-	TopCPUSecondsProcesses   []ProcessInfo          `json:"top_cpu_seconds_processes"`
-	LoadAverage              []float64              `json:"load_average"`
-	ContextSwitches          int64                  `json:"context_switches"`
-	UsageState               MetricState            `json:"usage_state"`
-	ContextSwitchesPerSecond MetricState            `json:"context_switches_per_second"`
-	InterruptsPerSecond      MetricState            `json:"interrupts_per_second"`
-	LoadAverageState         MetricState            `json:"load_average_state"`
-	NormalizedLoad1          MetricState            `json:"normalized_load_1"`
-	NormalizedLoad5          MetricState            `json:"normalized_load_5"`
-	RunQueueDepth            MetricState            `json:"run_queue_depth"`
-	StallSomeAvg10           MetricState            `json:"stall_some_avg10"`
-	StallFullAvg10           MetricState            `json:"stall_full_avg10"`
-	ModeBreakdown            map[string]MetricState `json:"mode_breakdown,omitempty"`
-	PerCoreUtilization       map[string]MetricState `json:"per_core_utilization,omitempty"`
-	CoreImbalanceIndex       MetricState            `json:"core_imbalance_index"`
-	QuotaThrottling          MetricState            `json:"quota_throttling"`
-	FrequencyDerateRatio     MetricState            `json:"frequency_derate_ratio"`
-	ThermalThrottleEvidence  MetricState            `json:"thermal_throttle_evidence"`
-	ThermalTripPointCelsius  MetricState            `json:"thermal_trip_point_celsius"`
-	ForkRate                 MetricState            `json:"fork_rate"`
+	Usage                     float64                `json:"usage"`
+	TopProcesses              []ProcessInfo          `json:"top_processes"`
+	TopCPUSecondsProcesses    []ProcessInfo          `json:"top_cpu_seconds_processes"`
+	LoadAverage               []float64              `json:"load_average"`
+	ContextSwitches           int64                  `json:"context_switches"`
+	UsageState                MetricState            `json:"usage_state"`
+	ContextSwitchesPerSecond  MetricState            `json:"context_switches_per_second"`
+	InterruptsPerSecond       MetricState            `json:"interrupts_per_second"`
+	LoadAverageState          MetricState            `json:"load_average_state"`
+	NormalizedLoad1           MetricState            `json:"normalized_load_1"`
+	NormalizedLoad5           MetricState            `json:"normalized_load_5"`
+	RunQueueDepth             MetricState            `json:"run_queue_depth"`
+	StallSomeAvg10            MetricState            `json:"stall_some_avg10"`
+	StallFullAvg10            MetricState            `json:"stall_full_avg10"`
+	ModeBreakdown             map[string]MetricState `json:"mode_breakdown,omitempty"`
+	PerCoreUtilization        map[string]MetricState `json:"per_core_utilization,omitempty"`
+	CoreImbalanceIndex        MetricState            `json:"core_imbalance_index"`
+	QuotaThrottling           MetricState            `json:"quota_throttling"`
+	FrequencyDerateRatio      MetricState            `json:"frequency_derate_ratio"`
+	ThermalThrottleEvidence   MetricState            `json:"thermal_throttle_evidence"`
+	ThermalTripPointCelsius   MetricState            `json:"thermal_trip_point_celsius"`
+	ThermalTemperatureCelsius MetricState            `json:"thermal_temperature_celsius"`
+	ForkRate                  MetricState            `json:"fork_rate"`
 }
 
 // MemoryMetrics contains memory-related metrics
 type MemoryMetrics struct {
 	Usage              float64              `json:"usage"`
+	UsageState         MetricState          `json:"usage_state"`
 	TopProcesses       []ProcessInfo        `json:"top_processes"`
 	TopPagingProcesses []ProcessInfo        `json:"top_paging_processes"`
 	SwapUsage          SwapInfo             `json:"swap_usage"`
@@ -291,6 +312,8 @@ type NetworkMetrics struct {
 	TCPStates             TCPConnectionStates `json:"tcp_states"`
 	PortUsage             PortUsageInfo       `json:"port_usage"`
 	NetworkStats          NetworkStatistics   `json:"network_stats"`
+	BandwidthIn           MetricState         `json:"bandwidth_in"`
+	BandwidthOut          MetricState         `json:"bandwidth_out"`
 	ConnectionPools       []ConnectionPool    `json:"connection_pools"`
 	SocketOwners          *SocketOwnership    `json:"socket_owners,omitempty"`
 	EstablishedRate       MetricState         `json:"established_rate"`
@@ -306,19 +329,21 @@ type NetworkMetrics struct {
 }
 
 type NetworkInterface struct {
-	Name                   string      `json:"name"`
-	HardwareAddress        string      `json:"hardware_address,omitempty"`
-	Up                     bool        `json:"up"`
-	ReceivedBytes          MetricState `json:"received_bytes"`
-	TransmittedBytes       MetricState `json:"transmitted_bytes"`
-	ReceivedPackets        MetricState `json:"received_packets"`
-	TransmittedPackets     MetricState `json:"transmitted_packets"`
-	ReceiveErrors          MetricState `json:"receive_errors"`
-	TransmitErrors         MetricState `json:"transmit_errors"`
-	ReceiveDrops           MetricState `json:"receive_drops"`
-	TransmitDrops          MetricState `json:"transmit_drops"`
-	ReceiveBytesPerSecond  MetricState `json:"receive_bytes_per_second"`
-	TransmitBytesPerSecond MetricState `json:"transmit_bytes_per_second"`
+	Name                     string      `json:"name"`
+	HardwareAddress          string      `json:"hardware_address,omitempty"`
+	Up                       bool        `json:"up"`
+	ReceivedBytes            MetricState `json:"received_bytes"`
+	TransmittedBytes         MetricState `json:"transmitted_bytes"`
+	ReceivedPackets          MetricState `json:"received_packets"`
+	TransmittedPackets       MetricState `json:"transmitted_packets"`
+	ReceiveErrors            MetricState `json:"receive_errors"`
+	TransmitErrors           MetricState `json:"transmit_errors"`
+	ReceiveDrops             MetricState `json:"receive_drops"`
+	TransmitDrops            MetricState `json:"transmit_drops"`
+	ReceiveBytesPerSecond    MetricState `json:"receive_bytes_per_second"`
+	TransmitBytesPerSecond   MetricState `json:"transmit_bytes_per_second"`
+	ReceivePacketsPerSecond  MetricState `json:"receive_packets_per_second"`
+	TransmitPacketsPerSecond MetricState `json:"transmit_packets_per_second"`
 }
 
 type NetworkOwnership struct {
@@ -403,26 +428,36 @@ type SystemHealth struct {
 
 // InotifyWatcherInfo captures inotify watcher and instance utilisation
 type InotifyWatcherInfo struct {
-	Supported        bool    `json:"supported"`
-	WatchesUsed      int     `json:"watches_used"`
-	WatchesMax       int     `json:"watches_max"`
-	WatchesPercent   float64 `json:"watches_percent"`
-	InstancesUsed    int     `json:"instances_used"`
-	InstancesMax     int     `json:"instances_max"`
-	InstancesPercent float64 `json:"instances_percent"`
+	Supported        bool      `json:"supported"`
+	Status           string    `json:"status"`
+	Reason           string    `json:"reason,omitempty"`
+	Provenance       string    `json:"provenance,omitempty"`
+	ObservedAt       time.Time `json:"observed_at,omitempty"`
+	WatchesUsed      int       `json:"watches_used"`
+	WatchesMax       int       `json:"watches_max"`
+	WatchesPercent   float64   `json:"watches_percent"`
+	InstancesUsed    int       `json:"instances_used"`
+	InstancesMax     int       `json:"instances_max"`
+	InstancesPercent float64   `json:"instances_percent"`
 }
 
 // DiskPartitionInfo provides usage data for a mounted volume
 type DiskPartitionInfo struct {
-	Device         string  `json:"device"`
-	MountPoint     string  `json:"mount_point"`
-	SizeBytes      int64   `json:"size_bytes"`
-	SizeHuman      string  `json:"size_human"`
-	UsedBytes      int64   `json:"used_bytes"`
-	UsedHuman      string  `json:"used_human"`
-	AvailableBytes int64   `json:"available_bytes"`
-	AvailableHuman string  `json:"available_human"`
-	UsePercent     float64 `json:"use_percent"`
+	Device                 string    `json:"device"`
+	MountPoint             string    `json:"mount_point"`
+	FilesystemType         string    `json:"filesystem_type,omitempty"`
+	SizeBytes              int64     `json:"size_bytes"`
+	SizeHuman              string    `json:"size_human"`
+	UsedBytes              int64     `json:"used_bytes"`
+	UsedHuman              string    `json:"used_human"`
+	AvailableBytes         int64     `json:"available_bytes"`
+	AvailableHuman         string    `json:"available_human"`
+	UsePercent             float64   `json:"use_percent"`
+	Status                 string    `json:"status"`
+	Reason                 string    `json:"reason,omitempty"`
+	Provenance             string    `json:"provenance,omitempty"`
+	ObservedAt             time.Time `json:"observed_at,omitempty"`
+	FreshnessBudgetSeconds float64   `json:"freshness_budget_seconds,omitempty"`
 }
 
 // DiskUsageEntry represents a directory or file contributing to disk usage
@@ -472,6 +507,7 @@ type TCPConnectionStates struct {
 	SynRecv     int `json:"syn_recv"`
 	Closing     int `json:"closing"`
 	LastAck     int `json:"last_ack"`
+	NewSynRecv  int `json:"new_syn_recv"`
 	Listen      int `json:"listen"`
 	Total       int `json:"total"`
 }
@@ -514,29 +550,44 @@ type CertificateInfo struct {
 
 // SwapInfo contains swap memory information
 type SwapInfo struct {
-	Used    int64   `json:"used"`
-	Total   int64   `json:"total"`
-	Percent float64 `json:"percent"`
+	Used    int64       `json:"used"`
+	Total   int64       `json:"total"`
+	Percent float64     `json:"percent"`
+	State   MetricState `json:"state"`
 }
 
 // DiskInfo contains disk usage information
 type DiskInfo struct {
-	Used    int64   `json:"used"`
-	Total   int64   `json:"total"`
-	Percent float64 `json:"percent"`
+	Used                   int64     `json:"used"`
+	Total                  int64     `json:"total"`
+	Percent                float64   `json:"percent"`
+	Available              *int64    `json:"available,omitempty"`
+	Status                 string    `json:"status"`
+	Reason                 string    `json:"reason,omitempty"`
+	Provenance             string    `json:"provenance,omitempty"`
+	ObservedAt             time.Time `json:"observed_at,omitempty"`
+	FreshnessBudgetSeconds float64   `json:"freshness_budget_seconds,omitempty"`
 }
 
 // PortUsageInfo tracks port usage
 type PortUsageInfo struct {
-	Used  int `json:"used"`
-	Total int `json:"total"`
+	Used       int       `json:"used"`
+	Total      int       `json:"total"`
+	Status     string    `json:"status"`
+	Reason     string    `json:"reason,omitempty"`
+	Provenance string    `json:"provenance,omitempty"`
+	ObservedAt time.Time `json:"observed_at,omitempty"`
 }
 
 // FileDescriptorInfo tracks file descriptor usage
 type FileDescriptorInfo struct {
-	Used    int     `json:"used"`
-	Max     int     `json:"max"`
-	Percent float64 `json:"percent"`
+	Status     string    `json:"status"`
+	Reason     string    `json:"reason,omitempty"`
+	Provenance string    `json:"provenance,omitempty"`
+	ObservedAt time.Time `json:"observed_at,omitempty"`
+	Used       int       `json:"used"`
+	Max        int       `json:"max"`
+	Percent    float64   `json:"percent"`
 }
 
 // ProcessMonitorData contains process monitoring information
@@ -548,12 +599,15 @@ type ProcessMonitorData struct {
 
 // ProcessHealthInfo summarizes process health
 type ProcessHealthInfo struct {
-	TotalProcesses  int           `json:"total_processes"`
-	ZombieCount     MetricState   `json:"zombie_count"`
-	ZombieProcesses []ProcessInfo `json:"zombie_processes"`
-	HighThreadCount []ProcessInfo `json:"high_thread_count"`
-	LeakCandidates  []ProcessInfo `json:"leak_candidates"`
-	ForkRate        *ForkRateInfo `json:"fork_rate,omitempty"`
+	TotalProcesses         int           `json:"total_processes"`
+	TotalProcessCount      MetricState   `json:"total_process_count"`
+	HighThreadCount        []ProcessInfo `json:"high_thread_count"`
+	HighThreadProcessCount MetricState   `json:"high_thread_process_count"`
+	ZombieCount            MetricState   `json:"zombie_count"`
+	ZombieProcesses        []ProcessInfo `json:"zombie_processes"`
+	LeakCandidateCount     MetricState   `json:"leak_candidate_count"`
+	LeakCandidates         []ProcessInfo `json:"leak_candidates"`
+	ForkRate               *ForkRateInfo `json:"fork_rate,omitempty"`
 }
 
 // ForkRateInfo reports host process-creation rate. A fork storm is invisible in
@@ -587,15 +641,20 @@ type MessageQueueInfo struct {
 
 // RedisPubSubInfo contains Redis pub/sub metrics
 type RedisPubSubInfo struct {
-	Subscribers int `json:"subscribers"`
-	Channels    int `json:"channels"`
+	Subscribers      int         `json:"subscribers"`
+	Channels         int         `json:"channels"`
+	SubscribersState MetricState `json:"subscribers_state"`
+	ChannelsState    MetricState `json:"channels_state"`
 }
 
 // BackgroundJobsInfo contains background job metrics
 type BackgroundJobsInfo struct {
-	Pending int `json:"pending"`
-	Active  int `json:"active"`
-	Failed  int `json:"failed"`
+	Pending      int         `json:"pending"`
+	Active       int         `json:"active"`
+	Failed       int         `json:"failed"`
+	PendingState MetricState `json:"pending_state"`
+	ActiveState  MetricState `json:"active_state"`
+	FailedState  MetricState `json:"failed_state"`
 }
 
 // StorageIOInfo contains storage I/O metrics

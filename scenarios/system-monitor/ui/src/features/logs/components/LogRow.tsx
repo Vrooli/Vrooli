@@ -1,4 +1,6 @@
 import type { LogEntry } from '../types';
+import { Button } from '@vrooli/react-component-library/Button/2';
+import { ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
 import { PriorityBadge } from './PriorityBadge';
 
 interface LogRowProps {
@@ -22,9 +24,7 @@ export const LogRow = ({ entry, style, expanded = false, onToggleExpanded, onSel
   return (
     <div
       className={`log-row${selected ? ' is-selected' : ''}`}
-      style={{
-        ...style,
-      }}
+      style={style}
     >
       <time className="log-row__timestamp" dateTime={ts || undefined} title={entry.timestamp || undefined}>{timeLabel}</time>
       <span className="log-row__priority"><PriorityBadge priority={entry.priority} /></span>
@@ -40,11 +40,12 @@ export const LogRow = ({ entry, style, expanded = false, onToggleExpanded, onSel
       </span>
       <span className="log-row__actions">
       {canExpand && onToggleExpanded && (
-        <button type="button" className="log-row__toggle" onClick={onToggleExpanded} aria-expanded={expanded} title={expanded ? 'Collapse message' : 'Expand message'}>
+        <Button type="button" variant="ghost" size="sm" className="log-row__toggle" onClick={onToggleExpanded} aria-expanded={expanded} title={expanded ? 'Collapse message' : 'Expand message'}>
+          {expanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           {expanded ? 'Collapse message' : 'Expand message'}
-        </button>
+        </Button>
       )}
-      {onSelect && <button type="button" className="log-row__select" onClick={onSelect} aria-pressed={selected} aria-label={`Read entry ${ts || (entry.timestamp ? 'time unrecognized' : 'time unknown')} ${ident || 'system'}`}>Read entry</button>}
+      {onSelect && <Button type="button" variant="ghost" size="sm" className="log-row__select" onClick={onSelect} aria-pressed={selected} aria-label={`Read entry ${ts || (entry.timestamp ? 'time unrecognized' : 'time unknown')} ${ident || 'system'}`}><ArrowRight aria-hidden="true" /><span>Read entry</span></Button>}
       </span>
     </div>
   );

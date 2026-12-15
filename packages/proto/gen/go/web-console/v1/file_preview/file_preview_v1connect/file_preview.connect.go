@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// FilePreviewServiceListProjectFoldersProcedure is the fully-qualified name of the
+	// FilePreviewService's ListProjectFolders RPC.
+	FilePreviewServiceListProjectFoldersProcedure = "/vrooli.web_console.v1.file_preview.FilePreviewService/ListProjectFolders"
 	// FilePreviewServiceResolveProcedure is the fully-qualified name of the FilePreviewService's
 	// Resolve RPC.
 	FilePreviewServiceResolveProcedure = "/vrooli.web_console.v1.file_preview.FilePreviewService/Resolve"
@@ -53,6 +56,8 @@ const (
 // FilePreviewServiceClient is a client for the
 // vrooli.web_console.v1.file_preview.FilePreviewService service.
 type FilePreviewServiceClient interface {
+	// Browse local project directories before a session exists.
+	ListProjectFolders(context.Context, *connect.Request[file_preview.ListProjectFoldersRequest]) (*connect.Response[file_preview.ListProjectFoldersResponse], error)
 	// Resolve translates a raw path string into a PreviewTarget: canonical path,
 	// classification, capability flags, and an opaque preview_id the blob route
 	// serves bytes against.
@@ -82,6 +87,12 @@ func NewFilePreviewServiceClient(httpClient connect.HTTPClient, baseURL string, 
 	baseURL = strings.TrimRight(baseURL, "/")
 	filePreviewServiceMethods := file_preview.File_web_console_v1_file_preview_file_preview_proto.Services().ByName("FilePreviewService").Methods()
 	return &filePreviewServiceClient{
+		listProjectFolders: connect.NewClient[file_preview.ListProjectFoldersRequest, file_preview.ListProjectFoldersResponse](
+			httpClient,
+			baseURL+FilePreviewServiceListProjectFoldersProcedure,
+			connect.WithSchema(filePreviewServiceMethods.ByName("ListProjectFolders")),
+			connect.WithClientOptions(opts...),
+		),
 		resolve: connect.NewClient[file_preview.ResolveRequest, file_preview.ResolveResponse](
 			httpClient,
 			baseURL+FilePreviewServiceResolveProcedure,
@@ -117,11 +128,18 @@ func NewFilePreviewServiceClient(httpClient connect.HTTPClient, baseURL string, 
 
 // filePreviewServiceClient implements FilePreviewServiceClient.
 type filePreviewServiceClient struct {
-	resolve          *connect.Client[file_preview.ResolveRequest, file_preview.ResolveResponse]
-	getTextContent   *connect.Client[file_preview.GetTextContentRequest, file_preview.GetTextContentResponse]
-	listDirectory    *connect.Client[file_preview.ListDirectoryRequest, file_preview.ListDirectoryResponse]
-	listArchive      *connect.Client[file_preview.ListArchiveRequest, file_preview.ListArchiveResponse]
-	openArchiveEntry *connect.Client[file_preview.OpenArchiveEntryRequest, file_preview.OpenArchiveEntryResponse]
+	listProjectFolders *connect.Client[file_preview.ListProjectFoldersRequest, file_preview.ListProjectFoldersResponse]
+	resolve            *connect.Client[file_preview.ResolveRequest, file_preview.ResolveResponse]
+	getTextContent     *connect.Client[file_preview.GetTextContentRequest, file_preview.GetTextContentResponse]
+	listDirectory      *connect.Client[file_preview.ListDirectoryRequest, file_preview.ListDirectoryResponse]
+	listArchive        *connect.Client[file_preview.ListArchiveRequest, file_preview.ListArchiveResponse]
+	openArchiveEntry   *connect.Client[file_preview.OpenArchiveEntryRequest, file_preview.OpenArchiveEntryResponse]
+}
+
+// ListProjectFolders calls
+// vrooli.web_console.v1.file_preview.FilePreviewService.ListProjectFolders.
+func (c *filePreviewServiceClient) ListProjectFolders(ctx context.Context, req *connect.Request[file_preview.ListProjectFoldersRequest]) (*connect.Response[file_preview.ListProjectFoldersResponse], error) {
+	return c.listProjectFolders.CallUnary(ctx, req)
 }
 
 // Resolve calls vrooli.web_console.v1.file_preview.FilePreviewService.Resolve.
@@ -152,6 +170,8 @@ func (c *filePreviewServiceClient) OpenArchiveEntry(ctx context.Context, req *co
 // FilePreviewServiceHandler is an implementation of the
 // vrooli.web_console.v1.file_preview.FilePreviewService service.
 type FilePreviewServiceHandler interface {
+	// Browse local project directories before a session exists.
+	ListProjectFolders(context.Context, *connect.Request[file_preview.ListProjectFoldersRequest]) (*connect.Response[file_preview.ListProjectFoldersResponse], error)
 	// Resolve translates a raw path string into a PreviewTarget: canonical path,
 	// classification, capability flags, and an opaque preview_id the blob route
 	// serves bytes against.
@@ -176,6 +196,12 @@ type FilePreviewServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewFilePreviewServiceHandler(svc FilePreviewServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	filePreviewServiceMethods := file_preview.File_web_console_v1_file_preview_file_preview_proto.Services().ByName("FilePreviewService").Methods()
+	filePreviewServiceListProjectFoldersHandler := connect.NewUnaryHandler(
+		FilePreviewServiceListProjectFoldersProcedure,
+		svc.ListProjectFolders,
+		connect.WithSchema(filePreviewServiceMethods.ByName("ListProjectFolders")),
+		connect.WithHandlerOptions(opts...),
+	)
 	filePreviewServiceResolveHandler := connect.NewUnaryHandler(
 		FilePreviewServiceResolveProcedure,
 		svc.Resolve,
@@ -208,6 +234,8 @@ func NewFilePreviewServiceHandler(svc FilePreviewServiceHandler, opts ...connect
 	)
 	return "/vrooli.web_console.v1.file_preview.FilePreviewService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case FilePreviewServiceListProjectFoldersProcedure:
+			filePreviewServiceListProjectFoldersHandler.ServeHTTP(w, r)
 		case FilePreviewServiceResolveProcedure:
 			filePreviewServiceResolveHandler.ServeHTTP(w, r)
 		case FilePreviewServiceGetTextContentProcedure:
@@ -226,6 +254,10 @@ func NewFilePreviewServiceHandler(svc FilePreviewServiceHandler, opts ...connect
 
 // UnimplementedFilePreviewServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedFilePreviewServiceHandler struct{}
+
+func (UnimplementedFilePreviewServiceHandler) ListProjectFolders(context.Context, *connect.Request[file_preview.ListProjectFoldersRequest]) (*connect.Response[file_preview.ListProjectFoldersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.file_preview.FilePreviewService.ListProjectFolders is not implemented"))
+}
 
 func (UnimplementedFilePreviewServiceHandler) Resolve(context.Context, *connect.Request[file_preview.ResolveRequest]) (*connect.Response[file_preview.ResolveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.file_preview.FilePreviewService.Resolve is not implemented"))

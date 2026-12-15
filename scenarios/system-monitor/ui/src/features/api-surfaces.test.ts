@@ -7,6 +7,7 @@ vi.mock('../shared/api/apiFetch', () => ({ apiFetch: mocks.apiFetch, protoFetch:
 import { fetchCapacityOverview, fetchCapacityPolicy, fetchCapacityReconciliation, setCapacityPolicy } from './capacity/api';
 import { fetchBootHistory, fetchForensicsSummary, fetchMCE, fetchPstore } from './forensics/api';
 import { buildLogsQueryString, fetchBoots, fetchLogs, fetchUnits } from './logs/api';
+import { emptyFilters } from './logs/types';
 
 describe('feature API surfaces', () => {
   it('forwards capacity requests and unwraps policy levers', async () => {
@@ -50,10 +51,10 @@ describe('feature API surfaces', () => {
     expect(query).toContain('unit=api');
     expect(query).toContain('kernel=true');
     expect(query).toContain('limit=500');
-    expect(buildLogsQueryString({ filters: { units: [], limit: 0 }, cursor: 'next', direction: 'forward' })).toContain('limit=200');
+    expect(buildLogsQueryString({ filters: { ...emptyFilters, units: [], limit: 0 }, cursor: 'next', direction: 'forward' })).toContain('limit=200');
     mocks.apiFetch.mockResolvedValue({ entries: [] });
     const signal = new AbortController().signal;
-    await fetchLogs({ filters: { units: [], limit: 10 }, cursor: 'next', direction: 'backward', signal });
+    await fetchLogs({ filters: { ...emptyFilters, units: [], limit: 10 }, cursor: 'next', direction: 'reverse', signal });
     await fetchUnits(signal);
     await fetchBoots(signal);
     expect(mocks.apiFetch).toHaveBeenCalledWith(expect.stringContaining('/logs?'), expect.any(Function), { signal });

@@ -1,10 +1,15 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState } from 'react';
 import { Activity, Loader2 } from 'lucide-react';
-import { useClickOutside } from '../hooks/useClickOutside';
-import type { SystemHealthStatus } from '../../features/monitoring/hooks/useSystemMonitor';
+import type { SystemHealthStatus } from '../../features/monitoring/model';
+import { healthPresentation } from '../../features/monitoring/healthPresentation';
+import { ActionButton } from './ActionButton';
+import { IconButton } from '@vrooli/react-component-library/IconButton/3';
+import { Popover, PopoverContent, PopoverTrigger } from '@vrooli/react-component-library/Popover/1';
+import './StatusIndicator.css';
 
 interface StatusIndicatorProps {
   healthStatus: SystemHealthStatus | null;
+  healthStale?: boolean;
   healthError: string | null;
   onToggleMonitoring: () => Promise<void>;
   onRefreshHealth: () => Promise<void>;
@@ -13,44 +18,23 @@ interface StatusIndicatorProps {
 
 export const StatusIndicator = ({
   healthStatus,
+  healthStale = false,
   healthError,
   onToggleMonitoring,
   onRefreshHealth,
   isLoading
 }: StatusIndicatorProps) => {
-  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const dotButtonRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
+  const currentHealth = healthStale ? null : healthStatus;
+  const isActive = currentHealth?.processor_active ?? (
+    currentHealth?.maintenance_state === 'active' ? true
+      : currentHealth?.maintenance_state === 'inactive' ? false
+        : undefined
+  );
 
-  const closePopover = useCallback(() => { setIsPopoverOpen(false); }, []);
-  useClickOutside([dotButtonRef, popoverRef], closePopover, isPopoverOpen);
-
-  const isActive = healthStatus?.processor_active ?? (healthStatus?.maintenance_state === 'active');
-
-  const onlineStatus = (() => {
-    if (healthError) {
-      return 'error';
-    }
-
-    const status = healthStatus?.status?.toLowerCase();
-    if (status === 'unhealthy') {
-      return 'offline';
-    }
-    if (status) {
-      return status;
-    }
-
-    return 'offline';
-  })();
-
-  const dotClass = onlineStatus === 'offline'
-    ? 'offline'
-    : onlineStatus === 'error'
-      ? 'error'
-      : '';
+  const presentation = healthPresentation(currentHealth?.status, Boolean(healthError), isLoading && !currentHealth, healthStale);
 
   /*
    * The dot carries system health in COLOUR ALONE and is `aria-hidden`, so the
@@ -59,29 +43,16 @@ export const StatusIndicator = ({
    * details", which says what the control does but never what it is
    * reporting. Naming the current state here is the text alternative.
    */
-  const statusWord = (() => {
-    if (healthError) return 'error';
-    if (isLoading && !healthStatus) return 'loading';
-    if (onlineStatus === 'offline') return 'offline';
-    return onlineStatus;
-  })();
+  const statusWord = presentation.label;
 
   const statusLabel = `System status: ${statusWord}. View status details`;
 
-  const timestamp = healthStatus?.timestamp;
+  const timestamp = currentHealth?.timestamp;
   const formattedTimestamp = typeof timestamp === 'number'
     ? new Date(timestamp * 1000).toLocaleString()
     : timestamp
       ? new Date(timestamp).toLocaleString()
       : undefined;
-
-  const apiConnectivity = healthStatus?.api_connectivity;
-
-  const handleTogglePopover = () => {
-    if (!isLoading) {
-      setIsPopoverOpen(prev => !prev);
-    }
-  };
 
   const handleToggle = async () => {
     setIsToggling(true);
@@ -103,53 +74,44 @@ export const StatusIndicator = ({
 
   return (
     <div className="status-control-group">
-      <button
-        ref={dotButtonRef}
-        className={`header-button status-dot-button ${isLoading ? 'loading' : ''}`}
-        onClick={handleTogglePopover}
-        type="button"
-        title={statusLabel}
-        aria-label={statusLabel}
-        aria-haspopup="dialog"
-        aria-expanded={isPopoverOpen}
-        disabled={isLoading && !healthStatus}
-      >
-        {isLoading && !healthStatus ? (
-          <Loader2 size={16} className="animate-spin" />
-        ) : (
-          <span className={`status-dot ${dotClass}`} aria-hidden="true" />
-        )}
-      </button>
-
-      {isPopoverOpen && (
-        <div ref={popoverRef} className="status-popover" role="dialog" aria-label="System status details">
+      <Popover placement="bottom-end">
+        <PopoverTrigger asChild>
+          <IconButton
+            className="status-dot-button"
+            size="sm"
+            shape="rounded"
+            surface="ghost"
+            type="button"
+            title={statusLabel}
+            aria-label={statusLabel}
+            disabled={isLoading && !currentHealth}
+          >
+            {isLoading && !currentHealth ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <span className={`status-dot status-dot--${presentation.tone}`} aria-hidden="true" />
+            )}
+          </IconButton>
+        </PopoverTrigger>
+        <PopoverContent className="status-popover" aria-label="System status details">
           <div className="status-popover-section">
             <span className="status-popover-label">Overall</span>
-            <span className="status-popover-value">{healthStatus?.status ?? (healthError ? 'Unavailable' : 'Unknown')}</span>
+            <span className="status-popover-value">{healthError ? 'Refresh failed' : healthStale ? 'Stale' : currentHealth?.status ?? 'Unknown'}</span>
           </div>
-          {healthStatus?.service && (
+          {currentHealth?.service && (
             <div className="status-popover-section">
               <span className="status-popover-label">Service</span>
-              <span className="status-popover-value">{healthStatus.service}</span>
+              <span className="status-popover-value">{currentHealth.service}</span>
             </div>
           )}
           <div className="status-popover-section">
             <span className="status-popover-label">Processor</span>
-            <span className="status-popover-value">{isActive ? 'Active' : 'Inactive'}</span>
+            <span className="status-popover-value">{isActive === undefined ? 'Unknown' : isActive ? 'Active' : 'Inactive'}</span>
           </div>
-          {healthStatus?.maintenance_state && (
+          {currentHealth?.maintenance_state && (
             <div className="status-popover-section">
               <span className="status-popover-label">Mode</span>
-              <span className="status-popover-value">{healthStatus.maintenance_state}</span>
-            </div>
-          )}
-          {apiConnectivity && (
-            <div className="status-popover-section">
-              <span className="status-popover-label">API</span>
-              <span className="status-popover-value">
-                {apiConnectivity.connected ? 'Connected' : 'Unavailable'}
-                {typeof apiConnectivity.latency_ms === 'number' && ` · ${Math.round(apiConnectivity.latency_ms)}ms`}
-              </span>
+              <span className="status-popover-value">{currentHealth.maintenance_state}</span>
             </div>
           )}
           {formattedTimestamp && (
@@ -161,16 +123,18 @@ export const StatusIndicator = ({
           {healthError && (
             <div className="status-popover-error">{healthError}</div>
           )}
-          <button
+          {healthStale && <div className="status-popover-warning">Health check is over 2 minutes old. Refresh to verify current status.</div>}
+          <ActionButton
             className="status-popover-refresh"
+            variant="secondary"
             onClick={() => { void handleRefresh(); }}
             type="button"
             disabled={isRefreshing}
           >
             {isRefreshing ? <Loader2 size={14} className="animate-spin" /> : 'Refresh status'}
-          </button>
-        </div>
-      )}
+          </ActionButton>
+        </PopoverContent>
+      </Popover>
 
       {/*
         * The visible label is the STATE ("Active"), while the control's effect
@@ -181,20 +145,21 @@ export const StatusIndicator = ({
         * label names both the state and the action, so the visible text can
         * stay the at-a-glance state without stranding non-visual users.
         */}
-      <button
-        className={`header-button status-toggle ${isActive ? 'active' : 'inactive'}`}
+      <ActionButton
+        variant="ghost"
+        className={`status-toggle ${isActive === undefined ? 'unknown' : isActive ? 'active' : 'inactive'}`}
         onClick={() => { void handleToggle(); }}
         type="button"
         aria-pressed={isActive}
-        aria-label={isActive ? 'Monitoring active. Pause monitoring' : 'Monitoring inactive. Activate monitoring'}
-        title={isActive ? 'Pause monitoring' : 'Activate monitoring'}
-        disabled={isLoading || isToggling}
+        aria-label={isActive === undefined ? 'Monitoring state unavailable' : isActive ? 'Monitoring active. Pause monitoring' : 'Monitoring inactive. Activate monitoring'}
+        title={isActive === undefined ? 'Monitoring state unavailable' : isActive ? 'Pause monitoring' : 'Activate monitoring'}
+        disabled={isLoading || isToggling || isActive === undefined}
       >
         {isToggling
           ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
           : <Activity size={14} aria-hidden="true" />}
-        <span className="hdr-label">{isActive ? 'Active' : 'Inactive'}</span>
-      </button>
+        <span className="hdr-label">{isActive === undefined ? 'Unknown' : isActive ? 'Active' : 'Inactive'}</span>
+      </ActionButton>
     </div>
   );
 };

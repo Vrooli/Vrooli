@@ -1,10 +1,12 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { create } from '@bufbuild/protobuf';
 import { ScriptExecutionStatus } from '../../../types';
 import { useScriptExecution } from './useScriptExecution';
+import { REQUEST_DEADLINE_MS } from '../../../shared/asyncRequest';
 import { InvestigationScriptSchema } from '@vrooli/proto-types/system-monitor/v1/scripts/scripts_pb';
+import { SCRIPT_EXECUTION_DEADLINE_MS } from './useScriptExecution';
 
 const mocks = vi.hoisted(() => ({ protoFetch: vi.fn() }));
 vi.mock('../../../shared/api/apiFetch', () => ({ protoFetch: mocks.protoFetch }));
@@ -21,8 +23,10 @@ const script = create(InvestigationScriptSchema, {
 
 describe('useScriptExecution', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.useRealTimers();
+    mocks.protoFetch.mockReset();
   });
+  afterEach(() => vi.useRealTimers());
 
   it('opens and closes the editor and results modals with the requested context', () => {
     const { result } = renderHook(() => useScriptExecution());
@@ -56,21 +60,14 @@ describe('useScriptExecution', () => {
     expect(mocks.protoFetch).toHaveBeenCalledWith('/investigations/scripts/disk-check/execute', expect.anything(), expect.objectContaining({ method: 'POST', body: JSON.stringify({ content: 'echo ok' }) }));
   });
 
-  it('records failed execution details and closes the editor even when the API fails', async () => {
-    mocks.protoFetch.mockRejectedValueOnce(new Error('script unavailable'));
+  it.each([new Error('script unavailable'), 'offline'])('holds an unconfirmed execution until its outcome is checked (%s)', async error => {
+    mocks.protoFetch.mockRejectedValueOnce(error);
     const { result } = renderHook(() => useScriptExecution());
     act(() => { result.current.openScriptEditor(script, '', 'edit'); });
     await act(async () => { await result.current.executeScript('disk-check', ''); });
-    await waitFor(() => { expect(result.current.modalState.scriptResults.execution?.status).toBe(ScriptExecutionStatus.FAILED); });
-    expect(result.current.modalState.scriptResults.execution?.error).toBe('script unavailable');
+    expect(result.current.executionOutcomeUnknown).toBe(true);
+    expect(result.current.modalState.scriptResults.execution?.status).toBe(ScriptExecutionStatus.RUNNING);
     expect(result.current.modalState.scriptEditor.isOpen).toBe(false);
-  });
-
-  it('uses a generic failure message for non-Error execution failures', async () => {
-    mocks.protoFetch.mockRejectedValueOnce('offline');
-    const { result } = renderHook(() => useScriptExecution());
-    await act(async () => { await result.current.executeScript('disk-check', 'echo ok'); });
-    await waitFor(() => { expect(result.current.modalState.scriptResults.execution?.error).toBe('Script execution failed'); });
   });
 
   it('keeps the pending result when the server returns no execution payload', async () => {
@@ -78,9 +75,30 @@ describe('useScriptExecution', () => {
     const { result } = renderHook(() => useScriptExecution());
     await act(async () => { await result.current.executeScript('disk-check', 'echo ok'); });
     expect(result.current.modalState.scriptResults.execution?.status).toBe(ScriptExecutionStatus.RUNNING);
+    expect(result.current.executionOutcomeUnknown).toBe(true);
+  });
+
+  it('keeps a timed-out execution unknown and blocks rerun until history is checked', async () => {
+    vi.useFakeTimers();
+    mocks.protoFetch.mockImplementation(() => new Promise(() => {}));
+    const { result } = renderHook(() => useScriptExecution());
+    let execution!: Promise<void>;
+    act(() => { execution = result.current.executeScript('disk-check', 'echo ok'); });
+    await vi.waitFor(() => { expect(mocks.protoFetch).toHaveBeenCalledOnce(); });
+    expect(mocks.protoFetch).toHaveBeenCalledOnce();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(SCRIPT_EXECUTION_DEADLINE_MS); await execution; });
+    expect(result.current.executionOutcomeUnknown).toBe(true);
+    expect(result.current.modalState.scriptResults.execution?.status).toBe(ScriptExecutionStatus.RUNNING);
+    await act(async () => { await result.current.executeScript('disk-check', 'echo ok'); });
+    expect(mocks.protoFetch).toHaveBeenCalledOnce();
+
+    act(() => { result.current.acknowledgeExecutionOutcome(); });
+    expect(result.current.executionOutcomeUnknown).toBe(false);
   });
 
   it('persists a script before closing the editor', async () => {
+    mocks.protoFetch.mockResolvedValueOnce({});
     const { result } = renderHook(() => useScriptExecution());
     act(() => { result.current.openScriptEditor(script, 'echo ok', 'edit'); });
     await act(async () => { await result.current.saveScript(script, 'echo changed'); });
@@ -90,5 +108,20 @@ describe('useScriptExecution', () => {
       expect.any(Function),
       expect.objectContaining({ method: 'PUT', body: JSON.stringify({ id: 'disk-check', content: 'echo changed' }) }),
     );
+  });
+
+  it('settles a stalled save instead of leaving the editor pending forever', async () => {
+    vi.useFakeTimers();
+    mocks.protoFetch.mockImplementation(() => new Promise(() => {}));
+    const { result } = renderHook(() => useScriptExecution());
+    act(() => { result.current.openScriptEditor(script, 'echo ok', 'edit'); });
+    let saving!: Promise<void>;
+    act(() => { saving = result.current.saveScript(script, 'echo changed'); });
+    const outcome = saving.then(() => null, (error: unknown) => ({ rejected: error }));
+    await vi.waitFor(() => { expect(mocks.protoFetch).toHaveBeenCalledOnce(); });
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS); });
+    expect(await outcome).toMatchObject({ rejected: { error: 'Request timed out' } });
+    expect(result.current.modalState.scriptEditor.isOpen).toBe(true);
   });
 });

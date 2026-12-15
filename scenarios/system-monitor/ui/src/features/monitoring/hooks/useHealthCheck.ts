@@ -1,8 +1,11 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 // Note: health endpoint returns free-form JSON, no proto schema
 import { apiFetch, protoFetch } from '../../../shared/api/apiFetch';
-import type { SystemHealthStatus } from './useSystemMonitor';
+import type { SystemHealthStatus } from '../model';
 import { isRecord } from '../../../shared/utils/typeGuards';
+import { useMountedRef } from '../../../shared/hooks/useMountedRef';
+import { HEALTH_FRESHNESS_MS, healthObservationTimeMs, isHealthObservationCurrent } from '../healthPresentation';
+import { requestTimeoutError, requestWithDeadline } from '../../../shared/asyncRequest';
 
 export function parseSystemHealthStatus(value: unknown): SystemHealthStatus {
   if (!isRecord(value)) throw new TypeError('health response must be an object');
@@ -14,37 +17,13 @@ export function parseSystemHealthStatus(value: unknown): SystemHealthStatus {
   const maintenanceState = value['maintenance_state'];
   if (status !== undefined && typeof status !== 'string') throw new TypeError('health.status must be a string');
   if (service !== undefined && typeof service !== 'string') throw new TypeError('health.service must be a string');
-  if (timestamp !== undefined && typeof timestamp !== 'string' && typeof timestamp !== 'number') throw new TypeError('health.timestamp must be text or a number');
+  if (timestamp === undefined) throw new TypeError('health.timestamp is required');
+  if (typeof timestamp !== 'string' && typeof timestamp !== 'number') throw new TypeError('health.timestamp must be text or a number');
+  if (typeof timestamp === 'string' && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(timestamp) || !Number.isFinite(Date.parse(timestamp)))) throw new TypeError('health.timestamp must be a valid RFC3339 time');
+  if (typeof timestamp === 'number' && (!Number.isFinite(timestamp) || timestamp <= 0)) throw new TypeError('health.timestamp must be a positive Unix time');
   if (uptime !== undefined && (typeof uptime !== 'number' || !Number.isFinite(uptime))) throw new TypeError('health.uptime must be finite');
   if (processorActive !== undefined && typeof processorActive !== 'boolean') throw new TypeError('health.processor_active must be boolean');
   if (maintenanceState !== undefined && typeof maintenanceState !== 'string') throw new TypeError('health.maintenance_state must be a string');
-
-  let apiConnectivity: SystemHealthStatus['api_connectivity'];
-  const connectivity = value['api_connectivity'];
-  if (connectivity !== undefined) {
-    if (!isRecord(connectivity)) throw new TypeError('health.api_connectivity must be an object');
-    const connected = connectivity['connected'];
-    const latency = connectivity['latency_ms'];
-    const error = connectivity['error'];
-    if (connected !== undefined && typeof connected !== 'boolean') throw new TypeError('health.api_connectivity.connected must be boolean');
-    if (latency !== undefined && (typeof latency !== 'number' || !Number.isFinite(latency))) throw new TypeError('health.api_connectivity.latency_ms must be finite');
-    if (error !== undefined && error !== null && !isRecord(error)) throw new TypeError('health.api_connectivity.error must be an object');
-    if (isRecord(error)) {
-      if (error['code'] !== undefined && typeof error['code'] !== 'string') throw new TypeError('health API error code must be a string');
-      if (error['message'] !== undefined && typeof error['message'] !== 'string') throw new TypeError('health API error message must be a string');
-    }
-    apiConnectivity = {
-      connected: typeof connected === 'boolean' ? connected : undefined,
-      latency_ms: typeof latency === 'number' ? latency : undefined,
-      error: isRecord(error) ? {
-        code: typeof error['code'] === 'string' ? error['code'] : undefined,
-        message: typeof error['message'] === 'string' ? error['message'] : undefined,
-      } : error === null ? null : undefined,
-    };
-  }
-
-  const checks = value['checks'];
-  if (checks !== undefined && !isRecord(checks)) throw new TypeError('health.checks must be an object');
   return {
     status: typeof status === 'string' ? status : undefined,
     service: typeof service === 'string' ? service : undefined,
@@ -52,14 +31,14 @@ export function parseSystemHealthStatus(value: unknown): SystemHealthStatus {
     uptime: typeof uptime === 'number' ? uptime : undefined,
     processor_active: typeof processorActive === 'boolean' ? processorActive : undefined,
     maintenance_state: typeof maintenanceState === 'string' ? maintenanceState : undefined,
-    api_connectivity: apiConnectivity,
-    checks: isRecord(checks) ? checks : undefined,
   };
 }
 
 export interface UseHealthCheckReturn {
   healthStatus: SystemHealthStatus | null;
+  healthStale: boolean;
   healthError: string | null;
+  isCheckingHealth: boolean;
   checkHealth: () => Promise<boolean>;
   refreshHealth: () => Promise<void>;
   toggleMonitoring: () => Promise<void>;
@@ -67,50 +46,99 @@ export interface UseHealthCheckReturn {
 
 export const useHealthCheck = (): UseHealthCheckReturn => {
   const [healthStatus, setHealthStatus] = useState<SystemHealthStatus | null>(null);
+  const [freshnessClock, setFreshnessClock] = useState(() => Date.now());
   const [healthError, setHealthError] = useState<string | null>(null);
-  const mountedRef = useRef(true);
+  const [isCheckingHealth, setIsCheckingHealth] = useState(true);
+  const pendingChecks = useRef(0);
+  const latestCheck = useRef(0);
+  const healthRequest = useRef<AbortController | null>(null);
+  const maintenanceRequest = useRef<AbortController | null>(null);
+  const mountedRef = useMountedRef();
+
+  const healthObservedAt = healthObservationTimeMs(healthStatus?.timestamp);
+  const healthStale = Boolean(healthStatus && !isHealthObservationCurrent(healthObservedAt, Math.max(freshnessClock, Date.now())));
 
   useEffect(() => {
-    return () => { mountedRef.current = false; };
-  }, []);
+    if (!healthStatus || healthObservedAt === null) return;
+    const delay = healthObservedAt + HEALTH_FRESHNESS_MS - Date.now() + 1;
+    if (delay <= 0) {
+      setFreshnessClock(Date.now());
+      return;
+    }
+    const timeout = window.setTimeout(() => { setFreshnessClock(Date.now()); }, delay);
+    return () => { window.clearTimeout(timeout); };
+  }, [healthObservedAt, healthStatus]);
+
+  useEffect(() => () => {
+    healthRequest.current?.abort();
+    maintenanceRequest.current?.abort();
+    healthRequest.current = null;
+    maintenanceRequest.current = null;
+  }, [mountedRef]);
 
   const checkHealth = useCallback(async (): Promise<boolean> => {
+    const checkId = ++latestCheck.current;
+    healthRequest.current?.abort();
+    const controller = new AbortController();
+    healthRequest.current = controller;
+    pendingChecks.current += 1;
+    setIsCheckingHealth(true);
     try {
       setHealthError(null);
-      const data = await apiFetch('/health', parseSystemHealthStatus, {
-        headers: { 'Accept': 'application/json' }
-      });
-      if (!mountedRef.current) return false;
+      const result = await requestWithDeadline(controller, signal => apiFetch('/health', parseSystemHealthStatus, {
+        headers: { 'Accept': 'application/json' },
+        signal,
+      }));
+      if (result.kind === 'aborted') return false;
+      if (result.kind === 'timeout') throw new Error(requestTimeoutError().detail?.message ?? 'Health check timed out.');
+      const data = result.value;
+      if (!mountedRef.current || checkId !== latestCheck.current) return false;
       setHealthStatus(data);
+      const receivedAt = Date.now();
+      setFreshnessClock(receivedAt);
       return true;
     } catch (err) {
-      if (!mountedRef.current) return false;
+      if (!mountedRef.current || checkId !== latestCheck.current) return false;
       const msg = err instanceof Error ? err.message : 'Unknown error';
+      // Keep the last observation for context. The separate error state makes
+      // the failed refresh explicit; freshness still expires from its source
+      // timestamp, so retained data cannot keep a stale host looking healthy.
       setHealthError(msg);
       return false;
+    } finally {
+      pendingChecks.current -= 1;
+      if (healthRequest.current === controller) healthRequest.current = null;
+      if (mountedRef.current) setIsCheckingHealth(pendingChecks.current > 0);
     }
-  }, []);
+  }, [mountedRef]);
 
   const refreshHealth = useCallback(async () => {
     await checkHealth();
   }, [checkHealth]);
 
   const toggleMonitoring = useCallback(async () => {
-    if (!healthStatus) {
+    if (!healthStatus || !isHealthObservationCurrent(healthObservationTimeMs(healthStatus.timestamp))) {
       await checkHealth();
       return;
     }
 
     const isCurrentlyActive = healthStatus.processor_active ?? (healthStatus.maintenance_state === 'active');
     const nextState = isCurrentlyActive ? 'inactive' : 'active';
+    maintenanceRequest.current?.abort();
+    const controller = new AbortController();
+    maintenanceRequest.current = controller;
 
     try {
-      const { parseSetMaintenanceStateResponse } = await import('../../../shared/api/proto-contracts');
-      const data = await protoFetch('/maintenance/state', parseSetMaintenanceStateResponse, {
+      const { parseSetMaintenanceStateResponse } = await import('../../../shared/api/proto-contracts/settings');
+      const result = await requestWithDeadline(controller, signal => protoFetch('/maintenance/state', parseSetMaintenanceStateResponse, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ maintenanceState: nextState })
-      });
+        body: JSON.stringify({ maintenanceState: nextState }),
+        signal,
+      }));
+      if (result.kind === 'aborted') return;
+      if (result.kind === 'timeout') throw new Error('State change timed out; checking the current status.');
+      const data = result.value;
 
       if (!mountedRef.current) return;
       if (!data.success) {
@@ -133,12 +161,16 @@ export const useHealthCheck = (): UseHealthCheckReturn => {
       console.error('Failed to toggle system status:', err);
       setHealthError(err instanceof Error ? err.message : 'Failed to update status');
       void checkHealth();
+    } finally {
+      if (maintenanceRequest.current === controller) maintenanceRequest.current = null;
     }
-  }, [checkHealth, healthStatus]);
+  }, [checkHealth, healthStatus, mountedRef]);
 
   return {
-    healthStatus,
+    healthStatus: healthStale ? null : healthStatus,
+    healthStale,
     healthError,
+    isCheckingHealth,
     checkHealth,
     refreshHealth,
     toggleMonitoring

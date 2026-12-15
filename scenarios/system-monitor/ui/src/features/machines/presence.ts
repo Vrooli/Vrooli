@@ -7,6 +7,7 @@
 // machine-aware panel cannot drift into three different vocabularies for the
 // same node facts.
 import type { Machine } from '../../types';
+import { formatCompactAge } from '../../shared/utils/formatters';
 
 /**
  * How a machine is currently answering.
@@ -41,19 +42,6 @@ export interface MachinePresence {
   /** The full operator-facing grant sentence from the API, when it sent one. */
   grantDetail?: string;
 }
-
-/**
- * Compact age for a presence line. Distinct from formatDurationSeconds because
- * a machine that has been silent for a week must read as "7d", not "177h 41m":
- * the reader is judging whether the number is alarming, not measuring it.
- */
-export const formatPresenceAge = (seconds: number): string => {
-  const rounded = Math.max(0, Math.round(seconds));
-  if (rounded < 60) return `${rounded}s`;
-  if (rounded < 3600) return `${Math.floor(rounded / 60)}m`;
-  if (rounded < 86400) return `${Math.floor(rounded / 3600)}h`;
-  return `${Math.floor(rounded / 86400)}d`;
-};
 
 /**
  * Reduce concrete Bridge scopes to the level a person acts on. Scope syntax is
@@ -92,7 +80,7 @@ export const describeMachine = (machine: Machine): MachinePresence => {
   const platform = platformParts.length > 0 ? platformParts.join('/') : 'unknown platform';
   const age = machine.heartbeat_age_seconds === undefined
     ? undefined
-    : formatPresenceAge(machine.heartbeat_age_seconds);
+    : formatCompactAge(machine.heartbeat_age_seconds);
 
   const grant = grantLevelFor(machine);
   const base = {

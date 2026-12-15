@@ -4,6 +4,7 @@ package collectors
 
 import (
 	"fmt"
+	"math"
 	"syscall"
 	"unsafe"
 )
@@ -33,6 +34,10 @@ func statfsBytes(path string) (total, free, available int64, err error) {
 	)
 	if ret == 0 {
 		return 0, 0, 0, fmt.Errorf("GetDiskFreeSpaceEx %q: %w", path, callErr)
+	}
+	maxInt64 := uint64(math.MaxInt64)
+	if totalBytes > maxInt64 || totalFree > maxInt64 || freeToCaller > maxInt64 {
+		return 0, 0, 0, fmt.Errorf("GetDiskFreeSpaceEx %q returned capacity outside int64 bounds", path)
 	}
 	return int64(totalBytes), int64(totalFree), int64(freeToCaller), nil
 }

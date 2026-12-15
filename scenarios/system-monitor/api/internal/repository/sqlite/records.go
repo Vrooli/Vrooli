@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/apierrors"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/reports"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 )
 
@@ -270,6 +272,139 @@ func (r *Repository) ListEnhancedReports(ctx context.Context) ([]*models.Enhance
 	return results, rows.Err()
 }
 
+func (r *Repository) ScheduleRun(ctx context.Context, run reports.ScheduleRun) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, err := r.db.ExecContext(ctx, `INSERT INTO report_schedule_runs
+		(run_id, schedule_name, scheduled_at, scheduler_instance, build_identity, status, next_scheduled_at, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(run_id) DO UPDATE SET scheduler_instance=excluded.scheduler_instance,
+		build_identity=excluded.build_identity, next_scheduled_at=excluded.next_scheduled_at,
+		updated_at=excluded.updated_at WHERE report_schedule_runs.status = ?`,
+		run.RunID, run.ScheduleName, run.ScheduledAt.UTC(), run.SchedulerInstance, run.BuildIdentity,
+		reports.ScheduleRunScheduled, run.NextScheduledAt.UTC(), run.CreatedAt.UTC(), run.UpdatedAt.UTC(), reports.ScheduleRunScheduled)
+	return err
+}
+
+func (r *Repository) StartScheduleRun(ctx context.Context, runID string, startedAt time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	result, err := r.db.ExecContext(ctx, `UPDATE report_schedule_runs SET status=?, started_at=?, updated_at=?
+		WHERE run_id=? AND status=?`, reports.ScheduleRunRunning, startedAt.UTC(), startedAt.UTC(), runID, reports.ScheduleRunScheduled)
+	if err != nil {
+		return err
+	}
+	return requireOneScheduleRun(result, runID)
+}
+
+func (r *Repository) FinishScheduleRun(ctx context.Context, run reports.ScheduleRun) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	result, err := r.db.ExecContext(ctx, `UPDATE report_schedule_runs SET status=?, completed_at=?, report_id=?,
+		report_window_start=?, report_window_end=?, error=?, updated_at=? WHERE run_id=? AND status=?`,
+		run.Status, nullableTime(run.CompletedAt), run.ReportID, nullableTime(run.ReportWindowStart),
+		nullableTime(run.ReportWindowEnd), run.Error, run.UpdatedAt.UTC(), run.RunID, reports.ScheduleRunRunning)
+	if err != nil {
+		return err
+	}
+	return requireOneScheduleRun(result, run.RunID)
+}
+
+func (r *Repository) InterruptUnfinishedScheduleRuns(ctx context.Context, before time.Time, currentInstance string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, err := r.db.ExecContext(ctx, `UPDATE report_schedule_runs SET status=?, completed_at=?, error=?, updated_at=?
+		WHERE scheduled_at <= ? AND scheduler_instance <> ? AND status IN (?, ?)`,
+		reports.ScheduleRunInterrupted, before.UTC(), "previous scheduler instance ended before recording an outcome", before.UTC(),
+		before.UTC(), currentInstance, reports.ScheduleRunScheduled, reports.ScheduleRunRunning)
+	return err
+}
+
+func (r *Repository) ListScheduleRuns(ctx context.Context, schedule string, limit int) ([]reports.ScheduleRun, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if limit <= 0 {
+		limit = 20
+	}
+	query := `SELECT run_id, schedule_name, scheduled_at, scheduler_instance, build_identity, status,
+		started_at, completed_at, report_id, report_window_start, report_window_end, error,
+		next_scheduled_at, created_at, updated_at FROM report_schedule_runs`
+	args := []any{}
+	if schedule != "" {
+		query += " WHERE schedule_name = ?"
+		args = append(args, schedule)
+	}
+	query += " ORDER BY scheduled_at DESC LIMIT ?"
+	args = append(args, limit)
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var result []reports.ScheduleRun
+	for rows.Next() {
+		run, err := scanScheduleRun(rows)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, run)
+	}
+	return result, rows.Err()
+}
+
+type scheduleRunScanner interface {
+	Scan(...any) error
+}
+
+func scanScheduleRun(row scheduleRunScanner) (reports.ScheduleRun, error) {
+	var run reports.ScheduleRun
+	var started, completed, windowStart, windowEnd sql.NullTime
+	var reportID sql.NullString
+	if err := row.Scan(&run.RunID, &run.ScheduleName, &run.ScheduledAt, &run.SchedulerInstance, &run.BuildIdentity,
+		&run.Status, &started, &completed, &reportID, &windowStart, &windowEnd, &run.Error,
+		&run.NextScheduledAt, &run.CreatedAt, &run.UpdatedAt); err != nil {
+		return run, err
+	}
+	if reportID.Valid {
+		run.ReportID = reportID.String
+	}
+	run.ScheduledAt = run.ScheduledAt.UTC()
+	run.NextScheduledAt = run.NextScheduledAt.UTC()
+	run.CreatedAt = run.CreatedAt.UTC()
+	run.UpdatedAt = run.UpdatedAt.UTC()
+	run.StartedAt = nullTimePointer(started)
+	run.CompletedAt = nullTimePointer(completed)
+	run.ReportWindowStart = nullTimePointer(windowStart)
+	run.ReportWindowEnd = nullTimePointer(windowEnd)
+	return run, nil
+}
+
+func nullTimePointer(value sql.NullTime) *time.Time {
+	if !value.Valid {
+		return nil
+	}
+	result := value.Time.UTC()
+	return &result
+}
+
+func nullableTime(value *time.Time) any {
+	if value == nil {
+		return nil
+	}
+	return value.UTC()
+}
+
+func requireOneScheduleRun(result sql.Result, runID string) error {
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return fmt.Errorf("schedule run %q was not in the expected state", runID)
+	}
+	return nil
+}
+
 // ---------------------------------------------------------------------------
 // ThresholdRepository (in-memory)
 // ---------------------------------------------------------------------------
@@ -445,6 +580,14 @@ func (r *Repository) ListAlerts(ctx context.Context, filter repository.AlertFilt
 	if filter.Severity != "" {
 		query += " AND severity = ?"
 		args = append(args, filter.Severity)
+	}
+	if !filter.TimeRange.StartTime.IsZero() {
+		query += " AND timestamp >= ?"
+		args = append(args, filter.TimeRange.StartTime.UTC())
+	}
+	if !filter.TimeRange.EndTime.IsZero() {
+		query += " AND timestamp < ?"
+		args = append(args, filter.TimeRange.EndTime.UTC())
 	}
 	switch filter.Status {
 	case "active":

@@ -153,7 +153,9 @@ func (h *MetricsHandler) GetMetricsTimeline(ctx context.Context, req *connect.Re
 	if req.Msg.GetWindowSeconds() > 0 {
 		windowSeconds = int(req.Msg.GetWindowSeconds())
 	}
-	sampleInterval := 5
+	// Zero asks the service to choose a resolution that covers this window
+	// within its bounded sample budget.
+	sampleInterval := 0
 	if req.Msg.GetSampleIntervalSeconds() > 0 {
 		sampleInterval = int(req.Msg.GetSampleIntervalSeconds())
 	}
@@ -415,6 +417,10 @@ func (h *MetricsHandler) HandleGetPressureHistory(w http.ResponseWriter, r *http
 // HandleGetMetricsTimeline handles GET /api/v1/metrics/timeline.
 func (h *MetricsHandler) HandleGetMetricsTimeline(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if nodeID := strings.TrimSpace(r.URL.Query().Get("node")); nodeID != "" {
+		h.handleRemoteMetricsTimeline(w, r, nodeID)
+		return
+	}
 
 	windowSeconds := 120
 	if ws := r.URL.Query().Get("window"); ws != "" {
@@ -423,7 +429,8 @@ func (h *MetricsHandler) HandleGetMetricsTimeline(w http.ResponseWriter, r *http
 		}
 	}
 
-	sampleInterval := 5
+	// The service chooses a bounded default based on the requested time span.
+	sampleInterval := 0
 	if si := r.URL.Query().Get("interval"); si != "" {
 		if parsed, err := strconv.Atoi(si); err == nil && parsed > 0 {
 			sampleInterval = parsed
@@ -439,9 +446,78 @@ func (h *MetricsHandler) HandleGetMetricsTimeline(w http.ResponseWriter, r *http
 	httputil.SafeProtoJSON(w, h.log, r, convert.MetricsTimelineResponseToProto(timeline))
 }
 
+// handleRemoteMetricsTimeline reads history from the selected machine's own
+// System Monitor repository. Relaying the typed request keeps the machine
+// boundary explicit and avoids combining samples from unrelated hosts.
+func (h *MetricsHandler) handleRemoteMetricsTimeline(w http.ResponseWriter, r *http.Request, nodeID string) {
+	if h.bridge == nil {
+		http.Error(w, "Bridge client is unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	windowSeconds := 120
+	if raw := r.URL.Query().Get("window"); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			http.Error(w, "invalid timeline window", http.StatusBadRequest)
+			return
+		}
+		if parsed > 0 {
+			windowSeconds = int(parsed)
+		}
+	}
+	// Preserve an omitted interval across the machine relay so the selected
+	// host applies the same window-aware resolution policy locally.
+	sampleInterval := 0
+	if raw := r.URL.Query().Get("interval"); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			http.Error(w, "invalid timeline interval", http.StatusBadRequest)
+			return
+		}
+		if parsed > 0 {
+			sampleInterval = int(parsed)
+		}
+	}
+	const maxProtoInt32 = int64(1<<31 - 1)
+	if int64(windowSeconds) > maxProtoInt32 || int64(sampleInterval) > maxProtoInt32 {
+		http.Error(w, "timeline window and interval must fit the remote protocol", http.StatusBadRequest)
+		return
+	}
+	callCtx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	baseURL, err := h.bridge.ScenarioURL(callCtx, nodeID, "system-monitor")
+	if err != nil {
+		h.handleNodeClientError(w, r, err)
+		return
+	}
+	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL)
+	window := int32(windowSeconds)
+	var interval *int32
+	if sampleInterval > 0 {
+		value := int32(sampleInterval)
+		interval = &value
+	}
+	resp, err := client.GetMetricsTimeline(callCtx, connect.NewRequest(&metricspb.GetMetricsTimelineRequest{
+		WindowSeconds: &window, SampleIntervalSeconds: interval,
+	}))
+	if err != nil {
+		h.handleNodeClientError(w, r, err)
+		return
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.GetTimeline() == nil {
+		h.handleNodeClientError(w, r, errors.New("remote metrics timeline response was empty"))
+		return
+	}
+	httputil.SafeProtoJSON(w, h.log, r, resp.Msg.GetTimeline())
+}
+
 // HandleGetDetailedMetrics handles GET /api/v1/metrics/detailed.
 func (h *MetricsHandler) HandleGetDetailedMetrics(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if nodeID := strings.TrimSpace(r.URL.Query().Get("node")); nodeID != "" {
+		h.handleRemoteDetailedMetrics(w, r, nodeID)
+		return
+	}
 
 	metrics, err := h.monitorSvc.GetDetailedMetrics(ctx)
 	if err != nil {
@@ -452,9 +528,38 @@ func (h *MetricsHandler) HandleGetDetailedMetrics(w http.ResponseWriter, r *http
 	httputil.SafeProtoJSON(w, h.log, r, convert.DetailedMetricsToProto(metrics))
 }
 
+func (h *MetricsHandler) handleRemoteDetailedMetrics(w http.ResponseWriter, r *http.Request, nodeID string) {
+	if h.bridge == nil {
+		http.Error(w, "Bridge client is unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	callCtx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	baseURL, err := h.bridge.ScenarioURL(callCtx, nodeID, "system-monitor")
+	if err != nil {
+		h.handleNodeClientError(w, r, err)
+		return
+	}
+	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL)
+	resp, err := client.GetDetailedMetrics(callCtx, connect.NewRequest(&metricspb.GetDetailedMetricsRequest{}))
+	if err != nil {
+		h.handleNodeClientError(w, r, err)
+		return
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.GetMetrics() == nil {
+		h.handleNodeClientError(w, r, errors.New("remote detailed metrics response was empty"))
+		return
+	}
+	httputil.SafeProtoJSON(w, h.log, r, resp.Msg.GetMetrics())
+}
+
 // HandleGetProcessMonitor handles GET /api/v1/metrics/processes.
 func (h *MetricsHandler) HandleGetProcessMonitor(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if nodeID := strings.TrimSpace(r.URL.Query().Get("node")); nodeID != "" {
+		h.handleRemoteProcessMonitor(w, r, nodeID)
+		return
+	}
 
 	data, err := h.monitorSvc.GetProcessMonitorData(ctx)
 	if err != nil {
@@ -463,6 +568,31 @@ func (h *MetricsHandler) HandleGetProcessMonitor(w http.ResponseWriter, r *http.
 	}
 
 	httputil.SafeProtoJSON(w, h.log, r, convert.ProcessMonitorDataToProto(data))
+}
+
+func (h *MetricsHandler) handleRemoteProcessMonitor(w http.ResponseWriter, r *http.Request, nodeID string) {
+	if h.bridge == nil {
+		http.Error(w, "Bridge client is unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	callCtx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	baseURL, err := h.bridge.ScenarioURL(callCtx, nodeID, "system-monitor")
+	if err != nil {
+		h.handleNodeClientError(w, r, err)
+		return
+	}
+	client := metricsconnect.NewMetricsServiceClient(h.bridge.ConnectTransport(callCtx, baseURL), baseURL)
+	resp, err := client.GetProcessMonitor(callCtx, connect.NewRequest(&metricspb.GetProcessMonitorRequest{}))
+	if err != nil {
+		h.handleNodeClientError(w, r, err)
+		return
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.GetData() == nil {
+		h.handleNodeClientError(w, r, errors.New("remote process monitor response was empty"))
+		return
+	}
+	httputil.SafeProtoJSON(w, h.log, r, resp.Msg.GetData())
 }
 
 // processTimelineEntryJSON is the wire shape for one ranked consumer. The

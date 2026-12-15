@@ -37,9 +37,10 @@ func TestSustainedConnectionGrowth(t *testing.T) {
 func feedTCP(rule *tcpConnectionsRule, start time.Time, step time.Duration, values ...float64) RuleEvaluation {
 	var eval RuleEvaluation
 	for i, v := range values {
+		now := start.Add(time.Duration(i) * step)
 		eval = rule.Evaluate(context.Background(), AlertSnapshot{
-			Now:     start.Add(time.Duration(i) * step),
-			Metrics: &models.MetricsResponse{ConnectionsState: models.MetricState{Status: "measured", Value: v}},
+			Now:     now,
+			Metrics: &models.MetricsResponse{ConnectionsState: models.MetricState{Status: "measured", Value: v, Units: "count", Provenance: "fixture/network", ObservedAt: now}},
 		})
 	}
 	return eval

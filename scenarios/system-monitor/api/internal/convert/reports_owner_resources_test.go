@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -78,6 +79,53 @@ func TestEnhancedSystemReportToProtoIncludesOwnerResources(t *testing.T) {
 	}
 	if !strings.Contains(string(encoded), `"meanSwapGibProcessSum":0`) {
 		t.Fatalf("protojson omits measured zero: %s", encoded)
+	}
+}
+
+func TestEnhancedSystemReportToProtoIncludesSignalAndAlertEvidence(t *testing.T) {
+	at := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
+	resolved := at.Add(time.Minute)
+	proto := EnhancedSystemReportToProto(&models.EnhancedSystemReport{
+		AlertsCount: 1, ActiveAlertsCount: 0,
+		Warnings: []string{"History is sampled across the report window."},
+		SignalCoverage: []models.ReportSignalCoverage{{
+			Signal: "cpu_usage", Units: "percent", TotalSamples: 5, MeasuredSamples: 4,
+			UnavailableSamples: 1, InvalidMeasuredSamples: 1,
+			StateCounts: map[string]int{"measured": 4, "invalid_measured": 1}, Sources: []string{"linux/proc-stat"},
+			FirstObservedAt: &at, LastObservedAt: &resolved, TimestampFallbackSamples: 2,
+		}, {
+			Signal: "network_interface.eth0.receive_packets_per_second", Units: "packets/second", TotalSamples: 5, MeasuredSamples: 3,
+			UnavailableSamples: 2, StateCounts: map[string]int{"measured": 3, "not_yet_sampled": 2}, Sources: []string{"linux /proc/net/dev interface row"},
+			FirstObservedAt: &at, LastObservedAt: &resolved,
+		}},
+		Alerts: []models.ReportAlertEvidence{{
+			ID: "cpu-incident", Type: "condition", Severity: "warning", Message: "CPU high",
+			MetricName: "cpu_usage_percent", MetricValue: 97, Timestamp: at, ResolvedAt: &resolved,
+			ObservationSource: "linux/proc-stat", ObservationUnits: "percent", ObservationCycleID: "cycle-7", ObservationAt: &at,
+			Details: map[string]interface{}{"signal_evidence": map[string]interface{}{"psi": map[string]interface{}{"status": "measured", "value": 7.5, "provenance": "linux/psi"}}},
+		}},
+	})
+	coverage := proto.GetSignalCoverage()
+	if len(proto.GetWarnings()) != 1 || proto.GetWarnings()[0] != "History is sampled across the report window." {
+		t.Fatalf("report warnings protobuf = %v", proto.GetWarnings())
+	}
+	if len(coverage) != 2 || coverage[0].GetSignal() != "cpu_usage" || coverage[0].GetMeasuredSamples() != 4 || coverage[0].GetStateCounts()["invalid_measured"] != 1 || coverage[0].GetSources()[0] != "linux/proc-stat" || coverage[0].GetTimestampFallbackSamples() != 2 {
+		t.Fatalf("signal coverage protobuf = %+v", coverage)
+	}
+	if coverage[1].GetSignal() != "network_interface.eth0.receive_packets_per_second" || coverage[1].GetUnits() != "packets/second" || coverage[1].GetStateCounts()["not_yet_sampled"] != 2 || coverage[1].GetSources()[0] != "linux /proc/net/dev interface row" || coverage[1].GetLastObservedAt() == nil {
+		t.Fatalf("per-interface report signal evidence was lost: %+v", coverage[1])
+	}
+	alerts := proto.GetAlerts()
+	if len(alerts) != 1 || alerts[0].GetObservationSource() != "linux/proc-stat" || alerts[0].GetObservationCycleId() != "cycle-7" || alerts[0].GetObservationUnits() != "percent" || alerts[0].GetResolvedAt() == nil || proto.GetActiveAlertsCount() != 0 {
+		t.Fatalf("alert evidence protobuf = %+v; active count = %d", alerts, proto.GetActiveAlertsCount())
+	}
+	var details map[string]interface{}
+	if err := json.Unmarshal([]byte(alerts[0].GetDetailsJson()), &details); err != nil {
+		t.Fatalf("decode alert details JSON %q: %v", alerts[0].GetDetailsJson(), err)
+	}
+	signal := details["signal_evidence"].(map[string]interface{})["psi"].(map[string]interface{})
+	if signal["status"] != "measured" || signal["value"] != 7.5 || signal["provenance"] != "linux/psi" {
+		t.Fatalf("protobuf omitted detailed alert evidence: %v", details)
 	}
 }
 

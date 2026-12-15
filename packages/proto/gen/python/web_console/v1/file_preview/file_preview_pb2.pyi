@@ -89,6 +89,24 @@ SOURCE_CONTEXT_MESSAGE_LINK: SourceContext
 SOURCE_CONTEXT_INLINE_CODE: SourceContext
 SOURCE_CONTEXT_CLI: SourceContext
 
+class ListProjectFoldersRequest(_message.Message):
+    __slots__ = ("path",)
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    path: str
+    def __init__(self, path: _Optional[str] = ...) -> None: ...
+
+class ListProjectFoldersResponse(_message.Message):
+    __slots__ = ("path", "parent", "folders", "truncated")
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    PARENT_FIELD_NUMBER: _ClassVar[int]
+    FOLDERS_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    path: str
+    parent: str
+    folders: _containers.RepeatedScalarFieldContainer[str]
+    truncated: bool
+    def __init__(self, path: _Optional[str] = ..., parent: _Optional[str] = ..., folders: _Optional[_Iterable[str]] = ..., truncated: _Optional[bool] = ...) -> None: ...
+
 class ResolveRequest(_message.Message):
     __slots__ = ("session_id", "path", "source_context")
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]

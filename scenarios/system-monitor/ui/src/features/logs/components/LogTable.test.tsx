@@ -19,6 +19,19 @@ const logEntry = (overrides: Partial<LogEntry> & Pick<LogEntry, 'message'>): Log
 });
 
 describe('LogTable', () => {
+  it('reserves the log table while the first page loads, then replaces it with entries', () => {
+    const entry = logEntry({ cursor: 'loaded', message: 'first event' });
+    const { rerender } = render(<LogTable entries={[]} loading />);
+    expect(screen.getByRole('status', { name: 'Loading log entries' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByTestId('log-table-loading').querySelectorAll('.log-table__loading-row')).toHaveLength(8);
+    expect(screen.getByTestId('log-table-loading')).toHaveClass('log-table--loading');
+    expect(screen.queryByText(/No matching entries/)).not.toBeInTheDocument();
+
+    rerender(<LogTable entries={[entry]} />);
+    expect(screen.getByText('first event')).toBeInTheDocument();
+    expect(screen.queryByTestId('log-table-loading')).not.toBeInTheDocument();
+  });
+
   it('renders empty and virtualized rows and reports scroll position', () => {
     const onScrollTopChange = vi.fn();
     const { rerender } = render(<LogTable entries={[]} onScrollTopChange={onScrollTopChange} />);
@@ -43,8 +56,10 @@ describe('LogTable', () => {
     const message = 'journalctl detail '.repeat(25).slice(0, 445);
     render(<LogTable entries={[logEntry({ cursor: 'long', priority: 4, message })]} />);
     const toggle = screen.getByRole('button', { name: 'Expand message' });
+    expect(toggle.querySelector('svg.lucide-chevron-down')).toBeInTheDocument();
     fireEvent.click(toggle);
     expect(screen.getByRole('button', { name: 'Collapse message' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Collapse message' }).querySelector('svg.lucide-chevron-up')).toBeInTheDocument();
     const messageRegion = screen.getByRole('region', { name: 'Expanded log message' });
     expect(messageRegion).toHaveAttribute('tabindex', '0');
     expect(messageRegion.textContent).toBe(message);

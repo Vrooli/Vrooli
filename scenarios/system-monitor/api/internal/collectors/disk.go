@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"math"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -18,23 +18,16 @@ import (
 // DiskCollector collects disk metrics
 type DiskCollector struct {
 	BaseCollector
-	lastInotifySample time.Time
-	lastInotifyStats  map[string]interface{}
-	inotifyInterval   time.Duration
 }
 
 // NewDiskCollector creates a new disk collector
 func NewDiskCollector() *DiskCollector {
-	return &DiskCollector{
-		BaseCollector:   NewBaseCollector("disk", 30*time.Second),
-		inotifyInterval: 5 * time.Minute,
-	}
+	return &DiskCollector{BaseCollector: NewBaseCollector("disk", 30*time.Second)}
 }
 
 // Collect gathers disk metrics
 func (c *DiskCollector) Collect(ctx context.Context) (*MetricData, error) {
 	diskUsage := c.getDiskUsage()
-	ioStats := c.getIOStats()
 	fileDescriptors := c.getFileDescriptors()
 	inotifyStats := c.getInotifyStats()
 
@@ -44,7 +37,6 @@ func (c *DiskCollector) Collect(ctx context.Context) (*MetricData, error) {
 		Type:          "disk",
 		Values: map[string]interface{}{
 			"usage":            diskUsage,
-			"io_stats":         ioStats,
 			"file_descriptors": fileDescriptors,
 			"inotify_watchers": inotifyStats,
 		},
@@ -57,254 +49,87 @@ func (c *DiskCollector) Collect(ctx context.Context) (*MetricData, error) {
 
 // getDiskUsage returns disk usage information
 func (c *DiskCollector) getDiskUsage() map[string]interface{} {
-	usage := map[string]interface{}{
-		"used":    int64(0),
-		"total":   int64(0),
-		"free":    int64(0),
-		"percent": float64(0),
-	}
-
 	measured, err := ReadDiskUsage(RootMountPath())
 	if err != nil || measured.TotalBytes <= 0 {
-		usage["status"] = "failed"
-		usage["reason"] = "disk usage could not be measured"
+		reason := "disk usage could not be measured"
 		if err != nil {
-			usage["reason"] = err.Error()
+			reason = err.Error()
 		}
-		return usage
+		return map[string]interface{}{
+			"status": "failed", "reason": reason,
+			"provenance": "native filesystem statistics",
+		}
 	}
-	usage["total"] = measured.TotalBytes
-	usage["used"] = measured.UsedBytes
-	// "free" is the space a writer can actually use, which is what every
-	// consumer of this metric cares about.
-	usage["free"] = measured.AvailableBytes
-	usage["percent"] = measured.UsedPercent
-
-	return usage
+	return diskUsageObservation(measured, time.Now())
 }
 
-// getIOStats returns disk I/O statistics
-func (c *DiskCollector) getIOStats() map[string]interface{} {
-	ioStats := map[string]interface{}{
-		"read_mb_per_sec":  float64(0),
-		"write_mb_per_sec": float64(0),
-		"io_wait_percent":  float64(0),
-		"queue_depth":      float64(0),
-		"reads_per_sec":    float64(0),
-		"writes_per_sec":   float64(0),
+func diskUsageObservation(measured DiskUsage, observedAt time.Time) map[string]interface{} {
+	return map[string]interface{}{
+		"total":     measured.TotalBytes,
+		"used":      measured.UsedBytes,
+		"available": measured.AvailableBytes,
+		"percent":   measured.UsedPercent,
+		"status":    "measured", "reason": "",
+		"provenance": "native filesystem statistics", "observed_at": observedAt,
 	}
-	if collectorOS != "linux" {
-		ioStats["status"] = "unsupported"
-		ioStats["reason"] = "disk I/O counters are not implemented for this platform"
-		return ioStats
-	}
-
-	if wait, ok := readIOWaitPercent(); ok {
-		ioStats["io_wait_percent"] = wait
-	}
-
-	return ioStats
 }
 
 // getFileDescriptors returns file descriptor usage
 func (c *DiskCollector) getFileDescriptors() map[string]interface{} {
-	fdInfo := map[string]interface{}{
-		"used":    0,
-		"max":     65536,
-		"percent": float64(0),
-	}
-	if collectorOS != "linux" {
-		fdInfo["status"] = "unsupported"
-		fdInfo["reason"] = "system-wide file descriptor counters are not implemented for this platform"
-		return fdInfo
-	}
-
-	// Get current FD count from /proc/sys/fs/file-nr (much faster than lsof)
-	data, err := os.ReadFile("/proc/sys/fs/file-nr")
-	if err == nil {
-		parts := strings.Fields(string(data))
-		if len(parts) >= 1 {
-			used, _ := strconv.Atoi(parts[0])
-			fdInfo["used"] = used
-		}
-	}
-
-	// Get max FD limit
-	data, err = os.ReadFile("/proc/sys/fs/file-max")
-	if err == nil {
-		max, _ := strconv.Atoi(strings.TrimSpace(string(data)))
-		if max > 0 {
-			fdInfo["max"] = max
-		}
-	}
-
-	// Calculate percentage
-	if used, ok := fdInfo["used"].(int); ok {
-		if max, ok := fdInfo["max"].(int); ok && max > 0 {
-			fdInfo["percent"] = float64(used) / float64(max) * 100
-		}
-	}
-
-	return fdInfo
+	return platformFileDescriptorUsage()
 }
 
-// getInotifyStats returns inotify watcher and instance utilisation
+func linuxFileDescriptorUsage(readFile func(string) ([]byte, error), observedAt time.Time) map[string]interface{} {
+	fileNRPath, fileMaxPath := linuxFileDescriptorPaths()
+	const source = "linux /proc/sys/fs/file-nr + /proc/sys/fs/file-max"
+	failed := func(reason string) map[string]interface{} {
+		return map[string]interface{}{"status": "failed", "reason": reason, "provenance": source}
+	}
+	fileNR, err := readFile(fileNRPath)
+	if err != nil {
+		return failed("read /proc/sys/fs/file-nr: " + err.Error())
+	}
+	fields := strings.Fields(string(fileNR))
+	if len(fields) != 3 {
+		return failed("/proc/sys/fs/file-nr must contain allocated, unused, and maximum counts")
+	}
+	allocated, errAllocated := strconv.ParseUint(fields[0], 10, 64)
+	unused, errUnused := strconv.ParseUint(fields[1], 10, 64)
+	if errAllocated != nil || errUnused != nil || unused > allocated {
+		return failed("/proc/sys/fs/file-nr contains invalid descriptor counts")
+	}
+	maximumBytes, err := readFile(fileMaxPath)
+	if err != nil {
+		return failed("read /proc/sys/fs/file-max: " + err.Error())
+	}
+	maximum, err := strconv.ParseUint(strings.TrimSpace(string(maximumBytes)), 10, 64)
+	used := allocated - unused
+	maxInt := uint64(^uint(0) >> 1)
+	if err != nil || maximum == 0 || used > maximum || used > maxInt || maximum > maxInt {
+		return failed("Linux file descriptor counts are inconsistent or outside supported bounds")
+	}
+	if observedAt.IsZero() || observedAt.After(time.Now().Add(time.Second)) {
+		return failed("Linux file descriptor observation has an invalid timestamp")
+	}
+	return map[string]interface{}{
+		"used": int(used), "max": int(maximum), "percent": float64(used) / float64(maximum) * 100,
+		"status": "measured", "reason": "", "provenance": source, "observed_at": observedAt,
+	}
+}
+
+// getInotifyStats refuses the inotify usage ratio until it can attribute
+// kernel-owned instances and watches to the UID that owns each inotify group.
+// Summing visible process descriptors double-counts shared descriptors and
+// comparing that sum to max_user_* (per UID) can report a false percentage.
 func (c *DiskCollector) getInotifyStats() map[string]interface{} {
-	if !c.lastInotifySample.IsZero() && time.Since(c.lastInotifySample) < c.inotifyInterval {
-		return cloneMap(c.lastInotifyStats)
-	}
-
-	stats := map[string]interface{}{
-		"supported":         collectorOS == "linux",
-		"watches_used":      0,
-		"watches_max":       0,
-		"watches_percent":   float64(0),
-		"instances_used":    0,
-		"instances_max":     0,
-		"instances_percent": float64(0),
-	}
 	if collectorOS != "linux" {
-		stats["reason"] = "inotify is Linux-specific"
-		return stats
+		return map[string]interface{}{"supported": false, "status": "unsupported", "reason": "inotify is Linux-specific", "provenance": "platform backend"}
 	}
-
-	watchesMax, err := readIntFromFile("/proc/sys/fs/inotify/max_user_watches")
-	if err == nil {
-		stats["watches_max"] = watchesMax
+	return map[string]interface{}{
+		"supported": false, "status": "unsupported",
+		"reason":     "per-user inotify limits cannot be matched reliably to unique kernel-owned instances in this collector",
+		"provenance": "Linux max_user_* limits and /proc fdinfo do not expose sufficient owner identity",
 	}
-
-	instancesMax, err := readIntFromFile("/proc/sys/fs/inotify/max_user_instances")
-	if err == nil {
-		stats["instances_max"] = instancesMax
-	}
-
-	watchesUsed, instancesUsed := countInotifyUsage(watchesMax, instancesMax)
-	stats["watches_used"] = watchesUsed
-	stats["instances_used"] = instancesUsed
-
-	if watchesMax > 0 {
-		stats["watches_percent"] = math.Min(100, (float64(watchesUsed)/float64(watchesMax))*100)
-	}
-
-	if instancesMax > 0 {
-		stats["instances_percent"] = math.Min(100, (float64(instancesUsed)/float64(instancesMax))*100)
-	}
-
-	c.lastInotifySample = time.Now()
-	c.lastInotifyStats = cloneMap(stats)
-	return stats
-}
-
-func readIntFromFile(path string) (int, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return 0, err
-	}
-	return strconv.Atoi(strings.TrimSpace(string(data)))
-}
-
-func countInotifyUsage(watchLimit, instanceLimit int) (int, int) {
-	entries, err := os.ReadDir("/proc")
-	if err != nil {
-		return 0, 0
-	}
-
-	watchesUsed := 0
-	instancesUsed := 0
-
-	for _, entry := range entries {
-		pid, ok := procPID(entry)
-		if !ok {
-			continue
-		}
-
-		if countPIDInotifyUsage(pid, watchLimit, instanceLimit, &watchesUsed, &instancesUsed) {
-			return watchLimit, instanceLimit
-		}
-	}
-
-	return clampToLimit(watchesUsed, watchLimit), clampToLimit(instancesUsed, instanceLimit)
-}
-
-// procPID returns the numeric PID name for a /proc directory entry, reporting
-// ok=false for non-directory or non-numeric entries.
-func procPID(entry os.DirEntry) (string, bool) {
-	if !entry.IsDir() {
-		return "", false
-	}
-	pid := entry.Name()
-	if _, err := strconv.Atoi(pid); err != nil {
-		return "", false
-	}
-	return pid, true
-}
-
-// countPIDInotifyUsage accumulates inotify instance/watch usage for a single
-// PID into the supplied totals. It returns true when both limits have been
-// reached, signalling the caller to short-circuit.
-func countPIDInotifyUsage(pid string, watchLimit, instanceLimit int, watchesUsed, instancesUsed *int) bool {
-	fdinfoPath := filepath.Join("/proc", pid, "fdinfo")
-	fdEntries, err := os.ReadDir(fdinfoPath)
-	if err != nil {
-		return false
-	}
-
-	for _, fdEntry := range fdEntries {
-		watchers, ok := scanInotifyFD(filepath.Join(fdinfoPath, fdEntry.Name()))
-		if !ok {
-			continue
-		}
-
-		*instancesUsed++
-		*watchesUsed += watchers
-
-		if watchLimit > 0 && *watchesUsed >= watchLimit && instanceLimit > 0 && *instancesUsed >= instanceLimit {
-			return true
-		}
-	}
-
-	return false
-}
-
-// scanInotifyFD inspects a single fdinfo file, returning the number of watchers
-// it represents and ok=true when the descriptor is an inotify instance. A
-// descriptor with no explicit watches counts as a single watcher.
-func scanInotifyFD(filePath string) (int, bool) {
-	file, err := os.Open(filePath)
-	if err != nil {
-		return 0, false
-	}
-	defer file.Close()
-
-	scanner := bufio.NewScanner(file)
-	hasInotify := false
-	watchersInFile := 0
-
-	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.HasPrefix(line, "inotify") {
-			hasInotify = true
-			if strings.HasPrefix(line, "inotify wd:") {
-				watchersInFile++
-			}
-		}
-	}
-
-	if !hasInotify {
-		return 0, false
-	}
-	if watchersInFile == 0 {
-		watchersInFile = 1
-	}
-	return watchersInFile, true
-}
-
-// clampToLimit caps value at limit when limit is positive.
-func clampToLimit(value, limit int) int {
-	if limit > 0 && value > limit {
-		return limit
-	}
-	return value
 }
 
 func cloneMap(source map[string]interface{}) map[string]interface{} {
@@ -318,53 +143,86 @@ func cloneMap(source map[string]interface{}) map[string]interface{} {
 	return clone
 }
 
-func readIOWaitPercent() (float64, bool) {
-	raw, err := os.ReadFile("/proc/stat")
-	if err != nil {
-		return 0, false
-	}
-	for _, line := range strings.Split(string(raw), "\n") {
-		if !strings.HasPrefix(line, "cpu ") {
-			continue
-		}
-		fields := strings.Fields(line)
-		if len(fields) < 8 {
-			return 0, false
-		}
-		var total uint64
-		for _, field := range fields[1:] {
-			value, _ := strconv.ParseUint(field, 10, 64)
-			total += value
-		}
-		iowait, _ := strconv.ParseUint(fields[5], 10, 64)
-		if total == 0 {
-			return 0, false
-		}
-		return float64(iowait) / float64(total) * 100, true
-	}
-	return 0, false
-}
-
 // GetDiskPartitions returns information about disk partitions
 func GetDiskPartitions() ([]map[string]interface{}, error) {
-	if collectorOS != "linux" {
-		return []map[string]interface{}{}, nil
-	}
-
-	mounts, err := readProcMounts()
+	mounts, err := readPlatformMounts()
 	if err != nil {
 		return nil, err
 	}
+	return diskPartitionsFromMounts(mounts, ReadDiskUsage), nil
+}
 
+func diskPartitionsFromMounts(mounts []procMount, readUsage func(string) (DiskUsage, error)) []map[string]interface{} {
 	partitions := make([]map[string]interface{}, 0, len(mounts))
-	for _, mount := range mounts {
-		measured, err := ReadDiskUsage(mount.mountPoint)
-		if err != nil || measured.TotalBytes <= 0 {
+	seen := make(map[string]struct{}, len(mounts))
+	ordered := append([]procMount(nil), mounts...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if ordered[i].mountPoint == RootMountPath() {
+			return ordered[j].mountPoint != RootMountPath()
+		}
+		if ordered[j].mountPoint == RootMountPath() {
+			return false
+		}
+		if len(ordered[i].mountPoint) != len(ordered[j].mountPoint) {
+			return len(ordered[i].mountPoint) < len(ordered[j].mountPoint)
+		}
+		return ordered[i].mountPoint < ordered[j].mountPoint
+	})
+	for _, mount := range ordered {
+		if mount.mountPoint == "" {
+			continue
+		}
+		if isPseudoFilesystem(mount.filesystemType) || isSnapshotMount(mount) {
+			continue
+		}
+		if _, exists := seen[mount.mountPoint]; exists {
+			continue
+		}
+		seen[mount.mountPoint] = struct{}{}
+		identity := mount.deviceID
+		if mount.mountRoot != "" {
+			// A single block device can expose distinct filesystem roots (for
+			// example, Btrfs subvolumes). Collapse bind aliases only when both
+			// the device and mounted root match.
+			identity += "\x00" + mount.mountRoot
+		} else if identity == "" {
+			identity = mount.device
+		}
+		if identity != "" {
+			key := "device:" + identity
+			if _, exists := seen[key]; exists {
+				continue
+			}
+			seen[key] = struct{}{}
+		}
+		provenance := mount.provenance
+		if provenance == "" {
+			provenance = "native filesystem statistics"
+		}
+		if mount.status != "" && mount.status != "measured" {
+			partitions = append(partitions, map[string]interface{}{
+				"device": mount.device, "mount_point": mount.mountPoint, "filesystem_type": mount.filesystemType,
+				"status": mount.status, "reason": mount.reason,
+				"provenance": provenance, "observed_at": time.Now(),
+			})
+			continue
+		}
+		measured, err := readUsage(mount.mountPoint)
+		if err == nil && measured.TotalBytes <= 0 {
+			err = fmt.Errorf("filesystem returned non-positive total capacity %d", measured.TotalBytes)
+		}
+		if err != nil {
+			partitions = append(partitions, map[string]interface{}{
+				"device": mount.device, "mount_point": mount.mountPoint, "filesystem_type": mount.filesystemType,
+				"status": "failed", "reason": err.Error(),
+				"provenance": provenance, "observed_at": time.Now(),
+			})
 			continue
 		}
 
 		partitions = append(partitions, map[string]interface{}{
 			"device":          mount.device,
+			"filesystem_type": mount.filesystemType,
 			"size_bytes":      measured.TotalBytes,
 			"size_human":      formatBytesHuman(measured.TotalBytes),
 			"used_bytes":      measured.UsedBytes,
@@ -373,37 +231,75 @@ func GetDiskPartitions() ([]map[string]interface{}, error) {
 			"available_human": formatBytesHuman(measured.AvailableBytes),
 			"use_percent":     measured.UsedPercent,
 			"mount_point":     mount.mountPoint,
+			"status":          "measured", "reason": "",
+			"provenance": provenance, "observed_at": time.Now(),
 		})
 	}
-
-	return partitions, nil
+	sort.Slice(partitions, func(i, j int) bool {
+		iRoot := partitions[i]["mount_point"] == RootMountPath()
+		jRoot := partitions[j]["mount_point"] == RootMountPath()
+		if iRoot != jRoot {
+			return iRoot
+		}
+		return partitions[i]["mount_point"].(string) < partitions[j]["mount_point"].(string)
+	})
+	return partitions
 }
 
 type procMount struct {
-	device     string
-	mountPoint string
+	device, deviceID, mountRoot, mountPoint, filesystemType, status, reason, provenance string
 }
 
-func readProcMounts() ([]procMount, error) {
-	file, err := os.Open("/proc/mounts")
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-
+func parseProcMountInfo(reader io.Reader) ([]procMount, error) {
 	var mounts []procMount
-	scanner := bufio.NewScanner(file)
+	scanner := bufio.NewScanner(reader)
 	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
-		if len(fields) < 2 {
+		separator := -1
+		for i, field := range fields {
+			if field == "-" {
+				separator = i
+				break
+			}
+		}
+		if separator < 6 || len(fields) < separator+4 {
 			continue
 		}
 		mounts = append(mounts, procMount{
-			device:     unescapeProcMount(fields[0]),
-			mountPoint: unescapeProcMount(fields[1]),
+			deviceID:       fields[2],
+			mountRoot:      unescapeProcMount(fields[3]),
+			mountPoint:     unescapeProcMount(fields[4]),
+			filesystemType: fields[separator+1],
+			device:         unescapeProcMount(fields[separator+2]),
 		})
 	}
 	return mounts, scanner.Err()
+}
+
+var pseudoFilesystemTypes = map[string]struct{}{
+	"autofs": {}, "binfmt_misc": {}, "bpf": {}, "cgroup": {}, "cgroup2": {},
+	"configfs": {}, "debugfs": {}, "devfs": {}, "devpts": {}, "devtmpfs": {},
+	"efivarfs": {}, "fdesc": {}, "fusectl": {}, "hugetlbfs": {}, "kernfs": {},
+	"fuse.lxcfs": {}, "lxcfs": {}, "mqueue": {}, "nsfs": {}, "overlay": {}, "pstore": {}, "proc": {},
+	"procfs": {}, "ramfs": {}, "rpc_pipefs": {}, "securityfs": {}, "squashfs": {},
+	"sysfs": {}, "tmpfs": {}, "tracefs": {},
+}
+
+func isPseudoFilesystem(filesystemType string) bool {
+	_, excluded := pseudoFilesystemTypes[strings.ToLower(strings.TrimSpace(filesystemType))]
+	return excluded
+}
+
+func isSnapshotMount(mount procMount) bool {
+	for _, path := range []string{mount.mountPoint, mount.mountRoot} {
+		parts := strings.Split(strings.ToLower(path), "/")
+		for i, part := range parts {
+			if part == ".snapshot" || part == ".snapshots" || (part == "snapshot" && i > 0 && parts[i-1] == ".zfs") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func unescapeProcMount(value string) string {
@@ -415,7 +311,7 @@ func formatBytesHuman(bytesValue int64) string {
 	if bytesValue <= 0 {
 		return "0 B"
 	}
-	units := []string{"B", "KB", "MB", "GB", "TB", "PB"}
+	units := []string{"B", "KiB", "MiB", "GiB", "TiB", "PiB"}
 	value := float64(bytesValue)
 	index := 0
 	for value >= 1024 && index < len(units)-1 {
@@ -513,7 +409,7 @@ func GetLargestDirectories(ctx context.Context, mount string, depth, limit int, 
 }
 
 // GetLargestFiles returns the largest files within a mount point (size
-// threshold 50MB), excluding nested mounts and honoring cancellation.
+// threshold 50 MiB), excluding nested mounts and honoring cancellation.
 func GetLargestFiles(ctx context.Context, mount string, limit int, excludedMounts []string) ([]models.DiskUsageEntry, error) {
 	entries := []models.DiskUsageEntry{}
 	if collectorOS != "linux" {

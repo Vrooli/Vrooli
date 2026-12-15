@@ -33,6 +33,7 @@ func (f *fakeAlertSource) RuleStatuses() []services.RuleStatus {
 func (f *fakeAlertSource) EvaluatedAt() time.Time {
 	return time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
 }
+func (f *fakeAlertSource) EvaluationInterval() time.Duration { return 20 * time.Second }
 func (f *fakeAlertSource) SustainDuration() time.Duration { return 5 * time.Minute }
 func (f *fakeAlertSource) MonitoringActive() bool         { return true }
 
@@ -91,6 +92,9 @@ func TestAlertsHandler_ListAlertsProjectsConditionAlerts(t *testing.T) {
 	}
 	if resp.Msg.GetSustainSeconds() != 300 || !resp.Msg.GetMonitoringActive() {
 		t.Fatalf("sustain/monitoring = %d/%v", resp.Msg.GetSustainSeconds(), resp.Msg.GetMonitoringActive())
+	}
+	if resp.Msg.GetEvaluationIntervalSeconds() != 20 {
+		t.Fatalf("evaluation interval = %ds, want 20s", resp.Msg.GetEvaluationIntervalSeconds())
 	}
 	if rules := resp.Msg.GetRules(); len(rules) != 1 || rules[0].GetStatus() != "unsupported" || rules[0].GetReason() == "" {
 		t.Fatalf("rule states = %+v", rules)

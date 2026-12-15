@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import './ProcessAlertItem.css';
 
 interface ProcessAlertItemProps {
   pid: number;
@@ -8,35 +8,9 @@ interface ProcessAlertItemProps {
   detail?: string;
 }
 
-const variantClass: Record<ProcessAlertItemProps['variant'], string> = {
-  zombie: 'pool-item-zombie',
-  high_thread: 'pool-item-high-thread',
-  leak_candidate: 'pool-item-leak',
-};
-
-const killButtonClass: Record<ProcessAlertItemProps['variant'], string> = {
-  zombie: 'btn-kill-error',
-  high_thread: 'btn-kill-warning',
-  leak_candidate: 'btn-kill-warning',
-};
-
 export const ProcessAlertItem = ({ pid, name, variant, detail }: ProcessAlertItemProps) => (
-  <div className={`pool-item ${variantClass[variant]}`}>
+  <div className="pool-item" data-variant={variant}>
     <span>{name} (PID: {pid})</span>
-    <div data-sm-style="sm-style-67bc078b69">
-      {detail && (
-        <span data-sm-style="sm-style-38c5f4e767">
-          {detail}
-        </span>
-      )}
-      <button
-        className={`btn-kill ${killButtonClass[variant]}`}
-        disabled
-        aria-label="Process termination unavailable"
-        title="Process termination is unavailable because no supported service endpoint is mounted."
-      >
-        <X size={16} />
-      </button>
-    </div>
+    {detail && <span className="process-alert-detail">{detail}</span>}
   </div>
 );

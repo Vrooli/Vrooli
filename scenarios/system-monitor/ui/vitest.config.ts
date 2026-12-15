@@ -8,6 +8,7 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**', '**/coverage/**'],
     setupFiles: ['./src/test-setup.ts'],
     environment: 'jsdom',
+    server: { deps: { inline: [/@vrooli\/react-component-library/] } },
     globals: true,
     passWithNoTests: true,
     clearMocks: true,

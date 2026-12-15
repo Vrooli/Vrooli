@@ -14,7 +14,7 @@ import { screen } from "@testing-library/react";
 
 import { renderWithProviders } from "./renderWithProviders";
 import { useTheme } from "../shared/theme/ThemeProvider";
-import { useToast } from "../shared/components/ToastProvider";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 import { useTimeRange } from "../shared/time/TimeRangeContext";
 
 describe("system-monitor renderWithProviders", () => {
@@ -23,7 +23,7 @@ describe("system-monitor renderWithProviders", () => {
       // Each of these throws outside its provider, so reaching the render
       // at all is the assertion.
       const theme = useTheme();
-      const toast = useToast();
+      const toast = useToastActions();
       const range = useTimeRange();
       return (
         <span data-testid="probe">

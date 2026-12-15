@@ -50,6 +50,12 @@ func newCounterRateTracker() *counterRateTracker {
 }
 
 func (t *counterRateTracker) observe(name string, total uint64, now time.Time) (rate float64, ok bool) {
+	return t.observeWithin(name, total, now, 0)
+}
+
+// observeWithin refuses to bridge a long collection gap as if it were a
+// representative current rate. The new sample still becomes the baseline.
+func (t *counterRateTracker) observeWithin(name string, total uint64, now time.Time, maxInterval time.Duration) (rate float64, ok bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.last == nil {
@@ -61,8 +67,12 @@ func (t *counterRateTracker) observe(name string, total uint64, now time.Time) (
 	if !primed || total < previous.total {
 		return 0, false
 	}
-	elapsed := now.Sub(previous.at).Seconds()
+	interval := now.Sub(previous.at)
+	elapsed := interval.Seconds()
 	if elapsed <= 0 {
+		return 0, false
+	}
+	if maxInterval > 0 && interval > maxInterval {
 		return 0, false
 	}
 	return float64(total-previous.total) / elapsed, true
@@ -72,6 +82,10 @@ func (t *counterRateTracker) observe(name string, total uint64, now time.Time) (
 // either direction between samples. TCP state populations are gauges: a
 // connection leaving ESTABLISHED is valid movement, not a host reboot.
 func (t *counterRateTracker) observeGauge(name string, value uint64, now time.Time) (rate float64, ok bool) {
+	return t.observeGaugeWithin(name, value, now, 0)
+}
+
+func (t *counterRateTracker) observeGaugeWithin(name string, value uint64, now time.Time, maxInterval time.Duration) (rate float64, ok bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.last == nil {
@@ -83,8 +97,12 @@ func (t *counterRateTracker) observeGauge(name string, value uint64, now time.Ti
 	if !primed {
 		return 0, false
 	}
-	elapsed := now.Sub(previous.at).Seconds()
+	interval := now.Sub(previous.at)
+	elapsed := interval.Seconds()
 	if elapsed <= 0 {
+		return 0, false
+	}
+	if maxInterval > 0 && interval > maxInterval {
 		return 0, false
 	}
 	delta := int64(value) - int64(previous.total)

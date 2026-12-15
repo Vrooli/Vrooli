@@ -1,0 +1,92 @@
+.agent-dropdown-success svg:first-of-type {
+  color: var(--color-success);
+}
+
+.agent-dropdown-chevron {
+  transition: transform var(--transition-fast);
+}
+
+.agent-dropdown-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.agent-dropdown-panel {
+  max-height: 70vh;
+  max-height: min(23.75rem, 70dvh);
+  overflow-y: auto;
+}
+
+.agent-dropdown-header {
+  padding: var(--space-2xs) var(--space-sm);
+  border-bottom: var(--border-hairline) solid var(--color-border);
+  font-weight: 600;
+}
+
+.agent-dropdown-empty {
+  padding: var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.agent-item {
+  display: grid;
+  gap: var(--space-2xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: var(--border-hairline) solid var(--color-border);
+}
+
+.agent-item__main,
+.agent-item__identity,
+.agent-item__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.agent-item__identity { flex-wrap: wrap; }
+.agent-item__actions { flex: none; }
+.agent-item__elapsed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.agent-item-note {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.agent-item__details {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.agent-item__details summary { width: fit-content; cursor: pointer; }
+.agent-item__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs) var(--space-xs);
+  padding: var(--space-2xs) 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+.agent-dropdown-chevron {
+  transition: none;
+}
+}
+
+.agent-dropdown__status {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 30rem) {
+  .agent-item__main { align-items: flex-start; }
+  .agent-item__identity { align-items: flex-start; flex-direction: column; gap: var(--space-3xs); }
+  .agent-item__actions { flex-direction: column; align-items: flex-end; }
+}

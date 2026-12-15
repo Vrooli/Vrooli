@@ -13,12 +13,14 @@ reported as `unsupported`; it is never reported as a measured zero.
 | Per-core imbalance | proc/stat cpuN plus derived busiest-minus-least index | host_processor_info (CGO required) plus derived index | PDH processor instances plus derived index | Percentage points; no aggregate-only inference. |
 | CPU throttling and derate | cgroup/sysfs backends where present | explicit unsupported where backend is absent | explicit unsupported where backend is absent | Refusals name the missing mechanism. |
 | Memory utilization | native proc/meminfo | native host memory backend | native Windows backend | Instantaneous percent 0–100. |
-| Network counters | native interface/proc data | native interface backend | native interface backend | Counts or interval rates; first rate is unavailable. |
+| Network counters | `/proc/net/dev`, aggregate and named interface rows | `sysctl if_data`, aggregate and named interface rows | `GetIfTable2Ex`, aggregate and named interface rows | Per-interface byte/packet rates retain interface identity and use bytes/s or packets/s; aggregate Mbps remains a separate host-wide view. Virtual/loopback counters can be included or double-count stacked traffic. First rate is unavailable. Cross-builds do not qualify a native host. |
 | PCI/USB and platform device identity and binding | shared hostinventory sysfs adapter; Linux platform-bus coverage remains open | shared hostinventory IORegistry adapter, including topology-based SoC identity | shared hostinventory SetupAPI/Configuration Manager (recognized ACPI/SD nodes; partial integrated-device coverage) | Windows amd64/arm64 cross-builds pass; native runtime qualification remains open. Bus quality is separate from device identity. ACPI/SoC nodes remain platform devices. Empty is absence only after a successful probe. Binding does not imply initialized firmware, an OS interface, or verified function. |
 | Disk usage | native statfs | native statfs | native volume API | Instantaneous percent 0–100. |
-| Process sampling | `/proc` sampler | capability-dependent | capability-dependent | First process rate is unavailable; RSS is bytes. |
+| Physical-device disk I/O | `/sys/block` inventory + `/proc/diskstats`; excludes partitions and virtual/stacked devices | explicit unsupported: no native physical-device counter backend | explicit unsupported: no native physical-device counter backend | Read/write use decimal MB/s over a measured counter interval; queue depth is in-flight requests. These values do not identify a mount or process. |
+| On-demand mounted volume inventory | `/proc/mounts` and per-mount `statfs` | `getfsstat` and per-mount `statfs` | Volume enumeration, all drive/directory mount paths, and per-volume `GetDiskFreeSpaceExW` | Includes accessible external volumes; each failed capacity read remains a failed row without numeric capacity. Inventory is requested on disk detail, not each collection cycle. |
+| Process sampling | `/proc` native process table | `KERN_PROC` process table | Toolhelp process snapshot | Process counts and bounded detail lists share one source time; Windows does not expose Unix zombie state. First process rate is unavailable; RSS is bytes. |
 | On-demand process read activity | Two bounded `/proc/<pid>/io` observations | explicit unsupported | explicit unsupported | Rows use process start identity and actual per-process elapsed time. Permission failures, exits and the process cap make coverage partial. |
-| GPU utilization | vendor/native backend when available | vendor/native backend when available | vendor/native backend when available | Unsupported if no backend; percent and bytes. |
+| GPU utilization | NVIDIA devices through `nvidia-smi` when installed; other vendors unsupported | unsupported in this build | NVIDIA devices through `nvidia-smi` when installed; other vendors unsupported | Unsupported when the NVIDIA utility/device is unavailable; percent and dedicated VRAM bytes. |
 
 For devices projected from the shared native host inventory, the extensible
 `attributes` map retains readiness facts under `readiness_*` keys, with
@@ -33,6 +35,33 @@ that Windows SetupAPI/Configuration Manager or macOS IORegistry behaves as
 observed on a native host. Native smoke tests require a host for the target OS
 and architecture. An unavailable host is recorded as unavailable evidence,
 not promoted to a support claim.
+
+Offline collector test-binary compilation completed on 2026-12-11 with
+`CGO_ENABLED=0` for Linux arm64, macOS amd64/arm64, and Windows amd64/arm64
+(`go test -c ./internal/collectors`). These binaries were compiled, not run;
+this evidence does not qualify a native host profile.
+
+## Native qualification roster
+
+These are target profile slots, not support claims. A profile becomes
+qualified only after a private receipt records the exact OS release and
+architecture, packaging and run mode, pseudonymous machine identity,
+permissions, collector backends, capability results, independent native
+comparison, and operated observation cycles. Cross-build evidence alone keeps
+the profile unqualified.
+
+| Profile slot | Source/build evidence currently available | Native qualification |
+|---|---|---|
+| Linux amd64 | Linux collector/unit and injected-source tests | Unqualified: exact distro/release, packaging, machine identity, permissions, and independent host comparison are not recorded here. |
+| Linux arm64 | Collector test binary cross-build | Unqualified: no named native host receipt. |
+| macOS amd64 | `CGO_ENABLED=0` collector test binary cross-build | Unqualified: no named native host receipt for this product build. Historical Darwin API checks do not qualify this profile. |
+| macOS arm64 | `CGO_ENABLED=0` collector test binary cross-build | Unqualified: no named native host receipt. |
+| Windows amd64 | Collector test binary cross-build | Unqualified: no named native host receipt. |
+| Windows arm64 | `CGO_ENABLED=0` collector test binary cross-build | Unqualified: no named native host receipt. |
+
+Do not put raw hostnames, serial numbers, user paths, or private telemetry in
+this shared matrix. Keep any future exact-profile evidence in the authorized
+private DTI7 run location and reference its redacted receipt here.
 
 Permission failures are `failed` with a reason. Missing native support is
 `unsupported`. Counter resets and first samples do not produce a rate of zero.

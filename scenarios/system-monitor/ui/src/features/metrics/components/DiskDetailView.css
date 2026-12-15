@@ -1,0 +1,22 @@
+.disk-partition-button {
+  width: 100%;
+  justify-content: stretch;
+}
+.disk-partition-button [data-control-slot="label"] {
+  display: grid;
+  gap: var(--space-2xs);
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.disk-analysis-notes {
+  color: var(--color-warning);
+}
+
+.disk-analysis-error {
+  color: var(--color-danger);
+}
+
+.disk-analysis-size {
+  white-space: nowrap;
+}

@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -59,13 +56,18 @@ func (p *StaticProvider) GetInfrastructureMonitorData(ctx context.Context) (*mod
 
 	result.MessageQueues = models.MessageQueueInfo{
 		RedisPubSub: models.RedisPubSubInfo{
-			Subscribers: 12,
-			Channels:    5,
+			Subscribers:      12,
+			Channels:         5,
+			SubscribersState: fixtureCount(12, "Redis pub/sub fixture"),
+			ChannelsState:    fixtureCount(5, "Redis pub/sub fixture"),
 		},
 		BackgroundJobs: models.BackgroundJobsInfo{
-			Pending: 3,
-			Active:  1,
-			Failed:  0,
+			Pending:      3,
+			Active:       1,
+			Failed:       0,
+			PendingState: fixtureCount(3, "background jobs fixture"),
+			ActiveState:  fixtureCount(1, "background jobs fixture"),
+			FailedState:  fixtureCount(0, "background jobs fixture"),
 		},
 	}
 
@@ -75,6 +77,10 @@ func (p *StaticProvider) GetInfrastructureMonitorData(ctx context.Context) (*mod
 	}
 
 	return result, nil
+}
+
+func fixtureCount(value float64, source string) models.MetricState {
+	return models.MetricState{Status: "measured", Value: value, Units: "count", Provenance: source, ObservedAt: time.Now(), FreshnessSeconds: 0, FreshnessBudgetSeconds: 30}
 }
 
 func (p *StaticProvider) CheckServiceDependencies() []models.ServiceHealth {
@@ -110,11 +116,9 @@ func (p *StaticProvider) CheckServiceDependencies() []models.ServiceHealth {
 	}
 }
 
-// MeasuredProvider preserves the existing infrastructure workspace while
-// replacing placeholder disk signals with native physical-device counters.
-// Throughput rates require consecutive samples; queue depth is instantaneous.
+// MeasuredProvider reports only observations backed by native host counters.
+// Infrastructure integrations without collectors are intentionally absent.
 type MeasuredProvider struct {
-	*StaticProvider
 	mu         sync.Mutex
 	read       func() (diskCounters, error)
 	now        func() time.Time
@@ -133,14 +137,21 @@ type (
 var errDiskUnsupported = errors.New("physical disk counters unavailable")
 
 func NewMeasuredProvider() *MeasuredProvider {
-	return &MeasuredProvider{StaticProvider: NewStaticProvider(), read: readPhysicalDiskCounters, now: time.Now}
+	return &MeasuredProvider{read: readPhysicalDiskCounters, now: time.Now}
 }
 
 func (p *MeasuredProvider) GetInfrastructureMonitorData(ctx context.Context) (*models.InfrastructureMonitorData, error) {
-	result, err := p.StaticProvider.GetInfrastructureMonitorData(ctx)
-	if err != nil {
-		return nil, err
-	}
+	result := &models.InfrastructureMonitorData{MessageQueues: models.MessageQueueInfo{
+		RedisPubSub: models.RedisPubSubInfo{
+			SubscribersState: unavailableCount("Redis pub/sub is not collected"),
+			ChannelsState:    unavailableCount("Redis pub/sub is not collected"),
+		},
+		BackgroundJobs: models.BackgroundJobsInfo{
+			PendingState: unavailableCount("Background jobs are not collected"),
+			ActiveState:  unavailableCount("Background jobs are not collected"),
+			FailedState:  unavailableCount("Background jobs are not collected"),
+		},
+	}}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
@@ -197,37 +208,13 @@ func (p *MeasuredProvider) GetInfrastructureMonitorData(ctx context.Context) (*m
 	return result, nil
 }
 
-// Linux diskstats sectors are fixed 512-byte units. Enumerate whole physical
-// sysfs devices only, excluding partitions and virtual/stacked devices so the
-// same I/O is not counted twice. Refuse a partial inventory rather than report
-// a silently incomplete aggregate.
-func readPhysicalDiskCounters() (diskCounters, error) {
-	if runtime.GOOS != "linux" {
-		return diskCounters{}, errDiskUnsupported
-	}
-	entries, err := os.ReadDir("/sys/block")
-	if err != nil {
-		return diskCounters{}, fmt.Errorf("read disk inventory: %w", err)
-	}
-	names := map[string]bool{}
-	for _, entry := range entries {
-		path, err := filepath.EvalSymlinks(filepath.Join("/sys/block", entry.Name()))
-		if err != nil {
-			return diskCounters{}, fmt.Errorf("resolve disk inventory: %w", err)
-		}
-		if !strings.Contains(path, "/virtual/") {
-			names[entry.Name()] = true
-		}
-	}
-	if len(names) == 0 {
-		return diskCounters{}, errDiskUnsupported
-	}
-	data, err := os.ReadFile("/proc/diskstats")
-	if err != nil {
-		return diskCounters{}, fmt.Errorf("read disk counters: %w", err)
-	}
-	return parsePhysicalDiskCounters(string(data), names)
+func unavailableCount(reason string) models.MetricState {
+	return models.MetricState{Status: "unsupported", Reason: reason, Provenance: "system-monitor/infrastructure", Units: "count"}
 }
+
+// CheckServiceDependencies has no production probes configured. Returning no
+// rows keeps unobserved dependencies from being represented as healthy.
+func (p *MeasuredProvider) CheckServiceDependencies() []models.ServiceHealth { return nil }
 
 func parsePhysicalDiskCounters(data string, names map[string]bool) (diskCounters, error) {
 	result := diskCounters{}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository/memory"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository/sqlite"
 )
 
 type canceledReportRangeRepository struct {
@@ -117,6 +119,329 @@ func TestGenerateReportPropagatesCanceledRangeLookup(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("GenerateReport error = %v, want context.Canceled", err)
 	}
+}
+
+func TestReportHealthCannotTreatMissingSignalsAsHealthyZeros(t *testing.T) {
+	service := NewReportService(&config.Config{}, memory.NewRepository())
+	now := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
+	unknown := service.generateExecutiveSummary([]*models.MetricsResponse{{
+		Timestamp:        now,
+		CPUState:         models.MetricState{Status: "failed", Reason: "permission denied"},
+		MemoryState:      models.MetricState{Status: "unsupported", Reason: "no backend"},
+		ConnectionsState: models.MetricState{Status: "not_yet_sampled", Reason: "first sample pending"},
+	}}, nil, nil, "daily")
+	if unknown.OverallHealth != "unknown" {
+		t.Fatalf("health = %q, want unknown without valid signal evidence", unknown.OverallHealth)
+	}
+	for _, finding := range unknown.KeyFindings {
+		if strings.Contains(finding, "Average CPU usage: 0") || strings.Contains(finding, "Average memory usage: 0") {
+			t.Fatalf("report inferred a healthy zero from missing evidence: %q", finding)
+		}
+	}
+
+	partial := service.generateExecutiveSummary([]*models.MetricsResponse{{
+		Timestamp:        now,
+		CPUState:         models.MetricState{Status: "measured", Value: 42, Units: "percent", Provenance: "procfs", ObservedAt: now},
+		MemoryState:      models.MetricState{Status: "failed", Reason: "read failed"},
+		ConnectionsState: models.MetricState{Status: "measured", Value: 0, Units: "count", Provenance: "procfs", ObservedAt: now},
+	}}, nil, nil, "daily")
+	if partial.OverallHealth != "partial" {
+		t.Fatalf("health = %q, want partial when one required signal is unavailable", partial.OverallHealth)
+	}
+}
+
+func TestReportHealthAndCoverageBothRejectMissingSignalProvenance(t *testing.T) {
+	service := NewReportService(&config.Config{}, memory.NewRepository())
+	at := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	metric := &models.MetricsResponse{Timestamp: at,
+		CPUState:         models.MetricState{Status: "measured", Value: 20, Units: "percent", ObservedAt: at},
+		MemoryState:      models.MetricState{Status: "measured", Value: 30, Units: "percent", ObservedAt: at},
+		ConnectionsState: models.MetricState{Status: "measured", Value: 0, Units: "count", ObservedAt: at},
+	}
+	summary := service.generateExecutiveSummary([]*models.MetricsResponse{metric}, nil, nil, "daily")
+	if summary.OverallHealth != "unknown" {
+		t.Fatalf("health = %q, want unknown when every signal lacks provenance", summary.OverallHealth)
+	}
+	bySignal := map[string]models.ReportSignalCoverage{}
+	for _, item := range reportSignalCoverage([]*models.MetricsResponse{metric}) {
+		bySignal[item.Signal] = item
+	}
+	for _, name := range []string{"cpu_usage", "memory_usage", "tcp_connections"} {
+		if got := bySignal[name]; got.MeasuredSamples != 0 || got.InvalidMeasuredSamples != 1 {
+			t.Errorf("%s coverage = %+v; a source-free number must not contribute to report health", name, got)
+		}
+	}
+}
+
+func TestGatherHistoricalMetricsSamplesAcrossTheCompleteReportWindow(t *testing.T) {
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	const cycleCount = 1500
+	repo, err := sqlite.NewRepository(filepath.Join(t.TempDir(), "report-sampling.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = repo.Close() })
+	for i := 0; i < cycleCount; i++ {
+		at := start.Add(time.Duration(i) * time.Second)
+		if err := repo.SaveMetricCycle(context.Background(), fmt.Sprintf("full-window-%04d", i), at, []repository.MetricObservation{{
+			CollectorName: "cpu",
+			Values:        map[string]interface{}{"status": "measured", "usage_percent": float64(i % 100), "source": "linux/proc-stat"},
+		}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	end := start.Add(time.Duration(cycleCount-1) * time.Second)
+	service := NewReportService(&config.Config{}, repo)
+	rows, err := service.gatherHistoricalMetrics(context.Background(), repository.TimeRange{StartTime: start, EndTime: end})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) <= 500 || len(rows) > repository.DefaultMetricsLimit {
+		t.Fatalf("sample count = %d, want bounded samples distributed across all 1500 cycles", len(rows))
+	}
+	if rows[0].Timestamp.After(start.Add(5*time.Second)) || !rows[len(rows)-1].Timestamp.Equal(end) {
+		t.Fatalf("report samples cover [%s, %s], want the full window starting at %s and ending %s", rows[0].Timestamp, rows[len(rows)-1].Timestamp, start, end)
+	}
+}
+
+func TestReportSignalCoverageRetainsStateSourceAndTimeEvidence(t *testing.T) {
+	t1 := time.Date(2026, 12, 7, 19, 0, 0, 0, time.UTC)
+	t2 := t1.Add(time.Minute)
+	coverage := reportSignalCoverage([]*models.MetricsResponse{
+		{Timestamp: t1, CPUState: models.MetricState{Status: "measured", Value: 50, Units: "percent", Provenance: "linux/proc-stat", CycleID: "c1", ObservedAt: t1}},
+		{Timestamp: t2, CPUState: models.MetricState{Status: "failed", Reason: "permission denied", Provenance: "linux/proc-stat", ObservedAt: t2}},
+		{Timestamp: t2, CPUState: models.MetricState{Status: "measured", Value: 101, Units: "percent", Provenance: "linux/proc-stat", CycleID: "c3", ObservedAt: t2}},
+	})
+	var cpu *models.ReportSignalCoverage
+	for i := range coverage {
+		if coverage[i].Signal == "cpu_usage" {
+			cpu = &coverage[i]
+			break
+		}
+	}
+	if cpu == nil || cpu.TotalSamples != 3 || cpu.MeasuredSamples != 1 || cpu.UnavailableSamples != 2 || cpu.InvalidMeasuredSamples != 1 || cpu.StateCounts["failed"] != 1 || cpu.StateCounts["invalid_measured"] != 1 || len(cpu.Sources) != 1 || cpu.Sources[0] != "linux/proc-stat" || cpu.FirstObservedAt == nil || !cpu.FirstObservedAt.Equal(t1) || cpu.LastObservedAt == nil || !cpu.LastObservedAt.Equal(t1) {
+		t.Fatalf("CPU report coverage = %+v, want measured/source/time and gap evidence", cpu)
+	}
+}
+
+func TestReportSignalCoverageIncludesProcessSnapshotStates(t *testing.T) {
+	at := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	coverage := reportSignalCoverage([]*models.MetricsResponse{
+		{Timestamp: at, ProcessTotalCount: models.MetricState{Status: "measured", Value: 32, Units: "processes", Provenance: "system-monitor/process", CycleID: "p1", ObservedAt: at}, ProcessZombieCount: models.MetricState{Status: "measured", Value: 0, Units: "processes", Provenance: "system-monitor/process", CycleID: "p1", ObservedAt: at}, ProcessHighThreadCount: models.MetricState{Status: "measured", Value: 2, Units: "processes", Provenance: "system-monitor/process", CycleID: "p1", ObservedAt: at}, ProcessLeakCandidateCount: models.MetricState{Status: "unsupported", Reason: "detector not implemented", Units: "processes", Provenance: "system-monitor/process", CycleID: "p1", ObservedAt: at}},
+		{Timestamp: at.Add(time.Minute), ProcessTotalCount: models.MetricState{Status: "failed", Reason: "process table denied", Units: "processes", Provenance: "system-monitor/process", CycleID: "p2", ObservedAt: at.Add(time.Minute)}, ProcessZombieCount: models.MetricState{Status: "unsupported", Reason: "host API has no zombie state", Units: "processes", Provenance: "system-monitor/process", CycleID: "p2", ObservedAt: at.Add(time.Minute)}},
+	})
+	byName := map[string]models.ReportSignalCoverage{}
+	for _, row := range coverage {
+		byName[row.Signal] = row
+	}
+	if got := byName["process_total_count"]; got.MeasuredSamples != 1 || got.StateCounts["failed"] != 1 || got.Units != "processes" || len(got.Sources) != 1 {
+		t.Fatalf("process total report coverage = %+v", got)
+	}
+	if got := byName["process_zombie_count"]; got.MeasuredSamples != 1 || got.StateCounts["unsupported"] != 1 {
+		t.Fatalf("zombie report coverage = %+v", got)
+	}
+	if got := byName["process_high_thread_count"]; got.MeasuredSamples != 1 || got.StateCounts["not_yet_sampled"] != 1 {
+		t.Fatalf("high-thread report coverage = %+v", got)
+	}
+	if got := byName["process_leak_candidate_count"]; got.MeasuredSamples != 0 || got.StateCounts["unsupported"] != 1 || got.StateCounts["not_yet_sampled"] != 1 {
+		t.Fatalf("leak-detector report coverage = %+v", got)
+	}
+}
+
+func TestReportSignalCoverageIncludesSignedNetworkRateEvidence(t *testing.T) {
+	at := time.Date(2026, 12, 7, 19, 0, 0, 0, time.UTC)
+	coverage := reportSignalCoverage([]*models.MetricsResponse{{
+		Timestamp:              at,
+		NetworkEstablishedRate: models.MetricState{Status: "measured", Value: -2, Units: "connections/second", Provenance: "linux procfs", CycleID: "net-1", ObservedAt: at},
+		NetworkTimeWaitRate:    models.MetricState{Status: "not_yet_sampled", Reason: "first interval", Units: "connections/second", Provenance: "linux procfs", ObservedAt: at},
+	}})
+	byName := map[string]models.ReportSignalCoverage{}
+	for _, item := range coverage {
+		byName[item.Signal] = item
+	}
+	if got := byName["tcp_established_rate"]; got.MeasuredSamples != 1 || got.StateCounts["measured"] != 1 || len(got.Sources) != 1 || got.Sources[0] != "linux procfs" {
+		t.Fatalf("signed TCP rate evidence = %+v", got)
+	}
+	if got := byName["tcp_time_wait_rate"]; got.MeasuredSamples != 0 || got.StateCounts["not_yet_sampled"] != 1 {
+		t.Fatalf("pending TCP rate evidence = %+v", got)
+	}
+}
+
+func TestReportSignalCoverageIncludesNetworkBandwidthStates(t *testing.T) {
+	at := time.Date(2026, 12, 7, 19, 0, 0, 0, time.UTC)
+	coverage := reportSignalCoverage([]*models.MetricsResponse{{
+		Timestamp:           at,
+		NetworkBandwidthIn:  models.MetricState{Status: "measured", Value: 0, Units: "Mbps", Provenance: "linux procfs", ObservedAt: at},
+		NetworkBandwidthOut: models.MetricState{Status: "failed", Reason: "counter reset", Units: "Mbps", Provenance: "linux procfs", ObservedAt: at},
+	}})
+	byName := map[string]models.ReportSignalCoverage{}
+	for _, item := range coverage {
+		byName[item.Signal] = item
+	}
+	if got := byName["network_bandwidth_in"]; got.MeasuredSamples != 1 || got.StateCounts["measured"] != 1 || got.Units != "Mbps" || len(got.Sources) != 1 {
+		t.Fatalf("ingress bandwidth coverage = %+v", got)
+	}
+	if got := byName["network_bandwidth_out"]; got.MeasuredSamples != 0 || got.StateCounts["failed"] != 1 || got.UnavailableSamples != 1 {
+		t.Fatalf("egress failed bandwidth coverage = %+v", got)
+	}
+}
+
+func TestReportSignalCoverageRetainsPerInterfacePacketEvidence(t *testing.T) {
+	at := time.Date(2026, 12, 8, 2, 0, 0, 0, time.UTC)
+	coverage := reportSignalCoverage([]*models.MetricsResponse{
+		{Timestamp: at, NetworkInterfaces: []models.NetworkInterface{{Name: "eth0", ReceivePacketsPerSecond: models.MetricState{Status: "measured", Value: 4.5, Units: "packets/second", Provenance: "linux /proc/net/dev interface row", CycleID: "net-1", ObservedAt: at}}}},
+		{Timestamp: at.Add(time.Second), NetworkInterfaces: []models.NetworkInterface{{Name: "eth0", ReceivePacketsPerSecond: models.MetricState{Status: "not_yet_sampled", Reason: "waiting for baseline", Units: "packets/second", Provenance: "linux /proc/net/dev interface row", CycleID: "net-2", ObservedAt: at.Add(time.Second)}}}},
+	})
+	for _, item := range coverage {
+		if item.Signal != "network_interface.eth0.receive_packets_per_second" {
+			continue
+		}
+		if item.Units != "packets/second" || item.TotalSamples != 2 || item.MeasuredSamples != 1 || item.UnavailableSamples != 1 || item.StateCounts["not_yet_sampled"] != 1 || len(item.Sources) != 1 || item.Sources[0] != "linux /proc/net/dev interface row" || item.FirstObservedAt == nil || !item.FirstObservedAt.Equal(at) {
+			t.Fatalf("per-interface report evidence = %+v", item)
+		}
+		return
+	}
+	t.Fatal("per-interface packet signal was omitted from report coverage")
+}
+
+func TestReportSignalCoverageIncludesDiagnosticSignalsAndRejectsInvalidDomains(t *testing.T) {
+	at := time.Date(2026, 12, 7, 19, 0, 0, 0, time.UTC)
+	metric := &models.MetricsResponse{Timestamp: at,
+		CPUContextSwitchesPerSecond: models.MetricState{Status: "measured", Value: 12, Units: "per second", Provenance: "linux/proc-stat", ObservedAt: at},
+		CPUNormalizedLoad1:          models.MetricState{Status: "measured", Value: 0.4, Units: "load/core", Provenance: "linux/loadavg", ObservedAt: at},
+		CPURunQueueDepth:            models.MetricState{Status: "measured", Value: 2, Units: "processes", Provenance: "linux/proc-stat", ObservedAt: at},
+		CPUCoreImbalanceIndex:       models.MetricState{Status: "measured", Value: 18, Units: "percentage points", Provenance: "linux/per-core", ObservedAt: at},
+		SwapTrafficState:            models.MetricState{Status: "measured", Value: 8, Units: "pages per second", Provenance: "linux/vmstat", ObservedAt: at},
+		FragmentationIndexState:     models.MetricState{Status: "measured", Value: 4, Units: "order", Provenance: "linux/buddyinfo", ObservedAt: at},
+		GPUProcessesState:           models.MetricState{Status: "measured", Value: 1, Units: "processes", Provenance: "hostinventory/nvidia", ObservedAt: at},
+	}
+	invalid := &models.MetricsResponse{Timestamp: at,
+		CPURunQueueDepth:            models.MetricState{Status: "measured", Value: 1.5, Units: "processes", Provenance: "linux/proc-stat", ObservedAt: at},
+		FragmentationIndexState:     models.MetricState{Status: "measured", Value: -1, Units: "order", Provenance: "linux/buddyinfo", ObservedAt: at},
+		CPUContextSwitchesPerSecond: models.MetricState{Status: "measured", Value: 3, Units: "per second", ObservedAt: at},
+	}
+	byName := map[string]models.ReportSignalCoverage{}
+	for _, item := range reportSignalCoverage([]*models.MetricsResponse{metric, invalid}) {
+		byName[item.Signal] = item
+	}
+	for _, name := range []string{"cpu_context_switches", "cpu_normalized_load_1", "cpu_run_queue_depth", "cpu_core_imbalance", "swap_traffic", "fragmentation_index", "gpu_processes"} {
+		if got := byName[name]; got.MeasuredSamples != 1 || got.UnavailableSamples != 1 {
+			t.Errorf("%s coverage = %+v", name, got)
+		}
+	}
+	if got := byName["cpu_run_queue_depth"]; got.InvalidMeasuredSamples != 1 {
+		t.Errorf("fractional queue depth was not marked invalid: %+v", got)
+	}
+	if got := byName["fragmentation_index"]; got.InvalidMeasuredSamples != 1 {
+		t.Errorf("negative fragmentation order was not marked invalid: %+v", got)
+	}
+	if got := byName["cpu_context_switches"]; got.InvalidMeasuredSamples != 1 {
+		t.Errorf("missing source was treated as measured: %+v", got)
+	}
+}
+
+func TestReportAlertEvidenceRetainsResolvedLifecycleAndObservationWitness(t *testing.T) {
+	at := time.Date(2026, 12, 7, 19, 30, 0, 0, time.UTC)
+	resolved := at.Add(2 * time.Minute)
+	alerts := reportAlertEvidence([]*models.Alert{{
+		ID: "cpu-incident", Type: ConditionAlertType, Severity: SeverityWarning, Message: "CPU high",
+		MetricName: "cpu_usage_percent", MetricValue: 97, Timestamp: at, ResolvedAt: &resolved,
+		Details: map[string]interface{}{
+			"observation_provenance": "linux/proc-stat", "observation_units": "percent",
+			"observation_cycle_id": "cpu-cycle", "observation_observed_at": at.Format(time.RFC3339Nano),
+			"signal_evidence": map[string]interface{}{"psi": map[string]interface{}{"status": "measured", "value": 7.5, "provenance": "linux/psi", "units": "percent"}},
+		},
+	}})
+	if len(alerts) != 1 || alerts[0].ResolvedAt == nil || !alerts[0].ResolvedAt.Equal(resolved) || alerts[0].ObservationSource != "linux/proc-stat" || alerts[0].ObservationUnits != "percent" || alerts[0].ObservationCycleID != "cpu-cycle" || alerts[0].ObservationAt == nil || !alerts[0].ObservationAt.Equal(at) {
+		t.Fatalf("report alerts = %+v, want resolved alert and its signal witness", alerts)
+	}
+	if alerts[0].Details["signal_evidence"] == nil {
+		t.Fatalf("report alert omitted native signal evidence: %+v", alerts[0])
+	}
+}
+
+func TestGenerateReportIncludesResolvedInWindowAlertsWithTheirEvidence(t *testing.T) {
+	now := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
+	clk := NewStubClock(now)
+	repo := memory.NewRepository()
+	for i, at := range []time.Time{now.Add(-26 * time.Hour), now.Add(-2 * time.Hour)} {
+		if err := repo.SaveMetricCycle(context.Background(), fmt.Sprintf("report-cycle-%d", i), at, []repository.MetricObservation{{
+			CollectorName: "cpu", Values: map[string]interface{}{"status": "measured", "usage_percent": 45.0, "source": "linux/proc-stat"},
+		}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resolvedAt := now.Add(-90 * time.Minute)
+	alerts := []*models.Alert{
+		{ID: "active-condition", Type: ConditionAlertType, Severity: SeverityWarning, Message: "CPU high", MetricName: "cpu_usage_percent", MetricValue: 95, Timestamp: now.Add(-time.Hour), Details: map[string]interface{}{"observation_provenance": "linux/proc-stat", "observation_units": "percent", "observation_cycle_id": "cpu-cycle-1", "observation_observed_at": now.Add(-time.Hour).Format(time.RFC3339Nano)}},
+		{ID: "resolved-condition", Type: ConditionAlertType, Severity: SeverityWarning, Message: "Memory pressure", MetricName: "memory_usage_percent", MetricValue: 90, Timestamp: now.Add(-2 * time.Hour), ResolvedAt: &resolvedAt},
+		{ID: "threshold-event", Type: "threshold", Severity: SeverityCritical, Message: "Legacy threshold event", MetricName: "disk_used_percent", MetricValue: 98, Timestamp: now.Add(-30 * time.Minute)},
+		{ID: "outside-window", Type: ConditionAlertType, Severity: SeverityCritical, Message: "Old incident", MetricName: "cpu_usage_percent", MetricValue: 99, Timestamp: now.Add(-25 * time.Hour)},
+	}
+	for _, alert := range alerts {
+		if err := repo.CreateAlert(context.Background(), alert); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	report, err := NewReportService(&config.Config{}, repo, WithReportClock(clk)).GenerateReport(context.Background(), "daily")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.AlertsCount != 3 || report.ActiveAlertsCount != 1 || len(report.Alerts) != 3 {
+		t.Fatalf("report alert counts active=%d all=%d rows=%d, want 1 active and 3 in-window events", report.ActiveAlertsCount, report.AlertsCount, len(report.Alerts))
+	}
+	byID := map[string]models.ReportAlertEvidence{}
+	for _, alert := range report.Alerts {
+		byID[alert.ID] = alert
+	}
+	if _, exists := byID["outside-window"]; exists {
+		t.Fatal("report included an alert outside its requested time window")
+	}
+	resolved := byID["resolved-condition"]
+	if resolved.ResolvedAt == nil {
+		t.Fatalf("resolved incident lost its recovery timestamp: %+v", resolved)
+	}
+	active := byID["active-condition"]
+	if active.ObservationSource != "linux/proc-stat" || active.ObservationUnits != "percent" || active.ObservationCycleID != "cpu-cycle-1" || active.ObservationAt == nil {
+		t.Fatalf("active report alert lost its observation witness: %+v", active)
+	}
+	if report.ExecutiveSummary.OverallHealth != "warning" {
+		t.Fatalf("overall health = %q, want warning for an active warning condition", report.ExecutiveSummary.OverallHealth)
+	}
+	if len(report.SignalCoverage) == 0 {
+		t.Fatal("report omitted signal coverage evidence alongside its warning health")
+	}
+}
+
+func TestGenerateReportCarriesPersistedDiagnosticSignalWitness(t *testing.T) {
+	now := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
+	at := now.Add(-time.Hour)
+	repo := memory.NewRepository()
+	if err := repo.SaveMetricCycle(context.Background(), "pressure-report-cycle", at, []repository.MetricObservation{{
+		CollectorName: "pressure",
+		Values: map[string]interface{}{
+			"swap_traffic_pages_per_second":            8.0,
+			"swap_traffic_rate_status":                 "measured",
+			"swap_traffic_pages_per_second_provenance": "linux/vmstat",
+		},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	report, err := NewReportService(&config.Config{}, repo, WithReportClock(NewStubClock(now))).GenerateReport(context.Background(), "daily")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range report.SignalCoverage {
+		if item.Signal != "swap_traffic" {
+			continue
+		}
+		if item.MeasuredSamples != 1 || item.Units != "pages per second" || len(item.Sources) != 1 || item.Sources[0] != "linux/vmstat" || item.FirstObservedAt == nil || !item.FirstObservedAt.Equal(at) || item.LastObservedAt == nil || !item.LastObservedAt.Equal(at) {
+			t.Fatalf("persisted swap flow report witness = %+v", item)
+		}
+		return
+	}
+	t.Fatal("generated report omitted persisted swap traffic coverage")
 }
 
 func TestReportStartSelectsWeeklyWindowAndDefaultsToDaily(t *testing.T) {
@@ -349,18 +674,22 @@ func TestHostResourceWindowUsesSameWholeHostSamplesAndReportsCoverage(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != "measured" || !got.CompatibleWithReportWindow || got.SampleCount != 2 || got.MemoryStatus != "measured" || got.SwapStatus != "measured" {
+	if got.Status != "measured" || !got.Sampled || !got.CompatibleWithReportWindow || got.SampleCount != 2 || got.MemoryStatus != "measured" || got.SwapStatus != "measured" {
 		t.Fatalf("coverage/status: %+v", got)
 	}
 	if got.AvailableRAMStartGiB != 10 || got.AvailableRAMEndGiB != 8 || got.AvailableRAMChangeGiB != -2 || got.SwapUsedStartGiB != 2 || got.SwapUsedEndGiB != 3 || got.SwapUsedChangeGiB != 1 || got.SwapTrend != "increasing" || got.SwapTotalEndGiB != 32 {
 		t.Fatalf("host values/trend: %+v", got)
+	}
+	recommendations := hostResourceRecommendations(got)
+	if len(recommendations) == 0 || !strings.Contains(recommendations[0], "sampled min") || !strings.Contains(recommendations[0], "1,000 time-bucket samples") {
+		t.Fatalf("host report does not disclose sampled extrema: %+v", recommendations)
 	}
 }
 
 func TestHealthBasisExplainsAlertDrivenCriticalAndDatedWindow(t *testing.T) {
 	end := time.Date(2026, 12, 4, 15, 0, 0, 0, time.UTC)
 	r := repository.TimeRange{StartTime: end.Add(-7 * 24 * time.Hour), EndTime: end}
-	metrics := []*models.MetricsResponse{{CPUUsage: 12, MemoryUsage: 35, CPUState: models.MetricState{Status: "measured"}, MemoryState: models.MetricState{Status: "measured"}}}
+	metrics := []*models.MetricsResponse{{CPUUsage: 12, MemoryUsage: 35, Timestamp: end, CPUState: models.MetricState{Status: "measured", Value: 12, Units: "percent", Provenance: "test/cpu", ObservedAt: end}, MemoryState: models.MetricState{Status: "measured", Value: 35, Units: "percent", Provenance: "test/memory", ObservedAt: end}}}
 	basis := healthBasis("critical", metrics, 11, r)
 	for _, want := range []string{"2026-12-04T15:00:00Z", "more than 10 active alerts", "CPU 12.0%", "memory 35.0%", "does not set individual alert severity"} {
 		if !strings.Contains(basis, want) {

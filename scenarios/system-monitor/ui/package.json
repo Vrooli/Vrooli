@@ -19,7 +19,6 @@
     "react-router-dom": "^7.18.5",
     "react-syntax-highlighter": "^15.6.6",
     "react-window": "^1.8.10",
-    "recharts": "^3.2.0",
     "websocket": "^1.0.35"
   },
   "description": "System Monitor Dashboard UI with React/TypeScript/Vite",
@@ -60,12 +59,15 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
+    "selector:check": "node ./scripts/selector-manifest.mjs --check",
+    "selector:manifest": "node ./scripts/selector-manifest.mjs",
     "start": "vrooli lifecycle protect -- vite",
     "test": "vitest run --config vite.config.ts",
     "test:coverage": "vitest run --config vite.config.ts --coverage",
     "test:unit": "vitest run --config vitest.config.ts",
     "test:unit:watch": "vitest --config vitest.config.ts",
-    "type-check": "tsc -b"
+    "type-check": "tsc -b",
+    "type-check:tests": "tsc -p tsconfig.tests.json"
   },
   "type": "module",
   "version": "1.0.0"

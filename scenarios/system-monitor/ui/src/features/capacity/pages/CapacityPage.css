@@ -1,0 +1,14 @@
+.capacity-empty { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.capacity-page__empty-card { padding: var(--space-sm); color: var(--color-text-muted); }
+.capacity-page__warning-list { display: grid; gap: var(--space-3xs); margin: 0; padding-inline-start: var(--space-sm); overflow-wrap: break-word; }
+.main-content .capacity-page { display: grid; align-content: start; gap: 1.4rem; min-inline-size: 0; }
+.main-content .capacity-page > header.flex-row-center + .page-context { margin-block-start: -1rem; }
+.capacity-page__section { display: grid; gap: .55rem; min-inline-size: 0; }
+.capacity-page__section-heading {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: .95rem;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.capacity-page__clock-note { display: block; margin-block-start: .2rem; color: var(--color-text-secondary); }

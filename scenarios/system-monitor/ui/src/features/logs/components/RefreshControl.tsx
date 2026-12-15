@@ -1,3 +1,6 @@
+
+import { ActionButton } from '../../../shared/components/ActionButton';
+
 interface RefreshControlProps {
   paused: boolean;
   onTogglePause: () => void;
@@ -16,25 +19,25 @@ export const RefreshControl = ({
   globalPaused = false,
 }: RefreshControlProps) => (
   <div className="flex-row-center gap-sm">
-    <button
+    <ActionButton
       type="button"
-      className="header-button"
       onClick={onRefresh}
       disabled={isLoading}
       title="Refresh now"
+      variant="secondary"
     >
       {isLoading ? 'Refreshing…' : 'Refresh'}
-    </button>
-    <button
+    </ActionButton>
+    <ActionButton
       type="button"
-      className="header-button"
       onClick={onTogglePause}
       disabled={globalPaused}
       aria-pressed={paused}
       title={globalPaused ? 'Resume the shared view first' : paused ? 'Resume log updates' : 'Pause log updates'}
+      variant="secondary"
     >
       {paused ? 'Resume log updates' : 'Pause log updates'}
-    </button>
+    </ActionButton>
     {!atTop && !paused && (
       <span className="text-xs text-muted" title="Auto-refresh paused while scrolled">
         Updates paused while reading; this does not stop host collection.

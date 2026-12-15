@@ -1,0 +1,28 @@
+[data-rcl-dialog] .rcl-dialog__surface.system-monitor-modal--sm {
+  inline-size: min(100%, 37.5rem);
+}
+
+[data-rcl-dialog] .rcl-dialog__surface.system-monitor-modal--md {
+  inline-size: min(90vw, 62.5rem);
+  block-size: min(80vh, 50rem);
+  max-block-size: min(80vh, 50rem);
+}
+
+[data-rcl-dialog] .rcl-dialog__surface.system-monitor-modal--lg {
+  inline-size: min(90vw, 75rem);
+  block-size: 90vh;
+  max-block-size: 90vh;
+}
+
+[data-rcl-dialog] .rcl-dialog__surface.system-monitor-modal--terminal {
+  inline-size: min(100%, 56.25rem);
+  max-block-size: min(80vh, 45rem);
+}
+
+[data-rcl-dialog] .modal-body__fill {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}

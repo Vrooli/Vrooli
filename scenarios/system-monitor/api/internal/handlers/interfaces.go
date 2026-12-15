@@ -9,6 +9,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/investigations"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/procsampler"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/reports"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/services"
 )
@@ -73,6 +74,7 @@ type ReportGenerator interface {
 	GenerateReport(ctx context.Context, reportType string) (*models.EnhancedSystemReport, error)
 	ListReports(ctx context.Context) ([]*models.EnhancedSystemReport, error)
 	GetReport(ctx context.Context, reportID string) (*models.EnhancedSystemReport, error)
+	ListWeeklyScheduleRuns(ctx context.Context) ([]reports.ScheduleRun, error)
 }
 
 // MaintenanceProvider provides metrics-lifecycle maintenance operations.
@@ -84,14 +86,19 @@ type MaintenanceProvider interface {
 }
 
 // CapacityProvider provides read access to the platform capacity ledger plus
-// policy mutation. It reads claims/findings/policy and the live per-GPU
-// contention picture; it never mutates claims (those flow through the broker).
+// policy mutation. It reads claims/findings/policy, the live per-GPU
+// contention picture, the usage record, who is using the machine and the deferred-work queue; it never
+// mutates claims or jobs (those flow through the broker and the queue).
 type CapacityProvider interface {
 	Overview(ctx context.Context) (services.CapacityOverview, error)
 	ListClaims(ctx context.Context, ownerID string, activeOnly bool) ([]capacityapp.ClaimView, error)
 	Reconcile(ctx context.Context) ([]engine.Finding, error)
 	Policy(ctx context.Context) ([]capacityapp.PolicyEntry, error)
 	SetPolicy(ctx context.Context, key, value string) ([]capacityapp.PolicyEntry, error)
+	Usage(ctx context.Context, pool string, days int) (capacityapp.UsageOutput, error)
+	Queue(ctx context.Context) (capacityapp.QueueOutput, error)
+	Footprints(ctx context.Context, resource string) ([]capacityapp.FootprintView, error)
+	Consumers(ctx context.Context, order string, limit int) (capacityapp.ConsumersOutput, error)
 }
 
 // SettingsProvider provides settings management.

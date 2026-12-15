@@ -108,6 +108,43 @@ func TestMemoryCycleWithoutSwapLeavesSwapUnset(t *testing.T) {
 	}
 }
 
+func TestUnavailableSwapPlaceholderCannotBecomeHealthyHistory(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "system-monitor.db")
+	when := time.Date(2026, 12, 8, 20, 0, 0, 0, time.UTC)
+	repo, err := NewRepository(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+	if err := repo.SaveMetricCycle(context.Background(), "cycle-swap-unsupported", when, []repository.MetricObservation{{
+		CollectorName: "memory",
+		Values: map[string]interface{}{
+			"status": "measured", "usage_percent": 37.0,
+			"swap_used_percent":        0.0,
+			"swap_used_percent_status": "unsupported",
+			"swap_used_percent_reason": "native swap capacity is unavailable",
+		},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	results, err := repo.GetMetrics(context.Background(), repository.MetricsFilter{
+		TimeRange: repository.TimeRange{StartTime: when.Add(-time.Minute), EndTime: when.Add(time.Minute)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("results = %d, want one cycle", len(results))
+	}
+	got := results[0]
+	if got.SwapState.Status != "unsupported" || got.SwapState.Value != 0 || got.SwapState.ObservedAt.IsZero() == false {
+		t.Fatalf("unsupported swap history = %+v, want unsupported with no observation time", got.SwapState)
+	}
+	if got.SwapUsage != nil {
+		t.Fatalf("SwapUsage = %v, want nil for an unsupported zero placeholder", *got.SwapUsage)
+	}
+}
+
 func TestPressureCycleProjectsFlowSeriesAndOmitsUnsupportedFragmentationValue(t *testing.T) {
 	repo, err := NewRepository(filepath.Join(t.TempDir(), "system-monitor.db"))
 	if err != nil {

@@ -1,8 +1,13 @@
 # System Monitor component-library gaps
 
-This product keeps its specialized frame because the library shell does not
-carry the interaction model described in the review record.
+The application frame and route navigation use RCL `AppShell/2.1.12`. Each
+navigation href carries the selected machine so normal app routing and native
+modified-link behavior preserve the same subject. Metric detail charts keep
+their own positioned plot, SVG paths and time axis because
+AppShell is a page shell and there is no RCL chart asset with this evidence and
+scale contract. This exception covers only the shared chart renderer; it does
+not exempt page layout, navigation, or other feature components.
 
 ```shell-ejection
-{"archetype":"standalone-document","reason":"System Monitor is one live host-metrics dashboard with chart filters, health status, and operational detail panels; it has no independent application destinations for a generic shell.","files":["ui/src/App.tsx","ui/src/shared/components/Header.tsx"]}
+{"archetype":"navigated-console","reason":"The positioned plot and axis in MetricDetailViews render data-specific SVG geometry, comparable signal scales and sample interaction; RCL AppShell owns application chrome, and no RCL chart asset can replace this visualization without changing its evidence contract.","files":["ui/src/features/metrics/components/MetricDetailViews.tsx"]}
 ```

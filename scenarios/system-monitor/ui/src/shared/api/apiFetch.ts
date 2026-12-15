@@ -300,8 +300,10 @@ function buildConnectCall(rawPath: string, options?: RequestInit): ConnectCall |
       if (url.searchParams.has('node')) return null;
       return { procedure: `${deviceGraph}/GetDeviceGraph`, body: {}, unwrap: field('graph') };
     case '/metrics/detailed':
+      if (url.searchParams.has('node')) return null;
       return { procedure: `${metrics}/GetDetailedMetrics`, body: {}, unwrap: field('metrics') };
     case '/metrics/processes':
+      if (url.searchParams.has('node')) return null;
       return { procedure: `${metrics}/GetProcessMonitor`, body: {}, unwrap: field('data') };
     case '/metrics/infrastructure':
       return { procedure: `${metrics}/GetInfrastructureMonitor`, body: {}, unwrap: field('data') };
@@ -317,6 +319,7 @@ function buildConnectCall(rawPath: string, options?: RequestInit): ConnectCall |
         unwrap: field('data'),
       };
     case '/metrics/timeline':
+      if (url.searchParams.has('node')) return null;
       return {
         procedure: `${metrics}/GetMetricsTimeline`,
         body: {
@@ -365,6 +368,22 @@ function buildConnectCall(rawPath: string, options?: RequestInit): ConnectCall |
       return { procedure: `${capacity}/GetCapacityOverview`, body: {}, unwrap: identity };
     case '/capacity/reconcile':
       return { procedure: `${capacity}/ReconcileCapacity`, body: {}, unwrap: identity };
+    case '/capacity/usage':
+      return {
+        procedure: `${capacity}/GetCapacityUsage`,
+        body: { pool: url.searchParams.get('pool') ?? '', days: intParam(url.searchParams.get('days')) },
+        unwrap: identity,
+      };
+    case '/capacity/queue':
+      return { procedure: `${capacity}/GetCapacityQueue`, body: {}, unwrap: identity };
+    case '/capacity/footprints':
+      return { procedure: `${capacity}/GetCapacityFootprints`, body: { resource: url.searchParams.get('resource') ?? '' }, unwrap: identity };
+    case '/capacity/consumers':
+      return {
+        procedure: `${capacity}/GetCapacityConsumers`,
+        body: { sort: url.searchParams.get('sort') ?? '', limit: intParam(url.searchParams.get('limit')) },
+        unwrap: identity,
+      };
     case '/capacity/policy':
       if (method === 'POST' || method === 'PUT') {
         return { procedure: `${capacity}/SetCapacityPolicy`, body, unwrap: identity };

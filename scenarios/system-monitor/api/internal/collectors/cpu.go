@@ -2,10 +2,12 @@ package collectors
 
 import (
 	"context"
+	"errors"
 	"runtime"
 	"sync"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/procsampler"
 )
 
@@ -48,21 +50,62 @@ func (c *CPUCollector) SetDeviceGraphProvider(p DeviceGraphProvider) {
 func (c *CPUCollector) Collect(ctx context.Context) (*MetricData, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	snapshot, _ := c.snapshots.Snapshot(ctx)
+	snapshot, snapshotErr := c.snapshots.Snapshot(ctx)
 	reading := collectPlatformCPU(ctx, c, snapshot)
+	if reading.values == nil {
+		reading.values = map[string]interface{}{}
+	}
 	if c.deviceGraphs != nil {
 		thermal := c.deviceGraphs.DeviceGraph(ctx).SummarizeThermal()
 		if reading.values == nil {
 			reading.values = map[string]interface{}{}
 		}
-		reading.values["thermal_throttle_evidence_status"] = thermal.Status
-		reading.values["thermal_throttle_evidence_reason"] = thermal.Reason
-		reading.values["thermal_throttle_evidence_provenance"] = thermal.Provenance
-		if thermal.Status == "measured" {
-			reading.values["thermal_throttle_evidence"] = thermal.TemperatureC
-			reading.values["thermal_trip_point_celsius"] = thermal.TripPointC
+		thermalStatus, thermalReason := thermal.Status, thermal.Reason
+		thermalObservedAt := thermal.ObservedAt
+		if thermalStatus == "measured" {
+			switch {
+			case thermalObservedAt.IsZero():
+				thermalStatus, thermalReason = "failed", "thermal observation is missing its source timestamp"
+			case thermalObservedAt.After(time.Now()):
+				thermalStatus, thermalReason = "failed", "thermal observation timestamp is in the future"
+			case time.Since(thermalObservedAt) > 2*c.GetInterval():
+				thermalStatus, thermalReason = "stale", "cached thermal observation exceeded two CPU collection intervals"
+			}
 		}
+		reading.values["thermal_temperature_celsius_status"] = thermalStatus
+		reading.values["thermal_temperature_celsius_reason"] = thermalReason
+		reading.values["thermal_temperature_celsius_provenance"] = thermal.Provenance
+		reading.values["thermal_temperature_celsius_observed_at"] = thermalObservedAt
+		reading.values["thermal_trip_point_celsius_provenance"] = thermal.Provenance
+		reading.values["thermal_trip_point_celsius_observed_at"] = thermalObservedAt
+		if thermalStatus == "measured" {
+			reading.values["thermal_temperature_celsius"] = thermal.TemperatureC
+			if thermal.TripPointC > thermal.TemperatureC {
+				reading.values["thermal_trip_point_celsius_status"] = "measured"
+				reading.values["thermal_trip_point_celsius"] = thermal.TripPointC
+			} else {
+				reading.values["thermal_trip_point_celsius_status"] = "unsupported"
+				reading.values["thermal_trip_point_celsius_reason"] = "thermal sensors expose no trip point"
+			}
+		} else {
+			reading.values["thermal_trip_point_celsius_status"] = thermalStatus
+			reading.values["thermal_trip_point_celsius_reason"] = thermalReason
+		}
+		reading.values["thermal_throttle_evidence_status"] = "unsupported"
+		reading.values["thermal_throttle_evidence_reason"] = "thermal temperature is not a CPU throttle counter"
+		reading.values["thermal_throttle_evidence_provenance"] = "no native CPU thermal throttle counter backend"
+	} else {
+		reading.values["thermal_temperature_celsius_status"] = "unsupported"
+		reading.values["thermal_temperature_celsius_reason"] = "shared device graph provider is unavailable"
+		reading.values["thermal_temperature_celsius_provenance"] = "system-monitor/device-graph"
+		reading.values["thermal_trip_point_celsius_status"] = "unsupported"
+		reading.values["thermal_trip_point_celsius_reason"] = "shared device graph provider is unavailable"
+		reading.values["thermal_trip_point_celsius_provenance"] = "system-monitor/device-graph"
+		reading.values["thermal_throttle_evidence_status"] = "unsupported"
+		reading.values["thermal_throttle_evidence_reason"] = "no native CPU thermal throttle counter backend"
+		reading.values["thermal_throttle_evidence_provenance"] = "no native CPU thermal throttle counter backend"
 	}
+	markHostSnapshotSignalsStale(reading.values, snapshot, snapshotErr, c.GetInterval()*2, time.Now())
 	cores := snapshot.CPU.Cores
 	goarch := snapshot.Arch
 	if goarch == "" {
@@ -100,6 +143,43 @@ func (c *CPUCollector) Collect(ctx context.Context) (*MetricData, error) {
 	}
 	ensureCPUObservationStates(data.Values, reading)
 	return data, nil
+}
+
+func markHostSnapshotSignalsStale(values map[string]interface{}, snapshot hostinventory.Snapshot, snapshotErr error, maxAge time.Duration, now time.Time) {
+	if values == nil {
+		return
+	}
+	observedAt := snapshot.FieldProvenance["load"].ObservedAt
+	for _, key := range []string{"load_average", "normalized_load_1", "normalized_load_5", "run_queue_depth", "total_processes"} {
+		status, hasStatus := values[key+"_status"].(string)
+		_, hasValue := values[key]
+		if !hasValue && (!hasStatus || status != "measured") {
+			continue
+		}
+		if hasStatus && status != "measured" {
+			delete(values, key)
+			continue
+		}
+		resultStatus, reason := "measured", ""
+		switch {
+		case errors.Is(snapshotErr, ErrStaleHostSnapshot):
+			resultStatus, reason = "stale", "host load snapshot refresh failed; showing its last observation time"
+		case observedAt.IsZero():
+			resultStatus, reason = "failed", "host load observation is missing its source timestamp"
+		case observedAt.After(now):
+			resultStatus, reason = "failed", "host load observation timestamp is in the future"
+		case maxAge > 0 && now.Sub(observedAt) > maxAge:
+			resultStatus, reason = "stale", "host load observation exceeded two collection intervals"
+		}
+		if resultStatus != "measured" {
+			delete(values, key)
+			values[key+"_status"] = resultStatus
+			values[key+"_reason"] = reason
+		}
+		if !observedAt.IsZero() {
+			values[key+"_observed_at"] = observedAt
+		}
+	}
 }
 
 func ensureCPUObservationStates(values map[string]interface{}, reading platformCPUReading) {

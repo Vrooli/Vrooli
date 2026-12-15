@@ -1,37 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { readMetricNavigationState } from './navigationState';
 
-describe('readMetricNavigationState', () => {
-  it('keeps valid overview section, condition, and sample context', () => {
-    const state = readMetricNavigationState({
-      overviewSection: 'memory-pressure',
+describe('metric navigation state', () => {
+  it('keeps valid alert context and ignores removed or malformed sample state', () => {
+    expect(readMetricNavigationState({
       condition: {
         alert: { id: 'alert-1', timestamp: '2026-01-01T00:00:00Z', severity: 'warning', category: 'cpu', message: 'High CPU', resolved: false },
-        revalidated: true,
-        subject: 'node-a',
-        target: 'cpu',
-        windowStart: '2026-01-01T00:00:00Z',
+        revalidated: true, subject: 'node-a', target: 'cpu',
       },
-      sample: {
-        selected: { timestamp: '2026-01-01T00:00:00Z', raw: 91 },
-        zoom: { start: '2026-01-01T00:00:00Z', end: '2026-01-01T00:05:00Z' },
-        subject: 'node-a',
-        target: 'cpu',
-      },
-    });
-
-    expect(state.overviewSection).toBe('memory-pressure');
-    expect(state.condition?.alert.message).toBe('High CPU');
-    expect(state.sample?.selected.raw).toBe(91);
-    expect(state.sample?.zoom?.end).toBe('2026-01-01T00:05:00Z');
+      sample: { selected: { timestamp: 'bad', raw: Number.NaN }, subject: 'node-a', target: 'cpu' },
+    })).toEqual({ condition: expect.objectContaining({ subject: 'node-a', target: 'cpu', revalidated: true }) });
   });
 
-  it('drops malformed navigation details without throwing', () => {
+  it('drops malformed or absent router state', () => {
     expect(readMetricNavigationState(null)).toEqual({});
-    expect(readMetricNavigationState({
-      overviewSection: 7,
-      condition: { subject: 'node-a', target: 'mystery', revalidated: 'yes' },
-      sample: { selected: { timestamp: '', raw: Number.NaN }, subject: 'node-a', target: 'cpu' },
-    })).toEqual({});
+    expect(readMetricNavigationState({ condition: { subject: 'node-a', target: 'mystery', revalidated: 'yes' } })).toEqual({});
   });
 });

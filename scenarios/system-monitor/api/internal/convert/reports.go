@@ -1,6 +1,8 @@
 package convert
 
 import (
+	"encoding/json"
+
 	reportspb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/reports"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -20,8 +22,51 @@ func EnhancedSystemReportToProto(r *models.EnhancedSystemReport) *reportspb.Enha
 		Highlights:          r.Highlights,
 		MetricsCount:        int32(r.MetricsCount),
 		AlertsCount:         int32(r.AlertsCount),
+		ActiveAlertsCount:   int32(r.ActiveAlertsCount),
 		InvestigationsCount: int32(r.InvestigationsCount),
+		Warnings:            r.Warnings,
 		HostResources:       hostResourceWindowToProto(r.HostResources),
+	}
+	for _, coverage := range r.SignalCoverage {
+		item := &reportspb.ReportSignalCoverage{
+			Signal: coverage.Signal, Units: coverage.Units, TotalSamples: int32(coverage.TotalSamples),
+			MeasuredSamples: int32(coverage.MeasuredSamples), UnavailableSamples: int32(coverage.UnavailableSamples),
+			InvalidMeasuredSamples: int32(coverage.InvalidMeasuredSamples), StateCounts: make(map[string]int32, len(coverage.StateCounts)),
+			Sources: coverage.Sources, TimestampFallbackSamples: int32(coverage.TimestampFallbackSamples),
+		}
+		for status, count := range coverage.StateCounts {
+			item.StateCounts[status] = int32(count)
+		}
+		if coverage.FirstObservedAt != nil {
+			item.FirstObservedAt = timestamppb.New(*coverage.FirstObservedAt)
+		}
+		if coverage.LastObservedAt != nil {
+			item.LastObservedAt = timestamppb.New(*coverage.LastObservedAt)
+		}
+		pb.SignalCoverage = append(pb.SignalCoverage, item)
+	}
+	for _, alert := range r.Alerts {
+		item := &reportspb.ReportAlertEvidence{
+			Id: alert.ID, Type: alert.Type, Severity: alert.Severity, Message: alert.Message,
+			MetricName: alert.MetricName, MetricValue: alert.MetricValue, Timestamp: timestamppb.New(alert.Timestamp),
+			ObservationSource: alert.ObservationSource, ObservationUnits: alert.ObservationUnits,
+			ObservationCycleId: alert.ObservationCycleID,
+		}
+		if len(alert.Details) > 0 {
+			if details, err := json.Marshal(alert.Details); err == nil {
+				item.DetailsJson = string(details)
+			}
+		}
+		if alert.AckedAt != nil {
+			item.AckedAt = timestamppb.New(*alert.AckedAt)
+		}
+		if alert.ResolvedAt != nil {
+			item.ResolvedAt = timestamppb.New(*alert.ResolvedAt)
+		}
+		if alert.ObservationAt != nil {
+			item.ObservationAt = timestamppb.New(*alert.ObservationAt)
+		}
+		pb.Alerts = append(pb.Alerts, item)
 	}
 	pb.TimeRange = &reportspb.ReportTimeRange{
 		StartTime: timestamppb.New(r.TimeRange.StartTime),
@@ -172,12 +217,15 @@ func EnhancedSystemReportsToProto(rs []*models.EnhancedSystemReport) []*reportsp
 
 func metricStatsToProto(ms models.MetricStats) *reportspb.MetricStats {
 	return &reportspb.MetricStats{
-		Average:   ms.Average,
-		Min:       ms.Min,
-		Max:       ms.Max,
-		StdDev:    ms.StdDev,
-		PeakValue: ms.PeakValue,
-		PeakTime:  timestamppb.New(ms.PeakTime),
-		MinTime:   timestamppb.New(ms.MinTime),
+		Status:          ms.Status,
+		Samples:         int32(ms.Samples),
+		ExpectedSamples: int32(ms.ExpectedSamples),
+		Average:         ms.Average,
+		Min:             ms.Min,
+		Max:             ms.Max,
+		StdDev:          ms.StdDev,
+		PeakValue:       ms.PeakValue,
+		PeakTime:        timestamppb.New(ms.PeakTime),
+		MinTime:         timestamppb.New(ms.MinTime),
 	}
 }

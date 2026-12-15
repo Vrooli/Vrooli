@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '../../../test-utils/renderWithProviders';
 import { MachinePicker } from './MachinePicker';
 import type { Machine } from '../../../types';
@@ -29,11 +29,12 @@ describe('MachinePicker', () => {
 
     const listbox = screen.getByRole('listbox', { name: 'Machine' });
     const options = within(listbox).getAllByRole('option');
-    expect(options.map(option => option.textContent)).toEqual([
+    expect(options.map(option => option.querySelector('[data-control-slot="label"]')?.textContent)).toEqual([
       'This machinelinux · x86_64',
       'minimousedarwin · amd64 · 8s agooperate',
       'swarminatornot responding · 7d agono actions'
     ]);
+    expect(screen.getByText('operate').closest('[data-rcl-status-badge]')).toHaveAttribute('data-tone', 'neutral');
   });
 
   it('keeps a machine that cannot answer choosable rather than hiding it', () => {
@@ -55,45 +56,64 @@ describe('MachinePicker', () => {
     expect(screen.getByTestId('add-machine')).toBeInTheDocument();
   });
 
-  it('opens onto the current selection and moves with the arrow keys', () => {
+  it('opens onto the current selection and moves with the arrow keys', async () => {
     renderPicker({ selectedMachineID: 'mini' });
-    fireEvent.click(screen.getByTestId('machine-picker'));
+    const trigger = screen.getByTestId('machine-picker');
+    fireEvent.click(trigger);
 
-    expect(screen.getByRole('option', { name: /minimouse/ })).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    await waitFor(() => expect(screen.getByRole('option', { name: /minimouse/ })).toHaveFocus());
     fireEvent.keyDown(screen.getByRole('listbox', { name: 'Machine' }), { key: 'ArrowDown' });
-    expect(screen.getByRole('option', { name: /swarminator/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('option', { name: /swarminator/ })).toHaveFocus());
     fireEvent.keyDown(screen.getByRole('listbox', { name: 'Machine' }), { key: 'ArrowDown' });
-    expect(screen.getByRole('option', { name: /This machine/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('option', { name: /This machine/ })).toHaveFocus());
   });
 
-  it('returns focus to the control after Escape', () => {
+  it('returns focus to the control after Escape', async () => {
     renderPicker();
     const trigger = screen.getByTestId('machine-picker');
     fireEvent.click(trigger);
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('listbox', { name: 'Machine' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
   });
 
-  it('wraps at both ends and jumps with Home and End', () => {
+  it('keeps focus on the control that dismisses the menu from outside', async () => {
+    renderPicker();
+    const trigger = screen.getByTestId('machine-picker');
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    const focusTrigger = vi.spyOn(trigger, 'focus');
+
+    fireEvent.click(trigger);
+    outside.focus();
+    fireEvent.pointerDown(outside);
+
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    expect(outside).toHaveFocus();
+    expect(focusTrigger).not.toHaveBeenCalled();
+    outside.remove();
+  });
+
+  it('wraps at both ends and jumps with Home and End', async () => {
     renderPicker();
     fireEvent.click(screen.getByTestId('machine-picker'));
     const listbox = screen.getByRole('listbox', { name: 'Machine' });
 
     fireEvent.keyDown(listbox, { key: 'ArrowUp' });
-    expect(screen.getByRole('option', { name: /swarminator/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('option', { name: /swarminator/ })).toHaveFocus());
     fireEvent.keyDown(listbox, { key: 'Home' });
-    expect(screen.getByRole('option', { name: /This machine/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('option', { name: /This machine/ })).toHaveFocus());
     fireEvent.keyDown(listbox, { key: 'End' });
-    expect(screen.getByRole('option', { name: /swarminator/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('option', { name: /swarminator/ })).toHaveFocus());
     // A key with no binding must not move the selection.
     fireEvent.keyDown(listbox, { key: 'a' });
     expect(screen.getByRole('option', { name: /swarminator/ })).toHaveFocus();
   });
 
   it('renders nothing when there are no machines at all', () => {
-    const { container } = renderWithProviders(<MachinePicker machines={[]} selectedMachineID="" onSelectMachine={vi.fn()} />);
-    expect(container).toBeEmptyDOMElement();
+    renderWithProviders(<MachinePicker machines={[]} selectedMachineID="" onSelectMachine={vi.fn()} />);
+    expect(screen.queryByTestId('machine-picker')).not.toBeInTheDocument();
   });
 
   it('omits the linking row when the host offers no way to link', () => {
@@ -108,25 +128,31 @@ describe('MachinePicker', () => {
     expect(screen.getByTestId('machine-picker')).toHaveAccessibleName(/not in the current list/);
   });
 
-  it('closes and reports the choice when a row is clicked', () => {
+  it('closes and reports the choice when a row is clicked', async () => {
     const { onSelectMachine } = renderPicker();
     fireEvent.click(screen.getByTestId('machine-picker'));
     fireEvent.click(screen.getByRole('option', { name: /minimouse/ }));
     expect(onSelectMachine).toHaveBeenCalledWith('mini');
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    expect(screen.getByTestId('machine-picker')).toHaveFocus();
   });
 
-  it('closes before handing off to the linking action', () => {
+  it('closes before handing off to the linking action', async () => {
     const { onAddMachine } = renderPicker();
+    const trigger = screen.getByTestId('machine-picker');
+    const focusTrigger = vi.spyOn(trigger, 'focus');
     fireEvent.click(screen.getByTestId('machine-picker'));
     fireEvent.click(screen.getByTestId('add-machine'));
     expect(onAddMachine).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    expect(focusTrigger).not.toHaveBeenCalled();
   });
 
   it('names the machine in view without being opened', () => {
     renderPicker({ selectedMachineID: 'mini' });
     expect(screen.getByTestId('machine-picker')).toHaveTextContent('minimouse');
     expect(screen.getByTestId('machine-picker')).toHaveAttribute('data-remote', 'true');
+    expect(screen.getByTestId('machine-picker')).toHaveAccessibleName(/minimouse, remote/);
+    expect(screen.getByText('Remote').closest('[data-rcl-status-badge]')).toHaveAttribute('data-tone', 'neutral');
   });
 });

@@ -19,6 +19,7 @@ Start and inspect Vega through the scenario lifecycle:
 
 ```bash
 make start
+vrooli scenario wait system-monitor
 vrooli scenario status system-monitor --json
 system-monitor --help
 ```
@@ -76,8 +77,9 @@ Alert delivery and channel routing belong to Notification Hub.
 - **CLI:** Go, generated from `cli/manifest.json` and backed by Connect clients.
 - **Related scenario:** agent-manager for configured investigation work.
 
-The selected dashboard composition and its preservation boundaries are recorded
-in [`docs/internal/DESIGN-ADOPTION.md`](docs/internal/DESIGN-ADOPTION.md). The
+The dashboard is undergoing an operator-directed first-principles redesign;
+visual target and preservation boundaries are recorded in
+[`docs/internal/DESIGN-ADOPTION.md`](docs/internal/DESIGN-ADOPTION.md). The
 metric state and timeline contract is in
 [`docs/internal/METRIC_CONTRACT.md`](docs/internal/METRIC_CONTRACT.md).
 

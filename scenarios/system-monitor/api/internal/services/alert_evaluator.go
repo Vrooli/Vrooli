@@ -219,6 +219,9 @@ func (e *AlertEvaluator) interval() time.Duration {
 	return time.Duration(seconds) * time.Second
 }
 
+// EvaluationInterval reports the configured cadence of alert passes.
+func (e *AlertEvaluator) EvaluationInterval() time.Duration { return e.interval() }
+
 // Start launches the evaluation loop on the threshold-check interval.
 func (e *AlertEvaluator) Start() {
 	e.lifecycle.Start(func(ctx context.Context) {

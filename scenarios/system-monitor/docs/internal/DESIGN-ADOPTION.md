@@ -1,69 +1,224 @@
 # System Monitor design adoption contract
 
-Status: Full Vega redesign target. Implementation and product acceptance are unverified.
+Status: operator-directed redesign is active; exact-build product acceptance is unverified.
 
-## Current target and authority
+## Authority and design direction
 
-This contract defines the full Vega redesign: a complete existing-product experience using the selected atlas as its basis, with independently verified improvements. The effective target and delivery constraints below govern every affected surface.
+Redesign from real diagnosis tasks. The product should be clean, professional, fast to scan, truthful under failure, and concise. Simplify composition, styling, code, and navigation; use feature-owned layout and governed RCL assets where their contracts fit. Phone and desktop are full product surfaces. No previous mockup, palette, hierarchy, or concept is an accepted visual target.
 
-The selected direction is **Signal Workbench composition with Optical Observatory A styling**. Preserve the verified Vega logo, five persistent history charts, the navbar Bridge/machine selector, complete mobile workflows, both appearances, and the current genuine code/JSON editor treatment. Use graph-navbar-parity-v2 for graph chrome, compact-task v6 for corrected mobile tasks, and editor v7.5/v7.5.1 for the genuine editor treatment. The generated mark in the atmospheric art study is not the product logo.
+Preserve useful behavior, data, accessibility, integrations, and operator-controlled effects. The PRD, REQ-P0-007, metric contract, and dossier constrain product behavior; they do not prescribe the visual design. Source changes and passing tests are implementation evidence, not visual acceptance. Current work and evidence are summarized in [PROGRESS.md](PROGRESS.md).
 
-The redesign preserves operational requirements, truthful metric semantics, accessibility protections, working integrations, user data, and owner-controlled effects. The PRD, REQ-P0-007 and experience inventory use this current target.
+## Design disposition
 
-Canonical inputs use repository paths for product contracts and absolute research paths for retained design sources.
+### Operator feedback (open)
 
-- Product contract: `scenarios/system-monitor/PRD.md` and its imported requirements.
-- Full behavior/design dossier: `/home/matthalloran8/.vrooli/research/topics/design-to-implementation/background/delivery-operations/2026-10-12/sources/vega-ux-dossier.md` (operator journey, route/action contracts, D1-D10, and acceptance scenarios).
-- Version context: `/home/matthalloran8/.vrooli/research/topics/design-to-implementation/background/delivery-operations/2026-10-12/sources/vega-design-atlas.md`.
-- Exact images, source archives, logo/font/fixture custody and per-requirement coverage: `scenarios/system-monitor/docs/mockups/vega-redesign/assets-manifest.json` and `/home/matthalloran8/.vrooli/research/topics/design-to-implementation/cases/vega/legacy-delivery/sources/commissioning-source-map.json`.
-- Owner review companion: [full-resolution PDF](https://drive.google.com/file/d/1nwgKBHGV67YnysSQy0r6Ar2Fekhdpc18/view). It is a browsable view of originals; it does not select every historical image or replace the dossier and source bytes.
-- Current metric semantics: `scenarios/system-monitor/docs/internal/METRIC_CONTRACT.md`; platform availability: `scenarios/system-monitor/docs/reference/platform-capabilities.md`.
 
-The asset manifest declares its source root through the runtime `research` entry and `topics/design-to-implementation`. Item and source-archive paths are relative to that topic. The PDF and brand-asset entries explicitly use repository paths. Local atlas generation and verification use the maintained research tools. [Atlas tools](/home/matthalloran8/.vrooli/research/topics/design-to-implementation/tools/vega/README.md)
+> It looks like your progress is still very slow and we STILL aren't anywhere closer to having the ux clean and professional and production-ready. In my previous message, I encouraged you to take on a debt reduction minded approach to get further. I think that helped some, but clearly not enough. You are still not being bold and ambitious enough. The ui I'm seeing still looks garbage and not very usable. It fails at very basic things like loading/async behavior and avoiding layout flicker, failing to have a consistent, clean design, hiding/reducing text (way too much text), and much more. Your debt reduction efforts do seem (from the limited time I've watched your changes come through) to be making things slightly better to work with. Like it seems like you are getting rid of some (but not nearly enough) hard-coded strings and values, adopting more rcl assets, and in general deduplicating code and making things easier to work with. But you still aren't going far enough in true debt reduction, as I still see a lot of issues. And you clearly haven't done anything to make the ui more professional and clean - not one iota. So try harder please because this is really frustrating
 
-## Effective design and improvement policy
+Address the open issues through larger reversible improvements to composition,
+async states, and shared ownership. Keep this feedback open until exact-build
+review and the required recovery evidence demonstrate the result.
 
-Apply `experiential-ui-design` section 2a. The effective target consists of selected originals, applicable owner amendments, retained capabilities, and independently verified agent refinements. Use the same task, state, theme and viewport to judge changes. The atlas is the starting implementation target; it does not require copying an awkward artifact or deleting an operation absent from a screenshot.
+### Visual candidate · graphite and sea-glass
 
-Agents may improve hierarchy, spacing, density, navigation, suitable icon buttons, editors, component fit, recovery wording and motion within the selected concept. Use suitable governed RCL components after inspecting their actual contracts; customize when the shared component does not meet the task. Keep familiar secondary tools compact and preserve clear labels for consequential or unfamiliar actions. Phone and desktop are co-equal compositions, not a reduced phone feature set.
+The shared theme now uses a neutral graphite field, one card tone, one raised
+tone, and a restrained sea-glass teal for action, selection, focus, and traces.
+Light appearance uses the same hierarchy on porcelain-neutral surfaces. Status
+colors remain semantic. The change replaces the old close stack of blue-gray
+surfaces and its competing lavender accent; no routes, signals, or interactions
+were removed. The design-intelligence craft references recommend one accent,
+clear neutral steps, and deleting competing emphasis (01 UI Craft Rules §§1, 4,
+5, 7; 08 AI-slop tells §§9–10). Tokens remain owned by `ui/src/styles/tokens.css`,
+and `index.html` mirrors only the initial page colors to avoid a first-paint
+flash. The theme contrast contract passes in both appearances. This is a
+reversible source candidate, not an accepted design: the held exact-build render
+is still required to judge hierarchy, color proportion, and real chart balance.
+Rollback is limited to the palette values in those two files.
 
-Describe the effective design and verified refinements here as current requirements. Keep proposals, source/author/date, rationale, tradeoffs, before/after evidence and disposition in delivery records under stable author-scoped IDs. Routine finishing choices may be grouped. An agent proposal becomes part of the effective target only after its behavior and benefit are verified through the existing independent acceptance route. No replacement atlas or repeated concept approval is required for ordinary in-scope improvements. Changed concepts, removed capabilities or unresolved consequential authority choices require the owner's specific decision.
+The operator rejected all earlier UI redesigns as visual targets. This includes
+the Signal Desk palette and composition and the other dashboard sketches; those
+mockups were removed from the working tree. Retain only original asset custody
+records. Design from diagnosis tasks and product requirements; do not recreate
+the rejected layouts. No concept becomes accepted through source tests or a
+passing build.
 
-| ID | Scope | Current requirement |
-|---|---|---|
-| VEGA-DESIGN-20261025-01 | All existing surfaces | Deliver the full redesign using the atlas as inspiration, with independently verified improvements. |
-| VEGA-DESIGN-20261025-02 | Delivery activation | Report readiness before enabling the delivery team; activation requires the owner's instruction. |
-| VEGA-DESIGN-20261025-03 | Shared shell, graphs, mobile tasks, editors | Use the selected original version for each matching screen and state; genuine editors and compact tasks govern their applicable surfaces. |
+The current assessment is the page headline. For local machines, actionable
+alerts stay inside that attention region. On wide app containers, current
+signals span a single scan row; recent changes and supporting diagnosis sit side
+by side beneath it. Phone reading order places signals before chronology and
+supporting tools, matching the diagnosis task. One DOM tree owns both
+compositions; DOM order stays the reading order without CSS `order`. A source
+test had locked in the opposite phone priority; it now asserts the contract's
+signal-first order.
+The supporting aside directly owns its regions without a redundant inner grid.
+The recent-change region reserves a row during the selected history read,
+distinguishes a settled quiet window from pending data, and shows one latest
+event by default at every width; the rest expands on demand. This reduces default
+desktop chronology density while retaining the full list and investigation
+paths. Exact-build balance, scan speed, phone scroll cost, and visual quality
+remain unverified under DTI5.
 
-## Full redesign boundary
+The Scripts route and Investigations panel share one bounded inventory/source
+request owner and one row presentation. Rows prioritize name, availability,
+description, and execution context; advanced requirements remain discoverable
+in the accessible description, host-specific unavailability stays visible, and source loading is
+shown in the row. This keeps recovery and meaning consistent without removing
+the panel's recent-run and show-more actions. Exact-build fit remains unverified.
 
-Deliver all ten existing routes: `/`, `/metrics/cpu`, `/metrics/memory`, `/metrics/disk`, `/metrics/network`, `/metrics/gpu`, `/forensics`, `/logs`, `/capacity`, and `/scripts`. Include the Dashboard's infrastructure, investigations/reports and settings workspaces, process ownership, shared navigation/context/view controls, dialogs, editors, first use, and recovery. These shared workspaces are not invented new top-level routes.
+The shared corner-shape switch now defaults to `round`. RCL BaseStyles applies
+the shape globally; System Monitor only supplies its `--corner-shape` token to
+the app and portal roots. This removes a duplicate global rule and keeps a
+single-token shape change. The default remains a visual candidate until the
+exact-build comparison is available.
 
-The delivery destination has thirteen acceptance surfaces matching the dossier's V01-V13 families: Overview; CPU/ownership; Memory/paging; Disk; Network; GPU; Forensics; Capacity/policy; Logs; Scripts; Investigations/reports; Settings/shared controls; Devices/infrastructure. Cross-cutting shell, code/JSON, motion, appearance, accessibility, unknown-result recovery and source/build identity must pass on every affected surface; they are not counted as substitute accepted surfaces.
+PageHeader's 2.0.5 draft now responds to its own available width. Its actions
+move below the title when a pane is narrow, including a desktop content pane
+constrained by the sidebar. The RCL story contract covers that narrow-pane
+composition. This fixes the shared owner rather than adding a System Monitor
+override; adoption still waits on the RCL release.
 
-Scope includes the UI, API/domain fixes and governed shared component/contract work necessary to deliver these existing journeys truthfully. Retain the operational obligations in the PRD even where they are unfinished. Do not claim full product readiness from redesign acceptance. New prediction/correlation features, custom collectors, distributed tracing, a custom dashboard builder, a separate native mobile app, new transport protocols, commercialization and external publication are not commissioned by this redesign. Existing webhook delivery, profiles and storage behavior remain protected; their nonvisual obligations are mapped rather than discarded.
+The Overview now uses its current system assessment as the single page headline;
+the selected navigation item already identifies the route, so a second generic
+"Overview" heading is redundant. This source-level hierarchy candidate retains
+every assessment state and recovery action; exact-build visual review is still
+required.
 
-## Dossier decisions: preparation dispositions
+The five primary signals share one RCL surface. The overview now shows only
+current identity, value, evidence, and the detail action. Its five mini charts,
+chart-specific loading labels, and cross-route selected-sample/zoom state have
+been removed: they duplicated detail history while forcing five chart models
+into the always-open page. Full metric histories, time-range controls, sample
+inspection, and gaps remain on the metric detail routes; the incident timeline
+remains the overview's chronology. Narrow layouts use a compact ordered ledger;
+wide layouts align identity, value, and action. Shared row separators provide
+grouping. This is a source-level composition candidate; diagnosis speed, phone
+and desktop balance, and both appearances still require exact-build review.
 
-These dispositions define the delivery boundaries. Verify current source and served behavior for every affected journey and preserve applicable operator decisions.
+Phone navigation now uses RCL AppShell's `menu-tabs`: Overview, Forensics, Logs,
+and Capacity stay in the thumb bar; Scripts and Reports remain in the complete
+destination menu. This replaces the drawer-only phone path without removing
+routes. The four core diagnostic routes are a design hypothesis, not a measured
+usage ranking. The [dashboard-at-375px reference](https://www.tiktok.com/@designmotionhq/video/7700917868606639393)
+reinforces keeping decision-critical content directly readable and the full
+task reachable on a phone. The consumer test checks the tab/menu route sets and
+machine-preserving navigation; fit and appearance remain unverified under the
+capture hold.
 
-| Dossier item | Binding preparation disposition | Required delivery proof / escalation |
-|---|---|---|
-| D1 remote subject | Preserve verified existing remote capability. Never silently fall back to local data under a remote label. Unqualified actions remain explicit local-only/unavailable with an intentional return path; do not hide or remove local capability. New remote parity is not implied. | Operate subject switching and late results on affected routes. Raise a concrete owner choice only if an unavoidable tradeoff changes working capability or authority. |
-| D2 pause/follow | Label what is frozen per surface; never represent presentation pause as stopping collection/evaluation. Preserve useful historical selection and deliberate return to latest. | Operate polling, off-top readers, history selection and return; do not imply unified backend freeze. |
-| D3 investigation | Preserve actual auto-fix/profile authority, launch review, lifecycle and read-only reconciliation of an unknown result. No blind retry or implied time-range parameter. | Qualified disposable fixtures for admission/recovery; actual effect authority is checked separately at operation time. |
-| D4 settings/policy | Keep draft/effective/readback distinct, real units/bounds, whole-object Settings versus per-key Capacity semantics, and honest partial/unknown outcomes. Required transport repairs belong to their native owners within this outcome. | Operate save/reset, failure, delayed response, readback, newer drafts and subject change. No fictitious atomicity or confirmed defaults after load failure. |
-| D5 light/identity | Use verified original Vega logo bytes unchanged; design a calibrated light appearance within the same Optical hierarchy. | Inspect both appearances, compact identity and contrast. No generated replacement logo. |
-| D6 simulation | Preserve any currently useful demo/debug access with persistent simulation labeling; do not present canned output as host evidence. Relocation must preserve discoverability. | Prove the retained access path and distinct provenance. Removal of useful behavior needs a specific decision. |
-| D7 scripts | Preserve inspection and qualified execution. Builtins remain read-only when production rejects updates; preserve any verified existing custom-authoring capability. No invented clone/overlay persistence. | Exact content, viewer/editor authority, return state, complete stdout/stderr and unknown-run recovery. |
-| D8 inspection | Retain resource-detail routes at ordinary phone/desktop widths and selected five-chart overview; use an adjacent inspector only where it demonstrably fits. | Matching viewport/state comparisons and return continuity; no warning hero/slideshow substitution. |
-| D9 adoption | The current target, PRD and REQ-P0-007 describe the selected Vega experience. | Receiver verifies source precedence, requirement coverage and actual originals before enablement. |
-| D10 view entry | Viewing a route must not silently change the effective monitoring/collection state. Preserve an explicit activation control. | Inspect existing source first, then operate entry/return with collection on/off. Necessary behavior repair is in scope; retain current source/build evidence. |
+Remote machine identity, reachability, reading freshness, and retry used to be
+split between the persistent shell strip and a second Overview card. The
+candidate consolidates them into one machine context on every route. It keeps
+last-reading time, actual retry interval, paused and first-sample states, one
+single-flight retry, deliberate return to the local machine, and on-demand
+refresh/readiness details. The overview no longer reserves a second machine
+card or a separate layout branch. This is a reversible source change; exact
+phone/desktop density and screen-reader review remain held.
 
-## Acceptance
+The phone signal ledger keeps each reading's label and value together and leaves
+the detail action at the row edge. It replaces the narrow-screen four-part
+vertical stack while retaining freshness, unavailable reasons, units, and
+detail access. A source audit found the narrow-card
+fallback at 24rem also replaced this layout on standard phones: with the current
+16px app gutters, card inset, and borders, 360–375px viewports leave 294–309px
+for a row.
+The fallback now starts below 18rem, preserving the compact ledger at those
+widths and stacking only in narrower panes. Rollback is the single container
+threshold in `MetricCard.css`; exact viewport fit and trace legibility remain
+unverified under the hold.
 
-The orchestrator independently accepts each complete surface, not just its worker's report. Use focused regressions and relevant Test Genie phases under `docs/TESTING.md`, then the applicable integration gates. Do not require an unrelated certification run for each iteration. Requirement statuses and PRD checkboxes are earned from evidence, not changed during preparation.
+Capacity's weekly usage grid and 24-hour forecast preserve their pointer
+readout and now share it with keyboard users: one grid stop moves by weekday
+and hour, and one horizontal listbox stop moves through the forecast. The live
+readout and selected evidence stay the same for both inputs. The interaction
+can be rolled back in `UsageHeatmap.tsx`; focused component and page tests cover
+both paths. The visible focus ring remains in the feature stylesheet because
+BaseStyles 1.3.6 scopes its ring to RCL-marked controls and surfaces; attempts
+to open a governed BaseStyles draft by either library or catalog ID returned
+`not_found`. Move this rule to the shared owner once its draft route is
+available.
 
-For each affected surface record exact source/served build identity, governing originals and versions, applied amendment/refinement IDs, matching desktop/phone and dark/light captures, operated journeys and retained failure/recovery cases. Classify an independently verified improvement as an expected difference; missing behavior, unverified differences and actual defects remain open. A screenshot, comparison ledger, file count or passing suite alone is not completion.
+Route, metric-detail, and deferred Overview code loading now share one delayed,
+absolute RCL progress rail instead of generic card skeletons. It does not claim a
+destination layout or move content; quick chunk loads stay silent, sustained
+loads expose one polite status, and reduced-motion users receive no sweep. Data
+reads keep their real reserved skeletons. This is a source behavior contract,
+not a visual acceptance claim. Published Progress 1.0.8 does not honor reduced
+motion for linear indeterminate bars, so the app keeps a narrowly scoped
+cascade override while Progress 1.0.9-draft.1 carries the shared fix. Removing
+that override depends on a released and adopted RCL version.
 
-Verify keyboard/focus, labels, readable dense data, contrast, 44px targets, responsive bounds, safe areas, 200% zoom and reduced motion where applicable. Use lawful disposable/routed fixtures for effects; document any unavailable device, assistive-technology or live-remote proof and its return condition instead of inventing a pass. Synthetic fixtures stay labeled. Never interpolate missing observations as measurements or relabel unsupported/failed/stale data as healthy zeroes.
+Recent-change rows place relative time beside the concise event summary to
+reduce vertical scan cost. Opening an entry retains its exact time and full
+comparable evidence. The source tests preserve the detail action contract;
+rendered density remains unverified under the capture hold.
+
+### Independent source review and response — 2026-12-11
+
+A read-only hostile review found the missing inline CPU/memory process evidence,
+the unresolved Automatic Triggers summary, an unbounded investigation-cooldown
+read, and nested card framing in unknown-run recovery. The signal rows now
+restore opt-in CPU and memory attribution from the existing detailed-metrics
+response. The observation time gates the figures; stale, future, or missing-time
+data stays hidden. Remove the `quickProcesses` wiring and disclosure styles to
+roll this candidate back. Cooldown reads now use the shared request deadline and
+leave Retry available after timeout. Unknown-run recovery uses one warning alert
+inside its existing spawn surface rather than another card. These are source
+changes; their visual weight remains unreviewed on the held exact build.
+
+Automatic Triggers remains unresolved: current source and the service contract
+do not establish an authoritative five-family proximity/readiness source. No
+summary values are inferred from the unrelated investigation cooldown. Resolve
+through the existing DTI3 EX8/EX12 choice and operator review when the capture
+hold clears.
+
+## Scope
+
+Deliver all existing routes: `/`, `/metrics/cpu`, `/metrics/memory`, `/metrics/disk`, `/metrics/network`, `/metrics/gpu`, `/forensics`, `/logs`, `/capacity`, and `/scripts`. Cover the thirteen dossier surfaces: Overview; CPU/ownership; Memory/paging; Disk; Network; GPU; Forensics; Capacity/policy; Logs; Scripts; Investigations/reports; Settings/shared controls; Devices/infrastructure. Include cross-cutting shell, editors, motion, appearance, accessibility, unknown-result recovery, and source/build identity on every affected surface.
+
+Repair the UI, API/domain, and governed shared assets/contracts needed for those journeys. Inspect and improve shared RCL assets through drafts so other scenarios inherit genuine component fixes. Fix all six named product defects (sidebar adoption, missing disk history, chart navigation, hard-coded storage capacity, mount inventory, and pervasive spacing/nesting/polish), restore retained features, and remove orphaned code in the same change. Preserve PRD obligations and existing webhook, profile, and storage behavior. New prediction/correlation features, custom collectors, distributed tracing, a dashboard builder, a separate native mobile app, new transport protocols, commercialization, and external publication are outside this redesign.
+
+## Unresolved feature-retention decision
+
+**Inline signal quick-evidence disclosures remain an operator choice.** The
+current candidate restores a compact in-row CPU/memory process disclosure while
+retaining the detail routes. The expanded CPU, memory, disk, network, and GPU
+evidence remains in the corresponding detail views; the shortcut does provide
+faster in-place access, especially for CPU and memory attribution, so equivalent
+data does not prove equivalent diagnostic effort.
+
+The exact-build card must compare the current one-action row with the explicit
+quick-evidence control on phone and desktop, using a CPU incident and a memory
+pressure task. Record whether operators identify the top contributing process
+and reach the relevant history/evidence faster, alongside visual clutter,
+reflow, keyboard use, and unavailable-data behavior. Keep the control only if
+it improves diagnosis enough to justify its extra action; otherwise accept the
+single detail route. Until EX8/EX12 review and the operator's exact-build choice,
+the source simplification is a candidate, not an approved feature removal.
+
+**Automatic Triggers remains an owner decision; do not imply it was intentionally removed.** The former Dashboard showed threshold proximity and cooldown readiness for disk, CPU, memory, network, and process-anomaly triggers. The current Dashboard lacks that five-family summary. Current System Settings is authoritative for monitor activation and its exposed thresholds/policies, but it does not provide the summary's per-family proximity or cooldown readiness. A cooldown read remains available, but its in-memory value resets when the API service restarts; it does not establish durable history. Notification Hub controls delivery preferences, not trigger readiness.
+
+Evidence: [lost-function survey](<~/.vrooli/research/topics/design-to-implementation/runs/vega-issue-survey-20261112/LOST.md#1-automatic-triggers-panel-gone>), [InvestigationsSection.tsx](../../ui/src/features/investigations/components/InvestigationsSection.tsx), and [SystemSettingsModal.tsx](../../ui/src/features/settings/components/SystemSettingsModal.tsx).
+
+Prepare one phone-readable choice card through DTI3 EX8/EX12. Explain trigger, threshold proximity, and cooldown. Offer: (1) restore a read-only summary from an identified authoritative source, with proximity, freshness, and unsupported states; (2) place verified status in an existing screen with a clear path from Investigations; or (3) remove the capability. Show the exact build on affected phone and desktop states in both appearances, and record build identity and the operator's choice. Feature removal requires an explicit operator choice; it never auto-approves. Do not invent write controls or remove compatibility code before that decision. The DTI5 capture hold currently prevents this proof.
+
+## Preparation dispositions
+
+| Item | Preserve and verify |
+|---|---|
+| D1 Remote subject | Preserve verified remote capability. Never show local data under a remote label. Make local-only actions explicit and provide an intentional return path. Test switching and late results. |
+| D2 Pause and follow | State what is frozen; presentation pause must not imply collection or evaluation stopped. Preserve history selection and deliberate return to latest. Test polling and off-screen behavior. |
+| D3 Investigation | Preserve actual profile/auto-fix authority, launch review, lifecycle, and read-only reconciliation of unknown outcomes. No blind retry or implied time-range input. Prove with qualified disposable fixtures. |
+| D4 Settings and policy | Distinguish draft, effective, and readback values; preserve real units, bounds, whole-object Settings and per-key Capacity semantics, and honest partial/unknown outcomes. Test save, reset, failure, delay, newer drafts, and subject changes. |
+| D5 Light and identity | Use verified original Vega logo bytes unchanged. Calibrate light appearance within the new design and inspect both appearances, contrast, and compact identity. |
+| D6 Simulation | Preserve useful demo/debug access with persistent simulation labeling. Canned output must not appear to be host evidence. Prove discoverability and provenance. |
+| D7 Scripts | Preserve inspection and qualified execution, built-in read-only behavior where required, and verified custom authoring. Do not invent persistence. Prove content, authority, output, and unknown-run recovery. |
+| D8 Inspection | Prior chart proposals are not visual requirements. Choose evidence by diagnosis value; compare matching tasks, states, and viewports. |
+| D9 Adoption | The operator's first-principles mandate governs visual design; PRD and REQ-P0-007 govern product obligations. Verify source precedence, coverage, originals, and exact build. |
+| D10 View entry | Viewing a route must not silently change effective monitoring or collection state. Preserve explicit activation and verify entry/return with collection on and off. |
+
+## Acceptance gate
+
+Independently review each complete surface against real tasks on one exact build. Record source and served build identity, governing originals, applicable decisions, and matching phone/desktop captures in both appearances. Operate the journeys and relevant failure/recovery paths; classify expected differences, unresolved behavior, and defects. Route feature-removal cards through DTI3 EX8/EX12. A screenshot or passing suite alone is not acceptance.
+
+Verify keyboard and focus, labels, dense-data legibility, contrast, 44px targets, responsive bounds, safe areas, 200% zoom, and reduced motion where applicable. Use qualified disposable fixtures for effects. Record unavailable device or assistive-technology proof and its return condition rather than claiming a pass. Synthetic evidence must be labeled. Missing, invalid, stale, unsupported, or failed observations must never appear healthy or as measured zeroes.
+
+The DTI5 exact-build capture and DTI3 restart hold remains active. Do not capture or restart until released. Continue independent offline work. Whole-product acceptance, phone/desktop review in both appearances, named native-host qualification, and end-to-end incident recovery remain unproven.

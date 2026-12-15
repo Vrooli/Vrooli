@@ -5,79 +5,113 @@
 // a modal, not a dismissible banner and not a toast, because the condition it
 // describes is a persistent property of the window.
 //
-// It stays one line in every state, so its position and height never move as
-// the subject's presence changes. What needs explaining goes in the body, in
-// MachinePresenceNote, where a reader looks for content rather than chrome.
+// Identity, reading freshness, and recovery live together here so a remote
+// subject has one persistent, unambiguous context on every route.
 import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { LOADING_INDICATOR_DELAY_MS } from '../../../shared/asyncPresentation';
+import { usePendingIndicator } from '../../../shared/hooks/usePendingIndicator';
+import { useSingleFlightAction } from '../../../shared/hooks/useSingleFlightAction';
+import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
+import { formatDurationSeconds } from '../../../shared/utils/formatters';
 import { describeMachine, machinePresenceTone } from '../presence';
 import type { Machine } from '../../../types';
+import './machine-presence.css';
 
 interface MachineIdentityStripProps {
   machine: Machine;
   /** The polling loop has failed enough consecutive times to distrust the view. */
   isStale: boolean;
-  lastSuccessfulFetch: Date | null;
-  onRetry: () => void;
+  paused?: boolean;
+  lastSuccessfulFetch?: Date | null;
+  retryIntervalSeconds?: number;
+  firstSamplePending?: boolean;
+  refreshing?: boolean;
+  refreshError?: string;
+  onRetry: () => void | Promise<void>;
   onBackToLocal: () => void;
 }
-
-/** "2 minutes ago" — coarse on purpose; the exact stamp is in the note below. */
-const agoLabel = (date: Date): string => {
-  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (seconds < 60) return `${seconds} seconds ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours} hour${hours === 1 ? '' : 's'} ago`;
-};
 
 export const MachineIdentityStrip = ({
   machine,
   isStale,
-  lastSuccessfulFetch,
+  paused = false,
+  lastSuccessfulFetch = null,
+  retryIntervalSeconds = 0,
+  firstSamplePending = false,
+  refreshing = false,
+  refreshError,
   onRetry,
   onBackToLocal
 }: MachineIdentityStripProps) => {
+  const unreachable = !machine.dispatchable;
+  const needsRetry = unreachable || isStale || firstSamplePending || Boolean(refreshError);
+  const { pending: retryPending, run: retry } = useSingleFlightAction(onRetry);
+  const retrying = refreshing || retryPending;
+  const showRetrying = usePendingIndicator(retrying, LOADING_INDICATOR_DELAY_MS);
   const presence = describeMachine(machine);
   const tone = machinePresenceTone(presence, isStale);
-  const unreachable = tone === 'unreachable';
   const losing = tone === 'stale';
+  const stateLabel = tone === 'unreachable' ? 'Unavailable' : paused ? 'Paused' : losing ? 'Updates delayed' : 'Remote';
+  const badgeTone = tone === 'unreachable' || losing || refreshError ? 'warning' : 'neutral';
+  const readiness = machine.readiness ?? [];
+
+  const freshness = unreachable
+    ? `No readings · ${presence.age ? `last seen ${presence.age} ago` : 'never seen'}`
+    : firstSamplePending
+      ? 'Waiting for the first reading'
+      : losing
+        ? `${lastSuccessfulFetch ? `Last reading ${lastSuccessfulFetch.toLocaleTimeString(undefined, { hour12: false })}` : 'No reading yet'} · ${paused ? 'monitoring paused' : `retrying every ${formatDurationSeconds(retryIntervalSeconds)}`}`
+        : refreshError
+          ? 'Could not refresh readings'
+          : null;
 
   return (
-    <div className="machine-strip" data-tone={tone} role="status" aria-live="polite">
+    <div className="machine-strip" data-tone={tone} data-testid="machine-identity-strip" role="status" aria-live="polite">
       <div className="machine-strip__bar">
-        <div className="machine-strip__identity">
-          <span className={`machine-led machine-led--${tone}`} aria-hidden="true" />
-          {losing ? (
-            <span>
-              <b>{machine.name}</b> stopped responding
-              {lastSuccessfulFetch ? ` ${agoLabel(lastSuccessfulFetch)} — showing its last reading` : ' — no reading has been received'}
-            </span>
-          ) : unreachable ? (
-            <span>
-              <b>{machine.name}</b> is {presence.unreachableReason} &mdash; no readings are available from it
-            </span>
-          ) : (
-            <span>
-              Viewing <b>{machine.name}</b> &mdash; {presence.platform}, not this computer
-            </span>
+        <div className="machine-strip__content">
+          <div className="machine-strip__identity">
+            <span><b>{machine.name}</b> · {presence.platform}</span>
+            <StatusBadge tone={badgeTone}>{stateLabel}</StatusBadge>
+          </div>
+          {freshness && <p className="machine-strip__freshness">{freshness}</p>}
+          {unreachable && readiness.length > 0 && (
+            <details className="machine-strip__details">
+              <summary>Connection checks · {readiness.filter(fact => fact.passed).length}/{readiness.length} ready</summary>
+              <p>{presence.unreachableReason ? `Unavailable: ${presence.unreachableReason}. ` : ''}Check the connection in vrooli-bridge and relink if needed.</p>
+              <ul className="machine-strip__readiness">
+                {readiness.map(fact => (
+                  <li key={fact.identity} data-passed={fact.passed}>
+                    <span aria-hidden="true">{fact.passed ? '✓' : '✕'}</span>
+                    <span className="rcl-visually-hidden">{fact.passed ? 'passing' : 'failing'}</span>
+                    {fact.identity.replace(/_/g, ' ')}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {refreshError && (
+            <details className="machine-strip__details">
+              <summary>Refresh details</summary>
+              <p>{refreshError}</p>
+            </details>
           )}
         </div>
 
         <div className="machine-strip__actions">
-          {presence.grantLabel && !unreachable ? (
-            <span className="machine-chip" title={presence.grantDetail}>{presence.grantLabel}</span>
+          {presence.grantLabel && tone !== 'unreachable' ? (
+            <StatusBadge title={presence.grantDetail}>{presence.grantLabel}</StatusBadge>
           ) : null}
-          {losing || unreachable ? (
-            <button type="button" className="machine-strip__button" onClick={onRetry}>
+          {needsRetry ? (
+            <ActionButton type="button" data-testid="machine-strip-retry" disabled={retrying} pending={showRetrying} pendingLabel={refreshing && firstSamplePending ? 'Reading…' : 'Retrying…'} onClick={() => { void retry().catch(() => undefined); }}>
               <RefreshCw size={13} aria-hidden="true" />
-              Retry now
-            </button>
+              {firstSamplePending ? 'Read now' : 'Retry now'}
+            </ActionButton>
           ) : null}
-          <button type="button" className="machine-strip__button" data-testid="back-to-local" onClick={onBackToLocal}>
+          <ActionButton type="button" data-testid="back-to-local" onClick={onBackToLocal}>
             <ArrowLeft size={13} aria-hidden="true" />
             Back to this computer
-          </button>
+          </ActionButton>
         </div>
       </div>
     </div>

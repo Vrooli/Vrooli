@@ -31,5 +31,10 @@ func collectPlatformMemory(context.Context, *MemoryCollector, hostinventory.Snap
 	if ret == 0 {
 		return platformMemoryReading{status: "failed", reason: fmt.Sprintf("GlobalMemoryStatusEx: %v", callErr), provenance: "Windows GlobalMemoryStatusEx"}
 	}
-	return memoryReadingFromBytes(status.TotalPhys, status.AvailPhys, 0, 0, status.TotalPageFile, status.AvailPageFile, "Windows GlobalMemoryStatusEx")
+	reading := memoryReadingFromBytes(status.TotalPhys, status.AvailPhys, status.TotalPageFile, status.AvailPageFile, "Windows GlobalMemoryStatusEx")
+	// TotalPageFile is the system commit limit, not an isolated swap-capacity
+	// observation. Keep it out of swap usage rather than projecting a false
+	// cross-platform comparison.
+	reading.swap = nil
+	return reading
 }

@@ -4,6 +4,7 @@ package collectors
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -18,18 +19,28 @@ type SnapshotProvider interface {
 	Snapshot(ctx context.Context) (hostinventory.Snapshot, error)
 }
 
+// ErrStaleHostSnapshot means the provider could not refresh its cached host
+// observations. The accompanying snapshot may be useful for diagnosis, but
+// collectors must preserve its original observation times and must not report
+// its values as current measurements.
+var ErrStaleHostSnapshot = errors.New("cached host snapshot is stale")
+
 // CachedSnapshotProvider memoizes the most recent snapshot for a short TTL so
 // collectors that fire within the same cycle (or back-to-back on-demand reads)
 // reuse one probe. It is safe for concurrent use.
 type CachedSnapshotProvider struct {
-	ttl     time.Duration
-	collect func(ctx context.Context) (hostinventory.Snapshot, error)
-	now     func() time.Time
+	ttl        time.Duration
+	retryAfter time.Duration
+	collect    func(ctx context.Context) (hostinventory.Snapshot, error)
+	now        func() time.Time
 
-	mu       sync.Mutex
-	cached   hostinventory.Snapshot
-	cachedAt time.Time
-	hasValue bool
+	mu            sync.Mutex
+	cached        hostinventory.Snapshot
+	cachedAt      time.Time
+	hasValue      bool
+	lastFailureAt time.Time
+	lastError     error
+	hasError      bool
 }
 
 // NewCachedSnapshotProvider builds a provider backed by the real host inventory.
@@ -40,9 +51,10 @@ func NewCachedSnapshotProvider(ttl time.Duration) *CachedSnapshotProvider {
 		ttl = 5 * time.Second
 	}
 	return &CachedSnapshotProvider{
-		ttl:     ttl,
-		collect: hostinventory.Collect,
-		now:     time.Now,
+		ttl:        ttl,
+		retryAfter: time.Second,
+		collect:    hostinventory.Collect,
+		now:        time.Now,
 	}
 }
 
@@ -51,22 +63,45 @@ func (p *CachedSnapshotProvider) Snapshot(ctx context.Context) (hostinventory.Sn
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if p.hasValue && p.now().Sub(p.cachedAt) < p.ttl {
-		return p.cached, nil
+	if p.hasValue {
+		age := p.now().Sub(p.cachedAt)
+		if age >= 0 && age < p.ttl {
+			return p.cached, nil
+		}
+	}
+	now := p.now()
+	retryAfter := p.retryAfter
+	if retryAfter <= 0 {
+		retryAfter = time.Second
+	}
+	if p.hasError && now.Sub(p.lastFailureAt) < retryAfter {
+		return p.lastResult()
 	}
 	snap, err := p.collect(ctx)
 	if err != nil {
-		// Serve a stale snapshot rather than nothing when a probe transiently
-		// fails; collectors already tolerate zero-valued fields.
+		p.lastFailureAt = p.now()
+		p.lastError = err
+		p.hasError = true
+		// Retain the last facts for diagnosis, while making staleness explicit
+		// so downstream collectors cannot silently relabel them as current.
 		if p.hasValue {
-			return p.cached, nil
+			return p.cached, errors.Join(ErrStaleHostSnapshot, err)
 		}
 		return snap, err
 	}
 	p.cached = snap
 	p.cachedAt = p.now()
 	p.hasValue = true
+	p.lastError = nil
+	p.hasError = false
 	return snap, nil
+}
+
+func (p *CachedSnapshotProvider) lastResult() (hostinventory.Snapshot, error) {
+	if p.hasValue {
+		return p.cached, errors.Join(ErrStaleHostSnapshot, p.lastError)
+	}
+	return hostinventory.Snapshot{}, p.lastError
 }
 
 // defaultSnapshotProvider is the per-collector fallback used when no shared

@@ -1,6 +1,9 @@
 package devicegraph
 
-import "math"
+import (
+	"math"
+	"time"
+)
 
 // ThermalSummary is the compact thermal evidence consumed by high-frequency
 // metric views. The device graph remains the owner of sensor enumeration and
@@ -11,6 +14,7 @@ type ThermalSummary struct {
 	Status       string
 	Reason       string
 	Provenance   string
+	ObservedAt   time.Time
 }
 
 // SummarizeThermal returns the hottest readable thermal sensor and the nearest
@@ -21,6 +25,7 @@ func (g Graph) SummarizeThermal() ThermalSummary {
 		Status:     "unsupported",
 		Reason:     "the cached device graph exposes no readable thermal sensor",
 		Provenance: "cached device graph thermal sensors",
+		ObservedAt: g.CollectedAt,
 	}
 	hottest := -math.MaxFloat64
 	seenSensor := false
@@ -29,6 +34,11 @@ func (g Graph) SummarizeThermal() ThermalSummary {
 		temperature, hasTemperature := device.Readings[readingTemperature]
 		if !hasTemperature {
 			continue
+		}
+		if math.IsNaN(temperature) || math.IsInf(temperature, 0) || temperature < -273.15 {
+			summary.Status = "failed"
+			summary.Reason = "a thermal sensor returned an invalid temperature"
+			return summary
 		}
 		if temperature > hottest {
 			hottest = temperature

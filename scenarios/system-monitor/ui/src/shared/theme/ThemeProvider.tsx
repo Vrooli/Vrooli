@@ -40,7 +40,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(getInitialTheme);
 
   const applyTheme = useCallback((t: Theme) => {
-    document.documentElement.setAttribute('data-theme', t);
+    const root = document.documentElement;
+    root.dataset.theme = t;
+    root.style.colorScheme = t;
+    const background = getComputedStyle(root).getPropertyValue('--color-background').trim();
+    if (background) document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', background);
     try {
       localStorage.setItem(STORAGE_KEY, t);
     } catch {

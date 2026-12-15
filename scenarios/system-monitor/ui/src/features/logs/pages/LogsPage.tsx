@@ -1,15 +1,21 @@
+import { Alert } from '@vrooli/react-component-library/Alert/1';
+import { PageHeader } from '@vrooli/react-component-library/PageHeader/2';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { fetchBoots, fetchUnits } from '../api';
-import { FilterBar } from '../components/FilterBar';
+import { LogsFilterControls } from '../components/LogsFilterControls';
 import { LogTable } from '../components/LogTable';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { RefreshControl } from '../components/RefreshControl';
+import { ActionButton } from '../../../shared/components/ActionButton';
 import { useLogQuery } from '../hooks/useLogQuery';
 import { initialState, type LogQueryState } from '../hooks/logQueryReducer';
 import { filtersFromLogUrl, logUrlWithFilters } from '../urlState';
 import { useLogStream } from '../hooks/useLogStream';
 import { emptyFilters, type BootRecord, type LogEntry } from '../types';
+import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { useTimeRange } from '../../../shared/time/TimeRangeContext';
+import { appShellMain, appShellScrollTop, setAppShellScrollTop } from '../../../shared/dom/appShellScroll';
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import '../logs.css';
 
 const JsonEvidenceReader = lazy(() => import('../../../shared/components/JsonEvidenceReader').then(module => ({ default: module.JsonEvidenceReader })));
@@ -32,6 +38,8 @@ let routeSnapshot: RouteSnapshot | undefined;
 // Small browser/assistive-technology adjustments to the header do not move
 // the reader away from the live edge. Larger page scrolls still pause it.
 const PAGE_TOP_TOLERANCE = 24;
+const readPageScroll = appShellScrollTop;
+const setPageScroll = setAppShellScrollTop;
 export const clearLogsRouteSnapshot = () => { routeSnapshot = undefined; };
 
 export const LogsPage = () => {
@@ -52,7 +60,7 @@ export const LogsPage = () => {
   const [readerOpen, setReaderOpen] = useState(restored?.readerOpen ?? false);
   const [rawOpen, setRawOpen] = useState(false);
   const [resuming, setResuming] = useState(false);
-  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 48rem)').matches);
+  const phone = useMediaQuery('(max-width: 48rem)');
   const { cancel, cancelBackground } = query;
   const wasGlobalPaused = useRef(globalPaused);
   const listScroll = useRef(restored?.readerListScroll ?? 0);
@@ -64,13 +72,6 @@ export const LogsPage = () => {
   const snapshotRef = useRef<RouteSnapshot | undefined>(undefined);
 
   useEffect(() => {
-    const media = window.matchMedia('(max-width: 48rem)');
-    const change = () => { setPhone(media.matches); };
-    media.addEventListener?.('change', change);
-    return () => { media.removeEventListener?.('change', change); };
-  }, []);
-
-  useEffect(() => {
     const onPop = () => {
       if (rawOpen) {
         setRawOpen(false);
@@ -80,7 +81,7 @@ export const LogsPage = () => {
       if (!readerOpen) return;
       setReaderOpen(false);
       requestAnimationFrame(() => {
-        window.scrollTo(0, listScroll.current);
+        setPageScroll(listScroll.current);
         scrollListToOffset.current?.(tableScroll.current);
         requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.log-row__select[aria-pressed="true"]')?.focus({ preventScroll: true }));
       });
@@ -95,7 +96,7 @@ export const LogsPage = () => {
     query.cancel();
     stream.setAtTop(false);
     if (phone) {
-      listScroll.current = window.scrollY;
+      listScroll.current = readPageScroll();
       window.history.pushState({ ...window.history.state, vegaLogReader: true }, '');
       setReaderOpen(true);
     }
@@ -163,34 +164,35 @@ export const LogsPage = () => {
   useEffect(() => {
     if (!restored) return;
     if (restored.readerOpen && phone && !window.history.state?.vegaLogReader) window.history.pushState({ ...window.history.state, vegaLogReader: true }, '');
-    requestAnimationFrame(() => { window.scrollTo(0, restored.pageScroll); });
+    requestAnimationFrame(() => { setPageScroll(restored.pageScroll); });
   }, []); // Restore once when this route is mounted.
 
   useEffect(() => {
     const onScroll = () => {
-      pageScroll.current = window.scrollY;
-      if (window.scrollY > PAGE_TOP_TOLERANCE && atTop) {
+      const scrollTop = readPageScroll();
+      pageScroll.current = scrollTop;
+      if (scrollTop > PAGE_TOP_TOLERANCE && atTop) {
         cancelBackground();
         setAtTop(false);
       }
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => { window.removeEventListener('scroll', onScroll); };
+    const shell = appShellMain();
+    if (!shell) return;
+    shell.addEventListener('scroll', onScroll, { passive: true });
+    return () => { shell.removeEventListener('scroll', onScroll); };
   }, [cancelBackground, atTop, setAtTop]);
 
   const onPageBack = () => { query.prevPage(); };
   const onPageForward = () => { query.nextPage(); };
   const showingPreviousQuery = !!query.loadedPage && query.loadedPage.filters !== query.filters;
+  const showLogTable = query.entries.length > 0 || query.isLoading
+    || (!!query.loadedPage && query.available && !query.error);
   const selectedOffPage = !!selected && !query.entries.some(entry => entry === selected || (!!entry.cursor && entry.cursor === selected.cursor));
 
   return (
     <section className="logs-page">
       <div hidden={rawOpen || (phone && readerOpen)}>
-      <header
-        className="flex-row-center"
-        data-sm-style="sm-style-740d1580c7"
-      >
-        <h2 data-sm-style="sm-style-2a0ca8350a">Logs</h2>
+      <PageHeader title="Logs" titleTestId="system-monitor-logs" actions={(
         <RefreshControl
           paused={stream.paused || globalPaused}
           globalPaused={globalPaused}
@@ -206,11 +208,11 @@ export const LogsPage = () => {
           isLoading={query.isLoading}
           atTop={stream.atTop}
         />
-      </header>
+      )} />
 
       <details className="logs-filters" open={!phone || undefined}>
       <summary>Filters</summary>
-      <FilterBar
+      <LogsFilterControls
         filters={query.filters}
         units={units}
         boots={boots}
@@ -219,21 +221,25 @@ export const LogsPage = () => {
       />
       </details>
 
-      <p className="text-xs text-muted" data-sm-style="sm-style-8251b5082c">
-        Shared time range: {range.label}; log query: {query.filters.since || 'any start'} to {query.filters.until || 'any end'}
-        {globalPaused ? ' · log updates paused' : ''}
+      <p className="text-xs text-muted logs-query-context" aria-label="Current log query">
+        {range.label}
+        {query.filters.units.length > 0 && ` · ${query.filters.units.join(', ')}`}
+        {query.filters.priority && ` · Priority ${query.filters.priority}`}
+        {query.filters.boot && ` · Boot ${query.filters.boot}`}
+        {query.filters.grep && ` · Grep ${query.filters.grep}`}
+        {query.filters.kernel && ' · Kernel only'}
+        {query.filters.limit !== 200 && ` · Limit ${query.filters.limit}`}
       </p>
-      <p className="text-xs text-muted">{query.filters.units.join(', ') || 'All units'} · {query.filters.priority ? `Priority ${query.filters.priority}` : 'Any priority'} · {query.filters.boot || 'All boots'} · {query.filters.grep ? `Grep: ${query.filters.grep}` : 'No grep'} · {query.filters.kernel ? 'Kernel only' : 'All sources'} · Limit {query.filters.limit}</p>
       {rangeReset && <p role="status" className="text-xs text-muted">The shared time range changed while away; the previous log query and selection were reset.</p>}
       {(stream.paused || globalPaused || !stream.atTop || query.cursorStack.length > 0) && <div className="logs-follow-status">
         {(stream.paused || globalPaused || !stream.atTop) && <p role="status" className="text-xs text-muted">
           Log updates paused{query.entries[0]?.timestamp ? ` · latest shown: ${query.entries[0].timestamp}` : ''}. Host collection continues.
         </p>}
-        {(!stream.atTop || query.cursorStack.length > 0) && <button type="button" className="header-button" onClick={() => {
+        {(!stream.atTop || query.cursorStack.length > 0) && <ActionButton type="button" onClick={() => {
           void query.returnToLatest().then(ok => {
-            if (ok) { scrollListToTop.current?.(); window.scrollTo({ top: 0, behavior: 'auto' }); stream.setAtTop(true); }
+            if (ok) { scrollListToTop.current?.(); setPageScroll(0); stream.setAtTop(true); }
           });
-        }}>Return to latest</button>}
+        }} variant="secondary">Return to latest</ActionButton>}
       </div>}
       {resuming && !stream.paused && stream.atTop && !globalPaused && <p role="status" className="text-xs text-muted">Fetching latest log entries…</p>}
 
@@ -241,62 +247,69 @@ export const LogsPage = () => {
           previously rendered as the same neutral card, leaving the severity
           carried by the sentence alone. */}
       {query.error && (
-        <div className="card card--excursion" role="alert">
-          <p className="eyebrow card--excursion__label">Could not load this page</p>
-          <p className="capacity-blind__body">{query.error}</p>
-          <p className="text-xs text-muted">{query.loadedPage ? 'The last loaded page is retained.' : 'The query has not returned a page.'} Retry the query or change the filters.</p>
-          {query.cursorStack.length > 0 && <p className="text-xs text-muted">If the cursor no longer works, Return to latest restarts this interval; your position may change.</p>}
-          <button type="button" className="header-button" onClick={query.retryFailed}>{query.retryCursorStack === undefined ? 'Retry query' : query.retryCursorStack.length > query.cursorStack.length ? 'Retry older' : 'Retry newer'}</button>
-          {query.loadedPage && <button type="button" className="header-button" onClick={query.restoreLoaded}>Back to last loaded page</button>}
-        </div>
+        <Alert
+          tone="danger"
+          title="Could not load this page"
+          descriptionAs="div"
+          description={(
+            <>
+              <p>{query.error}</p>
+              <p>{query.loadedPage ? 'The last loaded page is retained.' : 'The query has not returned a page.'} Retry the query or change the filters.</p>
+              {query.cursorStack.length > 0 && <p>If the cursor no longer works, Return to latest restarts this interval; your position may change.</p>}
+            </>
+          )}
+          actions={(
+            <>
+              <ActionButton type="button" onClick={query.retryFailed}>{query.retryCursorStack === undefined ? 'Retry query' : query.retryCursorStack.length > query.cursorStack.length ? 'Retry older' : 'Retry newer'}</ActionButton>
+              {query.loadedPage && <ActionButton type="button" onClick={query.restoreLoaded}>Back to last loaded page</ActionButton>}
+            </>
+          )}
+        />
       )}
 
       {!query.available && query.reason && (
-        <div className="card capacity-blind" role="status">
-          <p className="eyebrow capacity-blind__label">Logs unreadable on this host</p>
-          <p className="capacity-blind__body">{query.reason}</p>
-          {query.loadedPage && <button type="button" className="header-button" onClick={query.restoreLoaded}>Back to last loaded page</button>}
-        </div>
+        <Alert
+          tone="info"
+          title="Logs unreadable on this host"
+          description={query.reason}
+          actions={query.loadedPage ? <ActionButton type="button" onClick={query.restoreLoaded}>Back to last loaded page</ActionButton> : undefined}
+        />
       )}
       {showingPreviousQuery && query.loadedPage && <p role="status" className="text-xs text-muted">
         Showing last loaded page {query.loadedPage.cursorStack.length + 1}: {query.loadedPage.filters.units.join(', ') || 'all units'} · priority {query.loadedPage.filters.priority || 'any'} · {query.loadedPage.filters.since || 'any start'} to {query.loadedPage.filters.until || 'any end'} · boot {query.loadedPage.filters.boot || 'all'} · grep {query.loadedPage.filters.grep || 'none'} · {query.loadedPage.filters.kernel ? 'kernel only' : 'all sources'} · limit {query.loadedPage.filters.limit}. The current query is shown above.
       </p>}
-      {query.retryFilters && !showingPreviousQuery && <button type="button" className="header-button" onClick={query.retryPreviousQuery}>Retry previous query</button>}
+      {query.retryFilters && !showingPreviousQuery && <ActionButton type="button" onClick={query.retryPreviousQuery} variant="secondary">Retry previous query</ActionButton>}
 
-      <div className="logs-reader-layout" data-sm-style="sm-style-323fdcc1e0">
+      <div className="logs-reader-layout mt-md">
         <div>
-        {(query.entries.length > 0 || (query.available && !query.error && !query.isLoading)) && <LogTable entries={query.entries} initialScrollOffset={restored?.tableScroll} scrollToOffsetRef={scrollListToOffset} readScrollOffsetRef={readListOffset} onScrollOffset={offset => { if (!rawOpen && !(phone && readerOpen)) tableScroll.current = offset; }} onScrollTopChange={(atTop) => {
+        {showLogTable && <LogTable entries={query.entries} loading={query.isLoading && query.entries.length === 0} initialScrollOffset={restored?.tableScroll} scrollToOffsetRef={scrollListToOffset} readScrollOffsetRef={readListOffset} onScrollOffset={offset => { if (!rawOpen && !(phone && readerOpen)) tableScroll.current = offset; }} onScrollTopChange={(atTop) => {
           if (!atTop && stream.atTop) { query.cancelBackground(); stream.setAtTop(false); }
         }} onSelect={selectEntry} selected={selected} scrollToTopRef={scrollListToTop} />}
+        {!showLogTable && !query.error && !query.reason && <SurfaceCard className="p-md text-sm text-muted" role="status">Waiting for the first log page.</SurfaceCard>}
         </div>
         {!phone && selected && <div>{selectedOffPage && <p className="text-xs text-muted">Selected entry is from a previously loaded page.</p>}<LogDetail entry={selected} onRaw={openRaw} /></div>}
       </div>
 
-      <div
-        className="logs-pagination flex-row-center"
-        data-sm-style="sm-style-336c723ae0"
-      >
-        <button
+      <div className="logs-pagination flex-row-center">
+        <ActionButton
           type="button"
-          className="header-button"
           onClick={onPageBack}
           disabled={showingPreviousQuery || query.isLoading || query.cursorStack.length === 0}
+          variant="secondary"
         >
           ← Newer
-        </button>
-        <button
+        </ActionButton>
+        <ActionButton
           type="button"
-          className="header-button"
           onClick={onPageForward}
           disabled={showingPreviousQuery || query.isLoading || !query.nextCursor}
+          variant="secondary"
         >
           Older →
-        </button>
+        </ActionButton>
         <span className="text-xs text-muted">
-          {query.entries.length} entries returned · page {(query.loadedPage?.cursorStack.length ?? 0) + 1} · total unknown
+          {query.entries.length} entries · page {(query.loadedPage?.cursorStack.length ?? 0) + 1}
         </span>
-        {!query.isLoading && !showingPreviousQuery && query.cursorStack.length === 0 && <span className="text-xs text-muted">Newer unavailable: already at the first loaded page.</span>}
-        {!query.isLoading && !showingPreviousQuery && !query.nextCursor && <span className="text-xs text-muted">Older unavailable: no cursor returned.</span>}
       </div>
       </div>
       {phone && readerOpen && !rawOpen && selected && <LogDetail entry={selected} onBack={closeReader} onRaw={openRaw} />}
@@ -330,8 +343,8 @@ function LogDetail({ entry, onBack, onRaw }: { entry: LogEntry; onBack?: () => v
     ['Process ID', entry.pid == null ? 'Not reported' : String(entry.pid)], ['Boot', entry.bootId || 'Not reported'],
     ['Timestamp', entry.timestamp || 'Not reported'], ['Priority', String(entry.priority)], ['Cursor', entry.cursor || 'Not reported'],
   ];
-  return <article className="log-detail card" aria-label="Selected log entry">
-    {onBack && <button type="button" className="header-button" onClick={onBack}>← Back to logs</button>}
+  return <SurfaceCard className="log-detail" role="article" aria-label="Selected log entry">
+    {onBack && <ActionButton type="button" onClick={onBack} variant="secondary">← Back to logs</ActionButton>}
     <h2 ref={heading} tabIndex={onBack ? -1 : undefined}>Log entry</h2>
     <div className="log-detail__identity">
       <time dateTime={validTime ? entry.timestamp : undefined}>{validTime ? entry.timestamp : entry.timestamp ? 'Time unrecognized' : 'Time not reported'}</time>
@@ -341,11 +354,11 @@ function LogDetail({ entry, onBack, onRaw }: { entry: LogEntry; onBack?: () => v
     <h3>Message</h3>
     <pre className="log-detail__message">{entry.message || entry.raw || 'No message reported'}</pre>
     <div className="log-detail__actions">
-      {entry.message && <button type="button" className="header-button" onClick={() => { void copyMessage(); }}>Copy message</button>}
-      {entry.raw?.trimStart().startsWith('{') && <button type="button" className="header-button log-detail__raw" onClick={onRaw}>Raw metadata</button>}
+      {entry.message && <ActionButton type="button" onClick={() => { void copyMessage(); }} variant="secondary">Copy message</ActionButton>}
+      {entry.raw?.trimStart().startsWith('{') && <ActionButton type="button" className="log-detail__raw" onClick={onRaw} variant="secondary">Raw metadata</ActionButton>}
       <span role="status" className="text-xs text-muted">{copyStatus}</span>
     </div>
     <h3>Entry details</h3>
     <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-  </article>;
+  </SurfaceCard>;
 }

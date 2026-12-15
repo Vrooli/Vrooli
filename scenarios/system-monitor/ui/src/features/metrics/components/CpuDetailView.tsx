@@ -1,3 +1,4 @@
+import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { useMemo } from 'react';
 import { Cpu } from 'lucide-react';
 
@@ -11,30 +12,71 @@ import type {
   MetricValue
 } from '../../../types';
 import { DetailSection, MetricDetailLayout, MetricLineChart } from './MetricDetailViews';
-import { formatProtoTimestamp } from '../../../shared/utils/formatters';
+import { formatDurationSeconds, formatProtoTimestamp } from '../../../shared/utils/formatters';
 import { buildSingleSeriesData } from '../../../shared/utils/chartData';
-import { renderProcessTable } from './MetricRenderHelpers';
+import { hasMeasuredProcessCpu, ProcessEvidenceList, processCpuPercent, processCpuSeconds } from './MetricRenderHelpers';
 import type { APIError } from '../../../types';
+import { formatMetricValueLabel, measuredValueInUnit } from '../metricEvidence';
+import { resolveMetricCardMeasurement } from '../metricCardModel';
+import { useTimeRange } from '../../../shared/time/TimeRangeContext';
+import { metricHistoryChartStatus } from '../metricLineChartModel';
+import { Progress } from '@vrooli/react-component-library/Progress/1';
+
 
 export interface CpuDetailViewProps {
   metrics: MetricsResponse | null;
   detailedMetrics: DetailedMetrics | null;
+  detailedMetricsError?: APIError | null;
   processMonitorData: ProcessMonitorData | null;
+  processError?: APIError | null;
+  processUnavailableReason?: string | null;
+  onRetryProcesses?: () => void;
   metricHistory: MetricHistory | null;
   historyError?: APIError | null;
-  onRetryHistory?: () => void;
   onBack: () => void;
 }
 
-export const CpuDetailView = ({ metrics, detailedMetrics, processMonitorData, metricHistory, historyError, onRetryHistory, onBack }: CpuDetailViewProps) => {
-  const cpuUsage = detailedMetrics?.cpuDetails?.usage ?? (metrics?.cpu?.state?.case === 'measured' ? metrics.cpu.state.value : undefined);
+export const CpuDetailView = ({ metrics, detailedMetrics, detailedMetricsError, processMonitorData, processError, processUnavailableReason, onRetryProcesses, metricHistory, historyError, onBack }: CpuDetailViewProps) => {
+  const { range } = useTimeRange();
+  const detailUsage = resolveMetricCardMeasurement({ type: 'cpu', metric: detailedMetrics?.cpuDetails?.usageState });
+  const overviewUsage = resolveMetricCardMeasurement({ type: 'cpu', metric: metrics?.cpu });
+  const cpuUsage = detailUsage.resolvedValue ?? overviewUsage.resolvedValue;
+  const cpuUsageIssue = cpuUsage === null
+    ? [detailUsage.reason, overviewUsage.reason].find(reason => reason && reason !== 'No current reading available')
+    : undefined;
   const cpuData = useMemo(() => buildSingleSeriesData(metricHistory?.cpu), [metricHistory?.cpu]);
+  const cpuChartData = useMemo(() => cpuData.map(point => ({ timestamp: point.timestamp, value: point.value })), [cpuData]);
   const topProcesses = detailedMetrics?.cpuDetails?.topProcesses;
   const topCPUSecondsProcesses = detailedMetrics?.cpuDetails?.topCpuSecondsProcesses;
+  const measuredCPUProcesses = topProcesses?.filter(hasMeasuredProcessCpu);
   const cpuDetails = detailedMetrics?.cpuDetails;
-  const historyStatus = historyError && !metricHistory?.windowStart ? 'error' : metricHistory === null ? 'loading' : 'ready';
-  const modeHistory = useMemo(() => mergeSeries(metricHistory?.cpuModeIowait, metricHistory?.cpuModeSteal), [metricHistory?.cpuModeIowait, metricHistory?.cpuModeSteal]);
-  const stallHistory = useMemo(() => mergeSeries(metricHistory?.cpuStallSome, metricHistory?.cpuStallFull), [metricHistory?.cpuStallSome, metricHistory?.cpuStallFull]);
+  const perCoreEntries = useMemo(
+    () => Object.entries(cpuDetails?.perCoreUtilization ?? {}).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })),
+    [cpuDetails?.perCoreUtilization],
+  );
+  const historyStatus = metricHistoryChartStatus(metricHistory, Boolean(historyError), range.seconds);
+  const thermalTemperature = cpuDetails?.thermalTemperatureCelsius;
+  const thermalContext = thermalTemperature
+    ? [
+        thermalTemperature.provenance ? `Source · ${thermalTemperature.provenance}` : undefined,
+        Number.isFinite(thermalTemperature.freshnessSeconds) && thermalTemperature.freshnessSeconds >= 0
+          ? `Observed ${formatDurationSeconds(thermalTemperature.freshnessSeconds)} ago`
+          : thermalTemperature.observedAt ? `Observed ${formatProtoTimestamp(thermalTemperature.observedAt)}` : undefined,
+      ].filter((part): part is string => Boolean(part)).join(' · ')
+    : '';
+  const modeHistory = useMemo(() => mergeSeries(
+    metricHistory?.cpuModeIowait, 'iowait', metricHistory?.cpuModeSteal, 'steal'
+  ), [metricHistory?.cpuModeIowait, metricHistory?.cpuModeSteal]);
+  const stallHistory = useMemo(() => mergeSeries(
+    metricHistory?.cpuStallSome, 'some', metricHistory?.cpuStallFull, 'full'
+  ), [metricHistory?.cpuStallSome, metricHistory?.cpuStallFull]);
+  const processHistory = useMemo(() => mergeProcessHistory(
+    metricHistory?.processTotalCount, metricHistory?.processZombieCount, metricHistory?.processHighThreadCount
+  ), [metricHistory?.processTotalCount, metricHistory?.processZombieCount, metricHistory?.processHighThreadCount]);
+  const chartSeries = useMemo(
+    () => [cpuChartData, modeHistory, stallHistory, processHistory],
+    [cpuChartData, modeHistory, stallHistory, processHistory],
+  );
 
   const subhead = detailedMetrics?.timestamp
     ? `Updated ${formatProtoTimestamp(detailedMetrics.timestamp)}`
@@ -43,150 +85,234 @@ export const CpuDetailView = ({ metrics, detailedMetrics, processMonitorData, me
   return (
     <MetricDetailLayout
       layoutId="cpu"
-      title="CPU PERFORMANCE"
+      title="CPU"
       icon={<Cpu size={22} />}
-      headline={cpuVerdict(cpuDetails, cpuUsage)}
+      headline={cpuVerdict(cpuDetails, cpuUsage, cpuUsageIssue)}
       subhead={subhead}
       onBack={onBack}
+      chartSeries={chartSeries}
+      historyStatus={historyStatus}
     >
-      {historyError && <section className="card mb-lg" role="alert" aria-label="CPU history refresh failed">
-        <h2 className="section-heading">CPU history unavailable</h2>
-        <p>History could not be refreshed: {historyError.error}. {metricHistory?.windowStart ? 'The previous dated history remains visible.' : 'No history has been received for this time range.'}</p>
-        {onRetryHistory && <button type="button" className="btn btn-action" onClick={onRetryHistory}>Retry CPU history</button>}
-      </section>}
-      <DetailSection id="usage-history" title="Usage history"><MetricLineChart
+      <DetailSection key="usage-history" id="usage-history" title="Usage history" initiallyOpen><SurfaceCard><MetricLineChart
         status={historyStatus}
-        errorMessage={historyError?.error}
+
         seriesLabel="CPU"
-        className="card"
-        data-sm-style="sm-style-a796e75e8f"
-        data={cpuData.map(point => ({ timestamp: point.timestamp, value: point.value }))}
+        data={cpuChartData}
         lines={[{ dataKey: 'value', name: 'CPU Usage', color: 'var(--color-primary)' }]}
         unit="%"
         yDomain={[0, 100]}
+        valueDomains={{ value: [0, 100] }}
         valueFormatter={value => `${value.toFixed(1)}%`}
-      /></DetailSection>
+      /></SurfaceCard></DetailSection>
 
-      <DetailSection id="mode-history" title="Mode and stall history"><div className="detail-grid detail-grid-lg">
-        <div className="card" data-testid="cpu-mode-chart">
+      <DetailSection key="cpu-attribution" id="cpu-attribution" title="Top CPU consumers" initiallyOpen><SurfaceCard className="flex-col-gap-md" data-testid="cpu-attribution-panel">
+        <div className="card-subtitle">Ranked by measured CPU use</div>
+        <ProcessEvidenceList
+          processes={measuredCPUProcesses}
+          valueLabel="CPU %"
+          valueAccessor={processCpuPercent}
+          emptyMessage={detailedMetricsError && !detailedMetrics
+            ? 'Process attribution unavailable.'
+            : !detailedMetrics
+              ? 'Loading process evidence…'
+              : topProcesses?.length
+                ? 'CPU ranking needs two process samples.'
+                : 'No process readings in this snapshot.'}
+        />
+        <details>
+          <summary className="card-subtitle">Cumulative CPU time</summary>
+          <p className="card-subtitle">CPU-seconds accumulated during the sampling interval.</p>
+          <ProcessEvidenceList processes={topCPUSecondsProcesses} valueLabel="CPU seconds" valueAccessor={processCpuSeconds} />
+          <p className="card-subtitle">Historical owner attribution: <code>metrics process-timeline --rank cpu_seconds</code>.</p>
+        </details>
+      </SurfaceCard></DetailSection>
+
+      <DetailSection key="process-monitor" id="process-monitor" title="Process monitor"><SurfaceCard>
+        <ProcessMonitor
+          data={processMonitorData}
+          error={processError?.error}
+          unavailableReason={processUnavailableReason}
+          isLoading={!processMonitorData && !processError && !processUnavailableReason}
+          onRetry={onRetryProcesses}
+        />
+      </SurfaceCard></DetailSection>
+
+      <DetailSection key="mode-history" id="mode-history" title="Mode and stall history"><div className="detail-grid detail-grid-lg">
+        <SurfaceCard  data-testid="cpu-mode-chart">
           <h3 className="section-heading">Mode Breakdown History</h3>
           <MetricLineChart
             status={historyStatus}
-            errorMessage={historyError?.error}
+
             seriesLabel="CPU modes"
             data={modeHistory}
             lines={[
               { dataKey: 'iowait', name: 'I/O wait', color: 'var(--color-warning)' },
-              { dataKey: 'steal', name: 'Steal', color: 'var(--color-error)' }
+              { dataKey: 'steal', name: 'Steal', color: 'var(--color-danger)' }
             ]}
             unit="%"
             yDomain={[0, 100]}
+            valueDomains={{ iowait: [0, 100], steal: [0, 100] }}
           />
-        </div>
-        <div className="card" data-testid="cpu-stall-chart">
+        </SurfaceCard>
+        <SurfaceCard  data-testid="cpu-stall-chart">
           <h3 className="section-heading">Stall History</h3>
           <MetricLineChart
             status={historyStatus}
-            errorMessage={historyError?.error}
+
             seriesLabel="CPU stall"
             data={stallHistory}
             lines={[
               { dataKey: 'some', name: 'Some', color: 'var(--color-warning)' },
-              { dataKey: 'full', name: 'Full', color: 'var(--color-error)' }
+              { dataKey: 'full', name: 'Full', color: 'var(--color-danger)' }
             ]}
             unit="%"
             yDomain={[0, 100]}
+            valueDomains={{ some: [0, 100], full: [0, 100] }}
           />
-        </div>
+        </SurfaceCard>
       </div></DetailSection>
 
-      <DetailSection id="mode-breakdown" title="Mode breakdown"><div className="card flex-col-gap-md" data-testid="cpu-mode-breakdown">
-        <h3 className="section-heading">Mode Breakdown</h3>
+      <DetailSection key="process-count-history" id="process-count-history" title="Process count history"><SurfaceCard  data-testid="cpu-process-history">
+        <h3 className="section-heading">Process snapshots</h3>
+        <p className="card-subtitle">Counts per process snapshot. Gaps mark missing, unsupported, stale, or invalid observations.</p>
+        <MetricLineChart
+          status={historyStatus}
+
+          seriesLabel="Process counts"
+          data={processHistory}
+          lines={[
+            { dataKey: 'total', name: 'Total processes', color: 'var(--color-primary)' },
+            { dataKey: 'zombies', name: 'Zombie processes', color: 'var(--color-danger)' },
+            { dataKey: 'highThreads', name: 'High-thread processes', color: 'var(--color-warning)' }
+          ]}
+          unit=" processes"
+          yDomain={[0, 'auto']}
+          valueDomains={{ total: [0, Number.MAX_VALUE], zombies: [0, Number.MAX_VALUE], highThreads: [0, Number.MAX_VALUE] }}
+          valueFormatter={value => `${Math.round(value)} processes`}
+        />
+      </SurfaceCard></DetailSection>
+
+      <DetailSection key="mode-breakdown" id="mode-breakdown" title="Mode breakdown"><SurfaceCard className="flex-col-gap-md" data-testid="cpu-mode-breakdown">
         <div className="detail-grid detail-grid-md">
           {Object.entries(cpuDetails?.modeBreakdown ?? {}).map(([mode, value]) => (
-            <DetailRow key={mode} label={mode} value={metricLabel(value)} />
+            <DetailRow key={mode} label={mode} value={metricLabel(value, 'percent by mode')} />
           ))}
           {Object.keys(cpuDetails?.modeBreakdown ?? {}).length === 0 && <DetailRow label="Mode accounting" value="not yet sampled" />}
         </div>
-      </div></DetailSection>
+      </SurfaceCard></DetailSection>
 
-      <DetailSection id="stall-saturation" title="Stall and saturation"><div className="detail-grid detail-grid-lg">
-        <div className="card flex-col-gap-sm" data-testid="cpu-stall-panel">
+      <DetailSection key="stall-saturation" id="stall-saturation" title="Stall and saturation"><div className="detail-grid detail-grid-lg">
+        <SurfaceCard className="flex-col-gap-sm" data-testid="cpu-stall-panel">
           <h3 className="section-heading">Stall Evidence</h3>
-          <DetailRow label="CPU pressure some" value={metricLabel(cpuDetails?.cpuPsiSomeAvg10)} />
-          <DetailRow label="CPU pressure full" value={metricLabel(cpuDetails?.cpuPsiFullAvg10)} />
-        </div>
-        <div className="card flex-col-gap-sm">
+          <DetailRow label="CPU pressure some" value={metricLabel(cpuDetails?.cpuPsiSomeAvg10, 'percent')} />
+          <DetailRow label="CPU pressure full" value={metricLabel(cpuDetails?.cpuPsiFullAvg10, 'percent')} />
+        </SurfaceCard>
+        <SurfaceCard className="flex-col-gap-sm">
           <h3 className="section-heading">Saturation</h3>
-          <DetailRow label="Run queue" value={metricLabel(cpuDetails?.runQueueDepth)} />
-          <DetailRow label="Normalized load 1m" value={metricLabel(cpuDetails?.normalizedLoad1)} />
-          <DetailRow label="Normalized load 5m" value={metricLabel(cpuDetails?.normalizedLoad5)} />
-        </div>
+          <DetailRow label="Run queue" value={metricLabel(cpuDetails?.runQueueDepth, 'processes')} />
+          <DetailRow label="Normalized load 1m" value={metricLabel(cpuDetails?.normalizedLoad1, 'load/core')} />
+          <DetailRow label="Normalized load 5m" value={metricLabel(cpuDetails?.normalizedLoad5, 'load/core')} />
+        </SurfaceCard>
       </div></DetailSection>
 
-      <DetailSection id="core-throttling" title="Core distribution and throttling"><div className="detail-grid detail-grid-lg">
-        <div className="card flex-col-gap-sm">
+      <DetailSection key="core-throttling" id="core-throttling" title="Core distribution and throttling"><div className="detail-grid detail-grid-lg">
+        <SurfaceCard className="flex-col-gap-sm">
           <h3 className="section-heading">Per-Core Distribution</h3>
-          {Object.entries(cpuDetails?.perCoreUtilization ?? {}).map(([core, value]) => <DetailRow key={core} label={core} value={metricLabel(value)} />)}
-          {Object.keys(cpuDetails?.perCoreUtilization ?? {}).length === 0 && <DetailRow label="Per-core utilization" value="not yet sampled" />}
-          <DetailRow label="Imbalance index" value={metricLabel(cpuDetails?.coreImbalanceIndex)} />
-        </div>
-        <div className="card flex-col-gap-sm">
+          {perCoreEntries.length > 0 ? (
+            <div className="cpu-core-grid detail-grid detail-grid-sm" role="list" aria-label="Per-core CPU utilization">
+              {perCoreEntries.map(([core, observation]) => {
+                const observedPercent = measuredValueInUnit(observation, 'percent/core');
+                const percent = observedPercent !== undefined && observedPercent >= 0 && observedPercent <= 100
+                  ? observedPercent
+                  : undefined;
+                const invalidRange = observedPercent !== undefined && percent === undefined;
+                const label = core.replace(/^cpu\s*/i, 'CPU ');
+                return (
+                  <div className="cpu-core-grid__cell card" key={core} role="listitem">
+                    <div className="cpu-core-grid__reading"><span>{label}</span><strong title={invalidRange ? `Observed ${String(observedPercent)}%; expected 0–100%.` : undefined}>{invalidRange ? 'Invalid range' : percent === undefined ? metricLabel(observation, 'percent/core') : `${percent.toFixed(1)}%`}</strong></div>
+                    {percent !== undefined && <Progress label={`${label} utilization`} value={percent} showValue={false} size="sm" />}
+                  </div>
+                );
+              })}
+            </div>
+          ) : <DetailRow label="Per-core utilization" value="not yet sampled" />}
+          <DetailRow label="Imbalance index" value={metricLabel(cpuDetails?.coreImbalanceIndex, 'percentage points')} />
+        </SurfaceCard>
+        <SurfaceCard className="flex-col-gap-sm">
           <h3 className="section-heading">Throttling & Derate</h3>
-          <DetailRow label="Quota throttling" value={metricLabel(cpuDetails?.quotaThrottling)} />
-          <DetailRow label="Frequency derate" value={metricLabel(cpuDetails?.frequencyDerateRatio)} />
-          <DetailRow label="Thermal evidence" value={metricLabel(cpuDetails?.thermalThrottleEvidence)} />
-          <DetailRow label="Nearest thermal trip" value={metricLabel(cpuDetails?.thermalTripPointCelsius)} />
-        </div>
+          <DetailRow label="Quota throttling" value={metricLabel(cpuDetails?.quotaThrottling, 'count and percent')} />
+          <DetailRow label="Frequency derate" value={metricLabel(cpuDetails?.frequencyDerateRatio, 'ratio')} />
+          <DetailRow label="Hottest host sensor" value={formatMetricValueLabel(thermalTemperature, { expectedUnit: 'celsius', suffix: ' °C' })} />
+          {thermalContext && <div className="card-subtitle">{thermalContext}</div>}
+          <DetailRow label="CPU throttle counter" value={metricLabel(cpuDetails?.thermalThrottleEvidence, 'count')} />
+          <DetailRow label="Nearest thermal trip" value={metricLabel(cpuDetails?.thermalTripPointCelsius, 'celsius')} />
+        </SurfaceCard>
       </div></DetailSection>
 
-      <DetailSection id="cpu-attribution" title="CPU attribution"><div className="card flex-col-gap-md" data-testid="cpu-attribution-panel">
-        <div>
-          <h3 className="section-heading">Top CPU Consumers</h3>
-          <div className="card-subtitle">
-            Processes ranked by CPU utilization
-          </div>
-        </div>
-        {renderProcessTable(topProcesses, 'CPU %', process => process.cpuPercent)}
-        <h3 className="section-heading">Cumulative CPU-seconds</h3>
-        <div className="card-subtitle">Process CPU time accumulated during the sampling interval</div>
-        {renderProcessTable(topCPUSecondsProcesses, 'CPU seconds', process => process.cpuSeconds)}
-        <div className="card-subtitle">Historical owner attribution is available through <code>metrics process-timeline --rank cpu_seconds</code>.</div>
-      </div></DetailSection>
 
-      <DetailSection id="process-monitor" title="Process monitor"><div className="card">
-        <ProcessMonitor data={processMonitorData} collapsible={false} isExpanded={true} />
-      </div></DetailSection>
     </MetricDetailLayout>
   );
 };
 
-function mergeSeries(first?: Array<{ timestamp: string; value: number }>, second?: Array<{ timestamp: string; value: number }>): Array<{ timestamp: string; iowait?: number; steal?: number; some?: number; full?: number }> {
-  const merged = new Map<string, { timestamp: string; iowait?: number; steal?: number; some?: number; full?: number }>();
-  for (const point of first ?? []) merged.set(point.timestamp, { timestamp: point.timestamp, iowait: point.value, some: point.value });
+function mergeSeries<First extends string, Second extends string>(
+  first: Array<{ timestamp: string; value: number }> | undefined,
+  firstKey: First,
+  second: Array<{ timestamp: string; value: number }> | undefined,
+  secondKey: Second,
+): Array<{ timestamp: string } & Partial<Record<First | Second, number>>> {
+  type Point = { timestamp: string } & Partial<Record<First | Second, number>>;
+  const merged = new Map<string, Point>();
+  for (const point of first ?? []) {
+    merged.set(point.timestamp, {
+      ...merged.get(point.timestamp),
+      timestamp: point.timestamp,
+      [firstKey]: point.value,
+    } as Point);
+  }
   for (const point of second ?? []) {
-    const row = merged.get(point.timestamp) ?? { timestamp: point.timestamp };
-    row.steal = point.value;
-    row.full = point.value;
-    merged.set(point.timestamp, row);
+    merged.set(point.timestamp, {
+      ...merged.get(point.timestamp),
+      timestamp: point.timestamp,
+      [secondKey]: point.value,
+    } as Point);
   }
   return [...merged.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 }
 
-const metricLabel = (metric?: MetricValue, suffix = ''): string => {
-	if (!metric?.state?.case) return 'not yet sampled';
-	if (metric.state.case === 'measured') return typeof metric.state.value === 'number' ? `${metric.state.value.toFixed(1)}${suffix}` : 'measured';
-	if (metric.state.case === 'notYetSampledReason') return `waiting for next sample: ${metric.state.value}`;
-	return `${metric.state.case}: ${String(metric.state.value || 'no value')}${metric.provenance ? ` (${metric.provenance})` : ''}`;
-};
+function mergeProcessHistory(
+  total?: Array<{ timestamp: string; value: number | null; gapBefore?: boolean }>,
+  zombies?: Array<{ timestamp: string; value: number | null; gapBefore?: boolean }>,
+  highThreads?: Array<{ timestamp: string; value: number | null; gapBefore?: boolean }>
+): Array<{ timestamp: string; total?: number | null; zombies?: number | null; highThreads?: number | null; gapBefore?: boolean }> {
+  const merged = new Map<string, { timestamp: string; total?: number | null; zombies?: number | null; highThreads?: number | null; gapBefore?: boolean }>();
+  const add = (points: typeof total, key: 'total' | 'zombies' | 'highThreads') => {
+    for (const point of points ?? []) {
+      const row = merged.get(point.timestamp) ?? { timestamp: point.timestamp };
+      row[key] = point.value;
+      row.gapBefore ||= point.gapBefore;
+      merged.set(point.timestamp, row);
+    }
+  };
+  add(total, 'total'); add(zombies, 'zombies'); add(highThreads, 'highThreads');
+  return [...merged.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+}
 
-const cpuVerdict = (details: DetailedMetrics['cpuDetails'] | undefined, usage: number | undefined): string => {
-  const value = details?.usageState?.state?.case === 'measured' ? details.usageState.state.value : usage;
-  if (value === undefined) return 'Utilization not measured';
-  const steal = details?.modeBreakdown?.steal;
-  if (steal?.state?.case === 'measured' && (steal.state.value ?? 0) > 5) return `${value.toFixed(1)}% utilization — hypervisor steal detected`;
-  if (details?.cpuPsiSomeAvg10?.state?.case === 'measured' && (details.cpuPsiSomeAvg10.state.value ?? 0) > 10) return `${value.toFixed(1)}% utilization — CPU work is stalled`;
-  if (details?.quotaThrottling?.state?.case === 'measured') return `${value.toFixed(1)}% utilization — quota throttling observed`;
-  if (details?.coreImbalanceIndex?.state?.case === 'measured' && (details.coreImbalanceIndex.state.value ?? 0) > 25) return `${value.toFixed(1)}% utilization — workload is imbalanced`;
+const metricLabel = (metric: MetricValue | undefined, unit: string): string =>
+  formatMetricValueLabel(metric, {
+    expectedUnit: unit,
+    decimals: 1,
+    suffix: unit.includes('percent') ? '%' : unit === 'celsius' ? ' °C' : ` ${unit}`,
+  });
+
+const cpuVerdict = (details: DetailedMetrics['cpuDetails'] | undefined, usage: number | null, unavailableReason?: string): string => {
+  const value = usage;
+  if (value === null) return unavailableReason ?? 'Utilization not measured';
+  const stealPercent = measuredValueInUnit(details?.modeBreakdown?.steal, 'percent by mode');
+  if (stealPercent !== undefined && stealPercent > 5) return `${value.toFixed(1)}% utilization — hypervisor steal detected`;
+  const cpuPsiSomeAvg10 = measuredValueInUnit(details?.cpuPsiSomeAvg10, 'percent');
+  if (cpuPsiSomeAvg10 !== undefined && cpuPsiSomeAvg10 > 10) return `${value.toFixed(1)}% utilization — CPU work is stalled`;
+  if (measuredValueInUnit(details?.quotaThrottling, 'count and percent') !== undefined) return `${value.toFixed(1)}% utilization — quota throttling observed`;
+  const coreImbalanceIndex = measuredValueInUnit(details?.coreImbalanceIndex, 'percentage points');
+  if (coreImbalanceIndex !== undefined && coreImbalanceIndex > 25) return `${value.toFixed(1)}% utilization — workload is imbalanced`;
   return `${value.toFixed(1)}% utilization`;
 };

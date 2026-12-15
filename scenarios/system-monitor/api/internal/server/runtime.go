@@ -130,7 +130,7 @@ func Run(cfg *config.Config) error {
 	// Persist the configured weekly host-headroom report on System Monitor's
 	// weekly_detailed cadence (Monday 09:00 local time). The governed program
 	// remains the on-demand route; this owner scheduler makes it recurring.
-	weeklyReportScheduler := services.NewWeeklyReportScheduler(reportSvc, apiLog.With("service", "weekly-report"))
+	weeklyReportScheduler := services.NewWeeklyReportScheduler(reportSvc, apiLog.With("service", "weekly-report"), repo)
 	weeklyReportScheduler.Start()
 
 	// Server-owned alert state: every rule (CPU, memory, TCP, GPU, memory
@@ -258,17 +258,20 @@ func defaultWriterRoots(cfg *config.Config) []services.GovernedRoot {
 	if playwright == "" {
 		playwright = filepath.Join(cache, "ms-playwright")
 	}
-	runtimeHome := cfg.Monitoring.RuntimeHome
-	if runtimeHome == "" {
-		runtimeHome = filepath.Join(home, ".vrooli")
-	}
-	runtimeHome = strings.TrimSpace(runtimeHome)
-	return []services.GovernedRoot{
+	roots := []services.GovernedRoot{
 		{ID: "go-build-cache", Root: goCache, Mount: "/", HotWriterBytesHour: 20 * 1024 * 1024 * 1024, MeasureBudget: 100 * time.Millisecond},
 		{ID: "playwright-cache", Root: playwright, Mount: "/", HotWriterBytesHour: 20 * 1024 * 1024 * 1024, MeasureBudget: 100 * time.Millisecond},
 		{ID: "var-log", Root: "/var/log", Mount: "/", HotWriterBytesHour: 20 * 1024 * 1024 * 1024, MeasureBudget: 100 * time.Millisecond},
-		{ID: "go-work-dirs", Root: filepath.Join(runtimeHome, "tmp", "go-work"), Mount: "/", HotWriterBytesHour: 1 * 1024 * 1024 * 1024, MeasureBudget: 2 * time.Second, ExpandChildren: true},
 	}
+	runtimeHome := strings.TrimSpace(cfg.Monitoring.RuntimeHome)
+	if runtimeHome == "" {
+		var err error
+		runtimeHome, err = repocontract.VrooliUserRoot(home)
+		if err != nil {
+			return roots
+		}
+	}
+	return append(roots, services.GovernedRoot{ID: "go-work-dirs", Root: filepath.Join(runtimeHome, "tmp", "go-work"), Mount: "/", HotWriterBytesHour: 1 * 1024 * 1024 * 1024, MeasureBudget: 2 * time.Second, ExpandChildren: true})
 }
 
 func connectRepository(cfg *config.Config, logger logx.Logger) (io.Closer, repository.Repository, *database.RoutedDB, *filerouting.RoutedRoots, error) {

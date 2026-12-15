@@ -50,9 +50,7 @@ export type LogQueryAction =
     }
   | { type: 'fetch-error'; error: string; retryCursorStack?: string[] }
   | { type: 'restore-loaded' }
-  | { type: 'page-success'; entries: LogEntry[]; nextCursor?: string; cursorStack: string[]; currentCursor?: string }
-  | { type: 'next-page' }
-  | { type: 'prev-page' };
+  | { type: 'page-success'; entries: LogEntry[]; nextCursor?: string; cursorStack: string[]; currentCursor?: string };
 
 const clampLimit = (n: number): number => {
   if (!Number.isFinite(n) || n <= 0) return DEFAULT_LIMIT;
@@ -121,23 +119,6 @@ export function logQueryReducer(state: LogQueryState, action: LogQueryAction): L
         retryFilters: undefined,
         retryCursorStack: undefined,
       };
-    case 'next-page': {
-      if (!state.nextCursor) return state;
-      return {
-        ...state,
-        cursorStack: [...state.cursorStack, state.nextCursor],
-        currentCursor: state.nextCursor,
-      };
-    }
-    case 'prev-page': {
-      if (state.cursorStack.length === 0) return state;
-      const popped = state.cursorStack.slice(0, -1);
-      return {
-        ...state,
-        cursorStack: popped,
-        currentCursor: popped[popped.length - 1],
-      };
-    }
     default:
       return state;
   }

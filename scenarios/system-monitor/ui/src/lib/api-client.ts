@@ -1,4 +1,5 @@
-import { resolveApiBase, buildApiUrl as composeApiUrl } from '@vrooli/api-base';
+import { resolveApiBase } from '@vrooli/api-base/client/resolve';
+import { buildApiUrl as composeApiUrl } from '@vrooli/api-base/client/url';
 
 // ╔══════════════════════════════════════════════════════════════╗
 // ║  INTEROP-CRITICAL: Centralized API URL resolution            ║

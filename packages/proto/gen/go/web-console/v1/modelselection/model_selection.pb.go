@@ -500,10 +500,11 @@ type RoleModelChoice struct {
 	// Derived only from the owner-declared source contract; UNSPECIFIED stays unknown.
 	RouteKind RouteKind `protobuf:"varint,14,opt,name=route_kind,json=routeKind,proto3,enum=vrooli.web_console.v1.modelselection.RouteKind" json:"route_kind,omitempty"`
 	// Funding ceiling or explicit absence of an owner-reported hard limit.
-	ApplicableLimit *ApplicableLimit `protobuf:"bytes,15,opt,name=applicable_limit,json=applicableLimit,proto3" json:"applicable_limit,omitempty"`
-	Economics       *ModelEconomics  `protobuf:"bytes,16,opt,name=economics,proto3" json:"economics,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	ApplicableLimit  *ApplicableLimit `protobuf:"bytes,15,opt,name=applicable_limit,json=applicableLimit,proto3" json:"applicable_limit,omitempty"`
+	Economics        *ModelEconomics  `protobuf:"bytes,16,opt,name=economics,proto3" json:"economics,omitempty"`
+	ReasoningEfforts []string         `protobuf:"bytes,17,rep,name=reasoning_efforts,json=reasoningEfforts,proto3" json:"reasoning_efforts,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RoleModelChoice) Reset() {
@@ -644,6 +645,13 @@ func (x *RoleModelChoice) GetApplicableLimit() *ApplicableLimit {
 func (x *RoleModelChoice) GetEconomics() *ModelEconomics {
 	if x != nil {
 		return x.Economics
+	}
+	return nil
+}
+
+func (x *RoleModelChoice) GetReasoningEfforts() []string {
+	if x != nil {
+		return x.ReasoningEfforts
 	}
 	return nil
 }
@@ -842,7 +850,7 @@ const file_web_console_v1_modelselection_model_selection_proto_rawDesc = "" +
 	"\x13quality_observed_at\x18\x0f \x01(\tR\x11qualityObservedAt\x120\n" +
 	"\x14quality_sample_count\x18\x10 \x01(\x05R\x12qualitySampleCount\x12(\n" +
 	"\x10price_source_url\x18\x11 \x01(\tR\x0epriceSourceUrl\x12I\n" +
-	"!subscription_allowance_source_url\x18\x12 \x01(\tR\x1esubscriptionAllowanceSourceUrl\"\xdc\x05\n" +
+	"!subscription_allowance_source_url\x18\x12 \x01(\tR\x1esubscriptionAllowanceSourceUrl\"\x89\x06\n" +
 	"\x0fRoleModelChoice\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x1a\n" +
@@ -862,7 +870,8 @@ const file_web_console_v1_modelselection_model_selection_proto_rawDesc = "" +
 	"\n" +
 	"route_kind\x18\x0e \x01(\x0e2/.vrooli.web_console.v1.modelselection.RouteKindR\trouteKind\x12`\n" +
 	"\x10applicable_limit\x18\x0f \x01(\v25.vrooli.web_console.v1.modelselection.ApplicableLimitR\x0fapplicableLimit\x12R\n" +
-	"\teconomics\x18\x10 \x01(\v24.vrooli.web_console.v1.modelselection.ModelEconomicsR\teconomics\"\xbf\x04\n" +
+	"\teconomics\x18\x10 \x01(\v24.vrooli.web_console.v1.modelselection.ModelEconomicsR\teconomics\x12+\n" +
+	"\x11reasoning_efforts\x18\x11 \x03(\tR\x10reasoningEfforts\"\xbf\x04\n" +
 	"\x1bGetRoleModelChoicesResponse\x12#\n" +
 	"\rpolicy_status\x18\x01 \x01(\tR\fpolicyStatus\x12\"\n" +
 	"\favailability\x18\x02 \x01(\tR\favailability\x12\x16\n" +

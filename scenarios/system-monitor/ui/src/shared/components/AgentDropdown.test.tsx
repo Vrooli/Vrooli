@@ -32,22 +32,33 @@ describe('AgentDropdown', () => {
 
   it('sorts agents, exposes status metadata, refreshes, stops, and handles errors', async () => {
     const { onRefresh } = renderDropdown([complete, active], new Set(['active-1']), { 'active-1': 'Cannot stop now' });
-    expect(screen.getByRole('button', { name: 'Investigation agents: 2 active' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Investigation agents: 2 active' }));
+    const trigger = screen.getByRole('button', { name: 'Investigation agents: 1 active' });
+    expect(trigger).toHaveTextContent('1 Active');
+    fireEvent.click(trigger);
     expect(screen.getByText('Disk agent')).toBeInTheDocument();
-    expect(screen.getAllByText('Mode: report-only')).toHaveLength(2);
+    const detailDisclosure = screen.getAllByText('Details')[0];
+    expect(detailDisclosure?.closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(detailDisclosure!);
+    expect(detailDisclosure?.closest('details')).toHaveAttribute('open');
     expect(screen.getByText('Auto-fix: enabled')).toBeInTheDocument();
     expect(screen.getByText('Model: model-x')).toBeInTheDocument();
-    expect(screen.getByText('"check disk"')).toBeInTheDocument();
+    expect(screen.getByText('check disk')).toBeInTheDocument();
     expect(screen.getByText('Cannot stop now')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'STOPPING' })).toBeDisabled();
     fireEvent.click(screen.getByTitle('Refresh agent status'));
     expect(onRefresh).toHaveBeenCalledOnce();
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByText('Disk agent')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Disk agent')).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(screen.queryByText('Disk agent')).not.toBeInTheDocument());
 
     const second = renderDropdown([active]);
-    fireEvent.click(screen.getByRole('button', { name: 'Investigation agents: 1 active' }));
+    const secondTrigger = screen.getAllByRole('button', { name: 'Investigation agents: 1 active' }).at(-1)!;
+    fireEvent.click(secondTrigger);
+    expect(screen.getByRole('button', { name: 'STOP' })).toHaveAttribute('data-control-variant', 'danger');
     fireEvent.click(screen.getByRole('button', { name: 'STOP' }));
     await waitFor(() => { expect(second.onStop).toHaveBeenCalledWith('active-1'); });
   });
@@ -57,5 +68,6 @@ describe('AgentDropdown', () => {
     expect(screen.getByRole('button', { name: 'Investigation agents: 1 complete' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Investigation agents: 1 complete' }));
     expect(screen.getByRole('button', { name: 'CLEARED' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'CLEARED' })).toHaveAttribute('data-control-variant', 'ghost');
   });
 });

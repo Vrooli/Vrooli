@@ -25,8 +25,8 @@ describe('forensics artifact variants', () => {
       { index: 1, bootId: 'boot-1', firstEntry: '2026-01-01T00:00:00Z', lastEntry: '2026-01-01T00:01:00Z', clean: true },
       { index: 2, bootId: 'boot-2', firstEntry: '2026-01-01T00:00:00Z', lastEntry: '2026-01-01T00:01:00Z', clean: false, reason: 'crash' },
     ] } }} />);
-    expect(screen.getByText('Current boot')).toBeInTheDocument();
-    expect(screen.getByText('Clean shutdown')).toBeInTheDocument();
-    expect(screen.getByText('Unclean shutdown')).toBeInTheDocument();
+    expect(screen.getByText(/Current boot/)).toBeInTheDocument();
+    expect(screen.getByText(/Clean shutdown/)).toBeInTheDocument();
+    expect(screen.getByText(/Unclean shutdown/)).toBeInTheDocument();
   });
 });

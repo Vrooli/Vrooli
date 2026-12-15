@@ -12,11 +12,11 @@ declare global {
 describe('ReportBody', () => {
   it('renders nothing for empty or absent text', () => {
     const { container, rerender } = render(<ReportBody text="" />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('.report-body')).not.toBeInTheDocument();
     rerender(<ReportBody text={null} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('.report-body')).not.toBeInTheDocument();
     rerender(<ReportBody text={undefined} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('.report-body')).not.toBeInTheDocument();
   });
 
   it('renders a **Key**: value line as a labelled pair, not as a bold run in a sentence', () => {
@@ -145,9 +145,9 @@ describe('ReportInline', () => {
 
   it('renders nothing for empty text', () => {
     const { container, rerender } = render(<ReportInline text="" />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('strong, code')).not.toBeInTheDocument();
     rerender(<ReportInline text={undefined} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('strong, code')).not.toBeInTheDocument();
   });
 
   it('renders a markup payload as literal text', () => {

@@ -24,14 +24,6 @@ export interface TerminalLine {
   type: 'info' | 'success' | 'warning' | 'error';
 }
 
-export interface DashboardState {
-  lastUpdate: string;
-  expandedCards: Set<CardType>;
-  expandedPanels: Set<PanelType>;
-  terminalVisible: boolean;
-  unreadErrorCount: number;
-}
-
 export interface ModalState {
   reportModal: {
     isOpen: boolean;
@@ -55,10 +47,29 @@ export interface ModalState {
 
 export interface ChartDataPoint {
   timestamp: string;
+  /** Collection identity; timestamps are display coordinates, not row keys. */
+  cycleId?: string;
   value: number;
   /** An intervening collection cycle did not measure this series. */
   gapBefore?: boolean;
+  /** Series that missed an interval when other lines remain continuous. */
+  gapBeforeKeys?: string[];
   label?: string;
+}
+
+/** A process timeline row may be explicitly unavailable for one signal. */
+export interface ProcessCountPoint {
+  timestamp: string;
+  cycleId?: string;
+  value: number | null;
+  gapBefore?: boolean;
+}
+
+export interface NetworkInterfaceHistory {
+  receiveBytes: ChartDataPoint[];
+  transmitBytes: ChartDataPoint[];
+  receivePackets: ChartDataPoint[];
+  transmitPackets: ChartDataPoint[];
 }
 
 export interface DiskCardDetails {
@@ -75,6 +86,7 @@ export interface GPUCardDetails {
 export interface MetricHistory {
   /** Timeline cycles omitted from plots because their timestamp was absent. */
   missingTimestampCount?: number;
+  invalidTimestampCount?: number;
   windowStart?: string;
   windowEnd?: string;
   windowSeconds: number;
@@ -90,6 +102,10 @@ export interface MetricHistory {
 	cpuCoreImbalance?: ChartDataPoint[];
 	cpuModeIowait?: ChartDataPoint[];
 	cpuModeSteal?: ChartDataPoint[];
+  processTotalCount?: ProcessCountPoint[];
+  processZombieCount?: ProcessCountPoint[];
+  processHighThreadCount?: ProcessCountPoint[];
+  processLeakCandidateCount?: ProcessCountPoint[];
   memory: ChartDataPoint[];
   /** Swap utilisation %, projected separately from memory. */
   swap: ChartDataPoint[];
@@ -100,6 +116,9 @@ export interface MetricHistory {
   kernelReclaimable?: ChartDataPoint[];
   kernelUnreclaimable?: ChartDataPoint[];
   network: ChartDataPoint[];
+  networkBandwidthIn?: ChartDataPoint[];
+  networkBandwidthOut?: ChartDataPoint[];
+  networkInterfaces?: Record<string, NetworkInterfaceHistory>;
   gpu?: ChartDataPoint[];
   diskUsage?: ChartDataPoint[];
   diskRead?: ChartDataPoint[];

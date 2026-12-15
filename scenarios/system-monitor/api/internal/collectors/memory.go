@@ -2,6 +2,8 @@ package collectors
 
 import (
 	"context"
+	"errors"
+	"math"
 	"runtime"
 	"time"
 
@@ -37,10 +39,38 @@ func (c *MemoryCollector) Collect(ctx context.Context) (*MetricData, error) {
 	}
 	snapshot, snapshotErr := c.snapshots.Snapshot(ctx)
 	reading := collectPlatformMemory(ctx, c, snapshot)
+	collectedAt := time.Now()
+	observedAt := collectedAt
+	if runtime.GOOS == "linux" {
+		observedAt = snapshot.FieldProvenance["memory.total_bytes"].ObservedAt
+		if reading.status == "measured" && observedAt.IsZero() {
+			reading.status = "failed"
+			reading.reason = "Linux memory observation is missing its source timestamp"
+		} else if reading.status == "measured" && observedAt.After(collectedAt) {
+			reading.status = "failed"
+			reading.reason = "Linux memory source timestamp is in the future"
+		} else if reading.status == "measured" && collectedAt.Sub(observedAt) > c.GetInterval()*2 {
+			reading.status = "stale"
+			reading.reason = "Linux memory observation exceeded two collection intervals"
+		}
+	}
 	topProcesses, _ := GetTopProcessesByMemory(5)
 	values := map[string]interface{}{"top_processes": topProcesses}
 	for key, value := range kernelMemoryValues(snapshot, snapshotErr, runtime.GOOS) {
 		values[key] = value
+	}
+	if errors.Is(snapshotErr, ErrStaleHostSnapshot) {
+		reading.status = "stale"
+		reading.reason = "host memory snapshot refresh failed; showing its last observation time"
+		observedAt = snapshot.FieldProvenance["memory.total_bytes"].ObservedAt
+	}
+	values["usage_percent_status"] = reading.status
+	values["usage_percent_provenance"] = reading.provenance
+	if reading.reason != "" {
+		values["usage_percent_reason"] = reading.reason
+	}
+	if !observedAt.IsZero() && (reading.status == "measured" || reading.status == "stale") {
+		values["usage_percent_observed_at"] = observedAt
 	}
 	if reading.status == "measured" {
 		values["usage_percent"] = reading.usage
@@ -55,10 +85,50 @@ func (c *MemoryCollector) Collect(ctx context.Context) (*MetricData, error) {
 	if reading.reason != "" {
 		values["reason"] = reading.reason
 	}
+	swapStatus, swapReason := reading.status, reading.reason
+	swapProvenance, swapObservedAt := reading.provenance, observedAt
+	var swapPercent float64
+	if reading.status == "measured" {
+		swapTotal, totalOK := numericValue(reading.swap["total"])
+		swapPercent, _ = numericValue(reading.swap["percent"])
+		if swapStatusRaw, _ := reading.swap["status"].(string); swapStatusRaw == "failed" {
+			swapStatus = "failed"
+			swapReason, _ = reading.swap["reason"].(string)
+			swapObservedAt = time.Time{}
+		} else if reading.swap == nil || !totalOK || swapTotal <= 0 || math.IsNaN(swapPercent) || math.IsInf(swapPercent, 0) || swapPercent < 0 || swapPercent > 100 {
+			swapStatus, swapReason, swapObservedAt = "unsupported", "native swap capacity is not configured or not comparable on this platform", time.Time{}
+		} else {
+			swapReason = ""
+		}
+	} else if reading.status == "stale" {
+		swapTotal, totalOK := numericValue(reading.swap["total"])
+		if swapStatusRaw, _ := reading.swap["status"].(string); swapStatusRaw == "failed" {
+			swapStatus = "failed"
+			swapReason, _ = reading.swap["reason"].(string)
+			swapObservedAt = time.Time{}
+		} else if reading.swap == nil || !totalOK || swapTotal <= 0 {
+			swapStatus, swapReason, swapObservedAt = "unsupported", "native swap capacity is not configured or not comparable on this platform", time.Time{}
+		} else {
+			swapReason = "native swap observation exceeded its freshness budget"
+		}
+	} else if reading.status == "" {
+		swapStatus, swapReason, swapObservedAt = "unsupported", "native swap-capacity backend is unavailable", time.Time{}
+	}
+	values["swap_used_percent_status"] = swapStatus
+	values["swap_used_percent_provenance"] = swapProvenance
+	if swapReason != "" {
+		values["swap_used_percent_reason"] = swapReason
+	}
+	if swapStatus == "measured" {
+		values["swap_used_percent"] = swapPercent
+		values["swap_used_percent_observed_at"] = swapObservedAt
+	} else if swapStatus == "stale" && !swapObservedAt.IsZero() {
+		values["swap_used_percent_observed_at"] = swapObservedAt
+	}
 
 	return &MetricData{
 		CollectorName: c.GetName(),
-		Timestamp:     time.Now(),
+		Timestamp:     collectedAt,
 		Type:          "memory",
 		Values:        values,
 		Tags: map[string]string{
@@ -66,6 +136,23 @@ func (c *MemoryCollector) Collect(ctx context.Context) (*MetricData, error) {
 			"source": reading.provenance,
 		},
 	}, nil
+}
+
+func numericValue(value interface{}) (float64, bool) {
+	switch number := value.(type) {
+	case float64:
+		return number, true
+	case float32:
+		return float64(number), true
+	case int:
+		return float64(number), true
+	case int64:
+		return float64(number), true
+	case int32:
+		return float64(number), true
+	default:
+		return 0, false
+	}
 }
 
 // getMemoryUsage returns memory usage percentage
@@ -96,7 +183,7 @@ func (c *MemoryCollector) getMemoryDetails(snapshot hostinventory.Snapshot) map[
 	details["available"] = bytesToInt64(snapshot.Memory.AvailableBytes)
 	details["buffers"] = bytesToInt64(snapshot.Memory.BuffersBytes)
 	details["cached"] = bytesToInt64(snapshot.Memory.CachedBytes)
-	if details["total"] > 0 && details["available"] > 0 {
+	if details["total"] > 0 {
 		details["used"] = details["total"] - details["available"]
 	}
 
@@ -113,10 +200,13 @@ func (c *MemoryCollector) getSwapUsage(snapshot hostinventory.Snapshot) map[stri
 
 	total := bytesToInt64(snapshot.Swap.TotalBytes)
 	free := bytesToInt64(snapshot.Swap.FreeBytes)
-	used := total - free
-	if used < 0 {
-		used = 0
+	if snapshot.Swap.FreeBytes > snapshot.Swap.TotalBytes {
+		swapInfo["status"] = "failed"
+		swapInfo["reason"] = "native swap free bytes exceeded total capacity"
+		swapInfo["total"] = total
+		return swapInfo
 	}
+	used := total - free
 
 	swapInfo["total"] = total
 	swapInfo["used"] = used

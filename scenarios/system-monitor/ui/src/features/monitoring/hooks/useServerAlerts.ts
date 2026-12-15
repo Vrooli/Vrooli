@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePolling } from '../../../shared/hooks/usePolling';
 import type { Alert } from '../../../types';
 import { fetchServerAlerts, toAlertFeed, type AlertFeed } from '../serverAlerts';
+import { settleRequestWithDeadline } from '../../../shared/asyncRequest';
+import { extractErrorMessage } from '../../../shared/api/apiFetch';
 
 /** The evaluator runs on the threshold-check interval (20 s by default). */
 export const SERVER_ALERT_POLL_MS = 15_000;
@@ -27,23 +29,24 @@ export function useServerAlerts(enabled: boolean): ServerAlertsState {
     inFlight.current?.abort();
     const controller = new AbortController();
     inFlight.current = controller;
-    try {
-      const response = await fetchServerAlerts(controller.signal);
-      if (!controller.signal.aborted) {
-        setState(toAlertFeed(response));
-      }
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      const message = error instanceof Error ? error.message : 'Alert state is unavailable';
-      setState(previous => ({ alerts: previous.alerts, feed: { ...previous.feed, status: 'error', error: message } }));
-      throw error;
+    const outcome = await settleRequestWithDeadline(controller, fetchServerAlerts);
+    if (inFlight.current !== controller || outcome.status === 'aborted') return;
+    if (outcome.status === 'fulfilled') {
+      setState(toAlertFeed(outcome.value));
+      return;
     }
+    const message = extractErrorMessage(outcome.reason, 'Alert state is unavailable');
+    setState(previous => ({ alerts: previous.alerts, feed: { ...previous.feed, status: 'error', error: message } }));
+    throw outcome.reason;
   }, []);
 
   useEffect(() => {
     if (!enabled) return undefined;
     void load().catch(() => undefined);
-    return () => inFlight.current?.abort();
+    return () => {
+      inFlight.current?.abort();
+      inFlight.current = null;
+    };
   }, [enabled, load]);
 
   usePolling(load, SERVER_ALERT_POLL_MS, enabled, { enabled: true, maxIntervalMs: 120_000 });

@@ -12,6 +12,7 @@ describe('toAlertFeed', () => {
       monitoringActive: true,
       evaluatedAt,
       sustainSeconds: 300,
+      evaluationIntervalSeconds: 20,
       alerts: [create(AlertSchema, {
         id: 'cond_memory_pressure_host_1',
         type: 'condition',
@@ -40,6 +41,7 @@ describe('toAlertFeed', () => {
       details: 'Escalated to investigation (anomaly_memory_pressure_1)',
     }]);
     expect(feed.status).toBe('ready');
+    expect(feed.evaluationIntervalSeconds).toBe(20);
     expect(feed.ruleIssues).toEqual([{ ruleId: 'orphaned_agents', status: 'unsupported', reason: 'control plane does not classify orphans yet' }]);
   });
 

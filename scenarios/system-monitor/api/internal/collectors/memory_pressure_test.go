@@ -122,7 +122,49 @@ func TestLinuxMemoryPressure_ThrashingHostIsCriticalWithSwapBytes(t *testing.T) 
 	}
 }
 
-func TestLinuxMemoryPressure_QuietHostIsNormal(t *testing.T) {
+func TestMemoryPressureCatalogMatchesMetricContract(t *testing.T) {
+	if len(memoryPressureSignalCatalog) != len(MemoryPressureSignalNames) {
+		t.Fatalf("catalog has %d signals but contract order has %d", len(memoryPressureSignalCatalog), len(MemoryPressureSignalNames))
+	}
+	raw, err := os.ReadFile("../../../docs/internal/METRIC_CONTRACT.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := string(raw)
+	for _, signal := range memoryPressureSignalCatalog {
+		if signal.Key == "" || signal.Meaning == "" || signal.Kind == "" || signal.Unit == "" || signal.Freshness == "" || signal.Capability == "" || signal.Linux == "" || signal.Darwin == "" || signal.Windows == "" || signal.Unsupported == "" {
+			t.Errorf("incomplete observation contract: %+v", signal)
+		}
+		var row string
+		for _, line := range strings.Split(doc, "\n") {
+			if strings.HasPrefix(line, "| "+signal.Key+" | ") {
+				row = line
+				break
+			}
+		}
+		if row == "" {
+			t.Errorf("catalogued signal %q is absent from METRIC_CONTRACT.md", signal.Key)
+			continue
+		}
+		cells := strings.Split(row, "|")
+		if len(cells) != 12 {
+			t.Errorf("catalog row for %q has %d columns, want 10", signal.Key, len(cells)-2)
+			continue
+		}
+		got := make([]string, 10)
+		for i := range got {
+			got[i] = strings.ReplaceAll(strings.TrimSpace(cells[i+1]), "`", "")
+		}
+		want := []string{signal.Key, signal.Meaning, signal.Kind, signal.Unit, signal.Freshness, signal.Capability, signal.Linux, signal.Darwin, signal.Windows, signal.Unsupported}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Errorf("%s catalog column %d = %q, want %q", signal.Key, i+1, got[i], want[i])
+			}
+		}
+	}
+}
+
+func TestLinuxMemoryPressure_QuietHostNeedsCompleteEvidenceToBeNormal(t *testing.T) {
 	fs := &fixtureFS{files: map[string]string{"/proc/pressure/memory": "pressure_memory_quiet.txt", "/proc/vmstat": "vmstat_swapin_t0.txt"}}
 	clock := &stepClock{now: time.Unix(1000, 0)}
 	c := newLinuxPressureCollector(fs, clock)
@@ -131,11 +173,24 @@ func TestLinuxMemoryPressure_QuietHostIsNormal(t *testing.T) {
 		t.Fatal(err)
 	}
 	reading := readingOf(t, data)
-	if reading.Level != MemoryPressureNormal {
-		t.Fatalf("level = %s (%s), want normal", reading.Level, reading.LevelReason)
+	if reading.Level != MemoryPressureUnknown {
+		t.Fatalf("first-sample level = %s (%s), want unknown while swap-in baseline is pending", reading.Level, reading.LevelReason)
+	}
+	if _, ok := data.Values["memory_pressure_level_code"]; ok {
+		t.Fatalf("unknown first-sample level must not publish a code: %v", data.Values["memory_pressure_level_code"])
+	}
+
+	clock.now = clock.now.Add(30 * time.Second)
+	data, err = c.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	reading = readingOf(t, data)
+	if reading.Level != MemoryPressureNormal || reading.Signals[SignalSwapInBytesPerSecond].Status != SignalMeasured {
+		t.Fatalf("complete quiet reading = %s (%s), swap-in=%+v; want measured normal", reading.Level, reading.LevelReason, reading.Signals[SignalSwapInBytesPerSecond])
 	}
 	if code, ok := data.Values["memory_pressure_level_code"].(float64); !ok || code != 0 {
-		t.Fatalf("level code = %v, want 0", data.Values["memory_pressure_level_code"])
+		t.Fatalf("measured normal level code = %v, want 0", data.Values["memory_pressure_level_code"])
 	}
 }
 
@@ -153,7 +208,7 @@ func TestLinuxMemoryPressure_MissingFullClassIsUnsupportedNotZero(t *testing.T) 
 	}
 }
 
-func TestLinuxMemoryPressure_NoPSIFallsBackToSwapInRate(t *testing.T) {
+func TestLinuxMemoryPressure_SwapInCanRaiseLevelWithoutPSI(t *testing.T) {
 	fs := &fixtureFS{files: map[string]string{"/proc/vmstat": "vmstat_swapin_t0.txt"}}
 	clock := &stepClock{now: time.Unix(1000, 0)}
 	c := newLinuxPressureCollector(fs, clock)
@@ -173,8 +228,8 @@ func TestLinuxMemoryPressure_NoPSIFallsBackToSwapInRate(t *testing.T) {
 		t.Fatalf("psi without the interface = %+v, want unsupported", got)
 	}
 	// 46.9 MiB/s is above the 10 MiB/s elevated boundary, below 50 MiB/s.
-	if reading.Level != MemoryPressureElevated || !strings.Contains(reading.LevelSource, "PSI unavailable") {
-		t.Fatalf("level = %s via %q, want elevated from swap-in only", reading.Level, reading.LevelSource)
+	if reading.Level != MemoryPressureElevated || !strings.Contains(reading.LevelReason, "swap-in") {
+		t.Fatalf("level = %s via %q (%s), want elevated from swap-in only", reading.Level, reading.LevelSource, reading.LevelReason)
 	}
 }
 
@@ -199,6 +254,19 @@ func TestDeriveMemoryPressureLevel(t *testing.T) {
 	}{
 		{"linux some avg60 at boundary", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(10), SignalPSIFullAvg60: m(0)}, MemoryPressureElevated},
 		{"linux full avg60 at boundary", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(4), SignalPSIFullAvg60: m(5)}, MemoryPressureCritical},
+		{"linux invalid PSI cannot look normal", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(0), SignalPSIFullAvg60: m(math.NaN()), SignalSwapInBytesPerSecond: u}, MemoryPressureUnknown},
+		{"linux out-of-range PSI cannot look normal", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(0), SignalPSIFullAvg60: m(101), SignalSwapInBytesPerSecond: u}, MemoryPressureUnknown},
+		{"linux infinite swap rate cannot look normal", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(0), SignalPSIFullAvg60: m(0), SignalSwapInBytesPerSecond: m(math.Inf(1))}, MemoryPressureUnknown},
+		{"linux normal requires complete threshold inputs", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(0), SignalPSIFullAvg60: m(0), SignalSwapInBytesPerSecond: m(0)}, MemoryPressureNormal},
+		{"linux calm swap alone cannot prove normal", "linux", map[string]PressureSignal{SignalSwapInBytesPerSecond: m(0)}, MemoryPressureUnknown},
+		{"linux calm PSI with missing swap cannot prove normal", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(0), SignalPSIFullAvg60: m(0), SignalSwapInBytesPerSecond: u}, MemoryPressureUnknown},
+		{"linux missing full PSI cannot prove normal", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(0), SignalPSIFullAvg60: u, SignalSwapInBytesPerSecond: m(0)}, MemoryPressureUnknown},
+		{"linux positive PSI evidence remains elevated with missing swap", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(12), SignalPSIFullAvg60: m(0), SignalSwapInBytesPerSecond: u}, MemoryPressureElevated},
+		{"linux normal requires complete threshold inputs", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(0), SignalPSIFullAvg60: m(0), SignalSwapInBytesPerSecond: m(0)}, MemoryPressureNormal},
+		{"linux calm swap alone cannot prove normal", "linux", map[string]PressureSignal{SignalSwapInBytesPerSecond: m(0)}, MemoryPressureUnknown},
+		{"linux calm PSI with missing swap cannot prove normal", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(0), SignalPSIFullAvg60: m(0), SignalSwapInBytesPerSecond: u}, MemoryPressureUnknown},
+		{"linux missing full PSI cannot prove normal", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(0), SignalPSIFullAvg60: u, SignalSwapInBytesPerSecond: m(0)}, MemoryPressureUnknown},
+		{"linux positive PSI evidence remains elevated with missing swap", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(12), SignalPSIFullAvg60: m(0), SignalSwapInBytesPerSecond: u}, MemoryPressureElevated},
 		{"linux swap-in critical with calm PSI", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(1), SignalPSIFullAvg60: m(0), SignalSwapInBytesPerSecond: m(50 * mebibyte)}, MemoryPressureCritical},
 		{"linux swap-in elevated with calm PSI", "linux", map[string]PressureSignal{SignalPSISomeAvg60: m(1), SignalPSIFullAvg60: m(0), SignalSwapInBytesPerSecond: m(10 * mebibyte)}, MemoryPressureElevated},
 		{"linux nothing supported", "linux", map[string]PressureSignal{SignalPSISomeAvg60: u, SignalPSIFullAvg60: u, SignalSwapInBytesPerSecond: u}, MemoryPressureUnknown},
@@ -208,9 +276,13 @@ func TestDeriveMemoryPressureLevel(t *testing.T) {
 		{"darwin swap-in raises normal native", "darwin", map[string]PressureSignal{SignalNativePressureLevel: m(1), SignalSwapInBytesPerSecond: m(60 * mebibyte)}, MemoryPressureCritical},
 		{"darwin swap-in never lowers native", "darwin", map[string]PressureSignal{SignalNativePressureLevel: m(4), SignalSwapInBytesPerSecond: m(0)}, MemoryPressureCritical},
 		{"darwin unrecognized native value", "darwin", map[string]PressureSignal{SignalNativePressureLevel: m(3)}, MemoryPressureUnknown},
+		{"darwin fractional native level cannot look normal", "darwin", map[string]PressureSignal{SignalNativePressureLevel: m(1.5)}, MemoryPressureUnknown},
 		{"darwin native missing, swap-in only", "darwin", map[string]PressureSignal{SignalNativePressureLevel: u, SignalSwapInBytesPerSecond: m(11 * mebibyte)}, MemoryPressureElevated},
+		{"darwin calm swap alone cannot prove normal", "darwin", map[string]PressureSignal{SignalNativePressureLevel: u, SignalSwapInBytesPerSecond: m(0)}, MemoryPressureUnknown},
+		{"darwin calm swap alone cannot prove normal", "darwin", map[string]PressureSignal{SignalNativePressureLevel: u, SignalSwapInBytesPerSecond: m(0)}, MemoryPressureUnknown},
 		{"windows low-memory signaled", "windows", map[string]PressureSignal{SignalNativePressureLevel: m(1)}, MemoryPressureCritical},
 		{"windows low-memory clear", "windows", map[string]PressureSignal{SignalNativePressureLevel: m(0)}, MemoryPressureNormal},
+		{"windows negative native level cannot look normal", "windows", map[string]PressureSignal{SignalNativePressureLevel: m(-1)}, MemoryPressureUnknown},
 		{"windows notification unavailable", "windows", map[string]PressureSignal{SignalNativePressureLevel: u}, MemoryPressureUnknown},
 		{"other platform", "plan9", map[string]PressureSignal{}, MemoryPressureUnknown},
 	}
@@ -224,6 +296,12 @@ func TestDeriveMemoryPressureLevel(t *testing.T) {
 				t.Fatalf("level %s has no source/reason (%q, %q)", got, source, reason)
 			}
 		})
+	}
+	_, _, partialReason := DeriveMemoryPressureLevel("linux", map[string]PressureSignal{
+		SignalPSISomeAvg60: m(12), SignalPSIFullAvg60: u, SignalSwapInBytesPerSecond: u,
+	}, DefaultMemoryPressureThresholds())
+	if !strings.Contains(partialReason, "severity may be higher") || !strings.Contains(partialReason, SignalPSIFullAvg60) || !strings.Contains(partialReason, SignalSwapInBytesPerSecond) {
+		t.Fatalf("partial elevated reason = %q, want missing critical-input context", partialReason)
 	}
 }
 

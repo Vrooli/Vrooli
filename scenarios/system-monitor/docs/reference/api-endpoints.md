@@ -33,9 +33,9 @@ process read activity, and attached-session owner alert actions.
 | GET | `/api/v1/metrics/current` | Current system metrics snapshot |
 | GET | `/api/v1/metrics/pressure` | Typed Linux memory PSI/OOM snapshot; unavailable evidence is explicit |
 | — | `MetricsService/GetDetailedMetrics` → `memory_details.memory_pressure` | Cross-platform memory-pressure level, every raw signal with its state, and (at elevated/critical) top paging contributors |
-| GET | `/api/v1/metrics/detailed` | Comprehensive metrics (CPU, memory, network, GPU, disk, processes, system health) |
-| GET | `/api/v1/metrics/timeline` | Recent metrics timeline |
-| GET | `/api/v1/metrics/processes` | Process monitoring data (zombies, high-thread, leak candidates) |
+| GET | `/api/v1/metrics/detailed` | Comprehensive metrics (CPU, memory, network, GPU, disk, processes, system health); optional `node` relays to that machine |
+| GET | `/api/v1/metrics/timeline` | Bounded history; `window` selects seconds, optional `interval` selects bucket seconds, and an omitted interval is chosen to cover the requested window in at most 1,000 buckets (minimum 5 seconds); optional `node` relays the request to that machine's System Monitor instance. The response reports actual bounds and effective interval. |
+| GET | `/api/v1/metrics/processes` | Process monitoring data (zombies, high-thread, leak candidates); optional `node` relays to that machine |
 | GET | `/api/v1/metrics/processes/timeline` | Ranked process consumers over a time window, grouped by owner/scenario |
 | GET | `/api/v1/forensics/processes` | Bounded CPU, RSS, or GPU-VRAM-ranked process attribution (`rank=cpu|rss|gpu`); accepts a 24-hour max explicit `start_utc`/`end_utc` RFC3339 interval |
 | GET | `/api/v1/forensics/process-cpu-replay` | Read-only 15-minute historical replay of the sustained owner CPU alert rule; requires exact RFC3339 `start_utc` and `end_utc`, ends in the past, does not persist alerts or notify |
@@ -64,13 +64,18 @@ Response:
 
 `[CODE: api/internal/handlers/metrics.go]`
 
+The `node` parameter is supported on current metrics, detailed metrics,
+process-monitor, and timeline reads. Remote details, process snapshots, and
+history come from the selected machine's System Monitor instance; local data is
+never relabeled as remote evidence.
+
 ---
 
 ## Alerts
 
 | Connect procedure | HTTP annotation | Description |
 |-------------------|-----------------|-------------|
-| `AlertsService/ListAlerts` | `GET /api/v1/alerts` | Persisted alerts plus per-rule evaluation state. `status`: `active` (default), `resolved`, `all`; `include_events` adds point-in-time `threshold_violation` and `anomaly` records; `limit` (default 100, max 1000). The response carries `evaluated_at`, `sustain_seconds`, and `monitoring_active` so a client can tell "no alerts" from "not evaluated". |
+| `AlertsService/ListAlerts` | `GET /api/v1/alerts` | Persisted alerts plus per-rule evaluation state. `status`: `active` (default), `resolved`, `all`; `include_events` adds point-in-time `threshold_violation` and `anomaly` records; `limit` (default 100, max 1000). The response carries `evaluated_at`, `evaluation_interval_seconds`, `sustain_seconds`, and `monitoring_active`. A client can use the configured cadence to withdraw an all-clear when the last evaluation becomes stale. |
 | `AlertsService/AcknowledgeAlert` | `POST /api/v1/alerts/{id}/acknowledge` | Records an acknowledgement; resolution still follows the condition. |
 | `GET` | `/api/v1/owner/alerts` | Lists active condition alerts for the caller's exact attached Agent Manager session. Requires one `X-Agent-Identity-Token`; Agent Manager verifies the token and persisted Web Console session binding. `complete=false` means the 1000-row global bound was reached before owner filtering. |
 | `POST` | `/api/v1/owner/alerts/{id}/acknowledge` | Acknowledges only an active condition alert whose owner matches the verified attached session. The server records `agent-run:<run-id>`; acknowledging does not resolve the alert or count as an owner fix receipt. |
@@ -176,6 +181,7 @@ Response:
 | POST | `/api/v1/reports/generate` | Generate report |
 | GET | `/api/v1/reports` | List all reports |
 | GET | `/api/v1/reports/{id}` | Get report by ID |
+| GET | `/api/v1/reports/schedule-runs` | Read durable weekly report scheduler receipts, including failed and interrupted runs |
 
 ### POST /api/v1/reports/generate
 
@@ -229,6 +235,33 @@ Destructive applies without `confirm=true` return `400` validation errors.
 Compaction on a non-SQLite backend returns `503` (unsupported).
 
 `[CODE: api/internal/handlers/maintenance.go]`
+
+---
+
+## Capacity
+
+Read surface over the platform capacity engine (`internal/app/capacity`).
+Every figure is the engine's own; system-monitor projects it and mutates only
+policy. Procedures are served only over Connect, at
+`/vrooli.system_monitor.v1.capacity.CapacityService/<Procedure>`. The
+annotation paths are the contract's names for each procedure; no REST route
+is mounted at them.
+
+| Procedure | Annotation path (not served) | Returns |
+|-----------|-----------------|---------|
+| `GetCapacityOverview` | `GET /api/v1/capacity/overview` | Per-GPU contention (device used, broker free/claimed), active claims, sensing warnings |
+| `ListCapacityClaims` | `GET /api/v1/capacity/claims` | Claims with sizing: `rung`, `basis` (measured/sourced), `declared_bytes`, `sized_bytes`, `sizing_note`, observed and peak bytes |
+| `GetCapacityUsage` | `GET /api/v1/capacity/usage?pool=&days=` | Usage record per pool: `now` (used/firm/held/free), `week` (7 host-local weekdays × 24 hours, firm % of pool, -1 = no history), `ahead` (next 24 h forecast), quiet hours, the host's `zone` and `utc_offset_seconds` at the reading (the week and quiet hours are host local time), and admission answers by owner family with denial reasons |
+| `GetCapacityQueue` | `GET /api/v1/capacity/queue` | Deferred-work queue: waiting and running jobs (hold kind and reason, demand, due, deadline, run estimate) and recently finished jobs (estimated vs actual seconds) |
+| `GetCapacityFootprints` | `GET /api/v1/capacity/footprints?resource=` | Sizing evidence: per resource and rung, the measured peak, sample count, first/last seen, and the engine's markers `seed_equal` (not a measurement) and `partial` (measured in part; raises only). Read only |
+| `GetCapacityConsumers` | `GET /api/v1/capacity/consumers?sort=&limit=` | Who is using the machine now: every unit (service, resource, agent session) with memory that cannot be dropped, cache, swap, CPU over a one second window and threads, beside what its claims reserve. `sort` is `memory` (default), `cpu` or `tasks`; `limit` keeps the first n units (0 keeps all) while totals cover every unit. A figure the host did not expose is `-1`, never 0. The read takes about a second. Read only |
+| `ReconcileCapacity` | `GET /api/v1/capacity/reconcile` | Observed GPU consumers classified against the ledger |
+| `GetCapacityPolicy` / `SetCapacityPolicy` | `GET`/`POST /api/v1/capacity/policy` | Policy levers; set validates through the engine |
+
+`pool` accepts `vram`, `ram`, `cpu` or empty (all); `days` 0–366, zero reads
+all retained history. Other values return `invalid_argument`.
+
+`[CODE: api/internal/handlers/capacity.go]`
 
 ---
 

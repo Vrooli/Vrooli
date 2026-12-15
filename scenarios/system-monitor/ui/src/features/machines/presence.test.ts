@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { describeMachine, formatPresenceAge, grantLevelFor, machinePresenceTone, sortMachinesForPicker } from './presence';
+import { formatCompactAge } from '../../shared/utils/formatters';
+import { describeMachine, grantLevelFor, machinePresenceTone, sortMachinesForPicker } from './presence';
 import type { Machine } from '../../types';
 
 const machine = (overrides: Partial<Machine>): Machine => ({
@@ -14,17 +15,18 @@ const machine = (overrides: Partial<Machine>): Machine => ({
   ...overrides
 });
 
-describe('formatPresenceAge', () => {
+describe('formatCompactAge', () => {
   it('reads a week of silence as days, not hours', () => {
     // 639479s is a real swarminator heartbeat age. "177h 41m" is arithmetically
     // correct and useless: the reader is judging alarm, not measuring.
-    expect(formatPresenceAge(639479)).toBe('7d');
+    expect(formatCompactAge(639479)).toBe('7d');
   });
 
   it('keeps short ages precise', () => {
-    expect(formatPresenceAge(8)).toBe('8s');
-    expect(formatPresenceAge(125)).toBe('2m');
-    expect(formatPresenceAge(7200)).toBe('2h');
+    expect(formatCompactAge(8)).toBe('8s');
+    expect(formatCompactAge(125)).toBe('2m');
+    expect(formatCompactAge(7200)).toBe('2h');
+    expect(formatCompactAge(0)).toBe('<1s');
   });
 });
 

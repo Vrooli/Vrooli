@@ -5,15 +5,13 @@ package handlers
 import (
 	"context"
 	"errors"
-	"net/http"
-	"strconv"
 
 	"connectrpc.com/connect"
+	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	engine "github.com/vrooli/vrooli/internal/capacity"
 	capacitypb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/apierrors"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/convert"
-	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/httputil"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/logx"
 )
 
@@ -72,6 +70,67 @@ func (h *CapacityHandler) ReconcileCapacity(ctx context.Context, _ *connect.Requ
 	}), nil
 }
 
+// maxUsageDays bounds the history a usage read may ask for: one year.
+const maxUsageDays = 366
+
+// GetCapacityUsage handles the typed Connect-RPC usage-record contract: each
+// pool now, by hour of the week, the next 24 hours, and admission answers.
+func (h *CapacityHandler) GetCapacityUsage(ctx context.Context, req *connect.Request[capacitypb.GetCapacityUsageRequest]) (*connect.Response[capacitypb.GetCapacityUsageResponse], error) {
+	switch req.Msg.GetPool() {
+	case "", "vram", "ram", "cpu":
+	default:
+		return nil, connectError(apierrors.Validation("pool", "must be vram, ram, cpu or empty"))
+	}
+	if days := req.Msg.GetDays(); days < 0 || days > maxUsageDays {
+		return nil, connectError(apierrors.Validation("days", "must be 0 (all retained history) to 366"))
+	}
+	usage, err := h.capacity.Usage(ctx, req.Msg.GetPool(), int(req.Msg.GetDays()))
+	if err != nil {
+		return nil, connectError(apierrors.Internal("failed to read capacity usage", err))
+	}
+	return connect.NewResponse(convert.CapacityUsageToProto(usage)), nil
+}
+
+// GetCapacityQueue handles the typed Connect-RPC deferred-queue contract.
+func (h *CapacityHandler) GetCapacityQueue(ctx context.Context, _ *connect.Request[capacitypb.GetCapacityQueueRequest]) (*connect.Response[capacitypb.GetCapacityQueueResponse], error) {
+	queue, err := h.capacity.Queue(ctx)
+	if err != nil {
+		return nil, connectError(apierrors.Internal("failed to read the deferred-work queue", err))
+	}
+	return connect.NewResponse(convert.CapacityQueueToProto(queue)), nil
+}
+
+// GetCapacityFootprints handles the typed Connect-RPC sizing-evidence contract.
+func (h *CapacityHandler) GetCapacityFootprints(ctx context.Context, req *connect.Request[capacitypb.GetCapacityFootprintsRequest]) (*connect.Response[capacitypb.GetCapacityFootprintsResponse], error) {
+	views, err := h.capacity.Footprints(ctx, req.Msg.GetResource())
+	if err != nil {
+		return nil, connectError(apierrors.Internal("failed to read capacity footprints", err))
+	}
+	return connect.NewResponse(convert.CapacityFootprintsToProto(views)), nil
+}
+
+// maxConsumersLimit bounds how many units one read may ask for.
+const maxConsumersLimit = 1000
+
+// GetCapacityConsumers handles the typed Connect-RPC contract for who is using
+// the machine. The read measures CPU over a short window, so it takes about
+// a second.
+func (h *CapacityHandler) GetCapacityConsumers(ctx context.Context, req *connect.Request[capacitypb.GetCapacityConsumersRequest]) (*connect.Response[capacitypb.GetCapacityConsumersResponse], error) {
+	switch req.Msg.GetSort() {
+	case "", capacityapp.ConsumersByMemory, capacityapp.ConsumersByCPU, capacityapp.ConsumersByTasks:
+	default:
+		return nil, connectError(apierrors.Validation("sort", "must be memory, cpu, tasks or empty"))
+	}
+	if limit := req.Msg.GetLimit(); limit < 0 || limit > maxConsumersLimit {
+		return nil, connectError(apierrors.Validation("limit", "must be 0 (all units) to 1000"))
+	}
+	consumers, err := h.capacity.Consumers(ctx, req.Msg.GetSort(), int(req.Msg.GetLimit()))
+	if err != nil {
+		return nil, connectError(apierrors.Internal("failed to read who is using the machine", err))
+	}
+	return connect.NewResponse(convert.CapacityConsumersToProto(consumers)), nil
+}
+
 // GetCapacityPolicy handles the typed Connect-RPC policy listing contract.
 func (h *CapacityHandler) GetCapacityPolicy(ctx context.Context, _ *connect.Request[capacitypb.GetCapacityPolicyRequest]) (*connect.Response[capacitypb.GetCapacityPolicyResponse], error) {
 	entries, err := h.capacity.Policy(ctx)
@@ -103,97 +162,4 @@ func (h *CapacityHandler) SetCapacityPolicy(ctx context.Context, req *connect.Re
 		Success: true,
 		Levers:  convert.PolicyLeversToProto(entries),
 	}), nil
-}
-
-// Overview handles GET /api/v1/capacity/overview — per-GPU contention + claims.
-func (h *CapacityHandler) Overview(w http.ResponseWriter, r *http.Request) {
-	overview, err := h.capacity.Overview(r.Context())
-	if err != nil {
-		httputil.HandleError(w, h.log, r, apierrors.Internal("failed to read capacity overview", err))
-		return
-	}
-	httputil.SafeProtoJSON(w, h.log, r, &capacitypb.GetCapacityOverviewResponse{
-		Success:          true,
-		Gpus:             convert.GpuContentionsToProto(overview.GPUs),
-		Claims:           convert.CapacityClaimsToProto(overview.Claims),
-		SensingAvailable: overview.SensingAvailable,
-		Warnings:         overview.Warnings,
-	})
-}
-
-// ListClaims handles GET /api/v1/capacity/claims — the claim ledger.
-func (h *CapacityHandler) ListClaims(w http.ResponseWriter, r *http.Request) {
-	ownerID := r.URL.Query().Get("owner_id")
-	activeOnly := false
-	if v := r.URL.Query().Get("active_only"); v != "" {
-		parsed, err := strconv.ParseBool(v)
-		if err != nil {
-			httputil.HandleError(w, h.log, r, apierrors.Validation("active_only", "must be a boolean"))
-			return
-		}
-		activeOnly = parsed
-	}
-
-	claims, err := h.capacity.ListClaims(r.Context(), ownerID, activeOnly)
-	if err != nil {
-		httputil.HandleError(w, h.log, r, apierrors.Internal("failed to list capacity claims", err))
-		return
-	}
-	httputil.SafeProtoJSON(w, h.log, r, &capacitypb.ListCapacityClaimsResponse{
-		Success: true,
-		Claims:  convert.CapacityClaimsToProto(claims),
-	})
-}
-
-// Reconcile handles GET /api/v1/capacity/reconcile — unclaimed-consumer warnings.
-func (h *CapacityHandler) Reconcile(w http.ResponseWriter, r *http.Request) {
-	findings, err := h.capacity.Reconcile(r.Context())
-	if err != nil {
-		httputil.HandleError(w, h.log, r, apierrors.Unavailable("capacity reconciliation (host sensing)"))
-		return
-	}
-	httputil.SafeProtoJSON(w, h.log, r, &capacitypb.ReconcileCapacityResponse{
-		Success:  true,
-		Findings: convert.CapacityFindingsToProto(findings),
-	})
-}
-
-// GetPolicy handles GET /api/v1/capacity/policy — the tunable levers.
-func (h *CapacityHandler) GetPolicy(w http.ResponseWriter, r *http.Request) {
-	entries, err := h.capacity.Policy(r.Context())
-	if err != nil {
-		httputil.HandleError(w, h.log, r, apierrors.Internal("failed to read capacity policy", err))
-		return
-	}
-	httputil.SafeProtoJSON(w, h.log, r, &capacitypb.GetCapacityPolicyResponse{
-		Success: true,
-		Levers:  convert.PolicyLeversToProto(entries),
-	})
-}
-
-// SetPolicy handles POST /api/v1/capacity/policy — update one lever.
-func (h *CapacityHandler) SetPolicy(w http.ResponseWriter, r *http.Request) {
-	var req capacitypb.SetCapacityPolicyRequest
-	if err := httputil.DecodeProtoJSON(r, &req); err != nil {
-		httputil.HandleError(w, h.log, r, apierrors.Validation("body", "Invalid JSON payload"))
-		return
-	}
-	if req.GetKey() == "" {
-		httputil.HandleError(w, h.log, r, apierrors.Validation("key", "is required"))
-		return
-	}
-
-	entries, err := h.capacity.SetPolicy(r.Context(), req.GetKey(), req.GetValue())
-	if err != nil {
-		if errors.Is(err, engine.ErrInvalidClaim) {
-			httputil.HandleError(w, h.log, r, apierrors.Validation("value", err.Error()))
-			return
-		}
-		httputil.HandleError(w, h.log, r, apierrors.Internal("failed to update capacity policy", err))
-		return
-	}
-	httputil.SafeProtoJSON(w, h.log, r, &capacitypb.SetCapacityPolicyResponse{
-		Success: true,
-		Levers:  convert.PolicyLeversToProto(entries),
-	})
 }

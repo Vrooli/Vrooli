@@ -25,12 +25,70 @@ func (s *MonitorService) markStale(metrics *models.MetricsResponse) {
 	if metrics == nil {
 		return
 	}
-	cutoff := s.clock.Now().Add(-2 * s.EffectiveCollectionInterval())
 	stale := 0
-	for _, state := range []*models.MetricState{&metrics.CPUState, &metrics.MemoryState, &metrics.ConnectionsState, &metrics.GPUState, &metrics.DiskState} {
-		if state.Status == "measured" && !state.ObservedAt.IsZero() && state.ObservedAt.Before(cutoff) {
+	type stateSource struct {
+		state     *models.MetricState
+		collector string
+	}
+	states := []stateSource{
+		{&metrics.CPUState, "cpu"}, {&metrics.MemoryState, "memory"}, {&metrics.ConnectionsState, "network"}, {&metrics.GPUState, "gpu"}, {&metrics.DiskState, "disk"},
+		{&metrics.DiskReadRateState, "disk_io"}, {&metrics.DiskWriteRateState, "disk_io"},
+		{&metrics.CPUContextSwitchesPerSecond, "cpu"}, {&metrics.CPUInterruptsPerSecond, "cpu"},
+		{&metrics.CPUNormalizedLoad1, "cpu"}, {&metrics.CPUNormalizedLoad5, "cpu"}, {&metrics.CPURunQueueDepth, "cpu"},
+		{&metrics.CPUStallSomeAvg10, "pressure"}, {&metrics.CPUStallFullAvg10, "pressure"}, {&metrics.CPUCoreImbalanceIndex, "cpu"},
+		{&metrics.CPUModeIowait, "cpu"}, {&metrics.CPUModeSteal, "cpu"},
+		{&metrics.NetworkEstablishedRate, "network"}, {&metrics.NetworkTimeWaitRate, "network"}, {&metrics.NetworkCloseWaitRate, "network"},
+		{&metrics.NetworkBandwidthIn, "network"}, {&metrics.NetworkBandwidthOut, "network"},
+		{&metrics.GPUProcessesState, "gpu"}, {&metrics.SwapState, "memory"}, {&metrics.SwapTrafficState, "pressure"},
+		{&metrics.MajorFaultsState, "pressure"}, {&metrics.FragmentationIndexState, "pressure"},
+		{&metrics.ProcessTotalCount, "process"}, {&metrics.ProcessZombieCount, "process"},
+		{&metrics.ProcessHighThreadCount, "process"}, {&metrics.ProcessLeakCandidateCount, "process"},
+	}
+	if metrics.KernelMemory != nil {
+		states = append(states, stateSource{&metrics.KernelMemory.SlabBytes, "memory"}, stateSource{&metrics.KernelMemory.ReclaimableBytes, "memory"},
+			stateSource{&metrics.KernelMemory.UnreclaimableBytes, "memory"}, stateSource{&metrics.KernelMemory.HostTotalBytes, "memory"})
+	}
+	for i := range metrics.NetworkInterfaces {
+		iface := &metrics.NetworkInterfaces[i]
+		states = append(states,
+			stateSource{&iface.ReceivedBytes, "network"}, stateSource{&iface.TransmittedBytes, "network"},
+			stateSource{&iface.ReceivedPackets, "network"}, stateSource{&iface.TransmittedPackets, "network"},
+			stateSource{&iface.ReceiveErrors, "network"}, stateSource{&iface.TransmitErrors, "network"},
+			stateSource{&iface.ReceiveDrops, "network"}, stateSource{&iface.TransmitDrops, "network"},
+			stateSource{&iface.ReceiveBytesPerSecond, "network"}, stateSource{&iface.TransmitBytesPerSecond, "network"},
+			stateSource{&iface.ReceivePacketsPerSecond, "network"}, stateSource{&iface.TransmitPacketsPerSecond, "network"},
+		)
+	}
+	for _, source := range states {
+		state := source.state
+		interval := s.EffectiveCollectionInterval()
+		if collector, ok := s.collectors.Get(source.collector); ok && collector.GetInterval() > 0 {
+			interval = collector.GetInterval()
+		}
+		if interval <= 0 {
+			interval = 20 * time.Second
+		}
+		state.FreshnessBudgetSeconds = (2 * interval).Seconds()
+		if state.Status != "measured" {
+			continue
+		}
+		if state.ObservedAt.IsZero() {
+			state.Status = "failed"
+			state.Reason = "measured observation is missing its timestamp"
+			state.Value = 0
+			continue
+		}
+		age := s.clock.Now().Sub(state.ObservedAt)
+		if age < 0 {
+			state.Status = "failed"
+			state.Reason = "measured observation timestamp is in the future"
+			state.Value = 0
+			continue
+		}
+		state.FreshnessSeconds = age.Seconds()
+		if age > 2*interval {
 			state.Status = "stale"
-			state.Reason = fmt.Sprintf("last observation is older than %s", 2*s.EffectiveCollectionInterval())
+			state.Reason = fmt.Sprintf("last observation is older than %s", 2*interval)
 			stale++
 		}
 	}
@@ -39,15 +97,65 @@ func (s *MonitorService) markStale(metrics *models.MetricsResponse) {
 	s.mu.Unlock()
 }
 
+func (s *MonitorService) markNetworkDetailsStale(network *models.NetworkMetrics, data *collectors.MetricData) {
+	if network == nil || data == nil {
+		return
+	}
+	interval := s.EffectiveCollectionInterval()
+	if collector, ok := s.collectors.Get("network"); ok && collector.GetInterval() > 0 {
+		interval = collector.GetInterval()
+	}
+	if interval <= 0 {
+		interval = 20 * time.Second
+	}
+	now := s.clock.Now()
+	states := []*models.MetricState{
+		&network.BandwidthIn, &network.BandwidthOut,
+		&network.EstablishedRate, &network.TimeWaitRate, &network.CloseWaitRate,
+		&network.ConnectionsOpenedRate, &network.ConnectionsClosedRate,
+		&network.Capabilities.TCPStates, &network.Capabilities.InterfaceCounters,
+		&network.Capabilities.TransportCounters, &network.Capabilities.Ownership, &network.Capabilities.Endpoints,
+	}
+	for i := range network.Interfaces {
+		iface := &network.Interfaces[i]
+		states = append(states, &iface.ReceivedBytes, &iface.TransmittedBytes, &iface.ReceivedPackets, &iface.TransmittedPackets,
+			&iface.ReceiveErrors, &iface.TransmitErrors, &iface.ReceiveDrops, &iface.TransmitDrops,
+			&iface.ReceiveBytesPerSecond, &iface.TransmitBytesPerSecond,
+			&iface.ReceivePacketsPerSecond, &iface.TransmitPacketsPerSecond)
+	}
+	for _, state := range states {
+		state.FreshnessBudgetSeconds = (2 * interval).Seconds()
+		if state.Status != "measured" {
+			continue
+		}
+		if state.ObservedAt.IsZero() {
+			state.Status, state.Value, state.Reason = "failed", 0, "measured observation is missing its timestamp"
+			continue
+		}
+		age := now.Sub(state.ObservedAt)
+		if age < 0 {
+			state.Status, state.Value, state.Reason = "failed", 0, "network observation timestamp is in the future"
+			continue
+		}
+		state.FreshnessSeconds = age.Seconds()
+		if age > 2*interval {
+			state.Status = "stale"
+			state.Reason = fmt.Sprintf("last network observation is older than %s", 2*interval)
+		}
+	}
+}
+
 // GetCurrentMetricsFresh performs on-demand metric collection using existing collectors.
 func (s *MonitorService) GetCurrentMetricsFresh(ctx context.Context) (*models.MetricsResponse, error) {
 	_ = ctx // retained for interface compatibility; sampling is scheduler-owned
 	s.mu.RLock()
-	defer s.mu.RUnlock()
 	if s.latestSnapshot != nil {
 		copy := *s.latestSnapshot
+		s.mu.RUnlock()
+		s.markStale(&copy)
 		return &copy, nil
 	}
+	s.mu.RUnlock()
 	now := s.clock.Now()
 	return &models.MetricsResponse{
 		Timestamp:        now,
@@ -101,7 +209,7 @@ func (s *MonitorService) GetGPUHistory(ctx context.Context, window time.Duration
 		window = time.Hour
 	}
 	end := s.clock.Now()
-	start := end.Add(-window)
+	start := s.boundedHistoryStart(end, window)
 	utilization, err := s.repo.GetHistoricalMetrics(ctx, "total_usage_percent", repository.TimeRange{StartTime: start, EndTime: end})
 	if err != nil {
 		return nil, err
@@ -120,7 +228,7 @@ func (s *MonitorService) GetPressureHistory(ctx context.Context, window time.Dur
 		window = time.Hour
 	}
 	end := s.clock.Now()
-	start := end.Add(-window)
+	start := s.boundedHistoryStart(end, window)
 	rangeFilter := repository.TimeRange{StartTime: start, EndTime: end}
 	some, err := s.repo.GetHistoricalMetrics(ctx, "memory_psi_some_avg10", rangeFilter)
 	if err != nil {
@@ -135,6 +243,23 @@ func (s *MonitorService) GetPressureHistory(ctx context.Context, window time.Dur
 		return nil, err
 	}
 	return &models.PressureHistory{Start: start, End: end, SomeAvg10: gpuHistoryPoints(some), FullAvg10: gpuHistoryPoints(full), OOMKillCount: gpuHistoryPoints(oomKills)}, nil
+}
+
+// boundedHistoryStart limits forensic history reads to the repository's
+// default cycle budget. The returned start is also exposed in the response,
+// so a caller can see when a requested window was shortened.
+func (s *MonitorService) boundedHistoryStart(end time.Time, window time.Duration) time.Time {
+	s.mu.RLock()
+	interval := s.metricInterval
+	s.mu.RUnlock()
+	if interval <= 0 {
+		interval = 20 * time.Second
+	}
+	maxWindow := time.Duration(repository.DefaultMetricsLimit) * interval
+	if window > maxWindow {
+		window = maxWindow
+	}
+	return end.Add(-window)
 }
 
 func gpuHistoryPoints(points []repository.MetricDataPoint) []models.GPUHistoryPoint {
@@ -164,7 +289,20 @@ func (s *MonitorService) GetMetricsTimeline(ctx context.Context, windowSeconds, 
 		windowSeconds = 120
 	}
 	if sampleIntervalSeconds <= 0 {
+		// Keep the requested range inside the bounded bucket budget. The UI
+		// supplies the range preset but leaves sampling resolution to the
+		// service so long windows (6h/24h) are not silently truncated.
 		sampleIntervalSeconds = 5
+		buckets := repository.DefaultMetricsLimit
+		if buckets > 0 {
+			windowBuckets := windowSeconds / buckets
+			if windowSeconds%buckets != 0 {
+				windowBuckets++
+			}
+			if windowBuckets > sampleIntervalSeconds {
+				sampleIntervalSeconds = windowBuckets
+			}
+		}
 	}
 
 	now := s.clock.Now()
@@ -237,6 +375,13 @@ func (s *MonitorService) GetMetricsTimeline(ctx context.Context, windowSeconds, 
 			NetworkEstablishedRate:      m.NetworkEstablishedRate,
 			NetworkTimeWaitRate:         m.NetworkTimeWaitRate,
 			NetworkCloseWaitRate:        m.NetworkCloseWaitRate,
+			NetworkBandwidthIn:          m.NetworkBandwidthIn,
+			NetworkBandwidthOut:         m.NetworkBandwidthOut,
+			NetworkInterfaces:           m.NetworkInterfaces,
+			ProcessTotalCount:           m.ProcessTotalCount,
+			ProcessZombieCount:          m.ProcessZombieCount,
+			ProcessHighThreadCount:      m.ProcessHighThreadCount,
+			ProcessLeakCandidateCount:   m.ProcessLeakCandidateCount,
 		})
 	}
 

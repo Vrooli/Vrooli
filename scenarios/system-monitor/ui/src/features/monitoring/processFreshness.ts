@@ -1,0 +1,1 @@
+export const PROCESS_SCAN_MAX_AGE_MS = 120_000;

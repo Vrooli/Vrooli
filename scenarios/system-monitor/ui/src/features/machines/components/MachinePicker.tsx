@@ -9,10 +9,13 @@
 // to open.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Check, Plus } from 'lucide-react';
-import { useClickOutside } from '../../../shared/hooks/useClickOutside';
-import { useEscapeKey } from '../../../hooks/useEscapeKey';
+import { Button } from '@vrooli/react-component-library/Button/2';
+import { Popover, PopoverContent, PopoverTrigger } from '@vrooli/react-component-library/Popover/1';
+import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
 import { describeMachine, sortMachinesForPicker } from '../presence';
 import type { Machine } from '../../../types';
+import './MachinePicker.css';
+import './machine-presence.css';
 
 interface MachinePickerProps {
   machines: Machine[];
@@ -29,7 +32,6 @@ export const MachinePicker = ({
 }: MachinePickerProps) => {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -40,9 +42,6 @@ export const MachinePicker = ({
     triggerRef.current?.focus();
   }, []);
 
-  useClickOutside(rootRef, close, open);
-  useEscapeKey(close, open);
-
   const ordered = useMemo(() => sortMachinesForPicker(machines), [machines]);
   const selected = ordered.find(machine => machine.id === selectedMachineID);
   const selectedName = selected?.name ?? (selectedMachineID || 'This machine');
@@ -50,8 +49,11 @@ export const MachinePicker = ({
 
   useEffect(() => {
     if (!open) return;
-    const active = listRef.current?.querySelector<HTMLElement>('[data-active="true"]');
-    active?.focus();
+    const frame = window.requestAnimationFrame(() => {
+      const active = listRef.current?.querySelector<HTMLElement>('[data-active="true"]');
+      active?.focus();
+    });
+    return () => { window.cancelAnimationFrame(frame); };
   }, [open, activeIndex]);
 
   if (ordered.length === 0) {
@@ -79,32 +81,44 @@ export const MachinePicker = ({
     }
   };
 
-  return (
-    <div ref={rootRef} className="machine-picker">
-      <button
-        ref={triggerRef}
-        type="button"
-        className="machine-picker__trigger"
-        data-testid="machine-picker"
-        data-remote={selectedPresence && !selectedPresence.isLocal ? 'true' : 'false'}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`Machine: ${selectedName}${selected ? '' : ', not in the current list'}. Change the machine this app is reading.`}
-        onClick={() => {
-          // Open onto the current selection, set before the menu mounts, so the
-          // first arrow keypress moves from where the reader already is.
-          const index = ordered.findIndex(machine => machine.id === selectedMachineID);
-          setActiveIndex(index >= 0 ? index : 0);
-          setOpen(prev => !prev);
-        }}
-      >
-        <span className={`machine-led machine-led--${selectedPresence?.tone ?? 'local'}`} aria-hidden="true" />
-        <span className="machine-picker__name">{selectedName}</span>
-        <ChevronDown size={13} aria-hidden="true" className="machine-picker__caret" />
-      </button>
+  const handlePopoverKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // Popover owns Escape dismissal; restore focus only for this keyboard path.
+    // Pointer dismissal must leave focus with the control the user clicked.
+    if (event.key === 'Escape') triggerRef.current?.focus();
+  };
 
-      {open && (
-        <div className="machine-picker__menu">
+  return (
+    <Popover open={open} onOpenChange={setOpen} placement="bottom-start" restoreFocus={false}>
+      <PopoverTrigger asChild>
+        <Button
+          ref={triggerRef}
+          type="button"
+          className="machine-picker__trigger"
+          data-testid="machine-picker"
+          data-remote={selectedPresence && !selectedPresence.isLocal ? 'true' : 'false'}
+          aria-label={`Machine: ${selectedName}${selected ? '' : ', not in the current list'}${selectedPresence && !selectedPresence.isLocal ? ', remote' : ''}. Change the machine this app is reading.`}
+          variant="secondary"
+          size="sm"
+          shape="square"
+          onClick={() => {
+            // Open onto the current selection, so the first arrow key moves
+            // from where the reader already is.
+            const index = ordered.findIndex(machine => machine.id === selectedMachineID);
+            setActiveIndex(index >= 0 ? index : 0);
+          }}
+        >
+          <span className="machine-picker__name">{selectedName}</span>
+          {selectedPresence && !selectedPresence.isLocal && <StatusBadge>Remote</StatusBadge>}
+          <ChevronDown size={13} aria-hidden="true" className="machine-picker__caret" />
+        </Button>
+      </PopoverTrigger>
+
+      <PopoverContent
+        className="machine-picker__menu"
+        aria-label="Choose a machine"
+        initialFocus="none"
+        onKeyDown={handlePopoverKeyDown}
+      >
           <div className="machine-picker__eyebrow">Viewing</div>
 
           {/* The listbox is exactly the options and nothing else: a wrapper
@@ -124,7 +138,7 @@ export const MachinePicker = ({
             const presence = describeMachine(machine);
             const isSelected = machine.id === selectedMachineID;
             return (
-              <button
+              <Button
                 key={machine.id || 'local'}
                 type="button"
                 role="option"
@@ -135,8 +149,11 @@ export const MachinePicker = ({
                 className="machine-picker__option"
                 onClick={() => { choose(machine.id); }}
                 onFocus={() => { setActiveIndex(index); }}
+                variant="ghost"
+                size="sm"
+                density="compact"
+                shape="square"
               >
-                <span className={`machine-led machine-led--${presence.tone}`} aria-hidden="true" />
                 <span className="machine-picker__option-body">
                   <span className="machine-picker__option-name">{machine.name}</span>
                   <span className="machine-picker__option-meta">{presence.meta}</span>
@@ -144,26 +161,29 @@ export const MachinePicker = ({
                 {isSelected ? (
                   <Check size={14} aria-hidden="true" className="machine-picker__check" />
                 ) : presence.grantLabel ? (
-                  <span className="machine-chip">{presence.grantLabel}</span>
+                  <StatusBadge>{presence.grantLabel}</StatusBadge>
                 ) : null}
-              </button>
+              </Button>
             );
           })}
           </div>
 
           {onAddMachine && (
-            <button
+            <Button
               type="button"
               className="machine-picker__add"
               data-testid="add-machine"
-              onClick={() => { close(); onAddMachine(); }}
+              onClick={() => { setOpen(false); onAddMachine(); }}
+              variant="ghost"
+              size="sm"
+              density="compact"
+              shape="square"
             >
               <Plus size={14} aria-hidden="true" />
               Add a machine&hellip;
-            </button>
+            </Button>
           )}
-        </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 };

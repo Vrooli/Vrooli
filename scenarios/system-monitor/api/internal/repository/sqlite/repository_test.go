@@ -2,11 +2,13 @@ package sqlite
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/reports"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 )
 
@@ -28,6 +30,44 @@ func TestFileRepositoryUsesBoundedReadPoolForLongQueries(t *testing.T) {
 	}
 	if repo.db.ReadStats().OpenConnections == 0 {
 		t.Fatal("timeline query did not use the isolated read pool")
+	}
+}
+
+func TestScheduleRunReceiptSurvivesRepositoryRestart(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "system-monitor.db")
+	repo, err := NewRepository(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	due := time.Date(2026, 12, 7, 14, 0, 0, 0, time.UTC)
+	run := reports.ScheduleRun{RunID: "weekly-restart-test", ScheduleName: reports.WeeklyDetailedSchedule,
+		ScheduledAt: due, SchedulerInstance: "old-instance", BuildIdentity: "old-build", Status: reports.ScheduleRunScheduled,
+		NextScheduledAt: due.AddDate(0, 0, 7), CreatedAt: due.Add(-time.Hour), UpdatedAt: due.Add(-time.Hour)}
+	if err := repo.ScheduleRun(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.StartScheduleRun(ctx, run.RunID, due); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	restarted, err := NewRepository(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	if err := restarted.InterruptUnfinishedScheduleRuns(ctx, due.Add(time.Minute), "new-instance"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := restarted.ListScheduleRuns(ctx, reports.WeeklyDetailedSchedule, 10)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("ListScheduleRuns = %d, %v", len(got), err)
+	}
+	if got[0].Status != reports.ScheduleRunInterrupted || got[0].SchedulerInstance != "old-instance" || got[0].BuildIdentity != "old-build" || got[0].StartedAt == nil || got[0].CompletedAt == nil {
+		t.Fatalf("restarted receipt = %+v", got[0])
 	}
 }
 
@@ -180,19 +220,86 @@ func TestGetHistoricalMetricsReadsNestedHostSwapFields(t *testing.T) {
 	repo := newTestRepo(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
-	if err := repo.SaveMetricCycle(ctx, "memory-nested", now, []repository.MetricObservation{{CollectorName: "memory", Values: map[string]interface{}{"total": int64(1000), "available": int64(400), "swap": map[string]interface{}{"total": int64(800), "used": int64(300)}}}}); err != nil {
+	if err := repo.SaveMetricCycle(ctx, "memory-nested", now, []repository.MetricObservation{
+		{CollectorName: "memory", Values: map[string]interface{}{"total": int64(1000), "available": int64(400), "swap": map[string]interface{}{"total": int64(800), "used": int64(300)}}},
+		{CollectorName: "gpu", Values: map[string]interface{}{"total": int64(9999), "available": int64(9999)}},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	points, err := repo.GetHistoricalMetrics(ctx, "swap.used", repository.TimeRange{StartTime: now.Add(-time.Second), EndTime: now.Add(time.Second)})
 	if err != nil || len(points) != 1 || points[0].Value != 300 {
 		t.Fatalf("swap.used points=%+v err=%v", points, err)
 	}
-	fields, err := repo.GetHistoricalMetricFields(ctx, []string{"total", "available", "swap.total", "swap.used"}, repository.TimeRange{StartTime: now.Add(-time.Second), EndTime: now.Add(time.Second)})
+	fields, err := repo.GetHistoricalMetricFields(ctx, "memory", []string{"total", "available", "swap.total", "swap.used"}, repository.TimeRange{StartTime: now.Add(-time.Second), EndTime: now.Add(time.Second)}, nil)
 	if err != nil || len(fields["total"]) != 1 || len(fields["available"]) != 1 || len(fields["swap.total"]) != 1 || len(fields["swap.used"]) != 1 {
 		t.Fatalf("batched host fields=%+v err=%v", fields, err)
 	}
 	if fields["total"][0].Timestamp != fields["swap.used"][0].Timestamp || fields["swap.total"][0].Value != 800 {
 		t.Fatalf("batched host fields lost their common cycle or value: %+v", fields)
+	}
+}
+
+func TestHistoricalMetricFieldsReturnsLatestCollectorSamplePerBucket(t *testing.T) {
+	repo := newTestRepo(t)
+	ctx := context.Background()
+	base := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	for i, second := range []int{5, 10, 20} {
+		at := base.Add(time.Duration(second) * time.Second)
+		if err := repo.SaveMetricCycle(ctx, fmt.Sprintf("bucket-%d", i), at, []repository.MetricObservation{{
+			CollectorName: "memory", Values: map[string]interface{}{"available": int64(second), "total": int64(100)},
+		}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := repo.SaveMetricCycle(ctx, "bucket-z", base.Add(20*time.Second), []repository.MetricObservation{{
+		CollectorName: "memory", Values: map[string]interface{}{"available": int64(30), "total": int64(100)},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SaveMetricCycle(ctx, "outside-range", base.Add(90*time.Second), []repository.MetricObservation{{
+		CollectorName: "memory", Values: map[string]interface{}{"available": int64(90), "total": int64(100)},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	buckets := []repository.TimeRange{
+		{StartTime: base, EndTime: base.Add(15 * time.Second)},
+		{StartTime: base.Add(15 * time.Second), EndTime: base.Add(25 * time.Second)},
+		{StartTime: base.Add(80 * time.Second), EndTime: base.Add(100 * time.Second)},
+	}
+	fields, err := repo.GetHistoricalMetricFields(ctx, "memory", []string{"available"}, repository.TimeRange{StartTime: base, EndTime: base.Add(time.Minute)}, buckets)
+	if err != nil || len(fields["available"]) != 2 || fields["available"][0].Value != 10 || fields["available"][1].Value != 30 {
+		t.Fatalf("bucketed fields=%+v err=%v; want latest row from each bucket", fields, err)
+	}
+	latest, err := repo.GetHistoricalMetricFields(ctx, "memory", []string{"available"}, repository.TimeRange{StartTime: base, EndTime: base.Add(time.Minute)}, nil)
+	if err != nil || len(latest["available"]) != 1 || latest["available"][0].Value != 30 {
+		t.Fatalf("empty-bucket request=%+v err=%v; want one newest observation", latest, err)
+	}
+}
+
+func TestGPUHistoryExcludesUnsupportedStaleAndLegacyNumbers(t *testing.T) {
+	repo := newTestRepo(t)
+	ctx := context.Background()
+	base := time.Now().UTC()
+	rows := []repository.MetricObservation{
+		{CollectorName: "gpu", Values: map[string]interface{}{"total_usage_percent": 0.0, "total_usage_percent_status": "measured", "used_memory_mb": 0.0, "used_memory_mb_status": "measured"}},
+		{CollectorName: "gpu", Values: map[string]interface{}{"total_usage_percent": 0.0, "total_usage_percent_status": "unsupported", "used_memory_mb": 0.0, "used_memory_mb_status": "stale"}},
+		{CollectorName: "gpu", Values: map[string]interface{}{"total_usage_percent": 99.0, "total_memory_mb": 8192.0}},
+	}
+	for index, row := range rows {
+		if err := repo.SaveMetricCycle(ctx, fmt.Sprintf("gpu-history-%d", index), base.Add(time.Duration(index)*time.Second), []repository.MetricObservation{row}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rangeFilter := repository.TimeRange{StartTime: base.Add(-time.Second), EndTime: base.Add(time.Minute)}
+	for _, key := range []string{"total_usage_percent", "used_memory_mb"} {
+		points, err := repo.GetHistoricalMetrics(ctx, key, rangeFilter)
+		if err != nil || len(points) != 1 || points[0].Value != 0 {
+			t.Fatalf("%s history=%+v err=%v; want only measured zero", key, points, err)
+		}
+	}
+	points, err := repo.GetHistoricalMetrics(ctx, "total_memory_mb", rangeFilter)
+	if err != nil || len(points) != 0 {
+		t.Fatalf("legacy GPU memory became historical measurement: %+v err=%v", points, err)
 	}
 }
 
@@ -414,6 +521,17 @@ func TestEnhancedReportCRUD(t *testing.T) {
 		ReportID:    "erpt-1",
 		ReportType:  "comprehensive",
 		GeneratedAt: time.Now(),
+		SignalCoverage: []models.ReportSignalCoverage{{
+			Signal: "cpu_usage", Units: "percent", TotalSamples: 4, MeasuredSamples: 3,
+			UnavailableSamples: 1, StateCounts: map[string]int{"measured": 3, "failed": 1},
+			Sources: []string{"linux/proc-stat"},
+		}},
+		Alerts: []models.ReportAlertEvidence{{
+			ID: "alert-1", Severity: "warning", MetricName: "cpu_usage_percent", MetricValue: 97,
+			ObservationSource: "linux/proc-stat", ObservationUnits: "percent", ObservationCycleID: "cycle-7",
+			Details: map[string]interface{}{"signal_evidence": map[string]interface{}{"memory_psi_full_avg60": map[string]interface{}{"status": "measured", "value": 7.5, "provenance": "linux/psi", "units": "percent"}}},
+		}},
+		AlertsCount: 1, ActiveAlertsCount: 0,
 	}
 
 	if err := repo.SaveEnhancedReport(ctx, report); err != nil {
@@ -426,6 +544,13 @@ func TestEnhancedReportCRUD(t *testing.T) {
 	}
 	if got.ReportType != "comprehensive" {
 		t.Errorf("expected comprehensive, got %s", got.ReportType)
+	}
+	if len(got.SignalCoverage) != 1 || got.SignalCoverage[0].MeasuredSamples != 3 || got.SignalCoverage[0].StateCounts["failed"] != 1 || len(got.Alerts) != 1 || got.Alerts[0].ObservationSource != "linux/proc-stat" || got.Alerts[0].ObservationCycleID != "cycle-7" || got.AlertsCount != 1 || got.ActiveAlertsCount != 0 {
+		t.Fatalf("saved report lost coverage or alert evidence: %+v", got)
+	}
+	details := got.Alerts[0].Details["signal_evidence"].(map[string]interface{})["memory_psi_full_avg60"].(map[string]interface{})
+	if details["status"] != "measured" || details["value"] != 7.5 || details["provenance"] != "linux/psi" {
+		t.Fatalf("saved report lost nested alert signal evidence: %#v", got.Alerts[0].Details)
 	}
 
 	list, err := repo.ListEnhancedReports(ctx)
@@ -534,7 +659,13 @@ func TestAlertCRUD(t *testing.T) {
 		Message:     "CPU usage exceeded threshold",
 		MetricName:  "cpu_usage",
 		MetricValue: 96.5,
-		Timestamp:   time.Now(),
+		Details: map[string]interface{}{
+			"observation_status": "measured", "observation_provenance": "native/proc-stat",
+			"observation_units": "percent", "observation_cycle_id": "cycle-7",
+			"observation_observed_at": "2026-12-07T20:00:00Z",
+			"signal_evidence":         map[string]interface{}{"psi": map[string]interface{}{"status": "failed", "reason": "read denied", "provenance": "linux/psi", "units": "percent"}},
+		},
+		Timestamp: time.Now(),
 	}
 
 	if err := repo.CreateAlert(ctx, alert); err != nil {
@@ -547,6 +678,13 @@ func TestAlertCRUD(t *testing.T) {
 	}
 	if got.Severity != "critical" {
 		t.Errorf("expected critical, got %s", got.Severity)
+	}
+	if got.Details["observation_status"] != "measured" || got.Details["observation_provenance"] != "native/proc-stat" || got.Details["observation_units"] != "percent" || got.Details["observation_cycle_id"] != "cycle-7" || got.Details["observation_observed_at"] != "2026-12-07T20:00:00Z" {
+		t.Fatalf("persisted alert evidence = %#v, want observation witness", got.Details)
+	}
+	psi := got.Details["signal_evidence"].(map[string]interface{})["psi"].(map[string]interface{})
+	if psi["status"] != "failed" || psi["reason"] != "read denied" || psi["provenance"] != "linux/psi" {
+		t.Fatalf("persisted alert lost unavailable pressure signal witness: %#v", psi)
 	}
 
 	// Update

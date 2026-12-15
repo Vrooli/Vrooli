@@ -1,29 +1,33 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import type { Timestamp } from '@bufbuild/protobuf/wkt';
 import { protoFetch, toApiError } from '../../../shared/api/apiFetch';
+import { parseMetricsTimelineResponse } from '../../../shared/api/proto-contracts/metrics-snapshot';
 import type {
   MetricHistory,
   ChartDataPoint,
+  ProcessCountPoint,
+  NetworkInterfaceHistory,
   APIError
 } from '../../../types';
+import { requestTimeoutError, requestWithDeadline } from '../../../shared/asyncRequest';
 
 export interface UseMetricHistoryReturn {
   metricHistory: MetricHistory | null;
-  fetchMetricsTimeline: (windowSeconds?: number) => Promise<void>;
+  historyLoading: boolean;
+  fetchMetricsTimeline: (windowSeconds?: number, node?: string) => Promise<void>;
   clearHistory: () => void;
   invalidatePending: () => void;
-  appendGpuPoint: (timestamp: string, value: number, gapBefore?: boolean) => void;
-  appendDiskPoints: (timestamp: string, readRate: number, writeRate: number, gapBefore?: boolean) => void;
-  appendDiskUsagePoint: (timestamp: string, value: number) => void;
+  appendGpuPoint: (timestamp: string, value: number, gapBefore?: boolean, cycleId?: string) => void;
+  appendDiskPoints: (timestamp: string, readRate: number, writeRate: number, gapBefore?: boolean, cycleId?: string) => void;
 }
 
-const DISK_HISTORY_LIMIT = 180;
+const LIVE_HISTORY_LIMIT = 180;
 
 const appendHistoryPoint = (
   series: ChartDataPoint[] | undefined,
   point: ChartDataPoint,
-  limit = DISK_HISTORY_LIMIT
+  limit = LIVE_HISTORY_LIMIT
 ): ChartDataPoint[] => {
   const next = series ? [...series, point] : [point];
   if (next.length > limit) {
@@ -32,85 +36,189 @@ const appendHistoryPoint = (
   return next;
 };
 
-const cloneSeries = (series?: ChartDataPoint[]) => (series ? [...series] : undefined);
+const timestampMs = (timestamp?: Timestamp): number | undefined => {
+  if (!timestamp) return undefined;
+  const time = timestampDate(timestamp).getTime();
+  return Number.isFinite(time) ? time : undefined;
+};
 
+const currentPointTime = (timestamp: string): number | undefined => {
+  const time = Date.parse(timestamp);
+  return Number.isFinite(time) && time <= Date.now() ? time : undefined;
+};
+
+type TimelineMetric = { units?: string; state: { case: string | undefined; value?: unknown } };
+
+// Timeline staleness is evaluated at collection time; old valid points stay useful history.
+const historicalValueInUnit = (metric: TimelineMetric | undefined, expectedUnit: string): number | undefined => {
+  const state = metric?.state;
+  return metric?.units === expectedUnit && state?.case === 'measured'
+    && typeof state.value === 'number' && Number.isFinite(state.value)
+    ? state.value
+    : undefined;
+};
+
+// Appends replace their target array, so unrelated historical series can stay shared.
 const ensureHistoryBase = (history: MetricHistory | null): MetricHistory => ({
-  missingTimestampCount: history?.missingTimestampCount,
-  windowStart: history?.windowStart,
-  windowEnd: history?.windowEnd,
+  ...history,
   windowSeconds: history?.windowSeconds ?? 0,
   sampleIntervalSeconds: history?.sampleIntervalSeconds ?? 0,
-	cpu: history?.cpu ? [...history.cpu] : [],
-	cpuContextSwitches: cloneSeries(history?.cpuContextSwitches),
-	cpuInterrupts: cloneSeries(history?.cpuInterrupts),
-	cpuNormalizedLoad1: cloneSeries(history?.cpuNormalizedLoad1),
-	cpuNormalizedLoad5: cloneSeries(history?.cpuNormalizedLoad5),
-	cpuRunQueue: cloneSeries(history?.cpuRunQueue),
-	cpuStallSome: cloneSeries(history?.cpuStallSome),
-	cpuStallFull: cloneSeries(history?.cpuStallFull),
-	cpuCoreImbalance: cloneSeries(history?.cpuCoreImbalance),
-	cpuModeIowait: cloneSeries(history?.cpuModeIowait),
-	cpuModeSteal: cloneSeries(history?.cpuModeSteal),
-  memory: history?.memory ? [...history.memory] : [],
-  swap: history?.swap ? [...history.swap] : [],
-  swapTraffic: history?.swapTraffic ? [...history.swapTraffic] : [],
-  majorFaults: history?.majorFaults ? [...history.majorFaults] : [],
-  fragmentation: history?.fragmentation ? [...history.fragmentation] : [],
-  kernelSlab: cloneSeries(history?.kernelSlab),
-  kernelReclaimable: cloneSeries(history?.kernelReclaimable),
-  kernelUnreclaimable: cloneSeries(history?.kernelUnreclaimable),
-  network: history?.network ? [...history.network] : [],
-  gpu: history?.gpu ? [...history.gpu] : [],
-  diskUsage: cloneSeries(history?.diskUsage),
-  diskRead: cloneSeries(history?.diskRead),
-  diskWrite: cloneSeries(history?.diskWrite)
+  cpu: history?.cpu ?? [],
+  memory: history?.memory ?? [],
+  swap: history?.swap ?? [],
+  network: history?.network ?? [],
 });
 
 export const useMetricHistory = (
   setError: (error: APIError | null) => void
 ): UseMetricHistoryReturn => {
   const [metricHistory, setMetricHistory] = useState<MetricHistory | null>(null);
-  const mountedRef = useRef(true);
-  const requestRef = useRef(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const requestRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    return () => { mountedRef.current = false; };
+  useEffect(() => () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
   }, []);
 
-  const fetchMetricsTimeline = useCallback(async (windowSeconds = 120) => {
-    const request = ++requestRef.current;
+  const fetchMetricsTimeline = useCallback(async (windowSeconds = 120, node?: string) => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setHistoryLoading(true);
+    setError(null);
     try {
-      const { parseMetricsTimelineResponse } = await import('../../../shared/api/proto-contracts');
-      const data = await protoFetch(`/metrics/timeline?window=${windowSeconds}`, parseMetricsTimelineResponse);
-      if (!mountedRef.current || request !== requestRef.current || !data || !data.samples) return;
-      setError(null);
-
-      const samples = data.samples.filter((sample): sample is typeof sample & { timestamp: NonNullable<typeof sample.timestamp> } => sample.timestamp !== undefined);
-      const toIso = (ts?: Timestamp): string =>
-        ts ? timestampDate(ts).toISOString() : ''; 
+      const params = new URLSearchParams({ window: String(windowSeconds) });
+      if (node) params.set('node', node);
+      const result = await requestWithDeadline(
+        controller,
+        signal => protoFetch(`/metrics/timeline?${params}`, parseMetricsTimelineResponse, { signal }),
+      );
+      if (result.kind === 'aborted') return;
+      if (result.kind === 'timeout') {
+        setError(requestTimeoutError());
+        return;
+      }
+      const data = result.value;
+      if (!data || !Array.isArray(data.samples)) throw new Error('Metrics history response is missing its sample list');
+      if (data.windowSeconds !== windowSeconds) throw new Error(`Metrics history returned ${data.windowSeconds}s for a ${windowSeconds}s request`);
+      const now = Date.now();
+      type TimelineSample = (typeof data.samples)[number];
+      type DatedSample = { sample: TimelineSample; time: number; iso: string; gapBefore: boolean };
+      const ordered: DatedSample[] = [];
+      let missingTimestampCount = 0;
+      let gapBeforeNextCycle = false;
+      for (const sample of data.samples) {
+        if (!sample.timestamp) {
+          missingTimestampCount++;
+          gapBeforeNextCycle = true;
+          continue;
+        }
+        const ms = timestampMs(sample.timestamp);
+        if (ms === undefined || ms > now) {
+          gapBeforeNextCycle = true;
+          continue;
+        }
+        ordered.push({ sample, time: ms, iso: new Date(ms).toISOString(), gapBefore: gapBeforeNextCycle });
+        gapBeforeNextCycle = false;
+      }
+      const toIso = (ts?: Timestamp): string => {
+        const time = timestampMs(ts);
+        return time === undefined ? '' : new Date(time).toISOString();
+      };
       // The endpoint echoes a requested sampling interval; it is not the
       // scheduler cadence. Infer typical cycle spacing from the cycle timestamps
       // and preserve explicit non-measured cycles as breaks in each series.
-      const ordered = [...samples].sort((a, b) => timestampDate(a.timestamp).getTime() - timestampDate(b.timestamp).getTime());
-      const deltas = ordered.slice(1).flatMap((sample, index) => {
-        const previous = ordered[index];
-        if (!previous) return [];
-        const delta = timestampDate(sample.timestamp).getTime() - timestampDate(previous.timestamp).getTime();
-        return delta > 0 ? [delta] : [];
-      }).sort((a, b) => a - b);
+      ordered.sort((a, b) => a.time - b.time);
+      const deltas: number[] = [];
+      for (let index = 1; index < ordered.length; index++) {
+        const previous = ordered[index - 1];
+        const current = ordered[index];
+        if (previous && current && current.time > previous.time) deltas.push(current.time - previous.time);
+      }
+      deltas.sort((a, b) => a - b);
       const cadenceMs = deltas.length ? (deltas.at(Math.floor(deltas.length / 2)) ?? 0) : 0;
-      const series = (pick: (sample: typeof ordered[number]) => { state: { case: string | undefined; value?: unknown } } | undefined): ChartDataPoint[] => {
+      const series = (
+        pick: (sample: TimelineSample) => TimelineMetric | undefined,
+        expectedUnit: string,
+        bounds: { min?: number; max?: number; integer?: boolean } = { min: 0 }
+      ): ChartDataPoint[] => {
         let missed = false;
         let previousTime: number | undefined;
         const result: ChartDataPoint[] = [];
-        for (const sample of ordered) {
-          const time = timestampDate(sample.timestamp).getTime();
-          const value = pick(sample)?.state;
-          if (value?.case !== 'measured' || typeof value.value !== 'number' || !Number.isFinite(value.value)) { missed = true; continue; }
+        for (const { sample, time, iso, gapBefore: cycleGap } of ordered) {
+          if (cycleGap) missed = true;
+          const value = historicalValueInUnit(pick(sample), expectedUnit);
+          if (value === undefined || (bounds.min !== undefined && value < bounds.min)
+            || (bounds.max !== undefined && value > bounds.max)
+            || (bounds.integer && !Number.isInteger(value))) { missed = true; continue; }
           const gapBefore = result.length > 0 && (missed || Boolean(cadenceMs && previousTime !== undefined && time - previousTime > cadenceMs * 1.5));
-          result.push({ timestamp: toIso(sample.timestamp), value: value.value, ...(gapBefore ? { gapBefore: true } : {}) });
+          result.push({ timestamp: iso, ...(sample.cycleId ? { cycleId: sample.cycleId } : {}), value, ...(gapBefore ? { gapBefore: true } : {}) });
           missed = false;
           previousTime = time;
+        }
+        return result;
+      };
+      const processSeries = (pick: (sample: TimelineSample) => (TimelineMetric & { observedAt?: Timestamp }) | undefined): ProcessCountPoint[] => {
+        const result: ProcessCountPoint[] = [];
+        for (const { sample, iso: cycleTimestamp, gapBefore } of ordered) {
+          const metric = pick(sample);
+          const time = timestampMs(metric?.observedAt);
+          const timestamp = time !== undefined && time <= now ? new Date(time).toISOString() : cycleTimestamp;
+          const value = historicalValueInUnit(metric, 'processes');
+          const measured = time !== undefined && time <= now && value !== undefined && value >= 0 && Number.isInteger(value);
+          result.push({ timestamp, ...(sample.cycleId ? { cycleId: sample.cycleId } : {}), value: measured ? value : null, ...(gapBefore ? { gapBefore: true } : {}) });
+        }
+        return result;
+      };
+
+      const networkInterfaceSeries = (): Record<string, NetworkInterfaceHistory> => {
+        const result: Record<string, NetworkInterfaceHistory> = {};
+        const missed = new Map<string, Set<keyof NetworkInterfaceHistory>>();
+        const lastTimes = new Map<string, number>();
+        const metrics = [
+          ['receiveBytes', 'receiveBytesPerSecond', 'bytes/second'],
+          ['transmitBytes', 'transmitBytesPerSecond', 'bytes/second'],
+          ['receivePackets', 'receivePacketsPerSecond', 'packets/second'],
+          ['transmitPackets', 'transmitPacketsPerSecond', 'packets/second'],
+        ] as const;
+        for (const { sample, time, iso, gapBefore: cycleGap } of ordered) {
+          if (cycleGap) {
+            for (const [name, history] of Object.entries(result)) {
+              const missedMetrics = missed.get(name) ?? new Set<keyof NetworkInterfaceHistory>();
+              for (const [seriesKey] of metrics) if (history[seriesKey].length) missedMetrics.add(seriesKey);
+              missed.set(name, missedMetrics);
+            }
+          }
+          const present = new Set<string>();
+          for (const iface of sample.networkInterfaces ?? []) {
+            if (!iface.name) continue;
+            present.add(iface.name);
+            const history = result[iface.name] ??= { receiveBytes: [], transmitBytes: [], receivePackets: [], transmitPackets: [] };
+            const missedMetrics = missed.get(iface.name) ?? new Set<keyof NetworkInterfaceHistory>();
+            missed.set(iface.name, missedMetrics);
+            for (const [seriesKey, metricKey, expectedUnit] of metrics) {
+              const metric = iface[metricKey];
+              const value = historicalValueInUnit(metric, expectedUnit);
+              if (value === undefined || value < 0) {
+                missedMetrics.add(seriesKey);
+                continue;
+              }
+              const previous = lastTimes.get(`${iface.name}:${seriesKey}`);
+              const gapBefore = history[seriesKey].length > 0 && (missedMetrics.has(seriesKey) || Boolean(cadenceMs && previous !== undefined && time - previous > cadenceMs * 1.5));
+              history[seriesKey].push({ timestamp: iso, ...(sample.cycleId ? { cycleId: sample.cycleId } : {}), value, ...(gapBefore ? { gapBefore: true } : {}) });
+              missedMetrics.delete(seriesKey);
+              lastTimes.set(`${iface.name}:${seriesKey}`, time);
+            }
+          }
+          for (const [name, history] of Object.entries(result)) {
+            if (present.has(name)) continue;
+            const missedMetrics = missed.get(name) ?? new Set<keyof NetworkInterfaceHistory>();
+            for (const [seriesKey] of metrics) {
+              if (history[seriesKey].length) missedMetrics.add(seriesKey);
+            }
+            missed.set(name, missedMetrics);
+          }
         }
         return result;
       };
@@ -118,26 +226,28 @@ export const useMetricHistory = (
       // Disk rates are read from physical-device counters at their own
       // observation time. Keep that timestamp (and the failure/reset breaks)
       // instead of relabeling them with the surrounding collection cycle.
-      const diskRateSeries = (pick: (sample: typeof ordered[number]) => { state: { case: string | undefined; value?: unknown }; observedAt?: Timestamp } | undefined): ChartDataPoint[] => {
+      const diskRateSeries = (pick: (sample: TimelineSample) => (TimelineMetric & { observedAt?: Timestamp }) | undefined, expectedUnit: string): ChartDataPoint[] => {
         let missed = false;
         let previousTime: number | undefined;
         const result: ChartDataPoint[] = [];
-        for (const sample of ordered) {
+        for (const { sample, time: cycleTime, gapBefore: cycleGap } of ordered) {
+          if (cycleGap) missed = true;
           const metric = pick(sample);
-          const value = metric?.state;
-          if (value?.case !== 'measured' || typeof value.value !== 'number' || !Number.isFinite(value.value)) {
+          const value = historicalValueInUnit(metric, expectedUnit);
+          if (!metric || value === undefined || value < 0) {
             missed = true;
             continue;
           }
-          const observed = metric.observedAt ? timestampDate(metric.observedAt) : timestampDate(sample.timestamp);
-          const time = observed.getTime();
-          if (!Number.isFinite(time)) { missed = true; continue; }
+          const observedTime = metric.observedAt ? timestampMs(metric.observedAt) : cycleTime;
+          if (observedTime === undefined || observedTime > now) { missed = true; continue; }
+          const time = observedTime;
+          const observed = new Date(time);
           if (previousTime !== undefined && time <= previousTime) {
             if (time < previousTime) missed = true;
             continue;
           }
           const gapBefore = result.length > 0 && (missed || Boolean(cadenceMs && previousTime !== undefined && time - previousTime > cadenceMs * 1.5));
-          result.push({ timestamp: observed.toISOString(), value: value.value, ...(gapBefore ? { gapBefore: true } : {}) });
+          result.push({ timestamp: observed.toISOString(), ...(sample.cycleId ? { cycleId: sample.cycleId } : {}), value, ...(gapBefore ? { gapBefore: true } : {}) });
           missed = false;
           previousTime = time;
         }
@@ -147,11 +257,11 @@ export const useMetricHistory = (
       // GPU observations have their own, slower cadence. A cycle timestamp
       // cannot establish when an absent or repeated GPU reading was measured.
       const gpuSeries = (): ChartDataPoint[] => {
-        const observedTimes = [...new Set(ordered.flatMap(sample => {
+        const observedTimes = [...new Set(ordered.flatMap(({ sample }) => {
           const gpu = sample.gpu;
-          if (gpu?.state.case !== 'measured' || !Number.isFinite(gpu.state.value) || !gpu.observedAt) return [];
-          const time = timestampDate(gpu.observedAt).getTime();
-          return Number.isFinite(time) ? [time] : [];
+          if (!gpu || historicalValueInUnit(gpu, 'percent') === undefined || !gpu.observedAt) return [];
+          const time = timestampMs(gpu.observedAt);
+          return time !== undefined && time <= now ? [time] : [];
         }))].sort((a, b) => a - b);
         const intervals = observedTimes.slice(1).flatMap((time, index) => {
           const previous = observedTimes[index];
@@ -163,20 +273,22 @@ export const useMetricHistory = (
         const result: ChartDataPoint[] = [];
         let gap = false;
         let lastTime = -Infinity;
-        for (const sample of ordered) {
+        for (const { sample, gapBefore: cycleGap } of ordered) {
+          if (cycleGap) gap = true;
           const gpu = sample.gpu;
           // No collector row in a cycle is not a failed observation; GPU
           // collection can be slower than the scheduler's other collectors.
           if (!gpu) continue;
-          if (gpu?.state.case !== 'measured' || !Number.isFinite(gpu.state.value) || !gpu.observedAt) {
+          const value = historicalValueInUnit(gpu, 'percent');
+          if (value === undefined || !gpu.observedAt) {
             gap = true;
             continue;
           }
-          const time = timestampDate(gpu.observedAt).getTime();
-          if (!Number.isFinite(time)) { gap = true; continue; }
+          const time = timestampMs(gpu.observedAt);
+          if (time === undefined || time > now || value < 0 || value > 100) { gap = true; continue; }
           if (time <= lastTime) continue;
           const gapBefore = result.length > 0 && (gap || Boolean(gpuCadence && time - lastTime > gpuCadence * 1.5));
-          result.push({ timestamp: toIso(gpu.observedAt), value: gpu.state.value, ...(gapBefore ? { gapBefore: true } : {}) });
+          result.push({ timestamp: toIso(gpu.observedAt), ...(sample.cycleId ? { cycleId: sample.cycleId } : {}), value, ...(gapBefore ? { gapBefore: true } : {}) });
           lastTime = time;
           gap = false;
         }
@@ -188,100 +300,104 @@ export const useMetricHistory = (
         const base = ensureHistoryBase(prev);
         return {
           ...base,
-          missingTimestampCount: data.samples.length - samples.length,
-          windowStart: data.windowStart ? timestampDate(data.windowStart).toISOString() : undefined,
-          windowEnd: data.windowEnd ? timestampDate(data.windowEnd).toISOString() : undefined,
+          missingTimestampCount,
+          invalidTimestampCount: data.samples.length - ordered.length - missingTimestampCount,
+          windowStart: data.windowStart && timestampMs(data.windowStart) !== undefined ? toIso(data.windowStart) : undefined,
+          windowEnd: data.windowEnd && timestampMs(data.windowEnd) !== undefined ? toIso(data.windowEnd) : undefined,
           windowSeconds: data.windowSeconds,
           sampleIntervalSeconds: cadenceMs / 1000,
-          cpu: series(sample => sample.cpu),
-			cpuContextSwitches: samples.filter(sample => sample.cpuContextSwitchesPerSecond?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.cpuContextSwitchesPerSecond?.state.value) })),
-			cpuInterrupts: samples.filter(sample => sample.cpuInterruptsPerSecond?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.cpuInterruptsPerSecond?.state.value) })),
-			cpuNormalizedLoad1: samples.filter(sample => sample.cpuNormalizedLoad1?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.cpuNormalizedLoad1?.state.value) })),
-			cpuNormalizedLoad5: samples.filter(sample => sample.cpuNormalizedLoad5?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.cpuNormalizedLoad5?.state.value) })),
-			cpuRunQueue: samples.filter(sample => sample.cpuRunQueueDepth?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.cpuRunQueueDepth?.state.value) })),
-			cpuStallSome: samples.filter(sample => sample.cpuStallSomeAvg10?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.cpuStallSomeAvg10?.state.value) })),
-			cpuStallFull: samples.filter(sample => sample.cpuStallFullAvg10?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.cpuStallFullAvg10?.state.value) })),
-			cpuCoreImbalance: samples.filter(sample => sample.cpuCoreImbalanceIndex?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.cpuCoreImbalanceIndex?.state.value) })),
-			cpuModeIowait: samples.filter(sample => sample.cpuModeIowait?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.cpuModeIowait?.state.value) })),
-			cpuModeSteal: samples.filter(sample => sample.cpuModeSteal?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.cpuModeSteal?.state.value) })),
-          memory: series(sample => sample.memory),
-          swap: samples
-            .filter(sample => sample.swap?.state.case === 'measured')
-            .map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.swap?.state.value) })),
-          swapTraffic: samples
-            .filter(sample => sample.swapTraffic?.state.case === 'measured')
-            .map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.swapTraffic?.state.value) })),
-          majorFaults: samples
-            .filter(sample => sample.majorFaults?.state.case === 'measured')
-            .map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.majorFaults?.state.value) })),
-          fragmentation: samples
-            .filter(sample => sample.fragmentationIndex?.state.case === 'measured')
-            .map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.fragmentationIndex?.state.value) })),
-          kernelSlab: samples.filter(sample => sample.kernelMemory?.slabBytes?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.kernelMemory?.slabBytes?.state.value) })),
-          kernelReclaimable: samples.filter(sample => sample.kernelMemory?.reclaimableBytes?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.kernelMemory?.reclaimableBytes?.state.value) })),
-          kernelUnreclaimable: samples.filter(sample => sample.kernelMemory?.unreclaimableBytes?.state.case === 'measured').map(sample => ({ timestamp: toIso(sample.timestamp), value: Number(sample.kernelMemory?.unreclaimableBytes?.state.value) })),
-          network: series(sample => sample.connections),
+          cpu: series(sample => sample.cpu, 'percent', { min: 0, max: 100 }),
+          cpuContextSwitches: series(sample => sample.cpuContextSwitchesPerSecond, 'per second'),
+          cpuInterrupts: series(sample => sample.cpuInterruptsPerSecond, 'per second'),
+          cpuNormalizedLoad1: series(sample => sample.cpuNormalizedLoad1, 'load/core'),
+          cpuNormalizedLoad5: series(sample => sample.cpuNormalizedLoad5, 'load/core'),
+          cpuRunQueue: series(sample => sample.cpuRunQueueDepth, 'processes', { min: 0, integer: true }),
+          cpuStallSome: series(sample => sample.cpuStallSomeAvg10, 'percent', { min: 0, max: 100 }),
+          cpuStallFull: series(sample => sample.cpuStallFullAvg10, 'percent', { min: 0, max: 100 }),
+          cpuCoreImbalance: series(sample => sample.cpuCoreImbalanceIndex, 'percentage points', { min: 0, max: 100 }),
+          cpuModeIowait: series(sample => sample.cpuModeIowait, 'percent', { min: 0, max: 100 }),
+          cpuModeSteal: series(sample => sample.cpuModeSteal, 'percent', { min: 0, max: 100 }),
+          processTotalCount: processSeries(sample => sample.processTotalCount),
+          processZombieCount: processSeries(sample => sample.processZombieCount),
+          processHighThreadCount: processSeries(sample => sample.processHighThreadCount),
+          processLeakCandidateCount: processSeries(sample => sample.processLeakCandidateCount),
+          memory: series(sample => sample.memory, 'percent', { min: 0, max: 100 }),
+          swap: series(sample => sample.swap, 'percent', { min: 0, max: 100 }),
+          swapTraffic: series(sample => sample.swapTraffic, 'pages per second'),
+          majorFaults: series(sample => sample.majorFaults, 'faults per second'),
+          fragmentation: series(sample => sample.fragmentationIndex, 'order', { min: 0, integer: true }),
+          kernelSlab: series(sample => sample.kernelMemory?.slabBytes, 'bytes'),
+          kernelReclaimable: series(sample => sample.kernelMemory?.reclaimableBytes, 'bytes'),
+          kernelUnreclaimable: series(sample => sample.kernelMemory?.unreclaimableBytes, 'bytes'),
+          network: series(sample => sample.connections, 'count', { min: 0, integer: true }),
+          networkBandwidthIn: series(sample => sample.networkBandwidthIn, 'Mbps'),
+          networkBandwidthOut: series(sample => sample.networkBandwidthOut, 'Mbps'),
+          networkInterfaces: networkInterfaceSeries(),
           gpu: gpuSeries(),
-          diskUsage: series(sample => sample.diskUsage),
-          diskRead: diskRateSeries(sample => sample.diskReadRate),
-          diskWrite: diskRateSeries(sample => sample.diskWriteRate)
+          diskUsage: series(sample => sample.diskUsage, 'percent', { min: 0, max: 100 }),
+          diskRead: diskRateSeries(sample => sample.diskReadRate, 'MB/s'),
+          diskWrite: diskRateSeries(sample => sample.diskWriteRate, 'MB/s')
         };
       });
     } catch (err) {
-      console.error('API call failed for /metrics/timeline:', err);
-      if (!mountedRef.current || request !== requestRef.current) return;
+      if (controller.signal.aborted) return;
       setError(toApiError(err));
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setHistoryLoading(false);
+      }
     }
   }, [setError]);
 
-  const appendGpuPoint = useCallback((timestamp: string, value: number, gapBefore = false) => {
+  const appendGpuPoint = useCallback((timestamp: string, value: number, gapBefore = false, cycleId?: string) => {
     setMetricHistory(prev => {
       const base = ensureHistoryBase(prev);
       const last = base.gpu?.at(-1)?.timestamp;
-      if (last === timestamp || (last && Number.isFinite(Date.parse(last)) && Number.isFinite(Date.parse(timestamp)) && Date.parse(timestamp) < Date.parse(last))) return base;
+      const currentTime = currentPointTime(timestamp);
+      if (currentTime === undefined || !Number.isFinite(value) || value < 0 || value > 100
+        || last === timestamp || (last && Number.isFinite(Date.parse(last)) && currentTime < Date.parse(last))) return base;
       return {
         ...base,
-        gpu: appendHistoryPoint(base.gpu, { timestamp, value, ...(gapBefore ? { gapBefore: true } : {}) })
+        gpu: appendHistoryPoint(base.gpu, { timestamp, ...(cycleId ? { cycleId } : {}), value, ...(gapBefore ? { gapBefore: true } : {}) })
       };
     });
   }, []);
 
-  const appendDiskPoints = useCallback((timestamp: string, readRate: number, writeRate: number, gapBefore = false) => {
+  const appendDiskPoints = useCallback((timestamp: string, readRate: number, writeRate: number, gapBefore = false, cycleId?: string) => {
     setMetricHistory(prev => {
       const base = ensureHistoryBase(prev);
+      const currentTime = currentPointTime(timestamp);
+      if (currentTime === undefined) return base;
       if (base.diskRead?.at(-1)?.timestamp === timestamp && base.diskWrite?.at(-1)?.timestamp === timestamp) return base;
+      const lastReadTime = Date.parse(base.diskRead?.at(-1)?.timestamp ?? '');
+      const lastWriteTime = Date.parse(base.diskWrite?.at(-1)?.timestamp ?? '');
       return {
         ...base,
-        diskRead: Number.isFinite(readRate)
-          ? appendHistoryPoint(base.diskRead, { timestamp, value: readRate, ...(gapBefore ? { gapBefore: true } : {}) })
+        diskRead: Number.isFinite(readRate) && readRate >= 0 && (!Number.isFinite(lastReadTime) || currentTime > lastReadTime)
+          ? appendHistoryPoint(base.diskRead, { timestamp, ...(cycleId ? { cycleId } : {}), value: readRate, ...(gapBefore ? { gapBefore: true } : {}) })
           : base.diskRead,
-        diskWrite: Number.isFinite(writeRate)
-          ? appendHistoryPoint(base.diskWrite, { timestamp, value: writeRate, ...(gapBefore ? { gapBefore: true } : {}) })
+        diskWrite: Number.isFinite(writeRate) && writeRate >= 0 && (!Number.isFinite(lastWriteTime) || currentTime > lastWriteTime)
+          ? appendHistoryPoint(base.diskWrite, { timestamp, ...(cycleId ? { cycleId } : {}), value: writeRate, ...(gapBefore ? { gapBefore: true } : {}) })
           : base.diskWrite
       };
     });
   }, []);
 
-  const appendDiskUsagePoint = useCallback((timestamp: string, value: number) => {
-    setMetricHistory(prev => {
-      const base = ensureHistoryBase(prev);
-      return {
-        ...base,
-        diskUsage: appendHistoryPoint(base.diskUsage, { timestamp, value })
-      };
-    });
+  const invalidatePending = useCallback(() => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setHistoryLoading(false);
   }, []);
-
-  const invalidatePending = useCallback(() => { requestRef.current += 1; }, []);
   const clearHistory = useCallback(() => { invalidatePending(); setMetricHistory(null); setError(null); }, [invalidatePending, setError]);
 
   return {
     metricHistory,
+    historyLoading,
     fetchMetricsTimeline,
     clearHistory,
     invalidatePending,
     appendGpuPoint,
-    appendDiskPoints,
-    appendDiskUsagePoint
+    appendDiskPoints
   };
 };

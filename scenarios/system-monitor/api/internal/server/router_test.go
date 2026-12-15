@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -37,6 +38,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/handlers"
 	handlermocks "github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/handlers/mocks"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/reports"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/services"
 )
@@ -95,6 +97,7 @@ func newConnectRouteTestServer(t *testing.T, monitor *handlermocks.MonitorQuerie
 		investigation.SetRunCallerValidator(routerOwnerVerifier{})
 	}
 	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
+	r.HandleFunc("GET /api/v1/reports/schedule-runs", reports.HandleListWeeklyScheduleRuns)
 
 	server := httptest.NewServer(r)
 	t.Cleanup(server.Close)
@@ -157,6 +160,31 @@ func TestMountConnectRoutesReports(t *testing.T) {
 	}
 }
 
+func TestWeeklyReportScheduleRunReadPath(t *testing.T) {
+	due := time.Date(2026, 12, 7, 14, 0, 0, 0, time.UTC)
+	receipt := reports.ScheduleRun{RunID: "weekly-test", ScheduleName: reports.WeeklyDetailedSchedule, ScheduledAt: due,
+		SchedulerInstance: "instance-1", BuildIdentity: "build-1", Status: reports.ScheduleRunScheduled,
+		NextScheduledAt: due.AddDate(0, 0, 7)}
+	handler := handlers.NewReportHandler(&config.Config{}, fakeReportGenerator{scheduleRuns: []reports.ScheduleRun{receipt}}, nil)
+	r := http.NewServeMux()
+	r.HandleFunc("GET /api/v1/reports/schedule-runs", handler.HandleListWeeklyScheduleRuns)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/reports/schedule-runs", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Runs  []reports.ScheduleRun `json:"runs"`
+		Count int                   `json:"count"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Count != 1 || len(body.Runs) != 1 || body.Runs[0].RunID != receipt.RunID || !body.Runs[0].ScheduledAt.Equal(due) {
+		t.Fatalf("response = %+v, want persisted schedule receipt", body)
+	}
+}
+
 func TestMountConnectRoutesSettings(t *testing.T) {
 	monitor := handlermocks.NewMonitorQuerier().WithCurrentMetrics(&models.MetricsResponse{})
 	server := newConnectRouteTestServer(t, monitor, connectRouteTestOptions{})
@@ -187,6 +215,31 @@ func TestMountConnectRoutesCapacity(t *testing.T) {
 	}
 	if !resp.Msg.GetSensingAvailable() {
 		t.Fatalf("sensing_available = false, want true")
+	}
+
+	usage, err := client.GetCapacityUsage(context.Background(), connect.NewRequest(&capacitypb.GetCapacityUsageRequest{Pool: "vram"}))
+	if err != nil {
+		t.Fatalf("GetCapacityUsage Connect call failed: %v", err)
+	}
+	if got := usage.Msg.GetQuietHours(); got != "01:00-06:00" {
+		t.Fatalf("quiet_hours = %q, want the engine's configured hours", got)
+	}
+	if _, err := client.GetCapacityQueue(context.Background(), connect.NewRequest(&capacitypb.GetCapacityQueueRequest{})); err != nil {
+		t.Fatalf("GetCapacityQueue Connect call failed: %v", err)
+	}
+	footprints, err := client.GetCapacityFootprints(context.Background(), connect.NewRequest(&capacitypb.GetCapacityFootprintsRequest{}))
+	if err != nil {
+		t.Fatalf("GetCapacityFootprints Connect call failed: %v", err)
+	}
+	if got := footprints.Msg.GetFootprints(); len(got) != 1 || !got[0].GetSeedEqual() {
+		t.Fatalf("footprints = %v, want the one seed-equal row", got)
+	}
+	consumers, err := client.GetCapacityConsumers(context.Background(), connect.NewRequest(&capacitypb.GetCapacityConsumersRequest{Sort: "cpu"}))
+	if err != nil {
+		t.Fatalf("GetCapacityConsumers Connect call failed: %v", err)
+	}
+	if got := consumers.Msg.GetUnits(); got != 3 {
+		t.Fatalf("units = %d, want the engine's 3", got)
 	}
 }
 
@@ -362,6 +415,22 @@ func (f *fakeCapacityProvider) Policy(context.Context) ([]capacityapp.PolicyEntr
 
 func (f *fakeCapacityProvider) SetPolicy(context.Context, string, string) ([]capacityapp.PolicyEntry, error) {
 	return f.policy, nil
+}
+
+func (f *fakeCapacityProvider) Usage(context.Context, string, int) (capacityapp.UsageOutput, error) {
+	return capacityapp.UsageOutput{QuietHours: "01:00-06:00"}, nil
+}
+
+func (f *fakeCapacityProvider) Queue(context.Context) (capacityapp.QueueOutput, error) {
+	return capacityapp.QueueOutput{}, nil
+}
+
+func (f *fakeCapacityProvider) Footprints(context.Context, string) ([]capacityapp.FootprintView, error) {
+	return []capacityapp.FootprintView{{SeedEqual: true}}, nil
+}
+
+func (f *fakeCapacityProvider) Consumers(context.Context, string, int) (capacityapp.ConsumersOutput, error) {
+	return capacityapp.ConsumersOutput{Units: 3}, nil
 }
 
 type fakeMaintenanceProvider struct {
@@ -558,7 +627,8 @@ func (f *fakeScriptRunner) ExecuteScript(context.Context, string, string) (servi
 }
 
 type fakeReportGenerator struct {
-	reports []*models.EnhancedSystemReport
+	reports      []*models.EnhancedSystemReport
+	scheduleRuns []reports.ScheduleRun
 }
 
 func (f fakeReportGenerator) GenerateReport(_ context.Context, reportType string) (*models.EnhancedSystemReport, error) {
@@ -576,6 +646,10 @@ func (f fakeReportGenerator) GetReport(_ context.Context, reportID string) (*mod
 		}
 	}
 	return nil, nil
+}
+
+func (f fakeReportGenerator) ListWeeklyScheduleRuns(context.Context) ([]reports.ScheduleRun, error) {
+	return f.scheduleRuns, nil
 }
 
 func sampleReport(id string) *models.EnhancedSystemReport {

@@ -1,56 +1,150 @@
-import { useMemo } from 'react';
-import { Activity, ArrowDownToLine, ArrowUpToLine, Network, Radio, Server, ShieldCheck, Wifi } from 'lucide-react';
+import { SurfaceCard } from '../../../shared/components/SurfaceCard';
+import { useMemo, useState } from 'react';
+import { Select } from '@vrooli/react-component-library/Select/2';
+import { StatCard } from '@vrooli/react-component-library/StatCard/1';
+import { Progress } from '@vrooli/react-component-library/Progress/1';
+import { ArrowDownToLine, ArrowUpToLine, Network } from 'lucide-react';
 
 import { DetailRow } from '../../../shared/components/DetailRow';
-import type { MetricsResponse, DetailedMetrics, MetricHistory, ConnectionPool, MetricValue } from '../../../types';
+import type { MetricsResponse, DetailedMetrics, MetricHistory, ConnectionPool, MetricValue, APIError } from '../../../types';
 import { DetailSection, MetricDetailLayout, MetricLineChart } from './MetricDetailViews';
 import { formatProtoTimestamp } from '../../../shared/utils/formatters';
 import { buildSingleSeriesData } from '../../../shared/utils/chartData';
+import { measuredEvidenceIssue, measuredValueInUnit, measuredUnitEvidenceIssue, observationMetadataIssue } from '../metricEvidence';
+import { useTimeRange } from '../../../shared/time/TimeRangeContext';
+import { Alert } from '@vrooli/react-component-library/Alert/1';
+import { metricHistoryChartStatus } from '../metricLineChartModel';
 
-export interface NetworkDetailViewProps { metrics: MetricsResponse | null; detailedMetrics: DetailedMetrics | null; metricHistory: MetricHistory | null; onBack: () => void; }
+export interface NetworkDetailViewProps { metrics: MetricsResponse | null; detailedMetrics: DetailedMetrics | null; metricHistory: MetricHistory | null; historyError?: APIError | null; onBack: () => void; }
 
-const metricLabel = (metric: MetricValue | undefined, unit: string): string => {
+const metricLabel = (metric: MetricValue | undefined, unit: string, expectedUnit = unit): string => {
   if (!metric?.state?.case) return 'Not yet sampled';
-  if (metric.state.case === 'measured') return `${metric.state.value.toFixed(1)}${unit ? ` ${unit}` : ''}`;
+  if (metric.state.case === 'measured') {
+    const value = measuredValueInUnit(metric, expectedUnit);
+    return value === undefined ? measuredUnitEvidenceIssue(metric, expectedUnit) ?? 'measured value unavailable' : `${value.toFixed(1)}${unit ? ` ${unit}` : ''}`;
+  }
   if (metric.state.case === 'notYetSampledReason') return `Waiting: ${metric.state.value}`;
   return `${metric.state.case}: ${String(metric.state.value || 'unavailable')}`;
+};
+
+const observationContext = (metric: MetricValue | undefined): string => {
+  if (!metric) return 'Source and observation time unavailable';
+  const source = metric.provenance || 'Source unavailable';
+  const observed = metric.observedAt ? `Observed ${formatProtoTimestamp(metric.observedAt)}` : 'Observation time unavailable';
+  const age = metric.freshnessSeconds > 0 ? `${Math.floor(metric.freshnessSeconds)}s old` : undefined;
+  return [source, observed, age].filter(Boolean).join(' · ');
 };
 
 const capabilityLabel = (metric: MetricValue | undefined): string => {
   if (!metric?.state?.case) return 'Not yet sampled';
-  if (metric.state.case === 'measured') return 'Measured';
+  if (metric.state.case === 'measured') {
+    return measuredValueInUnit(metric, 'capability') === undefined
+      ? measuredUnitEvidenceIssue(metric, 'capability') ?? measuredEvidenceIssue(metric) ?? 'Unavailable'
+      : 'Measured';
+  }
   if (metric.state.case === 'notYetSampledReason') return `Waiting: ${metric.state.value}`;
   return `${metric.state.case}: ${String(metric.state.value || 'unavailable')}`;
 };
 
-const sectionHeading = (title: string, description: string) => <div className="network-section-heading"><div><h2>{title}</h2><p>{description}</p></div></div>;
+const sectionDescription = (description: string, explanation?: string) => <div className="network-section-heading"><p>{description}</p>{explanation && <details><summary>Chart scope</summary><p>{explanation}</p></details>}</div>;
 
-const stateLabel = (state: string): string => state.replaceAll('_', ' ').toUpperCase();
+const TCP_STATE_FIELDS = [
+  ['established', 'ESTABLISHED'], ['timeWait', 'TIME_WAIT'], ['closeWait', 'CLOSE_WAIT'],
+  ['finWait1', 'FIN_WAIT1'], ['finWait2', 'FIN_WAIT2'], ['synSent', 'SYN_SENT'],
+  ['synRecv', 'SYN_RECV'], ['closing', 'CLOSING'], ['lastAck', 'LAST_ACK'],
+  ['newSynRecv', 'NEW_SYN_RECV'], ['listen', 'LISTEN'],
+] as const;
+const EMPTY_INTERFACE_HISTORY: NonNullable<MetricHistory['networkInterfaces']> = {};
 
-export const NetworkDetailView = ({ metrics, detailedMetrics, metricHistory, onBack }: NetworkDetailViewProps) => {
+function validTcpInventory(total: number | undefined, rows: readonly { value: number }[]): boolean {
+  return typeof total === 'number'
+    && Number.isSafeInteger(total)
+    && total >= 0
+    && rows.every(item => Number.isSafeInteger(item.value) && item.value >= 0)
+    && rows.reduce((sum, item) => sum + item.value, 0) === total;
+}
+
+export const NetworkDetailView = ({ metrics, detailedMetrics, metricHistory, historyError, onBack }: NetworkDetailViewProps) => {
+  const { range } = useTimeRange();
+  const historyStatus = metricHistoryChartStatus(metricHistory, Boolean(historyError), range.seconds);
+  const [selectedInterface, setSelectedInterface] = useState('');
   const networkData = useMemo(() => buildSingleSeriesData(metricHistory?.network), [metricHistory?.network]);
+  const networkChartData = useMemo(() => networkData.map(point => ({ timestamp: point.timestamp, value: point.value })), [networkData]);
+  const bandwidthData = useMemo(() => {
+    const points = new Map<string, { timestamp: string; ingress?: number; egress?: number; gapBefore?: boolean }>();
+    for (const point of metricHistory?.networkBandwidthIn ?? []) {
+      const row = points.get(point.timestamp) ?? { timestamp: point.timestamp };
+      row.ingress = point.value;
+      if (point.gapBefore) row.gapBefore = true;
+      points.set(point.timestamp, row);
+    }
+    for (const point of metricHistory?.networkBandwidthOut ?? []) {
+      const row = points.get(point.timestamp) ?? { timestamp: point.timestamp };
+      row.egress = point.value;
+      if (point.gapBefore) row.gapBefore = true;
+      points.set(point.timestamp, row);
+    }
+    return [...points.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  }, [metricHistory?.networkBandwidthIn, metricHistory?.networkBandwidthOut]);
   const details = detailedMetrics?.networkDetails;
-  const total = metrics?.connections?.state?.case === 'measured' ? metrics.connections.state.value : details?.tcpStates?.total;
-  const tcpStates = details?.tcpStates ? Object.entries(details.tcpStates).filter(([key]) => !['total', '$typeName', '$unknown'].includes(key)).map(([state, value]) => ({ state, value: Number(value) })).filter(item => Number.isFinite(item.value)) : [];
-  const maxTcpState = Math.max(...tcpStates.map(item => item.value), 1);
+  const interfaceHistory = metricHistory?.networkInterfaces ?? EMPTY_INTERFACE_HISTORY;
+  const interfaceNames = Object.keys(interfaceHistory).sort((a, b) => a.localeCompare(b));
+  const activeInterface = interfaceNames.includes(selectedInterface) ? selectedInterface : interfaceNames[0];
+  const interfacePacketData = useMemo(() => {
+    if (!activeInterface) return [];
+    const selected = interfaceHistory[activeInterface];
+    const points = new Map<string, { timestamp: string; receive?: number; transmit?: number; gapBefore?: boolean }>();
+    for (const point of selected?.receivePackets ?? []) {
+      const row = points.get(point.timestamp) ?? { timestamp: point.timestamp };
+      row.receive = point.value;
+      if (point.gapBefore) row.gapBefore = true;
+      points.set(point.timestamp, row);
+    }
+    for (const point of selected?.transmitPackets ?? []) {
+      const row = points.get(point.timestamp) ?? { timestamp: point.timestamp };
+      row.transmit = point.value;
+      if (point.gapBefore) row.gapBefore = true;
+      points.set(point.timestamp, row);
+    }
+    return [...points.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  }, [activeInterface, interfaceHistory]);
+  const chartSeries = useMemo(
+    () => [networkChartData, bandwidthData, interfacePacketData],
+    [networkChartData, bandwidthData, interfacePacketData],
+  );
+  const tcpStatesMeasured = measuredValueInUnit(details?.capabilities?.tcpStates, 'capability') !== undefined;
+  const stateInventory = details?.tcpStates;
+  const tcpStates = tcpStatesMeasured && stateInventory
+    ? TCP_STATE_FIELDS.map(([field, label]) => ({ state: label, value: stateInventory[field] }))
+    : [];
+  const tcpStateTotal = stateInventory?.total;
+  const tcpStateInventoryValid = tcpStatesMeasured && validTcpInventory(tcpStateTotal, tcpStates);
+  const displayedTcpTotal = tcpStateTotal ?? 0;
+  const establishedCount = measuredValueInUnit(metrics?.connections, 'count')
+    ?? (tcpStateInventoryValid ? stateInventory?.established : undefined);
   const interfaceCount = details?.interfaces?.length ?? 0;
+  const portUsageMeasured = details?.portUsage?.status === 'measured' && !observationMetadataIssue(details.portUsage.observedAt, details.portUsage.provenance);
   const coverage = details?.ownership?.attributionCoveragePercent;
   const subhead = detailedMetrics?.timestamp ? `Updated ${formatProtoTimestamp(detailedMetrics.timestamp)}` : undefined;
-  return <MetricDetailLayout layoutId="network" title="NETWORK ACTIVITY" icon={<Network size={22} />} headline={total === undefined ? 'Connections not measured' : `${total.toLocaleString()} active connections`} subhead={subhead} onBack={onBack}>
-    <DetailSection id="network-overview" title="Overview"><div className="network-overview">{[
-      { label: 'Active connections', value: total === undefined ? '—' : total.toLocaleString(), icon: <Activity size={18} />, note: 'Current TCP total' },
-      { label: 'Interfaces', value: interfaceCount ? interfaceCount.toLocaleString() : '—', icon: <Wifi size={18} />, note: 'Native counters' },
-      { label: 'Established rate', value: metricLabel(details?.establishedRate, '/s'), icon: <Radio size={18} />, note: 'Latest sample' },
-      { label: 'Attribution', value: coverage === undefined ? 'On demand' : `${coverage.toFixed(0)}%`, icon: <Server size={18} />, note: coverage === undefined ? 'Diagnostic snapshot' : 'Bounded snapshot' },
-    ].map(stat => <div className="network-stat-card" key={stat.label}><div className="network-stat-icon">{stat.icon}</div><div className="network-stat-label">{stat.label}</div><div className="network-stat-value">{stat.value}</div><div className="network-stat-note">{stat.note}</div></div>)}</div></DetailSection>
-    <DetailSection id="connection-history" title="Connection history">{sectionHeading('Connection history', 'Active TCP connections over the selected history window')}<MetricLineChart status={metricHistory === null ? 'loading' : 'ready'} seriesLabel="connection" className="card" data={networkData.map(point => ({ timestamp: point.timestamp, value: point.value }))} lines={[{ dataKey: 'value', name: 'TCP Connections', color: 'var(--color-primary)' }]} unit="" yDomain={['auto', 'auto']} valueFormatter={value => `${Math.round(value).toLocaleString()} connections`} /></DetailSection>
-    <DetailSection id="network-state" title="Network state">{sectionHeading('Connection state', 'Where the host’s TCP connections are spending time')}<div className="network-state-layout"><div className="card flex-col-gap-sm"><div className="network-state-total">{total === undefined ? '—' : total.toLocaleString()}<span>total connections</span></div>{tcpStates.length ? <div className="network-state-bars">{tcpStates.map(item => <div className="network-state-bar" key={item.state}><div><span>{stateLabel(item.state)}</span><strong>{item.value.toLocaleString()}</strong></div><div className="network-state-track"><span style={{ width: `${Math.max((item.value / maxTcpState) * 100, item.value ? 2 : 0)}%` }} /></div></div>)}</div> : <div className="text-muted">Connection state metrics unavailable.</div>}</div><div className="card flex-col-gap-sm"><h3 className="section-heading">Network health</h3>{details ? <div className="detail-grid detail-grid-md"><DetailRow label="Ingress bandwidth" value={`${details.networkStats?.bandwidthInMbps?.toFixed(2) ?? '—'} Mbps`} /><DetailRow label="Egress bandwidth" value={`${details.networkStats?.bandwidthOutMbps?.toFixed(2) ?? '—'} Mbps`} /><DetailRow label="Packet loss" value="Not measured by host collector" /><DetailRow label="DNS health" value="Owned by network-manager" /><DetailRow label="Port usage" value={`${details.portUsage?.used ?? '—'} / ${details.portUsage?.total ?? '—'}`} /></div> : <div className="text-muted">Network statistics unavailable.</div>}</div></div></DetailSection>
-    <DetailSection id="network-verdict" title="Network verdict">{sectionHeading('Collector verdict', 'A truthful summary of what this host currently proves')}<div className={`network-verdict network-verdict--${details?.verdict?.state ?? 'unavailable'}`}><div className="network-verdict-icon"><ShieldCheck size={20} /></div><div><strong>{details?.verdict?.summary ?? 'Network verdict unavailable'}</strong><div className="text-muted">State: {details?.verdict?.state ?? 'unavailable'}</div>{details?.verdict?.reasons?.length ? <ul>{details.verdict.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul> : null}</div></div></DetailSection>
-    <DetailSection id="connection-rates" title="Connection flow rates">{sectionHeading('Connection flow rates', 'Rates are derived from monotonic host counters where available')}<div className="card detail-grid detail-grid-md"><DetailRow label="Established" value={metricLabel(details?.establishedRate, 'connections/s')} /><DetailRow label="TIME_WAIT" value={metricLabel(details?.timeWaitRate, 'connections/s')} /><DetailRow label="CLOSE_WAIT" value={metricLabel(details?.closeWaitRate, 'connections/s')} /><DetailRow label="Opened" value={metricLabel(details?.connectionsOpenedRate, 'connections/s')} /><DetailRow label="Closed" value={metricLabel(details?.connectionsClosedRate, 'connections/s')} /></div></DetailSection>
-    <DetailSection id="interfaces" title="Interface health">{sectionHeading('Interface health', `${interfaceCount || 'No'} interfaces reported by the native collector`)}<div className="card overflow-auto">{details?.interfaces?.length ? <table className="data-table"><caption className="sr-only">Network interface counters and rates</caption><thead><tr><th scope="col">Interface</th><th scope="col">State</th><th scope="col"><ArrowDownToLine size={14} aria-label="Receive" /></th><th scope="col"><ArrowUpToLine size={14} aria-label="Transmit" /></th><th scope="col">Errors / drops</th></tr></thead><tbody>{details.interfaces.map(iface => <tr key={iface.name}><th scope="row">{iface.name}</th><td><span className={`network-interface-state ${iface.up ? 'is-up' : 'is-down'}`}>{iface.up ? 'up' : 'down'}</span></td><td>{metricLabel(iface.receiveBytesPerSecond, 'bytes/s')}</td><td>{metricLabel(iface.transmitBytesPerSecond, 'bytes/s')}</td><td>{metricLabel(iface.receiveErrors, 'errors')} / {metricLabel(iface.receiveDrops, 'drops')}</td></tr>)}</tbody></table> : <div className="text-muted">Interface counters unavailable.</div>}</div></DetailSection>
-    <DetailSection id="ownership" title="Connection ownership"><div className="card flex-col-gap-sm">{details?.ownership ? <><div className="card-subtitle">{details.ownership.attributedConnections} of {details.ownership.totalConnections} connections attributed ({details.ownership.attributionCoveragePercent.toFixed(1)}%).{details.ownership.truncated ? ' Result truncated.' : ''}</div>{details.ownership.owners?.length ? <div className="detail-grid detail-grid-sm">{details.ownership.owners.map(owner => <DetailRow key={`${owner.pid}-${owner.processName}`} label={`${owner.processName} (PID ${owner.pid})`} value={`${owner.connections.toLocaleString()} connections`} />)}</div> : <div className="text-muted">No owners returned.</div>}{details.ownership.reason && <div className="text-muted">{details.ownership.reason}</div>}</> : <div className="text-muted">Ownership is available from the bounded diagnostic snapshot.</div>}</div></DetailSection>
-    <DetailSection id="topology" title="Endpoint topology"><div className="card detail-grid detail-grid-sm">{details?.endpoints?.length ? details.endpoints.map(endpoint => <DetailRow key={`${endpoint.scope}-${endpoint.direction}-${endpoint.port}`} label={`${endpoint.direction} ${endpoint.scope} :${endpoint.port}`} value={`${endpoint.connections.toLocaleString()} connections`} />) : <div className="text-muted">No endpoint summary is currently available.</div>}</div></DetailSection>
-    <DetailSection id="capabilities" title="Transport capabilities"><div className="card detail-grid detail-grid-md"><DetailRow label="TCP states" value={capabilityLabel(details?.capabilities?.tcpStates)} /><DetailRow label="Interface counters" value={capabilityLabel(details?.capabilities?.interfaceCounters)} /><DetailRow label="Transport counters" value={capabilityLabel(details?.capabilities?.transportCounters)} /><DetailRow label="Ownership" value={capabilityLabel(details?.capabilities?.ownership)} /><DetailRow label="Endpoints" value={capabilityLabel(details?.capabilities?.endpoints)} /></div></DetailSection>
-    {details?.connectionPools && details.connectionPools.length > 0 && <DetailSection id="connection-pools" title="Connection pools"><div className="card flex-col-gap-md"><h3 className="section-heading">Connection Pools</h3><div className="metric-grid-auto">{details.connectionPools.map((pool: ConnectionPool) => <div key={pool.name} className="pool-card"><div className="text-bright mb-sm">{pool.name}</div><div className="text-dim-xs">Active: {pool.active} · Idle: {pool.idle}</div><div className="text-dim-xs">Waiting: {pool.waiting} / Max {pool.maxSize}</div><div className="text-dim-xs">Leak risk: {pool.leakRisk}</div></div>)}</div></div></DetailSection>}
+  return <MetricDetailLayout layoutId="network" title="Network" icon={<Network size={22} />} headline={establishedCount === undefined ? 'Established connections not measured' : `${establishedCount.toLocaleString()} established TCP connections`} subhead={subhead} onBack={onBack} chartSeries={chartSeries} historyStatus={historyStatus}>
+    <DetailSection key="connection-history" id="connection-history" title="Connection history" initiallyOpen>{sectionDescription('Established TCP connections · selected time range')}<SurfaceCard><MetricLineChart status={historyStatus} seriesLabel="established TCP connection" data={networkChartData} lines={[{ dataKey: 'value', name: 'Established TCP connections', color: 'var(--color-primary)' }]} unit="" yDomain={[0, 'auto']} valueDomains={{ value: [0, Number.MAX_VALUE] }} valueFormatter={value => `${Math.round(value).toLocaleString()} connections`} /></SurfaceCard></DetailSection>
+    <DetailSection key="network-overview" id="network-overview" title="Current network evidence"><div className="network-overview detail-grid detail-grid-md">{[
+      { label: 'Interfaces', value: interfaceCount ? interfaceCount.toLocaleString() : '—', note: 'Native counters' },
+      { label: 'Established rate', value: metricLabel(details?.establishedRate, 'connections/s', 'connections/second'), note: 'Latest sample' },
+      { label: 'Attribution', value: coverage === undefined ? 'On demand' : `${coverage.toFixed(0)}%`, note: coverage === undefined ? 'Diagnostic snapshot' : 'Bounded snapshot' },
+    ].map(stat => <StatCard key={stat.label} label={stat.label} value={stat.value} trend={stat.note} />)}</div></DetailSection>
+    <DetailSection key="bandwidth-history" id="bandwidth-history" title="Interface traffic rate">{sectionDescription('Ingress + egress · Mbps', 'Rates sum host-reported interfaces, including virtual and loopback interfaces. Stacked interfaces can double-count traffic; this is not physical-link utilization. Gaps mark missing or invalid samples.')}<SurfaceCard><MetricLineChart status={historyStatus} seriesLabel="interface traffic rate" data={bandwidthData} lines={[{ dataKey: 'ingress', name: 'Ingress', color: 'var(--color-primary)' }, { dataKey: 'egress', name: 'Egress', color: 'var(--color-info)' }]} unit="Mbps" yDomain={[0, 'auto']} valueDomains={{ ingress: [0, Number.MAX_VALUE], egress: [0, Number.MAX_VALUE] }} valueFormatter={value => `${value.toFixed(2)} Mbps`} /></SurfaceCard></DetailSection>
+    <DetailSection key="interface-packet-history" id="interface-packet-history" title="Packet rate by interface">{sectionDescription('Receive + transmit · packets/s', 'Select one interface to distinguish packet-heavy traffic from byte-heavy traffic. Gaps mark pending, failed, or missing observations.')}{interfaceNames.length ? <SurfaceCard className="flex-col-gap-sm"><label htmlFor="network-interface-history-select">Interface</label><Select id="network-interface-history-select" variant="compact" value={activeInterface ?? ''} onValueChange={setSelectedInterface} options={interfaceNames.map(name => ({ value: name, label: name }))} /><MetricLineChart status={historyStatus} seriesLabel={`${activeInterface} packet rate`} data={interfacePacketData} lines={[{ dataKey: 'receive', name: 'Receive', color: 'var(--color-primary)' }, { dataKey: 'transmit', name: 'Transmit', color: 'var(--color-info)' }]} unit="packets/s" yDomain={[0, 'auto']} valueDomains={{ receive: [0, Number.MAX_VALUE], transmit: [0, Number.MAX_VALUE] }} valueFormatter={value => `${value.toLocaleString()} packets/s`} /></SurfaceCard> : historyStatus !== 'ready' ? <SurfaceCard><MetricLineChart status={historyStatus} seriesLabel="per-interface packet rate" data={[]} lines={[{ dataKey: 'receive', name: 'Receive', color: 'var(--color-primary)' }, { dataKey: 'transmit', name: 'Transmit', color: 'var(--color-info)' }]} unit="packets/s" yDomain={[0, 'auto']} valueDomains={{ receive: [0, Number.MAX_VALUE], transmit: [0, Number.MAX_VALUE] }} valueFormatter={value => `${value.toLocaleString()} packets/s`} /></SurfaceCard> : <SurfaceCard className="text-muted">No per-interface packet rates were measured in this time range.</SurfaceCard>}</DetailSection>
+    <DetailSection key="network-state" id="network-state" title="Network state">{sectionDescription('Current TCP connection states', 'Bars show each state as a share of the complete TCP inventory.')}<div className="network-state-layout detail-grid detail-grid-md"><SurfaceCard className="flex-col-gap-sm">{tcpStateInventoryValid ? <><div className="network-state-total text-xl font-bold">{displayedTcpTotal.toLocaleString()}<span className="text-dim-xs">TCP entries · all states</span></div><div className="network-state-bars flex-col-gap-sm">{tcpStates.map(item => {
+      const share = displayedTcpTotal > 0 ? item.value / displayedTcpTotal * 100 : 0;
+      return <div className="network-state-bar" key={item.state}><div className="flex-row-between text-xs text-secondary"><span>{item.state}</span><strong>{item.value.toLocaleString()}</strong></div><Progress label={`${item.state}: ${share.toFixed(1)}% of TCP state inventory`} value={share} showValue={false} size="sm" /></div>;
+    })}</div></> : <div className="text-muted">{tcpStatesMeasured ? 'TCP state inventory is inconsistent.' : 'TCP state inventory unavailable.'}</div>}</SurfaceCard><SurfaceCard className="flex-col-gap-sm"><h3 className="section-heading">Network health</h3>{details ? <div className="detail-grid detail-grid-md"><div><DetailRow label="Ingress bandwidth" value={metricLabel(details.bandwidthIn, 'Mbps', 'Mbps')} /><div className="text-dim-xs">{observationContext(details.bandwidthIn)}</div></div><div><DetailRow label="Egress bandwidth" value={metricLabel(details.bandwidthOut, 'Mbps', 'Mbps')} /><div className="text-dim-xs">{observationContext(details.bandwidthOut)}</div></div><DetailRow label="Packet loss" value="Not measured by host collector" /><DetailRow label="DNS health" value="Owned by network-manager" /><DetailRow label="TCP sockets in ephemeral range" value={portUsageMeasured && details.portUsage && details.portUsage.total > 0 ? `${details.portUsage.used} socket${details.portUsage.used === 1 ? '' : 's'} · ${details.portUsage.total} ports in range` : 'Unavailable'} />{!portUsageMeasured && details.portUsage && <div className="text-dim-xs">{details.portUsage.reason || observationMetadataIssue(details.portUsage.observedAt, details.portUsage.provenance) || 'No current observation is available'}</div>}</div> : <div className="text-muted">Network statistics unavailable.</div>}</SurfaceCard></div></DetailSection>
+    <DetailSection key="network-verdict" id="network-verdict" title="Network verdict">{sectionDescription('Collector evidence and limitations')}<Alert tone={details?.verdict?.state === 'warning' ? 'warning' : details?.verdict?.state === 'unavailable' ? 'danger' : 'success'} title={details?.verdict?.summary ?? 'Network verdict unavailable'} description={<>{`State: ${details?.verdict?.state ?? 'unavailable'}`}{details?.verdict?.reasons?.length ? <ul>{details.verdict.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul> : null}</>} /></DetailSection>
+    <DetailSection key="connection-rates" id="connection-rates" title="Connection flow rates">{sectionDescription('Counter-derived rates · monotonic samples')}<SurfaceCard className="detail-grid detail-grid-md"><DetailRow label="Established" value={metricLabel(details?.establishedRate, 'connections/s', 'connections/second')} /><DetailRow label="TIME_WAIT" value={metricLabel(details?.timeWaitRate, 'connections/s', 'connections/second')} /><DetailRow label="CLOSE_WAIT" value={metricLabel(details?.closeWaitRate, 'connections/s', 'connections/second')} /><DetailRow label="Opened" value={metricLabel(details?.connectionsOpenedRate, 'connections/s', 'connections/second')} /><DetailRow label="Closed" value={metricLabel(details?.connectionsClosedRate, 'connections/s', 'connections/second')} /></SurfaceCard></DetailSection>
+    <DetailSection key="interfaces" id="interfaces" title="Interface health">{sectionDescription(`${interfaceCount} host interfaces`)}<SurfaceCard className="overflow-auto">{details?.interfaces?.length ? <table className="data-table"><caption className="rcl-visually-hidden">Network interface counters and rates</caption><thead><tr><th scope="col">Interface</th><th scope="col">State</th><th scope="col"><span className="inline-flex items-center gap-1"><ArrowDownToLine size={14} />Receive</span></th><th scope="col"><span className="inline-flex items-center gap-1"><ArrowUpToLine size={14} />Transmit</span></th><th scope="col">Errors / drops</th></tr></thead><tbody>{details.interfaces.map(iface => <tr key={iface.name}><th scope="row">{iface.name}</th><td><span className={`network-interface-state ${iface.up ? 'is-up' : 'is-down'}`}>{iface.up ? 'up' : 'down'}</span></td><td><div>{metricLabel(iface.receiveBytesPerSecond, 'bytes/s', 'bytes/second')}</div><div className="text-dim-xs">{observationContext(iface.receiveBytesPerSecond)}</div><div>{metricLabel(iface.receivePacketsPerSecond, 'packets/s', 'packets/second')}</div><div className="text-dim-xs">{observationContext(iface.receivePacketsPerSecond)}</div></td><td><div>{metricLabel(iface.transmitBytesPerSecond, 'bytes/s', 'bytes/second')}</div><div className="text-dim-xs">{observationContext(iface.transmitBytesPerSecond)}</div><div>{metricLabel(iface.transmitPacketsPerSecond, 'packets/s', 'packets/second')}</div><div className="text-dim-xs">{observationContext(iface.transmitPacketsPerSecond)}</div></td><td>{metricLabel(iface.receiveErrors, 'errors', 'errors')} / {metricLabel(iface.receiveDrops, 'drops', 'drops')}</td></tr>)}</tbody></table> : <div className="text-muted">Interface counters unavailable.</div>}</SurfaceCard></DetailSection>
+    <DetailSection key="ownership" id="ownership" title="Connection ownership"><SurfaceCard className="flex-col-gap-sm">{details?.ownership ? <><div className="card-subtitle">{details.ownership.attributedConnections} of {details.ownership.totalConnections} connections attributed ({details.ownership.attributionCoveragePercent.toFixed(1)}%).{details.ownership.truncated ? ' Result truncated.' : ''}</div>{details.ownership.owners?.length ? <div className="detail-grid detail-grid-sm">{details.ownership.owners.map(owner => <DetailRow key={`${owner.pid}-${owner.processName}`} label={`${owner.processName} (PID ${owner.pid})`} value={`${owner.connections.toLocaleString()} connections`} />)}</div> : <div className="text-muted">No owners returned.</div>}{details.ownership.reason && <div className="text-muted">{details.ownership.reason}</div>}</> : <div className="text-muted">Ownership is available from the bounded diagnostic snapshot.</div>}</SurfaceCard></DetailSection>
+    <DetailSection key="topology" id="topology" title="Endpoint topology"><SurfaceCard className="detail-grid detail-grid-sm">{details?.endpoints?.length ? details.endpoints.map(endpoint => <DetailRow key={`${endpoint.scope}-${endpoint.direction}-${endpoint.port}`} label={`${endpoint.direction} ${endpoint.scope} :${endpoint.port}`} value={`${endpoint.connections.toLocaleString()} connections`} />) : <div className="text-muted">No endpoint summary is currently available.</div>}</SurfaceCard></DetailSection>
+    <DetailSection key="capabilities" id="capabilities" title="Transport capabilities"><SurfaceCard className="detail-grid detail-grid-md"><DetailRow label="TCP states" value={capabilityLabel(details?.capabilities?.tcpStates)} /><DetailRow label="Interface counters" value={capabilityLabel(details?.capabilities?.interfaceCounters)} /><DetailRow label="Transport counters" value={capabilityLabel(details?.capabilities?.transportCounters)} /><DetailRow label="Ownership" value={capabilityLabel(details?.capabilities?.ownership)} /><DetailRow label="Endpoints" value={capabilityLabel(details?.capabilities?.endpoints)} /></SurfaceCard></DetailSection>
+    {details?.connectionPools && details.connectionPools.length > 0 && <DetailSection key="connection-pools" id="connection-pools" title="Connection pools"><div className="metric-grid-auto">{details.connectionPools.map((pool: ConnectionPool) => <SurfaceCard key={pool.name} variant="inset" padding="compact" data-testid={`connection-pool-${pool.name}`}><div className="text-bright mb-sm">{pool.name}</div><div className="text-dim-xs">Active: {pool.active} · Idle: {pool.idle}</div><div className="text-dim-xs">Waiting: {pool.waiting} / Max {pool.maxSize}</div><div className="text-dim-xs">Leak risk: {pool.leakRisk}</div></SurfaceCard>)}</div></DetailSection>}
   </MetricDetailLayout>;
 };

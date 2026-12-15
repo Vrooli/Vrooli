@@ -1,8 +1,6 @@
-//go:build windows
-
 package collectors
 
-func memoryReadingFromBytes(total, available, buffers, cached, swapTotal, swapFree uint64, source string) platformMemoryReading {
+func memoryReadingFromBytes(total, available, swapTotal, swapFree uint64, source string) platformMemoryReading {
 	if total == 0 || available > total {
 		return platformMemoryReading{status: "failed", reason: "native memory backend returned an invalid capacity", provenance: source}
 	}
@@ -24,8 +22,6 @@ func memoryReadingFromBytes(total, available, buffers, cached, swapTotal, swapFr
 			"total":     bytesToInt64(total),
 			"used":      bytesToInt64(used),
 			"available": bytesToInt64(available),
-			"cached":    bytesToInt64(cached),
-			"buffers":   bytesToInt64(buffers),
 		},
 		swap: map[string]interface{}{
 			"total":   bytesToInt64(swapTotal),

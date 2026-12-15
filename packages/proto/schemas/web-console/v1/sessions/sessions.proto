@@ -349,6 +349,9 @@ message AgentLaunch {
   int64 context_limit_tokens = 4;
   // Maximum credits this explicitly selected paid session may spend.
   int64 max_credits = 5;
+  string reasoning_effort = 6;
+  // OpenCode agent step limit; zero leaves the configured value unchanged.
+  int64 step_limit = 7;
 }
 
 message CreateResponse {

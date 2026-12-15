@@ -4,6 +4,8 @@ package collectors
 
 import (
 	"fmt"
+	"math"
+	"strings"
 	"sync"
 	"time"
 )
@@ -47,16 +49,6 @@ const (
 	SignalCommitChargePercent    = "commit_charge_percent"
 	SignalNativePressureLevel    = "native_pressure_level"
 )
-
-// MemoryPressureSignalNames is the complete signal contract, in display order.
-var MemoryPressureSignalNames = []string{
-	SignalPSISomeAvg10, SignalPSISomeAvg60, SignalPSISomeAvg300, SignalPSISomeTotal,
-	SignalPSIFullAvg10, SignalPSIFullAvg60, SignalPSIFullAvg300, SignalPSIFullTotal,
-	SignalSwapInBytesPerSecond, SignalSwapOutBytesPerSecond, SignalMajorFaultsPerSecond,
-	SignalPageInsPerSecond, SignalPageReadsPerSecond, SignalCompressionsPerSecond,
-	SignalDecompressionsPerSec, SignalPagingFileUsagePercent, SignalCommitChargePercent,
-	SignalNativePressureLevel,
-}
 
 // PressureSignal is one raw memory-pressure observation with honest state.
 type PressureSignal struct {
@@ -104,19 +96,23 @@ func DefaultMemoryPressureThresholds() MemoryPressureThresholds {
 // withDefaults fills non-positive boundaries with the defaults.
 func (t MemoryPressureThresholds) withDefaults() MemoryPressureThresholds {
 	d := DefaultMemoryPressureThresholds()
-	if t.SomeAvg60ElevatedPercent <= 0 {
+	if invalidPositiveThreshold(t.SomeAvg60ElevatedPercent) {
 		t.SomeAvg60ElevatedPercent = d.SomeAvg60ElevatedPercent
 	}
-	if t.FullAvg60CriticalPercent <= 0 {
+	if invalidPositiveThreshold(t.FullAvg60CriticalPercent) {
 		t.FullAvg60CriticalPercent = d.FullAvg60CriticalPercent
 	}
-	if t.SwapInElevatedBytesPerSecond <= 0 {
+	if invalidPositiveThreshold(t.SwapInElevatedBytesPerSecond) {
 		t.SwapInElevatedBytesPerSecond = d.SwapInElevatedBytesPerSecond
 	}
-	if t.SwapInCriticalBytesPerSecond <= 0 {
+	if invalidPositiveThreshold(t.SwapInCriticalBytesPerSecond) {
 		t.SwapInCriticalBytesPerSecond = d.SwapInCriticalBytesPerSecond
 	}
 	return t
+}
+
+func invalidPositiveThreshold(value float64) bool {
+	return value <= 0 || math.IsNaN(value) || math.IsInf(value, 0)
 }
 
 // MemoryPressureReading is the platform-neutral verdict plus raw signals.
@@ -158,68 +154,69 @@ func completeSignals(platform string, signals map[string]PressureSignal) map[str
 	return signals
 }
 
-func signalUnits(name string) string {
-	switch name {
-	case SignalPSISomeAvg10, SignalPSISomeAvg60, SignalPSISomeAvg300, SignalPSIFullAvg10, SignalPSIFullAvg60, SignalPSIFullAvg300,
-		SignalPagingFileUsagePercent, SignalCommitChargePercent:
-		return "percent"
-	case SignalPSISomeTotal, SignalPSIFullTotal:
-		return "microseconds"
-	case SignalSwapInBytesPerSecond, SignalSwapOutBytesPerSecond:
-		return "bytes per second"
-	case SignalNativePressureLevel:
-		return "native level"
-	default:
-		return "per second"
-	}
-}
-
 // DeriveMemoryPressureLevel maps platform signals to a level.
 //
 //   - linux: PSI is the primary evidence. critical when full avg60 >= the
 //     critical boundary or swap-in >= its critical rate; elevated when some
-//     avg60 >= the elevated boundary or swap-in >= its elevated rate. With no
-//     PSI, swap-in alone decides; with neither, the level is unknown.
+//     avg60 >= the elevated boundary or swap-in >= its elevated rate. A
+//     positive reading can raise the level with partial evidence, but normal
+//     requires measured some/full PSI and swap-in below their boundaries.
 //   - darwin: kern.memorystatus_vm_pressure_level is authoritative (1 normal,
 //     2 warn -> elevated, 4 critical). The swap-in boundaries may raise it,
-//     never lower it. Without the native level, swap-in alone decides.
+//     never lower it. Without the native level, swap-in can raise pressure but
+//     a low swap-in rate alone cannot establish normal.
 //   - windows: the LowMemoryResourceNotification state is the only native
 //     verdict (signaled -> critical, otherwise normal). Windows exposes no
 //     native elevated band, and Pages Input/sec is not used because it counts
 //     memory-mapped file reads as well as pagefile reads.
 func DeriveMemoryPressureLevel(platform string, signals map[string]PressureSignal, thresholds MemoryPressureThresholds) (level, source, reason string) {
 	th := thresholds.withDefaults()
+	for _, name := range memoryPressureLevelInputs(platform) {
+		signal := signals[name]
+		if signal.Measured() && invalidMemoryPressureInput(platform, name, signal.Value) {
+			return MemoryPressureUnknown, platform + " memory-pressure backend", fmt.Sprintf("%s has an invalid measured value %v", name, signal.Value)
+		}
+	}
 	swapLevel, swapReason, swapMeasured := swapInLevel(signals[SignalSwapInBytesPerSecond], th)
 	switch platform {
 	case "linux":
 		some, full := signals[SignalPSISomeAvg60], signals[SignalPSIFullAvg60]
-		if !some.Measured() && !full.Measured() {
-			if !swapMeasured {
-				return MemoryPressureUnknown, "linux psi + swap-in rate", "neither PSI nor the swap-in rate is available"
-			}
-			return swapLevel, "linux swap-in rate (PSI unavailable)", swapReason
-		}
-		level, reason = MemoryPressureNormal, "PSI and swap-in rate are below the elevated boundaries"
 		if full.Measured() && full.Value >= th.FullAvg60CriticalPercent {
 			return MemoryPressureCritical, "linux psi + swap-in rate", fmt.Sprintf("memory PSI full avg60 %.2f%% >= %.2f%%", full.Value, th.FullAvg60CriticalPercent)
 		}
 		if swapLevel == MemoryPressureCritical {
 			return MemoryPressureCritical, "linux psi + swap-in rate", swapReason
 		}
-		if some.Measured() && some.Value >= th.SomeAvg60ElevatedPercent {
-			return MemoryPressureElevated, "linux psi + swap-in rate", fmt.Sprintf("memory PSI some avg60 %.2f%% >= %.2f%%", some.Value, th.SomeAvg60ElevatedPercent)
+		if some.Measured() && some.Value >= th.SomeAvg60ElevatedPercent || swapLevel == MemoryPressureElevated {
+			if some.Measured() && some.Value >= th.SomeAvg60ElevatedPercent {
+				reason = fmt.Sprintf("memory PSI some avg60 %.2f%% >= %.2f%%", some.Value, th.SomeAvg60ElevatedPercent)
+				if swapLevel == MemoryPressureElevated {
+					reason += "; " + swapReason
+				}
+			} else {
+				reason = swapReason
+			}
+			if !full.Measured() || !swapMeasured {
+				reason += "; severity may be higher because " + missingPressureInputs(map[string]PressureSignal{
+					SignalPSIFullAvg60: full, SignalSwapInBytesPerSecond: signals[SignalSwapInBytesPerSecond],
+				}, SignalPSIFullAvg60, SignalSwapInBytesPerSecond)
+			}
+			return MemoryPressureElevated, "linux psi + swap-in rate", reason
 		}
-		if swapLevel == MemoryPressureElevated {
-			return MemoryPressureElevated, "linux psi + swap-in rate", swapReason
+		if !some.Measured() || !full.Measured() || !swapMeasured {
+			return MemoryPressureUnknown, "linux psi + swap-in rate", "cannot establish normal memory pressure: " + missingPressureInputs(signals, SignalPSISomeAvg60, SignalPSIFullAvg60, SignalSwapInBytesPerSecond)
 		}
-		return level, "linux psi + swap-in rate", reason
+		return MemoryPressureNormal, "linux psi + swap-in rate", "PSI and swap-in rate are below the elevated boundaries"
 	case "darwin":
 		native := signals[SignalNativePressureLevel]
 		if !native.Measured() {
 			if !swapMeasured {
 				return MemoryPressureUnknown, "macos kern.memorystatus_vm_pressure_level", "native pressure level and swap-in rate are unavailable"
 			}
-			return swapLevel, "macos swap-in rate (native level unavailable)", swapReason
+			if swapLevel != MemoryPressureNormal {
+				return swapLevel, "macos swap-in rate (native level unavailable)", swapReason
+			}
+			return MemoryPressureUnknown, "macos swap-in rate", "cannot establish normal memory pressure: native pressure level is unavailable and swap-in is below its pressure threshold"
 		}
 		switch int(native.Value) {
 		case 1:
@@ -246,6 +243,56 @@ func DeriveMemoryPressureLevel(platform string, signals map[string]PressureSigna
 		return MemoryPressureNormal, "windows LowMemoryResourceNotification", "the low-memory resource notification is not signaled"
 	default:
 		return MemoryPressureUnknown, platform + " memory-pressure backend", "memory pressure has no backend on " + platform
+	}
+}
+
+func missingPressureInputs(signals map[string]PressureSignal, names ...string) string {
+	missing := make([]string, 0, len(names))
+	for _, name := range names {
+		signal := signals[name]
+		if signal.Measured() {
+			continue
+		}
+		status := signal.Status
+		if status == "" {
+			status = SignalNotYetSampled
+		}
+		if signal.Reason != "" {
+			missing = append(missing, fmt.Sprintf("%s is %s (%s)", name, status, signal.Reason))
+		} else {
+			missing = append(missing, fmt.Sprintf("%s is %s", name, status))
+		}
+	}
+	return strings.Join(missing, ", ")
+}
+
+func memoryPressureLevelInputs(platform string) []string {
+	switch platform {
+	case "linux":
+		return []string{SignalPSISomeAvg60, SignalPSIFullAvg60, SignalSwapInBytesPerSecond}
+	case "darwin":
+		return []string{SignalNativePressureLevel, SignalSwapInBytesPerSecond}
+	case "windows":
+		return []string{SignalNativePressureLevel}
+	default:
+		return nil
+	}
+}
+
+func invalidMemoryPressureInput(platform, name string, value float64) bool {
+	if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
+		return true
+	}
+	switch name {
+	case SignalPSISomeAvg60, SignalPSIFullAvg60:
+		return value > 100
+	case SignalNativePressureLevel:
+		if platform == "darwin" {
+			return value != 1 && value != 2 && value != 4
+		}
+		return value != 0 && value != 1
+	default:
+		return false
 	}
 }
 

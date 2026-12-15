@@ -1,32 +1,23 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders as render } from '../../test-utils/renderWithProviders';
-import { formatJsonEvidence, JsonEvidenceReader } from './JsonEvidenceReader';
-
-const editorMock = vi.hoisted(() => ({ props: {}, find: vi.fn(), configure: vi.fn() }));
-vi.mock('monaco-editor', () => ({}));
-vi.mock('monaco-editor/editor/editor.worker.js?worker', () => ({ default: vi.fn() }));
-vi.mock('monaco-editor/language/json/json.worker.js?worker', () => ({ default: vi.fn() }));
-vi.mock('@monaco-editor/react', () => ({
-  loader: { config: editorMock.configure },
-  default: (props: Record<string, unknown>) => {
-    editorMock.props = props;
-    (props.onMount as (editor: unknown) => void)({ getAction: () => ({ run: editorMock.find }) });
-    return <div data-testid="monaco" />;
-  },
-}));
+import { JsonEvidenceReader } from './JsonEvidenceReader';
+import { EVIDENCE_TEXT_PART_SIZE, formatJsonEvidence } from './jsonEvidenceText';
 
 describe('JsonEvidenceReader', () => {
-  it('passes the complete record to a read-only editor and exposes find and wrap', () => {
+  it('opens a formatted read-only view with search, wrapping and copy controls', () => {
     const close = vi.fn();
     const value = '{"MESSAGE":"complete","unmapped":"retained"}';
     render(<JsonEvidenceReader title="Journal metadata" value={value} onClose={close} />);
-    expect(editorMock.props.value).toBe(formatJsonEvidence(value));
-    expect(editorMock.props.options).toMatchObject({ readOnly: true, domReadOnly: true, wordWrap: 'on' });
-    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
-    expect(editorMock.find).toHaveBeenCalled();
+    expect(screen.getByLabelText('Formatted JSON evidence')).toHaveValue(formatJsonEvidence(value));
     fireEvent.click(screen.getByRole('button', { name: 'Wrap' }));
-    expect(editorMock.props.options).toMatchObject({ wordWrap: 'off' });
+    expect(screen.getByLabelText('Formatted JSON evidence')).toHaveAttribute('wrap', 'off');
+    fireEvent.click(screen.getByRole('button', { name: 'Search complete document' }));
+    expect(screen.getByLabelText('Find in complete document')).toHaveAttribute('data-rcl-input', 'true');
+    expect(screen.getByLabelText('Find in complete document')).toHaveFocus();
+    fireEvent.change(screen.getByLabelText('Find in complete document'), { target: { value: 'unmapped' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find next' }));
+    expect(screen.getByText(/Match begins in part/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Back/ }));
     expect(close).toHaveBeenCalled();
   });
@@ -41,12 +32,12 @@ describe('JsonEvidenceReader', () => {
     expect(more).toHaveAttribute('aria-expanded', 'false');
     expect(more).toHaveFocus();
     fireEvent.click(more);
-    expect(screen.getByRole('button', { name: 'Find in document' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copy all metadata' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Wrap lines' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'Find in document' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy all metadata' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Wrap lines' })).not.toBeInTheDocument();
     const increase = screen.getByRole('button', { name: 'Increase text size' });
     fireEvent.click(increase);
-    expect(editorMock.props.options).toMatchObject({ fontSize: 15 });
+    expect(screen.getByLabelText('Formatted JSON evidence')).toHaveStyle({ fontSize: '15px' });
     increase.focus();
     fireEvent.keyDown(increase, { key: 'Escape' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -72,8 +63,7 @@ describe('JsonEvidenceReader', () => {
   it('provides complete, searchable text parts for a large document', () => {
     const raw = JSON.stringify({ MESSAGE: 'x'.repeat(4083) + '🛰️marker' + 'y'.repeat(130000) });
     render(<JsonEvidenceReader title="Journal metadata" value={raw} onClose={vi.fn()} />);
-    expect(editorMock.props.options).toMatchObject({ accessibilitySupport: 'auto' });
-    fireEvent.click(screen.getByRole('button', { name: 'Read text in parts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read original in parts' }));
     let reconstructed = '';
     for (;;) {
       const text = screen.getByLabelText(/^Document text, part/);
@@ -90,28 +80,28 @@ describe('JsonEvidenceReader', () => {
     const found = screen.getByLabelText(/^Document text, part/);
     if (!(found instanceof HTMLTextAreaElement)) throw new Error('Expected a text area');
     expect(found.value).toContain('🛰️marker');
-    fireEvent.click(screen.getByRole('button', { name: 'Return to editor' }));
-    expect(screen.getByTestId('monaco')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Return to formatted view' }));
+    expect(screen.getByLabelText('Formatted JSON evidence')).toHaveValue(formatJsonEvidence(raw));
   });
 
   it('offers complete text reading and search for a small document', () => {
     const raw = '{"MESSAGE":"short marker","CUSTOM":"metadata"}';
     render(<JsonEvidenceReader title="Journal metadata" value={raw} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Read text in parts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read original in parts' }));
     const text = screen.getByLabelText('Document text, part 1 of 1');
     expect(text).toHaveValue(raw);
     fireEvent.change(screen.getByLabelText('Find in complete document'), { target: { value: 'short marker' } });
     fireEvent.click(screen.getByRole('button', { name: 'Find next' }));
     if (!(text instanceof HTMLTextAreaElement)) throw new Error('Expected a text area');
     expect(text.value.slice(text.selectionStart, text.selectionEnd)).toBe('short marker');
-    fireEvent.click(screen.getByRole('button', { name: 'Return to editor' }));
-    expect(screen.getByTestId('monaco')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Return to formatted view' }));
+    expect(screen.getByLabelText('Formatted JSON evidence')).toHaveValue(formatJsonEvidence(raw));
   });
 
   it('locates a search match that spans text parts', () => {
-    const raw = 'x'.repeat(4093) + 'CROSSBOUND' + 'y'.repeat(132000);
+    const raw = 'x'.repeat(EVIDENCE_TEXT_PART_SIZE - 3) + 'CROSSBOUND' + 'y'.repeat(132000);
     render(<JsonEvidenceReader title="Journal metadata" value={raw} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Read text in parts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read original in parts' }));
     fireEvent.change(screen.getByLabelText('Find in complete document'), { target: { value: 'CROSSBOUND' } });
     fireEvent.click(screen.getByRole('button', { name: 'Find next' }));
     expect(screen.getByText('Match begins in part 1 and continues in later parts.')).toBeInTheDocument();
@@ -129,11 +119,11 @@ describe('JsonEvidenceReader', () => {
     const first = JSON.stringify({ message: 'a'.repeat(150000) });
     const second = JSON.stringify({ message: 'b'.repeat(132000) });
     const view = render(<JsonEvidenceReader title="Journal metadata" value={first} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Read text in parts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read original in parts' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next part' }));
     view.rerender(<JsonEvidenceReader title="Journal metadata" value={second} onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Read text in parts' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Read text in parts' }));
+    expect(screen.getByRole('button', { name: 'Read original in parts' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Read original in parts' }));
     const text = screen.getByLabelText(/^Document text, part 1 of/);
     if (!(text instanceof HTMLTextAreaElement)) throw new Error('Expected a text area');
     expect(text.value).toContain('b');

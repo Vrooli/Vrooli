@@ -1,6 +1,8 @@
 package convert
 
 import (
+	"time"
+
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	engine "github.com/vrooli/vrooli/internal/capacity"
 	capacitypb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity"
@@ -40,6 +42,16 @@ func CapacityClaimToProto(c capacityapp.ClaimView) *capacitypb.CapacityClaim {
 	if c.LastActiveAt != nil {
 		out.LastActiveAt = *c.LastActiveAt
 	}
+	out.ObservedBytes = c.ObservedBytes
+	out.ObservedPeakBytes = c.ObservedPeakBytes
+	out.YieldWhenIdle = c.YieldWhenIdle
+	out.IdleReclaimState = c.IdleReclaimState
+	out.Rung = c.Rung
+	out.Basis = c.Basis
+	out.DeclaredBytes = c.DeclaredBytes
+	out.SizedBytes = c.SizedBytes
+	out.SizingNote = c.SizingNote
+	out.BasisPartial = c.BasisPartial
 	return out
 }
 
@@ -111,6 +123,185 @@ func PolicyLeversToProto(entries []capacityapp.PolicyEntry) []*capacitypb.Policy
 	out := make([]*capacitypb.PolicyLever, 0, len(entries))
 	for _, e := range entries {
 		out = append(out, &capacitypb.PolicyLever{Key: e.Key, Value: e.Value})
+	}
+	return out
+}
+
+// CapacityUsageToProto converts the engine's usage record to the API message.
+// It copies figures only; nothing is summed or derived here.
+func CapacityUsageToProto(u capacityapp.UsageOutput) *capacitypb.GetCapacityUsageResponse {
+	out := &capacitypb.GetCapacityUsageResponse{
+		Success:    true,
+		ObservedAt: u.ObservedAt,
+		Since:      u.Since,
+		QuietHours: u.QuietHours,
+		Zone:       u.Zone,
+		// Real offsets lie within ±18 h, so the narrowing cannot overflow.
+		UtcOffsetSeconds: int32(u.UTCOffsetSeconds),
+		Pools:            make([]*capacitypb.PoolUsage, 0, len(u.Pools)),
+		Admissions:       make([]*capacitypb.AdmissionUsage, 0, len(u.Admissions)),
+	}
+	for _, pool := range u.Pools {
+		out.Pools = append(out.Pools, poolUsageToProto(pool))
+	}
+	for _, a := range u.Admissions {
+		out.Admissions = append(out.Admissions, &capacitypb.AdmissionUsage{
+			Owner: a.Owner, Pool: a.Pool, Tier: a.Tier,
+			Granted: a.Granted, Queued: a.Queued, Denied: a.Denied,
+			DeniedBy: a.DeniedBy, AmountSum: a.AmountSum,
+		})
+	}
+	return out
+}
+
+func poolUsageToProto(p capacityapp.PoolUsage) *capacitypb.PoolUsage {
+	out := &capacitypb.PoolUsage{
+		Pool:         p.Pool,
+		ResourceKind: p.ResourceKind,
+		GpuIndex:     optionalInt32(p.GPUIndex),
+		Total:        p.Total,
+		Hours:        int32(p.Hours),
+		Week:         make([]*capacitypb.WeekDay, 0, len(p.Week)),
+		Ahead:        make([]*capacitypb.ForecastHour, 0, len(p.Ahead)),
+		PeakUsedPct:  int32(p.PeakUsedPct),
+		MeanUsedPct:  int32(p.MeanUsedPct),
+	}
+	if p.Now != nil {
+		out.Now = &capacitypb.PoolNow{Used: p.Now.Used, Firm: p.Now.Firm, Held: p.Now.Held, Free: p.Now.Free}
+	}
+	if p.LastHour != nil {
+		out.LastHour = &capacitypb.UsageHour{
+			Hour: p.LastHour.Hour, Samples: p.LastHour.Samples, UsedPeak: p.LastHour.UsedPeak,
+			UsedMean: p.LastHour.UsedMean, FirmPeak: p.LastHour.FirmPeak, HeldPeak: p.LastHour.HeldPeak,
+		}
+	}
+	for day, hours := range p.Week {
+		row := &capacitypb.WeekDay{Weekday: int32(day), FirmPct: make([]int32, len(hours))}
+		for hour, pct := range hours {
+			row.FirmPct[hour] = int32(pct)
+		}
+		out.Week = append(out.Week, row)
+	}
+	for _, h := range p.Ahead {
+		out.Ahead = append(out.Ahead, &capacitypb.ForecastHour{Hour: h.Hour, Known: h.Known, Firm: h.Firm, Room: h.Room})
+	}
+	return out
+}
+
+// CapacityFootprintsToProto projects the engine's footprint views; markers are
+// the engine's (seed-equal, partial), never recomputed here.
+func CapacityFootprintsToProto(views []capacityapp.FootprintView) *capacitypb.GetCapacityFootprintsResponse {
+	out := &capacitypb.GetCapacityFootprintsResponse{Success: true, Footprints: make([]*capacitypb.CapacityFootprint, 0, len(views))}
+	for _, v := range views {
+		out.Footprints = append(out.Footprints, &capacitypb.CapacityFootprint{
+			Resource:    v.Resource,
+			Rung:        v.Rung,
+			TunablesKey: v.TunablesKey,
+			GpuIndex:    int32(v.GPUIndex),
+			PeakBytes:   v.PeakBytes,
+			Samples:     v.Samples,
+			FirstSeenAt: rfc3339(v.FirstSeenAt),
+			LastSeenAt:  rfc3339(v.LastSeenAt),
+			Source:      v.Source,
+			SeedEqual:   v.SeedEqual,
+			Partial:     v.Partial,
+		})
+	}
+	return out
+}
+
+// CapacityConsumersToProto projects the engine's consumer view. Unread figures
+// stay -1, as the engine marks them; totals and leaders are the engine's.
+func CapacityConsumersToProto(c capacityapp.ConsumersOutput) *capacitypb.GetCapacityConsumersResponse {
+	out := &capacitypb.GetCapacityConsumersResponse{
+		Success:          true,
+		ObservedAt:       c.ObservedAt,
+		WindowSeconds:    c.WindowSeconds,
+		Sort:             c.Sort,
+		Units:            int32(c.Units),
+		Claiming:         int32(c.Claiming),
+		TotalMemoryBytes: c.TotalMemory,
+		TotalCpuMillis:   c.TotalCPU,
+		TotalTasks:       c.TotalTasks,
+		Consumers:        make([]*capacitypb.CapacityConsumer, 0, len(c.Consumers)),
+	}
+	if c.MostCPU != nil {
+		out.MostCpu = consumerToProto(*c.MostCPU)
+	}
+	if c.MostTasks != nil {
+		out.MostTasks = consumerToProto(*c.MostTasks)
+	}
+	for _, consumer := range c.Consumers {
+		out.Consumers = append(out.Consumers, consumerToProto(consumer))
+	}
+	return out
+}
+
+func consumerToProto(c engine.Consumer) *capacitypb.CapacityConsumer {
+	return &capacitypb.CapacityConsumer{
+		Scope:       c.Scope,
+		Kind:        c.Kind,
+		Name:        c.Name,
+		Instance:    c.Instance,
+		Tasks:       c.Tasks,
+		MemoryBytes: c.MemoryBytes,
+		CacheBytes:  c.CacheBytes,
+		SwapBytes:   c.SwapBytes,
+		CpuMillis:   c.CPUMillis,
+		Claims:      int32(c.Claims),
+		Claimed:     c.Claimed,
+	}
+}
+
+func rfc3339(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}
+
+func rfc3339Ptr(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return rfc3339(*t)
+}
+
+func deferredJobToProto(j capacityapp.QueueJob) *capacitypb.DeferredJob {
+	return &capacitypb.DeferredJob{
+		Id: j.ID, Owner: j.Owner, Series: j.Series, Kind: j.Kind, Tier: j.Tier, State: j.State,
+		Hold: j.Hold, Reason: j.Reason, Due: rfc3339(j.Due), Deadline: rfc3339Ptr(j.Deadline),
+		Attempts: int32(j.Attempts), MaxAttempts: int32(j.MaxAttempts),
+		Demand: &capacitypb.DeferredDemand{
+			RamBytes: j.Demand.RAMBytes, CpuMilli: j.Demand.CPUMilli,
+			VramBytes: j.Demand.VRAMBytes, GpuUuid: j.Demand.GPUUUID,
+		},
+		SelfAdmits: j.SelfAdmits, RunSeconds: j.RunSeconds, Measured: j.Measured,
+		Command: j.Command, StartedAt: rfc3339Ptr(j.StartedAt),
+	}
+}
+
+// CapacityQueueToProto converts the deferred-work queue to the API message.
+func CapacityQueueToProto(q capacityapp.QueueOutput) *capacitypb.GetCapacityQueueResponse {
+	out := &capacitypb.GetCapacityQueueResponse{
+		Success:    true,
+		ObservedAt: rfc3339(q.At),
+		Waiting:    make([]*capacitypb.DeferredJob, 0, len(q.Waiting)),
+		Running:    make([]*capacitypb.DeferredJob, 0, len(q.Running)),
+		Finished:   make([]*capacitypb.FinishedJob, 0, len(q.Finished)),
+	}
+	for _, j := range q.Waiting {
+		out.Waiting = append(out.Waiting, deferredJobToProto(j))
+	}
+	for _, j := range q.Running {
+		out.Running = append(out.Running, deferredJobToProto(j))
+	}
+	for _, j := range q.Finished {
+		out.Finished = append(out.Finished, &capacitypb.FinishedJob{
+			Id: j.ID, Owner: j.Owner, Series: j.Series, State: j.State, Reason: j.Reason,
+			CompletedAt: rfc3339Ptr(j.FinishedAt), Attempts: int32(j.Attempts), Ran: j.Ran,
+			EstimatedSeconds: j.EstimatedSeconds, ActualSeconds: j.ActualSeconds,
+		})
 	}
 	return out
 }

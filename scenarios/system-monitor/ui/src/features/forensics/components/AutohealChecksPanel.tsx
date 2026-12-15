@@ -1,3 +1,4 @@
+import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import type { AutohealEnvelope } from '../types';
 import { NotProvisionedCard } from './NotProvisionedCard';
 
@@ -41,21 +42,21 @@ export const AutohealChecksPanel = ({ envelope }: AutohealChecksPanelProps) => {
     (a, b) => severityRank(a.status) - severityRank(b.status),
   );
   return (
-    <div className="card forensics-panel--wide" data-sm-style="sm-style-7b635e08e2">
-      <div className="font-bold" data-sm-style="sm-style-b113dc3b73">
+    <SurfaceCard className="forensics-panel--wide p-md">
+      <div className="font-bold mb-sm">
         Autoheal Checks (forensics)
       </div>
       {checks.length === 0 ? (
         <div className="text-sm text-muted">No forensics-relevant checks reported.</div>
       ) : (
-        <ul data-sm-style="sm-style-0d21d4c312">
+        <ul className="forensics-checks__list">
           {checks.map((c) => (
             <li
               key={c.checkId}
-              data-sm-style="sm-style-980f9b6819"
+              className="forensics-checks__row"
             >
               <div>
-                <div className="text-sm" data-sm-style="sm-style-51316ccfb7">
+                <div className="text-sm forensics-mono">
                   {c.checkId}
                 </div>
                 {c.message && <div className="text-xs text-muted">{c.message}</div>}
@@ -69,6 +70,6 @@ export const AutohealChecksPanel = ({ envelope }: AutohealChecksPanelProps) => {
           ))}
         </ul>
       )}
-    </div>
+    </SurfaceCard>
   );
 };

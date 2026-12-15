@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Vega</title>
-    <meta name="theme-color" content="#0b0e0f" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#101419" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Live, durable system observability for Vrooli operators." />
     <meta name="application-name" content="Vega" />
 
@@ -27,41 +27,33 @@
     <meta name="twitter:title" content="Vega" />
     <meta name="twitter:description" content="Live, durable system observability for Vrooli operators." />
     <meta name="twitter:image" content="/public/og-image.png" />
-    <!-- Fonts are loaded non-render-blocking so they never sit on the critical
-         path (a render-blocking font stylesheet — or a CSS @import chained
-         behind tokens.css — delays first paint/LCP and inflates TBT). We
-         preconnect to the font hosts, then swap the stylesheet from
-         media="print" to media="all" once it loads. System-font fallbacks in
-         tokens.css render immediately; web fonts swap in (font-display: swap)
-         without blocking. <noscript> keeps fonts working without JS. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Share+Tech+Mono&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Share+Tech+Mono&display=swap"
-      />
-    </noscript>
+    <link rel="preload" href="./src/assets/fonts/Archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      (() => {
+        let theme;
+        try {
+          const requested = new URLSearchParams(location.search).get('theme');
+          const stored = localStorage.getItem('system-monitor-theme');
+          theme = requested === 'light' || requested === 'dark' ? requested
+            : stored === 'light' || stored === 'dark' ? stored
+              : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        } catch { theme = 'dark'; }
+        const root = document.documentElement;
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f6f7f8' : '#101419';
+      })();
+    </script>
     <style>
-      /* Prevent flash of unstyled content */
-      /* This paints the FIRST FRAME, before tokens.css arrives, so its values
-         are duplicated from the dark theme's `--color-background` and
-         `--color-text` rather than chosen here. They must be kept in step with
-         tokens.css: a mismatch shows as a visible colour flip on every load.
-         The previous values (#000000 on #00ff00) matched no theme at all. */
+      /* Critical first paint mirrors the appearance tokens; tokens.css takes over. */
       body {
         margin: 0;
         padding: 0;
-        background: #0b0e0f;
-        color: #dce4e2;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background: #101419;
+        color: #dce3e7;
+        font-family: 'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       }
+      [data-theme="light"] body { background: #f6f7f8; color: #35464a; }
       #root {
         min-height: 100vh;
       }

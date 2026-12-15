@@ -2,7 +2,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import type { ListAlertsResponse } from '@vrooli/proto-types/system-monitor/v1/alerts/alerts_pb';
 import { protoFetch } from '../../shared/api/apiFetch';
-import { parseListAlertsResponse } from '../../shared/api/proto-contracts';
+import { parseListAlertsResponse } from '../../shared/api/proto-contracts/alerts';
 import type { Alert, AlertSeverity } from '../../types';
 
 /**
@@ -24,6 +24,7 @@ export interface AlertFeed {
   error?: string;
   evaluatedAt?: string;
   sustainSeconds?: number;
+  evaluationIntervalSeconds?: number;
   ruleIssues: RuleIssue[];
 }
 
@@ -58,6 +59,7 @@ export const toAlertFeed = (response: ListAlertsResponse): { alerts: Alert[]; fe
       status,
       evaluatedAt: response.evaluatedAt ? timestampDate(response.evaluatedAt).toISOString() : undefined,
       sustainSeconds: response.sustainSeconds,
+      evaluationIntervalSeconds: response.evaluationIntervalSeconds,
       ruleIssues,
     },
   };

@@ -63,6 +63,10 @@ func TestMetricProjectionMatchesAcrossStorageBackends(t *testing.T) {
 			"cpu_psi_some_avg10": 0.5, "cpu_psi_status": "measured",
 			"fragmentation_max_free_order": 3.0, "fragmentation_status": "measured",
 		}},
+		{CollectorName: "process", Values: map[string]interface{}{
+			"process_health":          map[string]interface{}{"total_count": 31, "zombie_count": 0, "zombie_count_status": "measured"},
+			"high_thread_count_total": 2,
+		}},
 	}
 
 	var expected []*models.MetricsResponse
@@ -83,6 +87,18 @@ func TestMetricProjectionMatchesAcrossStorageBackends(t *testing.T) {
 			}
 			if actual[0].DiskWriteRateState.Status != "failed" || actual[0].DiskWriteRateState.Reason != "counter reset" {
 				t.Errorf("disk write failure lost: %+v", actual[0].DiskWriteRateState)
+			}
+			if got := actual[0].ProcessTotalCount; got.Status != "measured" || got.Value != 31 || got.Units != "processes" || got.Provenance == "" || !got.ObservedAt.Equal(observedAt) {
+				t.Errorf("process total evidence lost: %+v", got)
+			}
+			if got := actual[0].ProcessZombieCount; got.Status != "measured" || got.Value != 0 || got.Units != "processes" || got.CycleID != "cycle-1" {
+				t.Errorf("measured zero zombie evidence lost: %+v", got)
+			}
+			if got := actual[0].ProcessHighThreadCount; got.Status != "measured" || got.Value != 2 || got.Units != "processes" {
+				t.Errorf("high-thread count evidence lost: %+v", got)
+			}
+			if got := actual[0].ProcessLeakCandidateCount; got.Status != "unsupported" || got.Value != 0 || got.Reason == "" {
+				t.Errorf("unsupported leak analysis became a measured count: %+v", got)
 			}
 			latest, err := backend.repo.GetLatestMetrics(context.Background())
 			if err != nil {
@@ -156,8 +172,100 @@ func TestFailedMetricValuesAreNotProjectedAsMeasurements(t *testing.T) {
 			if row.DiskState.Status != "failed" || row.DiskUsage != 0 || row.SwapUsage != nil {
 				t.Fatalf("failed disk/swap values were projected: %+v", row)
 			}
-			if row.DiskReadRateState.Status != "failed" || row.DiskReadRateState.Reason != "counter reset" || row.DiskReadRateState.Value != 0 || row.DiskWriteRateState.Status != "unsupported" {
+			if row.DiskReadRateState.Status != "failed" || row.DiskReadRateState.Reason != "counter reset" || row.DiskReadRateState.Value != 0 || !row.DiskReadRateState.ObservedAt.IsZero() || row.DiskWriteRateState.Status != "unsupported" || !row.DiskWriteRateState.ObservedAt.IsZero() {
 				t.Fatalf("failed disk I/O states were projected: %+v", row)
+			}
+		})
+	}
+}
+
+func TestMalformedMeasuredMetricPayloadsFailClosedAcrossRepositories(t *testing.T) {
+	sqliteRepo, err := sqlite.NewInMemoryRepository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqliteRepo.Close()
+	backends := []struct {
+		name string
+		repo metricCycleRepository
+	}{
+		{name: "memory", repo: memory.NewRepository()},
+		{name: "sqlite", repo: sqliteRepo},
+	}
+	observations := []repository.MetricObservation{
+		{CollectorName: "cpu", Values: map[string]interface{}{"status": "measured"}},
+		{CollectorName: "memory", Values: map[string]interface{}{"status": "measured", "usage_percent": 101.0}},
+		{CollectorName: "network", Values: map[string]interface{}{"status": "measured", "tcp_connections": -1}},
+		{CollectorName: "gpu", Values: map[string]interface{}{"status": "measured"}},
+		{CollectorName: "disk", Values: map[string]interface{}{"status": "measured", "usage": map[string]interface{}{"percent": 101.0}}},
+	}
+	for _, backend := range backends {
+		t.Run(backend.name, func(t *testing.T) {
+			if err := backend.repo.SaveMetricCycle(context.Background(), "malformed-cycle", time.Now().UTC(), observations); err != nil {
+				t.Fatal(err)
+			}
+			rows, err := backend.repo.GetMetrics(context.Background(), repository.MetricsFilter{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rows) != 1 {
+				t.Fatalf("got %d rows, want one", len(rows))
+			}
+			row := rows[0]
+			if row.CPUState.Status != "failed" || row.MemoryState.Status != "failed" || row.ConnectionsState.Status != "failed" || row.GPUState.Status != "failed" || row.DiskState.Status != "failed" {
+				t.Fatalf("malformed measured states became healthy: CPU=%+v Memory=%+v Network=%+v GPU=%+v Disk=%+v", row.CPUState, row.MemoryState, row.ConnectionsState, row.GPUState, row.DiskState)
+			}
+			if row.CPUUsage != 0 || row.MemoryUsage != 0 || row.TCPConnections != 0 || row.GPUUsage != nil || row.DiskUsage != 0 {
+				t.Fatalf("malformed measurements were projected numerically: %+v", row)
+			}
+		})
+	}
+}
+
+func TestAlertReportWindowIncludesResolvedAlertsAcrossRepositories(t *testing.T) {
+	sqliteRepo, err := sqlite.NewInMemoryRepository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqliteRepo.Close()
+	backends := []struct {
+		name string
+		repo interface {
+			CreateAlert(context.Context, *models.Alert) error
+			ListAlerts(context.Context, repository.AlertFilter) ([]*models.Alert, error)
+		}
+	}{
+		{name: "memory", repo: memory.NewRepository()},
+		{name: "sqlite", repo: sqliteRepo},
+	}
+	start := time.Date(2026, 12, 7, 19, 0, 0, 0, time.UTC)
+	end := start.Add(time.Hour)
+	resolved := end.Add(-10 * time.Minute)
+	for _, backend := range backends {
+		t.Run(backend.name, func(t *testing.T) {
+			for _, alert := range []*models.Alert{
+				{ID: "before", Type: "condition", Timestamp: start.Add(-time.Second)},
+				{ID: "active-in-window", Type: "condition", Timestamp: start.Add(time.Minute)},
+				{ID: "resolved-in-window", Type: "condition", Timestamp: start.Add(2 * time.Minute), ResolvedAt: &resolved},
+				{ID: "after", Type: "condition", Timestamp: end},
+			} {
+				if err := backend.repo.CreateAlert(context.Background(), alert); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := backend.repo.ListAlerts(context.Background(), repository.AlertFilter{TimeRange: repository.TimeRange{StartTime: start, EndTime: end}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 2 {
+				t.Fatalf("report window returned %d alerts, want both active and resolved in-window alerts: %+v", len(got), got)
+			}
+			ids := map[string]bool{}
+			for _, alert := range got {
+				ids[alert.ID] = true
+			}
+			if !ids["active-in-window"] || !ids["resolved-in-window"] {
+				t.Fatalf("report window omitted alert lifecycle evidence: %v", ids)
 			}
 		})
 	}

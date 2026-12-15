@@ -1,41 +1,53 @@
 import { FileText } from 'lucide-react';
+import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
 import type { InvestigationScript } from '../../../types';
+import './ScriptListItem.css';
 
 interface ScriptListItemProps {
   script: InvestigationScript;
   isSelected: boolean;
+  loading?: boolean;
   onSelect: (script: InvestigationScript) => void;
 }
 
-export const ScriptListItem = ({ script, isSelected, onSelect }: ScriptListItemProps) => (
-  <button
-    type="button"
-    onClick={() => { onSelect(script); }}
-    className={`script-list-item ${isSelected ? 'is-selected' : ''}`}
-  >
-    <div data-sm-style="sm-style-d4e3683f04">
-      <span className="icon-text" data-sm-style="sm-style-006c1c4c18">
-        <FileText size={16} data-sm-style="sm-style-392c7463c7" />
-        {script.name}
+export const ScriptListItem = ({ script, isSelected, loading = false, onSelect }: ScriptListItemProps) => {
+  const platforms = script.platforms;
+  const mode = script.executionMode === 'native' ? 'Native' : 'Shell';
+  const requirements = [
+    script.executionMode === 'native' ? 'Runs through typed collector queries.' : 'Requires declared host tools.',
+    platforms.length ? `Supported platforms: ${platforms.join(', ')}.` : undefined,
+    script.source ? `Source: ${script.source}.` : undefined,
+    `Author: ${script.author}.`,
+    script.skipReason ? `Unavailable on this host: ${script.skipReason}` : undefined,
+  ].filter(Boolean).join(' ');
+
+  return (
+    <button
+      type="button"
+      onClick={() => { onSelect(script); }}
+      className={`script-list-item ${isSelected ? 'is-selected' : ''}`}
+      aria-describedby={`script-requirements-${script.id}`}
+      aria-busy={loading || undefined}
+      title={requirements}
+    >
+      <span className="script-list-item__heading">
+        <span className="script-list-item__name">
+          <FileText size={16} aria-hidden="true" />
+          <span>{script.name}</span>
+        </span>
+        <StatusBadge tone={loading ? 'primary' : 'neutral'}>{loading ? 'Opening…' : script.enabled ? 'Enabled' : 'Disabled'}</StatusBadge>
       </span>
-      <span className={`text-xs script-enabled-label ${script.enabled ? 'is-enabled' : 'is-disabled'}`}>
-        {script.enabled ? 'ENABLED' : 'DISABLED'}
+      <span className="script-list-item__description">{script.description}</span>
+      <span className="script-list-item__meta">
+        <span>{script.category}</span>
+        <span aria-hidden="true">·</span>
+        <span>{mode}</span>
+        {platforms.length > 0 && <span>{platforms.join(' · ')}</span>}
       </span>
-    </div>
-    <div data-sm-style="sm-style-b34553c6d3">
-      <span className="text-dim-xs" title={script.executionMode === 'native' ? 'Runs through typed collector queries' : 'Requires declared host tools'}>
-        {script.executionMode === 'native' ? 'NATIVE QUERY' : 'SHELL-GATED'}
+      {script.skipReason && <span className="script-list-item__unavailable" title={script.skipReason}>{script.skipReason}</span>}
+      <span id={`script-requirements-${script.id}`} className="rcl-visually-hidden">
+        {requirements}
       </span>
-      {(script.platforms ?? []).length > 0 && <span className="text-dim-xs">{(script.platforms ?? []).join(' / ')}</span>}
-      {script.source && <span className="text-dim-xs">{script.source.toUpperCase()}</span>}
-      {script.skipReason && <span className="text-dim-xs" title={script.skipReason}>UNAVAILABLE ON HOST</span>}
-    </div>
-    <div className="text-dim-xs" data-sm-style="sm-style-a37b6e5cc8">
-      <span>{script.category}</span>
-      <span>{script.author}</span>
-    </div>
-    <p data-sm-style="sm-style-4d1bf7fe88">
-      {script.description}
-    </p>
-  </button>
-);
+    </button>
+  );
+};

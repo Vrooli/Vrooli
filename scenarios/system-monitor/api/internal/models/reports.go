@@ -166,13 +166,16 @@ type PerformanceAnalysis struct {
 
 // MetricStats contains statistical analysis of a metric
 type MetricStats struct {
-	Average   float64   `json:"average"`
-	Min       float64   `json:"min"`
-	Max       float64   `json:"max"`
-	StdDev    float64   `json:"std_dev"`
-	PeakValue float64   `json:"peak_value"`
-	PeakTime  time.Time `json:"peak_time"`
-	MinTime   time.Time `json:"min_time"`
+	Status          string    `json:"status"`
+	Samples         int       `json:"samples"`
+	ExpectedSamples int       `json:"expected_samples"`
+	Average         float64   `json:"average"`
+	Min             float64   `json:"min"`
+	Max             float64   `json:"max"`
+	StdDev          float64   `json:"std_dev"`
+	PeakValue       float64   `json:"peak_value"`
+	PeakTime        time.Time `json:"peak_time"`
+	MinTime         time.Time `json:"min_time"`
 }
 
 // Trend represents a trend in metrics
@@ -198,11 +201,49 @@ type EnhancedSystemReport struct {
 	Highlights          []string                 `json:"highlights"`
 	MetricsCount        int                      `json:"metrics_count"`
 	AlertsCount         int                      `json:"alerts_count"`
+	ActiveAlertsCount   int                      `json:"active_alerts_count"`
 	InvestigationsCount int                      `json:"investigations_count"`
 	Warnings            []string                 `json:"warnings,omitempty"`
 	OwnerResources      OwnerResourceReport      `json:"owner_resources"`
 	CurrentVRAM         CurrentVRAMSnapshot      `json:"current_vram"`
 	HostResources       HostResourceWindow       `json:"host_resources"`
+	SignalCoverage      []ReportSignalCoverage   `json:"signal_coverage"`
+	Alerts              []ReportAlertEvidence    `json:"alerts"`
+}
+
+// ReportSignalCoverage summarizes whether each principal signal remained
+// observable throughout the report window and which native sources supplied it.
+type ReportSignalCoverage struct {
+	Signal                   string         `json:"signal"`
+	Units                    string         `json:"units"`
+	TotalSamples             int            `json:"total_samples"`
+	MeasuredSamples          int            `json:"measured_samples"`
+	UnavailableSamples       int            `json:"unavailable_samples"`
+	InvalidMeasuredSamples   int            `json:"invalid_measured_samples"`
+	StateCounts              map[string]int `json:"state_counts"`
+	Sources                  []string       `json:"sources,omitempty"`
+	FirstObservedAt          *time.Time     `json:"first_observed_at,omitempty"`
+	LastObservedAt           *time.Time     `json:"last_observed_at,omitempty"`
+	TimestampFallbackSamples int            `json:"timestamp_fallback_samples"`
+}
+
+// ReportAlertEvidence retains the alert lifecycle and the signal witness that
+// opened or updated the alert inside a generated report.
+type ReportAlertEvidence struct {
+	ID                 string                 `json:"id"`
+	Type               string                 `json:"type"`
+	Severity           string                 `json:"severity"`
+	Message            string                 `json:"message"`
+	MetricName         string                 `json:"metric_name"`
+	MetricValue        float64                `json:"metric_value"`
+	Timestamp          time.Time              `json:"timestamp"`
+	AckedAt            *time.Time             `json:"acked_at,omitempty"`
+	ResolvedAt         *time.Time             `json:"resolved_at,omitempty"`
+	ObservationSource  string                 `json:"observation_source,omitempty"`
+	ObservationUnits   string                 `json:"observation_units,omitempty"`
+	ObservationCycleID string                 `json:"observation_cycle_id,omitempty"`
+	ObservationAt      *time.Time             `json:"observation_at,omitempty"`
+	Details            map[string]interface{} `json:"details,omitempty"`
 }
 
 // OwnerResourceReport summarizes measured process CPU, RSS, swap and GPU
@@ -283,6 +324,7 @@ type OwnerResourceSummary struct {
 // same retained memory-observation cycles, with actual coverage stated.
 type HostResourceWindow struct {
 	Status                     string    `json:"status"`
+	Sampled                    bool      `json:"sampled"`
 	CoverageStart              time.Time `json:"coverage_start"`
 	CoverageEnd                time.Time `json:"coverage_end"`
 	SampleCount                int       `json:"sample_count"`

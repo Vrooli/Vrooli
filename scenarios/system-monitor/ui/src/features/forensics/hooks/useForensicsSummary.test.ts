@@ -1,6 +1,7 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useForensicsSummary } from './useForensicsSummary';
+import { REQUEST_DEADLINE_MS } from '../../../shared/asyncRequest';
 
 const mocks = vi.hoisted(() => ({ fetchForensicsSummary: vi.fn(), usePolling: vi.fn() }));
 vi.mock('../api', () => ({ fetchForensicsSummary: mocks.fetchForensicsSummary }));
@@ -44,5 +45,21 @@ describe('useForensicsSummary', () => {
     resolveRequest?.(summary);
     await act(async () => { await Promise.resolve(); });
     expect(result.current.summary).toBeNull();
+  });
+
+  it('times out a stalled summary request and releases the loading state', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.fetchForensicsSummary.mockImplementationOnce(() => new Promise(() => undefined));
+      const { result } = renderHook(() => useForensicsSummary());
+      expect(result.current.isLoading).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(REQUEST_DEADLINE_MS); });
+
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.error).toContain('No response after 15 seconds.');
+      expect(mocks.fetchForensicsSummary.mock.calls[0]?.[0]?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

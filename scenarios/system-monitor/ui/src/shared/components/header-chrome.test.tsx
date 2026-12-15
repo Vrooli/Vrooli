@@ -38,17 +38,17 @@ describe('agent trigger tone', () => {
     dropdown([agent({ status: 'investigating' })]);
     // A finished investigation used to light the same accent as a running one,
     // which made it the loudest object in the bar for no reason.
-    expect(screen.getByRole('button', { name: /1 active/ })).toHaveClass('agent-dropdown-active');
+    expect(screen.getByRole('button', { name: /1 active/ })).toHaveAttribute('data-control-variant', 'secondary');
   });
 
   it('is quiet once every agent has finished', () => {
     dropdown([agent({ status: 'completed' })]);
-    expect(screen.getByRole('button', { name: /1 complete/ })).toHaveClass('agent-dropdown-success');
+    expect(screen.getByRole('button', { name: /1 complete/ })).toHaveAttribute('data-control-variant', 'ghost');
   });
 
   it('is quiet when there are no agents at all', () => {
     dropdown([]);
-    expect(screen.getByRole('button', { name: /none running/ })).toHaveClass('agent-dropdown-idle');
+    expect(screen.getByRole('button', { name: /none running/ })).toHaveAttribute('data-control-variant', 'ghost');
   });
 });
 
@@ -58,14 +58,24 @@ describe('health segment', () => {
     expect(screen.getByRole('button', { name: /System status: healthy/ })).toBeInTheDocument();
   });
 
-  it('reports an unreachable API as offline rather than healthy', () => {
+  it('reports an unhealthy service as unhealthy rather than healthy', () => {
     indicator({ healthStatus: { status: 'unhealthy', service: 'system-monitor' } });
-    expect(screen.getByRole('button', { name: /System status: offline/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /System status: unhealthy/ })).toBeInTheDocument();
   });
 
   it('reports a health error as an error, not as a status', () => {
     indicator({ healthError: 'connection refused' });
     expect(screen.getByRole('button', { name: /System status: error/ })).toBeInTheDocument();
+  });
+
+  it('withdraws a stale healthy status and disables its old processor state', () => {
+    indicator({ healthStatus: { status: 'healthy', service: 'system-monitor', processor_active: true }, healthStale: true });
+    expect(screen.getByRole('button', { name: /System status: stale/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Monitoring state unavailable' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /System status: stale/ }));
+    const popover = screen.getByRole('dialog', { name: 'System status details' });
+    expect(popover).toHaveTextContent('OverallStale');
+    expect(popover).not.toHaveTextContent('system-monitor');
   });
 
   it('says it is still loading rather than guessing a state', () => {
@@ -86,11 +96,12 @@ describe('health segment', () => {
   });
 
   it('opens the detail popover from the lamp half of the segment', () => {
-    indicator({ healthStatus: { status: 'healthy', service: 'system-monitor', maintenance_state: 'active', api_connectivity: { connected: true, latency_ms: 4 } } });
+    indicator({ healthStatus: { status: 'healthy', service: 'system-monitor', maintenance_state: 'active' } });
     fireEvent.click(screen.getByRole('button', { name: /System status: healthy/ }));
     const popover = screen.getByRole('dialog', { name: 'System status details' });
     expect(popover).toHaveTextContent('system-monitor');
-    expect(popover).toHaveTextContent('Connected');
+    expect(popover).toHaveTextContent('Active');
+    expect(popover).not.toHaveTextContent('API');
   });
 
   it('shows the health error inside the popover', () => {

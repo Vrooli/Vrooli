@@ -230,7 +230,7 @@ func (r *Repository) GetLatestMetrics(ctx context.Context) (*models.MetricsRespo
 	resp := &models.MetricsResponse{}
 	seen := false
 
-	for _, collector := range []string{"cpu", "memory", "network", "gpu", "disk", "disk_io", "pressure"} {
+	for _, collector := range []string{"cpu", "memory", "network", "gpu", "disk", "disk_io", "pressure", "process"} {
 		row := r.db.QueryRowContext(ctx, latestMetricForCollectorSQL, collector)
 		var data string
 		var cycleID string
@@ -292,7 +292,7 @@ func (r *Repository) GetHistoricalMetrics(ctx context.Context, metricName string
 		if err := json.Unmarshal([]byte(data), &values); err != nil {
 			continue
 		}
-		if val, ok := repository.NumericMetricValue(values, metricName); ok {
+		if val, ok := repository.HistoricalMetricValue(values, metricName); ok {
 			points = append(points, repository.MetricDataPoint{
 				Timestamp: ts,
 				Value:     val,
@@ -302,7 +302,7 @@ func (r *Repository) GetHistoricalMetrics(ctx context.Context, metricName string
 	return points, rows.Err()
 }
 
-func (r *Repository) GetHistoricalMetricFields(ctx context.Context, metricNames []string, timeRange repository.TimeRange) (map[string][]repository.MetricDataPoint, error) {
+func (r *Repository) GetHistoricalMetricFields(ctx context.Context, collectorName string, metricNames []string, timeRange repository.TimeRange, sampleBuckets []repository.TimeRange) (map[string][]repository.MetricDataPoint, error) {
 	r.maintenanceMu.RLock()
 	defer r.maintenanceMu.RUnlock()
 	if r.compacting.Load() {
@@ -312,31 +312,53 @@ func (r *Repository) GetHistoricalMetricFields(ctx context.Context, metricNames 
 	for _, name := range metricNames {
 		result[name] = []repository.MetricDataPoint{}
 	}
-	rows, err := r.db.Reader().QueryContext(ctx,
-		"SELECT metric_data, observed_at FROM metrics WHERE observed_at >= ? AND observed_at <= ? ORDER BY observed_at ASC",
-		timeRange.StartTime.UTC(), timeRange.EndTime.UTC(),
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var data string
-		var ts time.Time
-		if err := rows.Scan(&data, &ts); err != nil {
-			return nil, err
-		}
-		var values map[string]interface{}
-		if err := json.Unmarshal([]byte(data), &values); err != nil {
-			continue
-		}
-		for _, name := range metricNames {
-			if value, ok := repository.NumericMetricValue(values, name); ok {
-				result[name] = append(result[name], repository.MetricDataPoint{Timestamp: ts, Value: value})
+	consume := func(rows *sql.Rows) error {
+		defer rows.Close()
+		for rows.Next() {
+			var data string
+			var ts time.Time
+			if err := rows.Scan(&data, &ts); err != nil {
+				return err
+			}
+			var values map[string]interface{}
+			if err := json.Unmarshal([]byte(data), &values); err != nil {
+				continue
+			}
+			for _, name := range metricNames {
+				if value, ok := repository.HistoricalMetricValue(values, name); ok {
+					result[name] = append(result[name], repository.MetricDataPoint{Timestamp: ts, Value: value})
+				}
 			}
 		}
+		return rows.Err()
 	}
-	return result, rows.Err()
+	buckets := sampleBuckets
+	if len(buckets) == 0 {
+		start := timeRange.StartTime
+		if !start.IsZero() {
+			start = start.Add(-time.Nanosecond)
+		}
+		buckets = []repository.TimeRange{{StartTime: start, EndTime: timeRange.EndTime}}
+	}
+	buckets = repository.BoundedTimeBuckets(buckets, repository.DefaultMetricsLimit)
+	for offset := 0; offset < len(buckets); offset += 180 {
+		end := min(offset+180, len(buckets))
+		parts := make([]string, 0, end-offset)
+		args := make([]interface{}, 0, 5*(end-offset))
+		for _, bucket := range buckets[offset:end] {
+			parts = append(parts, "SELECT metric_data, observed_at FROM (SELECT metric_data, observed_at FROM metrics WHERE collector_name = ? AND observed_at > ? AND observed_at <= ? AND observed_at >= ? AND observed_at <= ? ORDER BY observed_at DESC, cycle_id DESC LIMIT 1)")
+			args = append(args, collectorName, bucket.StartTime.UTC(), bucket.EndTime.UTC(), timeRange.StartTime.UTC(), timeRange.EndTime.UTC())
+		}
+		query := "SELECT metric_data, observed_at FROM (" + strings.Join(parts, " UNION ALL ") + ") ORDER BY observed_at ASC"
+		rows, err := r.db.Reader().QueryContext(ctx, query, args...)
+		if err != nil {
+			return nil, err
+		}
+		if err := consume(rows); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
 }
 
 func (r *Repository) GetAggregatedMetrics(ctx context.Context, _ repository.AggregationQuery) (map[string]interface{}, error) {

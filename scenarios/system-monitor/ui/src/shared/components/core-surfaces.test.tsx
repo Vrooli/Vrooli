@@ -1,17 +1,66 @@
-// provider-free-exception: this suite intentionally verifies that hooks reject missing providers.
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePolling } from '../hooks/usePolling';
+import { usePendingIndicator } from '../hooks/usePendingIndicator';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { Terminal } from './Terminal';
-import { ToastContainer } from './ToastContainer';
-import { ToastProvider, useToast } from './ToastProvider';
+import { LoadingSkeleton } from './LoadingSkeleton';
+import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1';
+import { Toast } from '@vrooli/react-component-library/Toast/1';
+import { useApiErrorNotification } from '../notifications/useApiErrorNotification';
+import { SurfaceCard } from './SurfaceCard';
 
 describe('shared runtime surfaces', () => {
   beforeEach(() => {
     vi.useRealTimers();
     localStorage.clear();
+  });
+
+  it('hides a delayed indicator in the same render that work settles', () => {
+    vi.useFakeTimers();
+    const rendered: boolean[] = [];
+    function Probe({ pending }: { pending: boolean }) {
+      rendered.push(usePendingIndicator(pending, 300));
+      return null;
+    }
+    const { rerender } = render(<Probe pending />);
+    expect(rendered.at(-1)).toBe(false);
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(rendered.at(-1)).toBe(true);
+    rendered.length = 0;
+    rerender(<Probe pending={false} />);
+    expect(rendered).not.toContain(true);
+  });
+
+  it('delays the loading announcement with the visual indicator and keeps skeleton anatomy decorative', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(<LoadingSkeleton count={2} className="reserved-layout" />);
+    expect(container.querySelector('.loading-skeleton')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('status', { name: 'Loading' })).not.toBeInTheDocument();
+    expect(container.querySelector('.loading-skeleton')).toHaveClass('reserved-layout');
+    expect(container.querySelector('.loading-skeleton')).toHaveAttribute('data-loading-delayed', 'true');
+    expect(container.querySelectorAll('.loading-skeleton__item')).toHaveLength(2);
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(screen.getByRole('status', { name: 'Loading' })).toHaveAttribute('aria-busy', 'true');
+    expect(container.querySelector('.loading-skeleton')).not.toHaveAttribute('data-loading-delayed');
+    expect(container.querySelectorAll('.loading-skeleton__item[data-loading-variant="list"][data-rcl-card][data-padding="comfortable"][aria-hidden="true"]')).toHaveLength(2);
+    expect(container.querySelectorAll('.loading-skeleton__item [data-rcl-skeleton]')).toHaveLength(6);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+
+    rerender(<LoadingSkeleton variant="card" count={1} />);
+    expect(container.querySelectorAll('.loading-skeleton__item[data-loading-variant="card"][data-rcl-card][aria-hidden="true"]')).toHaveLength(1);
+    rerender(<LoadingSkeleton variant="list" count={1} label="Loading capacity policy" />);
+    expect(screen.getByRole('status', { name: 'Loading capacity policy' })).toHaveAttribute('aria-busy', 'true');
+    rerender(<LoadingSkeleton variant="simple" />);
+    expect(container.querySelector('.loading-skeleton__simple[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('uses the shared compact surface spacing while allowing a local exception', () => {
+    const { container, rerender } = render(<SurfaceCard>Evidence</SurfaceCard>);
+    expect(container.querySelector('[data-rcl-card]')).toHaveAttribute('data-padding', 'comfortable');
+    rerender(<SurfaceCard padding="compact">Evidence</SurfaceCard>);
+    expect(container.querySelector('[data-rcl-card]')).toHaveAttribute('data-padding', 'compact');
   });
 
   it('polls only when enabled and backs off failed callbacks', async () => {
@@ -31,6 +80,36 @@ describe('shared runtime surfaces', () => {
     renderHook(() => { usePolling(disabled, 100, false); });
     await act(async () => { await vi.advanceTimersByTimeAsync(500); });
     expect(disabled).not.toHaveBeenCalled();
+  });
+
+  it('backs off an explicit unsuccessful result and reports the scheduled interval', async () => {
+    vi.useFakeTimers();
+    const callback = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const { result, unmount } = renderHook(() => usePolling(callback, 100, true, { enabled: true, maxIntervalMs: 400 }));
+    expect(result.current).toBe(100);
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(result.current).toBe(200);
+    await act(async () => { await vi.advanceTimersByTimeAsync(199); });
+    expect(callback).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(callback).toHaveBeenCalledTimes(2);
+    expect(result.current).toBe(100);
+    unmount();
+  });
+
+  it('resets the backoff schedule when the polling subject changes', async () => {
+    vi.useFakeTimers();
+    const callback = vi.fn<() => Promise<boolean>>().mockResolvedValue(false);
+    const { result, rerender, unmount } = renderHook(({ subject }) => usePolling(callback, 100, true, { enabled: true, maxIntervalMs: 400 }, subject), { initialProps: { subject: 'machine-a' } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(result.current).toBe(200);
+    rerender({ subject: 'machine-b' });
+    expect(result.current).toBe(100);
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(callback).toHaveBeenCalledTimes(2);
+    expect(result.current).toBe(200);
+    unmount();
   });
 
   it('does not reschedule an in-flight poll after it is disabled', async () => {
@@ -116,7 +195,7 @@ describe('shared runtime surfaces', () => {
 
   it('maps recovery metadata into actionable toast messages', () => {
     function Harness() {
-      const { showApiError } = useToast();
+      const showApiError = useApiErrorNotification();
       const errors = [
         { error: 'wait', detail: { recovery: 'wait', retryable: true, code: 'unavailable', message: 'wait', request_id: 'request-12345678' } },
         { error: 'input', detail: { recovery: 'fix_input', retryable: false, code: 'validation', message: 'input', field: 'limit' } },
@@ -128,17 +207,17 @@ describe('shared runtime surfaces', () => {
       return <>
         {errors.map((error, index) => <button key={error.error} type="button" onClick={() => { showApiError(error); }}>error-{index}</button>)}
         <button type="button" onClick={() => { showApiError('ordinary'); }}>ordinary</button>
-        <ToastContainer />
+        <Toast />
       </>;
     }
-    render(<ToastProvider><Harness /></ToastProvider>);
+    render(<ToastManagerProvider><Harness /></ToastManagerProvider>);
     const expected = [
       'ref: 12345678', 'Please correct the "limit" field', 'Please check your input',
       'Check your configuration', 'Contact your administrator', 'contact support', 'An unknown error occurred',
     ];
     for (let index = 0; index < expected.length; index++) {
       fireEvent.click(screen.getByRole('button', { name: index < 6 ? `error-${index}` : 'ordinary' }));
-      expect(screen.getByText(new RegExp(expected[index] ?? ''))).toBeInTheDocument();
+      expect(screen.getAllByText(new RegExp(expected[index] ?? '')).length).toBeGreaterThan(0);
     }
   });
 
@@ -147,7 +226,7 @@ describe('shared runtime surfaces', () => {
     const onClose = vi.fn();
     render(<Terminal isVisible onClose={onClose} />);
     expect(screen.getByText('[SYSTEM] System Monitor initialized')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Close system output' }));
+    fireEvent.click(screen.getByTestId('overlays.dialog.close'));
     expect(onClose).toHaveBeenCalledOnce();
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
     expect(screen.getAllByText(/\[(DEBUG|INFO)\]/).length).toBeGreaterThan(1);

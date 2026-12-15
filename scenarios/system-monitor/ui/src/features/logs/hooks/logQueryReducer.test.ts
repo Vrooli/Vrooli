@@ -49,45 +49,6 @@ describe('logQueryReducer', () => {
     expect(next.currentCursor).toBeUndefined();
   });
 
-  it('next-page pushes nextCursor onto stack and sets currentCursor', () => {
-    const seeded = { ...initialState, nextCursor: 'cur-1' };
-    const after1 = logQueryReducer(seeded, { type: 'next-page' });
-    expect(after1.cursorStack).toEqual(['cur-1']);
-    expect(after1.currentCursor).toBe('cur-1');
-
-    const after2 = logQueryReducer({ ...after1, nextCursor: 'cur-2' }, { type: 'next-page' });
-    expect(after2.cursorStack).toEqual(['cur-1', 'cur-2']);
-    expect(after2.currentCursor).toBe('cur-2');
-  });
-
-  it('next-page is a no-op when there is no nextCursor', () => {
-    const next = logQueryReducer(initialState, { type: 'next-page' });
-    expect(next).toBe(initialState);
-  });
-
-  it('prev-page pops the stack', () => {
-    const seeded = {
-      ...initialState,
-      cursorStack: ['c1', 'c2'],
-      currentCursor: 'c2',
-    };
-    const next = logQueryReducer(seeded, { type: 'prev-page' });
-    expect(next.cursorStack).toEqual(['c1']);
-    expect(next.currentCursor).toBe('c1');
-  });
-
-  it('prev-page back to head clears currentCursor', () => {
-    const seeded = { ...initialState, cursorStack: ['c1'], currentCursor: 'c1' };
-    const next = logQueryReducer(seeded, { type: 'prev-page' });
-    expect(next.cursorStack).toEqual([]);
-    expect(next.currentCursor).toBeUndefined();
-  });
-
-  it('prev-page is a no-op on an empty stack', () => {
-    const next = logQueryReducer(initialState, { type: 'prev-page' });
-    expect(next).toBe(initialState);
-  });
-
   it('fetch-success populates entries, available, and reason', () => {
     const next = logQueryReducer(
       { ...initialState, isLoading: true },

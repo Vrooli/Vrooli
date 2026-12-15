@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -42,18 +43,33 @@ func (s *MonitorService) sampleProcesses(ctx context.Context, now time.Time, gpu
 	samples, err := s.sampler.Sample(ctx)
 	s.recordProcSampleDuration(time.Since(started))
 	if err != nil {
+		s.mu.Lock()
+		s.latestProcessSamples = nil
+		s.latestProcessSamplesAt = now
+		s.latestProcessSamplesStatus = "failed"
+		s.latestProcessSamplesReason = err.Error()
+		if errors.Is(err, procsampler.ErrUnsupported) {
+			s.latestProcessSamplesStatus = "unsupported"
+		}
+		s.mu.Unlock()
 		if err == procsampler.ErrUnsupported {
 			return // non-Linux: aggregate collectors still work; nothing to persist
 		}
 		s.logger.Warn("process sampler failed", "error", err)
 		return
 	}
-	if len(samples) == 0 {
-		return
-	}
 
 	if s.attributor != nil {
 		s.attributor.Attribute(ctx, samples)
+	}
+	s.mu.Lock()
+	s.latestProcessSamples = append([]procsampler.ProcessSample(nil), samples...)
+	s.latestProcessSamplesAt = now
+	s.latestProcessSamplesStatus = "measured"
+	s.latestProcessSamplesReason = ""
+	s.mu.Unlock()
+	if len(samples) == 0 {
+		return
 	}
 
 	// Retain independent CPU and RSS leaders. A CPU-only cap loses the exact

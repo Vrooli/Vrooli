@@ -2,6 +2,7 @@ package collectors
 
 import (
 	"fmt"
+	"math"
 	"runtime"
 )
 
@@ -46,17 +47,27 @@ func diskUsedPercent(used, available int64) float64 {
 }
 
 // diskUsageFrom converts raw statfs byte counts into a DiskUsage.
-func diskUsageFrom(total, free, available int64) DiskUsage {
-	used := total - free
-	if used < 0 {
-		used = 0
+func diskUsageFrom(total, free, available int64) (DiskUsage, error) {
+	if total <= 0 || free < 0 || free > total || available < 0 || available > free {
+		return DiskUsage{}, fmt.Errorf("filesystem returned inconsistent capacity counters: total=%d free=%d available=%d", total, free, available)
 	}
+	used := total - free
 	return DiskUsage{
 		TotalBytes:     total,
 		UsedBytes:      used,
 		AvailableBytes: available,
 		UsedPercent:    diskUsedPercent(used, available),
+	}, nil
+}
+
+func checkedBlockBytes(blocks uint64, blockSize int64) (int64, error) {
+	if blockSize <= 0 {
+		return 0, fmt.Errorf("filesystem returned invalid block size %d", blockSize)
 	}
+	if blocks > uint64(math.MaxInt64)/uint64(blockSize) {
+		return 0, fmt.Errorf("filesystem byte capacity overflows int64")
+	}
+	return int64(blocks * uint64(blockSize)), nil
 }
 
 // ReadDiskUsage measures the filesystem containing path. It is the single
@@ -66,10 +77,10 @@ func ReadDiskUsage(path string) (DiskUsage, error) {
 	if err != nil {
 		return DiskUsage{}, err
 	}
-	if total <= 0 || available < 0 || free < 0 {
-		return DiskUsage{}, fmt.Errorf("filesystem capacity is unavailable for %q", path)
+	usage, err := diskUsageFrom(total, free, available)
+	if err != nil {
+		return DiskUsage{}, fmt.Errorf("filesystem capacity is unavailable for %q: %w", path, err)
 	}
-	usage := diskUsageFrom(total, free, available)
 	usage.MountPath = path
 	return usage, nil
 }

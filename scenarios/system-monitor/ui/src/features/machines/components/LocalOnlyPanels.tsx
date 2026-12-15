@@ -9,6 +9,7 @@
 // It renders *after* the vitals, and quietly: it explains an absence, and an
 // explanation that outweighs the readings it accompanies is in the wrong place.
 import { Info } from 'lucide-react';
+import './machine-presence.css';
 
 interface LocalOnlyPanelsProps {
   machineName: string;

@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -141,6 +142,27 @@ func TestRemoteMetricsAndMachinesUseSharedNodeClient(t *testing.T) {
 			}
 			w.Header().Set("Content-Type", "application/proto")
 			_, _ = w.Write(payload)
+		case r.URL.Path == "/api/v1/targets/minimouse/scenarios/system-monitor/vrooli.system_monitor.v1.metrics.MetricsService/GetMetricsTimeline":
+			request := &metricspb.GetMetricsTimelineRequest{}
+			body, readErr := io.ReadAll(r.Body)
+			if readErr != nil {
+				t.Fatalf("read remote timeline request: %v", readErr)
+			}
+			if err := proto.Unmarshal(body, request); err != nil {
+				t.Fatalf("decode remote timeline request: %v", err)
+			}
+			if request.GetWindowSeconds() != 3600 || request.GetSampleIntervalSeconds() != 30 {
+				t.Errorf("remote timeline request = window %d interval %d", request.GetWindowSeconds(), request.GetSampleIntervalSeconds())
+			}
+			payload, err := proto.Marshal(&metricspb.GetMetricsTimelineResponse{Timeline: &metricspb.MetricsTimelineResponse{
+				WindowSeconds: 3600, SampleIntervalSeconds: 30,
+				Samples: []*metricspb.MetricTimelineSample{{CpuUsage: 12.5}},
+			}})
+			if err != nil {
+				t.Fatalf("marshal remote timeline: %v", err)
+			}
+			w.Header().Set("Content-Type", "application/proto")
+			_, _ = w.Write(payload)
 		default:
 			http.NotFound(w, r)
 		}
@@ -180,6 +202,12 @@ func TestRemoteMetricsAndMachinesUseSharedNodeClient(t *testing.T) {
 	metrics = remote
 	if !strings.Contains(metrics.Body.String(), "12.5") {
 		t.Fatalf("remote metrics response = %s", metrics.Body.String())
+	}
+	timeline := httptest.NewRecorder()
+	handler.HandleGetMetricsTimeline(timeline, httptest.NewRequest(http.MethodGet, "/api/v1/metrics/timeline?node=minimouse&window=3600&interval=30", nil))
+	testutil.AssertStatusCode(t, timeline.Code, http.StatusOK)
+	if !strings.Contains(timeline.Body.String(), "12.5") || !strings.Contains(timeline.Body.String(), "3600") {
+		t.Fatalf("remote machine timeline response = %s", timeline.Body.String())
 	}
 }
 
@@ -267,6 +295,143 @@ func TestGetMetricsTimeline_Error(t *testing.T) {
 
 	handler.HandleGetMetricsTimeline(w, req)
 	testutil.AssertStatusCode(t, w.Code, http.StatusInternalServerError)
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func TestRemoteMetricsTimelineRelaysWindowAndReturnsRemoteEvidence(t *testing.T) {
+	transportCalls := 0
+	bridgeHTTP := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		transportCalls++
+		if !strings.HasSuffix(req.URL.Path, "/targets/machine-a/scenarios/system-monitor/vrooli.system_monitor.v1.metrics.MetricsService/GetMetricsTimeline") {
+			return nil, fmt.Errorf("unexpected relay target: %s", req.URL)
+		}
+		body, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
+		request := &metricspb.GetMetricsTimelineRequest{}
+		if err := proto.Unmarshal(body, request); err != nil {
+			return nil, err
+		}
+		if request.GetWindowSeconds() != 7200 || request.GetSampleIntervalSeconds() != 60 {
+			return nil, fmt.Errorf("relayed timeline window=%d interval=%d", request.GetWindowSeconds(), request.GetSampleIntervalSeconds())
+		}
+		payload, err := proto.Marshal(&metricspb.GetMetricsTimelineResponse{Timeline: &metricspb.MetricsTimelineResponse{
+			WindowSeconds: 7200, SampleIntervalSeconds: 60,
+			Samples: []*metricspb.MetricTimelineSample{{CpuUsage: 81.5}},
+		}})
+		if err != nil {
+			return nil, err
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/proto"}},
+			Body: io.NopCloser(strings.NewReader(string(payload))), Request: req,
+		}, nil
+	})}
+	handler := NewMetricsHandler(&config.Config{}, handlermocks.NewMonitorQuerier(), slog.Default())
+	handler.bridge = nodereach.New(nodereach.Config{BridgeURL: "http://bridge.invalid", HTTPClient: bridgeHTTP})
+	response := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/metrics/timeline?node=machine-a&window=7200&interval=60", nil)
+	handler.HandleGetMetricsTimeline(response, request)
+	testutil.AssertStatusCode(t, response.Code, http.StatusOK)
+	if !strings.Contains(response.Body.String(), "81.5") || !strings.Contains(response.Body.String(), "7200") {
+		t.Fatalf("remote timeline response = %s", response.Body.String())
+	}
+	tooWide := httptest.NewRecorder()
+	handler.HandleGetMetricsTimeline(tooWide, httptest.NewRequest(http.MethodGet, "/api/v1/metrics/timeline?node=machine-a&window=2147483648", nil))
+	testutil.AssertStatusCode(t, tooWide.Code, http.StatusBadRequest)
+	if transportCalls != 1 {
+		t.Fatalf("invalid remote request reached Bridge transport %d times", transportCalls)
+	}
+}
+
+func TestRemoteMetricsTimelineLeavesResolutionToSelectedMachineWhenOmitted(t *testing.T) {
+	bridgeHTTP := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		body, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
+		request := &metricspb.GetMetricsTimelineRequest{}
+		if err := proto.Unmarshal(body, request); err != nil {
+			return nil, err
+		}
+		if request.GetWindowSeconds() != 86400 || request.SampleIntervalSeconds != nil {
+			return nil, fmt.Errorf("remote timeline request window=%d interval=%v; omitted resolution must stay omitted", request.GetWindowSeconds(), request.SampleIntervalSeconds)
+		}
+		payload, err := proto.Marshal(&metricspb.GetMetricsTimelineResponse{Timeline: &metricspb.MetricsTimelineResponse{
+			WindowSeconds: 86400, SampleIntervalSeconds: 87,
+		}})
+		if err != nil {
+			return nil, err
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/proto"}},
+			Body: io.NopCloser(strings.NewReader(string(payload))), Request: req,
+		}, nil
+	})}
+	handler := NewMetricsHandler(&config.Config{}, handlermocks.NewMonitorQuerier(), slog.Default())
+	handler.bridge = nodereach.New(nodereach.Config{BridgeURL: "http://bridge.invalid", HTTPClient: bridgeHTTP})
+	response := httptest.NewRecorder()
+	handler.HandleGetMetricsTimeline(response, httptest.NewRequest(http.MethodGet, "/api/v1/metrics/timeline?node=machine-a&window=86400", nil))
+	testutil.AssertStatusCode(t, response.Code, http.StatusOK)
+	if !strings.Contains(response.Body.String(), `"window_seconds":86400`) || !strings.Contains(response.Body.String(), `"sample_interval_seconds":87`) {
+		t.Fatalf("remote timeline did not preserve effective long-window bounds and cadence: %s", response.Body.String())
+	}
+}
+
+func TestRemoteDetailedMetricsRelaysToSelectedMachine(t *testing.T) {
+	bridgeHTTP := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if !strings.HasSuffix(req.URL.Path, "/targets/machine-b/scenarios/system-monitor/vrooli.system_monitor.v1.metrics.MetricsService/GetDetailedMetrics") {
+			return nil, fmt.Errorf("unexpected detailed-metrics target: %s", req.URL)
+		}
+		payload, err := proto.Marshal(&metricspb.GetDetailedMetricsResponse{Metrics: &metricspb.DetailedMetrics{
+			CpuDetails: &metricspb.CPUMetrics{Usage: 73.2},
+		}})
+		if err != nil {
+			return nil, err
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/proto"}},
+			Body: io.NopCloser(strings.NewReader(string(payload))), Request: req,
+		}, nil
+	})}
+	handler := NewMetricsHandler(&config.Config{}, handlermocks.NewMonitorQuerier(), slog.Default())
+	handler.bridge = nodereach.New(nodereach.Config{BridgeURL: "http://bridge.invalid", HTTPClient: bridgeHTTP})
+	response := httptest.NewRecorder()
+	handler.HandleGetDetailedMetrics(response, httptest.NewRequest(http.MethodGet, "/api/v1/metrics/detailed?node=machine-b", nil))
+	testutil.AssertStatusCode(t, response.Code, http.StatusOK)
+	if !strings.Contains(response.Body.String(), "73.2") {
+		t.Fatalf("remote detailed-metrics response = %s", response.Body.String())
+	}
+}
+
+func TestRemoteProcessMonitorRelaysToSelectedMachine(t *testing.T) {
+	bridgeHTTP := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if !strings.HasSuffix(req.URL.Path, "/targets/machine-c/scenarios/system-monitor/vrooli.system_monitor.v1.metrics.MetricsService/GetProcessMonitor") {
+			return nil, fmt.Errorf("unexpected process-monitor target: %s", req.URL)
+		}
+		payload, err := proto.Marshal(&metricspb.GetProcessMonitorResponse{Data: &metricspb.ProcessMonitorData{
+			ProcessHealth: &metricspb.ProcessHealthInfo{TotalProcesses: 41},
+		}})
+		if err != nil {
+			return nil, err
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/proto"}},
+			Body: io.NopCloser(strings.NewReader(string(payload))), Request: req,
+		}, nil
+	})}
+	handler := NewMetricsHandler(&config.Config{}, handlermocks.NewMonitorQuerier(), slog.Default())
+	handler.bridge = nodereach.New(nodereach.Config{BridgeURL: "http://bridge.invalid", HTTPClient: bridgeHTTP})
+	response := httptest.NewRecorder()
+	handler.HandleGetProcessMonitor(response, httptest.NewRequest(http.MethodGet, "/api/v1/metrics/processes?node=machine-c", nil))
+	testutil.AssertStatusCode(t, response.Code, http.StatusOK)
+	if !strings.Contains(response.Body.String(), "41") {
+		t.Fatalf("remote process-monitor response = %s", response.Body.String())
+	}
 }
 
 func TestGetDiskDetailConnectReturnsCleanupManagerHandoffAndPassesScanScope(t *testing.T) {

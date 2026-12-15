@@ -5,9 +5,23 @@ import { protoToAgentState } from '../../../shared/api/proto-converters';
 import { usePolling } from '../../../shared/hooks/usePolling';
 import type { InvestigationAgentState } from '../../../types';
 import { INVESTIGATION_TERMINAL_STATUSES } from '../../../types/api';
+import type { UnknownSpawnOutcome } from '../model';
+import { requestWithDeadline, requestTimeoutError } from '../../../shared/asyncRequest';
 
 const AGENT_POLL_INTERVAL_MS = 4000;
 const PENDING_INVESTIGATION_STORAGE_KEY = 'system-monitor.pending-investigation-request.v1';
+
+async function boundedProtoFetch<T>(
+  path: string,
+  parser: (value: unknown) => T,
+  options?: RequestInit,
+  controller = new AbortController(),
+): Promise<T> {
+  const result = await requestWithDeadline(controller, signal => protoFetch(path, parser, { ...options, signal }));
+  if (result.kind === 'value') return result.value;
+  if (result.kind === 'timeout') throw requestTimeoutError();
+  throw new DOMException('The request was cancelled.', 'AbortError');
+}
 
 interface PendingInvestigationRequest {
   requestKey: string;
@@ -39,15 +53,8 @@ const persistPendingInvestigationRequest = (request: PendingInvestigationRequest
   }
 };
 
-export interface UnknownSpawnOutcome {
-  requestId: string;
-  message: string;
-  readback: 'checking' | 'ready' | 'failed';
-  currentAgent: InvestigationAgentState | null;
-  readbackError?: string;
-}
-
-export const useInvestigationAgents = (options?: { onReceipt?: () => void }) => {
+export const useInvestigationAgents = (options?: { enabled?: boolean; onReceipt?: () => void }) => {
+  const enabled = options?.enabled ?? true;
   const onReceiptRef = useRef(options?.onReceipt);
   onReceiptRef.current = options?.onReceipt;
   const pendingRequestRef = useRef<PendingInvestigationRequest | null>(readPendingInvestigationRequest());
@@ -70,11 +77,21 @@ export const useInvestigationAgents = (options?: { onReceipt?: () => void }) => 
   });
   const unknownSpawnRef = useRef<UnknownSpawnOutcome | null>(null);
   unknownSpawnRef.current = unknownSpawnOutcome;
+  const activeReadRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    activeReadRef.current?.abort();
+    activeReadRef.current = null;
+  }, []);
 
   const fetchActiveAgents = useCallback(async () => {
+    activeReadRef.current?.abort();
+    const controller = new AbortController();
+    activeReadRef.current = controller;
     try {
-      const { parseInvestigation } = await import('../../../shared/api/proto-contracts');
-      const inv = await protoFetch('/investigations/agent/current', parseInvestigation);
+      const { parseInvestigation } = await import('../../../shared/api/proto-contracts/investigations');
+      const inv = await boundedProtoFetch('/investigations/agent/current', parseInvestigation, undefined, controller);
+      if (activeReadRef.current !== controller) return agentsRef.current;
       // Server returns null JSON when no active agent
       if (!inv.id) {
         setAgents([]);
@@ -85,6 +102,7 @@ export const useInvestigationAgents = (options?: { onReceipt?: () => void }) => 
       setAgents(next);
       return next;
     } catch (err) {
+      if (activeReadRef.current !== controller) throw new DOMException('The request was superseded.', 'AbortError');
       // Only the endpoint's explicit not-found result proves no active agent.
       if (isApiError(err) && err.detail?.code === 'not_found') {
         setAgents([]);
@@ -92,6 +110,8 @@ export const useInvestigationAgents = (options?: { onReceipt?: () => void }) => 
       }
       // Re-throw server/network errors so callers can handle them
       throw err;
+    } finally {
+      if (activeReadRef.current === controller) activeReadRef.current = null;
     }
   }, []);
 
@@ -101,8 +121,8 @@ export const useInvestigationAgents = (options?: { onReceipt?: () => void }) => 
     setSpawnAgentError(null);
     setIsSpawningAgent(true);
     try {
-      const { parseTriggerInvestigationResponse } = await import('../../../shared/api/proto-contracts');
-      const resp = await protoFetch('/investigations/agent/spawn', parseTriggerInvestigationResponse, {
+      const { parseTriggerInvestigationResponse } = await import('../../../shared/api/proto-contracts/investigations');
+      const resp = await boundedProtoFetch('/investigations/agent/spawn', parseTriggerInvestigationResponse, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': pending.requestKey },
         body: JSON.stringify({ auto_fix: pending.autoFix, note: pending.note || undefined }),
@@ -238,8 +258,8 @@ export const useInvestigationAgents = (options?: { onReceipt?: () => void }) => 
     });
 
     try {
-      const { parseStopAgentResponse } = await import('../../../shared/api/proto-contracts');
-      await protoFetch(`/investigations/agent/${encodeURIComponent(agentId)}/stop`, parseStopAgentResponse, {
+      const { parseStopAgentResponse } = await import('../../../shared/api/proto-contracts/investigations');
+      await boundedProtoFetch(`/investigations/agent/${encodeURIComponent(agentId)}/stop`, parseStopAgentResponse, {
         method: 'POST',
       });
       setAgents(prev => prev.filter(agent => agent.id !== agentId));
@@ -257,19 +277,15 @@ export const useInvestigationAgents = (options?: { onReceipt?: () => void }) => 
   }, []);
 
   useEffect(() => {
-    const timeoutID = window.setTimeout(() => {
-      fetchActiveAgents().catch(() => {
-        // Initial fetch failure is non-fatal — polling will retry
-      });
-    }, 2200);
-    return () => {
-      window.clearTimeout(timeoutID);
-    };
-  }, [fetchActiveAgents]);
-
-  useEffect(() => {
-    if (pendingRequestRef.current) void refreshSpawnStatus();
-  }, [refreshSpawnStatus]);
+    if (!enabled) return;
+    // One immediate read serves both normal entry and recovery of a persisted
+    // unknown request. The old delayed read plus recovery read could issue two
+    // identical requests after mount, including on routes that never show agents.
+    if (unknownSpawnRef.current) void refreshSpawnStatus();
+    else void fetchActiveAgents().catch(() => {
+      // Initial fetch failure is non-fatal; reopening the workspace retries.
+    });
+  }, [enabled, fetchActiveAgents, refreshSpawnStatus]);
 
   const hasActiveAgents = agents.some(agent => {
     const status = agent.status?.toLowerCase?.();
@@ -289,8 +305,8 @@ export const useInvestigationAgents = (options?: { onReceipt?: () => void }) => 
 
     await Promise.all(currentAgents.map(async agent => {
       try {
-        const { parseInvestigation } = await import('../../../shared/api/proto-contracts');
-        const inv = await protoFetch(
+        const { parseInvestigation } = await import('../../../shared/api/proto-contracts/investigations');
+        const inv = await boundedProtoFetch(
           `/investigations/agent/${encodeURIComponent(agent.id)}/status`,
           parseInvestigation,
         );
@@ -331,7 +347,7 @@ export const useInvestigationAgents = (options?: { onReceipt?: () => void }) => 
     }
   }, [hasActiveAgents, pollAgentStatuses]);
 
-  usePolling(pollAgentStatuses, AGENT_POLL_INTERVAL_MS, hasActiveAgents);
+  usePolling(pollAgentStatuses, AGENT_POLL_INTERVAL_MS, enabled && hasActiveAgents);
 
   return {
     agents,

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/reports"
 )
 
 // Repository aggregates all repository interfaces
@@ -140,9 +141,11 @@ type MetricsRepository interface {
 
 	// GetHistoricalMetrics retrieves metrics for a time range
 	GetHistoricalMetrics(ctx context.Context, metricName string, timeRange TimeRange) ([]MetricDataPoint, error)
-	// GetHistoricalMetricFields retrieves several numeric payload paths in one
-	// bounded storage pass, preserving the same timestamps for compatible views.
-	GetHistoricalMetricFields(ctx context.Context, metricNames []string, timeRange TimeRange) (map[string][]MetricDataPoint, error)
+	// GetHistoricalMetricFields retrieves several numeric payload paths for one
+	// collector. It returns at most one latest row per evenly bounded bucket,
+	// preserving common timestamps. Empty sampleBuckets means one bucket for the
+	// whole range, never an unbounded read.
+	GetHistoricalMetricFields(ctx context.Context, collectorName string, metricNames []string, timeRange TimeRange, sampleBuckets []TimeRange) (map[string][]MetricDataPoint, error)
 
 	// GetAggregatedMetrics gets aggregated metrics
 	GetAggregatedMetrics(ctx context.Context, aggregation AggregationQuery) (map[string]interface{}, error)
@@ -181,6 +184,7 @@ type InvestigationRepository interface {
 
 // ReportRepository handles report data persistence
 type ReportRepository interface {
+	reports.ScheduleRunRepository
 	// CreateReport creates a new report
 	CreateReport(ctx context.Context, report *models.Report) error
 
@@ -312,6 +316,27 @@ func (f MetricsFilter) EffectiveLimit() int {
 	}
 }
 
+// BoundedTimeBuckets evenly selects at most limit buckets while retaining the
+// first and last requested buckets. Repositories use it before issuing one
+// indexed seek per bucket.
+func BoundedTimeBuckets(buckets []TimeRange, limit int) []TimeRange {
+	if limit <= 0 || len(buckets) == 0 {
+		return nil
+	}
+	if len(buckets) <= limit {
+		return append([]TimeRange(nil), buckets...)
+	}
+	if limit == 1 {
+		return []TimeRange{buckets[len(buckets)-1]}
+	}
+	selected := make([]TimeRange, limit)
+	for i := range selected {
+		index := i * (len(buckets) - 1) / (limit - 1)
+		selected[i] = buckets[index]
+	}
+	return selected
+}
+
 // InvestigationFilter defines filtering options for investigation queries
 type InvestigationFilter struct {
 	Status    string
@@ -334,7 +359,7 @@ type ReportFilter struct {
 type AlertFilter struct {
 	Type       string
 	Severity   string
-	Status     string // active, acknowledged, resolved
+	Status     string // active, acknowledged, resolved; empty includes every lifecycle state
 	TimeRange  TimeRange
 	MetricName string
 	Limit      int

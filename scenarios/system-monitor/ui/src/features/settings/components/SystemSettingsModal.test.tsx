@@ -4,8 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SystemSettingsModal } from './SystemSettingsModal';
 
 const mocks = vi.hoisted(() => ({ protoFetch: vi.fn() }));
-vi.mock('../../../shared/api/apiFetch', () => ({ protoFetch: mocks.protoFetch }));
-vi.mock('../../../shared/api/proto-contracts', () => ({
+vi.mock('../../../shared/api/apiFetch', () => ({
+  protoFetch: mocks.protoFetch,
+  extractErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : typeof error === 'object' && error !== null && 'error' in error ? String(error.error) : fallback,
+}));
+vi.mock('../../../shared/api/proto-contracts/settings', () => ({
   parseGetSettingsResponse: vi.fn(),
   parseUpdateSettingsResponse: vi.fn(),
   parseResetSettingsResponse: vi.fn(),
@@ -23,15 +26,26 @@ describe('SystemSettingsModal', () => {
   beforeEach(() => mocks.protoFetch.mockReset());
 
   it('loads settings, edits fields, saves, resets, and confirms close', async () => {
+    const acceptedSettings = {
+      ...settings,
+      metricCollectionInterval: 20,
+      tcpConnectionsWarning: 6000,
+      autoInvestigateCriticalRules: {
+        metrics_snapshot: true, cpu_usage: false, memory_usage: true, tcp_connections: true,
+        gpu_usage: true, memory_pressure: true, orphaned_agents: true,
+      },
+    };
     mocks.protoFetch
       .mockResolvedValueOnce({ success: true, settings })
-      .mockResolvedValueOnce({ success: true, settings: { ...settings, cpuThreshold: 75 } })
-      .mockResolvedValueOnce({ success: true, settings });
+      .mockResolvedValueOnce({ success: true, settings: acceptedSettings })
+      .mockResolvedValueOnce({ success: true, settings: acceptedSettings })
+      .mockResolvedValueOnce({ success: true, settings: {} })
+      .mockResolvedValueOnce({ success: true, settings: {} });
     const onClose = vi.fn();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<SystemSettingsModal isOpen onClose={onClose} />);
     expect(await screen.findByText('System Monitor Settings')).toBeInTheDocument();
     const numbers = await screen.findAllByRole('spinbutton');
+    fireEvent.click(screen.getByText('Network', { selector: 'summary' }));
     const tcpWarning = screen.getByRole('spinbutton', { name: 'TCP Connections Warning' });
     expect(tcpWarning).toHaveValue(5000);
     fireEvent.change(tcpWarning, { target: { value: '6000' } });
@@ -43,12 +57,27 @@ describe('SystemSettingsModal', () => {
     if (!interval) throw new Error('metric interval input was not rendered');
     expect(interval).toHaveValue(15);
     fireEvent.change(interval, { target: { value: '20' } });
+    const cpuThreshold = screen.getByRole('spinbutton', { name: 'CPU Usage' });
+    expect(cpuThreshold).toHaveValue(80);
+    fireEvent.change(cpuThreshold, { target: { value: '' } });
+    expect(cpuThreshold).toHaveValue(85);
+    fireEvent.change(cpuThreshold, { target: { value: '80' } });
     expect(screen.getByRole('button', { name: 'Save Settings' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
-    await waitFor(() => expect(screen.getByText('Settings saved successfully!')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Settings saved and confirmed from the host.')).toBeInTheDocument());
+    const saveSignal = mocks.protoFetch.mock.calls[1]?.[2]?.signal;
+    expect(saveSignal).toBeInstanceOf(AbortSignal);
+    expect(mocks.protoFetch.mock.calls[2]?.[2]?.signal).toBe(saveSignal);
     fireEvent.click(screen.getByRole('button', { name: 'Reset to Defaults' }));
-    await waitFor(() => expect(screen.getByText('Settings reset to defaults!')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset settings' }));
+    await waitFor(() => expect(screen.getByText('Settings reset and confirmed from the host.')).toBeInTheDocument());
+    const resetSignal = mocks.protoFetch.mock.calls[3]?.[2]?.signal;
+    expect(resetSignal).toBeInstanceOf(AbortSignal);
+    expect(mocks.protoFetch.mock.calls[4]?.[2]?.signal).toBe(resetSignal);
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Reset system settings?' })).not.toBeInTheDocument());
+    const cancelButton = screen.getAllByRole('button', { name: 'Cancel' })[0];
+    if (!cancelButton) throw new Error('Expected the settings cancel button');
+    fireEvent.click(cancelButton);
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -62,28 +91,43 @@ describe('SystemSettingsModal', () => {
   it('covers field fallbacks, rejected confirmations, and save/reset failures', async () => {
     mocks.protoFetch.mockResolvedValueOnce({ success: true, settings });
     const onClose = vi.fn();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<SystemSettingsModal isOpen onClose={onClose} />);
     await screen.findByText('System Monitor Settings');
 
+    for (const group of ['Memory', 'Disk', 'Network', 'GPU and agents']) {
+      fireEvent.click(screen.getByText(group, { selector: 'summary' }));
+    }
     const numbers = await screen.findAllByRole('spinbutton');
+    expect(numbers).toHaveLength(33);
+    expect(screen.getByRole('spinbutton', { name: /Orphaned Agent Memory/ })).toHaveValue(2);
+    expect(screen.getByRole('spinbutton', { name: /Memory Pressure Elevated PSI/ })).toHaveValue(10);
     for (const input of numbers) fireEvent.change(input, { target: { value: '' } });
     const firstCheckbox = screen.getAllByRole('checkbox').at(0);
     if (!firstCheckbox) throw new Error('Expected at least one investigation policy checkbox');
     fireEvent.click(firstCheckbox);
     fireEvent.click(screen.getByRole('button', { name: 'Reset to Defaults' }));
-    expect(confirm).toHaveBeenCalled();
+    expect(screen.getByRole('alertdialog', { name: 'Reset system settings?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('overlays.alert-dialog.cancel'));
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Reset system settings?' })).not.toBeInTheDocument());
     expect(mocks.protoFetch).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const cancelButton = screen.getAllByRole('button', { name: 'Cancel' })[0];
+    if (!cancelButton) throw new Error('Expected the settings cancel button');
+    fireEvent.click(cancelButton);
+    expect(screen.getByRole('alertdialog', { name: 'Discard unsaved settings?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('overlays.alert-dialog.cancel'));
     expect(onClose).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
     mocks.protoFetch.mockResolvedValueOnce({ success: false, error: 'save failed' });
     fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
     expect(await screen.findByText('save failed')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset to Defaults' })).toBeDisabled();
+    mocks.protoFetch.mockResolvedValueOnce({ success: true, settings });
+    fireEvent.click(screen.getByRole('button', { name: 'Check current settings' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset to Defaults' })).toBeEnabled());
 
     mocks.protoFetch.mockResolvedValueOnce({ success: false, error: 'reset failed' });
     fireEvent.click(screen.getByRole('button', { name: 'Reset to Defaults' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset settings' }));
     expect(await screen.findByText('reset failed')).toBeInTheDocument();
   });
 });

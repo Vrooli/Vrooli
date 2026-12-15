@@ -1,232 +1,340 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import assert from 'node:assert/strict';
+import type { ReactNode } from 'react';
 import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
-import { cloneElement, type ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DetailSection, MetricDetailLayout, MetricLineChart } from './MetricDetailViews';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DetailSection, MetricDetailLayout, MetricLineChart, type MetricDetailLayoutProps } from './MetricDetailViews';
+import * as metricLinePlotModel from '../metricLinePlotModel';
 
-vi.mock('recharts', () => {
-  const Box = ({ children, ...props }: { children?: React.ReactNode } & Record<string, unknown>) => <div {...props}>{children}</div>;
-  return {
-    ResponsiveContainer: Box,
-    ComposedChart: ({ children, data }: { children?: React.ReactNode; data?: unknown[] }) => <div data-testid="composed-chart" data-points={JSON.stringify(data)}>{children}</div>,
-    CartesianGrid: () => <div data-testid="grid" />,
-    XAxis: () => <div data-testid="x-axis" />,
-    Area: ({ dataKey, hide }: { dataKey: string; hide?: boolean }) => <div data-testid={`area-${dataKey}`} data-hidden={String(hide)} />,
-    Line: ({ dataKey, hide, yAxisId }: { dataKey: string; hide?: boolean; yAxisId?: string }) => <div data-testid={`line-${dataKey}`} data-hidden={String(hide)} data-y-axis={yAxisId} />,
-    YAxis: ({ yAxisId, scale, domain }: { yAxisId?: string; scale?: string; domain?: unknown }) => <div data-testid={`y-axis-${yAxisId ?? 'left'}`} data-scale={scale} data-domain={JSON.stringify(domain)} />,
-    Tooltip: ({ content, cursor }: { content: React.ReactNode; cursor: React.ReactNode }) => <div data-testid="tooltip">
-      {cloneElement(content as ReactElement, { active: true, payload: [{ value: 42, name: 'CPU', color: 'red', dataKey: 'cpu' }, { value: Number.NaN, name: 'Memory', color: 'blue', dataKey: 'memory' }], label: 'not-a-date' })}
-      {cloneElement(cursor as ReactElement, { points: [{ x: 10 }], height: 20 })}
-      {cloneElement(cursor as ReactElement, { points: [], height: 20 })}
-    </div>,
-    // The chart renders its own legend via `content`, so the mock renders that
-    // rather than reimplementing recharts' inferred-payload legend.
-    Legend: ({ content }: { content: () => React.ReactNode }) => <>{typeof content === 'function' ? content() : content}</>,
-  };
-});
+const media = vi.hoisted(() => ({ phone: false }));
+vi.mock('@vrooli/react-component-library/useMediaQuery/1', () => ({ useMediaQuery: () => media.phone, useBreakpoint: () => true }));
+
+const line = [{ dataKey: 'value', name: 'CPU', color: 'var(--color-primary)' }];
+const at = (second: number) => `2026-01-01T00:00:${String(second).padStart(2, '0')}Z`;
+const detailLayout = (children: ReactNode, props: Partial<Omit<MetricDetailLayoutProps, 'children'>> = {}) => (
+  <MetricDetailLayout layoutId="cpu" title="CPU" icon={<span>icon</span>} headline="42%" onBack={vi.fn()} chartSeries={[]} historyStatus="ready" {...props}>
+    {children}
+  </MetricDetailLayout>
+);
 
 describe('MetricDetailViews', () => {
-  beforeEach(() => { localStorage.clear(); });
+  beforeEach(() => { localStorage.clear(); media.phone = false; });
+  afterEach(() => { vi.useRealTimers(); });
 
-  it('renders the shared detail layout and back action', () => {
+  it('renders the shared detail heading and back action', () => {
     const onBack = vi.fn();
-    render(<MetricDetailLayout layoutId="test" title="CPU" icon={<span>icon</span>} headline="42%" subhead="Last sample" onBack={onBack}><div>content</div></MetricDetailLayout>);
-    expect(screen.getAllByText('CPU').length).toBeGreaterThan(0);
-    expect(screen.getByText('42%')).toBeInTheDocument();
-    expect(screen.getByText('42%').parentElement).toHaveClass('metric-detail-heading');
-    expect(screen.getByText('Last sample')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Back To Dashboard/ }));
+    render(detailLayout(<DetailSection id="history" title="History" initiallyOpen>dated samples</DetailSection>, { onBack }));
+    expect(screen.getByTestId('system-monitor-cpu')).toHaveTextContent('CPU');
+    expect(screen.getByText('dated samples')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Back to overview/ }));
     expect(onBack).toHaveBeenCalledOnce();
   });
 
-  it('recovers invalid preferences and supports keyboard-safe hide, reorder, density, columns, and reset', () => {
-    localStorage.setItem('system-monitor-detail-layout:prefs', JSON.stringify({
-      version: 1,
-      order: ['missing'],
-      hidden: ['missing'],
-      density: 'invalid',
-      columns: 9,
+  it('keeps the measurement headline separate from source and freshness context', () => {
+    const { container } = render(detailLayout(null, {
+      layoutId: 'disk', title: 'Storage', headline: '20.0% utilized on /data', subhead: '/dev/data · 2s ago',
     }));
-    render(
-      <MetricDetailLayout layoutId="prefs" title="CPU" icon={<span>icon</span>} headline="42%" onBack={vi.fn()}>
-        <DetailSection id="overview" title="Overview"><div>overview content</div></DetailSection>
-        <DetailSection id="history" title="History"><div>history content</div></DetailSection>
-      </MetricDetailLayout>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Customize layout' }));
-    expect(screen.getByRole('combobox', { name: 'Detail density' })).toHaveValue('comfortable');
-    expect(screen.getByRole('combobox', { name: 'Detail columns' })).toHaveValue('1');
-    expect(screen.getByRole('checkbox', { name: 'Overview' })).toBeChecked();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Overview' }));
-    expect(screen.queryByText('overview content')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Detail density' }), { target: { value: 'compact' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Detail columns' }), { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Move History up' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
-    expect(screen.getByText('overview content')).toBeInTheDocument();
-    expect(screen.getByText('history content')).toBeInTheDocument();
+
+    expect(container.querySelector('[data-metric-detail-headline]')?.textContent).toBe('20.0% utilized on /data');
+    expect(container.querySelector('[data-metric-detail-context]')?.textContent).toBe('/dev/data · 2s ago');
   });
 
-  // Loading, empty, and error must stay visually and semantically distinct. A
-  // single shared message is what allowed 16 hours of metrics-persistence
-  // failure to read as a slow load.
-  it('renders an honest empty chart state when the window has no samples', () => {
-    render(<MetricLineChart data={[]} lines={[{ dataKey: 'cpu', name: 'CPU', color: 'red' }]} unit="%" seriesLabel="CPU" />);
+  it('aligns sparse chart samples and time ticks to the shared detail window', () => {
+    const sharedBounds = [
+      { timestamp: at(0), value: 0 },
+      { timestamp: at(10), value: 0 },
+    ];
+    const sparseSignal = [
+      { timestamp: at(2), value: 20 },
+      { timestamp: at(8), value: 40 },
+    ];
+    const { container } = render(detailLayout(
+      <MetricLineChart data={sparseSignal} lines={line} unit="%" />,
+      { chartSeries: [sharedBounds] },
+    ));
+
+    expect(screen.getByTestId('metric-series-value').getAttribute('d'))
+      .toMatch(/^M200\.00,[\d.]+ L800\.00,[\d.]+$/);
+    expect(container.querySelectorAll('.metric-chart-axis-label--time')).toHaveLength(5);
+  });
+
+  it('keeps desktop detail routes focused and reveals secondary evidence on demand', async () => {
+    render(detailLayout(<>
+      <DetailSection id="summary" title="Current readings" initiallyOpen>current evidence</DetailSection>
+      <DetailSection id="history" title="History">dated samples</DetailSection>
+    </>));
+
+    expect(screen.getByText('current evidence')).toBeVisible();
+    expect(screen.queryByText('dated samples')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('History'));
+    await waitFor(() => {
+      expect(screen.getByText('History').closest('details')).toHaveAttribute('open');
+      expect(screen.getByText('dated samples')).toBeVisible();
+    });
+    fireEvent.click(screen.getByText('History'));
+    expect(screen.getByText('History').closest('details')).not.toHaveAttribute('open');
+    expect(screen.getByText('dated samples')).not.toBeVisible();
+    expect(screen.getByText('dated samples')).toBeInTheDocument();
+  });
+
+  it('keeps phone detail sections ordered and lets the initially open section collapse', async () => {
+    media.phone = true;
+    const page = detailLayout(<>
+      <DetailSection id="pressure" title="Pressure" initiallyOpen>pressure evidence</DetailSection>
+      <DetailSection id="history" title="History">memory history</DetailSection>
+    </>, { layoutId: 'memory', title: 'Memory', headline: '48%' });
+    const { rerender } = render(page);
+    expect(screen.getByText('pressure evidence')).toBeVisible();
+    expect(screen.getByText('Pressure').closest('details')).toHaveAttribute('open');
+    fireEvent.click(screen.getByText('Pressure'));
+    await waitFor(() => {
+      expect(screen.getByText('Pressure').closest('details')).not.toHaveAttribute('open');
+      expect(screen.getByText('pressure evidence')).not.toBeVisible();
+    });
+    rerender(page);
+    expect(screen.getByText('Pressure').closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(screen.getByText('Pressure'));
+    await waitFor(() => expect(screen.getByText('pressure evidence')).toBeVisible());
+    expect(screen.queryByText('memory history')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('History'));
+    await waitFor(() => expect(screen.getByText('memory history')).toBeVisible());
+  });
+
+  it('keeps disclosure state on its section when an async sibling is inserted', async () => {
+    media.phone = true;
+    const page = (showRefreshError: boolean) => detailLayout(<>
+      <DetailSection key="volumes" id="volumes" title="Volumes" initiallyOpen>mounted volumes</DetailSection>
+      {showRefreshError && <DetailSection key="refresh-error" id="refresh-error" title="History refresh failed">refresh error</DetailSection>}
+      <DetailSection key="analysis" id="analysis" title="Analysis">directory evidence</DetailSection>
+    </>, { layoutId: 'disk', title: 'Disk', headline: '80%' });
+    const { rerender } = render(page(false));
+
+    fireEvent.click(screen.getByText('Analysis'));
+    await waitFor(() => expect(screen.getByText('directory evidence')).toBeVisible());
+    rerender(page(true));
+
+    expect(screen.getByText('Analysis').closest('details')).toHaveAttribute('open');
+    expect(screen.getByText('directory evidence')).toBeVisible();
+    expect(screen.getByText('History refresh failed').closest('details')).not.toHaveAttribute('open');
+    expect(screen.queryByText('refresh error')).not.toBeInTheDocument();
+  });
+
+  it('keeps shared time-toolbar geometry stable through loading, failure, and recovery', () => {
+    const data = [{ timestamp: at(0), value: 1 }, { timestamp: at(1), value: 2 }];
+    const page = (status: 'loading' | 'error' | 'ready', points: typeof data = []) => detailLayout(
+      <DetailSection id="history" title="History"><MetricLineChart data={points} lines={line} status={status} /></DetailSection>,
+      { historyStatus: status, chartSeries: points.length ? [points] : [] },
+    );
+    const { rerender } = render(page('loading'));
+    expect(screen.getByTestId('metric-chart-window-loading')).toBeInTheDocument();
+    const loadingPlaceholder = screen.getByTestId('metric-chart-window-loading');
+    expect(loadingPlaceholder).toHaveClass('metric-chart-window--loading');
+
+    rerender(page('error'));
+    const failedPlaceholder = screen.getByTestId('metric-chart-window-reserved');
+    expect(failedPlaceholder).toHaveClass('metric-chart-window--reserved');
+    expect(failedPlaceholder).toHaveAttribute('aria-hidden', 'true');
+
+    rerender(page('ready'));
+    expect(screen.getByTestId('metric-chart-window-reserved')).toBeInTheDocument();
+
+    rerender(page('loading'));
+    expect(screen.getByTestId('metric-chart-window-loading')).toBeInTheDocument();
+
+    rerender(page('ready', data));
+    expect(screen.queryByTestId('metric-chart-window-loading')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('metric-chart-window-reserved')).not.toBeInTheDocument();
+    expect(screen.getByTestId('metric-chart-window-controls')).toBeInTheDocument();
+  });
+
+  it('preserves chart inspection state when the viewport changes', () => {
+    media.phone = true;
+    const data = Array.from({ length: 3 }, (_, index) => ({ timestamp: `2026-01-01T00:00:0${String(index)}Z`, value: index + 1 }));
+    const page = () => detailLayout(
+      <DetailSection id="history" title="History" initiallyOpen><MetricLineChart data={data} lines={line} unit="%" /></DetailSection>,
+      { chartSeries: [data] },
+    );
+    const { rerender } = render(page());
+    fireEvent.change(screen.getByRole('slider', { name: 'Select metric sample' }), { target: { value: '1' } });
+    expect(screen.getByText('Sample 2 of 3')).toBeInTheDocument();
+    media.phone = false;
+    rerender(page());
+    expect(screen.getByTestId('metric-detail-layout-desktop')).toBeInTheDocument();
+    expect(screen.getByText('Sample 2 of 3')).toBeInTheDocument();
+  });
+
+  it('keeps section behavior local when route composition adds wrappers', () => {
+    render(detailLayout(<div><DetailSection id="wrapped" title="History" initiallyOpen>content</DetailSection></div>, {
+      layoutId: 'wrapped', icon: <span />,
+    }));
+    expect(screen.getByTestId('detail-section-wrapped')).toBeInTheDocument();
+    expect(screen.getByText('content')).toBeVisible();
+  });
+
+  it('distinguishes loading, empty, and failed history without plotting a previous range as current', () => {
+    vi.useFakeTimers();
+    const base = { data: [], lines: line, unit: '%', seriesLabel: 'CPU' };
+    const { rerender, container } = render(<MetricLineChart {...base} />);
     expect(screen.getByText('No data in this window')).toBeInTheDocument();
-    expect(screen.getByText(/No CPU samples were recorded/)).toBeInTheDocument();
-    expect(screen.queryByLabelText('Loading chart data')).not.toBeInTheDocument();
+    const lastRange = [{ timestamp: at(0), value: 20 }, { timestamp: at(1), value: 30 }];
+    rerender(<MetricLineChart {...base} data={lastRange} status="loading" />);
+    expect(container.firstChild).toHaveAttribute('aria-busy', 'true');
+    expect(container.querySelector('[data-testid="metric-chart-visible-range"]')).toBeEmptyDOMElement();
+    expect(container.querySelector('[data-testid="metric-chart-visible-range"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('[data-testid="metric-chart-summary"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('.chart-placeholder--reserved')).toBeInTheDocument();
+    expect(container.querySelector('.chart-placeholder--loading')).toBeNull();
+    expect(container.querySelector('[data-testid^="metric-series-"]')).toBeNull();
+    act(() => { vi.advanceTimersByTime(299); });
+    expect(container.querySelector('.chart-placeholder--loading')).toBeNull();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(container.querySelector('.chart-placeholder--loading')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('.chart-placeholder--loading')?.childElementCount).toBe(1);
+    rerender(<MetricLineChart {...base} status="error" />);
+    expect(screen.getByRole('status', { name: 'CPU history unavailable' })).toHaveTextContent('Unavailable');
+    rerender(<MetricLineChart {...base} data={lastRange} status="error" />);
+    expect(container.querySelector('[data-testid^="metric-series-"]')).not.toBeNull();
   });
 
-  it('renders a loading skeleton, not an empty state, while history is still being fetched', () => {
-    render(<MetricLineChart data={[]} lines={[{ dataKey: 'cpu', name: 'CPU', color: 'red' }]} unit="%" status="loading" />);
-    expect(screen.getByLabelText('Loading chart data')).toBeInTheDocument();
-    expect(screen.getByText('Loading timeseries…')).toBeInTheDocument();
-    expect(screen.queryByText('No data in this window')).not.toBeInTheDocument();
-  });
-
-  it('renders a distinct error state that cannot be mistaken for loading or empty', () => {
-    render(
-      <MetricLineChart
-        data={[]}
-        lines={[{ dataKey: 'cpu', name: 'CPU', color: 'red' }]}
-        unit="%"
-        status="error"
-        errorMessage="metrics history could not be read"
-      />
-    );
-    expect(screen.getByRole('alert')).toBeInTheDocument();
-    expect(screen.getByText('Timeseries unavailable')).toBeInTheDocument();
-    expect(screen.getByText('metrics history could not be read')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Loading chart data')).not.toBeInTheDocument();
-    expect(screen.queryByText('No data in this window')).not.toBeInTheDocument();
-  });
-
-  it('renders chart series, tooltip content, and toggles one series while retaining another', () => {
-    render(<MetricLineChart
-      data={[{ timestamp: '2026-01-01T00:00:00Z', cpu: 42, memory: 20 }]}
-      lines={[{ dataKey: 'cpu', name: 'CPU', color: 'red' }, { dataKey: 'memory', name: 'Memory', color: 'blue' }]}
-      unit="%"
-      valueFormatter={value => `${value.toFixed(0)}%`}
-    />);
-    expect(screen.getByTestId('line-cpu')).toHaveAttribute('data-hidden', 'false');
-    expect(screen.getByTestId('line-memory')).toHaveAttribute('data-hidden', 'false');
-    expect(screen.getAllByText('CPU').length).toBeGreaterThan(0);
-    // Each series contributes a Line and a decorative Area. The legend is
-    // built from the series list so it must name each series exactly once;
-    // an inferred legend listed every series twice.
+  it('uses a specific chart name and keeps one editable series visible', () => {
+    const { container } = render(<MetricLineChart data={[{ timestamp: at(0), value: 20 }, { timestamp: at(1), value: 40 }, { timestamp: at(2), peer: 60, value: 50 }]} lines={[...line, { dataKey: 'peer', name: 'Memory', color: 'var(--color-warning)' }]} unit="%" seriesLabel="CPU" ariaLabel="CPU usage history" />);
+    expect(screen.getByRole('img', { name: 'CPU usage history' })).toHaveAccessibleDescription(/CPU chart showing 3 of 3 dated samples/i);
+    expect(screen.getByTestId('metric-series-value')).toHaveAttribute('d', expect.stringContaining('L'));
+    expect(container.querySelectorAll('.metric-chart-axis-label').length).toBeGreaterThan(0);
+    expect(container.querySelector('.metric-chart-plot__drawing text')).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'CPU' })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Memory' })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'CPU' }));
-    expect(screen.getByTestId('line-cpu')).toHaveAttribute('data-hidden', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'CPU' }));
-    expect(screen.getByTestId('line-cpu')).toHaveAttribute('data-hidden', 'false');
+    expect(screen.queryByTestId('metric-series-value')).not.toBeInTheDocument();
+    expect(screen.getByTestId('metric-series-peer')).toBeInTheDocument();
   });
 
-  it('binds a secondary series to the right axis when configured', () => {
-    render(<MetricLineChart
-      data={[{ timestamp: '2026-01-01T00:00:00Z', level: 45, traffic: 128 }]}
+  it('keeps axis text outside the scalable drawing and pointer inspection uses plot coordinates', () => {
+    const { container } = render(<MetricLineChart data={[{ timestamp: at(0), value: 20 }, { timestamp: at(1), value: 40 }, { timestamp: at(2), value: 60 }]} lines={line} unit="%" />);
+    const plot = screen.getByRole('img');
+    expect(screen.queryByText('Sample 3 of 3')).not.toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: 'Select metric sample' })).toBeInTheDocument();
+    const description = plot.getAttribute('aria-description') ?? '';
+    assert.ok(description.includes('sample slider'));
+    assert.equal(description.includes('buttons are available'), false);
+    const drawing = plot.querySelector('.metric-chart-plot__drawing');
+    expect(drawing).not.toBeNull();
+    Object.defineProperty(drawing, 'getBoundingClientRect', { value: () => ({ left: 60, width: 200, right: 260, top: 0, bottom: 300, height: 300, x: 60, y: 0, toJSON: () => ({}) }) });
+    fireEvent.pointerMove(plot, { clientX: 70 });
+    expect(screen.queryByText('Sample 1 of 3')).not.toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: 'Select metric sample' })).toHaveValue('0');
+    expect(container.querySelector('[data-testid="metric-sample-cursor"]')).toHaveAttribute('x1', '0');
+    expect(container.querySelector('[data-testid="metric-series-selected-value"]')).toBeInTheDocument();
+    expect(container.querySelector('.metric-chart-pointer-readout')).toHaveTextContent('CPU 20%');
+    fireEvent.change(screen.getByRole('slider', { name: 'Select metric sample' }), { target: { value: '1' } });
+    expect(container.querySelector('.metric-chart-pointer-readout')).not.toBeInTheDocument();
+    expect(screen.getByText('Sample 2 of 3')).toBeInTheDocument();
+    expect(plot.querySelector('.metric-chart-axis-label--left')).toBeInTheDocument();
+    expect(plot.querySelector('.metric-chart-axis-label--time')).toBeInTheDocument();
+  });
+
+  it('reuses derived plot geometry during pointer inspection', () => {
+    const resolveAxis = vi.spyOn(metricLinePlotModel, 'resolveMetricAxisDomain');
+    const buildPath = vi.spyOn(metricLinePlotModel, 'buildMetricLinePath');
+    render(<MetricLineChart data={[{ timestamp: at(0), value: 20 }, { timestamp: at(1), value: 40 }, { timestamp: at(2), value: 60 }]} lines={line} unit="%" />);
+    const axisCallsBeforeInspection = resolveAxis.mock.calls.length;
+    const pathCallsBeforeInspection = buildPath.mock.calls.length;
+    expect(axisCallsBeforeInspection).toBeGreaterThan(0);
+    expect(axisCallsBeforeInspection).toBeLessThanOrEqual(2);
+    expect(pathCallsBeforeInspection).toBeGreaterThan(0);
+    const plot = screen.getByRole('img');
+    const drawing = plot.querySelector('.metric-chart-plot__drawing');
+    expect(drawing).not.toBeNull();
+    Object.defineProperty(drawing, 'getBoundingClientRect', { value: () => ({ left: 0, width: 300, right: 300, top: 0, bottom: 300, height: 300, x: 0, y: 0, toJSON: () => ({}) }) });
+    fireEvent.pointerMove(plot, { clientX: 150 });
+    expect(screen.queryByText('Sample 2 of 3')).not.toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: 'Select metric sample' })).toHaveValue('1');
+    expect(resolveAxis).toHaveBeenCalledTimes(axisCallsBeforeInspection);
+    expect(buildPath).toHaveBeenCalledTimes(pathCallsBeforeInspection);
+    fireEvent.change(screen.getByRole('slider', { name: 'Select metric sample' }), { target: { value: '2' } });
+    expect(screen.getByText('Sample 3 of 3')).toBeInTheDocument();
+  });
+
+  it('uses independent axes and a logarithmic scale when requested', () => {
+    render(<MetricLineChart data={[{ timestamp: at(0), level: 45, traffic: 2 }, { timestamp: at(1), level: 50, traffic: 200 }]} lines={[{ dataKey: 'level', name: 'Level', color: 'blue' }, { dataKey: 'traffic', name: 'Traffic', color: 'orange', yAxisId: 'right' }]} unit="%" rightYAxisUnit="/sec" yAxisScale="log" yDomain={[1, 'auto']} />);
+    expect(screen.getByTestId('metric-axis-left')).toHaveAttribute('data-scale', 'log');
+    expect(screen.getByTestId('metric-axis-right')).toHaveAttribute('data-scale', 'linear');
+    expect(screen.getByTestId('metric-series-traffic')).toHaveAttribute('d', expect.stringContaining('L'));
+  });
+
+  it('formats mixed-axis sample values with each signal’s own unit', () => {
+    const { container } = render(<MetricLineChart
+      data={[
+        { timestamp: at(0), level: 45, traffic: 2 },
+        { timestamp: at(1), level: 50, traffic: 200 },
+      ]}
       lines={[
         { dataKey: 'level', name: 'Swap level', color: 'blue' },
-        { dataKey: 'traffic', name: 'Swap traffic', color: 'orange', yAxisId: 'right' }
+        { dataKey: 'traffic', name: 'Swap traffic', color: 'orange', yAxisId: 'right', valueFormatter: value => `${value.toFixed(1)} pages/s` },
       ]}
       unit="%"
-      rightYAxisUnit="/sec"
+      rightYAxisUnit=" pages/s"
+      valueFormatter={value => `${value.toFixed(1)}%`}
     />);
-    expect(screen.getByTestId('line-level')).toHaveAttribute('data-y-axis', 'left');
-    expect(screen.getByTestId('line-traffic')).toHaveAttribute('data-y-axis', 'right');
-    expect(screen.getByTestId('y-axis-left')).toBeInTheDocument();
-    expect(screen.getByTestId('y-axis-right')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Select metric sample' }), { target: { value: '0' } });
+    const values = container.querySelectorAll('.metric-chart-sample-navigator__values > span');
+    expect(values[0]).toHaveTextContent('Swap level 45.0%');
+    expect(values[1]).toHaveTextContent('Swap traffic 2.0 pages/s');
+    expect(values[1]).not.toHaveTextContent('2.0%');
   });
 
-  it('supports a logarithmic primary axis for bursty rate series', () => {
-    render(<MetricLineChart
-      data={[{ timestamp: '2026-01-01T00:00:00Z', value: 2 }]}
-      lines={[{ dataKey: 'value', name: 'Major faults', color: 'red' }]}
-      unit="/sec"
-      yDomain={[1, 'auto']}
-      yAxisScale="log"
-    />);
-    expect(screen.getByTestId('y-axis-left')).toHaveAttribute('data-scale', 'log');
-    expect(screen.getByTestId('y-axis-left')).toHaveAttribute('data-domain', '[1,"auto"]');
+  it('keeps a single recorded observation visible as a point', () => {
+    render(<MetricLineChart data={[{ timestamp: at(0), value: 17 }]} lines={line} unit="%" />);
+    expect(screen.getByTestId('metric-series-marker-value')).toHaveAttribute('r', '3');
+    expect(screen.getByText('Sample 1 of 1')).toBeInTheDocument();
   });
 
-  it('provides accessible zoom, pan, reset, and summary controls without changing the source data', () => {
-    const data = Array.from({ length: 8 }, (_, index) => ({
-      timestamp: `2026-01-01T00:0${index}:00Z`,
-      cpu: index + 1,
-    }));
-    render(<MetricLineChart data={data} lines={[{ dataKey: 'cpu', name: 'CPU', color: 'red' }]} unit="%" seriesLabel="CPU" />);
-    expect(screen.getByTestId('metric-chart-summary')).toHaveTextContent('8 samples');
-    expect(screen.getByText('8 of 8 samples')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(screen.getByText('6 of 8 samples')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('6 of 8 samples');
-    expect(screen.getByRole('button', { name: 'Pan chart right' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Pan chart right' }));
-    expect(screen.getByText('6 of 8 samples')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset chart view' }));
-    expect(screen.getByText('8 of 8 samples')).toBeInTheDocument();
+  it('breaks only the affected series on missing, invalid, or out-of-domain evidence', () => {
+    render(<MetricLineChart data={[
+      { timestamp: at(0), value: 10, peer: 1 },
+      { timestamp: at(1), value: Number.NaN, peer: 2 },
+      { timestamp: at(2), value: 200, peer: 3 },
+      { timestamp: at(3), value: 40, peer: 4 },
+    ]} lines={[...line, { dataKey: 'peer', name: 'Memory', color: 'orange' }]} unit="%" valueDomains={{ value: [0, 100] }} />);
+    const primaryPath = screen.getByTestId('metric-series-value').getAttribute('d') ?? '';
+    const peerPath = screen.getByTestId('metric-series-peer').getAttribute('d') ?? '';
+    expect((primaryPath.match(/M/g) ?? []).length).toBe(2);
+    expect((peerPath.match(/M/g) ?? []).length).toBe(1);
+    expect(peerPath).toContain('L');
   });
 
-  it('lets touch and keyboard users inspect dated samples and moves the graph window with selection', () => {
-    const data = [
-      { timestamp: '2026-01-01T00:00:00Z', value: 62 },
-      { timestamp: '2026-01-01T00:01:00Z', value: 63.5 },
-      { timestamp: '2026-01-01T00:02:00Z', value: 65 },
-    ];
-    render(
-      <MetricLineChart
-        data={data}
-        lines={[{ dataKey: 'value', name: 'Disk usage', color: 'blue' }]}
-        unit="%"
-        valueFormatter={value => `${value.toFixed(1)}%`}
-        seriesLabel="Disk usage"
-      />,
-    );
-
-    expect(screen.getByText('Sample 3 of 3')).toBeInTheDocument();
-    expect(screen.getByText('65.0%')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next sample' })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Previous sample' }));
-    expect(screen.getByText('Sample 2 of 3')).toBeInTheDocument();
-    expect(screen.getByText('63.5%')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next sample' })).toBeEnabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Previous sample' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Previous sample' }));
-    expect(screen.getByText('Sample 1 of 3')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Previous sample' })).toBeDisabled();
+  it('breaks both signals at a collector gap and omits invalid and future timestamps', () => {
+    render(<MetricLineChart data={[
+      { timestamp: at(0), value: 1, peer: 2 },
+      { timestamp: 'not-a-time', value: 2, peer: 3 },
+      { timestamp: at(1), value: 3, peer: 4, gapBefore: true },
+      { timestamp: '2099-01-01T00:00:00Z', value: 4, peer: 5 },
+    ]} lines={[...line, { dataKey: 'peer', name: 'Memory', color: 'orange' }]} unit="%" />);
+    expect(screen.getByTestId('metric-series-value').getAttribute('d')?.match(/M/g)).toHaveLength(2);
+    expect(screen.getByTestId('metric-series-peer').getAttribute('d')?.match(/M/g)).toHaveLength(2);
+    expect(screen.getByTestId('metric-chart-visible-range')).toHaveTextContent('2 invalid/future omitted');
   });
 
-  it('renders an actual break between samples after an unavailable interval', () => {
-    render(<MetricLineChart
-      data={[
-        { timestamp: '2026-01-01T00:00:00Z', value: 1 },
-        { timestamp: '2026-01-01T00:00:10Z', value: 2, gapBefore: true },
-      ]}
-      lines={[{ dataKey: 'value', name: 'Disk usage', color: 'blue' }]}
-      unit="%"
-    />);
-    const points = JSON.parse(screen.getByTestId('composed-chart').getAttribute('data-points') ?? '[]') as Array<Record<string, unknown>>;
-    expect(points).toEqual([
-      { timestamp: '2026-01-01T00:00:00Z', value: 1 },
-      { timestamp: '2026-01-01T00:00:05.000Z', value: null },
-      { timestamp: '2026-01-01T00:00:10Z', value: 2, gapBefore: true },
-    ]);
-  });
-
-  it('keeps the chosen chart window when a timeline refresh adds samples', () => {
-    const makeData = (count: number) => Array.from({ length: count }, (_, index) => ({
-      timestamp: `2026-01-01T00:${String(index).padStart(2, '0')}:00Z`,
-      cpu: index + 1,
-    }));
-    const view = render(<MetricLineChart data={makeData(8)} lines={[{ dataKey: 'cpu', name: 'CPU', color: 'red' }]} unit="%" seriesLabel="CPU" />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(screen.getByText('6 of 8 samples')).toBeInTheDocument();
-
-    view.rerender(<MetricLineChart data={makeData(10)} lines={[{ dataKey: 'cpu', name: 'CPU', color: 'red' }]} unit="%" seriesLabel="CPU" />);
-    expect(screen.getByText('6 of 10 samples')).toBeInTheDocument();
+  it('shares one absolute time window across charts while keeping per-signal sample inspection', async () => {
+    const cpu = Array.from({ length: 8 }, (_, index) => ({ timestamp: new Date(Date.parse('2026-01-01T00:00:00Z') + index * 60_000).toISOString(), value: index + 1 }));
+    const memory = cpu.map(point => ({ ...point, value: point.value * 10 }));
+    render(detailLayout(<>
+      <DetailSection id="cpu-history" title="CPU history" initiallyOpen><MetricLineChart data={cpu} lines={line} unit="%" seriesLabel="CPU" /></DetailSection>
+      <DetailSection id="memory-history" title="Memory history"><MetricLineChart data={memory} lines={[{ dataKey: 'value', name: 'Memory', color: 'orange' }]} unit="%" seriesLabel="Memory" /></DetailSection>
+    </>, { chartSeries: [cpu, memory] }));
+    fireEvent.click(screen.getByText('Memory history'));
+    await waitFor(() => { expect(screen.getAllByTestId('metric-chart-visible-range')).toHaveLength(2); });
+    expect(screen.getAllByTestId('metric-chart-visible-range')).toHaveLength(2);
+    expect(screen.getAllByTestId('metric-chart-visible-range').every(node => node.textContent === '')).toBe(true);
+    expect(screen.getAllByRole('button', { name: 'Zoom all charts in' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom all charts in' }));
+    expect(screen.getAllByTestId('metric-chart-visible-range').map(node => node.textContent)).toEqual(['6 of 8 samples', '6 of 8 samples']);
+    const scrubber = screen.getByRole('slider', { name: 'Select CPU sample' });
+    fireEvent.change(scrubber, { target: { value: '4' } });
+    expect(screen.getByText('Sample 5 of 6')).toBeInTheDocument();
+    expect(scrubber.getAttribute('aria-valuetext')).toMatch(/\d/);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset all chart windows' }));
+    expect(screen.getAllByTestId('metric-chart-visible-range').every(node => node.textContent === '')).toBe(true);
+    expect(screen.getByText('Sample 6 of 8')).toBeInTheDocument();
   });
 });

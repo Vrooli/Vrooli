@@ -1,9 +1,13 @@
 package devicegraph
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestSummarizeThermalUsesHottestSensorAndNearestTrip(t *testing.T) {
-	graph := Graph{Devices: []Device{
+	observedAt := time.Now().UTC()
+	graph := Graph{CollectedAt: observedAt, Devices: []Device{
 		{Class: ClassThermalSensor, Readings: map[string]float64{
 			readingTemperature:      48,
 			readingSetpointMax:      70,
@@ -18,6 +22,17 @@ func TestSummarizeThermalUsesHottestSensorAndNearestTrip(t *testing.T) {
 	summary := graph.SummarizeThermal()
 	if summary.Status != "measured" || summary.TemperatureC != 61 || summary.TripPointC != 70 {
 		t.Fatalf("summary = %#v", summary)
+	}
+	if !summary.ObservedAt.Equal(observedAt) {
+		t.Fatalf("observed_at = %s, want graph source time %s", summary.ObservedAt, observedAt)
+	}
+}
+
+func TestSummarizeThermalRejectsInvalidTemperature(t *testing.T) {
+	graph := Graph{Devices: []Device{{Class: ClassThermalSensor, Readings: map[string]float64{readingTemperature: -300}}}}
+	summary := graph.SummarizeThermal()
+	if summary.Status != "failed" || summary.Reason == "" {
+		t.Fatalf("summary = %#v, want a failed observation with a reason", summary)
 	}
 }
 

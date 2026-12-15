@@ -2,6 +2,7 @@ package collectors
 
 import (
 	"context"
+	"fmt"
 	"runtime"
 	"sync"
 	"testing"
@@ -50,6 +51,9 @@ func TestDiskCollectorUsesNativeFilesystemBackend(t *testing.T) {
 	}
 	if percent, ok := usage["percent"].(float64); !ok || percent < 0 || percent > 100 {
 		t.Fatalf("disk percent = %#v, want measured percentage", usage["percent"])
+	}
+	if _, exists := data.Values["io_stats"]; exists {
+		t.Fatalf("disk collector still exposes the unused placeholder I/O path: %#v", data.Values["io_stats"])
 	}
 }
 
@@ -114,10 +118,21 @@ func TestCPUCollector_Collect(t *testing.T) {
 		if metrics.Values["status"] != "measured" {
 			t.Fatalf("second valid sample status = %v, want measured", metrics.Values["status"])
 		}
-		for _, field := range []string{"usage_percent", "load_average", "context_switches_per_second"} {
+		for _, field := range []string{"usage_percent", "context_switches_per_second"} {
 			if _, exists := metrics.Values[field]; !exists {
 				t.Errorf("measured sample missing field %s", field)
 			}
+		}
+		loadStatus, ok := metrics.Values["load_average_status"].(string)
+		if !ok || loadStatus == "" {
+			t.Fatalf("load average has no explicit state: %#v", metrics.Values)
+		}
+		if loadStatus == "measured" {
+			if _, exists := metrics.Values["load_average"]; !exists {
+				t.Fatal("load average marked measured without a value")
+			}
+		} else if _, exists := metrics.Values["load_average"]; exists {
+			t.Fatalf("unavailable load average leaked a value with status %s", loadStatus)
 		}
 
 		// Validate CPU usage range
@@ -265,6 +280,13 @@ func TestNetworkCollector_NilPlatformValuesRemainAnnotatable(t *testing.T) {
 	}
 }
 
+func TestNetworkReadingValuesPersistsNativeSource(t *testing.T) {
+	values := networkReadingValues(networkReading(map[string]interface{}{"tcp_connections": 0}, "linux procfs and netlink"))
+	if values["source"] != "linux procfs and netlink" {
+		t.Fatalf("network observation source = %#v, want persisted native source", values["source"])
+	}
+}
+
 func TestNetworkCollector_NoSteadyForks(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		repocontracttest.SkipPlatform(t, "network collector reads /proc only on linux")
@@ -347,14 +369,95 @@ func TestParseNetDevLine(t *testing.T) {
 	if stats.bytesSent != 900 || stats.packetsSent != 8 || stats.errorsOut != 7 || stats.droppedOut != 6 {
 		t.Fatalf("sent stats parsed incorrectly: %+v", stats)
 	}
+
+	for name, line := range map[string]string{
+		"malformed counter": "eth0: 100 2 broken 4 0 0 0 0 900 8 7 6 0 0 0 0",
+		"negative counter":  "eth0: 100 2 3 4 0 0 0 0 900 8 7 -1 0 0 0 0",
+		"overflow counter":  "eth0: 100 2 3 4 0 0 0 0 9223372036854775808 8 7 6 0 0 0 0",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, got, ok := parseNetDevLine(line); ok {
+				t.Fatalf("invalid native counter row accepted as %+v", got)
+			}
+		})
+	}
 }
 
-func TestIsEphemeralAddressPort(t *testing.T) {
-	if !isEphemeralAddressPort("0100007F:7530") {
-		t.Fatal("port 30000 should be counted as ephemeral")
+func TestAggregateNetDevStatsUsesEveryInterfaceAndFailsClosed(t *testing.T) {
+	const header = "Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo frame compressed multicast\n"
+	t.Run("sums loopback and multiple physical or virtual rows", func(t *testing.T) {
+		got, err := aggregateNetDevStats(context.Background(), header+
+			"    lo: 10 1 2 3 0 0 0 0 20 4 5 6 0 0 0 0\n"+
+			"  eth0: 100 10 20 30 0 0 0 0 200 40 50 60 0 0 0 0\n"+
+			"  br0: 1000 100 200 300 0 0 0 0 2000 400 500 600 0 0 0 0\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := netDevStats{bytesRecv: 1110, packetsRecv: 111, errorsIn: 222, droppedIn: 333, bytesSent: 2220, packetsSent: 444, errorsOut: 555, droppedOut: 666}
+		if got != want {
+			t.Fatalf("aggregate = %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("one invalid row invalidates the aggregate", func(t *testing.T) {
+		_, err := aggregateNetDevStats(context.Background(), header+
+			"eth0: 10 1 0 0 0 0 0 0 20 2 0 0 0 0 0 0\n"+
+			"veth0: 10 1 -1 0 0 0 0 0 20 2 0 0 0 0 0 0\n")
+		if err == nil {
+			t.Fatal("invalid interface row must not be omitted from the aggregate")
+		}
+	})
+
+	t.Run("sum overflow fails", func(t *testing.T) {
+		_, err := aggregateNetDevStats(context.Background(), header+
+			"eth0: 9223372036854775807 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"+
+			"eth1: 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n")
+		if err == nil {
+			t.Fatal("overflowing interface sum must fail")
+		}
+	})
+
+	t.Run("cancelled read fails", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if _, err := aggregateNetDevStats(ctx, header+"eth0: 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0\n"); err == nil {
+			t.Fatal("cancelled aggregation must fail")
+		}
+	})
+}
+
+func TestNetDevSnapshotRejectsIncompleteHeaders(t *testing.T) {
+	for _, raw := range []string{"", "Inter-| Receive", "Inter-| Receive\n face |bytes packets"} {
+		t.Run(fmt.Sprintf("input-%d", len(raw)), func(t *testing.T) {
+			if _, err := aggregateNetDevStats(context.Background(), raw); err == nil {
+				t.Fatal("incomplete snapshot must not produce aggregate counters")
+			}
+			if rows, err := netDevInterfacesFromRaw(context.Background(), raw, newCounterRateTracker(), time.Minute); err == nil || rows != nil {
+				t.Fatalf("incomplete snapshot returned rows=%v err=%v", rows, err)
+			}
+		})
 	}
-	if isEphemeralAddressPort("0100007F:0050") {
-		t.Fatal("port 80 should not be counted as ephemeral")
+}
+
+func TestAddNativeInterfaceCounterRejectsWraparound(t *testing.T) {
+	max := uint64(^uint64(0) >> 1)
+	if got, err := addNativeInterfaceCounter(0, max); err != nil || uint64(got) != max {
+		t.Fatalf("max valid counter sum = %d, %v", got, err)
+	}
+	for _, tc := range []struct {
+		name    string
+		current int64
+		next    uint64
+	}{
+		{name: "native value exceeds signed range", next: max + 1},
+		{name: "aggregate addition overflows", current: int64(max), next: 1},
+		{name: "invalid negative current", current: -1, next: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got, err := addNativeInterfaceCounter(tc.current, tc.next); err == nil {
+				t.Fatalf("sum = %d, want overflow failure", got)
+			}
+		})
 	}
 }
 
@@ -458,7 +561,9 @@ func TestAdaptGPUInventory(t *testing.T) {
 			VRAMBytes:          24564 * 1024 * 1024,
 			VRAMUsedBytes:      2048 * 1024 * 1024,
 			UtilizationPercent: 42,
-			TemperatureC:       &temp,
+			UtilizationStatus:  "measured", MemoryUtilizationStatus: "measured",
+			VRAMTotalStatus: "measured", VRAMUsedStatus: "measured", TemperatureStatus: "measured",
+			TemperatureC: &temp,
 		}},
 		GPUProcesses: []hostinventory.GPUProcess{{
 			GPUUUID:     "GPU-1",
@@ -495,8 +600,11 @@ func TestGPUCollectorRefreshesDynamicProcessOccupancyBeforeProjection(t *testing
 	collector := &GPUCollector{
 		BaseCollector: NewBaseCollector("gpu", time.Second),
 		snapshots: fixedHostSnapshot{snapshot: hostinventory.Snapshot{
-			GPUs:         []hostinventory.GPU{{Index: 0, UUID: "GPU-test", Name: "test", VRAMBytes: 8 << 30, Source: "nvidia-smi"}},
+			GPUs:         []hostinventory.GPU{{Index: 0, UUID: "GPU-test", Name: "test", VRAMBytes: 8 << 30, Source: "nvidia-smi", UtilizationStatus: "measured", MemoryUtilizationStatus: "measured", VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}},
 			RuntimeTools: map[string]hostinventory.Tool{"nvidia-smi": {Present: true}},
+			FieldProvenance: map[string]hostinventory.Provenance{
+				"gpus": {ObservedAt: at},
+			},
 		}},
 		refreshProcesses: func(_ context.Context, snapshot hostinventory.Snapshot) (hostinventory.Snapshot, error) {
 			snapshot.GPUProcesses = []hostinventory.GPUProcess{{GPUIndex: 0, GPUUUID: "GPU-test", PID: 42, ProcessName: "sd-cli", UsedBytes: 256 << 20}}
@@ -651,5 +759,35 @@ func BenchmarkGetTopProcessesByCPU(b *testing.B) {
 		if err != nil {
 			b.Fatalf("GetTopProcessesByCPU failed: %v", err)
 		}
+	}
+}
+
+func TestNetworkBandwidthStateStartsPendingInsteadOfMeasuredZero(t *testing.T) {
+	collector := NewNetworkCollector()
+	values := collector.bandwidthStateValues()
+	if values["bandwidth_in_status"] != "not_yet_sampled" || values["bandwidth_out_status"] != "not_yet_sampled" {
+		t.Fatalf("initial bandwidth states = %#v, want pending", values)
+	}
+	if values["bandwidth_in_reason"] == "" || values["bandwidth_out_reason"] == "" {
+		t.Fatalf("pending bandwidth lacks reason: %#v", values)
+	}
+	collector.bandwidthStatus, collector.bandwidthReason = "failed", "counter reset"
+	values = collector.bandwidthStateValues()
+	if values["bandwidth_in_status"] != "failed" || values["bandwidth_in_reason"] != "counter reset" {
+		t.Fatalf("failed bandwidth state = %#v", values)
+	}
+}
+
+func TestNetworkBandwidthDoesNotBridgeLongCollectionGap(t *testing.T) {
+	collector := NewNetworkCollector()
+	t0 := time.Unix(100, 0)
+	collector.bandwidthFromCounters(1000, 2000, t0)
+	collector.bandwidthFromCounters(5000, 6000, t0.Add(21*time.Second))
+	if collector.bandwidthStatus != "not_yet_sampled" || collector.bandwidthReason == "" {
+		t.Fatalf("bandwidth after long gap = %q (%q), want pending with a reason", collector.bandwidthStatus, collector.bandwidthReason)
+	}
+	collector.bandwidthFromCounters(7000, 8000, t0.Add(22*time.Second))
+	if collector.bandwidthStatus != "measured" {
+		t.Fatalf("bandwidth after re-baseline = %q (%q), want measured", collector.bandwidthStatus, collector.bandwidthReason)
 	}
 }

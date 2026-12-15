@@ -22,6 +22,7 @@ type AlertSource interface {
 	ListAlerts(ctx context.Context, query services.AlertQuery) ([]*models.Alert, error)
 	RuleStatuses() []services.RuleStatus
 	EvaluatedAt() time.Time
+	EvaluationInterval() time.Duration
 	SustainDuration() time.Duration
 	MonitoringActive() bool
 }
@@ -63,6 +64,7 @@ func (h *AlertsHandler) ListAlerts(ctx context.Context, req *connect.Request[ale
 		Rules:            convert.RuleStatusesToProto(h.source.RuleStatuses()),
 		SustainSeconds:   int32(h.source.SustainDuration() / time.Second),
 		MonitoringActive: h.source.MonitoringActive(),
+		EvaluationIntervalSeconds: int32(h.source.EvaluationInterval() / time.Second),
 	}
 	for _, alert := range alerts {
 		resp.Alerts = append(resp.Alerts, convert.AlertToProto(alert))

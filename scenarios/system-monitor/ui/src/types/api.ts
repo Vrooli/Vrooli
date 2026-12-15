@@ -2,12 +2,8 @@
 // Re-exported from proto-generated types (single source of truth)
 
 export type {
-  MetricsResponse,
-  MetricTimelineSample,
-  MetricsTimelineResponse,
   DetailedMetrics,
   CPUMetrics,
-  MetricValue,
   MemoryMetrics,
   NetworkMetrics,
   SystemHealth,
@@ -15,7 +11,6 @@ export type {
   TCPConnectionStates,
   ConnectionPool,
   NetworkStatistics,
-  NetworkInterface,
   NetworkOwnership,
   NetworkOwner,
   NetworkEndpoint,
@@ -46,6 +41,15 @@ export type {
 } from '@vrooli/proto-types/system-monitor/v1/metrics/metrics_pb';
 
 export type {
+  MetricsResponse,
+  MetricTimelineSample,
+  MetricsTimelineResponse,
+  MetricValue,
+  NetworkInterface,
+  KernelMemoryMetrics,
+} from '@vrooli/proto-types/system-monitor/v1/metrics/metrics_snapshot_pb';
+
+export type {
   Graph as DeviceGraph,
   Device as GraphDevice,
   Subsystem as GraphSubsystem,
@@ -73,7 +77,7 @@ export {
   Relevance,
   TriggerCondition,
   RiskLevel,
-} from '@vrooli/proto-types/system-monitor/v1/investigations/investigations_pb';
+} from '@vrooli/proto-types/system-monitor/v1/investigations/investigation_enums_pb';
 
 // Script types — now proto-backed
 export type {

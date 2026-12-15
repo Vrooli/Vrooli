@@ -1,17 +1,20 @@
 import { renderHook, act } from '@testing-library/react';
+import { create } from '@bufbuild/protobuf';
 import { describe, expect, it, vi } from 'vitest';
 import { InvestigationStatus } from '../../../types';
+import { InvestigationSchema } from '@vrooli/proto-types/system-monitor/v1/investigations/investigations_pb';
 import { useInvestigationsSectionState } from './useInvestigationsSectionState';
 
 describe('useInvestigationsSectionState', () => {
   it('filters investigations and summarizes empty, single, and multiple agents', () => {
     const spawn = vi.fn().mockResolvedValue(undefined);
-    const { result, rerender } = renderHook((props: Parameters<typeof useInvestigationsSectionState>[0]) => useInvestigationsSectionState(props), {
-      initialProps: { investigations: [
-        { id: 'one', status: InvestigationStatus.COMPLETED, findings: 'disk healthy' },
-        { id: 'two', status: InvestigationStatus.FAILED, findings: 'network issue' },
-      ], agents: [], onSpawnAgent: spawn },
-    });
+    const initialProps: Parameters<typeof useInvestigationsSectionState>[0] = {
+      investigations: [
+        create(InvestigationSchema, { id: 'one', status: InvestigationStatus.COMPLETED, findings: 'disk healthy' }),
+        create(InvestigationSchema, { id: 'two', status: InvestigationStatus.FAILED, findings: 'network issue' }),
+      ], agents: [], onSpawnAgent: spawn,
+    };
+    const { result, rerender } = renderHook((props: Parameters<typeof useInvestigationsSectionState>[0]) => useInvestigationsSectionState(props), { initialProps });
     expect(result.current.activeAgentSummary).toEqual({ text: 'No active agents', tone: 'idle' });
     act(() => { result.current.setReportsSearch('network'); });
     expect(result.current.filteredInvestigations).toHaveLength(1);

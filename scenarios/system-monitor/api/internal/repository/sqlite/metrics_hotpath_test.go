@@ -18,9 +18,10 @@ func seedMetricCycles(t *testing.T, repo *Repository, n int) time.Time {
 	var last time.Time
 	for i := 0; i < n; i++ {
 		last = base.Add(time.Duration(i) * time.Second)
+		usage := float64(i % 100)
 		err := repo.SaveMetricCycle(context.Background(), fmt.Sprintf("cycle-%05d", i), last, []repository.MetricObservation{
-			{CollectorName: "cpu", Values: map[string]interface{}{"usage_percent": float64(i)}},
-			{CollectorName: "memory", Values: map[string]interface{}{"usage_percent": float64(i)}},
+			{CollectorName: "cpu", Values: map[string]interface{}{"usage_percent": usage}},
+			{CollectorName: "memory", Values: map[string]interface{}{"usage_percent": usage}},
 		})
 		if err != nil {
 			t.Fatalf("seed cycle %d: %v", i, err)
@@ -142,8 +143,8 @@ func TestGetLatestMetricsReturnsNewestCycleFromLargeTable(t *testing.T) {
 	if !latest.Timestamp.Equal(last) {
 		t.Fatalf("latest timestamp = %s, want %s", latest.Timestamp, last)
 	}
-	if latest.CPUUsage != 499 || latest.MemoryUsage != 499 {
-		t.Fatalf("latest values = cpu %v memory %v, want 499/499", latest.CPUUsage, latest.MemoryUsage)
+	if latest.CPUUsage != 99 || latest.MemoryUsage != 99 {
+		t.Fatalf("latest values = cpu %v (%+v) memory %v (%+v), want 99/99", latest.CPUUsage, latest.CPUState, latest.MemoryUsage, latest.MemoryState)
 	}
 }
 

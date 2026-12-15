@@ -1,0 +1,45 @@
+.admissions { display: grid; gap: .8rem; min-inline-size: 0; }
+.admissions__empty,
+.admissions__since { margin: 0; color: var(--color-text-secondary); font-size: .8rem; line-height: 1.5; }
+
+.admissions__families { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
+.admissions__family { display: grid; gap: .4rem; min-inline-size: 0; }
+.admissions__owner {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: .88rem;
+  font-weight: 650;
+  overflow-wrap: break-word;
+}
+.admissions__rows { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.admissions__row { display: grid; gap: .3rem; min-inline-size: 0; }
+.admissions__row-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .6rem; font-size: .75rem; }
+.admissions__pool { color: var(--color-text-secondary); }
+.admissions__counts { color: var(--color-foreground); }
+.admissions__bar { block-size: .55rem; }
+.admissions__reasons,
+.admissions__asked { margin: 0; color: var(--color-text-secondary); font-size: .72rem; line-height: 1.45; overflow-wrap: break-word; }
+.admissions__reasons { color: var(--color-warning-foreground); }
+
+.admissions__more > summary {
+  cursor: pointer;
+  color: var(--color-primary);
+  font-size: .8rem;
+  font-weight: 600;
+  min-block-size: 2.75rem;
+  display: flex;
+  align-items: center;
+}
+.admissions__more[open] > summary { margin-block-end: .5rem; }
+
+.admissions__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem .9rem;
+  margin: 0;
+  padding-block-start: .6rem;
+  border-block-start: var(--border-hairline) solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: .72rem;
+}
+.admissions__key > span { display: inline-flex; align-items: center; gap: .35rem; }

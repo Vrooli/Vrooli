@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,9 +23,9 @@ type fixedPressureCollector struct {
 }
 
 func TestMemoryPressureInvestigationIncludesKernelAccounting(t *testing.T) {
-	when := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
+	when := time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
 	sampler := &fakeSampler{}
-	svc := newPressureService(t, collectors.MemoryPressureNormal, sampler)
+	svc := newPressureServiceWithClock(t, collectors.MemoryPressureNormal, sampler, NewStubClock(when))
 	callsBefore := sampler.calls
 	svc.updateLatestSnapshot("cycle", when, []*collectors.MetricData{{CollectorName: "memory", Timestamp: when, Values: map[string]interface{}{
 		"kernel_unreclaimable_bytes_status": "measured", "kernel_unreclaimable_bytes": float64(13000),
@@ -109,10 +110,15 @@ func (c *fixedPressureCollector) Collect(context.Context) (*collectors.MetricDat
 
 func newPressureService(t *testing.T, level string, sampler procsampler.Sampler) *MonitorService {
 	t.Helper()
+	return newPressureServiceWithClock(t, level, sampler, NewStubClock(time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)))
+}
+
+func newPressureServiceWithClock(t *testing.T, level string, sampler procsampler.Sampler, clock *StubClock) *MonitorService {
+	t.Helper()
 	repo := memory.NewRepository()
 	collector := &fixedPressureCollector{BaseCollector: collectors.NewBaseCollector("pressure", time.Second), level: level}
 	svc := NewMonitorService(&config.Config{}, repo, infrastructure.NewStaticProvider(),
-		WithMonitorClock(NewStubClock(time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC))),
+		WithMonitorClock(clock),
 		WithCollectors(collector),
 		WithProcessSampling(repo, sampler, procsampler.NewAttributor(nil)))
 	svc.collectMetrics()
@@ -126,6 +132,7 @@ func TestGetMemoryPressure_AttributesContributorsWhenElevated(t *testing.T) {
 		{PID: 3, Comm: "sshd", FaultStatus: procsampler.FaultMeasured, SwapStatus: "measured"},
 	}}
 	svc := newPressureService(t, collectors.MemoryPressureCritical, sampler)
+	callsBeforeRead := sampler.calls
 
 	got, err := svc.GetMemoryPressure(context.Background())
 	if err != nil {
@@ -137,9 +144,34 @@ func TestGetMemoryPressure_AttributesContributorsWhenElevated(t *testing.T) {
 	if got.ContributorsStatus != "measured" || len(got.Contributors) != 2 {
 		t.Fatalf("contributors = %s %+v, want the two paging processes", got.ContributorsStatus, got.Contributors)
 	}
+	if sampler.calls != callsBeforeRead {
+		t.Fatalf("pressure read sampled the process table again: calls %d -> %d", callsBeforeRead, sampler.calls)
+	}
 	top := got.Contributors[0]
 	if top.PID != 2 || top.Owner != "system-monitor" || top.FaultCounter == "" {
 		t.Fatalf("top contributor = %+v, want pid 2 attributed to its system-monitor-api parent", top)
+	}
+}
+
+func TestGetMemoryPressureMarksScheduledContributorSnapshotStale(t *testing.T) {
+	now := time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
+	sampler := &fakeSampler{samples: []procsampler.ProcessSample{{PID: 44, Comm: "worker", FaultStatus: procsampler.FaultMeasured, MajorFaultsPerSecond: 10}}}
+	svc := newPressureServiceWithClock(t, collectors.MemoryPressureElevated, sampler, NewStubClock(now))
+	svc.mu.Lock()
+	svc.procSampleEvery = time.Second
+	svc.latestProcessSamplesAt = now.Add(-3 * time.Second)
+	svc.mu.Unlock()
+	callsBeforeRead := sampler.calls
+
+	got, err := svc.GetMemoryPressure(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Level != collectors.MemoryPressureElevated || got.ContributorsStatus != "stale" || got.ContributorsReason == "" || len(got.Contributors) != 0 {
+		t.Fatalf("pressure with stale process evidence = %+v", got)
+	}
+	if sampler.calls != callsBeforeRead {
+		t.Fatal("stale pressure response triggered an unscheduled process-table walk")
 	}
 }
 
@@ -181,6 +213,29 @@ func TestGetMemoryPressure_BeforeFirstSampleIsUnknown(t *testing.T) {
 	}
 	if got.Level != collectors.MemoryPressureUnknown {
 		t.Fatalf("level before sampling = %s, want unknown", got.Level)
+	}
+}
+
+func TestGetMemoryPressureStaleNormalBecomesUnknown(t *testing.T) {
+	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
+	clock := NewStubClock(at)
+	svc := newPressureServiceWithClock(t, collectors.MemoryPressureNormal, &fakeSampler{}, clock)
+	clock.Advance(3 * time.Second) // The fixture collector interval is one second.
+
+	got, err := svc.GetMemoryPressure(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Level != collectors.MemoryPressureUnknown || !strings.Contains(got.LevelReason, "stale") {
+		t.Fatalf("stale normal reading = %s (%s), want unknown with a stale reason", got.Level, got.LevelReason)
+	}
+	state := got.Signals[collectors.SignalPSIFullAvg60]
+	if state.Status != "stale" || state.FreshnessSeconds != 3 || state.FreshnessBudgetSeconds != 2 {
+		t.Fatalf("stale signal state = %+v, want stale at age 3s with a 2s budget", state)
+	}
+	evaluation := (memoryPressureRule{}).Evaluate(context.Background(), AlertSnapshot{Now: clock.Now(), Settings: defaultSettings, MemoryPressure: got})
+	if evaluation.Status == RuleSupported {
+		t.Fatalf("stale service projection produced a supported/clear alert result: %+v", evaluation)
 	}
 }
 

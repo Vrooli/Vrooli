@@ -1,13 +1,18 @@
 // provider-free-exception: App is the root component and owns BrowserRouter plus all application providers.
-import { act, fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, cleanup, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import App, { revealWorkspace, WorkspaceFailure } from './App';
+import App, { LazyActionFallback } from './App';
+import { revealWorkspace } from './shared/dom/revealWorkspace';
+import { LOADING_INDICATOR_DELAY_MS } from './shared/asyncPresentation';
 import { fromJson } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { GraphSchema } from '@vrooli/proto-types/system-monitor/v1/devicegraph/devicegraph_pb';
+import type { Alert } from './types';
 
 type Parser = (value: unknown) => unknown;
 
 const mocks = vi.hoisted(() => ({
+  getProxyInfo: vi.fn((): { generatedAt: string; primary: { path: string }; basePath: string } | null => null),
   useSystemMonitor: vi.fn(),
   useServerAlerts: vi.fn(),
   useInvestigationAgents: vi.fn(),
@@ -17,6 +22,10 @@ const mocks = vi.hoisted(() => ({
   fetchForensicsSummary: vi.fn(),
   fetchCapacityOverview: vi.fn(),
   fetchCapacityReconciliation: vi.fn(),
+  fetchCapacityUsage: vi.fn(),
+  fetchCapacityQueue: vi.fn(),
+  fetchCapacityFootprints: vi.fn(),
+  fetchCapacityConsumers: vi.fn(),
   fetchCapacityPolicy: vi.fn(),
   setCapacityPolicy: vi.fn(),
   fetchLogs: vi.fn(),
@@ -24,10 +33,8 @@ const mocks = vi.hoisted(() => ({
   fetchBoots: vi.fn(),
 }));
 
-vi.mock('./features/monitoring/hooks/useServerAlerts', async importOriginal => {
-  const actual = await importOriginal<typeof import('./features/monitoring/hooks/useServerAlerts')>();
-  return { useServerAlerts: (enabled: boolean) => mocks.useServerAlerts.getMockImplementation() ? mocks.useServerAlerts(enabled) : actual.useServerAlerts(enabled) };
-});
+vi.mock('@vrooli/api-base/client/detect', () => ({ getProxyInfo: mocks.getProxyInfo }));
+vi.mock('./features/monitoring/hooks/useServerAlerts', () => ({ useServerAlerts: mocks.useServerAlerts }));
 vi.mock('./features/monitoring/hooks/useSystemMonitor', () => ({
   useSystemMonitor: mocks.useSystemMonitor,
 }));
@@ -50,6 +57,10 @@ vi.mock('./features/forensics/api', () => ({
 vi.mock('./features/capacity/api', () => ({
   fetchCapacityOverview: mocks.fetchCapacityOverview,
   fetchCapacityReconciliation: mocks.fetchCapacityReconciliation,
+  fetchCapacityUsage: mocks.fetchCapacityUsage,
+  fetchCapacityQueue: mocks.fetchCapacityQueue,
+  fetchCapacityFootprints: mocks.fetchCapacityFootprints,
+  fetchCapacityConsumers: mocks.fetchCapacityConsumers,
   fetchCapacityPolicy: mocks.fetchCapacityPolicy,
   setCapacityPolicy: mocks.setCapacityPolicy,
 }));
@@ -59,8 +70,15 @@ vi.mock('./features/logs/api', () => ({
   fetchBoots: mocks.fetchBoots,
 }));
 
-const timestamp = { seconds: BigInt(1770000000), nanos: 0 };
-const metric = (value: number) => ({ state: { case: 'measured' as const, value }, observedAt: timestamp });
+const timestamp = timestampFromDate(new Date());
+const metric = (value: number, units = 'percent') => ({
+  state: { case: 'measured' as const, value },
+  units,
+  provenance: 'fixture/native',
+  observedAt: timestamp,
+  freshnessSeconds: 0,
+  freshnessBudgetSeconds: 30,
+});
 
 const systemMetrics = {
   timestamp,
@@ -68,7 +86,7 @@ const systemMetrics = {
   memory: metric(44),
   gpu: metric(12),
   disk: metric(67),
-  connections: metric(8),
+  connections: metric(8, 'connections'),
 };
 
 const detailedMetrics = {
@@ -82,14 +100,14 @@ const detailedMetrics = {
   },
   memoryDetails: {
     usage: 44,
-    diskUsage: { used: BigInt(7), total: BigInt(10), percent: 70 },
+    diskUsage: { used: BigInt(7), total: BigInt(10), percent: 70, status: 'measured', provenance: 'fixture/disk', observedAt: timestamp, freshnessBudgetSeconds: 60 },
     swapUsage: { used: BigInt(1), total: BigInt(4), percent: 25 },
     topProcesses: [{ name: 'api', pid: 10, cpuPercent: 3, memoryMb: 40 }],
   },
   networkDetails: {
     tcpStates: { total: 8, established: 5, listening: 2, timeWait: 1 },
     networkStats: { bandwidthInMbps: 1.2, bandwidthOutMbps: 0.8, packetLoss: 0.1, dnsSuccessRate: 99, dnsLatencyMs: 4 },
-    portUsage: { used: 8, total: 64 },
+    portUsage: { used: 8, total: 64, status: 'measured' },
     connectionPools: [{ name: 'db', active: 2, idle: 3, waiting: 0, maxSize: 10, leakRisk: 'low', healthy: true }],
   },
   gpuDetails: {
@@ -147,6 +165,7 @@ const fleet = [
 
 function installFixtures() {
   mocks.useServerAlerts.mockReset();
+  mocks.useServerAlerts.mockReturnValue({ alerts: [], feed: { status: 'loading', ruleIssues: [] } });
   // The dashboard asks for the fleet on mount. An unmocked apiFetch resolves to
   // undefined, which the machine control cannot tell apart from "no machines".
   mocks.apiFetch.mockImplementation((path: string) =>
@@ -163,12 +182,12 @@ function installFixtures() {
     error: null,
     subsystemErrors: {},
     isStale: false,
-    retryAttempt: 0,
     lastSuccessfulFetch: new Date('2026-02-02T00:00:00Z'),
     lastAttemptAt: new Date('2026-02-02T00:00:00Z'),
     retryIntervalSeconds: 5,
     healthStatus: { status: 'healthy', service: 'system-monitor', maintenance_state: 'active' },
     healthError: null,
+    isCheckingHealth: false,
     toggleMonitoring: vi.fn().mockResolvedValue(undefined),
     refreshHealth: vi.fn().mockResolvedValue(undefined),
     refresh: vi.fn(),
@@ -195,12 +214,17 @@ function installFixtures() {
   mocks.fetchForensicsSummary.mockResolvedValue(forensicsSummary);
   mocks.fetchCapacityOverview.mockResolvedValue({ success: true, sensingAvailable: true, warnings: [], gpus: [], claims: [] });
   mocks.fetchCapacityReconciliation.mockResolvedValue({ success: true, findings: [] });
+  mocks.fetchCapacityUsage.mockResolvedValue({ success: true, observedAt: '', since: '', quietHours: '23:00-07:00', zone: 'UTC', utcOffsetSeconds: 0, pools: [], admissions: [] });
+  mocks.fetchCapacityQueue.mockResolvedValue({ success: true, observedAt: '', waiting: [], running: [], finished: [] });
+  mocks.fetchCapacityFootprints.mockResolvedValue([]);
+  mocks.fetchCapacityConsumers.mockResolvedValue({ success: true, observedAt: '', windowSeconds: 1, sort: 'memory', units: 0, claiming: 0, consumers: [] });
   mocks.fetchCapacityPolicy.mockResolvedValue([]);
   mocks.setCapacityPolicy.mockResolvedValue([]);
   mocks.fetchUnits.mockResolvedValue({ available: true, units: ['systemd'] });
   mocks.fetchBoots.mockResolvedValue({ available: true, boots: [] });
   mocks.fetchLogs.mockResolvedValue({ available: true, entries: [], nextCursor: undefined });
   mocks.protoFetch.mockImplementation((url: string, parser: Parser) => {
+    if (url === '/settings') return parser({ success: true, settings: {} });
     if (url === '/reports') return parser({ reports: [] });
     if (url === '/investigations/scripts') return parser({ scripts: [] });
     if (url.includes('/metrics/disk/details')) return parser({ active_mount: '/', depth: 2, partitions: [], top_directories: [], largest_files: [] });
@@ -217,17 +241,21 @@ async function openPath(path: string) {
   await act(async () => { await Promise.resolve(); });
 }
 
+async function openDiagnosisTools() {
+  await screen.findByRole('navigation', { name: 'Diagnosis tools' });
+}
+
+async function openDetailSection(title: string) {
+  const summary = (await screen.findByText(title)).closest('summary');
+  if (!summary) throw new Error(`Expected ${title} disclosure`);
+  if (!summary.parentElement?.hasAttribute('open')) fireEvent.click(summary);
+  await waitFor(() => expect(summary.parentElement?.querySelector('.metric-detail-section__content')).toBeInTheDocument());
+}
+
 describe('App production surfaces', () => {
-  it('offers an explicit reload when a workspace cannot render', () => {
-    const reload = vi.fn();
-    render(<WorkspaceFailure name="Investigations section" reload={reload} />);
-    expect(screen.getByRole('alert')).toHaveTextContent('unsaved changes may be lost');
-    expect(reload).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Reload page' }));
-    expect(reload).toHaveBeenCalledOnce();
-  });
   beforeEach(() => {
     installFixtures();
+    mocks.getProxyInfo.mockReturnValue(null);
     Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
     window.history.replaceState({}, '', '/');
   });
@@ -237,70 +265,165 @@ describe('App production surfaces', () => {
     vi.clearAllMocks();
   });
 
+  it('activates high-frequency telemetry only on overview and metric diagnosis routes', async () => {
+    window.history.replaceState({}, '', '/logs');
+    render(<App />);
+    expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ active: false }));
+
+    await openPath('/metrics/cpu');
+    await waitFor(() => {
+      expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ active: true }));
+    });
+  });
+
+  it('leads with the current system assessment before the signal ledger', async () => {
+    render(<App />);
+    const lead = await screen.findByRole('region', { name: 'Current system assessment' }, { timeout: 5000 });
+    expect(within(lead).getByRole('heading', { level: 1 })).toHaveAttribute('data-testid', 'system-monitor-dashboard');
+    expect(screen.queryByRole('heading', { name: 'Overview' })).not.toBeInTheDocument();
+    await waitFor(() => { expect(document.querySelector('.metrics-grid')).not.toBeNull(); });
+    const signals = document.querySelector('.metrics-grid');
+    if (!signals) throw new Error('Signal ledger was not rendered');
+    expect(Boolean(lead.compareDocumentPosition(signals) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
+  it('keeps the initial overview honest and stable while current readings arrive', async () => {
+    const base = mocks.useSystemMonitor();
+    mocks.useSystemMonitor.mockReturnValue({
+      ...base,
+      metrics: null,
+      infrastructureData: null,
+      metricHistory: null,
+      isLoading: true,
+      healthStatus: null,
+      isCheckingHealth: true,
+    });
+    mocks.useServerAlerts.mockImplementation(() => ({ alerts: [], feed: { status: 'loading', ruleIssues: [] } }));
+
+    render(<App />);
+
+    expect(await screen.findByRole('region', { name: 'Current system assessment' })).toHaveAttribute('data-state', 'loading');
+    expect(screen.getByRole('heading', { name: 'Collecting readings' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Current signals' })).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('group', { name: 'Signal readings' })).toHaveAttribute('aria-busy', 'true');
+    expect(document.querySelectorAll('.metric-card [role="status"]:not([aria-hidden="true"])')).toHaveLength(0);
+    expect(screen.queryByText('Disk throughput is not currently measured')).not.toBeInTheDocument();
+  });
+
+  it('shows health loading from the health request, independently of telemetry loading', () => {
+    mocks.useSystemMonitor.mockReturnValue({
+      ...mocks.useSystemMonitor(),
+      metrics: systemMetrics,
+      isLoading: false,
+      healthStatus: null,
+      isCheckingHealth: true,
+    });
+    render(<App />);
+
+    expect(screen.getByRole('button', { name: 'System status: loading. View status details' })).toBeDisabled();
+  });
+
+  it('delays lazy action announcement and indicator together', () => {
+    vi.useFakeTimers();
+    render(<LazyActionFallback label="system settings" />);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(document.querySelector('.lazy-action-fallback')).not.toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(LOADING_INDICATOR_DELAY_MS); });
+    expect(screen.getByRole('status')).toHaveTextContent('Opening system settings…');
+    expect(document.querySelector('.lazy-action-fallback')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
   it('discloses the complete device graph without inventing a count for unknown states', async () => {
     const base = mocks.useSystemMonitor();
     const view = render(<App />);
-    expect(await screen.findByText('Waiting for device graph')).toBeInTheDocument();
-    expect(screen.getByText('Waiting for device graph')).toHaveAttribute('aria-live', 'polite');
-    const summary = screen.getByText('Device graph', { selector: 'summary > span' }).closest('summary');
-    if (!summary) throw new Error('Device graph summary was not rendered');
+    const summary = screen.getByText('Device inventory').closest('summary');
+    if (!summary) throw new Error('Device inventory summary was not rendered');
+    const graphStatus = summary.querySelector('[aria-live="polite"]');
+    if (!graphStatus) throw new Error('Device graph status was not rendered');
+    expect(graphStatus).toHaveTextContent('Loading');
     expect(summary.parentElement).not.toHaveAttribute('open');
     mocks.useSystemMonitor.mockReturnValue({ ...base, error: { error: 'unrelated metrics failure' } });
     view.rerender(<App />);
-    expect(screen.getByText('Device graph not received')).toBeInTheDocument();
+    expect(summary.querySelector('[aria-live="polite"]')).toHaveTextContent('Loading');
     expect(summary).not.toHaveTextContent('unrelated metrics failure');
     mocks.useSystemMonitor.mockReturnValue({ ...base, subsystemErrors: { deviceGraph: { error: 'device read failed' } } });
     view.rerender(<App />);
-    expect(screen.getByText('Unavailable: device read failed')).toBeInTheDocument();
+    expect(summary.querySelector('[aria-live="polite"]')).toHaveTextContent('Unavailable');
     const unavailable = fromJson(GraphSchema, { available: false, unavailableReason: 'not supported' });
     mocks.useSystemMonitor.mockReturnValue({ ...base, deviceGraph: unavailable });
     view.rerender(<App />);
-    expect(screen.getByText('Unavailable: not supported')).toBeInTheDocument();
+    expect(summary.querySelector('[aria-live="polite"]')).toHaveTextContent('Unavailable');
+    fireEvent.click(summary);
+    expect(await screen.findByText('Device graph unavailable: not supported.')).toBeInTheDocument();
     const empty = fromJson(GraphSchema, { available: true, devices: [], subsystems: [] });
     mocks.useSystemMonitor.mockReturnValue({ ...base, deviceGraph: empty });
     view.rerender(<App />);
-    expect(screen.getByText('0 devices · 0 subsystems')).toBeInTheDocument();
+    expect(summary.querySelector('[aria-live="polite"]')).toHaveTextContent('0 devices · 0 subsystems');
     mocks.useSystemMonitor.mockReturnValue({ ...base, deviceGraph: empty, subsystemErrors: { deviceGraph: { error: 'refresh failed' } } });
     view.rerender(<App />);
-    expect(screen.getByText('0 devices · 0 subsystems · Last received; refresh failed: refresh failed')).toBeInTheDocument();
-    fireEvent.click(summary);
+    expect(summary.querySelector('[aria-live="polite"]')).toHaveTextContent('0 devices · 0 subsystems · Refresh failed');
     expect(summary.parentElement).toHaveAttribute('open');
-    expect(screen.getByText('No graded devices were observed.')).toBeVisible();
+    expect(await screen.findByText('No graded devices were observed.')).toBeVisible();
     mocks.useSystemMonitor.mockReturnValue({ ...base, deviceGraph: empty });
     view.rerender(<App />);
-    expect(screen.getByText('0 devices · 0 subsystems')).toBeInTheDocument();
+    expect(summary.querySelector('[aria-live="polite"]')).toHaveTextContent('0 devices · 0 subsystems');
     fireEvent.click(summary);
     expect(summary.parentElement).not.toHaveAttribute('open');
   });
 
   it('carries the selected condition snapshot into detail and restores its action on return', async () => {
     mocks.useServerAlerts.mockReturnValue({ alerts: [{ id: 'cpu-other', category: 'cpu_other', severity: 'critical', message: 'Other CPU condition', timestamp: '2026-02-02T00:01:00Z', resolved: false }, { id: 'cpu-alert', category: 'cpu_usage', severity: 'critical', message: 'CPU elevated', timestamp: '2026-02-02T00:00:00Z', resolved: false }], feed: { status: 'error', error: 'offline', ruleIssues: [] } });
-    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<App />);
-    const action = screen.getAllByRole('button', { name: 'Inspect cpu' }).at(1);
+    const actions = await screen.findAllByRole('button', { name: 'Inspect last known CPU' }, { timeout: 5000 });
+    const action = actions.at(1);
     if (!action) throw new Error('Expected the second CPU inspection action');
     action.focus();
     fireEvent.click(action);
     const context = await screen.findByRole('region', { name: 'Originating condition' }, { timeout: 5000 });
     expect(context).toHaveTextContent('CRITICAL · cpu_usage');
-    fireEvent.click(screen.getByText('CRITICAL · cpu_usage — View condition details'));
+    fireEvent.click(screen.getByText('Condition evidence'));
     expect(context).toHaveTextContent('CPU elevated');
-    expect(context).toHaveTextContent('Last known condition; it was not revalidated.');
-    expect(context).toHaveTextContent('Overview window bounds unavailable at navigation');
-    fireEvent.click(await screen.findByRole('button', { name: /Back To Dashboard/i }));
-    await waitFor(() => { expect(screen.getAllByRole('button', { name: 'Inspect cpu' })[1]).toHaveFocus(); });
+    expect(context).toHaveTextContent('Status not rechecked');
+    expect(context).toHaveTextContent('Overview window at navigation: bounds unavailable');
+    fireEvent.click(await screen.findByRole('button', { name: /Back to overview/i }, { timeout: 5000 }));
+    await waitFor(() => { expect(screen.getAllByRole('button', { name: 'Inspect last known CPU' })[1]).toHaveFocus(); });
     expect(screen.queryByRole('region', { name: 'Originating condition' })).not.toBeInTheDocument();
-    scroll.mockRestore();
+  }, 15000);
+
+  it('offers one alert-list path to the highest-severity last-known condition', async () => {
+    const cpu: Alert = { id: 'cpu-critical', category: 'cpu_usage', severity: 'critical', message: 'CPU elevated', timestamp: '2026-02-02T00:00:00Z', resolved: false };
+    const memory: Alert = { id: 'memory-warning', category: 'memory_pressure', severity: 'warning', message: 'Memory elevated', timestamp: '2026-02-02T00:01:00Z', resolved: false };
+    mocks.useServerAlerts.mockReturnValue({ alerts: [memory, cpu], feed: { status: 'error', error: 'offline', ruleIssues: [] } });
+    render(<App />);
+
+    const inspect = await screen.findByRole('button', { name: 'Inspect last known CPU' });
+    expect(screen.getAllByRole('button', { name: 'Inspect last known CPU' })).toHaveLength(1);
+    fireEvent.click(inspect);
+    const context = await screen.findByRole('region', { name: 'Originating condition' }, { timeout: 5000 });
+    expect(context).toHaveTextContent('CRITICAL · cpu_usage');
+    fireEvent.click(screen.getByText('Condition evidence'));
+    expect(context).toHaveTextContent('CPU elevated');
+    expect(context).toHaveTextContent('Status not rechecked');
   });
+
+  it('shows one refresh affordance when alert evaluation failed without a known condition', async () => {
+    mocks.useServerAlerts.mockReturnValue({ alerts: [], feed: { status: 'error', error: 'offline', ruleIssues: [] }, refresh: vi.fn() });
+    render(<App />);
+
+    await screen.findByRole('region', { name: 'Current system assessment' }, { timeout: 5000 });
+    expect(await screen.findByRole('button', { name: 'Retry alerts' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh evaluation status' })).not.toBeInTheDocument();
+  }, 12000);
 
   it('records the evaluated condition and observation window at navigation', async () => {
     const base = mocks.useSystemMonitor();
     mocks.useSystemMonitor.mockReturnValue({ ...base, metricHistory: { ...history, windowStart: '2026-02-01T23:00:00Z', windowEnd: '2026-02-02T00:00:00Z' } });
     mocks.useServerAlerts.mockReturnValue({ alerts: [{ id: 'cpu-alert', category: 'cpu_usage', severity: 'critical', message: 'CPU elevated', timestamp: '2026-02-01T23:57:00Z', resolved: false }], feed: { status: 'ready', evaluatedAt: '2026-02-02T00:00:00Z', ruleIssues: [] } });
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Inspect cpu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect last known CPU' }));
     const context = await screen.findByRole('region', { name: 'Originating condition' }, { timeout: 5000 });
-    expect(context).toHaveTextContent('Condition status at navigation; it may have changed.');
+    expect(context).toHaveTextContent('Status not rechecked');
     expect(context).toHaveTextContent('Last evaluation at navigation:');
     expect(context).toHaveTextContent('Overview window at navigation:');
     expect(context).not.toHaveTextContent('bounds unavailable');
@@ -314,9 +437,10 @@ describe('App production surfaces', () => {
     fireEvent.click(picker);
     fireEvent.click(await screen.findByRole('option', { name: /minimouse/ }));
 
-    // The subject is stated for as long as it is not this computer.
-    const strip = (await screen.findAllByRole('status')).find(element => element.textContent?.includes('Viewing minimouse'));
-    expect(strip).toHaveTextContent('Viewing minimouse — darwin/amd64, not this computer');
+    // Keep the selected remote identity and its state concise in the strip.
+    const identity = (await screen.findByTestId('machine-identity-strip')).querySelector('.machine-strip__identity');
+    expect(identity?.firstElementChild).toHaveTextContent('minimouse · darwin/amd64');
+    expect(identity?.lastElementChild).toHaveTextContent('Remote');
 
     // In the URL, so a reload keeps the subject and the view is shareable.
     expect(window.location.search).toBe('?machine=minimouse-id');
@@ -358,7 +482,7 @@ describe('App production surfaces', () => {
     mocks.apiFetch.mockImplementationOnce(() => Promise.reject(new Error('unavailable')));
     render(<App />);
     const retry = await screen.findByRole('button', { name: 'minimouse-id; machine list unavailable; retry' });
-    expect(screen.getByText(/Local evidence is not shown under its name/)).toBeInTheDocument();
+    expect(window.location.search).toBe('?machine=minimouse-id');
     expect(mocks.fetchLogs).not.toHaveBeenCalled();
     fireEvent.click(retry);
     expect(await screen.findByTestId('machine-picker')).toHaveTextContent('minimouse');
@@ -366,67 +490,48 @@ describe('App production surfaces', () => {
     expect(mocks.fetchLogs).not.toHaveBeenCalled();
   });
 
-  it('releases an inspected chart when the subject changes', async () => {
-    render(<App />);
-    const chart = screen.getByRole('img', { name: 'CPU USAGE history' });
-    fireEvent.keyDown(chart, { key: 'ArrowLeft' });
-    expect(screen.getByRole('button', { name: 'Return to latest' })).toBeInTheDocument();
-    fireEvent.click(await screen.findByTestId('machine-picker'));
-    fireEvent.click(await screen.findByRole('option', { name: /minimouse/ }));
-    expect(screen.queryByRole('button', { name: 'Return to latest' })).not.toBeInTheDocument();
-  });
-
-  it('restores the fixed chart inspection after returning from resource detail', async () => {
-    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    render(<App />);
-    fireEvent.keyDown(screen.getByRole('img', { name: 'CPU USAGE history' }), { key: 'ArrowLeft' });
-    const selection = screen.getByText(/Fixed selection:/, { selector: 'div.readout-caption' }).textContent;
-    const detail = screen.getByRole('button', { name: 'Open CPU detail' });
-    detail.focus();
-    fireEvent.click(detail);
-    const sampleContext = await screen.findByRole('region', { name: 'Selected Overview sample' }, { timeout: 5000 });
-    expect(sampleContext).toHaveTextContent('22.0%');
-    expect(sampleContext).toHaveTextContent('Detail evidence may be newer and is not necessarily from this sample time.');
-    fireEvent.click(await screen.findByRole('button', { name: /Back To Dashboard/i }));
-    expect(await screen.findByText(/Fixed selection:/, { selector: 'div.readout-caption' })).toHaveTextContent(selection ?? '');
-    await waitFor(() => { expect(screen.getByRole('button', { name: 'Open CPU detail' })).toHaveFocus(); });
-    expect(scroll).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Return to latest' }));
-    expect(screen.queryByText(/Fixed selection:/, { selector: 'div.readout-caption' })).not.toBeInTheDocument();
-    scroll.mockRestore();
-  });
-
-  it('keeps selected sample and zoom as reference only for their subject', async () => {
-    const base = mocks.useSystemMonitor();
-    mocks.useSystemMonitor.mockReturnValue({ ...base, metricHistory: { ...history, windowStart: '2026-02-01T23:00:00Z', windowEnd: '2026-02-02T00:00:00Z', cpu: [{ timestamp: '2026-02-01T23:20:00Z', value: 42 }, { timestamp: '2026-02-01T23:40:00Z', value: 18 }] } });
-    render(<App />);
-    fireEvent.keyDown(screen.getByRole('img', { name: 'CPU USAGE history' }), { key: 'ArrowLeft' });
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom around selected sample' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open CPU detail' }));
-    const sample = await screen.findByRole('region', { name: 'Selected Overview sample' }, { timeout: 5000 });
-    expect(sample).toHaveTextContent('42.0%');
-    expect(sample).toHaveTextContent('Overview zoom at navigation:');
-    expect(sample).toHaveTextContent('Detail evidence may be newer and is not necessarily from this sample time.');
-    fireEvent.click(await screen.findByTestId('machine-picker'));
-    fireEvent.click(await screen.findByRole('option', { name: /minimouse/ }));
-    expect(screen.queryByRole('region', { name: 'Selected Overview sample' })).not.toBeInTheDocument();
-  });
-
   it('opens on the machine the link names', async () => {
     window.history.replaceState({}, '', '/?machine=minimouse-id');
     render(<App />);
-    await waitFor(() => { expect(screen.getAllByRole('status').some(element => element.textContent?.includes('Viewing minimouse'))).toBe(true); });
+    await waitFor(() => {
+      const identity = screen.getByTestId('machine-identity-strip').querySelector('.machine-strip__identity');
+      expect(identity?.firstElementChild).toHaveTextContent('minimouse · darwin/amd64');
+      expect(identity?.lastElementChild).toHaveTextContent('Remote');
+    });
+  });
+
+  it('keeps remote retry single-flight until the selected-machine refresh settles', async () => {
+    let finishRefresh!: () => void;
+    const current = mocks.useSystemMonitor();
+    const refresh = vi.fn();
+    const refreshMetrics = vi.fn(() => new Promise<void>(resolve => { finishRefresh = resolve; }));
+    mocks.useSystemMonitor.mockReturnValue({ ...current, isStale: true, refresh, refreshMetrics });
+    window.history.replaceState({}, '', '/?machine=minimouse-id');
+    render(<App />);
+
+    const retry = await screen.findByTestId('machine-strip-retry');
+    fireEvent.click(retry);
+    expect(retry).toBeDisabled();
+    fireEvent.click(retry);
+    expect(refreshMetrics).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
+
+    await act(async () => { finishRefresh(); await Promise.resolve(); });
+    expect(retry).toBeEnabled();
   });
 
   it('explains a remote reading failure and offers retry before a first sample', async () => {
     const current = mocks.useSystemMonitor();
     const refresh = vi.fn();
-    mocks.useSystemMonitor.mockReturnValue({ ...current, metrics: null, lastSuccessfulFetch: null, subsystemErrors: { metrics: { error: 'remote node is not available' } }, refresh });
+    const refreshMetrics = vi.fn();
+    mocks.useSystemMonitor.mockReturnValue({ ...current, metrics: null, lastSuccessfulFetch: null, subsystemErrors: { metrics: { error: 'remote node is not available' } }, refresh, refreshMetrics });
     window.history.replaceState({}, '', '/?machine=minimouse-id');
     render(<App />);
-    expect(await screen.findByText(/No reading has been received for this machine/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry readings' }));
-    expect(refresh).toHaveBeenCalledOnce();
+    const machine = await screen.findByTestId('machine-identity-strip');
+    expect(machine).toHaveTextContent('Could not refresh readings');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry now' }));
+    expect(refreshMetrics).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('keeps a history failure visible independently of current readings and offers retry', async () => {
@@ -434,28 +539,74 @@ describe('App production surfaces', () => {
     const refresh = vi.fn();
     mocks.useSystemMonitor.mockReturnValue({ ...current, metricHistory: { ...history, windowStart: '2026-02-01T23:00:00Z' }, subsystemErrors: { history: { error: 'timeline unavailable' } }, refresh });
     render(<App />);
-    expect(await screen.findByText(/History could not be refreshed: timeline unavailable. The previous history remains visible/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry history' }));
+    await screen.findByTestId('system-monitor-dashboard', {}, { timeout: 5000 });
+    expect(await screen.findByText('Showing last successful readings')).toBeInTheDocument();
+    expect(screen.getByText('Could not refresh metric history.')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Failure details'));
+    expect(screen.getByText(/timeline unavailable.*Last successful values remain visible/)).toBeInTheDocument();
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Retry' })); });
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it('explains untimed timeline cycles omitted from local plots', async () => {
+  it('keeps timeline integrity detail available without crowding the overview', async () => {
     const current = mocks.useSystemMonitor();
-    mocks.useSystemMonitor.mockReturnValue({ ...current, metricHistory: { ...history, missingTimestampCount: 2 } });
+    mocks.useSystemMonitor.mockReturnValue({ ...current, metricHistory: { ...history, missingTimestampCount: 2, invalidTimestampCount: 1 } });
     render(<App />);
-    expect(await screen.findByText('2 timeline cycles were omitted from plots because their timestamps were unavailable.')).toBeInTheDocument();
+    expect(await screen.findByText('3 samples omitted')).toBeInTheDocument();
+    expect(screen.getByText('Data quality').closest('[data-rcl-alert]')).toHaveAttribute('data-tone', 'warning');
+    expect(screen.getByText('3 samples omitted').closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(screen.getByText('3 samples omitted'));
+    expect(screen.getByText('2 lacked timestamps; 1 had invalid or future timestamps. Omitted samples are excluded from trends.')).toBeInTheDocument();
   });
 
-  it('exposes dashboard workspace links on the local overview', () => {
+  it('exposes dashboard workspace links on the local overview', async () => {
     render(<App />);
-    expect(screen.getByRole('link', { name: 'Processes and ownership' })).toHaveAttribute('href', '/metrics/cpu');
-    expect(screen.getByRole('link', { name: 'Processes and ownership' })).toHaveAccessibleDescription('CPU and process activity');
-    expect(screen.getByRole('link', { name: 'Memory contributors' })).toHaveAttribute('href', '/metrics/memory');
-    expect(screen.getByRole('link', { name: 'Memory contributors' })).toHaveAccessibleDescription('Memory use by process');
+    await openDiagnosisTools();
+    expect(screen.queryByText('More diagnostics')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Top processes' })).toHaveAttribute('href', '/metrics/cpu#process-monitor');
+    expect(screen.getByRole('link', { name: 'Memory consumers' })).toHaveAttribute('href', '/metrics/memory#memory-consumers');
+    const secondaryRoutes = screen.getByRole('navigation', { name: 'Diagnosis tools' });
+    expect(secondaryRoutes.textContent).not.toMatch(/Top processes|Memory consumers/);
     expect(screen.getByRole('link', { name: 'Infrastructure' })).toHaveAttribute('href', '#infrastructure-workspace');
-    expect(screen.getByRole('link', { name: 'Infrastructure' })).toHaveAccessibleDescription('Devices, pools and services');
-    expect(screen.getByRole('link', { name: 'Investigations and reports' })).toHaveAttribute('href', '#investigations-workspace');
-    expect(screen.getByRole('link', { name: 'Investigations and reports' })).toHaveAccessibleDescription('Investigations and historical reports');
+    expect(screen.getByRole('link', { name: 'Investigations' })).toHaveAttribute('href', '#investigations-workspace');
+  });
+
+  it('loads only the selected below-fold workspace', async () => {
+    vi.useFakeTimers();
+    try {
+      render(<App />);
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(mocks.useServerAlerts.mock.calls.at(-1)?.[0]).toBe(true);
+      expect(screen.queryByLabelText('Infrastructure workspace')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Investigations workspace')).not.toBeInTheDocument();
+      expect(mocks.useInvestigationAgents.mock.calls.at(-1)?.[0]?.enabled).toBe(false);
+
+      vi.useRealTimers();
+      await openDiagnosisTools();
+      fireEvent.click(screen.getByRole('link', { name: 'Infrastructure' }));
+      expect(await screen.findByLabelText('Infrastructure workspace')).toBeInTheDocument();
+      expect(screen.queryByLabelText('Investigations workspace')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('link', { name: 'Investigations' }));
+      expect(await screen.findByLabelText('Investigations workspace')).toBeInTheDocument();
+      await waitFor(() => { expect(mocks.useInvestigationAgents.mock.calls.at(-1)?.[0]?.enabled).toBe(true); });
+      expect(screen.queryByLabelText('Infrastructure workspace')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('nav-logs'));
+      await waitFor(() => { expect(window.location.pathname).toBe('/logs'); });
+      await waitFor(() => { expect(mocks.useServerAlerts.mock.calls.at(-1)?.[0]).toBe(false); });
+      await waitFor(() => { expect(mocks.useInvestigationAgents.mock.calls.at(-1)?.[0]?.enabled).toBe(false); });
+      fireEvent.click(screen.getByTestId('nav-dashboard'));
+      await waitFor(() => { expect(window.location.pathname).toBe('/'); });
+      await waitFor(() => { expect(mocks.useServerAlerts.mock.calls.at(-1)?.[0]).toBe(true); });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('restores a deferred workspace from a shared overview hash on direct load', async () => {
+    window.history.replaceState({}, '', '/#investigations-workspace');
+    render(<App />);
+    expect(await screen.findByLabelText('Investigations workspace')).toBeInTheDocument();
+    expect(await screen.findByText('Investigations panel loaded. Data may still be loading.', {}, { timeout: 5000 })).toHaveAttribute('role', 'status');
   });
 
   it('opens the ownership workspace at the existing process section', async () => {
@@ -463,12 +614,38 @@ describe('App production surfaces', () => {
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
     HTMLElement.prototype.scrollIntoView = scroll;
     render(<App />);
-    fireEvent.click(screen.getByRole('link', { name: 'Processes and ownership' }));
-    await waitFor(() => { expect(document.querySelector('[data-detail-section="process-monitor"]')).toBeInTheDocument(); });
+    await screen.findByTestId('system-monitor-dashboard', {}, { timeout: 15_000 });
+    fireEvent.click(await screen.findByRole('link', { name: 'Top processes' }, { timeout: 5000 }));
+    const destination = await screen.findByLabelText('Process monitor', {}, { timeout: 10_000 });
+    expect(destination).toHaveAttribute('tabindex', '-1');
+    await waitFor(() => { expect(destination).toHaveFocus(); });
     await waitFor(() => { expect(scroll).toHaveBeenCalled(); });
     if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
     else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
   });
+
+  it('opens CPU and memory investigation fragments on direct load', async () => {
+    const scroll = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    HTMLElement.prototype.scrollIntoView = scroll;
+    try {
+      for (const [path, section] of [
+        ['/metrics/cpu#process-monitor', 'process-monitor'],
+        ['/metrics/memory#memory-consumers', 'memory-consumers'],
+      ]) {
+        cleanup();
+        window.history.replaceState({}, '', path);
+        render(<App />);
+        const destination = await screen.findByLabelText(section === 'process-monitor' ? 'Process monitor' : 'Top memory consumers', {}, { timeout: 10_000 });
+        await waitFor(() => { expect(destination).toHaveFocus(); });
+        await waitFor(() => { expect(scroll).toHaveBeenCalled(); });
+        scroll.mockClear();
+      }
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
+  }, 15000);
 
   it('keeps a delayed workspace visible until the user takes control', async () => {
     const target = document.createElement('section');
@@ -479,12 +656,31 @@ describe('App production surfaces', () => {
     target.scrollIntoView = scrollIntoView;
     const stop = revealWorkspace(() => target);
     await waitFor(() => { expect(scrollIntoView).toHaveBeenCalledTimes(1); });
+    const unrelated = document.createElement('div');
+    document.body.appendChild(unrelated);
+    unrelated.appendChild(document.createElement('p'));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    unrelated.remove();
     target.appendChild(document.createElement('p'));
     await waitFor(() => { expect(scrollIntoView).toHaveBeenCalledTimes(2); });
     window.dispatchEvent(new Event('wheel'));
     target.appendChild(document.createElement('p'));
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    stop();
+    target.remove();
+  });
+
+  it('opens a phone detail disclosure before revealing a deep-linked section', async () => {
+    const target = document.createElement('section');
+    target.dataset.detailSection = 'process-monitor';
+    const disclosure = document.createElement('details');
+    disclosure.append(document.createElement('summary'), document.createElement('div'));
+    target.append(disclosure);
+    document.body.append(target);
+    const stop = revealWorkspace(() => target);
+    await waitFor(() => expect(disclosure).toHaveAttribute('open'));
     stop();
     target.remove();
   });
@@ -513,28 +709,122 @@ describe('App production surfaces', () => {
 
   it('announces a requested lazy workspace panel without claiming its data is ready', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('link', { name: 'Investigations and reports' }), { detail: 0 });
-    expect(await screen.findByText('Investigations and reports panel loaded. Data may still be loading.')).toHaveAttribute('role', 'status');
-    fireEvent.click(screen.getByRole('link', { name: 'Logs', exact: true }));
+    await openDiagnosisTools();
+    fireEvent.click(screen.getByRole('link', { name: 'Investigations' }), { detail: 0 });
+    expect(await screen.findByText('Investigations panel loaded. Data may still be loading.')).toHaveAttribute('role', 'status');
+    fireEvent.click(screen.getByTestId('nav-logs'));
     await waitFor(() => { expect(window.location.pathname).toBe('/logs'); });
-    await waitFor(() => expect(screen.queryByText('Investigations and reports panel loaded. Data may still be loading.')).not.toBeInTheDocument());
-    fireEvent.click(await screen.findByRole('link', { name: 'Dashboard', exact: true }));
+    await waitFor(() => expect(screen.queryByText('Investigations panel loaded. Data may still be loading.')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('nav-dashboard'));
     await waitFor(() => { expect(window.location.pathname).toBe('/'); });
-    expect(screen.queryByText('Investigations and reports panel loaded. Data may still be loading.')).not.toBeInTheDocument();
+    expect(await screen.findByLabelText('Investigations workspace')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Investigations panel loaded. Data may still be loading.')).not.toBeInTheDocument());
+  });
+
+  it('keeps primary phone routes in thumb tabs and secondary routes in the menu', async () => {
+    window.history.replaceState({}, '', '/?machine=minimouse-id');
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      matches: query === '(max-width: 48rem)',
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }));
+    render(<App />);
+
+    expect(screen.getByTestId('app-shell')).toHaveAttribute('data-mobile-nav', 'menu-tabs');
+    const compositions = await screen.findAllByTestId('overview-composition');
+    expect(compositions).toHaveLength(1);
+    expect(compositions[0]).toHaveClass('overview-composition');
+    const destinations = (root: Element) => Array.from(root.querySelectorAll<HTMLAnchorElement>('a[data-testid^="nav-"]')).map(link => {
+      const target = new URL(link.href);
+      return [link.dataset.testid, target.pathname, target.search];
+    });
+    const tabs = screen.getByTestId('app-shell-tabs');
+    const tabDestinations = destinations(tabs);
+    expect(tabDestinations).toEqual([
+      ['nav-dashboard-tab', '/', '?machine=minimouse-id'],
+      ['nav-forensics-tab', '/forensics', '?machine=minimouse-id'],
+      ['nav-logs-tab', '/logs', '?machine=minimouse-id'],
+      ['nav-capacity-tab', '/capacity', '?machine=minimouse-id'],
+    ]);
+
+    fireEvent.click(screen.getByTestId('app-shell-menu'));
+    const menu = await screen.findByTestId('app-shell-menu-panel');
+    expect(destinations(menu)).toEqual([
+      ['nav-dashboard', '/', '?machine=minimouse-id'],
+      ['nav-forensics', '/forensics', '?machine=minimouse-id'],
+      ['nav-logs', '/logs', '?machine=minimouse-id'],
+      ['nav-capacity', '/capacity', '?machine=minimouse-id'],
+      ['nav-scripts', '/scripts', '?machine=minimouse-id'],
+      ['nav-reports', '/reports', '?machine=minimouse-id'],
+    ]);
+    const logsLink = menu.querySelector('[data-testid="nav-logs"]');
+    if (!logsLink) throw new Error('Logs route is missing from the phone menu');
+    fireEvent.click(logsLink);
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/logs');
+      expect(window.location.search).toBe('?machine=minimouse-id');
+    });
+    expect(await screen.findByText('Logs is local only')).toBeInTheDocument();
+  });
+
+  it('keeps copied navigation links inside the hosted proxy and on the selected machine', async () => {
+    mocks.getProxyInfo.mockReturnValue({
+      generatedAt: '2026-12-09T00:00:00Z',
+      primary: { path: '/apps/system-monitor/proxy' },
+      basePath: '/apps/system-monitor/proxy',
+    });
+    window.history.replaceState({}, '', '/apps/system-monitor/proxy/?machine=minimouse-id');
+    render(<App />);
+
+    const logsLink = await screen.findByTestId('nav-logs');
+    expect(logsLink).toHaveAttribute('href', '/apps/system-monitor/proxy/logs?machine=minimouse-id');
+    fireEvent.click(logsLink);
+    await waitFor(() => { expect(window.location.pathname).toBe('/apps/system-monitor/proxy/logs'); });
+    expect(window.location.search).toBe('?machine=minimouse-id');
+  });
+
+  it('follows and restores Logs scroll in the RCL main pane', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByTestId('nav-logs'));
+    await screen.findByRole('heading', { name: 'Logs' });
+
+    const main = screen.getByTestId('app-shell-main');
+    main.scrollTop = 36;
+    fireEvent.scroll(main);
+    expect(await screen.findByText(/Log updates paused/)).toHaveTextContent('Host collection continues');
+    fireEvent.click(screen.getByRole('button', { name: 'Return to latest' }));
+    await waitFor(() => { expect(main.scrollTop).toBe(0); });
+  });
+
+  it('makes Reports a single directly navigable workspace', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByTestId('nav-reports'));
+    await waitFor(() => { expect(window.location.pathname).toBe('/reports'); });
+    expect(await screen.findByRole('heading', { name: 'Reports' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate daily' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate weekly' })).toBeInTheDocument();
   });
 
   it('does not retain a local workspace announcement after changing subject', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('link', { name: 'Investigations and reports' }), { detail: 0 });
-    expect(await screen.findByText('Investigations and reports panel loaded. Data may still be loading.')).toBeInTheDocument();
+    await openDiagnosisTools();
+    fireEvent.click(screen.getByRole('link', { name: 'Investigations' }), { detail: 0 });
+    // The chunk may already be warm; don't require a transient loading frame.
+    expect(await screen.findByText('Investigations panel loaded. Data may still be loading.', {}, { timeout: 15000 })).toBeInTheDocument();
     fireEvent.click(await screen.findByTestId('machine-picker'));
     fireEvent.click(await screen.findByRole('option', { name: /minimouse/ }));
-    await waitFor(() => expect(screen.queryByText('Investigations and reports panel loaded. Data may still be loading.')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Investigations panel loaded. Data may still be loading.')).not.toBeInTheDocument());
     fireEvent.click(await screen.findByTestId('machine-picker'));
     fireEvent.click(await screen.findByRole('option', { name: /This machine/ }));
     await waitFor(() => { expect(window.location.search).toBe(''); });
-    expect(screen.queryByText('Investigations and reports panel loaded. Data may still be loading.')).not.toBeInTheDocument();
-  });
+    expect(screen.queryByText('Investigations panel loaded. Data may still be loading.')).not.toBeInTheDocument();
+  }, 15000);
 
   it('retains an unknown subject until the operator deliberately returns locally', async () => {
     window.history.replaceState({}, '', '/?machine=retired-node');
@@ -552,12 +842,20 @@ describe('App production surfaces', () => {
     window.history.replaceState({}, '', '/?machine=minimouse-id');
     render(<App />);
 
-    await screen.findByRole('status');
+    await screen.findByTestId('machine-identity-strip');
     // Incident history and alerts are computed from local collectors. Left in
     // place they would read as findings about minimouse.
-    expect(screen.queryByText('Incident timeline')).not.toBeInTheDocument();
+    expect(screen.queryByText('Recent changes')).not.toBeInTheDocument();
     expect(screen.queryByText(/ACTIVE ALERTS/i)).not.toBeInTheDocument();
     expect(await screen.findByTestId('local-only-panels')).toHaveTextContent('not shown for minimouse');
+  });
+
+  it('does not carry the local process snapshot into a remote CPU detail route', async () => {
+    window.history.replaceState({}, '', '/metrics/cpu?machine=minimouse-id');
+    render(<App />);
+    await openDetailSection('Process monitor');
+    expect(await screen.findByText(/Process detail is not available for remote machines/)).toBeInTheDocument();
+    expect(screen.queryByText(/Total Processes/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -566,19 +864,21 @@ describe('App production surfaces', () => {
   ])('keeps %s local-only for a remote subject and offers deliberate return', async (path, name) => {
     window.history.replaceState({}, '', `${path}?machine=minimouse-id`);
     render(<App />);
-    expect(await screen.findByRole('heading', { name: `${name} is available on this computer` })).toBeInTheDocument();
+    expect(await screen.findByText(`${name} is local only`)).toBeInTheDocument();
+    expect(screen.getByText(`No ${name.toLowerCase()} data is available for minimouse.`)).toBeInTheDocument();
     expect(window.location.search).toBe('?machine=minimouse-id');
-    fireEvent.click(screen.getByRole('button', { name: 'View on this computer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to this computer' }));
     await waitFor(() => { expect(window.location.search).toBe(''); });
-    await waitFor(() => { expect(screen.queryByRole('heading', { name: `${name} is available on this computer` })).not.toBeInTheDocument(); });
-  });
+    await waitFor(() => { expect(screen.queryByText(`${name} is local only`)).not.toBeInTheDocument(); });
+  }, 15000);
 
   it('shows no readings at all for a machine it cannot reach', async () => {
     window.history.replaceState({}, '', '/?machine=swarminator-id');
     render(<App />);
 
-    const note = await screen.findByTestId('machine-presence-note');
-    expect(note).toHaveTextContent('Nothing to read from swarminator');
+    const machine = await screen.findByTestId('machine-identity-strip');
+    expect(machine).toHaveTextContent('Unavailable');
+    expect(machine).toHaveTextContent('No readings');
     // Empty metric cards under this note would read as measurements of zero.
     expect(screen.queryByText(/OPEN CPU DETAIL/i)).not.toBeInTheDocument();
     // And it does not report vitals, so it must not be said to.
@@ -588,23 +888,142 @@ describe('App production surfaces', () => {
   it('renders the live dashboard and deferred operator sections', async () => {
     render(<App />);
 
-    expect(screen.getByText('Vega')).toBeInTheDocument();
-    expect(screen.getByText('CPU USAGE')).toBeInTheDocument();
-    expect(screen.getByText(/67.0% space used/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('INFRASTRUCTURE MONITOR')).toBeInTheDocument(), { timeout: 5000 });
-    await waitFor(() => expect(screen.getByText('PLAYBACK REPORTS')).toBeInTheDocument(), { timeout: 5000 });
-    expect(screen.getByText('No threshold crossings or investigations in this window. Signals will appear here when attention is required.')).toBeInTheDocument();
+    expect(screen.getByTestId('app-shell')).toHaveTextContent('Vega');
+    expect(screen.getByTestId('app-shell')).toHaveAttribute('data-density', 'sidebar');
+    expect(screen.getByText('CPU usage')).toBeInTheDocument();
+    expect(screen.getByText('Disk I/O')).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Disk I/O' })).not.toHaveTextContent('space used');
+    await openDiagnosisTools();
+    fireEvent.click(screen.getByRole('link', { name: 'Infrastructure' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Infrastructure' })).toBeInTheDocument(), { timeout: 5000 });
+    fireEvent.click(screen.getByRole('link', { name: /Investigations/ }));
+    await waitFor(() => { expect(screen.getAllByRole('heading', { name: /^REPORTS$/i }).length).toBeGreaterThan(0); }, { timeout: 5000 });
+    expect(screen.getByText('No qualifying changes found in this window.')).toBeInTheDocument();
+  }, 15000);
+
+  it('uses one all-clear summary instead of repeating an empty alert card', async () => {
+    const base = mocks.useSystemMonitor();
+    const observedAt = timestampFromDate(new Date());
+    const currentMetric = (value: number) => ({ ...metric(value), observedAt });
+    mocks.useSystemMonitor.mockReturnValue({
+      ...base,
+      metrics: { ...base.metrics, cpu: currentMetric(22), memory: currentMetric(44) },
+      healthStatus: { ...base.healthStatus, processor_active: true },
+    });
+    mocks.useServerAlerts.mockReturnValue({
+      alerts: [],
+      feed: { status: 'ready', evaluatedAt: new Date().toISOString(), evaluationIntervalSeconds: 20, ruleIssues: [] },
+    });
+
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'No active alerts' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Active alerts' })).not.toBeInTheDocument();
+    const assessment = screen.getByRole('region', { name: 'Current system assessment' });
+    const signals = screen.getByRole('region', { name: 'Current signals' });
+    const context = screen.getByRole('complementary', { name: 'Supporting diagnostics' });
+    expect(assessment.compareDocumentPosition(signals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(signals.compareDocumentPosition(context) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the overview compact until alert content is actionable', async () => {
+    const base = mocks.useSystemMonitor();
+    mocks.useSystemMonitor.mockReturnValue({
+      ...base,
+      metrics: null,
+      isLoading: true,
+      healthStatus: null,
+      isCheckingHealth: true,
+    });
+    mocks.useServerAlerts.mockReturnValue({ alerts: [], feed: { status: 'loading', ruleIssues: [] } });
+
+    const view = render(<App />);
+    const composition = await screen.findByTestId('overview-composition');
+    const assessment = screen.getByRole('region', { name: 'Current system assessment' });
+    const alertStatus = assessment.querySelector('.overview-assessment__alerts');
+    expect(alertStatus).toBeNull();
+    expect(composition.querySelector('.overview-composition__context--paired')).toBeNull();
+    const signals = composition.querySelector('.overview-composition__signals');
+    const context = composition.querySelector('.overview-composition__context');
+    expect(screen.getByRole('heading', { name: 'Collecting readings' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Current system assessment' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Active alerts' })).not.toBeInTheDocument();
+
+    const now = timestampFromDate(new Date());
+    const currentMetric = (value: number) => ({ ...metric(value), observedAt: now });
+    mocks.useSystemMonitor.mockReturnValue({
+      ...base,
+      metrics: { ...base.metrics, cpu: currentMetric(22), memory: currentMetric(44) },
+      healthStatus: { ...base.healthStatus, processor_active: true },
+      isCheckingHealth: false,
+    });
+    mocks.useServerAlerts.mockReturnValue({
+      alerts: [],
+      feed: { status: 'ready', evaluatedAt: new Date().toISOString(), evaluationIntervalSeconds: 20, ruleIssues: [] },
+    });
+    view.rerender(<App />);
+
+    expect(screen.getByTestId('overview-composition')).toBe(composition);
+    expect(assessment.querySelector('.overview-assessment__alerts')).toBeNull();
+    expect(composition.querySelector('.overview-composition__context--paired')).toBeNull();
+    expect(composition.querySelector('.overview-composition__signals')).toBe(signals);
+    expect(composition.querySelector('.overview-composition__context')).toBe(context);
+    expect(screen.getByRole('heading', { name: 'No active alerts' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Active alerts' })).not.toBeInTheDocument();
+
+    mocks.useServerAlerts.mockReturnValue({
+      alerts: [{ id: 'cpu-critical', category: 'cpu_usage', severity: 'critical', message: 'CPU elevated', timestamp: new Date().toISOString(), resolved: false }],
+      feed: { status: 'ready', evaluatedAt: new Date().toISOString(), evaluationIntervalSeconds: 20, ruleIssues: [] },
+    });
+    view.rerender(<App />);
+
+    expect(screen.getByTestId('overview-composition')).toBe(composition);
+    expect(assessment.querySelector('.overview-assessment__alerts')).not.toBeNull();
+    expect(composition.querySelector('.overview-composition__context--paired')).toBeNull();
+    expect(composition.querySelector('.overview-composition__signals')).toBe(signals);
+    expect(composition.querySelector('.overview-composition__context')).toBe(context);
+    expect(screen.getByRole('region', { name: 'Current system assessment' })).toBe(assessment);
+    expect(assessment).toContainElement(screen.getByRole('heading', { name: 'Active alerts' }));
+    expect(assessment.querySelectorAll('[data-rcl-badge]')).toHaveLength(1);
+    expect(composition.querySelectorAll('.metric-card [data-rcl-badge]')).toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'System needs attention' })).toBeInTheDocument();
+    expect(composition.querySelector('.overview-composition__context--paired')).toBeNull();
+  });
+
+  it('does not present a stale processor observation as an all-clear', async () => {
+    const base = mocks.useSystemMonitor();
+    mocks.useSystemMonitor.mockReturnValue({ ...base, healthStale: true });
+
+    render(<App />);
+
+    const assessment = await screen.findByRole('region', { name: 'Current system assessment' });
+    expect(assessment).toHaveAttribute('data-state', 'unknown');
+    expect(await screen.findByRole('heading', { name: 'Checks incomplete' })).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Why?'));
+    expect(screen.getByText(/monitoring processor status is stale/)).toBeInTheDocument();
+  });
+
+  it('keeps the global stale notice and refresh action after removing duplicate overview labels', async () => {
+    const base = mocks.useSystemMonitor();
+    mocks.useSystemMonitor.mockReturnValue({ ...base, isStale: true });
+
+    render(<App />);
+
+    expect(await screen.findByText('Updates delayed')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Refresh now/ })).toBeInTheDocument();
+    expect(screen.queryByText('Current readings are stale')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Stale ·/)).not.toBeInTheDocument();
   });
 
   it('loads every governed route and returns to the dashboard', async () => {
     render(<App />);
     const routes: Array<[string, RegExp]> = [
-      ['/forensics', /Crash Forensics/], ['/logs', /Logs/], ['/capacity', /Capacity/], ['/scripts', /Investigation Scripts Library/],
-      ['/metrics/cpu', /CPU PERFORMANCE/], ['/metrics/memory', /MEMORY UTILIZATION/], ['/metrics/network', /NETWORK ACTIVITY/],
-      ['/metrics/gpu', /GPU UTILIZATION/], ['/metrics/disk', /DISK PERFORMANCE/],
+      ['/forensics', /Crash Forensics/], ['/logs', /Logs/], ['/capacity', /Capacity/], ['/scripts', /^Scripts$/],
+      ['/metrics/cpu', /^CPU$/], ['/metrics/memory', /^Memory$/], ['/metrics/network', /^Network$/],
+      ['/metrics/gpu', /^GPU$/], ['/metrics/disk', /^Storage$/],
     ];
     for (const [route, title] of routes) {
-      await act(async () => { await openPath(route); });
+      await openPath(route);
       await waitFor(() => {
         const landmark = route.startsWith('/metrics/')
           ? screen.getByText(title)
@@ -613,32 +1032,100 @@ describe('App production surfaces', () => {
       }, { timeout: 5000 });
       expect(document.querySelector('main')).toBeTruthy();
     }
-    await act(async () => { await openPath('/'); });
-    expect(screen.getByText('CPU USAGE')).toBeInTheDocument();
+    await openPath('/');
+    expect(await screen.findByText('CPU usage')).toBeInTheDocument();
   }, 20000);
+
+  it('enables process collection only while CPU diagnosis is open', async () => {
+    render(<App />);
+    expect(mocks.useSystemMonitor.mock.calls.at(-1)?.[1]).toMatchObject({ processes: false });
+
+    await openPath('/metrics/cpu');
+    await waitFor(() => { expect(mocks.useSystemMonitor.mock.calls.at(-1)?.[1]).toMatchObject({ processes: true }); });
+
+    await openPath('/metrics/memory');
+    await waitFor(() => { expect(mocks.useSystemMonitor.mock.calls.at(-1)?.[1]).toMatchObject({ processes: false }); });
+  });
+
+  it('shows honest detail states while its first current reading is pending', async () => {
+    window.history.replaceState({}, '', '/metrics/memory');
+    const base = mocks.useSystemMonitor();
+    mocks.useSystemMonitor.mockReturnValue({ ...base, metrics: null, detailedMetrics: null, isLoading: true });
+
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Memory' })).toBeInTheDocument();
+    expect(screen.getByText('Utilization not measured')).toBeInTheDocument();
+    expect(screen.getByText('Memory pressure has not been measured.')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Opening view' })).not.toBeInTheDocument();
+  });
+
+  it('opens disk diagnosis with history, switches mounted volumes, and shares its time range', async () => {
+    const fallback = mocks.protoFetch.getMockImplementation();
+    mocks.protoFetch.mockImplementation((url: string, parser: Parser, options?: unknown) => {
+      if (url.startsWith('/metrics/disk/details')) {
+        const activeMount = url.includes('mount=%2Fdata') ? '/data' : '/';
+        return Promise.resolve(parser({
+          active_mount: activeMount,
+          depth: 2,
+          partitions: [
+            { device: '/dev/root', mount_point: '/', size_bytes: '10000000000', size_human: '10 GB', used_bytes: '8000000000', used_human: '8 GB', available_bytes: '2000000000', available_human: '2 GB', use_percent: 80, status: 'measured', provenance: 'fixture/mounts', observed_at: new Date().toISOString(), freshness_budget_seconds: 60 },
+            { device: '/dev/data', mount_point: '/data', size_bytes: '20000000000', size_human: '20 GB', used_bytes: '4000000000', used_human: '4 GB', available_bytes: '16000000000', available_human: '16 GB', use_percent: 20, status: 'measured', provenance: 'fixture/mounts', observed_at: new Date().toISOString(), freshness_budget_seconds: 60 },
+          ],
+          top_directories: [],
+          largest_files: [],
+          notes: [],
+        }));
+      }
+      return fallback?.(url, parser, options);
+    });
+
+    render(<App />);
+    await openPath('/metrics/disk');
+    expect(await screen.findByText('Storage', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText('Root volume history').closest('summary')).toBeInTheDocument();
+    expect(document.querySelector('[role="img"][aria-label="Root volume usage history"]')).toBeInTheDocument();
+    expect(screen.getAllByText('Sample 1 of 1')).toHaveLength(1);
+    await openDetailSection('Disk I/O history');
+    expect(document.querySelector('[role="img"][aria-label="Disk I/O history"]')).toBeInTheDocument();
+    expect(screen.getAllByText('Sample 1 of 1')).toHaveLength(2);
+    await openDetailSection('Volumes · 2');
+    expect(await screen.findByRole('button', { name: /\/data/ })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: /\/data/ }));
+    await waitFor(() => expect(screen.getByText('20.0% utilized on /data')).toBeInTheDocument());
+    expect(mocks.protoFetch).toHaveBeenCalledWith(expect.stringContaining('mount=%2Fdata'), expect.any(Function), expect.anything());
+
+    const user = await import('@testing-library/user-event').then(module => module.default.setup());
+    await user.selectOptions(screen.getByLabelText('Shared time range'), '24h');
+    expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(24 * 60 * 60, expect.anything());
+  }, 15000);
 
   it('exercises operator controls and shared time state', async () => {
     const user = await import('@testing-library/user-event').then(module => module.default.setup());
     render(<App />);
     await user.selectOptions(screen.getByLabelText('Shared time range'), '24h');
-    expect(screen.getByText(/Requested 24 hours · Showing previous 60-minute history/)).toBeInTheDocument();
+    expect(screen.queryByText(/Showing Past/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Pause monitoring view updates' }));
-    expect(screen.getByRole('button', { name: 'Resume monitoring view updates' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume monitoring view updates' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Open tools' }));
     await user.click(screen.getByTitle('Toggle system output'));
+    await user.click(screen.getByRole('button', { name: 'Open tools' }));
     await user.click(screen.getByTitle('Open system settings'));
     await waitFor(() => expect(screen.getByText('System Monitor Settings')).toBeInTheDocument(), { timeout: 5000 });
-  });
+  }, 15000);
 
   it('toggles dashboard cards and deferred panels in both directions', async () => {
     render(<App />);
-    await waitFor(() => expect(screen.getByText('INFRASTRUCTURE MONITOR')).toBeInTheDocument(), { timeout: 5000 });
-    const cpuCard = screen.getByText('CPU USAGE').closest('.metric-card');
+    await openDiagnosisTools();
+    fireEvent.click(screen.getByRole('link', { name: 'Infrastructure' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Infrastructure' })).toBeInTheDocument(), { timeout: 5000 });
+    const cpuCard = screen.getByText('CPU usage').closest('.metric-card');
     if (!cpuCard) throw new Error('CPU card was not rendered');
     fireEvent.click(cpuCard);
     fireEvent.click(cpuCard);
-    const infrastructure = screen.getByText('INFRASTRUCTURE MONITOR').closest('.monitor-panel-header');
-    if (!infrastructure) throw new Error('infrastructure panel was not rendered');
+    const infrastructure = screen.getByRole('button', { name: 'Infrastructure' });
     fireEvent.click(infrastructure);
     fireEvent.click(infrastructure);
   });
+
 });

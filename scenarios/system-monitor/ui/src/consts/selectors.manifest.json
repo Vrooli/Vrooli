@@ -1,24 +1,70 @@
 {
+  "schemaVersion": 1,
   "selectors": {
-    "capacity": { "testId": "system-monitor-capacity", "selector": "h2" },
-    "cpu": { "testId": "system-monitor-cpu", "selector": "h2" },
-    "cpu-mode-breakdown": { "testId": "cpu-mode-breakdown", "selector": "[data-testid=cpu-mode-breakdown]" },
-    "cpu-stall-panel": { "testId": "cpu-stall-panel", "selector": "[data-testid=cpu-stall-panel]" },
-    "cpu-attribution-panel": { "testId": "cpu-attribution-panel", "selector": "[data-testid=cpu-attribution-panel]" },
-    "dashboard": { "testId": "system-monitor-dashboard", "selector": "h2" },
-    "disk": { "testId": "system-monitor-disk", "selector": "h2" },
-    "forensics": { "testId": "system-monitor-forensics", "selector": "h2" },
-    "gpu": { "testId": "system-monitor-gpu", "selector": "h2" },
-    "logs": { "testId": "system-monitor-logs", "selector": "h2" },
-    "memory": { "testId": "system-monitor-memory", "selector": "h2" },
-    "network": { "testId": "system-monitor-network", "selector": "h2" },
-    "detail-layout-customize": { "testId": "detail-layout-customize", "selector": "[data-testid=detail-layout-customize]" },
-    "detail-layout-controls": { "testId": "detail-layout-controls", "selector": "[data-testid=detail-layout-controls]" },
-    "detail-density": { "testId": "detail-density", "selector": "[data-testid=detail-density]" },
-    "detail-columns": { "testId": "detail-columns", "selector": "[data-testid=detail-columns]" },
-    "detail-mode-history-toggle": { "testId": "detail-mode-history-toggle", "selector": "[aria-label=\"Mode and stall history\"] input" },
-    "detail-process-monitor-up": { "testId": "detail-process-monitor-up", "selector": "[aria-label=\"Move Process monitor up\"]" },
-    "detail-layout-reset": { "testId": "detail-layout-reset", "selector": "[data-testid=detail-layout-reset]" },
-    "detail-mode-history": { "testId": "detail-mode-history", "selector": "[data-detail-section=mode-history]" }
+    "capacity": {
+      "testId": "system-monitor-capacity",
+      "selector": "[data-testid=\"system-monitor-capacity\"]"
+    },
+    "cpu": {
+      "testId": "system-monitor-cpu",
+      "selector": "[data-testid=\"system-monitor-cpu\"]"
+    },
+    "cpu-detail-action": {
+      "testId": "metric-cpu-detail",
+      "selector": "[data-testid=\"metric-cpu-detail\"]"
+    },
+    "cpu-mode-breakdown": {
+      "testId": "cpu-mode-breakdown",
+      "selector": "[data-testid=\"cpu-mode-breakdown\"]"
+    },
+    "cpu-stall-panel": {
+      "testId": "cpu-stall-panel",
+      "selector": "[data-testid=\"cpu-stall-panel\"]"
+    },
+    "cpu-attribution-panel": {
+      "testId": "cpu-attribution-panel",
+      "selector": "[data-testid=\"cpu-attribution-panel\"]"
+    },
+    "dashboard": {
+      "testId": "system-monitor-dashboard",
+      "selector": "[data-testid=\"system-monitor-dashboard\"]"
+    },
+    "disk": {
+      "testId": "system-monitor-disk",
+      "selector": "[data-testid=\"system-monitor-disk\"]"
+    },
+    "forensics": {
+      "testId": "system-monitor-forensics",
+      "selector": "[data-testid=\"system-monitor-forensics\"]"
+    },
+    "gpu": {
+      "testId": "system-monitor-gpu",
+      "selector": "[data-testid=\"system-monitor-gpu\"]"
+    },
+    "gpu-detail-action": {
+      "testId": "metric-gpu-detail",
+      "selector": "[data-testid=\"metric-gpu-detail\"]"
+    },
+    "logs": {
+      "testId": "system-monitor-logs",
+      "selector": "[data-testid=\"system-monitor-logs\"]"
+    },
+    "memory": {
+      "testId": "system-monitor-memory",
+      "selector": "[data-testid=\"system-monitor-memory\"]"
+    },
+    "network": {
+      "testId": "system-monitor-network",
+      "selector": "[data-testid=\"system-monitor-network\"]"
+    },
+    "library.data-display.description-list.root": {
+      "testId": "data-display.description-list",
+      "selector": "[data-testid=\"data-display.description-list\"]"
+    }
+  },
+  "dynamicSelectors": {},
+  "sources": {
+    "ui/src/consts/selectors.library.ts": "ae3034100baace86500e10b88ed7e6985ab4bface149a5981be452674ee04442",
+    "ui/src/consts/selectors.ts": "e0da1d3bb288ba3bdec4fddf44ddae0e2641a19d227a05ca6b409a1ee937fee6"
   }
 }

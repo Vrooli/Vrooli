@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -15,13 +16,23 @@ import (
 func TestMetricCycleSurvivesFreshSchemaRestart(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "system-monitor.db")
 	when := time.Date(2026, 8, 20, 12, 0, 0, 456, time.UTC)
+	rateObservedAt := when.Add(-time.Second)
 
 	repo, err := NewRepository(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.SaveMetricCycle(context.Background(), "cycle-restart", when, []repository.MetricObservation{
-		{CollectorName: "cpu", Values: map[string]interface{}{"usage_percent": 7.25}},
+		{CollectorName: "cpu", Values: map[string]interface{}{"status": "measured", "source": "native/restart-test", "usage_percent": 0.0}},
+		{CollectorName: "memory", Values: map[string]interface{}{"status": "failed", "reason": "collector interrupted", "usage_percent": 88.0}},
+		{CollectorName: "network", Values: map[string]interface{}{"status": "stale", "reason": "last sample exceeded freshness budget", "tcp_connections": 120}},
+		{CollectorName: "gpu", Values: map[string]interface{}{"status": "unsupported", "reason": "no GPU backend"}},
+		{CollectorName: "disk_io", Values: map[string]interface{}{
+			"read_rate_status": "measured", "read_rate": 0.0, "read_rate_units": "MB/s",
+			"read_rate_provenance": "native/disk-counters", "read_rate_observed_at": rateObservedAt.Format(time.RFC3339Nano),
+			"write_rate_status": "not_yet_sampled", "write_rate_reason": "counter baseline not established",
+			"write_rate_units": "MB/s", "write_rate_provenance": "native/disk-counters", "write_rate_observed_at": rateObservedAt.Format(time.RFC3339Nano),
+		}},
 	}); err != nil {
 		repo.Close()
 		t.Fatal(err)
@@ -41,6 +52,32 @@ func TestMetricCycleSurvivesFreshSchemaRestart(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].CycleID != "cycle-restart" || !rows[0].Timestamp.Equal(when) {
 		t.Fatalf("restart lost cycle: %#v", rows)
+	}
+	row := rows[0]
+	if row.CPUState.Status != "measured" || row.CPUState.Value != 0 || row.CPUState.Provenance != "native/restart-test" {
+		t.Errorf("measured zero or source lost across restart: %+v", row.CPUState)
+	}
+	if row.MemoryState.Status != "failed" || row.MemoryState.Reason != "collector interrupted" || row.MemoryUsage != 0 {
+		t.Errorf("failed memory evidence was promoted across restart: %+v", row.MemoryState)
+	}
+	if row.ConnectionsState.Status != "stale" || row.TCPConnections != 0 {
+		t.Errorf("stale network evidence was promoted across restart: %+v", row.ConnectionsState)
+	}
+	if row.GPUState.Status != "unsupported" || row.GPUState.Reason != "no GPU backend" {
+		t.Errorf("unsupported GPU state lost across restart: %+v", row.GPUState)
+	}
+	if row.DiskReadRateState.Status != "measured" || row.DiskReadRateState.Value != 0 || row.DiskReadRateState.Units != "MB/s" || row.DiskReadRateState.Provenance != "native/disk-counters" || !row.DiskReadRateState.ObservedAt.Equal(rateObservedAt) {
+		t.Errorf("measured-zero disk rate evidence lost across restart: %+v", row.DiskReadRateState)
+	}
+	if row.DiskWriteRateState.Status != "not_yet_sampled" || row.DiskWriteRateState.Reason != "counter baseline not established" || !row.DiskWriteRateState.ObservedAt.IsZero() {
+		t.Errorf("pending disk rate evidence lost across restart: %+v", row.DiskWriteRateState)
+	}
+	current, err := reopened.GetLatestMetrics(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(current, row) {
+		t.Fatalf("current read after restart differs from history: current=%+v history=%+v", current, row)
 	}
 }
 

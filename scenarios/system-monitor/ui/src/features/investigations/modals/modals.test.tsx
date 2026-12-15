@@ -7,7 +7,7 @@ import { ScriptEditorModal } from './ScriptEditorModal';
 import { ScriptResultsModal } from './ScriptResultsModal';
 import { ScriptExecutionStatus } from '../../../types';
 import type { ScriptExecution } from '../../../types';
-import { InvestigationScriptSchema } from '@vrooli/proto-types/system-monitor/v1/scripts/scripts_pb';
+import { InvestigationScriptSchema, ScriptExecutionSchema } from '@vrooli/proto-types/system-monitor/v1/scripts/scripts_pb';
 
 vi.mock('../../../shared/components/LazyScriptHighlighter', () => ({ ScriptHighlighter: ({ content }: { content: string }) => <pre>{content}</pre> }));
 
@@ -30,7 +30,7 @@ describe('investigation modals', () => {
     await waitFor(() => { expect(onExecute).toHaveBeenCalledWith('check', 'echo changed'); });
     fireEvent.click(screen.getByTitle('Save Script'));
     await waitFor(() => { expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'check' }), 'echo changed'); });
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByTestId('overlays.dialog.close'));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -38,18 +38,45 @@ describe('investigation modals', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<ScriptEditorModal isOpen mode="create" onClose={vi.fn()} onExecute={vi.fn()} onSave={onSave} />);
     expect(screen.getByText('New Investigation Script')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('script-name')).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText('Human readable name'), { target: { value: 'New check' } });
+    const scriptId = screen.getByRole('textbox', { name: 'Script ID' });
+    expect(scriptId).toHaveAttribute('placeholder', 'script-name');
+    expect(scriptId).toHaveAttribute('data-rcl-input', 'true');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'New check' } });
+    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveAttribute('data-rcl-textarea', 'true');
     const textboxes = screen.getAllByRole('textbox');
     const editor = textboxes[textboxes.length - 1];
     if (!editor) throw new Error('script editor textbox was not rendered');
+    expect(editor).toHaveAccessibleName('Script Code');
     fireEvent.change(editor, { target: { value: 'echo new' } });
     fireEvent.click(screen.getByTitle('Save Script'));
     expect(onSave).toHaveBeenCalled();
   });
 
+  it('shows save failures in the editor and leaves retry available', async () => {
+    const onSave = vi.fn().mockRejectedValue({ error: 'Request timed out' });
+    render(<ScriptEditorModal isOpen script={script} scriptContent="echo ok" mode="view" onClose={vi.fn()} onExecute={vi.fn()} onSave={onSave} />);
+
+    fireEvent.click(screen.getByTitle('Edit Script'));
+    fireEvent.click(screen.getByTitle('Save Script'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Save not confirmed: Request timed out. Retry to confirm.');
+    expect(screen.getByTitle('Save Script')).toBeEnabled();
+    expect(screen.getByDisplayValue('echo ok')).toBeInTheDocument();
+  });
+
+  it('resets the shared editor when switching from a loaded script to a blank draft', () => {
+    const { rerender } = render(<ScriptEditorModal isOpen script={script} scriptContent="old source" mode="view" onClose={vi.fn()} onExecute={vi.fn()} />);
+    expect(screen.getByText('old source')).toBeInTheDocument();
+
+    rerender(<ScriptEditorModal isOpen mode="create" scriptContent="" onClose={vi.fn()} onExecute={vi.fn()} />);
+    expect(screen.getByRole('textbox', { name: 'Script ID' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('');
+    const textboxes = screen.getAllByRole('textbox');
+    expect(textboxes[textboxes.length - 1]).toHaveValue('');
+  });
+
   it('renders completed, failed, running, timed-out, and empty results', () => {
-    const base: ScriptExecution = { scriptId: 'check', executionId: 'exec', startedAt: ts };
+    const base: ScriptExecution = create(ScriptExecutionSchema, { scriptId: 'check', executionId: 'exec', startedAt: ts });
     const { rerender } = render(<ScriptResultsModal isOpen execution={{ ...base, status: ScriptExecutionStatus.COMPLETED, exitCode: 0, output: 'ok', durationSeconds: 2 }} onClose={vi.fn()} />);
     expect(screen.getByText('Script Output')).toBeInTheDocument();
     expect(screen.getByText('2s')).toBeInTheDocument();

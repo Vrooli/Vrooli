@@ -1,8 +1,15 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import './SystemSettingsModal.css';
 import { Save, RotateCcw, AlertTriangle, CheckCircle, Settings, Activity } from 'lucide-react';
 import { AppNotificationSettings } from '@vrooli/react-component-library/AppNotificationSettings/1';
-import { Modal, ModalHeader } from '../../../shared/components/Modal';
-import { protoFetch } from '../../../shared/api/apiFetch';
+import { Button as RclButton } from '@vrooli/react-component-library/Button/2';
+import { Checkbox as RclCheckbox } from '@vrooli/react-component-library/Checkbox/1';
+import { Input as RclInput } from '@vrooli/react-component-library/Input/1';
+import { Switch as RclSwitch } from '@vrooli/react-component-library/Switch/1';
+import { DialogBody, DialogContent, DialogFooter, DialogHeader, DialogRoot, DialogTitle } from '@vrooli/react-component-library/Dialog/1';
+import { AlertDialog } from '@vrooli/react-component-library/AlertDialog/2';
+import { extractErrorMessage, protoFetch } from '../../../shared/api/apiFetch';
+import { settleRequestWithDeadline } from '../../../shared/asyncRequest';
 import {
   parseGetSettingsResponse,
   parseUpdateSettingsResponse,
@@ -10,7 +17,7 @@ import {
   SystemSettingsSchema,
   toJsonString,
   create,
-} from '../../../shared/api/proto-contracts';
+} from '../../../shared/api/proto-contracts/settings';
 import type { MessageShape } from '@bufbuild/protobuf';
 
 interface SystemSettingsModalProps {
@@ -19,7 +26,8 @@ interface SystemSettingsModalProps {
 }
 
 type ProtoSettings = MessageShape<typeof SystemSettingsSchema>;
-type NumericSettingKey = { [K in keyof ProtoSettings]: ProtoSettings[K] extends number | bigint ? K : never }[keyof ProtoSettings];
+type NumericSettingKey = Exclude<{ [K in keyof ProtoSettings]: ProtoSettings[K] extends number | bigint ? K : never }[keyof ProtoSettings], undefined>;
+type SettingsMutationResponse = { success: boolean; settings?: ProtoSettings; error: string };
 
 const defaultSettings: ProtoSettings = create(SystemSettingsSchema, {
   active: false,
@@ -75,26 +83,90 @@ type NumericSettingProps = {
   max: number;
   step?: number;
   suffix?: string;
+  fallback?: number;
   onChange: (value: number) => void;
 };
 
-function NumericSetting({ label, value, min, max, step = 1, suffix, onChange }: NumericSettingProps) {
+function NumericSetting({ label, value, min, max, step = 1, suffix, fallback = 0, onChange }: NumericSettingProps) {
   return (
     <div>
       <label className="input-label">
         {label}{suffix ? ` (${suffix})` : ''}
-        <input
+        <RclInput
           type="number"
-          className="input-field"
           min={min}
           max={max}
           step={step}
           value={value}
-          onChange={(event) => { onChange(Number(event.target.value)); }}
+          onChange={(event) => { onChange(Number.isFinite(event.currentTarget.valueAsNumber) ? event.currentTarget.valueAsNumber : fallback); }}
         />
       </label>
     </div>
   );
+}
+
+type NumericField = Omit<NumericSettingProps, 'value' | 'onChange'> & { key: NumericSettingKey; scale?: number };
+
+const numericFields = {
+  cadence: [
+    { key: 'metricCollectionInterval', label: 'Metric Collection', min: 5, max: 3600, suffix: 'seconds', fallback: 10 },
+    { key: 'thresholdCheckInterval', label: 'Threshold Checking', min: 10, max: 1800, suffix: 'seconds', fallback: 20 },
+    { key: 'anomalyDetectionInterval', label: 'Anomaly Detection', min: 30, max: 7200, suffix: 'seconds', fallback: 30 },
+  ],
+  cpu: [
+    { key: 'cpuThreshold', label: 'CPU Usage', min: 1, max: 100, step: 0.1, fallback: 85 },
+    { key: 'cpuHighPercent', label: 'CPU High Band', min: 1, max: 100, step: 0.1, fallback: 92 },
+    { key: 'cpuCriticalPercent', label: 'CPU Critical Band', min: 1, max: 100, step: 0.1, fallback: 97 },
+    { key: 'cpuSustainedWindowTicks', label: 'CPU sustained samples', min: 1, max: 100, fallback: 3 },
+    { key: 'cpuEscalationDebounceTicks', label: 'CPU debounce samples', min: 1, max: 100, fallback: 2 },
+    { key: 'cpuEscalationCooldownSeconds', label: 'CPU cooldown', min: 0, max: 86400, suffix: 'seconds', fallback: 1800 },
+  ],
+  memory: [
+    { key: 'memoryThreshold', label: 'Memory Usage', min: 1, max: 100, step: 0.1, fallback: 90 },
+    { key: 'memoryCriticalPercent', label: 'Memory critical', min: 1, max: 100, step: 0.1, suffix: '%' },
+    { key: 'memoryPressureSomeAvg60ElevatedPercent', label: 'Memory Pressure Elevated PSI', min: 0, max: 100, step: 0.1, suffix: '%' },
+    { key: 'memoryPressureFullAvg60CriticalPercent', label: 'Memory Pressure Critical PSI', min: 0, max: 100, step: 0.1, suffix: '%' },
+    { key: 'memoryPressureSwapInElevatedBytesPerSecond', label: 'Memory Swap In Elevated', min: 0, max: 100000, step: 0.1, suffix: 'MiB/s', scale: 1048576 },
+    { key: 'memoryPressureSwapInCriticalBytesPerSecond', label: 'Memory Swap In Critical', min: 0, max: 100000, step: 0.1, suffix: 'MiB/s', scale: 1048576 },
+  ],
+  disk: [
+    { key: 'diskThreshold', label: 'Disk Usage', min: 1, max: 100, step: 0.1, fallback: 85 },
+    { key: 'diskHighPercent', label: 'Disk high band', min: 1, max: 100, step: 0.1, suffix: '%' },
+    { key: 'diskCriticalPercent', label: 'Disk critical band', min: 1, max: 100, step: 0.1, suffix: '%' },
+    { key: 'diskEscalationCooldownSeconds', label: 'Disk escalation cooldown', min: 0, max: 86400, suffix: 'seconds' },
+    { key: 'diskEscalationDebounceTicks', label: 'Disk debounce samples', min: 1, max: 100 },
+    { key: 'diskFastFillJumpPercent', label: 'Disk fast-fill jump', min: 0, max: 100, step: 0.1, suffix: 'percentage points' },
+  ],
+  network: [
+    { key: 'tcpConnectionsWarning', label: 'TCP Connections Warning', min: 1, max: 10000000 },
+    { key: 'tcpConnectionsCritical', label: 'TCP Connections Critical', min: 1, max: 10000000 },
+    { key: 'tcpGrowthWindowSeconds', label: 'TCP growth window', min: 60, max: 86400, suffix: 'seconds' },
+    { key: 'tcpGrowthFloor', label: 'TCP growth floor', min: 1, max: 10000000, suffix: 'connections' },
+    { key: 'tcpGrowthMinSamples', label: 'TCP growth samples', min: 2, max: 100 },
+    { key: 'tcpGrowthFactor', label: 'TCP growth factor', min: 1.1, max: 100, step: 0.1 },
+  ],
+  gpuAndAgents: [
+    { key: 'gpuUsageWarningPercent', label: 'GPU Usage Warning', min: 1, max: 100, step: 0.1, suffix: '%' },
+    { key: 'metricsSnapshotStaleIntervals', label: 'Stale snapshot limit', min: 2, max: 1000, suffix: 'collection intervals' },
+    { key: 'orphanedAgentAgeSeconds', label: 'Orphaned Agent Age', min: 60, max: 31536000, suffix: 'seconds' },
+    { key: 'orphanedAgentMemoryBytes', label: 'Orphaned Agent Memory', min: 0.001, max: 1048576, step: 0.1, suffix: 'GiB', scale: 1073741824 },
+  ],
+} satisfies Record<string, NumericField[]>;
+
+function NumericSettings({ fields, settings, onChange, className = 'settings-threshold-grid' }: {
+  fields: NumericField[];
+  settings: ProtoSettings;
+  onChange: (key: NumericSettingKey, value: number) => void;
+  className?: string;
+}) {
+  return <div className={className}>{fields.map(({ key, scale, ...field }) => (
+    <NumericSetting
+      key={key}
+      {...field}
+      value={Number(settings[key]) / (scale ?? 1)}
+      onChange={value => { onChange(key, scale ? Math.round(value * scale) : value); }}
+    />
+  ))}</div>;
 }
 
 export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProps) => {
@@ -107,13 +179,17 @@ export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProp
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [resetConfirmationOpen, setResetConfirmationOpen] = useState(false);
+  const [closeConfirmationOpen, setCloseConfirmationOpen] = useState(false);
   const successTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const settingsReadRef = useRef<AbortController | null>(null);
+  const settingsWriteRef = useRef<AbortController | null>(null);
   const setNumber = (key: NumericSettingKey, value: number) => {
     setSettings((previous) => {
       if (key === 'orphanedAgentMemoryBytes') {
         return { ...previous, orphanedAgentMemoryBytes: BigInt(Math.round(value)) };
       }
-      return { ...previous, [String(key)]: value };
+      return { ...previous, [key]: value };
     });
   };
 
@@ -125,8 +201,8 @@ export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProp
     successTimeoutRef.current = setTimeout(() => { setSuccessMessage(null); }, 3000);
   }, []);
 
-  const readSettingsFromHost = useCallback(async () => {
-    const data = await protoFetch('/settings', parseGetSettingsResponse);
+  const readSettingsFromHost = useCallback(async (signal?: AbortSignal) => {
+    const data = await protoFetch('/settings', parseGetSettingsResponse, signal ? { signal } : undefined);
     if (!data.success || !data.settings) {
       throw new Error(data.error || 'Failed to read settings back from the host');
     }
@@ -140,6 +216,35 @@ export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProp
     };
   }, []);
 
+  const loadSettings = useCallback(async () => {
+    settingsReadRef.current?.abort();
+    const controller = new AbortController();
+    settingsReadRef.current = controller;
+    setLoading(true);
+    setSettingsAvailable(false);
+    setError(null);
+    try {
+      const outcome = await settleRequestWithDeadline(controller, signal => readSettingsFromHost(signal));
+      if (settingsReadRef.current !== controller || outcome.status === 'aborted') return;
+      if (outcome.status === 'rejected') throw outcome.reason;
+      const loadedSettings = outcome.value;
+      setSettings(loadedSettings);
+      setOriginalSettings(loadedSettings);
+      setSettingsAvailable(true);
+      setHasConfirmedSettings(true);
+      setUnknownWriteOutcome(false);
+    } catch (err) {
+      if (settingsReadRef.current !== controller) return;
+      console.error('Failed to load settings:', err);
+      setError(extractErrorMessage(err, 'Failed to load settings'));
+      // Defaults are only an initial placeholder while loading; they must
+      // never look like host settings after a failed read.
+      setSettingsAvailable(false);
+    } finally {
+      if (settingsReadRef.current === controller) setLoading(false);
+    }
+  }, [readSettingsFromHost]);
+
   useEffect(() => {
     return () => {
       if (successTimeoutRef.current) {
@@ -149,153 +254,129 @@ export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProp
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      void loadSettings();
-    }
-  }, [isOpen]);
+    if (!isOpen) return undefined;
+    void loadSettings();
+    return () => {
+      settingsReadRef.current?.abort();
+      settingsReadRef.current = null;
+      settingsWriteRef.current?.abort();
+      settingsWriteRef.current = null;
+    };
+  }, [isOpen, loadSettings]);
 
-  const loadSettings = async () => {
-    setLoading(true);
-    setSettingsAvailable(false);
-    setError(null);
-    try {
-      {
-        const loadedSettings = await readSettingsFromHost();
-        setSettings(loadedSettings);
-        setOriginalSettings(loadedSettings);
-        setSettingsAvailable(true);
-        setHasConfirmedSettings(true);
-        setUnknownWriteOutcome(false);
-      }
-    } catch (err) {
-      console.error('Failed to load settings:', err);
-      setError(err instanceof Error ? err.message : 'Failed to load settings');
-      // Defaults are only an initial placeholder while loading; they must
-      // never look like host settings after a failed read.
-      setSettingsAvailable(false);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const saveSettings = async () => {
-    setSaving(true);
+  const runSettingsMutation = async (
+    request: (signal: AbortSignal) => Promise<SettingsMutationResponse>,
+    expected: ProtoSettings,
+    busyState: 'loading' | 'saving',
+    operation: 'reset' | 'save',
+  ) => {
+    settingsWriteRef.current?.abort();
+    const controller = new AbortController();
+    settingsWriteRef.current = controller;
+    const setBusy = busyState === 'saving' ? setSaving : setLoading;
+    setBusy(true);
     setError(null);
     setSuccessMessage(null);
     try {
-      const data = await protoFetch('/settings', parseUpdateSettingsResponse, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: toJsonString(SystemSettingsSchema, settings),
-      });
-      if (data.success && data.settings) {
-        // A mutation response confirms acceptance, but the separate read is
-        // the source of truth for what the host now exposes as effective.
-        const updatedSettings = await readSettingsFromHost();
-        const matchesRequested = toJsonString(SystemSettingsSchema, updatedSettings)
-          === toJsonString(SystemSettingsSchema, settings);
-        setSettings(updatedSettings);
-        setOriginalSettings(updatedSettings);
-        setSettingsAvailable(true);
-        setHasConfirmedSettings(true);
-        setUnknownWriteOutcome(false);
-        if (matchesRequested) {
-          showTemporarySuccess('Settings saved and confirmed from the host.');
-        } else {
-          setError('The host returned settings that differ from the submitted values. The current host settings are shown.');
-        }
+      const outcome = await settleRequestWithDeadline(controller, request);
+      if (outcome.status === 'aborted') return;
+      if (outcome.status === 'rejected') throw outcome.reason;
+      const data = outcome.value;
+      if (!data.success || !data.settings) throw new Error(data.error || `Failed to ${operation} settings`);
+
+      // Mutation confirms acceptance; the readback is the host's effective state.
+      const readback = await settleRequestWithDeadline(controller, signal => readSettingsFromHost(signal));
+      if (readback.status === 'aborted') return;
+      if (readback.status === 'rejected') throw readback.reason;
+      const confirmedSettings = readback.value;
+      const matchesExpected = toJsonString(SystemSettingsSchema, confirmedSettings)
+        === toJsonString(SystemSettingsSchema, expected);
+      setSettings(confirmedSettings);
+      setOriginalSettings(confirmedSettings);
+      setSettingsAvailable(true);
+      setHasConfirmedSettings(true);
+      setUnknownWriteOutcome(false);
+      if (matchesExpected) {
+        showTemporarySuccess(`Settings ${operation === 'save' ? 'saved' : 'reset'} and confirmed from the host.`);
       } else {
-        throw new Error(data.error || 'Failed to save settings');
+        const target = operation === 'save' ? 'submitted values' : 'defaults';
+        setError(`The host returned settings that differ from the ${target}. The current host settings are shown.`);
       }
     } catch (err) {
-      console.error('Failed to save settings:', err);
-      setError(err instanceof Error ? err.message : 'Failed to save settings');
+      console.error(`Failed to ${operation} settings:`, err);
+      setError(err instanceof Error ? err.message : `Failed to ${operation} settings`);
       setSettingsAvailable(false);
       setUnknownWriteOutcome(true);
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
+
+  const saveSettings = () => runSettingsMutation(
+    signal => protoFetch('/settings', parseUpdateSettingsResponse, {
+      method: 'PUT',
+      body: toJsonString(SystemSettingsSchema, settings),
+      signal,
+    }),
+    settings,
+    'saving',
+    'save',
+  );
 
   const resetSettings = async () => {
     if (!settingsAvailable) return;
-    if (!confirm('Are you sure you want to reset all settings to defaults? This cannot be undone.')) {
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    setSuccessMessage(null);
-
-    try {
-      const data = await protoFetch('/settings/reset', parseResetSettingsResponse, {
-        method: 'POST'
-      });
-
-      if (data.success && data.settings) {
-        const reset = await readSettingsFromHost();
-        const matchesDefaults = toJsonString(SystemSettingsSchema, reset)
-          === toJsonString(SystemSettingsSchema, defaultSettings);
-        setSettings(reset);
-        setOriginalSettings(reset);
-        setSettingsAvailable(true);
-        setHasConfirmedSettings(true);
-        setUnknownWriteOutcome(false);
-        if (matchesDefaults) {
-          showTemporarySuccess('Settings reset and confirmed from the host.');
-        } else {
-          setError('The host returned settings that differ from the defaults. The current host settings are shown.');
-        }
-      } else {
-        throw new Error(data.error || 'Failed to reset settings');
-      }
-    } catch (err) {
-      console.error('Failed to reset settings:', err);
-      setError(err instanceof Error ? err.message : 'Failed to reset settings');
-      setSettingsAvailable(false);
-      setUnknownWriteOutcome(true);
-    } finally {
-      setLoading(false);
-    }
+    await runSettingsMutation(
+      signal => protoFetch('/settings/reset', parseResetSettingsResponse, { method: 'POST', signal }),
+      defaultSettings,
+      'loading',
+      'reset',
+    );
   };
 
   const hasChanges = toJsonString(SystemSettingsSchema, settings) !== toJsonString(SystemSettingsSchema, originalSettings);
 
   const handleClose = () => {
-    if (hasChanges && !confirm('You have unsaved changes. Are you sure you want to close?')) {
+    if (hasChanges) {
+      setCloseConfirmationOpen(true);
       return;
     }
     onClose();
   };
+  const openResetConfirmation = () => { setResetConfirmationOpen(true); };
+  const cancelResetConfirmation = () => { setResetConfirmationOpen(false); };
+  const cancelCloseConfirmation = () => { setCloseConfirmationOpen(false); };
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} ariaLabel="System settings" className="modal-sm">
-      <ModalHeader onClose={handleClose}>
+    <DialogRoot open={isOpen} onOpenChange={open => { if (!open) handleClose(); }} fullScreenMobile contentClassName="system-monitor-modal system-monitor-modal--sm">
+      <DialogContent>
+      <DialogTitle className="rcl-visually-hidden">System settings</DialogTitle>
+      <DialogHeader onClose={handleClose}>
         <div className="icon-text">
-          <Settings size={24} data-sm-style="sm-style-392c7463c7" />
-          <h2 data-sm-style="sm-style-28fbfae5b9">
+          <Settings size={24} className="text-accent" />
+          <h2 className="section-heading text-xl">
             System Monitor Settings
           </h2>
         </div>
-      </ModalHeader>
+      </DialogHeader>
 
       {/* Body */}
-      <div data-sm-style="sm-style-fe9d9d2f6f">
+      <DialogBody>
+      <div>
         {loading && (
-          <div data-sm-style="sm-style-586c42c087">
+          <div className="settings-loading">
             Loading settings...
           </div>
         )}
 
         {error && (
-          <div className="error-banner" data-sm-style="sm-style-b439d4fdb0">
+          <div className="error-banner mb-lg">
             <AlertTriangle size={16} />
             {error}
           </div>
         )}
 
         {successMessage && (
-          <div className="success-banner" data-sm-style="sm-style-b439d4fdb0">
+          <div className="settings-success mb-lg">
             <CheckCircle size={16} />
             {successMessage}
           </div>
@@ -315,212 +396,65 @@ export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProp
                 <pre>{toJsonString(SystemSettingsSchema, originalSettings)}</pre>
               </details>
             )}
-            <button
+            <RclButton
               type="button"
-              className="settings-readback-button"
               onClick={() => { void loadSettings(); }}
-              disabled={loading || saving}
+              disabled={saving}
+              variant="secondary"
+              size="sm"
             >
-              {loading ? 'Checking current settings…' : 'Check current settings'}
-            </button>
+              Check current settings
+            </RclButton>
           </div>
         )}
 
         {!loading && (
-          <fieldset className="settings-fields flex-col-gap-lg" disabled={!settingsAvailable || loading || saving}>
+          <fieldset className="settings-fields flex-col-gap-lg" disabled={!settingsAvailable || saving}>
             {/* System Status Section */}
             <div>
-              <h3 className="icon-text section-heading" data-sm-style="sm-style-aa254bd4d7">
+              <h3 className="icon-text section-heading settings-section-heading">
                 <Activity size={18} />
                 System Status
               </h3>
 
-              <label data-sm-style="sm-style-53626c1c9a">
-                <input
-                  type="checkbox"
-                  checked={settings.active}
-                  onChange={(e) => { setSettings(prev => ({ ...prev, active: e.target.checked })); }}
-                  data-sm-style="sm-style-61e095ca60"
-                />
-                <div>
-                  <div data-sm-style="sm-style-65dd98adc6">
-                    System Monitor Active
-                  </div>
-                  <div data-sm-style="sm-style-aba19f690c">
-                    Enable automatic monitoring, threshold checking, and anomaly detection
-                  </div>
-                </div>
-              </label>
+              <RclSwitch
+                label="System Monitor active"
+                description="Automatic monitoring, threshold checks, and anomaly detection"
+                labelPlacement="end"
+                checked={settings.active}
+                onCheckedChange={(active) => { setSettings(previous => ({ ...previous, active })); }}
+              />
             </div>
 
-            {/* Monitoring Intervals Section */}
             <div>
-              <h3 className="section-heading" data-sm-style="sm-style-aa254bd4d7">
-                Monitoring Intervals (seconds)
-              </h3>
+              <h3 className="section-heading settings-section-heading">Collection cadence</h3>
+              <NumericSettings fields={numericFields.cadence} settings={settings} onChange={setNumber} className="detail-grid detail-grid-compact" />
+            </div>
 
-              <div data-sm-style="sm-style-4ac5de75de">
-                <div>
-                  <label className="input-label">Metric Collection</label>
-                  <input
-                    type="number"
-                    className="input-field"
-                    min="5"
-                    max="3600"
-                    value={settings.metricCollectionInterval}
-                    onChange={(e) => { setSettings(prev => ({
-                      ...prev,
-                      metricCollectionInterval: parseInt(e.target.value) || 10
-                    })); }}
-                  />
-                </div>
-
-                <div>
-                  <label className="input-label">Threshold Checking</label>
-                  <input
-                    type="number"
-                    className="input-field"
-                    min="10"
-                    max="1800"
-                    value={settings.thresholdCheckInterval}
-                    onChange={(e) => { setSettings(prev => ({
-                      ...prev,
-                      thresholdCheckInterval: parseInt(e.target.value) || 20
-                    })); }}
-                  />
-                </div>
-
-                <div>
-                  <label className="input-label">Anomaly Detection</label>
-                  <input
-                    type="number"
-                    className="input-field"
-                    min="30"
-                    max="7200"
-                    value={settings.anomalyDetectionInterval}
-                    onChange={(e) => { setSettings(prev => ({
-                      ...prev,
-                      anomalyDetectionInterval: parseInt(e.target.value) || 30
-                    })); }}
-                  />
-                </div>
+            <div>
+              <h3 className="section-heading settings-section-heading">Alert thresholds</h3>
+              <div className="settings-groups">
+                {([
+                  ['CPU', numericFields.cpu],
+                  ['Memory', numericFields.memory],
+                  ['Disk', numericFields.disk],
+                  ['Network', numericFields.network],
+                  ['GPU and agents', numericFields.gpuAndAgents],
+                ] as const).map(([label, fields], index) => (
+                  <details className="settings-group" key={label} open={index === 0}>
+                    <summary>{label}</summary>
+                    <NumericSettings fields={fields} settings={settings} onChange={setNumber} />
+                  </details>
+                ))}
               </div>
             </div>
 
-            {/* System Thresholds Section */}
             <div>
-              <h3 className="section-heading" data-sm-style="sm-style-aa254bd4d7">
-                Alert Thresholds (%)
-              </h3>
-
-              <div data-sm-style="sm-style-52943ea1ec">
-                <div>
-                  <label className="input-label">CPU Usage</label>
-                  <input
-                    type="number"
-                    className="input-field"
-                    min="1"
-                    max="100"
-                    step="0.1"
-                    value={settings.cpuThreshold}
-                    onChange={(e) => { setSettings(prev => ({
-                      ...prev,
-                      cpuThreshold: parseFloat(e.target.value) || 85
-                    })); }}
-                  />
-                </div>
-
-                <div>
-                  <label className="input-label">Memory Usage</label>
-                  <input
-                    type="number"
-                    className="input-field"
-                    min="1"
-                    max="100"
-                    step="0.1"
-                    value={settings.memoryThreshold}
-                    onChange={(e) => { setSettings(prev => ({
-                      ...prev,
-                      memoryThreshold: parseFloat(e.target.value) || 90
-                    })); }}
-                  />
-                </div>
-
-                <div>
-                  <label className="input-label">CPU High Band</label>
-                  <input type="number" className="input-field" min="1" max="100" step="0.1" value={settings.cpuHighPercent} onChange={(e) => { setSettings(prev => ({ ...prev, cpuHighPercent: parseFloat(e.target.value) || 92 })); }} />
-                </div>
-
-                <div>
-                  <label className="input-label">CPU Critical Band</label>
-                  <input type="number" className="input-field" min="1" max="100" step="0.1" value={settings.cpuCriticalPercent} onChange={(e) => { setSettings(prev => ({ ...prev, cpuCriticalPercent: parseFloat(e.target.value) || 97 })); }} />
-                </div>
-
-                <div>
-                  <label className="input-label">CPU Sustained Samples</label>
-                  <input type="number" className="input-field" min="1" max="100" value={settings.cpuSustainedWindowTicks} onChange={(e) => { setSettings(prev => ({ ...prev, cpuSustainedWindowTicks: parseInt(e.target.value) || 3 })); }} />
-                </div>
-
-                <div>
-                  <label className="input-label">CPU Debounce Samples</label>
-                  <input type="number" className="input-field" min="1" max="100" value={settings.cpuEscalationDebounceTicks} onChange={(e) => { setSettings(prev => ({ ...prev, cpuEscalationDebounceTicks: parseInt(e.target.value) || 2 })); }} />
-                </div>
-
-                <div>
-                  <label className="input-label">CPU Cooldown (seconds)</label>
-                  <input type="number" className="input-field" min="0" max="86400" value={settings.cpuEscalationCooldownSeconds} onChange={(e) => { setSettings(prev => ({ ...prev, cpuEscalationCooldownSeconds: parseInt(e.target.value) || 1800 })); }} />
-                </div>
-
-                <div>
-                  <label className="input-label">Disk Usage</label>
-                  <input
-                    type="number"
-                    className="input-field"
-                    min="1"
-                    max="100"
-                    step="0.1"
-                    value={settings.diskThreshold}
-                    onChange={(e) => { setSettings(prev => ({
-                      ...prev,
-                      diskThreshold: parseFloat(e.target.value) || 85
-                    })); }}
-                  />
-                </div>
-
-                <NumericSetting label="Memory Critical" value={settings.memoryCriticalPercent} min={1} max={100} step={0.1} suffix="%" onChange={(value) => { setNumber('memoryCriticalPercent', value); }} />
-                <NumericSetting label="TCP Connections Warning" value={settings.tcpConnectionsWarning} min={1} max={10000000} onChange={(value) => { setNumber('tcpConnectionsWarning', value); }} />
-                <NumericSetting label="TCP Connections Critical" value={settings.tcpConnectionsCritical} min={1} max={10000000} onChange={(value) => { setNumber('tcpConnectionsCritical', value); }} />
-                <NumericSetting label="TCP Growth Window" value={settings.tcpGrowthWindowSeconds} min={60} max={86400} suffix="seconds" onChange={(value) => { setNumber('tcpGrowthWindowSeconds', value); }} />
-                <NumericSetting label="TCP Growth Floor" value={settings.tcpGrowthFloor} min={1} max={10000000} suffix="connections" onChange={(value) => { setNumber('tcpGrowthFloor', value); }} />
-                <NumericSetting label="TCP Growth Samples" value={settings.tcpGrowthMinSamples} min={2} max={100} onChange={(value) => { setNumber('tcpGrowthMinSamples', value); }} />
-                <NumericSetting label="TCP Growth Factor" value={settings.tcpGrowthFactor} min={1.1} max={100} step={0.1} onChange={(value) => { setNumber('tcpGrowthFactor', value); }} />
-                <NumericSetting label="GPU Usage Warning" value={settings.gpuUsageWarningPercent} min={1} max={100} step={0.1} suffix="%" onChange={(value) => { setNumber('gpuUsageWarningPercent', value); }} />
-                <NumericSetting label="Stale Snapshot Limit" value={settings.metricsSnapshotStaleIntervals} min={2} max={1000} suffix="collection intervals" onChange={(value) => { setNumber('metricsSnapshotStaleIntervals', value); }} />
-                <NumericSetting label="Orphaned Agent Age" value={settings.orphanedAgentAgeSeconds} min={60} max={31536000} suffix="seconds" onChange={(value) => { setNumber('orphanedAgentAgeSeconds', value); }} />
-                <NumericSetting label="Orphaned Agent Memory" value={Number(settings.orphanedAgentMemoryBytes) / 1073741824} min={0.001} max={1048576} step={0.1} suffix="GiB" onChange={(value) => { setNumber('orphanedAgentMemoryBytes', Math.round(value * 1073741824)); }} />
-                <NumericSetting label="Disk High Band" value={settings.diskHighPercent} min={1} max={100} step={0.1} suffix="%" onChange={(value) => { setNumber('diskHighPercent', value); }} />
-                <NumericSetting label="Disk Critical Band" value={settings.diskCriticalPercent} min={1} max={100} step={0.1} suffix="%" onChange={(value) => { setNumber('diskCriticalPercent', value); }} />
-                <NumericSetting label="Disk Escalation Cooldown" value={settings.diskEscalationCooldownSeconds} min={0} max={86400} suffix="seconds" onChange={(value) => { setNumber('diskEscalationCooldownSeconds', value); }} />
-                <NumericSetting label="Disk Debounce Samples" value={settings.diskEscalationDebounceTicks} min={1} max={100} onChange={(value) => { setNumber('diskEscalationDebounceTicks', value); }} />
-                <NumericSetting label="Disk Fast Fill Jump" value={settings.diskFastFillJumpPercent} min={0} max={100} step={0.1} suffix="percentage points" onChange={(value) => { setNumber('diskFastFillJumpPercent', value); }} />
-                <NumericSetting label="Memory Pressure Elevated PSI" value={settings.memoryPressureSomeAvg60ElevatedPercent} min={0} max={100} step={0.1} suffix="%" onChange={(value) => { setNumber('memoryPressureSomeAvg60ElevatedPercent', value); }} />
-                <NumericSetting label="Memory Pressure Critical PSI" value={settings.memoryPressureFullAvg60CriticalPercent} min={0} max={100} step={0.1} suffix="%" onChange={(value) => { setNumber('memoryPressureFullAvg60CriticalPercent', value); }} />
-                <NumericSetting label="Memory Swap In Elevated" value={settings.memoryPressureSwapInElevatedBytesPerSecond / 1048576} min={0} max={100000} step={0.1} suffix="MiB/s" onChange={(value) => { setNumber('memoryPressureSwapInElevatedBytesPerSecond', Math.round(value * 1048576)); }} />
-                <NumericSetting label="Memory Swap In Critical" value={settings.memoryPressureSwapInCriticalBytesPerSecond / 1048576} min={0} max={100000} step={0.1} suffix="MiB/s" onChange={(value) => { setNumber('memoryPressureSwapInCriticalBytesPerSecond', Math.round(value * 1048576)); }} />
-              </div>
-            </div>
-
-            {/* Investigation Settings Section */}
-            <div>
-              <h3 className="section-heading" data-sm-style="sm-style-aa254bd4d7">
-                Investigation Settings
-              </h3>
-
-              <p className="text-xs text-muted-foreground">Alert notification categories are enabled and muted in Notification Hub. These settings control detection thresholds and investigation timing.</p>
+              <h3 className="section-heading settings-section-heading">Investigations</h3>
 
               <div className="flex-col-gap-sm" aria-label="Automatic investigations">
                 <h4 className="text-sm font-medium">Investigate sustained critical alerts</h4>
-                <p className="text-xs text-muted-foreground">Selected rules run their native catalog investigation after the critical condition remains sustained. This does not start an Agent Manager run or perform remediation.</p>
+                <p className="text-xs text-muted-foreground">Run the native investigation after a critical alert persists. No remediation is performed.</p>
                 {([
                   ['metrics_snapshot', 'Metrics collection unavailable'],
                   ['cpu_usage', 'CPU usage'],
@@ -530,45 +464,32 @@ export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProp
                   ['memory_pressure', 'Memory pressure'],
                   ['orphaned_agents', 'Orphaned agents'],
                 ] as const).map(([ruleId, label]) => (
-                  <label key={ruleId} className="text-sm flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={settings.autoInvestigateCriticalRules[ruleId] ?? true}
-                      onChange={(event) => {
-                        setSettings((previous) => ({
-                          ...previous,
-                          autoInvestigateCriticalRules: {
-                            ...previous.autoInvestigateCriticalRules,
-                            [ruleId]: event.target.checked,
-                          },
-                        }));
-                      }}
-                    />
-                    {label}
-                  </label>
+                  <RclCheckbox
+                    key={ruleId}
+                    label={label}
+                    checked={settings.autoInvestigateCriticalRules[ruleId] ?? true}
+                    onCheckedChange={(checked) => {
+                      setSettings((previous) => ({
+                        ...previous,
+                        autoInvestigateCriticalRules: {
+                          ...previous.autoInvestigateCriticalRules,
+                          [ruleId]: checked,
+                        },
+                      }));
+                    }}
+                  />
                 ))}
               </div>
 
-              <NumericSetting label="Alert Sustain and Clear Duration" value={settings.alertSustainSeconds} min={1} max={86400} suffix="seconds" onChange={(value) => { setNumber('alertSustainSeconds', value); }} />
-
-              <div>
-                <label className="input-label">Cooldown Period (seconds)</label>
-                <input
-                  type="number"
-                  className="input-field"
-                  min="1"
-                  max="86400"
-                  value={settings.cooldownPeriodSeconds}
-                  onChange={(e) => { setSettings(prev => ({
-                    ...prev,
-                    cooldownPeriodSeconds: parseInt(e.target.value) || 300
-                  })); }}
-                  data-sm-style="sm-style-28702649fb"
-                />
-                <div data-sm-style="sm-style-583863c6ac">
-                  Minimum time between automatic investigations to prevent spam
-                </div>
-              </div>
+              <NumericSettings
+                fields={[
+                  { key: 'alertSustainSeconds', label: 'Alert sustain and clear duration', min: 1, max: 86400, suffix: 'seconds' },
+                  { key: 'cooldownPeriodSeconds', label: 'Cooldown period', min: 1, max: 86400, suffix: 'seconds', fallback: 300 },
+                ]}
+                settings={settings}
+                onChange={setNumber}
+                className="detail-grid detail-grid-compact"
+              />
             </div>
           </fieldset>
         )}
@@ -583,37 +504,65 @@ export const SystemSettingsModal = ({ isOpen, onClose }: SystemSettingsModalProp
           <AppNotificationSettings />
         </section>
       </div>
+      </DialogBody>
 
       {/* Footer */}
-      <div data-sm-style="sm-style-e3e852fc99">
-        <button
-          onClick={() => { void resetSettings(); }}
+      <DialogFooter>
+      <div className="settings-footer-actions">
+        <RclButton
+          onClick={openResetConfirmation}
           disabled={saving || loading || !settingsAvailable}
-          className={`btn btn-secondary icon-text icon-text-xs ${saving || loading || !settingsAvailable ? 'is-disabled' : ''}`}
+          variant="secondary"
+          size="sm"
+          shape="square"
         >
           <RotateCcw size={16} />
           Reset to Defaults
-        </button>
+        </RclButton>
 
-        <div data-sm-style="sm-style-2f94a4de27">
-          <button
+        <div className="settings-footer-primary">
+          <RclButton
             onClick={handleClose}
             disabled={saving}
-            className={`btn btn-secondary ${saving ? 'is-disabled' : ''}`}
+            variant="secondary"
+            size="sm"
+            shape="square"
           >
             Cancel
-          </button>
+          </RclButton>
 
-          <button
+          <RclButton
             onClick={() => { void saveSettings(); }}
             disabled={saving || loading || !settingsAvailable || !hasChanges}
-            className={`btn btn-primary icon-text icon-text-xs ${saving || loading || !settingsAvailable || !hasChanges ? 'is-disabled' : ''}`}
+            variant="primary"
+            size="sm"
+            shape="square"
           >
             <Save size={16} />
             {saving ? 'Saving...' : 'Save Settings'}
-          </button>
+          </RclButton>
         </div>
       </div>
-    </Modal>
+      </DialogFooter>
+      </DialogContent>
+      <AlertDialog
+        open={resetConfirmationOpen}
+        title="Reset system settings?"
+        description="All settings will return to their defaults. This cannot be undone."
+        destructive
+        confirmLabel="Reset settings"
+        onConfirm={async () => { setResetConfirmationOpen(false); await resetSettings(); }}
+        onCancel={cancelResetConfirmation}
+      />
+      <AlertDialog
+        open={closeConfirmationOpen}
+        title="Discard unsaved settings?"
+        description="Your unsaved changes will be discarded when you close this dialog."
+        destructive
+        confirmLabel="Discard changes"
+        onConfirm={() => { setCloseConfirmationOpen(false); onClose(); }}
+        onCancel={cancelCloseConfirmation}
+      />
+    </DialogRoot>
   );
 };

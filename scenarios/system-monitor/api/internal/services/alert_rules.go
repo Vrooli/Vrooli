@@ -5,6 +5,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -213,15 +214,41 @@ func (r sustainedProcessCPURule) Evaluate(ctx context.Context, snap AlertSnapsho
 	return activeRule(conditions...)
 }
 
-// measuredMetric returns a primary metric's value only when it was measured.
-// A state with no status predates typed states and carries the legacy scalar.
-func ruleMetricValue(state models.MetricState, legacy float64) (float64, RuleEvaluation, bool) {
+// ruleMetricValue returns a numeric value only when the measurement has a
+// valid source and a fresh observation witness. Legacy scalars do not carry
+// enough evidence to support an alert decision.
+func ruleMetricValue(state models.MetricState, legacy float64, snap AlertSnapshot, units string, minValue, maxValue float64) (float64, RuleEvaluation, bool) {
 	switch state.Status {
 	case "", "measured":
+		value := state.Value
+		observedAt := state.ObservedAt
 		if state.Status == "" {
-			return legacy, RuleEvaluation{}, true
+			value = legacy
+			observedAt = snap.Metrics.Timestamp
+		} else if state.Units != units {
+			return 0, failedRule(fmt.Sprintf("metric unit is %q; expected %q", state.Units, units)), false
 		}
-		return state.Value, RuleEvaluation{}, true
+		if state.Provenance == "" {
+			return 0, failedRule("measured metric is missing its source provenance"), false
+		}
+		if math.IsNaN(value) || math.IsInf(value, 0) || value < minValue || value > maxValue {
+			return 0, failedRule(fmt.Sprintf("metric value %v is outside the valid %s range", value, units)), false
+		}
+		if snap.Now.IsZero() || observedAt.IsZero() {
+			return 0, failedRule("measured metric is missing its observation time"), false
+		}
+		if observedAt.After(snap.Now) {
+			return 0, failedRule("metric observation time is in the future"), false
+		}
+		interval := time.Duration(snap.Settings.MetricCollectionInterval) * time.Second
+		if interval <= 0 {
+			interval = time.Duration(defaultSettings.MetricCollectionInterval) * time.Second
+		}
+		maxAge := 2 * interval
+		if age := snap.Now.Sub(observedAt); age > maxAge {
+			return 0, failedRule(fmt.Sprintf("metric observation is stale (%s old; freshness limit %s)", age.Round(time.Second), maxAge)), false
+		}
+		return value, RuleEvaluation{}, true
 	case "unsupported":
 		return 0, unsupportedRule(state.Reason), false
 	default:
@@ -231,6 +258,43 @@ func ruleMetricValue(state models.MetricState, legacy float64) (float64, RuleEva
 		}
 		return 0, failedRule(reason), false
 	}
+}
+
+func mergeDetails(base, additional map[string]interface{}) map[string]interface{} {
+	for key, value := range additional {
+		base[key] = value
+	}
+	return base
+}
+
+func metricEvidenceDetails(state models.MetricState, snapshot *models.MetricsResponse, expectedUnits string) map[string]interface{} {
+	observedAt := state.ObservedAt
+	if observedAt.IsZero() && snapshot != nil {
+		observedAt = snapshot.Timestamp
+	}
+	provenance := state.Provenance
+	if provenance == "" {
+		provenance = "system-monitor/legacy-scalar"
+	}
+	units := state.Units
+	if units == "" {
+		units = expectedUnits
+	}
+	details := map[string]interface{}{
+		"observation_status":     "measured",
+		"observation_provenance": provenance,
+		"observation_units":      units,
+	}
+	if !observedAt.IsZero() {
+		details["observation_observed_at"] = observedAt.UTC().Format(time.RFC3339Nano)
+	}
+	if state.CycleID != "" {
+		details["observation_cycle_id"] = state.CycleID
+	}
+	if state.FreshnessSeconds > 0 {
+		details["observation_freshness_seconds"] = state.FreshnessSeconds
+	}
+	return details
 }
 
 // metricsSnapshotRule raises a critical alert when the monitor has no usable
@@ -250,6 +314,18 @@ func (metricsSnapshotRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleE
 		condition.Message = "No metrics snapshot is available."
 		return activeRule(condition)
 	}
+	if snap.Now.IsZero() {
+		condition.Message = "The metrics snapshot cannot be evaluated because the current observation time is unavailable."
+		return activeRule(condition)
+	}
+	if snap.Metrics.Timestamp.IsZero() {
+		condition.Message = "The latest metrics snapshot has no observation time; collection health is unknown."
+		return activeRule(condition)
+	}
+	if snap.Metrics.Timestamp.After(snap.Now.Add(5 * time.Second)) {
+		condition.Message = "The latest metrics snapshot is dated implausibly in the future; collection health is unknown."
+		return activeRule(condition)
+	}
 	interval := time.Duration(snap.Settings.MetricCollectionInterval) * time.Second
 	if interval <= 0 {
 		interval = time.Duration(defaultSettings.MetricCollectionInterval) * time.Second
@@ -258,7 +334,7 @@ func (metricsSnapshotRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleE
 	if staleIntervals <= 0 {
 		staleIntervals = metricsSnapshotStaleIntervals
 	}
-	if !snap.Metrics.Timestamp.IsZero() && snap.Now.Sub(snap.Metrics.Timestamp) > time.Duration(staleIntervals)*interval {
+	if snap.Now.Sub(snap.Metrics.Timestamp) > time.Duration(staleIntervals)*interval {
 		age := snap.Now.Sub(snap.Metrics.Timestamp).Round(time.Second)
 		condition.Message = fmt.Sprintf("The latest metrics snapshot is %s old; collection has stopped.", age)
 		condition.Value = age.Seconds()
@@ -275,7 +351,7 @@ func (cpuUsageRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEvaluati
 	if snap.Metrics == nil {
 		return failedRule("no metrics snapshot")
 	}
-	value, refused, ok := ruleMetricValue(snap.Metrics.CPUState, snap.Metrics.CPUUsage)
+	value, refused, ok := ruleMetricValue(snap.Metrics.CPUState, snap.Metrics.CPUUsage, snap, "percent", 0, 100)
 	if !ok {
 		return refused
 	}
@@ -290,9 +366,9 @@ func (cpuUsageRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEvaluati
 	}
 	switch {
 	case value >= critical:
-		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityCritical, Message: message, MetricName: "cpu_usage_percent", Value: value, Threshold: critical})
+		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityCritical, Message: message, MetricName: "cpu_usage_percent", Value: value, Threshold: critical, Details: metricEvidenceDetails(snap.Metrics.CPUState, snap.Metrics, "percent")})
 	case value >= threshold:
-		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityWarning, Message: message, MetricName: "cpu_usage_percent", Value: value, Threshold: threshold})
+		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityWarning, Message: message, MetricName: "cpu_usage_percent", Value: value, Threshold: threshold, Details: metricEvidenceDetails(snap.Metrics.CPUState, snap.Metrics, "percent")})
 	}
 	return clearRule()
 }
@@ -305,7 +381,7 @@ func (memoryUsageRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEvalu
 	if snap.Metrics == nil {
 		return failedRule("no metrics snapshot")
 	}
-	value, refused, ok := ruleMetricValue(snap.Metrics.MemoryState, snap.Metrics.MemoryUsage)
+	value, refused, ok := ruleMetricValue(snap.Metrics.MemoryState, snap.Metrics.MemoryUsage, snap, "percent", 0, 100)
 	if !ok {
 		return refused
 	}
@@ -320,9 +396,9 @@ func (memoryUsageRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEvalu
 	}
 	switch {
 	case value >= critical:
-		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityCritical, Message: message, MetricName: "memory_usage_percent", Value: value, Threshold: critical})
+		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityCritical, Message: message, MetricName: "memory_usage_percent", Value: value, Threshold: critical, Details: metricEvidenceDetails(snap.Metrics.MemoryState, snap.Metrics, "percent")})
 	case value >= threshold:
-		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityWarning, Message: message, MetricName: "memory_usage_percent", Value: value, Threshold: threshold})
+		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityWarning, Message: message, MetricName: "memory_usage_percent", Value: value, Threshold: threshold, Details: metricEvidenceDetails(snap.Metrics.MemoryState, snap.Metrics, "percent")})
 	}
 	return clearRule()
 }
@@ -347,7 +423,7 @@ func (r *tcpConnectionsRule) Evaluate(_ context.Context, snap AlertSnapshot) Rul
 	if snap.Metrics == nil {
 		return failedRule("no metrics snapshot")
 	}
-	value, refused, ok := ruleMetricValue(snap.Metrics.ConnectionsState, float64(snap.Metrics.TCPConnections))
+	value, refused, ok := ruleMetricValue(snap.Metrics.ConnectionsState, float64(snap.Metrics.TCPConnections), snap, "count", 0, math.MaxFloat64)
 	if !ok {
 		// An unread count is not a sample; the growth window keeps only
 		// measured points.
@@ -421,7 +497,7 @@ func (r *tcpConnectionsRule) Evaluate(_ context.Context, snap AlertSnapshot) Rul
 		MetricName: "tcp_connections",
 		Value:      value,
 		Threshold:  boundary,
-		Details:    map[string]interface{}{"growth": growing, "window_samples": len(history)},
+		Details:    mergeDetails(map[string]interface{}{"growth": growing, "window_samples": len(history)}, metricEvidenceDetails(snap.Metrics.ConnectionsState, snap.Metrics, "count")),
 	})
 }
 
@@ -470,13 +546,14 @@ func (gpuUsageRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEvaluati
 		return failedRule("no metrics snapshot")
 	}
 	state := snap.Metrics.GPUState
-	if state.Status == "" {
-		if snap.Metrics.GPUUsage == nil {
-			return unsupportedRule("no GPU usage is reported on this host")
-		}
-		state = models.MetricState{Status: "measured", Value: *snap.Metrics.GPUUsage}
+	if state.Status == "" && snap.Metrics.GPUUsage == nil {
+		return unsupportedRule("no GPU usage is reported on this host")
 	}
-	value, refused, ok := ruleMetricValue(state, 0)
+	legacy := float64(0)
+	if snap.Metrics.GPUUsage != nil {
+		legacy = *snap.Metrics.GPUUsage
+	}
+	value, refused, ok := ruleMetricValue(state, legacy, snap, "percent", 0, 100)
 	if !ok {
 		return refused
 	}
@@ -485,7 +562,7 @@ func (gpuUsageRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEvaluati
 		warning = GPUUsageWarning
 	}
 	if value >= warning {
-		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityWarning, Message: fmt.Sprintf("GPU usage is %.1f%%.", value), MetricName: "gpu_usage_percent", Value: value, Threshold: warning})
+		return activeRule(AlertCondition{Key: hostKey, Severity: SeverityWarning, Message: fmt.Sprintf("GPU usage is %.1f%%.", value), MetricName: "gpu_usage_percent", Value: value, Threshold: warning, Details: metricEvidenceDetails(state, snap.Metrics, "percent")})
 	}
 	return clearRule()
 }
@@ -505,6 +582,23 @@ func (memoryPressureRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEv
 	if reading == nil {
 		return failedRule("no memory-pressure reading")
 	}
+	if snap.Now.IsZero() || reading.ObservedAt.IsZero() {
+		return failedRule("memory-pressure reading is missing its observation time")
+	}
+	if reading.ObservedAt.After(snap.Now.Add(5 * time.Second)) {
+		return failedRule("memory-pressure observation time is implausibly in the future")
+	}
+	interval := time.Duration(snap.Settings.MetricCollectionInterval) * time.Second
+	if interval <= 0 {
+		interval = time.Duration(defaultSettings.MetricCollectionInterval) * time.Second
+	}
+	maxAge := 2 * interval
+	if age := snap.Now.Sub(reading.ObservedAt); age > maxAge {
+		return failedRule(fmt.Sprintf("memory-pressure reading is stale (%s old; freshness limit %s)", age.Round(time.Second), maxAge))
+	}
+	if reading.LevelSource == "" || reading.LevelReason == "" {
+		return failedRule("memory-pressure reading is missing its source or deciding reason")
+	}
 	var severity string
 	switch reading.Level {
 	case collectors.MemoryPressureCritical:
@@ -517,10 +611,20 @@ func (memoryPressureRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEv
 		return unsupportedRule("memory-pressure level is unknown: " + reading.LevelReason)
 	}
 	signals := map[string]interface{}{}
+	signalEvidence := map[string]interface{}{}
 	for name, state := range reading.Signals {
+		witness := map[string]interface{}{
+			"status": state.Status, "reason": state.Reason,
+			"provenance": state.Provenance, "units": state.Units,
+		}
+		if !state.ObservedAt.IsZero() {
+			witness["observed_at"] = state.ObservedAt.UTC().Format(time.RFC3339Nano)
+		}
 		if state.Status == "measured" {
 			signals[name] = state.Value
+			witness["value"] = state.Value
 		}
+		signalEvidence[name] = witness
 	}
 	contributors := make([]interface{}, 0, len(reading.Contributors))
 	for _, c := range reading.Contributors {
@@ -542,14 +646,19 @@ func (memoryPressureRule) Evaluate(_ context.Context, snap AlertSnapshot) RuleEv
 		MetricName: "memory_pressure_level",
 		Value:      float64(collectors.LevelRank(reading.Level)),
 		Details: map[string]interface{}{
-			"level":               reading.Level,
-			"level_source":        reading.LevelSource,
-			"level_reason":        reading.LevelReason,
-			"platform":            reading.Platform,
-			"signals":             signals,
-			"contributors":        contributors,
-			"contributors_status": reading.ContributorsStatus,
-			"contributors_reason": reading.ContributorsReason,
+			"level":                   reading.Level,
+			"level_source":            reading.LevelSource,
+			"level_reason":            reading.LevelReason,
+			"observation_status":      "measured",
+			"observation_provenance":  reading.LevelSource,
+			"observation_units":       "level",
+			"observation_observed_at": reading.ObservedAt.UTC().Format(time.RFC3339Nano),
+			"platform":                reading.Platform,
+			"signals":                 signals,
+			"signal_evidence":         signalEvidence,
+			"contributors":            contributors,
+			"contributors_status":     reading.ContributorsStatus,
+			"contributors_reason":     reading.ContributorsReason,
 		},
 	})
 }

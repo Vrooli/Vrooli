@@ -100,6 +100,7 @@ message RoleModelChoice {
   // Funding ceiling or explicit absence of an owner-reported hard limit.
   ApplicableLimit applicable_limit = 15;
   ModelEconomics economics = 16;
+  repeated string reasoning_efforts = 17;
 }
 
 message GetRoleModelChoicesResponse {

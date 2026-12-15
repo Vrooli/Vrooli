@@ -26,7 +26,7 @@ export function filtersFromLogUrl(search: string): LogQueryFilters {
 export function logUrlWithFilters(pathname: string, search: string, filters: LogQueryFilters, cursor?: string): string {
   const params = new URLSearchParams(search);
   for (const key of ['unit', 'units', 'kernel', 'since', 'until', 'priority', 'grep', 'boot', 'limit', 'cursor']) params.delete(key);
-  filters.units.forEach(unit => params.append('unit', unit));
+  filters.units.forEach(unit => { params.append('unit', unit); });
   if (filters.kernel) params.set('kernel', 'true');
   if (filters.since) params.set('since', filters.since);
   if (filters.until) params.set('until', filters.until);

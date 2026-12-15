@@ -1,277 +1,194 @@
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import type {
-  CPUMetrics,
-  MemoryMetrics,
-  NetworkMetrics,
-  ChartDataPoint,
-  DiskCardDetails,
-  GPUCardDetails
-} from '../../../types';
-import type { MetricValue } from '@vrooli/proto-types/system-monitor/v1/metrics/metrics_pb';
+import { ChevronRight, Info } from 'lucide-react';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
-import { MetricSparkline } from './MetricSparkline';
-import type { ChartInspection } from './MetricSparkline';
-import { formatWindowLabel } from '../../../shared/utils/formatters';
-import { CpuExpansion } from './expansions/CpuExpansion';
-import { MemoryExpansion } from './expansions/MemoryExpansion';
-import { DiskExpansion } from './expansions/DiskExpansion';
-import { GpuExpansion } from './expansions/GpuExpansion';
-import { NetworkExpansion } from './expansions/NetworkExpansion';
+import { IconButton } from '@vrooli/react-component-library/IconButton/3';
+import { Skeleton } from '@vrooli/react-component-library/Skeleton/1';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@vrooli/react-component-library/Tooltip/1';
+import type { CardType, DetailedMetrics, ProcessInfo } from '../../../types';
+import type { MetricValue } from '@vrooli/proto-types/system-monitor/v1/metrics/metrics_snapshot_pb';
+import { resolveMetricCardMeasurement, SIGNAL_MEASUREMENT_CONTRACTS } from '../metricCardModel';
+import { formatCompactAge, formatDurationSeconds } from '../../../shared/utils/formatters';
+import { LOADING_INDICATOR_DELAY_MS } from '../../../shared/asyncPresentation';
+import { usePendingIndicator } from '../../../shared/hooks/usePendingIndicator';
+import { PROCESS_SCAN_MAX_AGE_MS } from '../../monitoring/processFreshness';
+import './MetricCard.css';
 
 interface MetricCardBaseProps {
-  label: string;
-  unit: string;
-  value?: number | null;
-  metric?: MetricValue;
-  valueObservedAt?: string;
-  secondaryText?: string;
-  emptyHistoryMessage?: string;
+  metric?: MetricValue | null;
   currentUnavailableReason?: string;
-  isExpanded: boolean;
-  onToggle: () => void;
-  alertCount: number;
-  history?: ChartDataPoint[];
-  historyWindowSeconds?: number;
-  windowStart?: string;
-  windowEnd?: string;
-  sampleIntervalSeconds?: number;
-  valueDomain?: [number, number];
-  threshold?: number;
-  historyUnit?: string;
+  currentReadingsLoading?: boolean;
+  quickProcesses?: { items: ProcessInfo[]; observedAt?: DetailedMetrics['timestamp'] };
   onOpenDetails?: () => void;
-  detailButtonLabel?: string;
-  inspectionStore?: Map<string, ChartInspection>;
+  onPrepareDetails?: (type: CardType) => void;
 }
 
-type MetricCardProps = MetricCardBaseProps & (
-  | { type: 'cpu'; details?: CPUMetrics }
-  | { type: 'memory'; details?: MemoryMetrics }
-  | { type: 'network'; details?: NetworkMetrics }
-  | { type: 'disk'; details?: DiskCardDetails }
-  | { type: 'gpu'; details?: GPUCardDetails }
-);
-
-/**
- * Severity is the card's state, expressed once and consumed twice — as the
- * figure's colour and as the leading-edge stripe's pattern. Two channels means
- * the state survives greyscale printing and colour-blind vision.
- */
-type Severity = 'unread' | 'ungraded' | 'nominal' | 'elevated' | 'critical';
-
-const SEVERITY_TEXT_CLASS: Record<Severity, string> = {
-  unread: 'text-muted',
-  // Read, but no bar exists to judge it against. It takes the same neutral ink
-  // as `nominal` because the READING is trustworthy — what is missing is the
-  // verdict, not the number.
-  ungraded: 'text-heading',
-  nominal: 'text-heading',
-  elevated: 'text-warning',
-  critical: 'text-error'
-};
+export type MetricCardProps = MetricCardBaseProps & { type: CardType };
 
 export const MetricCard = ({
   type,
-  label,
-  unit,
-  value,
   metric,
-  valueObservedAt,
-  secondaryText,
-  emptyHistoryMessage,
   currentUnavailableReason,
-  isExpanded,
-  onToggle,
-  details,
-  alertCount,
-  history,
-  historyWindowSeconds,
-  windowStart,
-  windowEnd,
-  sampleIntervalSeconds,
-  valueDomain,
-  threshold,
-  historyUnit,
+  currentReadingsLoading = false,
+  quickProcesses,
   onOpenDetails,
-  detailButtonLabel = 'View detail',
-  inspectionStore
+  onPrepareDetails,
 }: MetricCardProps) => {
-  const state = metric?.state;
-  const metricMeasured = state?.case === 'measured' ? state.value : undefined;
-  const metricReason = currentUnavailableReason ?? (state?.case === 'unsupportedReason' || state?.case === 'failedError' ? state.value : undefined);
-  const hasNumericValue = typeof metricMeasured === 'number'
-    ? Number.isFinite(metricMeasured)
-    : typeof value === 'number' && Number.isFinite(value);
-  const resolvedValue = hasNumericValue ? (typeof metricMeasured === 'number' ? metricMeasured : value ?? null) : null;
-  const isUnavailable = Boolean(currentUnavailableReason || (metric && state?.case !== 'measured'));
-  const observedAt = metric?.observedAt ? timestampDate(metric.observedAt).toLocaleTimeString() : valueObservedAt ? new Date(valueObservedAt).toLocaleTimeString() : undefined;
+  const contract = SIGNAL_MEASUREMENT_CONTRACTS[type];
+  const { label, displayUnit, compactUnit = displayUnit, integer = false } = contract;
+  const { resolvedValue, reason: metricReason, isUnavailable, observedAtISO, freshnessSeconds, evidenceSource } = resolveMetricCardMeasurement({
+    type, metric, currentUnavailableReason, loading: currentReadingsLoading
+  });
+  const hasNumericValue = resolvedValue !== null;
+  const showLoadingPlaceholder = usePendingIndicator(
+    currentReadingsLoading && !hasNumericValue && !isUnavailable,
+    LOADING_INDICATOR_DELAY_MS,
+  );
+  const observedAt = observedAtISO ? new Date(observedAtISO).toLocaleTimeString() : undefined;
+  const showDetailedEvidence = isUnavailable;
 
-  // A current quantity is not a server condition. Do not infer severity from
-  // fixed client-side bands; the separate alert badge carries server state.
-  const severity: Severity = isUnavailable || !hasNumericValue ? 'unread' : 'ungraded';
+  const valuePrecision = integer ? 0 : 1;
 
-  /**
-   * One rule for the whole grid: the trace is always the neutral series
-   * colour, and severity is carried by the stripe and the threshold line
-   * alone. Keying the trace off the card TYPE instead produced cards whose
-   * stripe said "threshold crossed" in amber while the line underneath sat in
-   * an unrelated blue — two channels stating different things about the same
-   * reading. The phosphor accent is the app's one datum colour; a metric's
-   * identity is its label, not its hue.
-   */
-  const sparklineColor = 'var(--chart-line-1)';
 
-  const sparklineThreshold = threshold;
-
-  /**
-   * A connection count is an integer, and `#` is a symbol rather than a unit.
-   * The grid still hands this card `unit="#"` (see MetricsGrid), so the card
-   * resolves both here: counts read "499 connections", not "499.0 #".
-   */
-  const isCount = type === 'network' || unit === '#';
-  const displayUnit = isCount ? 'connections' : unit;
-  const valuePrecision = isCount ? 0 : 1;
-
-  const sparklineUnit = (() => {
-    if (historyUnit) {
-      return historyUnit;
-    }
-    if (type === 'network') {
-      return ' connections';
-    }
-    if (type === 'gpu') {
-      return '%';
-    }
-    if (unit === '%') {
-      return '%';
-    }
-    return unit ? ` ${unit}` : undefined;
-  })();
-
-  // A collector that reported "unsupported" or "failed" has no current reading,
-  // so its history is stale by definition. Drawing it under the failure reason
-  // reads as live telemetry contradicting its own error message.
-  const showTrace = Boolean(history && history.length > 0);
-
-  const renderExpandedContent = () => {
-    if (!isExpanded || !details) return null;
-    switch (type) {
-      case 'cpu':
-        return <CpuExpansion details={details} />;
-      case 'memory':
-        return <MemoryExpansion details={details} />;
-      case 'disk':
-        return <DiskExpansion details={details} />;
-      case 'gpu':
-        return <GpuExpansion details={details} />;
-      case 'network':
-        return <NetworkExpansion details={details} />;
-    }
-  };
-
-  const figureText = isUnavailable && state?.case === 'failedError'
-    ? '⚠'
-    : resolvedValue !== null
-      ? resolvedValue.toFixed(valuePrecision)
-      : '—';
+  const figureText = resolvedValue !== null ? resolvedValue.toFixed(valuePrecision) : '—';
   const showUnit = Boolean(displayUnit) && resolvedValue !== null && !isUnavailable;
   const spokenValue = resolvedValue !== null
-    ? `${resolvedValue.toFixed(valuePrecision)}${isCount ? ` ${displayUnit}` : displayUnit}`
+    ? `${resolvedValue.toFixed(valuePrecision)}${integer ? ` ${displayUnit}` : displayUnit}`
     : '';
+  const hasFreshness = typeof freshnessSeconds === 'number' && Number.isFinite(freshnessSeconds) && freshnessSeconds >= 0;
+  const hasEvidence = Boolean(observedAt || evidenceSource || hasFreshness);
+  const spokenAge = (freshnessSeconds ?? 0) < 1 ? 'less than 1 second' : formatDurationSeconds(freshnessSeconds ?? 0);
+  const evidenceLabel = [
+    'Measurement evidence',
+    hasFreshness ? `updated ${spokenAge} ago` : 'age unavailable',
+    observedAtISO ? `observed ${observedAtISO}` : undefined,
+    evidenceSource ? `source ${evidenceSource}` : undefined,
+  ].filter(Boolean).join('; ');
+  const isPercentageMeter = hasNumericValue && !isUnavailable && displayUnit === '%';
+  const semanticRole = currentReadingsLoading && !hasNumericValue
+    ? 'group'
+    : isPercentageMeter ? 'meter' : hasNumericValue && !isUnavailable ? 'group' : 'status';
+  const quickAgeMs = (() => {
+    if (!quickProcesses?.observedAt) return null;
+    try {
+      const age = Date.now() - timestampDate(quickProcesses.observedAt).getTime();
+      return Number.isFinite(age) && age >= 0 ? age : null;
+    } catch {
+      return null;
+    }
+  })();
+  const quickCurrent = quickAgeMs !== null && quickAgeMs <= PROCESS_SCAN_MAX_AGE_MS;
+  const quickLabel = type === 'cpu' ? 'Top CPU processes' : 'Top memory processes';
+  const quickValue = (process: ProcessInfo) => {
+    const value = type === 'cpu' ? process.cpuPercent : process.memoryMb;
+    return Number.isFinite(value) && value >= 0 ? `${value.toFixed(1)}${type === 'cpu' ? '%' : ' MB'}` : null;
+  };
+  const quickItems = (quickProcesses?.items ?? [])
+    .filter(process => Number.isSafeInteger(process.pid) && process.pid >= 0 && process.name.trim() && quickValue(process) !== null)
+    .slice(0, 3);
 
   return (
-    <div
-      className={`metric-card readout-card expandable ${isExpanded ? 'expanded' : ''}`}
-      data-severity={severity}
-      onClick={onToggle}
+    <article
+      className="metric-card min-w-0"
+      data-testid={`metric-${type}-card`}
+      data-signal={type}
+      aria-labelledby={`signal-${type}-label`}
     >
-      <span className="readout-card__stripe" aria-hidden="true" />
-
-      <div className="metric-header">
-        <span className="metric-label readout-card__label">
-          {label}
-        </span>
-
-        <div className="flex-row-center gap-sm">
-          {alertCount > 0 && (
-            <span className="alert-badge">
-              {alertCount}
-            </span>
+      <div className="metric-card__identity gap-xs min-w-0">
+        <div className="metric-card__identity-heading flex-row-between gap-sm">
+          <h3 id={`signal-${type}-label`} className="metric-card__label text-dim-sm">{label}</h3>
+          {!showDetailedEvidence && evidenceSource && (
+            <Tooltip placement="top">
+              <TooltipTrigger asChild>
+                <IconButton
+                  type="button"
+                  className="metric-card__source"
+                  size="sm"
+                  shape="rounded"
+                  surface="ghost"
+                  aria-label={`Measurement source: ${evidenceSource}`}
+                  title={`Measurement source: ${evidenceSource}`}
+                >
+                  <Info size={14} aria-hidden="true" />
+                </IconButton>
+              </TooltipTrigger>
+              <TooltipContent>Source · {evidenceSource}</TooltipContent>
+            </Tooltip>
           )}
-
-          <button
-            type="button"
-            className="readout-toggle"
-            aria-expanded={isExpanded}
-            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${label}`}
-            onClick={event => {
-              event.stopPropagation();
-              onToggle();
-            }}
-          >
-            {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
         </div>
+        {hasEvidence ? (
+          <div
+            className={`metric-card__evidence min-w-0 text-xs text-muted${showDetailedEvidence ? ' metric-card__evidence--detailed' : ' metric-card__evidence--compact'}`}
+            role="group"
+            aria-label={evidenceLabel}
+            title={observedAtISO ? `Observation time: ${observedAtISO}${evidenceSource ? ` · Source: ${evidenceSource}` : ''}` : evidenceSource}
+          >
+            {hasFreshness
+              ? <span className={showDetailedEvidence ? undefined : 'rcl-visually-hidden'} aria-label={`Updated ${spokenAge} ago`} title={`Updated ${spokenAge} ago`}>
+                {showDetailedEvidence ? `Updated ${spokenAge} ago` : `${formatCompactAge(freshnessSeconds)} ago`}
+              </span>
+              : showDetailedEvidence && <span>Age unavailable</span>}
+            {observedAtISO && <time className={`metric-card__evidence-time numeric-tabular${showDetailedEvidence ? '' : ' rcl-visually-hidden'}`} dateTime={observedAtISO} aria-hidden={!showDetailedEvidence || undefined}>{observedAt}</time>}
+            {showDetailedEvidence && evidenceSource && <span className="metric-card__evidence-source text-secondary min-w-0 truncate">{evidenceSource}</span>}
+          </div>
+        ) : <div className="metric-card__evidence metric-card__evidence--reserved min-w-0" aria-hidden="true" />}
       </div>
 
-      {/* Figure and unit are one lockup on one baseline. */}
-      <div className={`metric-value readout-figure ${SEVERITY_TEXT_CLASS[severity]}`}>
-        <span className="readout-figure__value">{figureText}</span>
-        {showUnit && <span className="readout-figure__unit">{displayUnit}</span>}
-      </div>
-
-      <div
-        className="sr-only"
-        role={hasNumericValue && !isUnavailable ? 'meter' : 'status'}
-        aria-label={isUnavailable || !hasNumericValue ? `${label}: ${metricReason ?? 'not measured'}` : `${label}: ${spokenValue}`}
-        aria-valuemin={hasNumericValue && !isUnavailable ? 0 : undefined}
-        aria-valuemax={hasNumericValue && !isUnavailable && unit === '%' ? 100 : undefined}
-        aria-valuenow={hasNumericValue && !isUnavailable && resolvedValue !== null ? resolvedValue : undefined}
-      />
-      {isUnavailable && (
-        <span className="metric-state-reason readout-reason" title={metricReason}>
-          {metricReason ?? 'Not measured'}
-        </span>
-      )}
-      {observedAt && <div className="metric-observed-at readout-caption">Measured {observedAt}</div>}
-      {secondaryText && <div className="readout-caption">{secondaryText}</div>}
-
-      <div className="overview-chart" data-sm-style="sm-style-254feda622">
-        {isUnavailable && showTrace ? <div className="readout-caption">Historical observations; current reading unavailable</div> : null}
-        <MetricSparkline
-          inspectionStore={inspectionStore}
-          inspectionKey={type}
-          data={history}
-          emptyMessage={emptyHistoryMessage}
-          windowStart={windowStart}
-          windowEnd={windowEnd}
-          height={112}
-          sampleIntervalSeconds={sampleIntervalSeconds}
-          color={sparklineColor}
-          valueDomain={valueDomain}
-          threshold={sparklineThreshold}
-          unit={sparklineUnit}
-          precision={historyUnit ? 1 : valuePrecision}
-          windowLabel={formatWindowLabel(historyWindowSeconds)}
-          ariaLabel={`${label} history`}
+      <div className="metric-card__measure gap-xs min-w-0">
+        <div className={`metric-card__figure flex items-baseline gap-xs ${isUnavailable || resolvedValue === null ? 'text-muted' : 'text-heading'}`}>
+          {currentReadingsLoading && !hasNumericValue && !isUnavailable
+            ? <>
+              <Skeleton className={showLoadingPlaceholder ? undefined : 'metric-card__loading-placeholder--quiet'} aria-hidden="true" style={{ inlineSize: `${String(integer ? 8 : 5)}ch`, minInlineSize: 0, minBlockSize: '1em' }} />
+              <Skeleton className={showLoadingPlaceholder ? undefined : 'metric-card__loading-placeholder--quiet'} aria-hidden="true" style={{ inlineSize: `${String(compactUnit.length / 2)}em`, minInlineSize: 0, minBlockSize: '1em', fontSize: 'var(--text-xs)' }} />
+            </>
+            : <>
+              <span className="metric-card__figure-value numeric-tabular">{figureText}</span>
+              {showUnit && <span className="metric-card__figure-unit text-secondary text-xs">{compactUnit}</span>}
+            </>}
+        </div>
+        <div
+          className="rcl-visually-hidden"
+          role={semanticRole}
+          aria-label={currentReadingsLoading && !hasNumericValue ? `${label}: loading` : isUnavailable || !hasNumericValue ? `${label}: ${metricReason ?? 'not measured'}` : `${label}: ${spokenValue}`}
+          aria-busy={currentReadingsLoading && !hasNumericValue || undefined}
+          aria-valuemin={isPercentageMeter ? 0 : undefined}
+          aria-valuemax={isPercentageMeter ? 100 : undefined}
+          aria-valuenow={isPercentageMeter ? resolvedValue : undefined}
         />
+        {isUnavailable
+          ? <span className="metric-card__reason text-xs text-warning min-w-0">{metricReason ?? 'Not measured'}</span>
+          : <span className="metric-card__reason metric-card__reason--reserved min-w-0" aria-hidden="true" />}
       </div>
 
-      {renderExpandedContent()}
-
-      {onOpenDetails && (
-        <div className="readout-detail">
-          <button
-            type="button"
-            className="readout-detail__btn"
-            onClick={event => {
-              event.stopPropagation();
-              onOpenDetails?.();
-            }}
-          >
-            {detailButtonLabel}
-          </button>
-        </div>
+      {quickProcesses && (type === 'cpu' || type === 'memory') && (
+        <details className="metric-card__quick">
+          <summary>{quickLabel}</summary>
+          {!quickCurrent ? (
+            <p className="metric-card__quick-state" role="status">
+              {quickAgeMs === null ? 'Process sample time is unavailable; values are hidden.' : `Process sample is ${formatDurationSeconds(quickAgeMs / 1000)} old; values are hidden.`}
+            </p>
+          ) : quickItems.length > 0 ? (
+            <ul className="metric-card__quick-list" aria-label={quickLabel}>
+              {quickItems.map(process => (
+                <li key={process.pid}>
+                  <span>{process.name}</span>
+                  <span className="numeric-tabular">{quickValue(process)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="metric-card__quick-state" role="status">No valid process attribution was returned for this sample.</p>
+          )}
+          {quickCurrent && <span className="metric-card__quick-age">Updated {formatDurationSeconds((quickAgeMs ?? 0) / 1000)} ago</span>}
+        </details>
       )}
-    </div>
+
+      {onOpenDetails && <div className="metric-card__action text-right">
+        <IconButton
+          type="button" data-testid={`metric-${type}-detail`} surface="ghost" size="sm" shape="rounded"
+          aria-label={`Open ${label} details`} title={`Open ${label} details`}
+          onPointerEnter={() => { onPrepareDetails?.(type); }} onFocus={() => { onPrepareDetails?.(type); }}
+          onClick={event => { event.stopPropagation(); onOpenDetails(); }}
+        ><ChevronRight size={16} aria-hidden="true" /></IconButton>
+      </div>}
+    </article>
   );
 };

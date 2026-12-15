@@ -5,6 +5,13 @@
 
 ## Integration Seams
 
+- **Shared host snapshot seam** (`api/internal/collectors/hostsnapshot.go`):
+  CPU, memory, and GPU collectors share one short-lived hostinventory snapshot.
+  A failed refresh retains cached facts only with `ErrStaleHostSnapshot`; the
+  collectors suppress stale numeric values and preserve source observation
+  times. Failed probes are coalesced behind a one-second retry backoff so one
+  collection cycle does not repeatedly invoke an expensive native probe.
+
 - **Investigation catalog seam** (`api/internal/investigations/catalog.go`):
   embeds the built-in catalog and the two shell escape hatches in the API
   binary, then overlays machine-local operator entries from storage state.

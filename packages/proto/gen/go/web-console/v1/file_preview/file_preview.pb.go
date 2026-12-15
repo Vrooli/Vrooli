@@ -307,6 +307,119 @@ func (SourceContext) EnumDescriptor() ([]byte, []int) {
 	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{3}
 }
 
+type ListProjectFoldersRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty opens the local home directory.
+	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectFoldersRequest) Reset() {
+	*x = ListProjectFoldersRequest{}
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectFoldersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectFoldersRequest) ProtoMessage() {}
+
+func (x *ListProjectFoldersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectFoldersRequest.ProtoReflect.Descriptor instead.
+func (*ListProjectFoldersRequest) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ListProjectFoldersRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ListProjectFoldersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Parent        string                 `protobuf:"bytes,2,opt,name=parent,proto3" json:"parent,omitempty"`
+	Folders       []string               `protobuf:"bytes,3,rep,name=folders,proto3" json:"folders,omitempty"`
+	Truncated     bool                   `protobuf:"varint,4,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectFoldersResponse) Reset() {
+	*x = ListProjectFoldersResponse{}
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectFoldersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectFoldersResponse) ProtoMessage() {}
+
+func (x *ListProjectFoldersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectFoldersResponse.ProtoReflect.Descriptor instead.
+func (*ListProjectFoldersResponse) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListProjectFoldersResponse) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ListProjectFoldersResponse) GetParent() string {
+	if x != nil {
+		return x.Parent
+	}
+	return ""
+}
+
+func (x *ListProjectFoldersResponse) GetFolders() []string {
+	if x != nil {
+		return x.Folders
+	}
+	return nil
+}
+
+func (x *ListProjectFoldersResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
 type ResolveRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -318,7 +431,7 @@ type ResolveRequest struct {
 
 func (x *ResolveRequest) Reset() {
 	*x = ResolveRequest{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[0]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -330,7 +443,7 @@ func (x *ResolveRequest) String() string {
 func (*ResolveRequest) ProtoMessage() {}
 
 func (x *ResolveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[0]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -343,7 +456,7 @@ func (x *ResolveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveRequest.ProtoReflect.Descriptor instead.
 func (*ResolveRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{0}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ResolveRequest) GetSessionId() string {
@@ -413,7 +526,7 @@ type ResolveResponse struct {
 
 func (x *ResolveResponse) Reset() {
 	*x = ResolveResponse{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[1]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -425,7 +538,7 @@ func (x *ResolveResponse) String() string {
 func (*ResolveResponse) ProtoMessage() {}
 
 func (x *ResolveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[1]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -438,7 +551,7 @@ func (x *ResolveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveResponse.ProtoReflect.Descriptor instead.
 func (*ResolveResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{1}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ResolveResponse) GetPreviewId() string {
@@ -618,7 +731,7 @@ type ResolveCandidate struct {
 
 func (x *ResolveCandidate) Reset() {
 	*x = ResolveCandidate{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[2]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -630,7 +743,7 @@ func (x *ResolveCandidate) String() string {
 func (*ResolveCandidate) ProtoMessage() {}
 
 func (x *ResolveCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[2]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -643,7 +756,7 @@ func (x *ResolveCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveCandidate.ProtoReflect.Descriptor instead.
 func (*ResolveCandidate) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{2}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ResolveCandidate) GetResolvedPath() string {
@@ -691,7 +804,7 @@ type GetTextContentRequest struct {
 
 func (x *GetTextContentRequest) Reset() {
 	*x = GetTextContentRequest{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[3]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -703,7 +816,7 @@ func (x *GetTextContentRequest) String() string {
 func (*GetTextContentRequest) ProtoMessage() {}
 
 func (x *GetTextContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[3]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -716,7 +829,7 @@ func (x *GetTextContentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTextContentRequest.ProtoReflect.Descriptor instead.
 func (*GetTextContentRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{3}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetTextContentRequest) GetSessionId() string {
@@ -748,7 +861,7 @@ type GetTextContentResponse struct {
 
 func (x *GetTextContentResponse) Reset() {
 	*x = GetTextContentResponse{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[4]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -760,7 +873,7 @@ func (x *GetTextContentResponse) String() string {
 func (*GetTextContentResponse) ProtoMessage() {}
 
 func (x *GetTextContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[4]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -773,7 +886,7 @@ func (x *GetTextContentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTextContentResponse.ProtoReflect.Descriptor instead.
 func (*GetTextContentResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{4}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetTextContentResponse) GetResolvedPath() string {
@@ -845,7 +958,7 @@ type ListDirectoryRequest struct {
 
 func (x *ListDirectoryRequest) Reset() {
 	*x = ListDirectoryRequest{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[5]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -857,7 +970,7 @@ func (x *ListDirectoryRequest) String() string {
 func (*ListDirectoryRequest) ProtoMessage() {}
 
 func (x *ListDirectoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[5]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -870,7 +983,7 @@ func (x *ListDirectoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirectoryRequest.ProtoReflect.Descriptor instead.
 func (*ListDirectoryRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{5}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListDirectoryRequest) GetSessionId() string {
@@ -943,7 +1056,7 @@ type DirectoryEntry struct {
 
 func (x *DirectoryEntry) Reset() {
 	*x = DirectoryEntry{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[6]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -955,7 +1068,7 @@ func (x *DirectoryEntry) String() string {
 func (*DirectoryEntry) ProtoMessage() {}
 
 func (x *DirectoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[6]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -968,7 +1081,7 @@ func (x *DirectoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DirectoryEntry.ProtoReflect.Descriptor instead.
 func (*DirectoryEntry) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{6}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DirectoryEntry) GetName() string {
@@ -1063,7 +1176,7 @@ type ListDirectoryResponse struct {
 
 func (x *ListDirectoryResponse) Reset() {
 	*x = ListDirectoryResponse{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[7]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1075,7 +1188,7 @@ func (x *ListDirectoryResponse) String() string {
 func (*ListDirectoryResponse) ProtoMessage() {}
 
 func (x *ListDirectoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[7]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1088,7 +1201,7 @@ func (x *ListDirectoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirectoryResponse.ProtoReflect.Descriptor instead.
 func (*ListDirectoryResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{7}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListDirectoryResponse) GetResolvedPath() string {
@@ -1157,7 +1270,7 @@ type ListArchiveRequest struct {
 
 func (x *ListArchiveRequest) Reset() {
 	*x = ListArchiveRequest{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[8]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1169,7 +1282,7 @@ func (x *ListArchiveRequest) String() string {
 func (*ListArchiveRequest) ProtoMessage() {}
 
 func (x *ListArchiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[8]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1182,7 +1295,7 @@ func (x *ListArchiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListArchiveRequest.ProtoReflect.Descriptor instead.
 func (*ListArchiveRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{8}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListArchiveRequest) GetSessionId() string {
@@ -1212,7 +1325,7 @@ type ListArchiveResponse struct {
 
 func (x *ListArchiveResponse) Reset() {
 	*x = ListArchiveResponse{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[9]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1224,7 +1337,7 @@ func (x *ListArchiveResponse) String() string {
 func (*ListArchiveResponse) ProtoMessage() {}
 
 func (x *ListArchiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[9]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1237,7 +1350,7 @@ func (x *ListArchiveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListArchiveResponse.ProtoReflect.Descriptor instead.
 func (*ListArchiveResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{9}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListArchiveResponse) GetFormat() string {
@@ -1275,7 +1388,7 @@ type ArchiveEntry struct {
 
 func (x *ArchiveEntry) Reset() {
 	*x = ArchiveEntry{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[10]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1287,7 +1400,7 @@ func (x *ArchiveEntry) String() string {
 func (*ArchiveEntry) ProtoMessage() {}
 
 func (x *ArchiveEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[10]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1300,7 +1413,7 @@ func (x *ArchiveEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveEntry.ProtoReflect.Descriptor instead.
 func (*ArchiveEntry) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{10}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ArchiveEntry) GetEntryId() string {
@@ -1342,7 +1455,7 @@ type OpenArchiveEntryRequest struct {
 
 func (x *OpenArchiveEntryRequest) Reset() {
 	*x = OpenArchiveEntryRequest{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[11]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1354,7 +1467,7 @@ func (x *OpenArchiveEntryRequest) String() string {
 func (*OpenArchiveEntryRequest) ProtoMessage() {}
 
 func (x *OpenArchiveEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[11]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1367,7 +1480,7 @@ func (x *OpenArchiveEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenArchiveEntryRequest.ProtoReflect.Descriptor instead.
 func (*OpenArchiveEntryRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{11}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *OpenArchiveEntryRequest) GetSessionId() string {
@@ -1401,7 +1514,7 @@ type OpenArchiveEntryResponse struct {
 
 func (x *OpenArchiveEntryResponse) Reset() {
 	*x = OpenArchiveEntryResponse{}
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[12]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1413,7 +1526,7 @@ func (x *OpenArchiveEntryResponse) String() string {
 func (*OpenArchiveEntryResponse) ProtoMessage() {}
 
 func (x *OpenArchiveEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[12]
+	mi := &file_web_console_v1_file_preview_file_preview_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1426,7 +1539,7 @@ func (x *OpenArchiveEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenArchiveEntryResponse.ProtoReflect.Descriptor instead.
 func (*OpenArchiveEntryResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{12}
+	return file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *OpenArchiveEntryResponse) GetStatus() string {
@@ -1447,7 +1560,14 @@ var File_web_console_v1_file_preview_file_preview_proto protoreflect.FileDescrip
 
 const file_web_console_v1_file_preview_file_preview_proto_rawDesc = "" +
 	"\n" +
-	".web-console/v1/file_preview/file_preview.proto\x12\"vrooli.web_console.v1.file_preview\"\x9d\x01\n" +
+	".web-console/v1/file_preview/file_preview.proto\x12\"vrooli.web_console.v1.file_preview\"/\n" +
+	"\x19ListProjectFoldersRequest\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"\x80\x01\n" +
+	"\x1aListProjectFoldersResponse\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
+	"\x06parent\x18\x02 \x01(\tR\x06parent\x12\x18\n" +
+	"\afolders\x18\x03 \x03(\tR\afolders\x12\x1c\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"\x9d\x01\n" +
 	"\x0eResolveRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
@@ -1606,8 +1726,9 @@ const file_web_console_v1_file_preview_file_preview_proto_rawDesc = "" +
 	"\x1aSOURCE_CONTEXT_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bSOURCE_CONTEXT_MESSAGE_LINK\x10\x01\x12\x1e\n" +
 	"\x1aSOURCE_CONTEXT_INLINE_CODE\x10\x02\x12\x16\n" +
-	"\x12SOURCE_CONTEXT_CLI\x10\x032\xa9\x05\n" +
-	"\x12FilePreviewService\x12r\n" +
+	"\x12SOURCE_CONTEXT_CLI\x10\x032\xbf\x06\n" +
+	"\x12FilePreviewService\x12\x93\x01\n" +
+	"\x12ListProjectFolders\x12=.vrooli.web_console.v1.file_preview.ListProjectFoldersRequest\x1a>.vrooli.web_console.v1.file_preview.ListProjectFoldersResponse\x12r\n" +
 	"\aResolve\x122.vrooli.web_console.v1.file_preview.ResolveRequest\x1a3.vrooli.web_console.v1.file_preview.ResolveResponse\x12\x87\x01\n" +
 	"\x0eGetTextContent\x129.vrooli.web_console.v1.file_preview.GetTextContentRequest\x1a:.vrooli.web_console.v1.file_preview.GetTextContentResponse\x12\x84\x01\n" +
 	"\rListDirectory\x128.vrooli.web_console.v1.file_preview.ListDirectoryRequest\x1a9.vrooli.web_console.v1.file_preview.ListDirectoryResponse\x12~\n" +
@@ -1627,52 +1748,56 @@ func file_web_console_v1_file_preview_file_preview_proto_rawDescGZIP() []byte {
 }
 
 var file_web_console_v1_file_preview_file_preview_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_web_console_v1_file_preview_file_preview_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_web_console_v1_file_preview_file_preview_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_web_console_v1_file_preview_file_preview_proto_goTypes = []any{
-	(PreviewKind)(0),                 // 0: vrooli.web_console.v1.file_preview.PreviewKind
-	(DirectorySort)(0),               // 1: vrooli.web_console.v1.file_preview.DirectorySort
-	(EntryType)(0),                   // 2: vrooli.web_console.v1.file_preview.EntryType
-	(SourceContext)(0),               // 3: vrooli.web_console.v1.file_preview.SourceContext
-	(*ResolveRequest)(nil),           // 4: vrooli.web_console.v1.file_preview.ResolveRequest
-	(*ResolveResponse)(nil),          // 5: vrooli.web_console.v1.file_preview.ResolveResponse
-	(*ResolveCandidate)(nil),         // 6: vrooli.web_console.v1.file_preview.ResolveCandidate
-	(*GetTextContentRequest)(nil),    // 7: vrooli.web_console.v1.file_preview.GetTextContentRequest
-	(*GetTextContentResponse)(nil),   // 8: vrooli.web_console.v1.file_preview.GetTextContentResponse
-	(*ListDirectoryRequest)(nil),     // 9: vrooli.web_console.v1.file_preview.ListDirectoryRequest
-	(*DirectoryEntry)(nil),           // 10: vrooli.web_console.v1.file_preview.DirectoryEntry
-	(*ListDirectoryResponse)(nil),    // 11: vrooli.web_console.v1.file_preview.ListDirectoryResponse
-	(*ListArchiveRequest)(nil),       // 12: vrooli.web_console.v1.file_preview.ListArchiveRequest
-	(*ListArchiveResponse)(nil),      // 13: vrooli.web_console.v1.file_preview.ListArchiveResponse
-	(*ArchiveEntry)(nil),             // 14: vrooli.web_console.v1.file_preview.ArchiveEntry
-	(*OpenArchiveEntryRequest)(nil),  // 15: vrooli.web_console.v1.file_preview.OpenArchiveEntryRequest
-	(*OpenArchiveEntryResponse)(nil), // 16: vrooli.web_console.v1.file_preview.OpenArchiveEntryResponse
+	(PreviewKind)(0),                   // 0: vrooli.web_console.v1.file_preview.PreviewKind
+	(DirectorySort)(0),                 // 1: vrooli.web_console.v1.file_preview.DirectorySort
+	(EntryType)(0),                     // 2: vrooli.web_console.v1.file_preview.EntryType
+	(SourceContext)(0),                 // 3: vrooli.web_console.v1.file_preview.SourceContext
+	(*ListProjectFoldersRequest)(nil),  // 4: vrooli.web_console.v1.file_preview.ListProjectFoldersRequest
+	(*ListProjectFoldersResponse)(nil), // 5: vrooli.web_console.v1.file_preview.ListProjectFoldersResponse
+	(*ResolveRequest)(nil),             // 6: vrooli.web_console.v1.file_preview.ResolveRequest
+	(*ResolveResponse)(nil),            // 7: vrooli.web_console.v1.file_preview.ResolveResponse
+	(*ResolveCandidate)(nil),           // 8: vrooli.web_console.v1.file_preview.ResolveCandidate
+	(*GetTextContentRequest)(nil),      // 9: vrooli.web_console.v1.file_preview.GetTextContentRequest
+	(*GetTextContentResponse)(nil),     // 10: vrooli.web_console.v1.file_preview.GetTextContentResponse
+	(*ListDirectoryRequest)(nil),       // 11: vrooli.web_console.v1.file_preview.ListDirectoryRequest
+	(*DirectoryEntry)(nil),             // 12: vrooli.web_console.v1.file_preview.DirectoryEntry
+	(*ListDirectoryResponse)(nil),      // 13: vrooli.web_console.v1.file_preview.ListDirectoryResponse
+	(*ListArchiveRequest)(nil),         // 14: vrooli.web_console.v1.file_preview.ListArchiveRequest
+	(*ListArchiveResponse)(nil),        // 15: vrooli.web_console.v1.file_preview.ListArchiveResponse
+	(*ArchiveEntry)(nil),               // 16: vrooli.web_console.v1.file_preview.ArchiveEntry
+	(*OpenArchiveEntryRequest)(nil),    // 17: vrooli.web_console.v1.file_preview.OpenArchiveEntryRequest
+	(*OpenArchiveEntryResponse)(nil),   // 18: vrooli.web_console.v1.file_preview.OpenArchiveEntryResponse
 }
 var file_web_console_v1_file_preview_file_preview_proto_depIdxs = []int32{
 	3,  // 0: vrooli.web_console.v1.file_preview.ResolveRequest.source_context:type_name -> vrooli.web_console.v1.file_preview.SourceContext
 	0,  // 1: vrooli.web_console.v1.file_preview.ResolveResponse.preview_kind:type_name -> vrooli.web_console.v1.file_preview.PreviewKind
-	6,  // 2: vrooli.web_console.v1.file_preview.ResolveResponse.candidates:type_name -> vrooli.web_console.v1.file_preview.ResolveCandidate
-	6,  // 3: vrooli.web_console.v1.file_preview.ResolveResponse.search_bases:type_name -> vrooli.web_console.v1.file_preview.ResolveCandidate
+	8,  // 2: vrooli.web_console.v1.file_preview.ResolveResponse.candidates:type_name -> vrooli.web_console.v1.file_preview.ResolveCandidate
+	8,  // 3: vrooli.web_console.v1.file_preview.ResolveResponse.search_bases:type_name -> vrooli.web_console.v1.file_preview.ResolveCandidate
 	0,  // 4: vrooli.web_console.v1.file_preview.ResolveCandidate.preview_kind:type_name -> vrooli.web_console.v1.file_preview.PreviewKind
 	0,  // 5: vrooli.web_console.v1.file_preview.GetTextContentResponse.preview_kind:type_name -> vrooli.web_console.v1.file_preview.PreviewKind
 	1,  // 6: vrooli.web_console.v1.file_preview.ListDirectoryRequest.sort:type_name -> vrooli.web_console.v1.file_preview.DirectorySort
 	2,  // 7: vrooli.web_console.v1.file_preview.DirectoryEntry.entry_type:type_name -> vrooli.web_console.v1.file_preview.EntryType
 	0,  // 8: vrooli.web_console.v1.file_preview.DirectoryEntry.preview_kind:type_name -> vrooli.web_console.v1.file_preview.PreviewKind
-	10, // 9: vrooli.web_console.v1.file_preview.ListDirectoryResponse.entries:type_name -> vrooli.web_console.v1.file_preview.DirectoryEntry
+	12, // 9: vrooli.web_console.v1.file_preview.ListDirectoryResponse.entries:type_name -> vrooli.web_console.v1.file_preview.DirectoryEntry
 	1,  // 10: vrooli.web_console.v1.file_preview.ListDirectoryResponse.effective_sort:type_name -> vrooli.web_console.v1.file_preview.DirectorySort
-	14, // 11: vrooli.web_console.v1.file_preview.ListArchiveResponse.entries:type_name -> vrooli.web_console.v1.file_preview.ArchiveEntry
-	5,  // 12: vrooli.web_console.v1.file_preview.OpenArchiveEntryResponse.target:type_name -> vrooli.web_console.v1.file_preview.ResolveResponse
-	4,  // 13: vrooli.web_console.v1.file_preview.FilePreviewService.Resolve:input_type -> vrooli.web_console.v1.file_preview.ResolveRequest
-	7,  // 14: vrooli.web_console.v1.file_preview.FilePreviewService.GetTextContent:input_type -> vrooli.web_console.v1.file_preview.GetTextContentRequest
-	9,  // 15: vrooli.web_console.v1.file_preview.FilePreviewService.ListDirectory:input_type -> vrooli.web_console.v1.file_preview.ListDirectoryRequest
-	12, // 16: vrooli.web_console.v1.file_preview.FilePreviewService.ListArchive:input_type -> vrooli.web_console.v1.file_preview.ListArchiveRequest
-	15, // 17: vrooli.web_console.v1.file_preview.FilePreviewService.OpenArchiveEntry:input_type -> vrooli.web_console.v1.file_preview.OpenArchiveEntryRequest
-	5,  // 18: vrooli.web_console.v1.file_preview.FilePreviewService.Resolve:output_type -> vrooli.web_console.v1.file_preview.ResolveResponse
-	8,  // 19: vrooli.web_console.v1.file_preview.FilePreviewService.GetTextContent:output_type -> vrooli.web_console.v1.file_preview.GetTextContentResponse
-	11, // 20: vrooli.web_console.v1.file_preview.FilePreviewService.ListDirectory:output_type -> vrooli.web_console.v1.file_preview.ListDirectoryResponse
-	13, // 21: vrooli.web_console.v1.file_preview.FilePreviewService.ListArchive:output_type -> vrooli.web_console.v1.file_preview.ListArchiveResponse
-	16, // 22: vrooli.web_console.v1.file_preview.FilePreviewService.OpenArchiveEntry:output_type -> vrooli.web_console.v1.file_preview.OpenArchiveEntryResponse
-	18, // [18:23] is the sub-list for method output_type
-	13, // [13:18] is the sub-list for method input_type
+	16, // 11: vrooli.web_console.v1.file_preview.ListArchiveResponse.entries:type_name -> vrooli.web_console.v1.file_preview.ArchiveEntry
+	7,  // 12: vrooli.web_console.v1.file_preview.OpenArchiveEntryResponse.target:type_name -> vrooli.web_console.v1.file_preview.ResolveResponse
+	4,  // 13: vrooli.web_console.v1.file_preview.FilePreviewService.ListProjectFolders:input_type -> vrooli.web_console.v1.file_preview.ListProjectFoldersRequest
+	6,  // 14: vrooli.web_console.v1.file_preview.FilePreviewService.Resolve:input_type -> vrooli.web_console.v1.file_preview.ResolveRequest
+	9,  // 15: vrooli.web_console.v1.file_preview.FilePreviewService.GetTextContent:input_type -> vrooli.web_console.v1.file_preview.GetTextContentRequest
+	11, // 16: vrooli.web_console.v1.file_preview.FilePreviewService.ListDirectory:input_type -> vrooli.web_console.v1.file_preview.ListDirectoryRequest
+	14, // 17: vrooli.web_console.v1.file_preview.FilePreviewService.ListArchive:input_type -> vrooli.web_console.v1.file_preview.ListArchiveRequest
+	17, // 18: vrooli.web_console.v1.file_preview.FilePreviewService.OpenArchiveEntry:input_type -> vrooli.web_console.v1.file_preview.OpenArchiveEntryRequest
+	5,  // 19: vrooli.web_console.v1.file_preview.FilePreviewService.ListProjectFolders:output_type -> vrooli.web_console.v1.file_preview.ListProjectFoldersResponse
+	7,  // 20: vrooli.web_console.v1.file_preview.FilePreviewService.Resolve:output_type -> vrooli.web_console.v1.file_preview.ResolveResponse
+	10, // 21: vrooli.web_console.v1.file_preview.FilePreviewService.GetTextContent:output_type -> vrooli.web_console.v1.file_preview.GetTextContentResponse
+	13, // 22: vrooli.web_console.v1.file_preview.FilePreviewService.ListDirectory:output_type -> vrooli.web_console.v1.file_preview.ListDirectoryResponse
+	15, // 23: vrooli.web_console.v1.file_preview.FilePreviewService.ListArchive:output_type -> vrooli.web_console.v1.file_preview.ListArchiveResponse
+	18, // 24: vrooli.web_console.v1.file_preview.FilePreviewService.OpenArchiveEntry:output_type -> vrooli.web_console.v1.file_preview.OpenArchiveEntryResponse
+	19, // [19:25] is the sub-list for method output_type
+	13, // [13:19] is the sub-list for method input_type
 	13, // [13:13] is the sub-list for extension type_name
 	13, // [13:13] is the sub-list for extension extendee
 	0,  // [0:13] is the sub-list for field type_name
@@ -1689,7 +1814,7 @@ func file_web_console_v1_file_preview_file_preview_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_console_v1_file_preview_file_preview_proto_rawDesc), len(file_web_console_v1_file_preview_file_preview_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

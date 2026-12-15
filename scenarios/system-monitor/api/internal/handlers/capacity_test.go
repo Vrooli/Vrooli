@@ -4,15 +4,13 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	engine "github.com/vrooli/vrooli/internal/capacity"
+	capacitypb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/services"
-	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/testutil"
 )
 
 // fakeCapacityProvider implements CapacityProvider for handler tests.
@@ -26,6 +24,19 @@ type fakeCapacityProvider struct {
 	setErr       error
 	gotSetKey    string
 	gotSetValue  string
+	usage        capacityapp.UsageOutput
+	usageErr     error
+	gotPool      string
+	gotDays      int
+	queue        capacityapp.QueueOutput
+	queueErr     error
+	footprints   []capacityapp.FootprintView
+	footprintErr error
+	gotResource  string
+	consumers    capacityapp.ConsumersOutput
+	consumersErr error
+	gotOrder     string
+	gotLimit     int
 }
 
 func (f *fakeCapacityProvider) Overview(context.Context) (services.CapacityOverview, error) {
@@ -52,6 +63,25 @@ func (f *fakeCapacityProvider) SetPolicy(_ context.Context, key, value string) (
 	return f.policy, nil
 }
 
+func (f *fakeCapacityProvider) Usage(_ context.Context, pool string, days int) (capacityapp.UsageOutput, error) {
+	f.gotPool, f.gotDays = pool, days
+	return f.usage, f.usageErr
+}
+
+func (f *fakeCapacityProvider) Queue(context.Context) (capacityapp.QueueOutput, error) {
+	return f.queue, f.queueErr
+}
+
+func (f *fakeCapacityProvider) Footprints(_ context.Context, resource string) ([]capacityapp.FootprintView, error) {
+	f.gotResource = resource
+	return f.footprints, f.footprintErr
+}
+
+func (f *fakeCapacityProvider) Consumers(_ context.Context, order string, limit int) (capacityapp.ConsumersOutput, error) {
+	f.gotOrder, f.gotLimit = order, limit
+	return f.consumers, f.consumersErr
+}
+
 func TestCapacity_Overview_OK(t *testing.T) {
 	h := NewCapacityHandler(&fakeCapacityProvider{
 		overview: services.CapacityOverview{
@@ -61,60 +91,53 @@ func TestCapacity_Overview_OK(t *testing.T) {
 		},
 	}, slog.Default())
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/capacity/overview", nil)
-	w := httptest.NewRecorder()
-	h.Overview(w, req)
-
-	testutil.AssertStatusCode(t, w.Code, http.StatusOK)
-	body := testutil.DecodeJSONBody[map[string]any](t, w.Body.Bytes())
-	if body["success"] != true {
-		t.Errorf("expected success=true, got %v", body["success"])
+	resp, err := h.GetCapacityOverview(context.Background(), connect.NewRequest(&capacitypb.GetCapacityOverviewRequest{}))
+	if err != nil {
+		t.Fatalf("GetCapacityOverview: %v", err)
 	}
-	if body["sensing_available"] != true {
-		t.Errorf("expected sensing_available=true, got %v", body["sensing_available"])
+	if !resp.Msg.GetSuccess() || !resp.Msg.GetSensingAvailable() {
+		t.Errorf("success=%v sensing_available=%v, want both true", resp.Msg.GetSuccess(), resp.Msg.GetSensingAvailable())
 	}
-}
-
-func TestCapacity_ListClaims_RejectsBadActiveOnly(t *testing.T) {
-	h := NewCapacityHandler(&fakeCapacityProvider{}, slog.Default())
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/capacity/claims?active_only=maybe", nil)
-	w := httptest.NewRecorder()
-	h.ListClaims(w, req)
-	testutil.AssertStatusCode(t, w.Code, http.StatusBadRequest)
+	if len(resp.Msg.GetGpus()) != 1 || len(resp.Msg.GetClaims()) != 1 {
+		t.Errorf("gpus=%d claims=%d, want 1 and 1", len(resp.Msg.GetGpus()), len(resp.Msg.GetClaims()))
+	}
 }
 
 func TestCapacity_Reconcile_SensingFailureIsUnavailable(t *testing.T) {
 	h := NewCapacityHandler(&fakeCapacityProvider{reconcileErr: errors.New("nvidia-smi gone")}, slog.Default())
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/capacity/reconcile", nil)
-	w := httptest.NewRecorder()
-	h.Reconcile(w, req)
-	testutil.AssertStatusCode(t, w.Code, http.StatusServiceUnavailable)
+	_, err := h.ReconcileCapacity(context.Background(), connect.NewRequest(&capacitypb.ReconcileCapacityRequest{}))
+	if connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("code %v, want unavailable", connect.CodeOf(err))
+	}
 }
 
 func TestCapacity_SetPolicy_ForwardsAndValidates(t *testing.T) {
 	fake := &fakeCapacityProvider{policy: []capacityapp.PolicyEntry{{Key: "enforce", Value: "on"}}}
 	h := NewCapacityHandler(fake, slog.Default())
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/capacity/policy", strings.NewReader(`{"key":"enforce","value":"on"}`))
-	w := httptest.NewRecorder()
-	h.SetPolicy(w, req)
-	testutil.AssertStatusCode(t, w.Code, http.StatusOK)
+	resp, err := h.SetCapacityPolicy(context.Background(), connect.NewRequest(&capacitypb.SetCapacityPolicyRequest{Key: "enforce", Value: "on"}))
+	if err != nil {
+		t.Fatalf("SetCapacityPolicy: %v", err)
+	}
 	if fake.gotSetKey != "enforce" || fake.gotSetValue != "on" {
 		t.Errorf("key/value not forwarded: %q=%q", fake.gotSetKey, fake.gotSetValue)
+	}
+	if len(resp.Msg.GetLevers()) != 1 {
+		t.Errorf("levers=%d, want 1", len(resp.Msg.GetLevers()))
 	}
 }
 
 func TestCapacity_SetPolicy_RequiresKey(t *testing.T) {
 	h := NewCapacityHandler(&fakeCapacityProvider{}, slog.Default())
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/capacity/policy", strings.NewReader(`{"value":"on"}`))
-	w := httptest.NewRecorder()
-	h.SetPolicy(w, req)
-	testutil.AssertStatusCode(t, w.Code, http.StatusBadRequest)
+	_, err := h.SetCapacityPolicy(context.Background(), connect.NewRequest(&capacitypb.SetCapacityPolicyRequest{Value: "on"}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("code %v, want invalid argument", connect.CodeOf(err))
+	}
 }
 
-func TestCapacity_SetPolicy_InvalidValueIs400(t *testing.T) {
+func TestCapacity_SetPolicy_InvalidValueIsInvalidArgument(t *testing.T) {
 	h := NewCapacityHandler(&fakeCapacityProvider{setErr: engine.ErrInvalidClaim}, slog.Default())
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/capacity/policy", strings.NewReader(`{"key":"enforce","value":"bogus"}`))
-	w := httptest.NewRecorder()
-	h.SetPolicy(w, req)
-	testutil.AssertStatusCode(t, w.Code, http.StatusBadRequest)
+	_, err := h.SetCapacityPolicy(context.Background(), connect.NewRequest(&capacitypb.SetCapacityPolicyRequest{Key: "enforce", Value: "bogus"}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("code %v, want invalid argument", connect.CodeOf(err))
+	}
 }

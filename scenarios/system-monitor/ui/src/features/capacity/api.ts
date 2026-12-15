@@ -2,14 +2,26 @@ import { protoFetch } from '../../shared/api/apiFetch';
 import {
   parseGetCapacityOverviewResponse,
   parseReconcileCapacityResponse,
+  parseGetCapacityUsageResponse,
+  parseGetCapacityQueueResponse,
+  parseGetCapacityFootprintsResponse,
+  parseGetCapacityConsumersResponse,
   parseGetCapacityPolicyResponse,
   parseSetCapacityPolicyResponse,
-} from '../../shared/api/proto-contracts';
+} from '../../shared/api/proto-contracts/capacity';
 import type {
   CapacityOverview,
   CapacityReconciliation,
+  CapacityUsage,
+  CapacityQueue,
+  CapacityFootprint,
+  CapacityConsumers,
+  ConsumerOrder,
   PolicyLever,
 } from './types';
+
+/** Units one consumers read returns: enough to name every heavy unit without a page of tiny ones. */
+export const CONSUMERS_LIMIT = 40;
 
 /** Fetch the per-GPU contention picture plus the active claim table. */
 export async function fetchCapacityOverview(signal?: AbortSignal): Promise<CapacityOverview> {
@@ -19,6 +31,36 @@ export async function fetchCapacityOverview(signal?: AbortSignal): Promise<Capac
 /** Fetch the reconciliation findings (unclaimed-consumer warnings). */
 export async function fetchCapacityReconciliation(signal?: AbortSignal): Promise<CapacityReconciliation> {
   return protoFetch('/api/v1/capacity/reconcile', parseReconcileCapacityResponse, { signal });
+}
+
+/**
+ * Fetch the broker's usage record for every pool: now, by hour of the week,
+ * the next 24 hours, and how admission requests were answered. All retained
+ * history is read; the week view needs every weekday.
+ */
+export async function fetchCapacityUsage(signal?: AbortSignal): Promise<CapacityUsage> {
+  return protoFetch('/api/v1/capacity/usage', parseGetCapacityUsageResponse, { signal });
+}
+
+/** Fetch the deferred-work queue: waiting, running and recently finished jobs. */
+export async function fetchCapacityQueue(signal?: AbortSignal): Promise<CapacityQueue> {
+  return protoFetch('/api/v1/capacity/queue', parseGetCapacityQueueResponse, { signal });
+}
+
+/** Fetch the measured footprints sizing reads: the evidence behind each claim's size. */
+export async function fetchCapacityFootprints(signal?: AbortSignal): Promise<CapacityFootprint[]> {
+  const resp = await protoFetch('/api/v1/capacity/footprints', parseGetCapacityFootprintsResponse, { signal });
+  return resp.footprints;
+}
+
+/**
+ * Fetch who is using the machine now, units in the given order. The engine
+ * measures CPU over a short window, so a read takes about a second. At most
+ * `CONSUMERS_LIMIT` units come back; the totals cover them all.
+ */
+export async function fetchCapacityConsumers(order: ConsumerOrder, signal?: AbortSignal): Promise<CapacityConsumers> {
+  const query = new URLSearchParams({ sort: order, limit: String(CONSUMERS_LIMIT) });
+  return protoFetch(`/api/v1/capacity/consumers?${query.toString()}`, parseGetCapacityConsumersResponse, { signal });
 }
 
 /** Fetch the tunable policy levers. */

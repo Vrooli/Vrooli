@@ -33,15 +33,15 @@ export function priorityColor(priority: number): string {
   switch (priorityTone(priority)) {
     case 'critical':
     case 'error':
-      return 'var(--color-error)';
+      return 'var(--color-danger)';
     case 'warning':
-      return 'var(--color-warning-text)';
+      return 'var(--color-warning-foreground)';
     case 'notice':
     case 'info':
       return 'var(--color-info)';
     case 'debug':
-      return 'var(--color-muted)';
+      return 'var(--color-muted-foreground)';
     case 'unknown':
-      return 'var(--color-muted)';
+      return 'var(--color-muted-foreground)';
   }
 }

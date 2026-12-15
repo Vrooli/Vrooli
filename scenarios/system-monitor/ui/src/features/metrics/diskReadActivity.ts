@@ -60,10 +60,14 @@ export const parseDiskReadActivity = (value: unknown): DiskReadActivity => {
   if (!isRecord(value) || !str(value.status) || !str(value.platform) || !str(value.semantics)) {
     throw new TypeError('Invalid process read activity response');
   }
+  const status = str(value.status);
+  const platform = str(value.platform);
+  const semantics = str(value.semantics);
+  if (!status || !platform || !semantics) throw new TypeError('Invalid process read activity response');
   return {
-    status: value.status,
-    platform: value.platform,
-    semantics: value.semantics,
+    status,
+    platform,
+    semantics,
     reason: str(value.reason),
     windowSeconds: num(value.window_seconds),
     firstObservedAt: str(value.first_observed_at),

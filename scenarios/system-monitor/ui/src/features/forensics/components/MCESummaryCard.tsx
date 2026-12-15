@@ -1,3 +1,4 @@
+import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import type { ForensicsEnvelope, MCEReport } from '../types';
 import { NotProvisionedCard } from './NotProvisionedCard';
 
@@ -16,11 +17,11 @@ export const MCESummaryCard = ({ envelope }: MCESummaryCardProps) => {
       ? 'text-warning'
       : 'text-success';
   return (
-    <div className="card" data-sm-style="sm-style-7b635e08e2">
-      <div className="font-bold" data-sm-style="sm-style-b113dc3b73">
+    <SurfaceCard className="p-md">
+      <div className="font-bold mb-sm">
         Machine Check Errors
       </div>
-      <div className="text-xs text-muted" data-sm-style="sm-style-b113dc3b73">
+      <div className="text-xs text-muted mb-sm">
         Window: {window}
       </div>
       <div className="flex-row-center gap-md">
@@ -32,22 +33,21 @@ export const MCESummaryCard = ({ envelope }: MCESummaryCardProps) => {
         </div>
         <div>
           <div className="text-xs text-muted">Corrected</div>
-          <div data-sm-style="sm-style-9b38f4bcde">{corrected}</div>
+          <div className="mce-summary__corrected">{corrected}</div>
         </div>
       </div>
       {rawSummary && (
-        <details data-sm-style="sm-style-fd08d808d2">
-          <summary className="text-xs text-muted" data-sm-style="sm-style-667fe49ecb">
+        <details className="mce-summary__raw">
+          <summary className="text-xs text-muted mce-summary__toggle">
             Raw summary
           </summary>
           <pre
             className="text-xs forensics-raw-summary"
-            data-sm-style="sm-style-4abf2fa839"
           >
             {rawSummary}
           </pre>
         </details>
       )}
-    </div>
+    </SurfaceCard>
   );
 };

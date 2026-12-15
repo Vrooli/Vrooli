@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
+import { useTheme } from '../theme/ThemeProvider';
 
-// react-syntax-highlighter (+ its Prism language/theme payload) is ~500 KB+.
+// The highlighter and Prism grammar/theme payload are loaded only on demand.
 // It is only needed when a script is actually rendered in "view" mode, which is
 // never on the initial dashboard paint. Isolating the highlighter behind
 // React.lazy keeps that payload out of the main entry chunk AND out of the
@@ -14,38 +15,43 @@ interface InnerHighlighterProps {
 }
 
 const PrismHighlighter = lazy<React.ComponentType<InnerHighlighterProps>>(async () => {
-  const [{ Prism }, { tomorrow }] = await Promise.all([
-    import('react-syntax-highlighter'),
-    import('react-syntax-highlighter/dist/esm/styles/prism'),
+  const [{ default: PrismLight }, { default: bash }, { default: tomorrow }, { default: vs }] = await Promise.all([
+    import('react-syntax-highlighter/dist/esm/prism-light'),
+    import('react-syntax-highlighter/dist/esm/languages/prism/bash'),
+    import('react-syntax-highlighter/dist/esm/styles/prism/tomorrow'),
+    import('react-syntax-highlighter/dist/esm/styles/prism/vs'),
   ]);
+  PrismLight.registerLanguage('bash', bash);
 
-  // Preserve the exact theme used previously: the full `tomorrow` Prism theme
-  // with the `pre` block overridden for the operational-console background/spacing.
-  const Highlighter = ({ content, padding }: InnerHighlighterProps) => (
-    <Prism
-      language="bash"
-      style={{
-        ...tomorrow,
-        'pre[class*="language-"]': {
-          ...tomorrow['pre[class*="language-"]'],
-          background: 'var(--overlay-backdrop)',
+  const Highlighter = ({ content, padding }: InnerHighlighterProps) => {
+    const { theme } = useTheme();
+    const syntaxTheme = theme === 'dark' ? tomorrow : vs;
+    return (
+      <PrismLight
+        language="bash"
+        style={{
+          ...syntaxTheme,
+          'pre[class*="language-"]': {
+            ...syntaxTheme['pre[class*="language-"]'],
+            background: 'var(--color-surface-sunken)',
+            margin: 0,
+            padding,
+            fontSize: 'var(--font-size-sm)',
+            fontFamily: 'var(--font-mono)',
+            lineHeight: '1.5',
+          },
+        }}
+        customStyle={{
+          background: 'var(--color-surface-sunken)',
           margin: 0,
-          padding,
-          fontSize: 'var(--text-sm)',
+          fontSize: 'var(--font-size-sm)',
           fontFamily: 'var(--font-mono)',
-          lineHeight: '1.5',
-        },
-      }}
-      customStyle={{
-        background: 'var(--overlay-backdrop)',
-        margin: 0,
-        fontSize: 'var(--text-sm)',
-        fontFamily: 'var(--font-mono)',
-      }}
-    >
-      {content}
-    </Prism>
-  );
+        }}
+      >
+        {content}
+      </PrismLight>
+    );
+  };
 
   return { default: Highlighter };
 });
@@ -61,19 +67,19 @@ export interface ScriptHighlighterProps {
  * highlighter on demand. While the highlighter chunk is in flight, the raw
  * script is shown in a monospace <pre> so content is never blank.
  */
-export const ScriptHighlighter = ({ content, padding = 'var(--spacing-md)' }: ScriptHighlighterProps) => {
+export const ScriptHighlighter = ({ content, padding = 'var(--space-sm)' }: ScriptHighlighterProps) => {
   const fallback = (
     <pre
       style={{
-        background: 'var(--overlay-backdrop)',
+        background: 'var(--color-surface-sunken)',
         margin: 0,
         padding,
-        fontSize: 'var(--text-sm)',
+        fontSize: 'var(--font-size-sm)',
         fontFamily: 'var(--font-mono)',
         lineHeight: '1.5',
         whiteSpace: 'pre',
         overflow: 'auto',
-        color: 'var(--color-text)',
+        color: 'var(--color-foreground)',
       }}
     >
       {content}

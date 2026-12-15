@@ -52,6 +52,9 @@ func TestProcessCollectorUsesOneSnapshotForCycle(t *testing.T) {
 	if !ok || len(highThread) != 1 {
 		t.Fatalf("high_thread_count = %#v, want one process detail row", data.Values["high_thread_count"])
 	}
+	if got := data.Values["high_thread_count_total"]; got != 1 {
+		t.Errorf("high_thread_count_total = %#v, want exact count 1", got)
+	}
 	if got := highThread[0]["cpu_percent"]; got != float64(1) {
 		t.Errorf("high-thread cpu_percent = %#v, want 1", got)
 	}
@@ -73,6 +76,20 @@ func TestProcessCollectorUsesOneSnapshotForCycle(t *testing.T) {
 	}
 	if !postgresFound {
 		t.Error("critical process results omitted postgres")
+	}
+}
+
+func TestHighThreadCountIncludesRowsBeyondDisplayCap(t *testing.T) {
+	samples := make([]procsampler.ProcessSample, 7)
+	for i := range samples {
+		samples[i] = procsampler.ProcessSample{PID: i + 1, Threads: 21 + i}
+	}
+	rows := highThreadProcessesFromSamples(samples)
+	if len(rows) != 5 {
+		t.Fatalf("detail rows = %d, want the bounded display cap of 5", len(rows))
+	}
+	if got := highThreadProcessCount(samples); got != 7 {
+		t.Fatalf("high-thread total = %d, want all 7 qualifying processes", got)
 	}
 }
 

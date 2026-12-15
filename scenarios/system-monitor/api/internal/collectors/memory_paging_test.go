@@ -4,8 +4,20 @@ import (
 	"context"
 	"testing"
 
+	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/procsampler"
 )
+
+func TestSwapUsageRejectsFreeBytesAboveNativeCapacity(t *testing.T) {
+	collector := NewMemoryCollector()
+	got := collector.getSwapUsage(hostinventory.Snapshot{Swap: hostinventory.Swap{TotalBytes: 100, FreeBytes: 101}})
+	if got["status"] != "failed" || got["reason"] == "" {
+		t.Fatalf("inconsistent swap counters = %#v, want explicit failure", got)
+	}
+	if got["percent"] != float64(0) {
+		t.Fatalf("inconsistent swap percent = %#v, want compatibility placeholder only", got["percent"])
+	}
+}
 
 type pagingSampler struct{ samples []procsampler.ProcessSample }
 

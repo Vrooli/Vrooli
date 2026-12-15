@@ -7,16 +7,17 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func metricValue(s models.MetricState, fallback float64) *metricspb.MetricValue {
+func metricValue(s models.MetricState, _ float64) *metricspb.MetricValue {
 	if s.Status == "" {
-		s.Status = "measured"
-		s.Value = fallback
+		s.Status = "not_yet_sampled"
+		s.Reason = "observation state was not provided"
 	}
 	value := &metricspb.MetricValue{
-		Provenance:       s.Provenance,
-		Units:            s.Units,
-		CycleId:          s.CycleID,
-		FreshnessSeconds: s.FreshnessSeconds,
+		Provenance:             s.Provenance,
+		Units:                  s.Units,
+		CycleId:                s.CycleID,
+		FreshnessSeconds:       s.FreshnessSeconds,
+		FreshnessBudgetSeconds: s.FreshnessBudgetSeconds,
 	}
 	if !s.ObservedAt.IsZero() {
 		value.ObservedAt = timestamppb.New(s.ObservedAt)
@@ -51,22 +52,29 @@ func MetricsResponseToProto(m *models.MetricsResponse) *metricspb.MetricsRespons
 		gpuState = models.MetricState{Status: "unsupported", Reason: "GPU collector unavailable"}
 	}
 	pb := &metricspb.MetricsResponse{
-		CycleId:            m.CycleID,
-		CpuUsage:           m.CPUUsage,
-		MemoryUsage:        m.MemoryUsage,
-		TcpConnections:     int32(m.TCPConnections),
-		GpuUsage:           m.GPUUsage,
-		Timestamp:          timestamppb.New(m.Timestamp),
-		Cpu:                metricValue(m.CPUState, m.CPUUsage),
-		Memory:             metricValue(m.MemoryState, m.MemoryUsage),
-		KernelMemory:       kernelMemoryToProto(m.KernelMemory),
-		Connections:        metricValue(m.ConnectionsState, float64(m.TCPConnections)),
-		Gpu:                metricValue(gpuState, dereferenceFloat(m.GPUUsage)),
-		GpuProcesses:       metricValue(m.GPUProcessesState, 0),
-		Disk:               metricValue(m.DiskState, m.DiskUsage),
-		SwapTraffic:        metricValue(m.SwapTrafficState, 0),
-		MajorFaults:        metricValue(m.MajorFaultsState, 0),
-		FragmentationIndex: metricValue(m.FragmentationIndexState, 0),
+		CycleId:                   m.CycleID,
+		CpuUsage:                  m.CPUUsage,
+		MemoryUsage:               m.MemoryUsage,
+		TcpConnections:            int32(m.TCPConnections),
+		GpuUsage:                  m.GPUUsage,
+		Timestamp:                 timestamppb.New(m.Timestamp),
+		Cpu:                       metricValue(m.CPUState, m.CPUUsage),
+		Memory:                    metricValue(m.MemoryState, m.MemoryUsage),
+		KernelMemory:              kernelMemoryToProto(m.KernelMemory),
+		Connections:               metricValue(m.ConnectionsState, float64(m.TCPConnections)),
+		Gpu:                       metricValue(gpuState, dereferenceFloat(m.GPUUsage)),
+		GpuProcesses:              metricValue(m.GPUProcessesState, 0),
+		Disk:                      metricValue(m.DiskState, m.DiskUsage),
+		SwapTraffic:               metricValue(m.SwapTrafficState, 0),
+		MajorFaults:               metricValue(m.MajorFaultsState, 0),
+		FragmentationIndex:        metricValue(m.FragmentationIndexState, 0),
+		NetworkBandwidthIn:        metricValue(m.NetworkBandwidthIn, 0),
+		NetworkBandwidthOut:       metricValue(m.NetworkBandwidthOut, 0),
+		NetworkInterfaces:         networkInterfaceSliceToProto(m.NetworkInterfaces),
+		ProcessTotalCount:         metricValue(m.ProcessTotalCount, m.ProcessTotalCount.Value),
+		ProcessZombieCount:        metricValue(m.ProcessZombieCount, m.ProcessZombieCount.Value),
+		ProcessHighThreadCount:    metricValue(m.ProcessHighThreadCount, m.ProcessHighThreadCount.Value),
+		ProcessLeakCandidateCount: metricValue(m.ProcessLeakCandidateCount, m.ProcessLeakCandidateCount.Value),
 	}
 	pb.Cpu = metricValue(m.CPUState, m.CPUUsage)
 	pb.Memory = metricValue(m.MemoryState, m.MemoryUsage)
@@ -139,6 +147,13 @@ func MetricsTimelineResponseToProto(m *models.MetricsTimelineResponse) *metricsp
 			NetworkEstablishedRate:      metricValue(s.NetworkEstablishedRate, 0),
 			NetworkTimeWaitRate:         metricValue(s.NetworkTimeWaitRate, 0),
 			NetworkCloseWaitRate:        metricValue(s.NetworkCloseWaitRate, 0),
+			NetworkBandwidthIn:          metricValue(s.NetworkBandwidthIn, 0),
+			NetworkBandwidthOut:         metricValue(s.NetworkBandwidthOut, 0),
+			NetworkInterfaces:           networkInterfaceSliceToProto(s.NetworkInterfaces),
+			ProcessTotalCount:           metricValue(s.ProcessTotalCount, s.ProcessTotalCount.Value),
+			ProcessZombieCount:          metricValue(s.ProcessZombieCount, s.ProcessZombieCount.Value),
+			ProcessHighThreadCount:      metricValue(s.ProcessHighThreadCount, s.ProcessHighThreadCount.Value),
+			ProcessLeakCandidateCount:   metricValue(s.ProcessLeakCandidateCount, s.ProcessLeakCandidateCount.Value),
 		}
 	}
 	response := &metricspb.MetricsTimelineResponse{
@@ -180,11 +195,14 @@ func ProcessMonitorDataToProto(m *models.ProcessMonitorData) *metricspb.ProcessM
 	if m.ProcessHealth != nil {
 		processHealth = processHealthInfoToProto(*m.ProcessHealth)
 	}
-	return &metricspb.ProcessMonitorData{
+	result := &metricspb.ProcessMonitorData{
 		ProcessHealth:  processHealth,
 		ResourceMatrix: processInfoSliceToProto(m.ResourceMatrix),
-		Timestamp:      timestamppb.New(m.Timestamp),
 	}
+	if !m.Timestamp.IsZero() {
+		result.Timestamp = timestamppb.New(m.Timestamp)
+	}
+	return result
 }
 
 func InfrastructureMonitorDataToProto(m *models.InfrastructureMonitorData) *metricspb.InfrastructureMonitorData {
@@ -267,27 +285,28 @@ func ProcessTimelineResponseToProto(windowSeconds int, owner string, top int, ra
 
 func cpuMetricsToProto(m models.CPUMetrics) *metricspb.CPUMetrics {
 	return &metricspb.CPUMetrics{
-		Usage:                    m.Usage,
-		TopProcesses:             processInfoSliceToProto(m.TopProcesses),
-		TopCpuSecondsProcesses:   processInfoSliceToProto(m.TopCPUSecondsProcesses),
-		LoadAverage:              m.LoadAverage,
-		UsageState:               metricValue(m.UsageState, m.Usage),
-		ContextSwitchesPerSecond: metricValue(m.ContextSwitchesPerSecond, 0),
-		InterruptsPerSecond:      metricValue(m.InterruptsPerSecond, 0),
-		LoadAverageState:         metricValue(m.LoadAverageState, 0),
-		NormalizedLoad_1:         metricValue(m.NormalizedLoad1, 0),
-		NormalizedLoad_5:         metricValue(m.NormalizedLoad5, 0),
-		RunQueueDepth:            metricValue(m.RunQueueDepth, 0),
-		CpuPsiSomeAvg10:          metricValue(m.StallSomeAvg10, 0),
-		CpuPsiFullAvg10:          metricValue(m.StallFullAvg10, 0),
-		ModeBreakdown:            metricStateMapToProto(m.ModeBreakdown),
-		PerCoreUtilization:       metricStateMapToProto(m.PerCoreUtilization),
-		CoreImbalanceIndex:       metricValue(m.CoreImbalanceIndex, 0),
-		QuotaThrottling:          metricValue(m.QuotaThrottling, 0),
-		FrequencyDerateRatio:     metricValue(m.FrequencyDerateRatio, 0),
-		ThermalThrottleEvidence:  metricValue(m.ThermalThrottleEvidence, 0),
-		ThermalTripPointCelsius:  metricValue(m.ThermalTripPointCelsius, 0),
-		ForkRate:                 metricValue(m.ForkRate, 0),
+		Usage:                     m.Usage,
+		TopProcesses:              processInfoSliceToProto(m.TopProcesses),
+		TopCpuSecondsProcesses:    processInfoSliceToProto(m.TopCPUSecondsProcesses),
+		LoadAverage:               m.LoadAverage,
+		UsageState:                metricValue(m.UsageState, m.Usage),
+		ContextSwitchesPerSecond:  metricValue(m.ContextSwitchesPerSecond, 0),
+		InterruptsPerSecond:       metricValue(m.InterruptsPerSecond, 0),
+		LoadAverageState:          metricValue(m.LoadAverageState, 0),
+		NormalizedLoad_1:          metricValue(m.NormalizedLoad1, 0),
+		NormalizedLoad_5:          metricValue(m.NormalizedLoad5, 0),
+		RunQueueDepth:             metricValue(m.RunQueueDepth, 0),
+		CpuPsiSomeAvg10:           metricValue(m.StallSomeAvg10, 0),
+		CpuPsiFullAvg10:           metricValue(m.StallFullAvg10, 0),
+		ModeBreakdown:             metricStateMapToProto(m.ModeBreakdown),
+		PerCoreUtilization:        metricStateMapToProto(m.PerCoreUtilization),
+		CoreImbalanceIndex:        metricValue(m.CoreImbalanceIndex, 0),
+		QuotaThrottling:           metricValue(m.QuotaThrottling, 0),
+		FrequencyDerateRatio:      metricValue(m.FrequencyDerateRatio, 0),
+		ThermalThrottleEvidence:   metricValue(m.ThermalThrottleEvidence, 0),
+		ThermalTripPointCelsius:   metricValue(m.ThermalTripPointCelsius, 0),
+		ThermalTemperatureCelsius: metricValue(m.ThermalTemperatureCelsius, 0),
+		ForkRate:                  metricValue(m.ForkRate, 0),
 	}
 }
 
@@ -302,6 +321,7 @@ func metricStateMapToProto(states map[string]models.MetricState) map[string]*met
 func memoryMetricsToProto(m models.MemoryMetrics) *metricspb.MemoryMetrics {
 	pb := &metricspb.MemoryMetrics{
 		Usage:              m.Usage,
+		UsageState:         metricValue(m.UsageState, m.Usage),
 		TopProcesses:       processInfoSliceToProto(m.TopProcesses),
 		TopPagingProcesses: processInfoSliceToProto(m.TopPagingProcesses),
 		SwapUsage:          swapInfoToProto(m.SwapUsage),
@@ -397,6 +417,8 @@ func networkMetricsToProto(m models.NetworkMetrics) *metricspb.NetworkMetrics {
 		Endpoints:             networkEndpointSliceToProto(m.Endpoints),
 		Capabilities:          networkCapabilitiesToProto(m.Capabilities),
 		Verdict:               networkVerdictToProto(m.Verdict),
+		BandwidthIn:           metricValue(m.BandwidthIn, 0),
+		BandwidthOut:          metricValue(m.BandwidthOut, 0),
 	}
 	if m.Ownership != nil {
 		pb.Ownership = networkOwnershipToProto(*m.Ownership)
@@ -414,6 +436,7 @@ func networkInterfaceSliceToProto(ms []models.NetworkInterface) []*metricspb.Net
 			ReceiveErrors: metricValue(m.ReceiveErrors, 0), TransmitErrors: metricValue(m.TransmitErrors, 0),
 			ReceiveDrops: metricValue(m.ReceiveDrops, 0), TransmitDrops: metricValue(m.TransmitDrops, 0),
 			ReceiveBytesPerSecond: metricValue(m.ReceiveBytesPerSecond, 0), TransmitBytesPerSecond: metricValue(m.TransmitBytesPerSecond, 0),
+			ReceivePacketsPerSecond: metricValue(m.ReceivePacketsPerSecond, 0), TransmitPacketsPerSecond: metricValue(m.TransmitPacketsPerSecond, 0),
 		}
 	}
 	return result
@@ -480,11 +503,15 @@ func gpuMetricsToProto(m *models.GPUMetrics) *metricspb.GPUMetrics {
 		return nil
 	}
 	return &metricspb.GPUMetrics{
-		Summary:       gpuSummaryToProto(m.Summary),
-		Devices:       gpuDeviceMetricsSliceToProto(m.Devices),
-		Errors:        m.Errors,
-		DriverVersion: m.Driver,
-		PrimaryModel:  m.Model,
+		Summary:          gpuSummaryToProto(m.Summary),
+		Devices:          gpuDeviceMetricsSliceToProto(m.Devices),
+		Errors:           m.Errors,
+		DriverVersion:    m.Driver,
+		PrimaryModel:     m.Model,
+		UtilizationState: metricValue(m.UtilizationState, m.Summary.AverageUtilizationPercent),
+		TemperatureState: metricValue(m.TemperatureState, m.Summary.AverageTemperatureC),
+		MemoryUsedState:  metricValue(m.MemoryUsedState, m.Summary.UsedMemoryMB),
+		MemoryTotalState: metricValue(m.MemoryTotalState, m.Summary.TotalMemoryMB),
 	}
 }
 
@@ -556,15 +583,23 @@ func diskPartitionInfoSliceToProto(ms []models.DiskPartitionInfo) []*metricspb.D
 	result := make([]*metricspb.DiskPartitionInfo, len(ms))
 	for i, m := range ms {
 		result[i] = &metricspb.DiskPartitionInfo{
-			Device:         m.Device,
-			MountPoint:     m.MountPoint,
-			SizeBytes:      m.SizeBytes,
-			SizeHuman:      m.SizeHuman,
-			UsedBytes:      m.UsedBytes,
-			UsedHuman:      m.UsedHuman,
-			AvailableBytes: m.AvailableBytes,
-			AvailableHuman: m.AvailableHuman,
-			UsePercent:     m.UsePercent,
+			Device:                 m.Device,
+			MountPoint:             m.MountPoint,
+			FilesystemType:         m.FilesystemType,
+			SizeBytes:              m.SizeBytes,
+			SizeHuman:              m.SizeHuman,
+			UsedBytes:              m.UsedBytes,
+			UsedHuman:              m.UsedHuman,
+			AvailableBytes:         m.AvailableBytes,
+			AvailableHuman:         m.AvailableHuman,
+			UsePercent:             m.UsePercent,
+			Status:                 m.Status,
+			Reason:                 m.Reason,
+			Provenance:             m.Provenance,
+			FreshnessBudgetSeconds: m.FreshnessBudgetSeconds,
+		}
+		if !m.ObservedAt.IsZero() {
+			result[i].ObservedAt = timestamppb.New(m.ObservedAt)
 		}
 	}
 	return result
@@ -648,18 +683,32 @@ func networkStatisticsToProto(m models.NetworkStatistics) *metricspb.NetworkStat
 }
 
 func portUsageInfoToProto(m models.PortUsageInfo) *metricspb.PortUsageInfo {
-	return &metricspb.PortUsageInfo{
-		Used:  int32(m.Used),
-		Total: int32(m.Total),
+	result := &metricspb.PortUsageInfo{
+		Used:       int32(m.Used),
+		Total:      int32(m.Total),
+		Status:     m.Status,
+		Reason:     m.Reason,
+		Provenance: m.Provenance,
 	}
+	if !m.ObservedAt.IsZero() {
+		result.ObservedAt = timestamppb.New(m.ObservedAt)
+	}
+	return result
 }
 
 func fileDescriptorInfoToProto(m models.FileDescriptorInfo) *metricspb.FileDescriptorInfo {
-	return &metricspb.FileDescriptorInfo{
-		Used:    int32(m.Used),
-		Max:     int32(m.Max),
-		Percent: m.Percent,
+	result := &metricspb.FileDescriptorInfo{
+		Status:     m.Status,
+		Reason:     m.Reason,
+		Provenance: m.Provenance,
+		Used:       int32(m.Used),
+		Max:        int32(m.Max),
+		Percent:    m.Percent,
 	}
+	if !m.ObservedAt.IsZero() {
+		result.ObservedAt = timestamppb.New(m.ObservedAt)
+	}
+	return result
 }
 
 func serviceHealthSliceToProto(ms []models.ServiceHealth) []*metricspb.ServiceHealth {
@@ -692,8 +741,11 @@ func inotifyWatcherInfoToProto(m *models.InotifyWatcherInfo) *metricspb.InotifyW
 	if m == nil {
 		return nil
 	}
-	return &metricspb.InotifyWatcherInfo{
+	result := &metricspb.InotifyWatcherInfo{
 		Supported:        m.Supported,
+		Status:           m.Status,
+		Reason:           m.Reason,
+		Provenance:       m.Provenance,
 		WatchesUsed:      int32(m.WatchesUsed),
 		WatchesMax:       int32(m.WatchesMax),
 		WatchesPercent:   m.WatchesPercent,
@@ -701,6 +753,10 @@ func inotifyWatcherInfoToProto(m *models.InotifyWatcherInfo) *metricspb.InotifyW
 		InstancesMax:     int32(m.InstancesMax),
 		InstancesPercent: m.InstancesPercent,
 	}
+	if !m.ObservedAt.IsZero() {
+		result.ObservedAt = timestamppb.New(m.ObservedAt)
+	}
+	return result
 }
 
 func swapInfoToProto(m models.SwapInfo) *metricspb.SwapInfo {
@@ -708,37 +764,55 @@ func swapInfoToProto(m models.SwapInfo) *metricspb.SwapInfo {
 		Used:    m.Used,
 		Total:   m.Total,
 		Percent: m.Percent,
+		State:   metricValue(m.State, m.Percent),
 	}
 }
 
 func diskInfoToProto(m models.DiskInfo) *metricspb.DiskInfo {
-	return &metricspb.DiskInfo{
-		Used:    m.Used,
-		Total:   m.Total,
-		Percent: m.Percent,
+	result := &metricspb.DiskInfo{
+		Used:                   m.Used,
+		Total:                  m.Total,
+		Percent:                m.Percent,
+		Available:              m.Available,
+		Status:                 m.Status,
+		Reason:                 m.Reason,
+		Provenance:             m.Provenance,
+		FreshnessBudgetSeconds: m.FreshnessBudgetSeconds,
 	}
+	if !m.ObservedAt.IsZero() {
+		result.ObservedAt = timestamppb.New(m.ObservedAt)
+	}
+	return result
 }
 
 func processHealthInfoToProto(m models.ProcessHealthInfo) *metricspb.ProcessHealthInfo {
 	return &metricspb.ProcessHealthInfo{
-		TotalProcesses:  int32(m.TotalProcesses),
-		ZombieProcesses: processInfoSliceToProto(m.ZombieProcesses),
-		HighThreadCount: processInfoSliceToProto(m.HighThreadCount),
-		LeakCandidates:  processInfoSliceToProto(m.LeakCandidates),
-		ZombieCount:     metricValue(m.ZombieCount, m.ZombieCount.Value),
+		TotalProcesses:         int32(m.TotalProcesses),
+		ZombieProcesses:        processInfoSliceToProto(m.ZombieProcesses),
+		HighThreadCount:        processInfoSliceToProto(m.HighThreadCount),
+		LeakCandidates:         processInfoSliceToProto(m.LeakCandidates),
+		ZombieCount:            metricValue(m.ZombieCount, m.ZombieCount.Value),
+		LeakCandidateCount:     metricValue(m.LeakCandidateCount, m.LeakCandidateCount.Value),
+		TotalProcessCount:      metricValue(m.TotalProcessCount, m.TotalProcessCount.Value),
+		HighThreadProcessCount: metricValue(m.HighThreadProcessCount, m.HighThreadProcessCount.Value),
 	}
 }
 
 func messageQueueInfoToProto(m models.MessageQueueInfo) *metricspb.MessageQueueInfo {
 	return &metricspb.MessageQueueInfo{
 		RedisPubsub: &metricspb.RedisPubSubInfo{
-			Subscribers: int32(m.RedisPubSub.Subscribers),
-			Channels:    int32(m.RedisPubSub.Channels),
+			Subscribers:      int32(m.RedisPubSub.Subscribers),
+			Channels:         int32(m.RedisPubSub.Channels),
+			SubscribersState: metricValue(m.RedisPubSub.SubscribersState, float64(m.RedisPubSub.Subscribers)),
+			ChannelsState:    metricValue(m.RedisPubSub.ChannelsState, float64(m.RedisPubSub.Channels)),
 		},
 		BackgroundJobs: &metricspb.BackgroundJobsInfo{
-			Pending: int32(m.BackgroundJobs.Pending),
-			Active:  int32(m.BackgroundJobs.Active),
-			Failed:  int32(m.BackgroundJobs.Failed),
+			Pending:      int32(m.BackgroundJobs.Pending),
+			Active:       int32(m.BackgroundJobs.Active),
+			Failed:       int32(m.BackgroundJobs.Failed),
+			PendingState: metricValue(m.BackgroundJobs.PendingState, float64(m.BackgroundJobs.Pending)),
+			ActiveState:  metricValue(m.BackgroundJobs.ActiveState, float64(m.BackgroundJobs.Active)),
+			FailedState:  metricValue(m.BackgroundJobs.FailedState, float64(m.BackgroundJobs.Failed)),
 		},
 	}
 }

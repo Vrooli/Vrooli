@@ -2,11 +2,8 @@ package collectors
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"runtime"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -67,6 +64,13 @@ func (c *ProcessCollector) Collect(ctx context.Context) (*MetricData, error) {
 	totalProcesses := len(samples)
 	zombieProcesses, zombieCount := zombieProcessesFromSamples(samples)
 	highThreadProcesses := highThreadProcessesFromSamples(samples)
+	highThreadCount := highThreadProcessCount(samples)
+	processHealth := c.processHealth(samples, totalProcesses, zombieCount, highThreadProcesses)
+	zombieStatus, zombieReason := zombieStateCapability(collectorOS)
+	processHealth["zombie_count_status"] = zombieStatus
+	if zombieReason != "" {
+		processHealth["zombie_count_reason"] = zombieReason
+	}
 	topSamples := rankProcessSamples(samples, 10, func(a, b procsampler.ProcessSample) bool {
 		if a.CPUPct != b.CPUPct {
 			return a.CPUPct > b.CPUPct
@@ -77,11 +81,12 @@ func (c *ProcessCollector) Collect(ctx context.Context) (*MetricData, error) {
 
 	now := time.Now()
 	values := map[string]interface{}{
-		"total_count":       totalProcesses,
-		"zombie_processes":  zombieProcesses,
-		"high_thread_count": highThreadProcesses,
-		"top_by_cpu":        topProcesses,
-		"process_health":    c.processHealth(samples, totalProcesses, zombieCount, highThreadProcesses),
+		"total_count":             totalProcesses,
+		"zombie_processes":        zombieProcesses,
+		"high_thread_count":       highThreadProcesses,
+		"high_thread_count_total": highThreadCount,
+		"top_by_cpu":              topProcesses,
+		"process_health":          processHealth,
 	}
 	// Process-creation rate. A fork storm is invisible in total_count because
 	// the processes are short-lived: the population stays flat while the host
@@ -148,6 +153,16 @@ func highThreadProcessesFromSamples(samples []procsampler.ProcessSample) []map[s
 	return processes
 }
 
+func highThreadProcessCount(samples []procsampler.ProcessSample) int {
+	count := 0
+	for _, sample := range samples {
+		if sample.Threads > 20 {
+			count++
+		}
+	}
+	return count
+}
+
 // processHealth builds the health summary from the measurements and process
 // snapshot already computed in Collect; it does not scan the process table
 // again to answer the critical-process presence checks.
@@ -157,7 +172,6 @@ func (c *ProcessCollector) processHealth(samples []procsampler.ProcessSample, to
 		"total_count":        totalProcesses,
 		"zombie_count":       zombieCount,
 		"high_thread_count":  len(highThread),
-		"leak_candidates":    0,
 		"critical_processes": criticalProcessesFromSamples(samples),
 	}
 
@@ -166,6 +180,17 @@ func (c *ProcessCollector) processHealth(samples []procsampler.ProcessSample, to
 	}
 
 	return health
+}
+
+func zombieStateCapability(osName string) (status, reason string) {
+	switch osName {
+	case "linux", "darwin":
+		return "measured", ""
+	case "windows":
+		return "unsupported", "Windows process snapshots do not expose the Unix zombie state"
+	default:
+		return "unsupported", "native process state is unavailable for this platform"
+	}
 }
 
 // criticalProcessNames are the processes whose presence is reported in the
@@ -206,17 +231,6 @@ func runningContains(set map[string]struct{}, target string) bool {
 		}
 	}
 	return false
-}
-
-// GetProcessFileDescriptors returns file descriptor count for a process
-func GetProcessFileDescriptors(pid int) int {
-	fdDir := fmt.Sprintf("/proc/%d/fd", pid)
-	entries, err := os.ReadDir(fdDir)
-	if err != nil {
-		return 0
-	}
-
-	return len(entries)
 }
 
 // GetResourceLeakCandidates identifies processes that might have resource leaks
@@ -260,25 +274,6 @@ func rankProcessSamples(samples []procsampler.ProcessSample, limit int, less fun
 		filtered = filtered[:limit]
 	}
 	return filtered
-}
-
-func totalMemoryKB() int64 {
-	raw, err := os.ReadFile("/proc/meminfo")
-	if err != nil {
-		return 0
-	}
-	for _, line := range strings.Split(string(raw), "\n") {
-		if !strings.HasPrefix(line, "MemTotal:") {
-			continue
-		}
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
-			return 0
-		}
-		n, _ := strconv.ParseInt(fields[1], 10, 64)
-		return n
-	}
-	return 0
 }
 
 func memoryPercent(rssKB, totalKB int64) float64 {

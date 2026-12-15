@@ -1,13 +1,17 @@
 // DOC: docs/internal/SEAMS.md#ui-lifecycle-and-shared-utility-seams
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from 'react';
 import { timestampMs } from '@bufbuild/protobuf/wkt';
 import { protoFetch, toApiError } from '../../../shared/api/apiFetch';
-import { parseMetricsResponse } from '../../../shared/api/current-metrics-contract';
-import { useToast } from '../../../shared/components/ToastProvider';
+import { parseDeviceGraph, parseMetricsResponse } from '../../../shared/api/current-metrics-contract';
+import { useApiErrorNotification } from '../../../shared/notifications/useApiErrorNotification';
 import { toIsoString } from '../../../shared/utils/timestamps';
 import { usePolling } from '../../../shared/hooks/usePolling';
+import { useMountedRef } from '../../../shared/hooks/useMountedRef';
 import { useHealthCheck } from './useHealthCheck';
 import { useMetricHistory } from './useMetricHistory';
+import { measuredValueInUnit } from '../../metrics/metricEvidence';
+import { requestTimeoutError, requestWithDeadline } from '../../../shared/asyncRequest';
+import type { SystemHealthStatus } from '../model';
 import type {
   MetricsResponse,
   DeviceGraph,
@@ -18,61 +22,68 @@ import type {
   APIError
 } from '../../../types';
 
-// TODO: proto-back when health/maintenance protos exist
-export interface SystemHealthStatus {
-  status?: string;
-  service?: string;
-  timestamp?: number | string;
-  uptime?: number;
-  processor_active?: boolean;
-  maintenance_state?: string;
-  api_connectivity?: {
-    connected?: boolean;
-    latency_ms?: number;
-    error?: { code?: string; message?: string } | null;
-  };
-  checks?: Record<string, unknown>;
-}
-
 export type Subsystem = 'metrics' | 'history' | 'detailedMetrics' | 'deviceGraph' | 'processes' | 'infrastructure' | 'investigations';
+type RequestResult<T> = { status: 'ready'; value: T } | { status: 'failed' } | { status: 'stale' };
+
+const MAX_METRICS_POLL_INTERVAL_MS = 60000;
 
 interface UseSystemMonitorReturn {
   metrics: MetricsResponse | null;
   deviceGraph: DeviceGraph | null;
+  deviceGraphLoading: boolean;
   detailedMetrics: DetailedMetrics | null;
   processMonitorData: ProcessMonitorData | null;
   infrastructureData: InfrastructureMonitorData | null;
   investigations: Investigation[];
   metricHistory: import('../../../types').MetricHistory | null;
+  historyLoading: boolean;
   isLoading: boolean;
   error: APIError | null;
   subsystemErrors: Partial<Record<Subsystem, APIError>>;
   isStale: boolean;
-  retryAttempt: number;
   lastSuccessfulFetch: Date | null;
   /** When the polling loop last tried, so a surface can count down honestly. */
   lastAttemptAt: Date | null;
   /** The real polling period for the current subject, in seconds. */
   retryIntervalSeconds: number;
   healthStatus: SystemHealthStatus | null;
+  healthStale: boolean;
   healthError: string | null;
+  isCheckingHealth: boolean;
   toggleMonitoring: () => Promise<void>;
   refreshHealth: () => Promise<void>;
-  refresh: () => void;
-  refreshMetrics: () => void;
+  refresh: () => Promise<void>;
+  refreshDeviceGraph: () => Promise<void>;
+  refreshInfrastructure: () => Promise<void>;
+  refreshMetrics: () => Promise<void>;
 }
 
 interface UseSystemMonitorOptions {
   enabled?: boolean;
+  /** Keep telemetry requests off non-diagnostic routes while retaining API health checks. */
+  active?: boolean;
+  /** Process inventory is collected only while its CPU diagnosis surface is visible. */
+  processes?: boolean;
   node?: string;
 }
 
 export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemMonitorOptions = {}): UseSystemMonitorReturn => {
   const pollingEnabled = options.enabled ?? true;
-  const viewEpochRef = useRef({ enabled: pollingEnabled, generation: 0 });
+  const monitorActive = options.active ?? true;
+  const processesActive = (options.processes ?? monitorActive) && monitorActive;
+  const processesActiveRef = useRef(processesActive);
+  const contextRef = useRef({
+    node: options.node,
+    enabled: pollingEnabled,
+    active: monitorActive,
+    generation: 0,
+    subjectGeneration: 0,
+  });
   const [stateGeneration, setStateGeneration] = useState(0);
   const [metrics, setMetrics] = useState<MetricsResponse | null>(null);
   const [deviceGraph, setDeviceGraph] = useState<DeviceGraph | null>(null);
+  const [deviceGraphLoading, setDeviceGraphLoading] = useState(false);
+  const deviceGraphRequestGeneration = useRef(0);
   const [detailedMetrics, setDetailedMetrics] = useState<DetailedMetrics | null>(null);
   const [processMonitorData, setProcessMonitorData] = useState<ProcessMonitorData | null>(null);
   const [infrastructureData, setInfrastructureData] = useState<InfrastructureMonitorData | null>(null);
@@ -82,21 +93,15 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   const [lastSuccessfulFetch, setLastSuccessfulFetch] = useState<Date | null>(null);
   const [lastAttemptAt, setLastAttemptAt] = useState<Date | null>(null);
   const [consecutiveFailures, setConsecutiveFailures] = useState(0);
-  const isStale = consecutiveFailures >= 3;
-  const mountedRef = useRef(true);
-  const abortRef = useRef<AbortController | null>(null);
-  const { showApiError } = useToast();
+  const mountedRef = useMountedRef();
+  const showApiError = useApiErrorNotification();
   const lastMetricsErrorRef = useRef<string | null>(null);
-  const subjectRef = useRef({ node: options.node, generation: 0 });
+  const requestControllersRef = useRef<Partial<Record<Subsystem, AbortController>>>({});
+  const initialMetricsReadSettledRef = useRef(false);
   const diskGapRef = useRef(false);
   const lastDiskObservationRef = useRef<string | null>(null);
   const gpuGapRef = useRef(false);
   const lastGpuObservationRef = useRef<string | null>(null);
-  if (subjectRef.current.node !== options.node) {
-    subjectRef.current = { node: options.node, generation: subjectRef.current.generation + 1 };
-  }
-  const remoteNodeSelectedRef = useRef(false);
-  remoteNodeSelectedRef.current = Boolean(options.node);
 
   const setSubsystemError = useCallback((subsystem: Subsystem, err: APIError | null) => {
     setSubsystemErrors(prev => {
@@ -109,18 +114,54 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     });
   }, []);
 
+  const cancelRequests = useCallback(() => {
+    for (const controller of Object.values(requestControllersRef.current)) controller?.abort();
+    requestControllersRef.current = {};
+  }, []);
+
+  const request = useCallback(async <T,>(
+    subsystem: Subsystem,
+    load: (signal: AbortSignal) => Promise<T>,
+  ): Promise<RequestResult<T>> => {
+    requestControllersRef.current[subsystem]?.abort();
+    const controller = new AbortController();
+    requestControllersRef.current[subsystem] = controller;
+    const generation = contextRef.current.generation;
+    const obsolete = () => !mountedRef.current
+      || controller.signal.aborted
+      || generation !== contextRef.current.generation;
+    try {
+      const result = await requestWithDeadline(controller, load);
+      if (result.kind === 'timeout') {
+        if (!mountedRef.current || generation !== contextRef.current.generation) return { status: 'stale' };
+        setSubsystemError(subsystem, requestTimeoutError());
+        return { status: 'failed' };
+      }
+      if (result.kind === 'aborted') return { status: 'stale' };
+      const value = result.value;
+      if (obsolete()) return { status: 'stale' };
+      setSubsystemError(subsystem, null);
+      return { status: 'ready', value };
+    } catch (err) {
+      if (obsolete()) return { status: 'stale' };
+      setSubsystemError(subsystem, toApiError(err));
+      return { status: 'failed' };
+    } finally {
+      if (requestControllersRef.current[subsystem] === controller) {
+        requestControllersRef.current[subsystem] = undefined;
+      }
+    }
+  }, [mountedRef, setSubsystemError]);
+
+  useEffect(() => () => {
+    cancelRequests();
+    deviceGraphRequestGeneration.current++;
+  }, [cancelRequests]);
+
   const error = useMemo(() => {
     const values = Object.values(subsystemErrors);
     return values.length > 0 ? values[0] ?? null : null;
   }, [subsystemErrors]);
-
-  useEffect(() => {
-    const abort = abortRef.current;
-    return () => {
-      mountedRef.current = false;
-      abort?.abort();
-    };
-  }, []);
 
   // Only show toast for metrics errors (primary data source).
   //
@@ -129,7 +170,7 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
   // beside it repeats the same fact in a form that disappears, and carries an
   // internal reference code the reader cannot act on.
   useEffect(() => {
-    if (remoteNodeSelectedRef.current) return;
+    if (options.node) return;
     const metricsError = subsystemErrors.metrics;
     if (metricsError && metricsError.error !== lastMetricsErrorRef.current) {
       lastMetricsErrorRef.current = metricsError.error;
@@ -137,152 +178,150 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
     } else if (!metricsError) {
       lastMetricsErrorRef.current = null;
     }
-  }, [subsystemErrors, showApiError]);
+  }, [options.node, subsystemErrors, showApiError]);
 
-  const { healthStatus, healthError, checkHealth, refreshHealth, toggleMonitoring } = useHealthCheck();
+  const { healthStatus, healthStale, healthError, isCheckingHealth, checkHealth, refreshHealth, toggleMonitoring } = useHealthCheck();
   const setHistoryError = useCallback((err: APIError | null) => { setSubsystemError('history', err); }, [setSubsystemError]);
-  const { metricHistory, fetchMetricsTimeline, clearHistory, invalidatePending, appendGpuPoint, appendDiskPoints, appendDiskUsagePoint } = useMetricHistory(setHistoryError);
-  // A response started under the previous view state must not update the new one.
-  if (viewEpochRef.current.enabled !== pollingEnabled) {
-    viewEpochRef.current = { enabled: pollingEnabled, generation: viewEpochRef.current.generation + 1 };
-    invalidatePending();
-  }
+  const { metricHistory, historyLoading, fetchMetricsTimeline, clearHistory, invalidatePending, appendGpuPoint, appendDiskPoints } = useMetricHistory(setHistoryError);
+  // Request generations describe committed views. Updating refs during render
+  // lets an interrupted navigation invalidate requests for the still-visible
+  // subject, so advance them only after React commits the new context.
+  useLayoutEffect(() => {
+    const previous = contextRef.current;
+    const subjectChanged = previous.node !== options.node;
+    const viewChanged = previous.enabled !== pollingEnabled || previous.active !== monitorActive;
+    if (subjectChanged || viewChanged) {
+      contextRef.current = {
+        node: options.node,
+        enabled: pollingEnabled,
+        active: monitorActive,
+        generation: previous.generation + 1,
+        subjectGeneration: previous.subjectGeneration + Number(subjectChanged),
+      };
+    }
+    if (viewChanged) {
+      invalidatePending();
+    }
+    processesActiveRef.current = processesActive;
+    if (subjectChanged || viewChanged) cancelRequests();
+  }, [options.node, pollingEnabled, monitorActive, processesActive, invalidatePending, cancelRequests]);
   useEffect(() => { if (!pollingEnabled) setIsLoading(false); }, [pollingEnabled]);
   const remoteNodeSelected = Boolean(options.node);
   // Remote readings cross a relay, so they are polled less often than local
   // ones. The value is named because surfaces quote it back to the reader.
   const metricsPollIntervalMs = remoteNodeSelected ? 15000 : 5000;
+  // A route can suspend polling for longer than the collector's retry window.
+  // Re-entering Overview must show the retained observation as stale until a
+  // successful sample arrives, even though no failed poll occurred off-route.
+  const isStale = consecutiveFailures >= 3 || (
+    pollingEnabled
+    && lastSuccessfulFetch !== null
+    && Date.now() - lastSuccessfulFetch.getTime() > metricsPollIntervalMs * 3
+  );
 
   const fetchMetrics = useCallback(async () => {
-    const generation = subjectRef.current.generation;
-    const viewEpoch = viewEpochRef.current.generation;
     const params = new URLSearchParams();
     if (options.node) params.set('node', options.node);
     const query = params.toString();
     const url = `/metrics/current${query ? `?${query}` : ''}`;
-    try {
-      const data = await protoFetch(url, parseMetricsResponse);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-      setMetrics(data);
-      setSubsystemError('metrics', null);
-      setLastSuccessfulFetch(new Date());
-      setConsecutiveFailures(0);
-      const gpuAt = data.gpu?.observedAt;
-      if (gpuAt && data.gpu?.state.case === 'measured' && Number.isFinite(data.gpu.state.value)) {
-        const observedAt = toIsoString(gpuAt);
-        if (!lastGpuObservationRef.current || observedAt > lastGpuObservationRef.current) {
-          appendGpuPoint(observedAt, data.gpu.state.value, gpuGapRef.current);
-          lastGpuObservationRef.current = observedAt;
-          gpuGapRef.current = false;
-        }
-      } else {
-        gpuGapRef.current = true;
-      }
-    } catch (err) {
-      console.debug(`API call failed for ${url}:`, err);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
+    const result = await request('metrics', signal => protoFetch(url, parseMetricsResponse, { signal }));
+    if (result.status === 'stale') return;
+    if (result.status === 'failed') {
       gpuGapRef.current = true;
-      setSubsystemError('metrics', toApiError(err));
       setConsecutiveFailures(prev => prev + 1);
+      return false;
     }
-  }, [options.node, appendGpuPoint, setSubsystemError]);
+    const data = result.value;
+    setMetrics(data);
+    setLastSuccessfulFetch(new Date());
+    setConsecutiveFailures(0);
+    const gpuAt = data.gpu?.observedAt;
+    const gpuValue = measuredValueInUnit(data.gpu, 'percent');
+    if (gpuAt && gpuValue !== undefined && gpuValue >= 0 && gpuValue <= 100) {
+      const observedAt = toIsoString(gpuAt);
+      if (!lastGpuObservationRef.current || observedAt > lastGpuObservationRef.current) {
+        appendGpuPoint(observedAt, gpuValue, gpuGapRef.current, data.gpu?.cycleId);
+        lastGpuObservationRef.current = observedAt;
+        gpuGapRef.current = false;
+      }
+    } else {
+      gpuGapRef.current = true;
+    }
+    return true;
+  }, [options.node, appendGpuPoint, request]);
 
   const fetchDeviceGraph = useCallback(async () => {
-    const generation = subjectRef.current.generation;
-    const viewEpoch = viewEpochRef.current.generation;
+    const requestGeneration = ++deviceGraphRequestGeneration.current;
+    setDeviceGraphLoading(true);
+    const query = options.node ? `?node=${encodeURIComponent(options.node)}` : '';
+    const url = `/metrics/devices${query}`;
     try {
-      const { parseDeviceGraph } = await import('../../../shared/api/current-metrics-contract');
-      const query = options.node ? `?node=${encodeURIComponent(options.node)}` : '';
-      const data = await protoFetch(`/metrics/devices${query}`, parseDeviceGraph);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-      setDeviceGraph(data);
-      setSubsystemError('deviceGraph', null);
-    } catch (err) {
-      console.debug('API call failed for /metrics/devices:', err);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-      setSubsystemError('deviceGraph', toApiError(err));
+      const result = await request('deviceGraph', signal => protoFetch(url, parseDeviceGraph, { signal }));
+      if (requestGeneration !== deviceGraphRequestGeneration.current) return;
+      if (result.status === 'ready') setDeviceGraph(result.value);
+    } finally {
+      if (requestGeneration === deviceGraphRequestGeneration.current) setDeviceGraphLoading(false);
     }
-  }, [options.node, setSubsystemError]);
+  }, [options.node, request]);
 
   const fetchDetailedMetrics = useCallback(async () => {
-    const generation = subjectRef.current.generation;
-    const viewEpoch = viewEpochRef.current.generation;
-    if (remoteNodeSelected) return;
-    try {
-      const { parseDetailedMetrics } = await import('../../../shared/api/proto-contracts');
-      const data = await protoFetch('/metrics/detailed', parseDetailedMetrics);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-      setDetailedMetrics(data);
-      setSubsystemError('detailedMetrics', null);
-      const diskPercent = data.memoryDetails?.diskUsage?.percent;
-      if (typeof diskPercent === 'number' && Number.isFinite(diskPercent)) {
-        appendDiskUsagePoint(toIsoString(data.timestamp), diskPercent);
-      }
-    } catch (err) {
-      console.debug('API call failed for /metrics/detailed:', err);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-      setSubsystemError('detailedMetrics', toApiError(err));
-    }
-  }, [appendDiskUsagePoint, remoteNodeSelected, setSubsystemError]);
+    const query = options.node ? `?node=${encodeURIComponent(options.node)}` : '';
+    const url = `/metrics/detailed${query}`;
+    const result = await request('detailedMetrics', async signal => {
+      const { parseDetailedMetrics } = await import('../../../shared/api/proto-contracts/metrics-details');
+      return protoFetch(url, parseDetailedMetrics, { signal });
+    });
+    if (result.status === 'ready') setDetailedMetrics(result.value);
+  }, [options.node, request]);
 
   const fetchProcessMonitorData = useCallback(async () => {
-    const generation = subjectRef.current.generation;
-    const viewEpoch = viewEpochRef.current.generation;
-    if (remoteNodeSelected) return;
-    try {
-      const { parseProcessMonitorData } = await import('../../../shared/api/proto-contracts');
-      const data = await protoFetch('/metrics/processes', parseProcessMonitorData);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-      setProcessMonitorData(data);
-      setSubsystemError('processes', null);
-    } catch (err) {
-      console.debug('API call failed for /metrics/processes:', err);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-      setSubsystemError('processes', toApiError(err));
-    }
-  }, [remoteNodeSelected, setSubsystemError]);
+    const query = options.node ? `?node=${encodeURIComponent(options.node)}` : '';
+    const url = `/metrics/processes${query}`;
+    const result = await request('processes', async signal => {
+      const { parseProcessMonitorData } = await import('../../../shared/api/proto-contracts/metrics-details');
+      return protoFetch(url, parseProcessMonitorData, { signal });
+    });
+    if (result.status === 'ready') setProcessMonitorData(result.value);
+  }, [options.node, request]);
 
   const fetchInfrastructureData = useCallback(async () => {
-    const generation = subjectRef.current.generation;
-    const viewEpoch = viewEpochRef.current.generation;
     if (remoteNodeSelected) return;
-    try {
-      const { parseInfrastructureMonitorData } = await import('../../../shared/api/proto-contracts');
-      const data = await protoFetch('/metrics/infrastructure', parseInfrastructureMonitorData);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-      setInfrastructureData(data);
-      setSubsystemError('infrastructure', null);
-      const read = data.storageIo?.readRate?.state;
-      const write = data.storageIo?.writeRate?.state;
-      const readAt = data.storageIo?.readRate?.observedAt;
-      const writeAt = data.storageIo?.writeRate?.observedAt;
-      if (readAt && writeAt && readAt.seconds === writeAt.seconds && readAt.nanos === writeAt.nanos && read?.case === 'measured' && write?.case === 'measured' && Number.isFinite(read.value) && Number.isFinite(write.value)) {
-        const observedAt = toIsoString(readAt);
-        if (!lastDiskObservationRef.current || observedAt > lastDiskObservationRef.current) {
-          appendDiskPoints(observedAt, read.value, write.value, diskGapRef.current);
-          lastDiskObservationRef.current = observedAt;
-          diskGapRef.current = false;
-        }
-      } else {
-        diskGapRef.current = true;
-      }
-    } catch (err) {
-      console.debug('API call failed for /metrics/infrastructure:', err);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
+    const result = await request('infrastructure', async signal => {
+      const { parseInfrastructureMonitorData } = await import('../../../shared/api/proto-contracts/metrics-details');
+      return protoFetch('/metrics/infrastructure', parseInfrastructureMonitorData, { signal });
+    });
+    if (result.status === 'stale') return;
+    if (result.status === 'failed') {
       diskGapRef.current = true;
-      setSubsystemError('infrastructure', toApiError(err));
+      return;
     }
-  }, [appendDiskPoints, remoteNodeSelected, setSubsystemError]);
+    const data = result.value;
+    setInfrastructureData(data);
+    const read = measuredValueInUnit(data.storageIo?.readRate, 'MB/s');
+    const write = measuredValueInUnit(data.storageIo?.writeRate, 'MB/s');
+    const readAt = data.storageIo?.readRate?.observedAt;
+    const writeAt = data.storageIo?.writeRate?.observedAt;
+    const readCycleId = data.storageIo?.readRate?.cycleId;
+    const writeCycleId = data.storageIo?.writeRate?.cycleId;
+    const sameCycle = Boolean(readCycleId && writeCycleId && readCycleId === writeCycleId);
+    if (readAt && writeAt && readAt.seconds === writeAt.seconds && readAt.nanos === writeAt.nanos && sameCycle && read !== undefined && write !== undefined && read >= 0 && write >= 0) {
+      const observedAt = toIsoString(readAt);
+      if (!lastDiskObservationRef.current || observedAt > lastDiskObservationRef.current) {
+        appendDiskPoints(observedAt, read, write, diskGapRef.current, readCycleId);
+        lastDiskObservationRef.current = observedAt;
+        diskGapRef.current = false;
+      }
+    } else {
+      diskGapRef.current = true;
+    }
+  }, [appendDiskPoints, remoteNodeSelected, request]);
 
   const fetchInvestigations = useCallback(async () => {
-    const generation = subjectRef.current.generation;
-    const viewEpoch = viewEpochRef.current.generation;
     if (remoteNodeSelected) return;
-    try {
-      const { parseInvestigations } = await import('../../../shared/api/proto-contracts');
-      const data = await protoFetch('/investigations?limit=10', parseInvestigations);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-      const sorted = [...data].sort((a, b) => {
+    const result = await request('investigations', async signal => {
+      const { parseInvestigations } = await import('../../../shared/api/proto-contracts/investigations');
+      const data = await protoFetch('/investigations?limit=10', parseInvestigations, { signal });
+      return [...data].sort((a, b) => {
         const aTime = a.startTime ? timestampMs(a.startTime) : NaN;
         const bTime = b.startTime ? timestampMs(b.startTime) : NaN;
         return isNaN(bTime) && isNaN(aTime)
@@ -293,191 +332,243 @@ export const useSystemMonitor = (historyWindowSeconds = 120, options: UseSystemM
           ? 1
           : bTime - aTime;
       });
-      setInvestigations(sorted);
-      setSubsystemError('investigations', null);
-    } catch (err) {
-      console.debug('API call failed for /investigations:', err);
-      if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-      setSubsystemError('investigations', toApiError(err));
-    }
-  }, [remoteNodeSelected, setSubsystemError]);
+    });
+    if (result.status === 'ready') setInvestigations(result.value);
+  }, [remoteNodeSelected, request]);
 
   const refreshMetrics = useCallback(async () => {
-    const generation = subjectRef.current.generation;
-    const viewEpoch = viewEpochRef.current.generation;
+    const generation = contextRef.current.generation;
+    // Do not replace an outstanding first read: its stale completion must not
+    // clear the busy state for a request that still has no usable reading.
+    if (!initialMetricsReadSettledRef.current && requestControllersRef.current.metrics) return;
+    if (!initialMetricsReadSettledRef.current) setIsLoading(true);
     // Stamped before the request rather than after it: the countdown a reader
     // sees must be the schedule the loop is actually keeping, and the next tick
     // is scheduled relative to this attempt whether or not it succeeds.
     setLastAttemptAt(new Date());
-    await Promise.all([fetchMetrics(), fetchDeviceGraph()]);
-    if (generation === subjectRef.current.generation && viewEpoch === viewEpochRef.current.generation && !remoteNodeSelected) {
-      await Promise.all([
-        fetchDetailedMetrics(),
-        fetchInfrastructureData(),
-        fetchMetricsTimeline(historyWindowSeconds)
-      ]);
+    await fetchMetrics();
+    if (mountedRef.current
+      && generation === contextRef.current.generation
+      && !requestControllersRef.current.metrics) {
+      initialMetricsReadSettledRef.current = true;
+      setIsLoading(false);
     }
-  }, [fetchDetailedMetrics, fetchDeviceGraph, fetchMetrics, fetchInfrastructureData, fetchMetricsTimeline, historyWindowSeconds, remoteNodeSelected]);
+  }, [fetchMetrics, mountedRef]);
+
+  const pollMetrics = useCallback(() => {
+    // The initial read starts outside the poll loop. If it is still running
+    // when the first timer fires, skip this tick instead of aborting it.
+    if (requestControllersRef.current.metrics) return;
+    setLastAttemptAt(new Date());
+    return fetchMetrics();
+  }, [fetchMetrics]);
 
   const fetchDeferredData = useCallback(async () => {
-    const generation = subjectRef.current.generation;
-    const viewEpoch = viewEpochRef.current.generation;
-    if (remoteNodeSelected || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
+    if (remoteNodeSelected) {
+      await fetchDetailedMetrics();
+      return;
+    }
     await Promise.all([
       fetchDetailedMetrics(),
-      fetchProcessMonitorData(),
       fetchInfrastructureData(),
-      fetchInvestigations(),
-      fetchMetricsTimeline(historyWindowSeconds)
+      fetchInvestigations()
     ]);
   }, [
-    fetchMetricsTimeline,
     fetchDetailedMetrics,
-    fetchProcessMonitorData,
     fetchInfrastructureData,
-	  fetchInvestigations,
-	  historyWindowSeconds,
-	  remoteNodeSelected
+    fetchInvestigations,
+    remoteNodeSelected
   ]);
+
+  const refreshPrimary = useCallback(async () => {
+    const generation = contextRef.current.generation;
+    if (!initialMetricsReadSettledRef.current && requestControllersRef.current.metrics) return;
+    // Loading reserves the first-sample layout only. Polling and retries must
+    // not replay skeletons or cause hidden state churn over a usable page.
+    if (!initialMetricsReadSettledRef.current) setIsLoading(true);
+    void checkHealth();
+    // Current readings own the overview's initial loading state. Device
+    // inventory is supplemental evidence and can arrive later without holding
+    // the primary dashboard behind a slow graph request.
+    void fetchDeviceGraph();
+    await fetchMetrics();
+
+    if (!mountedRef.current || generation !== contextRef.current.generation
+      || requestControllersRef.current.metrics) return;
+    initialMetricsReadSettledRef.current = true;
+    setIsLoading(false);
+  }, [checkHealth, fetchDeviceGraph, fetchMetrics, mountedRef]);
 
   const refresh = useCallback(async () => {
-    const generation = subjectRef.current.generation;
-    const viewEpoch = viewEpochRef.current.generation;
-    setIsLoading(true);
+    const requests = [
+      refreshPrimary(),
+      fetchDeferredData(),
+      fetchMetricsTimeline(historyWindowSeconds, options.node),
+    ];
+    if (processesActiveRef.current) requests.push(fetchProcessMonitorData());
+    await Promise.all(requests);
+  }, [refreshPrimary, fetchDeferredData, fetchMetricsTimeline, fetchProcessMonitorData, historyWindowSeconds, options.node]);
 
-    const isHealthy = await checkHealth();
-    if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-    if (!isHealthy) {
-      setSubsystemError('metrics', {
-        error: 'API server is not responding',
-        detail: { code: 'unavailable', message: 'Health check failed - ensure the Go backend is running', retryable: true, recovery: 'wait' },
-        timestamp: new Date().toISOString(),
-      });
-      setIsLoading(false);
-      return;
-    }
+  const refreshInfrastructure = useCallback(async () => {
+    if (!monitorActive || remoteNodeSelected) return;
+    await fetchInfrastructureData();
+  }, [fetchInfrastructureData, monitorActive, remoteNodeSelected]);
 
-    await Promise.all([fetchMetrics(), fetchDeviceGraph()]);
-
-    if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-    setIsLoading(false);
-
-    await fetchDeferredData();
-
-    if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-  }, [
-    checkHealth,
-    setSubsystemError,
-    fetchDeviceGraph,
-    fetchMetrics,
-    fetchDeferredData
-  ]);
-
-  const refreshInitial = useCallback(async () => {
-    const generation = subjectRef.current.generation;
-    const viewEpoch = viewEpochRef.current.generation;
-    setIsLoading(true);
-
-    const isHealthy = await checkHealth();
-    if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-    if (!isHealthy) {
-      setSubsystemError('metrics', {
-        error: 'API server is not responding',
-        detail: { code: 'unavailable', message: 'Health check failed - ensure the Go backend is running', retryable: true, recovery: 'wait' },
-        timestamp: new Date().toISOString(),
-      });
-      setIsLoading(false);
-      return;
-    }
-
-    await Promise.all([fetchMetrics(), fetchDeviceGraph()]);
-
-    if (!mountedRef.current || (generation !== subjectRef.current.generation || viewEpoch !== viewEpochRef.current.generation)) return;
-    setIsLoading(false);
-  }, [checkHealth, fetchDeviceGraph, fetchMetrics, setSubsystemError]);
+  const refreshDeviceGraph = useCallback(async () => {
+    if (!monitorActive || remoteNodeSelected) return;
+    await fetchDeviceGraph();
+  }, [fetchDeviceGraph, monitorActive, remoteNodeSelected]);
 
   // A machine switch is a new observation context. Do not retain local
   // histories or detailed panels while the selected target is remote; those
   // values cannot be silently presented as if they belonged to that machine.
   useEffect(() => {
+    initialMetricsReadSettledRef.current = false;
     diskGapRef.current = false;
     lastDiskObservationRef.current = null;
     gpuGapRef.current = false;
     lastGpuObservationRef.current = null;
     setMetrics(null);
     setDeviceGraph(null);
+    deviceGraphRequestGeneration.current++;
+    setDeviceGraphLoading(false);
     setIsLoading(true);
     setConsecutiveFailures(0);
     setLastSuccessfulFetch(null);
     setLastAttemptAt(null);
     clearHistory();
     setSubsystemErrors({});
-    setStateGeneration(subjectRef.current.generation);
-    if (!remoteNodeSelected) return;
+    setStateGeneration(contextRef.current.subjectGeneration);
+    // Every subject owns its own snapshot, including the local host. Clear all
+    // projections before loading the next one so remote details cannot flash
+    // under the local identity during the first request.
     setDetailedMetrics(null);
     setProcessMonitorData(null);
     setInfrastructureData(null);
     setInvestigations([]);
+    if (!remoteNodeSelected) return;
     // Keyed on the node id, not on `remoteNodeSelected`: moving between two
     // remote machines is also a change of subject, and leaving the previous
     // machine's readings on screen under the new machine's name is the exact
     // failure the identity strip exists to prevent.
   }, [clearHistory, options.node, remoteNodeSelected]);
 
+  // Process attribution is the most expensive supplemental inventory and only
+  // the CPU diagnosis surface can display it. Cancel it immediately on route
+  // exit so late responses cannot repopulate a hidden or newly selected view.
+  useEffect(() => {
+    if (processesActive) {
+      void fetchProcessMonitorData();
+      return;
+    }
+    requestControllersRef.current.processes?.abort();
+    requestControllersRef.current.processes = undefined;
+    setProcessMonitorData(null);
+    setSubsystemError('processes', null);
+  }, [processesActive, options.node, fetchProcessMonitorData, setSubsystemError]);
+
   // Initial load
   useEffect(() => {
-    let cancelled = false;
-    const viewEpoch = viewEpochRef.current.generation;
-    void refreshInitial();
-    const deferredTimer = window.setTimeout(() => {
-      if (!cancelled && viewEpoch === viewEpochRef.current.generation) {
-        void fetchDeferredData();
-      }
-    }, 2200);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(deferredTimer);
-    };
-  }, [fetchDeferredData, refreshInitial]);
+    if (!monitorActive) {
+      // Other routes keep the global API-health affordance current but do not
+      // spend cycles collecting evidence that no mounted surface can inspect.
+      // Keep typed current readings and dated history privately: their own
+      // evidence gates can qualify them on return. Drop auxiliary projections
+      // that do not carry a complete freshness contract.
+      setDeviceGraph(null);
+      deviceGraphRequestGeneration.current++;
+      setDeviceGraphLoading(false);
+      setDetailedMetrics(null);
+      setProcessMonitorData(null);
+      setInfrastructureData(null);
+      setInvestigations([]);
+      setSubsystemErrors({});
+      setIsLoading(false);
+      void checkHealth();
+      return;
+    }
+    // Independent evidence should load on its own schedule. A slow or failed
+    // current-metrics collector must not hold back process, infrastructure,
+    // investigation, or detailed readings.
+    void refreshPrimary();
+    void fetchDeferredData();
+  }, [monitorActive, checkHealth, fetchDeferredData, refreshPrimary]);
+
+  // The selected time window changes only historical evidence. Keep that
+  // request independent from the initial machine load so changing the range
+  // does not repeat current metrics and device inventory reads.
+  useEffect(() => {
+    if (!monitorActive) return;
+    void fetchMetricsTimeline(historyWindowSeconds, options.node);
+  }, [monitorActive, fetchMetricsTimeline, historyWindowSeconds, options.node]);
 
   // Set up polling for metrics (every 5 seconds for responsive graphs)
-  usePolling(refreshMetrics, metricsPollIntervalMs, pollingEnabled, { enabled: true, maxIntervalMs: 60000 });
+  const effectiveMetricsPollIntervalMs = usePolling(
+    pollMetrics,
+    metricsPollIntervalMs,
+    pollingEnabled && monitorActive,
+    { enabled: true, maxIntervalMs: MAX_METRICS_POLL_INTERVAL_MS },
+    options.node,
+  ) ?? metricsPollIntervalMs;
 
   // Set up polling for detailed data + health (every 60 seconds)
-  const fetchDetailedAll = useCallback(() => {
-    if (remoteNodeSelected) return;
-    Promise.all([
-      fetchProcessMonitorData(),
-      fetchInvestigations(),
-      checkHealth()
-    ]).catch((err: unknown) => { console.error('Failed to fetch detailed data:', err); });
-  }, [fetchProcessMonitorData, fetchInvestigations, checkHealth, remoteNodeSelected]);
-  usePolling(fetchDetailedAll, 60000, pollingEnabled, { enabled: true, maxIntervalMs: 300000 });
+  const refreshDeferredData = useCallback(() => {
+    if (!monitorActive) return checkHealth().then(() => undefined);
+    if (remoteNodeSelected) return Promise.all([
+      fetchDetailedMetrics(),
+      ...(processesActiveRef.current ? [fetchProcessMonitorData()] : []),
+      fetchMetricsTimeline(historyWindowSeconds, options.node),
+    ]).then(() => undefined);
+    void checkHealth();
+    return Promise.all([
+      fetchDeviceGraph(), fetchDeferredData(), fetchMetricsTimeline(historyWindowSeconds),
+      ...(processesActiveRef.current ? [fetchProcessMonitorData()] : []),
+    ]).then(() => undefined);
+  }, [monitorActive, fetchDeferredData, fetchDetailedMetrics, fetchProcessMonitorData, fetchDeviceGraph, fetchMetricsTimeline, historyWindowSeconds, checkHealth, options.node, remoteNodeSelected]);
+  // Device inventory, detailed projections, process inventory, infrastructure,
+  // and history change more slowly. Keep them off the five-second value loop.
+  usePolling(refreshDeferredData, 60000, pollingEnabled, { enabled: true, maxIntervalMs: 300000 });
 
   // A new subject renders before the reset effect runs. Never expose the old
   // subject's evidence during that render, even for a single commit.
-  const subjectReady = stateGeneration === subjectRef.current.generation;
+  const subjectReady = contextRef.current.node === options.node
+    && stateGeneration === contextRef.current.subjectGeneration;
+  // Route changes commit before effects run. Hide telemetry off-route in the
+  // transition frame; qualified readings remain cached for an honest return.
+  const telemetryReady = subjectReady && monitorActive;
   return {
-    metrics: subjectReady ? metrics : null,
-    deviceGraph: subjectReady ? deviceGraph : null,
-    detailedMetrics: subjectReady ? detailedMetrics : null,
-    processMonitorData: subjectReady ? processMonitorData : null,
-    infrastructureData: subjectReady ? infrastructureData : null,
-    investigations: subjectReady ? investigations : [],
-    metricHistory: subjectReady ? metricHistory : null,
-    isLoading: subjectReady ? isLoading : true,
-    error: subjectReady ? error : null,
-    subsystemErrors: subjectReady ? subsystemErrors : {},
-    isStale: subjectReady && isStale,
-    retryAttempt: subjectReady ? consecutiveFailures : 0,
-    lastSuccessfulFetch: subjectReady ? lastSuccessfulFetch : null,
-    lastAttemptAt: subjectReady ? lastAttemptAt : null,
-    retryIntervalSeconds: metricsPollIntervalMs / 1000,
+    metrics: telemetryReady ? metrics : null,
+    deviceGraph: telemetryReady ? deviceGraph : null,
+    deviceGraphLoading: telemetryReady && deviceGraphLoading,
+    detailedMetrics: telemetryReady ? detailedMetrics : null,
+    processMonitorData: telemetryReady ? processMonitorData : null,
+    infrastructureData: telemetryReady ? infrastructureData : null,
+    investigations: telemetryReady ? investigations : [],
+    metricHistory: telemetryReady ? metricHistory : null,
+    historyLoading: monitorActive && (
+      !subjectReady
+      || historyLoading
+      || (!metricHistory && !subsystemErrors.history)
+      || Boolean(metricHistory && metricHistory.windowSeconds !== historyWindowSeconds)
+    ),
+    // Loading describes the first usable reading for this subject. A manual
+    // refresh must not replace a useful dashboard with its initial skeleton.
+    isLoading: telemetryReady ? isLoading && !metrics : monitorActive,
+    error: telemetryReady ? error : null,
+    subsystemErrors: telemetryReady ? subsystemErrors : {},
+    isStale: telemetryReady && isStale,
+    lastSuccessfulFetch: telemetryReady ? lastSuccessfulFetch : null,
+    lastAttemptAt: telemetryReady ? lastAttemptAt : null,
+    retryIntervalSeconds: (telemetryReady ? effectiveMetricsPollIntervalMs : metricsPollIntervalMs) / 1000,
     healthStatus,
+    healthStale,
     healthError,
+    isCheckingHealth,
     toggleMonitoring,
     refreshHealth,
-    refresh: () => { void refresh(); },
-    refreshMetrics: () => { void refreshMetrics(); }
+    refresh,
+    refreshDeviceGraph,
+    refreshInfrastructure,
+    refreshMetrics
   };
 };

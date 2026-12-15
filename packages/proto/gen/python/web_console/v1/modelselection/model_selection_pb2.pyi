@@ -102,7 +102,7 @@ class ModelEconomics(_message.Message):
     def __init__(self, input_price_per_million_usd: _Optional[float] = ..., output_price_per_million_usd: _Optional[float] = ..., cache_read_price_per_million_usd: _Optional[float] = ..., cache_write_price_per_million_usd: _Optional[float] = ..., price_source: _Optional[str] = ..., price_observed_at: _Optional[str] = ..., subscription_allowance_factor: _Optional[float] = ..., subscription_allowance_unit: _Optional[str] = ..., subscription_allowance_basis: _Optional[str] = ..., subscription_allowance_source: _Optional[str] = ..., subscription_allowance_observed_at: _Optional[str] = ..., quality_status: _Optional[str] = ..., quality_summary: _Optional[str] = ..., quality_source: _Optional[str] = ..., quality_observed_at: _Optional[str] = ..., quality_sample_count: _Optional[int] = ..., price_source_url: _Optional[str] = ..., subscription_allowance_source_url: _Optional[str] = ...) -> None: ...
 
 class RoleModelChoice(_message.Message):
-    __slots__ = ("model", "source", "provider", "launch_model", "effort", "source_label", "is_default", "context_window_tokens", "context_limit_tokens", "metered", "display_name", "policy_current", "context_window_source", "route_kind", "applicable_limit", "economics")
+    __slots__ = ("model", "source", "provider", "launch_model", "effort", "source_label", "is_default", "context_window_tokens", "context_limit_tokens", "metered", "display_name", "policy_current", "context_window_source", "route_kind", "applicable_limit", "economics", "reasoning_efforts")
     MODEL_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_FIELD_NUMBER: _ClassVar[int]
@@ -119,6 +119,7 @@ class RoleModelChoice(_message.Message):
     ROUTE_KIND_FIELD_NUMBER: _ClassVar[int]
     APPLICABLE_LIMIT_FIELD_NUMBER: _ClassVar[int]
     ECONOMICS_FIELD_NUMBER: _ClassVar[int]
+    REASONING_EFFORTS_FIELD_NUMBER: _ClassVar[int]
     model: str
     source: str
     provider: str
@@ -135,7 +136,8 @@ class RoleModelChoice(_message.Message):
     route_kind: RouteKind
     applicable_limit: ApplicableLimit
     economics: ModelEconomics
-    def __init__(self, model: _Optional[str] = ..., source: _Optional[str] = ..., provider: _Optional[str] = ..., launch_model: _Optional[str] = ..., effort: _Optional[str] = ..., source_label: _Optional[str] = ..., is_default: _Optional[bool] = ..., context_window_tokens: _Optional[int] = ..., context_limit_tokens: _Optional[_Iterable[int]] = ..., metered: _Optional[bool] = ..., display_name: _Optional[str] = ..., policy_current: _Optional[bool] = ..., context_window_source: _Optional[str] = ..., route_kind: _Optional[_Union[RouteKind, str]] = ..., applicable_limit: _Optional[_Union[ApplicableLimit, _Mapping]] = ..., economics: _Optional[_Union[ModelEconomics, _Mapping]] = ...) -> None: ...
+    reasoning_efforts: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, model: _Optional[str] = ..., source: _Optional[str] = ..., provider: _Optional[str] = ..., launch_model: _Optional[str] = ..., effort: _Optional[str] = ..., source_label: _Optional[str] = ..., is_default: _Optional[bool] = ..., context_window_tokens: _Optional[int] = ..., context_limit_tokens: _Optional[_Iterable[int]] = ..., metered: _Optional[bool] = ..., display_name: _Optional[str] = ..., policy_current: _Optional[bool] = ..., context_window_source: _Optional[str] = ..., route_kind: _Optional[_Union[RouteKind, str]] = ..., applicable_limit: _Optional[_Union[ApplicableLimit, _Mapping]] = ..., economics: _Optional[_Union[ModelEconomics, _Mapping]] = ..., reasoning_efforts: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class GetRoleModelChoicesResponse(_message.Message):
     __slots__ = ("policy_status", "availability", "runner", "role", "provenance", "observed_at", "policy_digest", "choices", "detail", "model_flag", "catalog_stale", "operator_command", "command_literal", "source_configuration_supported")

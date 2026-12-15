@@ -1,10 +1,11 @@
 import { render, type RenderOptions, type RenderResult } from '@testing-library/react';
-import { getProxyInfo } from '@vrooli/api-base';
+import { getProxyInfo } from '@vrooli/api-base/client/detect';
 import type { ReactElement } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { TimeRangeProvider } from '../shared/time/TimeRangeContext';
 import { ThemeProvider } from '../shared/theme/ThemeProvider';
-import { ToastProvider } from '../shared/components/ToastProvider';
+import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1';
+import { Toast } from '@vrooli/react-component-library/Toast/1';
 
 function TestProviders({ children }: { children: React.ReactNode }) {
   const proxyInfo = getProxyInfo();
@@ -13,11 +14,12 @@ function TestProviders({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeProvider>
-      <ToastProvider>
+      <ToastManagerProvider>
         <TimeRangeProvider>
           <BrowserRouter basename={basename}>{children}</BrowserRouter>
         </TimeRangeProvider>
-      </ToastProvider>
+        <Toast />
+      </ToastManagerProvider>
     </ThemeProvider>
   );
 }

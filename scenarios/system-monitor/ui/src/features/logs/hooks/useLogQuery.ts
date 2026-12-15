@@ -4,6 +4,7 @@ import { fetchLogs } from '../api';
 import type { LogQueryFilters } from '../types';
 import type { TimeRange } from '../../../shared/time/TimeRangeContext';
 import { isAbortError } from '../../../shared/utils/errors';
+import { requestTimeoutError, requestWithDeadline } from '../../../shared/asyncRequest';
 import {
   initialState,
   logQueryReducer,
@@ -40,9 +41,10 @@ export function useLogQuery(range?: Pick<TimeRange, 'since' | 'until'>, restored
   const initialQueryState = restored ? { ...restored, isLoading: false } : range
     ? {
         ...initialState,
+        isLoading: true,
         filters: { ...initialState.filters, since: range.since, until: range.until },
       }
-    : initialState;
+    : { ...initialState, isLoading: true };
   const [state, dispatch] = useReducer(logQueryReducer, initialQueryState);
   const abortRef = useRef<AbortController | null>(null);
   const requestKind = useRef<'foreground' | 'background'>('foreground');
@@ -65,13 +67,19 @@ export function useLogQuery(range?: Pick<TimeRange, 'since' | 'until'>, restored
     requestActive.current = true;
     dispatch({ type: 'fetch-start' });
     try {
-      const resp = await fetchLogs({
+      const result = await requestWithDeadline(controller, signal => fetchLogs({
         filters: state.filters,
         cursor: state.currentCursor,
         direction: 'reverse',
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted) return;
+        signal,
+      }));
+      if (result.kind === 'aborted') return;
+      if (result.kind === 'timeout') {
+        recoveryRequired.current = true;
+        dispatch({ type: 'fetch-error', error: requestTimeoutError().detail?.message ?? 'Log request timed out.' });
+        return;
+      }
+      const resp = result.value;
       if (resp.error) {
         recoveryRequired.current = true;
         dispatch({ type: 'fetch-error', error: resp.error });
@@ -136,8 +144,14 @@ export function useLogQuery(range?: Pick<TimeRange, 'since' | 'until'>, restored
     const currentCursor = cursorStack[cursorStack.length - 1];
     dispatch({ type: 'fetch-start' });
     try {
-      const resp = await fetchLogs({ filters: state.filters, cursor: currentCursor, direction: 'reverse', signal: controller.signal });
-      if (controller.signal.aborted) return false;
+      const result = await requestWithDeadline(controller, signal => fetchLogs({ filters: state.filters, cursor: currentCursor, direction: 'reverse', signal }));
+      if (result.kind === 'aborted') return false;
+      if (result.kind === 'timeout') {
+        recoveryRequired.current = true;
+        dispatch({ type: 'fetch-error', error: requestTimeoutError().detail?.message ?? 'Log request timed out.', retryCursorStack: cursorStack });
+        return false;
+      }
+      const resp = result.value;
       if (resp.error) {
         recoveryRequired.current = true;
         dispatch({ type: 'fetch-error', error: resp.error, retryCursorStack: cursorStack });

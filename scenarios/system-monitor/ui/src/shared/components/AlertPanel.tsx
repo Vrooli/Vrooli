@@ -1,6 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
+import { Button } from '@vrooli/react-component-library/Button/2';
+import { Badge } from '@vrooli/react-component-library/Badge/1';
+import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
 import type { Alert, CardType } from '../../types';
 import type { AlertFeed } from '../../features/monitoring/serverAlerts';
+import { getAlertInspectTarget, isAlertEvaluationCurrent, isAlertRevalidated, rankActiveAlerts } from '../utils/alertRouting';
+import { formatCompactAge } from '../utils/formatters';
+import './AlertPanel.css';
 
 interface AlertPanelProps {
   alerts: Alert[];
@@ -8,106 +14,135 @@ interface AlertPanelProps {
   feed?: AlertFeed;
   onInspect?: (card: CardType, alert: Alert, revalidated: boolean) => void;
   viewPaused?: boolean;
+  nowMs?: number;
   onInspectOther?: () => void;
   onRefresh?: () => void;
 }
 
-const emptyMessage = (feed?: AlertFeed): string => {
-  switch (feed?.status) {
-    case 'loading':
-      return 'LOADING ALERT STATE';
-    case 'unevaluated':
-      return 'ALERT RULES HAVE NOT RUN YET';
-    case 'paused':
-      return 'MONITORING PAUSED — ALERTS NOT EVALUATED';
-    case 'error':
-      return 'ALERT STATE UNAVAILABLE';
-    default:
-      return feed?.ruleIssues.length ? 'NO ACTIVE ALERTS IN EVALUATED SCOPE' : 'NO ACTIVE ALERTS';
+const unavailableMessage = (feed: AlertFeed | undefined): string => {
+  return feed?.status === 'error' ? 'Alert checks unavailable' : 'Some alert checks unavailable';
+};
+
+const severityTone = {
+  low: 'success',
+  medium: 'warning',
+  warning: 'warning',
+  high: 'danger',
+  critical: 'danger',
+} as const;
+
+const inspectLabel = (target: CardType): string => ({
+  cpu: 'CPU',
+  memory: 'memory',
+  disk: 'disk',
+  gpu: 'GPU',
+  network: 'network',
+})[target];
+
+const degradedMessage = (feed?: AlertFeed): string => {
+  if (feed?.status === 'error') return 'Alert check failed · showing last known results';
+  if (feed?.ruleIssues.length) return 'Some checks unavailable · showing last known alerts';
+  return 'Evaluation is stale · showing last known alerts · not revalidated';
+};
+
+function alertAge(timestamp: string | undefined, nowMs: number) {
+  const observedAt = timestamp ? new Date(timestamp) : undefined;
+  if (!observedAt || !Number.isFinite(observedAt.getTime()) || observedAt.getTime() > nowMs) {
+    return { label: 'Time unavailable', accessibleLabel: 'Alert activation time unavailable', dateTime: undefined };
   }
-};
+  const exact = observedAt.toLocaleString();
+  const age = formatCompactAge((nowMs - observedAt.getTime()) / 1000);
+  return {
+    label: `${age} ago`,
+    accessibleLabel: `Active since ${exact} (${age} ago)`,
+    dateTime: observedAt.toISOString(),
+  };
+}
 
-const inspectTarget = (category: string): CardType | undefined => {
-  if (category.startsWith('cpu')) return 'cpu';
-  if (category.startsWith('memory')) return 'memory';
-  if (category.startsWith('disk')) return 'disk';
-  if (category.startsWith('gpu')) return 'gpu';
-  if (category.startsWith('tcp') || category.startsWith('network')) return 'network';
-  return undefined;
-};
-const severityRank: Record<string, number> = { critical: 0, high: 1, warning: 2, medium: 3, low: 4 };
+export const AlertPanel = ({ alerts, feed, onInspect, onInspectOther, onRefresh, viewPaused = false, nowMs = Date.now() }: AlertPanelProps) => {
+  const degraded = Boolean(feed && (feed.ruleIssues.length > 0 || !isAlertEvaluationCurrent(feed, nowMs)));
+  const ranked = useMemo(() => rankActiveAlerts(alerts), [alerts]);
+  const hasDiagnostics = Boolean(feed?.ruleIssues.length);
+  const needsRecovery = feed?.status === 'error';
+  if (ranked.length === 0 && !hasDiagnostics && !needsRecovery) return null;
 
-export const AlertPanel = ({ alerts, feed, onInspect, onInspectOther, onRefresh, viewPaused = false }: AlertPanelProps) => {
-  const degraded = Boolean(feed && feed.status !== 'ready');
-  const [reading, setReading] = useState(false);
-  const order = useRef<string[]>([]);
-  const ranked = useMemo(() => [...alerts].filter(alert => !alert.resolved).sort((a, b) =>
-    (severityRank[a.severity] ?? 5) - (severityRank[b.severity] ?? 5) ||
-    (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0) || a.id.localeCompare(b.id)), [alerts]);
-  if (!reading) order.current = ranked.map(alert => alert.id);
-  const visible = reading ? [...ranked].sort((a, b) => {
-    const ai = order.current.indexOf(a.id), bi = order.current.indexOf(b.id);
-    return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi);
-  }) : ranked;
   return (
-    <section className="alert-panel card" onFocus={() => { setReading(true); }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setReading(false); }}>
-      <div className="flex-row-between mb-md">
-        <h2 className="section-heading">ACTIVE ALERTS</h2>
-        <span
-          className={`alert-badge text-sm ${visible.length > 0 || degraded ? 'alert-badge-error' : 'alert-badge-success'}`}
-          aria-label={degraded ? (visible.length ? `${visible.length} last known ${visible.length === 1 ? 'alert' : 'alerts'}; current count unavailable` : 'Current alert count unavailable') : `${visible.length} active ${visible.length === 1 ? 'alert' : 'alerts'}`}
+    <section className="alert-panel" aria-label={ranked.length > 0 ? 'Active alerts' : 'Alert diagnostics'}>
+      {ranked.length > 0 ? <div className="alert-panel__header">
+        <h2 className="alert-panel__title" id="active-alerts-heading">Active alerts</h2>
+        <Badge
+          variant="danger"
+          role="group"
+          aria-label={degraded ? `${String(ranked.length)} last known ${ranked.length === 1 ? 'alert' : 'alerts'}; current count unavailable` : `${String(ranked.length)} active ${ranked.length === 1 ? 'alert' : 'alerts'}`}
         >
-          {degraded && visible.length === 0 ? '—' : visible.length}
-        </span>
-      </div>
+          {ranked.length}
+        </Badge>
+      </div> : null}
 
-      {viewPaused ? <div className="text-muted text-sm mb-sm" role="status">Monitoring view updates are paused. Collection and alert evaluation may continue.</div> : null}
-      {degraded && visible.length > 0 ? (
+      {degraded && ranked.length > 0 ? (
         <div className="text-muted text-sm mb-sm" role="status">
-          {feed?.status === 'error' ? `Alert state could not be refreshed (${feed.error}); showing the last known alerts.` : 'Alert evaluation is not current; showing the last known alerts.'} These conditions are not revalidated.
+          {degradedMessage(feed)}
         </div>
       ) : null}
 
-      {feed?.status === 'error' && onRefresh ? <button type="button" className="alert-refresh" onClick={onRefresh}>Refresh evaluation status</button> : null}
+      {feed?.status === 'error' && onRefresh ? <Button type="button" variant="secondary" size="sm" onClick={onRefresh}>Retry alerts</Button> : null}
       <div className="alert-list">
-        {visible.length === 0 ? (
-          <div className="text-center text-muted p-lg text-lg" role="status">
-            {emptyMessage(feed)}
-            {feed?.status === 'ready' && feed.evaluatedAt ? <div className="text-sm">Evaluated {new Date(feed.evaluatedAt).toLocaleString()}</div> : null}
-            {feed?.status === 'error' && feed.error ? <div className="text-sm">{feed.error}</div> : null}
-          </div>
-        ) : (
-          visible.map(alert => (
-            <div key={alert.id} className={`alert-item pool-item mb-sm${onInspect && inspectTarget(alert.category) ? ' alert-item--inspectable' : ''}`} data-severity={alert.severity.toLowerCase()} data-sm-style="sm-style-2f44229022">
-              <span className={`alert-item__severity status-color-${alert.severity.toLowerCase()}`}>{alert.severity.toUpperCase()}</span>
-              <div className="alert-item__content">
-                <div><strong>{alert.category}</strong> · <span>{alert.message}</span></div>
-                {alert.details ? <div className="text-muted text-sm">{alert.details}</div> : null}
-                {feed?.ruleIssues.some(issue => issue.ruleId === alert.category) ? <div className="text-muted text-sm">This condition was not revalidated.</div> : null}
+        {ranked.length > 0 ? (
+          ranked.map(alert => {
+            const target = getAlertInspectTarget(alert.category);
+            const revalidated = !viewPaused && isAlertRevalidated(feed, alert.category, nowMs);
+            const actionLabel = target ? `Inspect${revalidated ? '' : ' last known'} ${inspectLabel(target)}` : '';
+            const age = alertAge(alert.timestamp, nowMs);
+            return (
+              <div key={alert.id} className="alert-item" data-severity={alert.severity.toLowerCase()}>
+                <StatusBadge className="alert-item__severity" tone={severityTone[alert.severity]}>
+                  {alert.severity.toUpperCase()}
+                </StatusBadge>
+                <div className="alert-item__content">
+                  <div>{alert.message}</div>
+                </div>
+                <div className="alert-item__time text-muted text-sm">
+                  <time dateTime={age.dateTime} aria-label={age.accessibleLabel} title={age.accessibleLabel}>{age.label}</time>
+                </div>
+                {onInspect && target ? (
+                  <Button type="button" variant="secondary" size="sm" aria-label={actionLabel} title={actionLabel} data-alert-id={alert.id} onClick={() => { onInspect(target, alert, revalidated); }}>
+                    Inspect
+                  </Button>
+                ) : null}
+                {!target && onInspectOther ? <Button type="button" variant="secondary" size="sm" onClick={onInspectOther}>View investigations</Button> : null}
               </div>
-              <div className="alert-item__time text-muted text-sm">
-                <div>{alert.timestamp ? `Active since ${new Date(alert.timestamp).toLocaleString()}` : 'Activation time unavailable'}</div>
-                {feed?.evaluatedAt ? <div>Evaluation at {new Date(feed.evaluatedAt).toLocaleString()}</div> : null}
-              </div>
-              {onInspect && inspectTarget(alert.category) ? (
-                <button type="button" aria-label={`Inspect ${inspectTarget(alert.category)}`} data-alert-id={alert.id} onClick={() => { const target = inspectTarget(alert.category); if (target) onInspect(target, alert, feed?.status === 'ready' && !feed.ruleIssues.some(issue => issue.ruleId === alert.category)); }}>
-                  Inspect {inspectTarget(alert.category)}
-                </button>
-              ) : null}
-              {!inspectTarget(alert.category) && onInspectOther ? <button type="button" onClick={onInspectOther}>View investigations</button> : null}
-            </div>
-          ))
-        )}
+            );
+          })
+        ) : hasDiagnostics || needsRecovery ? <div className="alert-panel__empty text-muted text-sm" role="status">{unavailableMessage(feed)}</div> : null}
       </div>
 
-      {feed && feed.ruleIssues.length > 0 ? (
-        <ul className="text-muted text-sm mt-sm" aria-label="Rules that cannot evaluate">
-          {feed.ruleIssues.map(issue => (
-            <li key={issue.ruleId}>
-              {issue.ruleId}: {issue.status} — {issue.reason}
-            </li>
-          ))}
-        </ul>
+      {feed?.status === 'error' && feed.error ? (
+        <details className="alert-panel__diagnostic">
+          <summary>Request details</summary>
+          <p>{feed.error}</p>
+        </details>
+      ) : null}
+
+      {ranked.length > 0 || feed?.ruleIssues.length ? (
+        <details className="alert-panel__diagnostic">
+          <summary>Alert diagnostics</summary>
+          {ranked.length > 0 ? (
+            <ul aria-label="Alert categories and details">
+              {ranked.map(alert => (
+                <li key={alert.id}>
+                  <strong className="alert-panel__category">{alert.category}</strong>
+                  {alert.details ? <p>{alert.details}</p> : null}
+                  {feed?.ruleIssues.some(issue => issue.ruleId === alert.category) ? <p>This condition was not revalidated.</p> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {feed?.ruleIssues.length ? (
+            <ul aria-label="Rules that cannot evaluate">
+              {feed.ruleIssues.map(issue => <li key={issue.ruleId}>{issue.ruleId}: {issue.status} — {issue.reason}</li>)}
+            </ul>
+          ) : null}
+        </details>
       ) : null}
     </section>
   );

@@ -3,6 +3,7 @@ package metrics
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -65,19 +66,12 @@ func (h *handlers) current(ctx cliapp.RunContext) error {
 
 	response := resp.Msg.GetMetrics()
 	report := cliapp.ListReport{
-		Summary: []string{
+		Summary: append([]string{
 			fmt.Sprintf("Snapshot time: %s", support.FormatTimestamp(response.GetTimestamp())),
-			fmt.Sprintf("CPU usage: %s", support.FormatPercent(response.GetCpuUsage())),
-			fmt.Sprintf("Memory usage: %s", support.FormatPercent(response.GetMemoryUsage())),
-			fmt.Sprintf("TCP connections: %d", response.GetTcpConnections()),
-			fmt.Sprintf("GPU usage: %s", support.FormatMaybePercent(response.GpuUsage)),
-			fmt.Sprintf("Swap traffic: %s", metricStateSummary(response.GetSwapTraffic())),
-			fmt.Sprintf("Major faults: %s", metricStateSummary(response.GetMajorFaults())),
-			fmt.Sprintf("Fragmentation index: %s", metricStateSummary(response.GetFragmentationIndex())),
-		},
+		}, currentMetricLines(response)...),
 		ResultsHeading: "Key Signals",
 		Results: []string{
-			fmt.Sprintf("CPU vs memory delta: %.1f%%", response.GetCpuUsage()-response.GetMemoryUsage()),
+			cpuMemoryDeltaLine(response),
 			fmt.Sprintf("Fresh collection requested: %s", support.BoolString(ctx.BoolFlag("fresh"), "yes", "no")),
 		},
 		RetrievalHints: []string{
@@ -87,6 +81,28 @@ func (h *handlers) current(ctx cliapp.RunContext) error {
 		},
 	}
 	return cliapp.RenderProtoList(ctx, resp.Msg, report)
+}
+
+func currentMetricLines(response *metricspb.MetricsResponse) []string {
+	return []string{
+		"CPU usage: " + metricStateSummary(response.GetCpu()),
+		"Memory usage: " + metricStateSummary(response.GetMemory()),
+		"TCP connections: " + metricStateSummary(response.GetConnections()),
+		"GPU usage: " + metricStateSummary(response.GetGpu()),
+		"Disk usage: " + metricStateSummary(response.GetDisk()),
+		fmt.Sprintf("Swap traffic: %s", metricStateSummary(response.GetSwapTraffic())),
+		fmt.Sprintf("Major faults: %s", metricStateSummary(response.GetMajorFaults())),
+		fmt.Sprintf("Fragmentation index: %s", metricStateSummary(response.GetFragmentationIndex())),
+	}
+}
+
+func cpuMemoryDeltaLine(response *metricspb.MetricsResponse) string {
+	if cpu, cpuOK := measuredMetricValue(response.GetCpu()); cpuOK {
+		if memory, memoryOK := measuredMetricValue(response.GetMemory()); memoryOK && response.GetCpu().GetUnits() == "percent" && response.GetMemory().GetUnits() == "percent" {
+			return fmt.Sprintf("CPU minus memory: %.1f percentage points", cpu-memory)
+		}
+	}
+	return "CPU versus memory: unavailable because both readings are not measured in comparable units"
 }
 
 func (h *handlers) detailed(ctx cliapp.RunContext) error {
@@ -100,7 +116,9 @@ func (h *handlers) detailed(ctx cliapp.RunContext) error {
 
 	response := resp.Msg.GetMetrics()
 	results := []string{
-		fmt.Sprintf("Load average: %s", floatList(response.GetCpuDetails().GetLoadAverage())),
+		"CPU usage: " + metricStateSummary(response.GetCpuDetails().GetUsageState()),
+		"Load average: " + metricStateSummary(response.GetCpuDetails().GetLoadAverageState()),
+		"Memory usage: " + metricStateSummary(response.GetMemoryDetails().GetUsageState()),
 		fmt.Sprintf("Top CPU processes: %s", processNames(response.GetCpuDetails().GetTopProcesses())),
 		fmt.Sprintf("Top memory processes: %s", processNames(response.GetMemoryDetails().GetTopProcesses())),
 		fmt.Sprintf("Top paging processes: %s", processNames(response.GetMemoryDetails().GetTopPagingProcesses())),
@@ -123,8 +141,6 @@ func (h *handlers) detailed(ctx cliapp.RunContext) error {
 	report := cliapp.ListReport{
 		Summary: []string{
 			fmt.Sprintf("Detailed metrics collected at %s", support.FormatTimestamp(response.GetTimestamp())),
-			fmt.Sprintf("CPU usage: %s", support.FormatPercent(response.GetCpuDetails().GetUsage())),
-			fmt.Sprintf("Memory usage: %s", support.FormatPercent(response.GetMemoryDetails().GetUsage())),
 		},
 		ResultsHeading: "System Detail",
 		Results:        results,
@@ -432,7 +448,7 @@ func timelineRows(samples []*metricspb.MetricTimelineSample) []string {
 	start := len(samples) - limit
 	rows := make([]string, 0, limit)
 	for _, sample := range samples[start:] {
-		rows = append(rows, fmt.Sprintf("%s cpu=%s memory=%s tcp=%d gpu=%s swapTraffic=%s majorFaults=%s fragmentation=%s", support.FormatTimestamp(sample.GetTimestamp()), support.FormatPercent(sample.GetCpuUsage()), support.FormatPercent(sample.GetMemoryUsage()), sample.GetTcpConnections(), support.FormatMaybePercent(sample.GpuUsage), metricStateSummary(sample.GetSwapTraffic()), metricStateSummary(sample.GetMajorFaults()), metricStateSummary(sample.GetFragmentationIndex())))
+		rows = append(rows, fmt.Sprintf("%s cpu=%s memory=%s tcp=%s gpu=%s swapTraffic=%s majorFaults=%s fragmentation=%s", support.FormatTimestamp(sample.GetTimestamp()), metricStateSummary(sample.GetCpu()), metricStateSummary(sample.GetMemory()), metricStateSummary(sample.GetConnections()), metricStateSummary(sample.GetGpu()), metricStateSummary(sample.GetSwapTraffic()), metricStateSummary(sample.GetMajorFaults()), metricStateSummary(sample.GetFragmentationIndex())))
 	}
 	return rows
 }
@@ -443,16 +459,44 @@ func metricStateSummary(value *metricspb.MetricValue) string {
 	}
 	switch state := value.GetState().(type) {
 	case *metricspb.MetricValue_Measured:
-		return fmt.Sprintf("measured %.2f", state.Measured)
+		if value.GetUnits() == "" {
+			return fmt.Sprintf("measured %.2f (unit unavailable)%s", state.Measured, metricStateEvidence(value))
+		}
+		return fmt.Sprintf("measured %.2f %s%s", state.Measured, value.GetUnits(), metricStateEvidence(value))
 	case *metricspb.MetricValue_UnsupportedReason:
-		return "unsupported: " + state.UnsupportedReason
+		return "unsupported: " + state.UnsupportedReason + metricStateEvidence(value)
 	case *metricspb.MetricValue_NotYetSampledReason:
-		return "not_yet_sampled: " + state.NotYetSampledReason
+		return "not_yet_sampled: " + state.NotYetSampledReason + metricStateEvidence(value)
 	case *metricspb.MetricValue_StaleReason:
-		return "stale: " + state.StaleReason
+		return "stale: " + state.StaleReason + metricStateEvidence(value)
 	case *metricspb.MetricValue_FailedError:
-		return "failed: " + state.FailedError
+		return "failed: " + state.FailedError + metricStateEvidence(value)
 	default:
 		return "unavailable"
 	}
+}
+
+func metricStateEvidence(value *metricspb.MetricValue) string {
+	parts := make([]string, 0, 3)
+	if source := strings.TrimSpace(value.GetProvenance()); source != "" {
+		parts = append(parts, "source="+source)
+	}
+	if value.GetObservedAt() != nil {
+		parts = append(parts, "observed="+support.FormatTimestamp(value.GetObservedAt()))
+	}
+	if value.GetFreshnessSeconds() > 0 {
+		parts = append(parts, fmt.Sprintf("freshness=%.0fs", value.GetFreshnessSeconds()))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " [" + strings.Join(parts, "; ") + "]"
+}
+
+func measuredMetricValue(value *metricspb.MetricValue) (float64, bool) {
+	measured, ok := value.GetState().(*metricspb.MetricValue_Measured)
+	if !ok || math.IsNaN(measured.Measured) || math.IsInf(measured.Measured, 0) {
+		return 0, false
+	}
+	return measured.Measured, true
 }

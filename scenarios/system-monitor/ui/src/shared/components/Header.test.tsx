@@ -1,8 +1,8 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders as render } from '../../test-utils/renderWithProviders';
 import type { InvestigationAgentState } from '../../types';
-import type { SystemHealthStatus } from '../../features/monitoring/hooks/useSystemMonitor';
+import type { SystemHealthStatus } from '../../features/monitoring/model';
 import { Header } from './Header';
 
 const renderHeader = () => {
@@ -11,7 +11,6 @@ const renderHeader = () => {
   const onToggleTerminal = vi.fn();
   const onOpenSettings = vi.fn();
   const props = {
-    unreadErrorCount: 0,
     agents: [] as InvestigationAgentState[],
     onStopAgent: vi.fn().mockResolvedValue(undefined),
     stoppingAgentIds: new Set<string>(),
@@ -27,56 +26,45 @@ const renderHeader = () => {
   return { ...render(<Header {...props} />), onToggleMonitoring, onRefreshHealth };
 };
 
-describe('Header mobile navigation', () => {
-  it('opens a labeled navigation panel, traps focus, and restores focus on Escape', () => {
+describe('Header shell slot', () => {
+  it('leaves primary navigation to the RCL AppShell instead of creating a second route list', () => {
     renderHeader();
-    const trigger = screen.getByRole('button', { name: 'Open navigation' });
-
-    fireEvent.click(trigger);
-
-    expect(screen.getByRole('complementary', { name: 'Primary navigation' })).toBeInTheDocument();
-    const panel = screen.getByRole('complementary', { name: 'Primary navigation' });
-    expect(within(panel).getByRole('link', { name: /Dashboard/ })).toBeInTheDocument();
-    expect(document.activeElement).toBe(within(panel).getByRole('button', { name: 'Close navigation' }));
-
-    fireEvent.keyDown(document, { key: 'Escape' });
-
-    expect(screen.queryByRole('complementary', { name: 'Primary navigation' })).not.toBeInTheDocument();
-    expect(document.activeElement).toBe(trigger);
+    expect(screen.queryByRole('navigation', { name: /primary navigation/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /open navigation/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Shared time range' })).toHaveAttribute('data-variant', 'toolbar');
+    expect(screen.queryByRole('button', { name: 'Open controls' })).not.toBeInTheDocument();
+    const tools = screen.getByRole('button', { name: 'Open tools' });
+    expect(tools).toHaveAttribute('data-rcl-icon-button');
+    expect(screen.queryByRole('button', { name: 'Switch to light appearance' })).not.toBeInTheDocument();
+    fireEvent.click(tools);
+    expect(screen.getByRole('dialog', { name: 'System tools' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Switch to light appearance' })).toBeInTheDocument();
   });
 
-  it('opens shell controls and restores focus when dismissed with Escape', () => {
+  it('uses the RCL phone controls surface and returns focus after Escape', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      matches: query === '(max-width: 56.25rem)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
     renderHeader();
-    const trigger = screen.getByRole('button', { name: 'Controls' });
+    const trigger = screen.getByRole('button', { name: 'Open controls' });
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    const controls = document.getElementById('vega-shell-controls');
-    if (!controls) throw new Error('Expected the shell controls panel to open');
-    fireEvent.keyDown(controls, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'System controls' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(document.activeElement).toBe(trigger);
-  });
-
-  it('wraps Tab focus within the open panel', () => {
-    renderHeader();
-    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
-    const panel = screen.getByRole('complementary', { name: 'Primary navigation' });
-    const closeButton = within(panel).getByRole('button', { name: 'Close navigation' });
-    const links = within(panel).getAllByRole('link');
-    const lastLink = links[links.length - 1];
-
-    lastLink.focus();
-    fireEvent.keyDown(document, { key: 'Tab' });
-    expect(document.activeElement).toBe(closeButton);
-
-    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(lastLink);
   });
 
   it('names the machine in view, reaches linking from the picker, and disables local output remotely', () => {
     const onAddMachine = vi.fn();
     render(<Header
-      unreadErrorCount={0}
       agents={[]}
       onStopAgent={vi.fn().mockResolvedValue(undefined)}
       stoppingAgentIds={new Set()}
@@ -104,12 +92,10 @@ describe('Header mobile navigation', () => {
     const machinePicker = screen.getByTestId('machine-picker');
     expect(machinePicker).toHaveTextContent('Mac mini');
     expect(machinePicker.closest('.app-header-machine')).toBeInTheDocument();
-    expect(machinePicker.closest('#vega-shell-controls')).toBeNull();
+    expect(machinePicker.closest('[data-rcl-popover-content]')).toBeNull();
     expect(screen.getByText('Agent and collection controls are local to this computer')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open tools' }));
     expect(screen.getByRole('button', { name: 'Settings are local to this computer' })).toBeDisabled();
-    expect(screen.getByRole('link', { name: 'Logs' })).toHaveAttribute('href', '/logs?machine=mac-node');
-    expect(screen.getByRole('heading', { name: 'Vega' }).querySelector('img')).toHaveAttribute('src', '/public/logo.svg');
-
     fireEvent.click(screen.getByTestId('machine-picker'));
 
     // Reachability is stated in the picker, not as an error after choosing.
@@ -121,13 +107,13 @@ describe('Header mobile navigation', () => {
 
     fireEvent.click(screen.getByTestId('add-machine'));
     expect(onAddMachine).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Open tools' }));
     expect(screen.getByRole('button', { name: 'System output is local to this computer' })).toBeDisabled();
   });
 
   it('offers linking even when the only machine is this computer', () => {
     const onAddMachine = vi.fn();
     render(<Header
-      unreadErrorCount={0}
       agents={[]}
       onStopAgent={vi.fn().mockResolvedValue(undefined)}
       stoppingAgentIds={new Set()}

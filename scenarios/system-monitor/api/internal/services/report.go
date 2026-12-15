@@ -13,6 +13,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/apierrors"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/config"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/reports"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 )
 
@@ -71,6 +72,7 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 	}
 
 	var warnings []string
+	warnings = append(warnings, "Metric history is represented by at most 1,000 time-bucket samples across the report window; brief excursions between sampled points may be absent. Alert records are listed separately when available.")
 
 	// Get recent investigations for context
 	investigations, err := s.repo.ListInvestigations(ctx, repository.InvestigationFilter{
@@ -91,14 +93,22 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 	}
 
 	// Get alerts from the time period
+	alertsAvailable := true
 	alerts, err := s.repo.ListAlerts(ctx, repository.AlertFilter{
 		TimeRange: timeRange,
-		Status:    "active",
 		Limit:     50,
 	})
 	if err != nil {
+		alertsAvailable = false
 		warnings = append(warnings, fmt.Sprintf("Alert data unavailable: %v", err))
 		alerts = []*models.Alert{}
+	}
+	alertEvidence := reportAlertEvidence(alerts)
+	activeAlertCount := 0
+	for _, alert := range alerts {
+		if alert != nil && alert.Type == ConditionAlertType && alert.ResolvedAt == nil {
+			activeAlertCount++
+		}
 	}
 
 	ownerResources, ownerResourceErr := s.ownerResourceReport(ctx, timeRange)
@@ -112,8 +122,12 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 
 	// Analyze the data
 	executiveSummary := s.generateExecutiveSummary(historicalMetrics, investigations, alerts, reportType)
+	if !alertsAvailable && executiveSummary.OverallHealth == "healthy" {
+		executiveSummary.OverallHealth = "partial"
+		executiveSummary.KeyFindings = append(executiveSummary.KeyFindings, "Alert history is unavailable, so this report cannot confirm that no alert conditions occurred.")
+	}
 	if len(historicalMetrics) > 0 {
-		executiveSummary.KeyFindings = append(executiveSummary.KeyFindings, healthBasis(executiveSummary.OverallHealth, historicalMetrics, len(alerts), timeRange))
+		executiveSummary.KeyFindings = append(executiveSummary.KeyFindings, healthBasis(executiveSummary.OverallHealth, historicalMetrics, activeAlertCount, timeRange))
 	}
 	performanceAnalysis := s.analyzePerformance(historicalMetrics, timeRange)
 	trends := s.analyzeTrends(historicalMetrics)
@@ -170,12 +184,15 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 		Recommendations:     recommendations,
 		Highlights:          highlights,
 		MetricsCount:        len(historicalMetrics),
-		AlertsCount:         len(alerts),
+		AlertsCount:         len(alertEvidence),
+		ActiveAlertsCount:   activeAlertCount,
 		InvestigationsCount: len(investigations),
 		Warnings:            warnings,
 		OwnerResources:      ownerResources,
 		CurrentVRAM:         currentVRAM,
 		HostResources:       hostResources,
+		SignalCoverage:      reportSignalCoverage(historicalMetrics),
+		Alerts:              alertEvidence,
 	}
 
 	// Store the report
@@ -246,12 +263,12 @@ func healthBasis(health string, metrics []*models.MetricsResponse, alerts int, r
 	var cpu, mem float64
 	var nc, nm int
 	for _, m := range metrics {
-		if m.CPUState.Status == "measured" {
-			cpu += m.CPUUsage
+		if reportSignalValid(m.CPUState, m, "percent", 0, 100) {
+			cpu += m.CPUState.Value
 			nc++
 		}
-		if m.MemoryState.Status == "measured" {
-			mem += m.MemoryUsage
+		if reportSignalValid(m.MemoryState, m, "percent", 0, 100) {
+			mem += m.MemoryState.Value
 			nm++
 		}
 	}
@@ -262,12 +279,15 @@ func healthBasis(health string, metrics []*models.MetricsResponse, alerts int, r
 		mem /= float64(nm)
 	}
 	cause := "no report threshold was crossed"
+	if nc < len(metrics) || nm < len(metrics) {
+		cause = fmt.Sprintf("incomplete metric coverage (CPU %d/%d, memory %d/%d measured)", nc, len(metrics), nm, len(metrics))
+	}
 	if alerts > 10 || cpu > 95 || mem > 95 {
 		cause = "critical threshold: more than 10 active alerts, average CPU above 95%, or average memory above 95%"
 	} else if alerts > 5 || cpu > 80 || mem > 85 {
 		cause = "warning threshold: more than 5 active alerts, average CPU above 80%, or average memory above 85%"
 	}
-	return fmt.Sprintf("Health label %q for window ending %s: %s; observed averages were CPU %.1f%% and memory %.1f%% (%d active alerts). This report-level label summarizes these thresholds and does not set individual alert severity.", health, r.EndTime.Format(time.RFC3339), cause, cpu, mem, alerts)
+	return fmt.Sprintf("Health label %q for window ending %s: %s; observed averages were CPU %.1f%% (%d/%d measured), memory %.1f%% (%d/%d measured) (%d alerts in the report window). This report-level label summarizes these thresholds and does not set individual alert severity.", health, r.EndTime.Format(time.RFC3339), cause, cpu, nc, len(metrics), mem, nm, len(metrics), alerts)
 }
 
 const ownerResourceReportTop = repository.MaxProcessTimelineGroups
@@ -437,7 +457,8 @@ func (s *ReportService) hostResourceWindow(ctx context.Context, r repository.Tim
 	window := models.HostResourceWindow{Status: "unavailable", MemoryStatus: "unavailable", SwapStatus: "unavailable"}
 	keys := []string{"total", "available", "swap.total", "swap.used"}
 	series := make([]map[time.Time]float64, len(keys))
-	pointsByKey, err := s.repo.GetHistoricalMetricFields(ctx, keys, r)
+	buckets := reportTimeBuckets(r, repository.DefaultMetricsLimit)
+	pointsByKey, err := s.repo.GetHistoricalMetricFields(ctx, "memory", keys, r, buckets)
 	if err != nil {
 		return window, fmt.Errorf("read host memory window: %w", err)
 	}
@@ -465,6 +486,7 @@ func (s *ReportService) hostResourceWindow(ctx context.Context, r repository.Tim
 	if len(samples) == 0 {
 		return window, nil
 	}
+	window.Sampled = len(buckets) > 0
 	const gib = float64(1 << 30)
 	first, last := samples[0], samples[len(samples)-1]
 	window.CoverageStart, window.CoverageEnd, window.SampleCount = first.at, last.at, len(samples)
@@ -517,8 +539,12 @@ func hostResourceRecommendations(host models.HostResourceWindow) []string {
 	if host.CompatibleWithReportWindow {
 		compatibility = "report-window compatible coverage"
 	}
+	extremaScope := ""
+	if host.Sampled {
+		extremaScope = " The minimum and maximum are from up to 1,000 time-bucket samples; brief excursions between sampled points may be absent."
+	}
 	return []string{
-		fmt.Sprintf("Host RAM headroom: %.2f GiB available at the start and %.2f GiB at the end (change %+.2f GiB; min %.2f GiB) over %s. These are whole-host samples and %s; use owner rankings to target follow-up.", host.AvailableRAMStartGiB, host.AvailableRAMEndGiB, host.AvailableRAMChangeGiB, host.AvailableRAMMinGiB, host.CoverageStart.Format(time.RFC3339)+" to "+host.CoverageEnd.Format(time.RFC3339), compatibility),
+		fmt.Sprintf("Host RAM headroom: %.2f GiB available at the start and %.2f GiB at the end (change %+.2f GiB; sampled min %.2f GiB) over %s. These are whole-host samples and %s.%s Use owner rankings to target follow-up.", host.AvailableRAMStartGiB, host.AvailableRAMEndGiB, host.AvailableRAMChangeGiB, host.AvailableRAMMinGiB, host.CoverageStart.Format(time.RFC3339)+" to "+host.CoverageEnd.Format(time.RFC3339), compatibility, extremaScope),
 		fmt.Sprintf("Host-wide swap: %.2f GiB used of %.2f GiB total at start, %.2f GiB of %.2f GiB at end; trend %s (%+.2f GiB). This is host swap usage, separate from per-owner process swap sums.", host.SwapUsedStartGiB, host.SwapTotalStartGiB, host.SwapUsedEndGiB, host.SwapTotalEndGiB, host.SwapTrend, host.SwapUsedChangeGiB),
 	}
 }
@@ -568,77 +594,351 @@ func reportStart(now time.Time, reportType string) time.Time {
 	return now.AddDate(0, 0, -1)
 }
 
+func reportObservationTime(state models.MetricState, metric *models.MetricsResponse) (time.Time, bool) {
+	if !state.ObservedAt.IsZero() {
+		return state.ObservedAt, false
+	}
+	if metric != nil && !metric.Timestamp.IsZero() {
+		return metric.Timestamp, true
+	}
+	return time.Time{}, false
+}
+
+func reportSignalValid(state models.MetricState, metric *models.MetricsResponse, units string, minValue, maxValue float64) bool {
+	observedAt, _ := reportObservationTime(state, metric)
+	integerValue := units != "count" && units != "processes" || math.Trunc(state.Value) == state.Value
+	return state.Status == "measured" && state.Provenance != "" && state.Units == units && !observedAt.IsZero() && integerValue &&
+		!math.IsNaN(state.Value) && !math.IsInf(state.Value, 0) && state.Value >= minValue && state.Value <= maxValue
+}
+
+func reportSignalCoverage(metrics []*models.MetricsResponse) []models.ReportSignalCoverage {
+	signals := []struct {
+		name    string
+		units   string
+		min     float64
+		max     float64
+		integer bool
+		state   func(*models.MetricsResponse) models.MetricState
+	}{
+		{name: "cpu_usage", units: "percent", max: 100, state: func(m *models.MetricsResponse) models.MetricState { return m.CPUState }},
+		{name: "memory_usage", units: "percent", max: 100, state: func(m *models.MetricsResponse) models.MetricState { return m.MemoryState }},
+		{name: "tcp_connections", units: "count", max: math.MaxFloat64, integer: true, state: func(m *models.MetricsResponse) models.MetricState { return m.ConnectionsState }},
+		{name: "tcp_established_rate", units: "connections/second", min: -math.MaxFloat64, max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.NetworkEstablishedRate }},
+		{name: "tcp_time_wait_rate", units: "connections/second", min: -math.MaxFloat64, max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.NetworkTimeWaitRate }},
+		{name: "tcp_close_wait_rate", units: "connections/second", min: -math.MaxFloat64, max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.NetworkCloseWaitRate }},
+		{name: "network_bandwidth_in", units: "Mbps", max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.NetworkBandwidthIn }},
+		{name: "network_bandwidth_out", units: "Mbps", max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.NetworkBandwidthOut }},
+		{name: "gpu_usage", units: "percent", max: 100, state: func(m *models.MetricsResponse) models.MetricState { return m.GPUState }},
+		{name: "gpu_processes", units: "processes", max: math.MaxFloat64, integer: true, state: func(m *models.MetricsResponse) models.MetricState { return m.GPUProcessesState }},
+		{name: "disk_usage", units: "percent", max: 100, state: func(m *models.MetricsResponse) models.MetricState { return m.DiskState }},
+		{name: "disk_read_rate", units: "MB/s", max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.DiskReadRateState }},
+		{name: "disk_write_rate", units: "MB/s", max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.DiskWriteRateState }},
+		{name: "cpu_context_switches", units: "per second", max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.CPUContextSwitchesPerSecond }},
+		{name: "cpu_interrupts", units: "per second", max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.CPUInterruptsPerSecond }},
+		{name: "cpu_normalized_load_1", units: "load/core", max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.CPUNormalizedLoad1 }},
+		{name: "cpu_normalized_load_5", units: "load/core", max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.CPUNormalizedLoad5 }},
+		{name: "cpu_run_queue_depth", units: "processes", max: math.MaxFloat64, integer: true, state: func(m *models.MetricsResponse) models.MetricState { return m.CPURunQueueDepth }},
+		{name: "cpu_stall_some_avg10", units: "percent", max: 100, state: func(m *models.MetricsResponse) models.MetricState { return m.CPUStallSomeAvg10 }},
+		{name: "cpu_stall_full_avg10", units: "percent", max: 100, state: func(m *models.MetricsResponse) models.MetricState { return m.CPUStallFullAvg10 }},
+		{name: "cpu_core_imbalance", units: "percentage points", max: 100, state: func(m *models.MetricsResponse) models.MetricState { return m.CPUCoreImbalanceIndex }},
+		{name: "cpu_mode_iowait", units: "percent", max: 100, state: func(m *models.MetricsResponse) models.MetricState { return m.CPUModeIowait }},
+		{name: "cpu_mode_steal", units: "percent", max: 100, state: func(m *models.MetricsResponse) models.MetricState { return m.CPUModeSteal }},
+		{name: "swap_usage", units: "percent", max: 100, state: func(m *models.MetricsResponse) models.MetricState { return m.SwapState }},
+		{name: "swap_traffic", units: "pages per second", max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.SwapTrafficState }},
+		{name: "major_faults", units: "faults per second", max: math.MaxFloat64, state: func(m *models.MetricsResponse) models.MetricState { return m.MajorFaultsState }},
+		{name: "fragmentation_index", units: "order", max: math.MaxFloat64, integer: true, state: func(m *models.MetricsResponse) models.MetricState { return m.FragmentationIndexState }},
+		{name: "process_total_count", units: "processes", max: math.MaxFloat64, integer: true, state: func(m *models.MetricsResponse) models.MetricState { return m.ProcessTotalCount }},
+		{name: "process_zombie_count", units: "processes", max: math.MaxFloat64, integer: true, state: func(m *models.MetricsResponse) models.MetricState { return m.ProcessZombieCount }},
+		{name: "process_high_thread_count", units: "processes", max: math.MaxFloat64, integer: true, state: func(m *models.MetricsResponse) models.MetricState { return m.ProcessHighThreadCount }},
+		{name: "process_leak_candidate_count", units: "processes", max: math.MaxFloat64, integer: true, state: func(m *models.MetricsResponse) models.MetricState { return m.ProcessLeakCandidateCount }},
+	}
+	interfaceNames := map[string]struct{}{}
+	for _, metric := range metrics {
+		if metric == nil {
+			continue
+		}
+		for _, iface := range metric.NetworkInterfaces {
+			if iface.Name != "" {
+				interfaceNames[iface.Name] = struct{}{}
+			}
+		}
+	}
+	orderedInterfaces := make([]string, 0, len(interfaceNames))
+	for name := range interfaceNames {
+		orderedInterfaces = append(orderedInterfaces, name)
+	}
+	sort.Strings(orderedInterfaces)
+	for _, interfaceName := range orderedInterfaces {
+		for _, rate := range []struct{ field, units string }{
+			{"receive_bytes_per_second", "bytes/second"}, {"transmit_bytes_per_second", "bytes/second"},
+			{"receive_packets_per_second", "packets/second"}, {"transmit_packets_per_second", "packets/second"},
+		} {
+			name, field, units := interfaceName, rate.field, rate.units
+			signals = append(signals, struct {
+				name    string
+				units   string
+				min     float64
+				max     float64
+				integer bool
+				state   func(*models.MetricsResponse) models.MetricState
+			}{
+				name: fmt.Sprintf("network_interface.%s.%s", name, field), units: units, max: math.MaxFloat64,
+				state: func(metric *models.MetricsResponse) models.MetricState {
+					if metric == nil {
+						return models.MetricState{Status: "not_yet_sampled"}
+					}
+					for _, iface := range metric.NetworkInterfaces {
+						if iface.Name != name {
+							continue
+						}
+						switch field {
+						case "receive_bytes_per_second":
+							return iface.ReceiveBytesPerSecond
+						case "transmit_bytes_per_second":
+							return iface.TransmitBytesPerSecond
+						case "receive_packets_per_second":
+							return iface.ReceivePacketsPerSecond
+						case "transmit_packets_per_second":
+							return iface.TransmitPacketsPerSecond
+						}
+					}
+					return models.MetricState{Status: "not_yet_sampled", Units: units, Reason: "interface was not present in this history sample"}
+				},
+			})
+		}
+	}
+	result := make([]models.ReportSignalCoverage, 0, len(signals))
+	for _, signal := range signals {
+		coverage := models.ReportSignalCoverage{Signal: signal.name, Units: signal.units, TotalSamples: len(metrics), StateCounts: map[string]int{}}
+		sources := map[string]struct{}{}
+		for _, metric := range metrics {
+			state := signal.state(metric)
+			status := state.Status
+			if status == "" {
+				status = "not_yet_sampled"
+			}
+			valid := reportSignalValid(state, metric, signal.units, signal.min, signal.max)
+			if valid && signal.integer && math.Trunc(state.Value) != state.Value {
+				valid = false
+			}
+			if status == "measured" && !valid {
+				status = "invalid_measured"
+				coverage.InvalidMeasuredSamples++
+			}
+			coverage.StateCounts[status]++
+			if !valid {
+				continue
+			}
+			coverage.MeasuredSamples++
+			if state.Provenance == "" {
+				sources["unknown"] = struct{}{}
+			} else {
+				sources[state.Provenance] = struct{}{}
+			}
+			observedAt, fallback := reportObservationTime(state, metric)
+			if fallback {
+				coverage.TimestampFallbackSamples++
+			}
+			if coverage.FirstObservedAt == nil || observedAt.Before(*coverage.FirstObservedAt) {
+				value := observedAt
+				coverage.FirstObservedAt = &value
+			}
+			if coverage.LastObservedAt == nil || observedAt.After(*coverage.LastObservedAt) {
+				value := observedAt
+				coverage.LastObservedAt = &value
+			}
+		}
+		coverage.UnavailableSamples = coverage.TotalSamples - coverage.MeasuredSamples
+		for source := range sources {
+			coverage.Sources = append(coverage.Sources, source)
+		}
+		sort.Strings(coverage.Sources)
+		result = append(result, coverage)
+	}
+	return result
+}
+
+func reportAlertEvidence(alerts []*models.Alert) []models.ReportAlertEvidence {
+	result := make([]models.ReportAlertEvidence, 0, len(alerts))
+	for _, alert := range alerts {
+		if alert == nil {
+			continue
+		}
+		evidence := models.ReportAlertEvidence{
+			ID: alert.ID, Type: alert.Type, Severity: alert.Severity, Message: alert.Message,
+			MetricName: alert.MetricName, MetricValue: alert.MetricValue, Timestamp: alert.Timestamp,
+			AckedAt: alert.AckedAt, ResolvedAt: alert.ResolvedAt,
+		}
+		if alert.Details != nil {
+			evidence.Details = cloneJSONMap(alert.Details)
+			evidence.ObservationSource, _ = alert.Details["observation_provenance"].(string)
+			evidence.ObservationUnits, _ = alert.Details["observation_units"].(string)
+			evidence.ObservationCycleID, _ = alert.Details["observation_cycle_id"].(string)
+			if raw, ok := alert.Details["observation_observed_at"].(string); ok {
+				if observedAt, err := time.Parse(time.RFC3339Nano, raw); err == nil {
+					evidence.ObservationAt = &observedAt
+				}
+			}
+		}
+		result = append(result, evidence)
+	}
+	return result
+}
+
+func cloneJSONMap(input map[string]interface{}) map[string]interface{} {
+	if input == nil {
+		return nil
+	}
+	copy := make(map[string]interface{}, len(input))
+	for key, value := range input {
+		copy[key] = value
+	}
+	return copy
+}
+
 // gatherHistoricalMetrics retrieves all metrics within the time range
 func (s *ReportService) gatherHistoricalMetrics(ctx context.Context, timeRange repository.TimeRange) ([]*models.MetricsResponse, error) {
+	const reportSampleLimit = repository.DefaultMetricsLimit
 	filter := repository.MetricsFilter{
-		TimeRange: timeRange,
-		Limit:     1000, // Get up to 1000 data points
+		TimeRange:     timeRange,
+		Limit:         reportSampleLimit,
+		SampleBuckets: reportTimeBuckets(timeRange, reportSampleLimit),
 	}
 
 	return s.repo.GetMetrics(ctx, filter)
 }
 
+// reportTimeBuckets bounds report work while selecting observations across the
+// whole requested interval instead of silently keeping only its newest tail.
+func reportTimeBuckets(window repository.TimeRange, count int) []repository.TimeRange {
+	duration := window.EndTime.Sub(window.StartTime)
+	if count <= 0 || duration <= 0 || window.StartTime.IsZero() || window.EndTime.IsZero() {
+		return nil
+	}
+	if count > repository.MaxMetricsLimit {
+		count = repository.MaxMetricsLimit
+	}
+	buckets := make([]repository.TimeRange, 0, count)
+	for i := 0; i < count; i++ {
+		startOffset := time.Duration(int64(duration) * int64(i) / int64(count))
+		endOffset := time.Duration(int64(duration) * int64(i+1) / int64(count))
+		bucketStart := window.StartTime.Add(startOffset)
+		if i == 0 {
+			// Repository buckets are (start, end]; include a sample exactly at
+			// the report's inclusive lower boundary.
+			bucketStart = bucketStart.Add(-time.Nanosecond)
+		}
+		buckets = append(buckets, repository.TimeRange{
+			StartTime: bucketStart,
+			EndTime:   window.StartTime.Add(endOffset),
+		})
+	}
+	return buckets
+}
+
 // generateExecutiveSummary creates a high-level summary of system health
 func (s *ReportService) generateExecutiveSummary(metrics []*models.MetricsResponse, investigations []*models.Investigation, alerts []*models.Alert, reportType string) models.EnhancedExecutiveSummary {
 	if len(metrics) == 0 {
+		health := "unknown"
+		activeAlerts := activeConditionAlertCount(alerts)
+		if activeAlerts > 5 {
+			health = "warning"
+		}
+		for _, alert := range alerts {
+			if alert == nil || alert.Type != ConditionAlertType || alert.ResolvedAt != nil {
+				continue
+			}
+			if alert.Severity == SeverityCritical {
+				health = "critical"
+			} else if health == "unknown" && activeAlerts > 0 {
+				health = "warning"
+			}
+		}
+		findings := []string{"No metrics data available for this time period"}
+		if activeAlerts > 0 {
+			findings = append(findings, fmt.Sprintf("%d alert conditions remain active", activeAlerts))
+		}
 		return models.EnhancedExecutiveSummary{
-			OverallHealth: "unknown",
-			KeyFindings:   []string{"No metrics data available for this time period"},
+			OverallHealth: health,
+			KeyFindings:   findings,
 		}
 	}
 
-	// Calculate averages
-	var totalCPU, totalMemory float64
-	var totalTCP int
+	// Calculate averages only from valid, timestamped observations. Missing or
+	// malformed measurements must not silently contribute a healthy zero.
+	var totalCPU, totalMemory, totalTCP float64
 	var highCPUCount, highMemoryCount int
+	var cpuCount, memoryCount, tcpCount int
 
 	for _, metric := range metrics {
-		if metric.CPUState.Status == "measured" {
-			totalCPU += metric.CPUUsage
+		if reportSignalValid(metric.CPUState, metric, "percent", 0, 100) {
+			totalCPU += metric.CPUState.Value
+			cpuCount++
 		}
-		if metric.MemoryState.Status == "measured" {
-			totalMemory += metric.MemoryUsage
+		if reportSignalValid(metric.MemoryState, metric, "percent", 0, 100) {
+			totalMemory += metric.MemoryState.Value
+			memoryCount++
 		}
-		if metric.ConnectionsState.Status == "measured" {
-			totalTCP += metric.TCPConnections
+		if reportSignalValid(metric.ConnectionsState, metric, "count", 0, math.MaxFloat64) {
+			totalTCP += metric.ConnectionsState.Value
+			tcpCount++
 		}
 
-		if metric.CPUState.Status == "measured" && metric.CPUUsage > 80 {
+		if reportSignalValid(metric.CPUState, metric, "percent", 0, 100) && metric.CPUState.Value > 80 {
 			highCPUCount++
 		}
-		if metric.MemoryState.Status == "measured" && metric.MemoryUsage > 85 {
+		if reportSignalValid(metric.MemoryState, metric, "percent", 0, 100) && metric.MemoryState.Value > 85 {
 			highMemoryCount++
 		}
 	}
 
-	cpuMetrics := measuredCPU(metrics)
-	memoryMetrics := measuredMemory(metrics)
-	networkMetrics := measuredConnections(metrics)
 	avgCPU, avgMemory, avgTCP := 0.0, 0.0, 0.0
-	if len(cpuMetrics) > 0 {
-		avgCPU = totalCPU / float64(len(cpuMetrics))
+	if cpuCount > 0 {
+		avgCPU = totalCPU / float64(cpuCount)
 	}
-	if len(memoryMetrics) > 0 {
-		avgMemory = totalMemory / float64(len(memoryMetrics))
+	if memoryCount > 0 {
+		avgMemory = totalMemory / float64(memoryCount)
 	}
-	if len(networkMetrics) > 0 {
-		avgTCP = float64(totalTCP) / float64(len(networkMetrics))
+	if tcpCount > 0 {
+		avgTCP = totalTCP / float64(tcpCount)
 	}
 
-	// Determine overall health
-	health := "healthy"
-	if avgCPU > 80 || avgMemory > 85 || len(alerts) > 5 {
+	// Determine overall health. Missing evidence cannot be summarized as healthy.
+	health := "unknown"
+	if cpuCount+memoryCount+tcpCount > 0 {
+		health = "healthy"
+	}
+	if health != "unknown" && (cpuCount < len(metrics) || memoryCount < len(metrics) || tcpCount < len(metrics)) {
+		health = "partial"
+	}
+	activeAlerts := activeConditionAlertCount(alerts)
+	if avgCPU > 80 || avgMemory > 85 || activeAlerts > 5 {
 		health = "warning"
 	}
-	if avgCPU > 95 || avgMemory > 95 || len(alerts) > 10 {
+	if avgCPU > 95 || avgMemory > 95 || activeAlerts > 10 {
 		health = "critical"
+	}
+	for _, alert := range alerts {
+		if alert == nil || alert.Type != ConditionAlertType || alert.ResolvedAt != nil {
+			continue
+		}
+		if alert.Severity == SeverityCritical {
+			health = "critical"
+		} else if alert.Severity == SeverityWarning && health != "critical" {
+			health = "warning"
+		}
 	}
 
 	// Generate key findings
-	findings := []string{
-		fmt.Sprintf("Average CPU usage: %.1f%%", avgCPU),
-		fmt.Sprintf("Average memory usage: %.1f%%", avgMemory),
-		fmt.Sprintf("Average TCP connections: %.0f", avgTCP),
+	findings := []string{fmt.Sprintf("Signal coverage: CPU %d/%d, memory %d/%d, TCP connections %d/%d measured samples", cpuCount, len(metrics), memoryCount, len(metrics), tcpCount, len(metrics))}
+	if cpuCount > 0 {
+		findings = append(findings, fmt.Sprintf("Average CPU usage: %.1f%%", avgCPU))
+	}
+	if memoryCount > 0 {
+		findings = append(findings, fmt.Sprintf("Average memory usage: %.1f%%", avgMemory))
+	}
+	if tcpCount > 0 {
+		findings = append(findings, fmt.Sprintf("Average TCP connections: %.0f", avgTCP))
 	}
 
 	if highCPUCount > 0 {
@@ -650,8 +950,8 @@ func (s *ReportService) generateExecutiveSummary(metrics []*models.MetricsRespon
 	if len(investigations) > 0 {
 		findings = append(findings, fmt.Sprintf("%d investigations conducted", len(investigations)))
 	}
-	if len(alerts) > 0 {
-		findings = append(findings, fmt.Sprintf("%d alerts generated", len(alerts)))
+	if activeAlerts > 0 {
+		findings = append(findings, fmt.Sprintf("%d alert conditions are currently active", activeAlerts))
 	}
 
 	timeDesc := "24 hours"
@@ -667,39 +967,69 @@ func (s *ReportService) generateExecutiveSummary(metrics []*models.MetricsRespon
 	}
 }
 
+func activeConditionAlertCount(alerts []*models.Alert) int {
+	count := 0
+	for _, alert := range alerts {
+		if alert != nil && alert.Type == ConditionAlertType && alert.ResolvedAt == nil {
+			count++
+		}
+	}
+	return count
+}
+
 // analyzePerformance provides detailed performance analysis
 func (s *ReportService) analyzePerformance(metrics []*models.MetricsResponse, timeRange repository.TimeRange) models.PerformanceAnalysis {
 	if len(metrics) == 0 {
-		return models.PerformanceAnalysis{}
+		return models.PerformanceAnalysis{CPU: models.MetricStats{Status: "unavailable"}, Memory: models.MetricStats{Status: "unavailable"}}
 	}
 
 	// Calculate performance statistics with timestamps
-	cpuStats := calculateStatsWithTime(measuredCPU(metrics), func(m *models.MetricsResponse) float64 { return m.CPUUsage })
-	memoryStats := calculateStatsWithTime(measuredMemory(metrics), func(m *models.MetricsResponse) float64 { return m.MemoryUsage })
+	cpuMetrics := measuredCPU(metrics)
+	memoryMetrics := measuredMemory(metrics)
+	cpuStats := calculateStatsWithTime(cpuMetrics, func(m *models.MetricsResponse) float64 { return m.CPUState.Value })
+	memoryStats := calculateStatsWithTime(memoryMetrics, func(m *models.MetricsResponse) float64 { return m.MemoryState.Value })
 
+	cpuStatus := metricStatisticsStatus(len(cpuMetrics), len(metrics))
+	memoryStatus := metricStatisticsStatus(len(memoryMetrics), len(metrics))
 	return models.PerformanceAnalysis{
 		CPU: models.MetricStats{
-			Average:   cpuStats.avg,
-			Min:       cpuStats.min,
-			Max:       cpuStats.max,
-			StdDev:    cpuStats.stddev,
-			PeakValue: cpuStats.max,
-			PeakTime:  cpuStats.maxTime,
-			MinTime:   cpuStats.minTime,
+			Status:          cpuStatus,
+			Samples:         len(cpuMetrics),
+			ExpectedSamples: len(metrics),
+			Average:         cpuStats.avg,
+			Min:             cpuStats.min,
+			Max:             cpuStats.max,
+			StdDev:          cpuStats.stddev,
+			PeakValue:       cpuStats.max,
+			PeakTime:        cpuStats.maxTime,
+			MinTime:         cpuStats.minTime,
 		},
 		Memory: models.MetricStats{
-			Average:   memoryStats.avg,
-			Min:       memoryStats.min,
-			Max:       memoryStats.max,
-			StdDev:    memoryStats.stddev,
-			PeakValue: memoryStats.max,
-			PeakTime:  memoryStats.maxTime,
-			MinTime:   memoryStats.minTime,
+			Status:          memoryStatus,
+			Samples:         len(memoryMetrics),
+			ExpectedSamples: len(metrics),
+			Average:         memoryStats.avg,
+			Min:             memoryStats.min,
+			Max:             memoryStats.max,
+			StdDev:          memoryStats.stddev,
+			PeakValue:       memoryStats.max,
+			PeakTime:        memoryStats.maxTime,
+			MinTime:         memoryStats.minTime,
 		},
 		TimeRange: fmt.Sprintf("%s to %s",
 			timeRange.StartTime.Format("2006-01-02 15:04"),
 			timeRange.EndTime.Format("2006-01-02 15:04")),
 	}
+}
+
+func metricStatisticsStatus(samples, expected int) string {
+	if samples == 0 {
+		return "unavailable"
+	}
+	if samples < expected {
+		return "partial"
+	}
+	return "measured"
 }
 
 type statsWithTime struct {
@@ -759,21 +1089,23 @@ func calculateStatsWithTime(metrics []*models.MetricsResponse, valueExtractor fu
 }
 
 func measuredCPU(metrics []*models.MetricsResponse) []*models.MetricsResponse {
-	return measuredMetric(metrics, func(m *models.MetricsResponse) bool { return m.CPUState.Status == "measured" })
+	return measuredMetric(metrics, func(m *models.MetricsResponse) bool { return reportSignalValid(m.CPUState, m, "percent", 0, 100) })
 }
 
 func measuredMemory(metrics []*models.MetricsResponse) []*models.MetricsResponse {
-	return measuredMetric(metrics, func(m *models.MetricsResponse) bool { return m.MemoryState.Status == "measured" })
+	return measuredMetric(metrics, func(m *models.MetricsResponse) bool { return reportSignalValid(m.MemoryState, m, "percent", 0, 100) })
 }
 
 func measuredConnections(metrics []*models.MetricsResponse) []*models.MetricsResponse {
-	return measuredMetric(metrics, func(m *models.MetricsResponse) bool { return m.ConnectionsState.Status == "measured" })
+	return measuredMetric(metrics, func(m *models.MetricsResponse) bool {
+		return reportSignalValid(m.ConnectionsState, m, "count", 0, math.MaxFloat64)
+	})
 }
 
 func measuredMetric(metrics []*models.MetricsResponse, keep func(*models.MetricsResponse) bool) []*models.MetricsResponse {
 	result := make([]*models.MetricsResponse, 0, len(metrics))
 	for _, metric := range metrics {
-		if keep(metric) {
+		if metric != nil && keep(metric) {
 			result = append(result, metric)
 		}
 	}
@@ -1005,6 +1337,16 @@ func (s *ReportService) ListReports(ctx context.Context) ([]*models.EnhancedSyst
 	})
 
 	return reports, nil
+}
+
+// ListWeeklyScheduleRuns returns persisted receipts for the weekly report
+// timer, independent of whether a report row was successfully generated.
+func (s *ReportService) ListWeeklyScheduleRuns(ctx context.Context) ([]reports.ScheduleRun, error) {
+	runs, err := s.repo.ListScheduleRuns(ctx, reports.WeeklyDetailedSchedule, 20)
+	if err != nil {
+		return nil, apierrors.Internal("Unable to retrieve scheduled report receipts", err)
+	}
+	return runs, nil
 }
 
 // GetReport retrieves a specific report by ID

@@ -1,6 +1,10 @@
 package collectors
 
-import "github.com/vrooli/vrooli/internal/hostinventory"
+import (
+	"errors"
+
+	"github.com/vrooli/vrooli/internal/hostinventory"
+)
 
 // kernelMemoryValues reuses the shared host snapshot; it does not add a proc
 // walk or privileged slab-cache read. Fields keep individual availability.
@@ -25,6 +29,8 @@ func kernelMemoryValues(snapshot hostinventory.Snapshot, snapshotErr error, plat
 		switch {
 		case platform != "linux":
 			status, reason = "unsupported", "Linux slab accounting unavailable on "+platform
+		case errors.Is(snapshotErr, ErrStaleHostSnapshot):
+			status, reason = "stale", "cached host memory snapshot could not be refreshed"
 		case snapshotErr != nil:
 			status, reason = "failed", "host memory snapshot: "+snapshotErr.Error()
 		case snapshot.Memory.TotalBytes == 0:

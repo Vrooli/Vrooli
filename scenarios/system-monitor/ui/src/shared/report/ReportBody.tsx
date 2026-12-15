@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { parseReport, parseInline, type ReportBlock, type ReportSpan } from './parseReport';
+import './ReportBody.css';
 
 /**
  * Renders an agent-authored report as structure.

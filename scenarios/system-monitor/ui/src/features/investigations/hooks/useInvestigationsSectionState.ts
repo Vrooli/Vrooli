@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Investigation, InvestigationAgentState } from '../../../types';
 import { InvestigationStatus, INVESTIGATION_TERMINAL_STATUSES } from '../../../types';
-import type { UnknownSpawnOutcome } from './useInvestigationAgents';
+import type { UnknownSpawnOutcome } from '../model';
 
 interface UseInvestigationsSectionStateParams {
   investigations: Investigation[];

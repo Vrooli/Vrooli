@@ -70,6 +70,6 @@ export function parseMachineList(value: unknown): Machine[] {
   return value.map(parseMachine);
 }
 
-export function fetchMachines(): Promise<Machine[]> {
-  return apiFetch('/machines', parseMachineList);
+export function fetchMachines(signal?: AbortSignal): Promise<Machine[]> {
+  return apiFetch('/machines', parseMachineList, { signal });
 }

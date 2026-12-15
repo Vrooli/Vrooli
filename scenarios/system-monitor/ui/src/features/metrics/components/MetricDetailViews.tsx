@@ -1,19 +1,21 @@
-import { useState, useMemo, useCallback, useEffect, useRef, Children, isValidElement, useId } from 'react';
-import type { ReactNode, ReactElement, CSSProperties } from 'react';
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  Line,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend
-} from 'recharts';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
-
+import { createContext, useContext, useState, useMemo, useCallback } from 'react';
+import type { ReactNode, CSSProperties } from 'react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
+import { Button } from '@vrooli/react-component-library/Button/2';
+import { Card } from '@vrooli/react-component-library/Card/1';
+import { PageHeader } from '@vrooli/react-component-library/PageHeader/2';
+import { Slider } from '@vrooli/react-component-library/Slider/1';
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
+import { datedChartSamples } from '../metricLineChartModel';
+import type { MetricChartPoint, MetricHistoryChartStatus } from '../metricLineChartModel';
+import { buildMetricLinePath, metricAxisTicks, metricAxisY, metricChartPointPosition, metricChartTimePosition, metricChartTimeTicks, nearestMetricSample, resolveMetricAxisDomain } from '../metricLinePlotModel';
+import { useTimeRange } from '../../../shared/time/TimeRangeContext';
+import { LOADING_INDICATOR_DELAY_MS } from '../../../shared/asyncPresentation';
+import { usePendingIndicator } from '../../../shared/hooks/usePendingIndicator';
+import { deriveChartTimeBounds, panChartTimeWindow, resolveChartTimeWindow, zoomChartTimeWindow, type ChartTimeBounds, type ChartTimeWindow, type ChartTimeWindowState } from '../chartTimeWindowModel';
 import { formatTimeLabel, formatChartTime } from '../../../shared/utils/formatters';
+import './MetricDetailPhone.css';
+import './MetricDetailViews.css';
 
 // ── Interfaces ──────────────────────────────────────────────────────────────
 
@@ -25,178 +27,88 @@ export interface MetricDetailLayoutProps {
   subhead?: string;
   onBack: () => void;
   children: ReactNode;
+  /** Route-owned histories drive one shared time window without inspecting chart elements. */
+  chartSeries: readonly (readonly MetricChartPoint[])[];
+  historyStatus: MetricHistoryChartStatus;
 }
-
-export type DetailDensity = 'compact' | 'comfortable' | 'dense';
-export type DetailColumnCount = 1 | 2 | 3;
 
 export interface DetailSectionProps {
   id: string;
   title: string;
+  /** Keep recovery or other time-critical evidence visible on initial entry. */
+  initiallyOpen?: boolean;
   children: ReactNode;
 }
 
-export interface DetailLayoutPreference {
-  order: string[];
-  hidden: string[];
-  density: DetailDensity;
-  columns: DetailColumnCount;
-}
+const PhoneDetailContext = createContext(false);
 
-const DETAIL_LAYOUT_VERSION = 1;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return isRecord(value) ? value : undefined;
-}
-
-function detailDensity(value: unknown): DetailDensity | undefined {
-  return value === 'compact' || value === 'comfortable' || value === 'dense' ? value : undefined;
-}
-
-function detailColumnCount(value: unknown): DetailColumnCount | undefined {
-  return value === 1 || value === 2 || value === 3 ? value : undefined;
-}
-
-export const DetailSection = ({ id, title, children }: DetailSectionProps) => (
-  <section
-    data-detail-section={id}
-    data-detail-title={title}
-    className="detail-layout-section"
-    aria-label={title}
-  >
-    {children}
-  </section>
-);
-
-function isDetailSectionElement(child: ReactNode): child is ReactElement<DetailSectionProps> {
-  return isValidElement(child) && child.type === DetailSection;
-}
-
-function normalizeDetailPreference(
-  raw: unknown,
-  sectionIds: string[],
-): DetailLayoutPreference {
-  const defaults: DetailLayoutPreference = {
-    order: sectionIds,
-    hidden: [],
-    density: 'comfortable',
-    columns: 1,
-  };
-  const candidate = asRecord(raw);
-  if (!candidate) return defaults;
-  if (candidate['version'] !== undefined && candidate['version'] !== DETAIL_LAYOUT_VERSION) return defaults;
-  const order = Array.isArray(candidate['order'])
-    ? candidate['order'].filter((id): id is string => typeof id === 'string' && sectionIds.includes(id))
-    : [];
-  const hidden = Array.isArray(candidate['hidden'])
-    ? candidate['hidden'].filter((id): id is string => typeof id === 'string' && sectionIds.includes(id))
-    : [];
-  const completeOrder = [...order, ...sectionIds.filter(id => !order.includes(id))];
-  const density = detailDensity(candidate['density']) ?? 'comfortable';
-  const columns = detailColumnCount(candidate['columns']) ?? 1;
-  return { order: completeOrder, hidden: hidden.filter((id, index) => hidden.indexOf(id) === index), density, columns };
-}
-
-function readDetailPreference(key: string, sectionIds: string[]): DetailLayoutPreference {
-  try {
-    const stored = localStorage.getItem(key);
-    return stored ? normalizeDetailPreference(JSON.parse(stored), sectionIds) : normalizeDetailPreference(null, sectionIds);
-  } catch {
-    return normalizeDetailPreference(null, sectionIds);
-  }
-}
-
-function DetailLayoutControls({
-  sections,
-  preference,
-  onChange,
-  onReset,
-}: {
-  sections: Array<{ id: string; title: string }>;
-  preference: DetailLayoutPreference;
-  onChange: (next: DetailLayoutPreference) => void;
-  onReset: () => void;
-}) {
-  const move = (id: string, direction: -1 | 1) => {
-    const index = preference.order.indexOf(id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= preference.order.length) return;
-    const order = [...preference.order];
-    const current = order[index];
-    const next = order[target];
-    if (current === undefined || next === undefined) return;
-    [order[index], order[target]] = [next, current];
-    onChange({ ...preference, order });
-  };
-
+export function DetailSection({ id, title, initiallyOpen = false, children }: DetailSectionProps) {
+  const phone = useContext(PhoneDetailContext);
   return (
-    <div className="detail-layout-controls" aria-label="Detail layout controls" data-testid="detail-layout-controls">
-      <div className="detail-layout-controls__row">
-        <label>
-          Density
-          <select
-            aria-label="Detail density"
-            data-testid="detail-density"
-            value={preference.density}
-            onChange={event => {
-              const density = detailDensity(event.currentTarget.value);
-              if (density) onChange({ ...preference, density });
-            }}
-          >
-            <option value="compact">Compact</option>
-            <option value="comfortable">Comfortable</option>
-            <option value="dense">Dense</option>
-          </select>
-        </label>
-        <label>
-          Columns
-          <select
-            aria-label="Detail columns"
-            data-testid="detail-columns"
-            value={preference.columns}
-            onChange={event => {
-              const columns = detailColumnCount(Number(event.currentTarget.value));
-              if (columns) onChange({ ...preference, columns });
-            }}
-          >
-            <option value="1">One</option>
-            <option value="2">Two</option>
-            <option value="3">Three</option>
-          </select>
-        </label>
-        <button type="button" className="btn btn-action" data-testid="detail-layout-reset" onClick={onReset}>Reset to default</button>
-      </div>
-      <ul className="detail-layout-controls__sections">
-        {preference.order.map((id, index) => {
-          const section = sections.find(candidate => candidate.id === id);
-          if (!section) return null;
-          const hidden = preference.hidden.includes(id);
-          return (
-            <li key={id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!hidden}
-                  onChange={() => { onChange({
-                    ...preference,
-                    hidden: hidden ? preference.hidden.filter(value => value !== id) : [...preference.hidden, id],
-                  }); }}
-                />
-                {section.title}
-              </label>
-              <span>
-                <button type="button" className="btn btn-icon" aria-label={`Move ${section.title} up`} disabled={index === 0} onClick={() => { move(id, -1); }}>↑</button>
-                <button type="button" className="btn btn-icon" aria-label={`Move ${section.title} down`} disabled={index === preference.order.length - 1} onClick={() => { move(id, 1); }}>↓</button>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <section
+      data-detail-section={id}
+      data-testid={`detail-section-${id}`}
+      data-detail-title={title}
+      className={`detail-layout-section min-w-0${phone ? ' metric-detail-phone-section' : ''}`}
+      aria-label={title}
+      tabIndex={-1}
+    >
+      <DetailDisclosure title={title} initiallyOpen={initiallyOpen}>{children}</DetailDisclosure>
+    </section>
+  );
+}
+
+type MetricDetailPageHeaderProps = Pick<MetricDetailLayoutProps, 'layoutId' | 'title' | 'icon' | 'headline' | 'subhead' | 'onBack'>;
+
+function MetricDetailPageHeader({
+  layoutId,
+  title,
+  icon,
+  headline,
+  subhead,
+  onBack,
+}: MetricDetailPageHeaderProps) {
+  return (
+    <PageHeader
+      testId={`metric-detail-heading-${layoutId}`}
+      title={title}
+      titleTestId={`system-monitor-${layoutId}`}
+      leading={icon}
+      eyebrow={(
+        <Button type="button" variant="ghost" size="sm" shape="square" icon={<ArrowLeft size={15} />} onClick={onBack}>
+          Back to overview
+        </Button>
+      )}
+      description={(
+        <>
+          <span data-metric-detail-headline="">{headline}</span>
+          {subhead ? <span data-metric-detail-context="">{subhead}</span> : null}
+        </>
+      )}
+      level={1}
+      density="compact"
+    />
+  );
+}
+
+function DetailDisclosure({
+  title,
+  children,
+  initiallyOpen,
+}: {
+  title: string;
+  children: ReactNode;
+  initiallyOpen: boolean;
+}) {
+  const [hasOpened, setHasOpened] = useState(initiallyOpen);
+  return (
+    <details open={initiallyOpen} onToggle={event => { if (event.currentTarget.open) setHasOpened(true); }}>
+      <summary className="metric-detail-section__summary flex-row-between gap-md text-sm text-bright">
+        <span>{title}</span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </summary>
+      {hasOpened ? <div className="metric-detail-section__content flex-col-gap-sm">{children}</div> : null}
+    </details>
   );
 }
 
@@ -205,8 +117,9 @@ interface MetricLineChartLineConfig {
   name: string;
   color: string;
   strokeWidth?: number;
-  type?: 'linear' | 'monotone' | 'natural' | 'stepAfter' | 'stepBefore';
   yAxisId?: 'left' | 'right';
+  /** Override the chart's shared unit for this signal in the sample inspector. */
+  valueFormatter?: (value: number) => string;
 }
 
 /**
@@ -226,6 +139,8 @@ export interface MetricLineChartProps {
   unit?: string;
   height?: number;
   yDomain?: [number | 'auto', number | 'auto'];
+  /** Semantic value bounds; out-of-domain observations become gaps instead of being clipped to an axis rail. */
+  valueDomains?: Partial<Record<string, [number, number]>>;
   rightYAxisUnit?: string;
   rightYAxisDomain?: [number | 'auto', number | 'auto'];
   yAxisScale?: 'linear' | 'log';
@@ -234,91 +149,83 @@ export interface MetricLineChartProps {
   style?: CSSProperties;
   /** Defaults to 'ready' so existing call sites keep their behaviour. */
   status?: MetricChartStatus;
-  /** Shown under the error title when status is 'error'. */
-  errorMessage?: string;
   /** Label used in the empty state, e.g. "memory". */
   seriesLabel?: string;
+  /** Distinguishes this plot from other charts with the same metric family. */
+  ariaLabel?: string;
 }
 
-export interface MetricChartPoint {
-  timestamp: string;
-  gapBefore?: boolean;
-  [key: string]: string | number | boolean | null | undefined;
+type MetricSampleSelection = { timestamp: string; source: 'pointer' | 'slider' };
+
+const ChartTimeWindowContext = createContext<ChartTimeWindow | null>(null);
+
+function MetricChartWindowControls({
+  bounds,
+  window,
+  onChange,
+  loading,
+}: {
+  bounds: ChartTimeBounds | null;
+  window: ChartTimeWindow | null;
+  onChange: (window: ChartTimeWindow) => void;
+  loading: boolean;
+}) {
+  if (!bounds || !window) {
+    return (
+      <div
+        className={`metric-chart-window metric-chart-window--${loading ? 'loading' : 'reserved'}`}
+        aria-hidden="true"
+        data-testid={loading ? 'metric-chart-window-loading' : 'metric-chart-window-reserved'}
+      />
+    );
+  }
+  const full = window.start <= bounds.start && window.end >= bounds.end;
+  const format = (time: number) => new Date(time).toLocaleString([], { dateStyle: 'short', timeStyle: 'medium' });
+  return (
+    <Card className="metric-chart-window flex-row-between flex-wrap gap-sm" padding="compact" data-testid="metric-chart-window-controls" role="group" aria-label="Shared chart time window">
+      <div className="metric-chart-window__range flex flex-wrap gap-xs text-xs text-secondary" role="status" aria-live="polite" aria-label="Visible history window">
+        <time dateTime={new Date(window.start).toISOString()}>{format(window.start)}</time><span aria-hidden="true">–</span><time dateTime={new Date(window.end).toISOString()}>{format(window.end)}</time>
+      </div>
+      <div className="metric-chart-window__actions flex items-center gap-xs">
+        <Button type="button" variant="ghost" size="icon" shape="square" icon={<ZoomIn size={16} />} aria-label="Zoom all charts in" onClick={() => { onChange(zoomChartTimeWindow(window, bounds, 'in')); }} disabled={window.end - window.start <= 1_000}><span className="rcl-visually-hidden">Zoom all charts in</span></Button>
+        <Button type="button" variant="ghost" size="icon" shape="square" icon={<ZoomOut size={16} />} aria-label="Zoom all charts out" onClick={() => { onChange(zoomChartTimeWindow(window, bounds, 'out')); }} disabled={full}><span className="rcl-visually-hidden">Zoom all charts out</span></Button>
+        <Button type="button" variant="ghost" size="icon" shape="square" icon={<ChevronLeft size={16} />} aria-label="Pan all charts earlier" onClick={() => { onChange(panChartTimeWindow(window, bounds, -1)); }} disabled={window.start <= bounds.start}><span className="rcl-visually-hidden">Pan all charts earlier</span></Button>
+        <Button type="button" variant="ghost" size="icon" shape="square" icon={<ChevronRight size={16} />} aria-label="Pan all charts later" onClick={() => { onChange(panChartTimeWindow(window, bounds, 1)); }} disabled={window.end >= bounds.end}><span className="rcl-visually-hidden">Pan all charts later</span></Button>
+        <Button type="button" variant="ghost" size="sm" density="compact" shape="square" aria-label="Reset all chart windows" onClick={() => { onChange(bounds); }} disabled={full}>Reset</Button>
+      </div>
+    </Card>
+  );
 }
 
 // ── Shared Components ───────────────────────────────────────────────────────
 
-export const MetricDetailLayout = ({ layoutId, title, icon, headline, subhead, onBack, children }: MetricDetailLayoutProps) => {
-  const sectionElements = Children.toArray(children).filter(isDetailSectionElement);
-  const sectionIds = sectionElements.map(section => section.props.id);
-  const preferenceKey = `system-monitor-detail-layout:${layoutId}`;
-  const [preference, setPreference] = useState<DetailLayoutPreference>(() => readDetailPreference(preferenceKey, sectionIds));
-  const [customizing, setCustomizing] = useState(false);
-
-  useEffect(() => {
-    setPreference(current => normalizeDetailPreference(current, sectionIds));
-  }, [sectionIds.join('|')]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(preferenceKey, JSON.stringify({ version: DETAIL_LAYOUT_VERSION, ...preference }));
-    } catch {
-      // Preferences are optional. A storage failure must not affect the page.
-    }
-  }, [preference, preferenceKey]);
-
-  const reset = () => {
-    const defaults = normalizeDetailPreference(null, sectionIds);
-    setPreference(defaults);
-    try { localStorage.removeItem(preferenceKey); } catch { /* optional storage */ }
-  };
-  const visibleSections = preference.order
-    .filter(id => !preference.hidden.includes(id))
-    .map(id => sectionElements.find(section => section.props.id === id))
-    .filter((section): section is ReactElement<DetailSectionProps> => Boolean(section));
-
+export const MetricDetailLayout = ({ layoutId, title, icon, headline, subhead, onBack, children, chartSeries, historyStatus }: MetricDetailLayoutProps) => {
+  const phone = useMediaQuery('(max-width: 48rem)');
+  const { range } = useTimeRange();
+  const bounds = useMemo(
+    () => historyStatus === 'loading' ? null : deriveChartTimeBounds(chartSeries, Date.now()),
+    [chartSeries, historyStatus],
+  );
+  const [windowState, setWindowState] = useState<ChartTimeWindowState | null>(null);
+  const visibleWindow = useMemo(
+    () => resolveChartTimeWindow(windowState, bounds, range.key),
+    [windowState, bounds, range.key],
+  );
+  const commitWindow = useCallback((window: ChartTimeWindow) => {
+    if (bounds) setWindowState({ rangeKey: range.key, extent: bounds, window });
+  }, [bounds, range.key]);
   return (
-  <div className="flex-col-gap-lg">
-    <div className="metric-detail-toolbar">
-      <button
-        type="button"
-        className="btn btn-action metric-detail-back-btn"
-        onClick={onBack}
-      >
-        <ArrowLeft size={16} />
-        Back To Dashboard
-      </button>
-      <div className="icon-text gap-md metric-detail-heading">
-        <div className="metric-detail-title">
-          {icon}
-          <span>{title}</span>
+    <ChartTimeWindowContext.Provider value={visibleWindow}>
+      <PhoneDetailContext.Provider value={phone}>
+        <div className={`metric-detail-layout min-w-0 metric-detail-layout--${phone ? 'phone' : 'desktop'}${phone ? '' : ' flex-col-gap-lg'}`} data-testid={`metric-detail-layout-${phone ? 'phone' : 'desktop'}`}>
+          <MetricDetailPageHeader {...{ layoutId, title, icon, headline, subhead, onBack }} />
+          <MetricChartWindowControls bounds={bounds} window={visibleWindow} onChange={commitWindow} loading={historyStatus === 'loading'} />
+        <div className={`detail-layout-content min-w-0 flex-col-gap-md${phone ? ' metric-detail-phone-sections' : ''}`}>
+            {children}
+          </div>
         </div>
-        <div className="metric-detail-headline">{headline}</div>
-      </div>
-    </div>
-    <div className="detail-layout-toolbar">
-      <span className="detail-layout-toolbar__label">{sectionIds.length} detail sections</span>
-      <button type="button" className="btn btn-action" data-testid="detail-layout-customize" aria-expanded={customizing} onClick={() => { setCustomizing(value => !value); }}>
-        {customizing ? 'Close layout controls' : 'Customize layout'}
-      </button>
-    </div>
-    {customizing ? (
-      <DetailLayoutControls
-        sections={sectionElements.map(section => ({ id: section.props.id, title: section.props.title }))}
-        preference={preference}
-        onChange={setPreference}
-        onReset={reset}
-      />
-    ) : null}
-    {subhead && (
-      <div className="card-subtitle">
-        {subhead}
-      </div>
-    )}
-    <div className="detail-layout-content" data-density={preference.density} data-columns={preference.columns}>
-      {sectionElements.length > 0 ? visibleSections : children}
-    </div>
-  </div>
+      </PhoneDetailContext.Provider>
+    </ChartTimeWindowContext.Provider>
   );
 };
 
@@ -328,119 +235,26 @@ const defaultValueFormatter = (unit?: string) => (value: number) => {
   if (!Number.isFinite(value)) {
     return '—';
   }
-  if (unit) {
-    return `${value.toFixed(2)}${unit}`;
-  }
-  return value.toFixed(2);
+  const formatted = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+  return unit ? `${formatted}${unit}` : formatted;
 };
 
-// ── Custom Tooltip ──────────────────────────────────────────────────────────
-
-interface CustomTooltipProps {
-  active?: boolean;
-  payload?: Array<{
-    value: number;
-    name: string;
-    color: string;
-    dataKey: string;
-  }>;
-  label?: string;
-  formatter: (value: number) => string;
-  hiddenSeries: Set<string>;
-}
-
-const ChartTooltip = ({ active, payload, label, formatter, hiddenSeries }: CustomTooltipProps) => {
-  if (!active || !payload || payload.length === 0) return null;
-
-  const visiblePayload = payload.filter(entry => !hiddenSeries.has(entry.dataKey));
-  if (visiblePayload.length === 0) return null;
-  const formattedLabel = typeof label === 'string' ? formatTimeLabel(label) : '—';
-
-  return (
-    <div
-      data-sm-style="sm-style-674a98adf0"
-    >
-      <div
-        data-sm-style="sm-style-f2d36b52d9"
-      >
-        {formattedLabel}
-      </div>
-      {visiblePayload.map(entry => (
-        <div
-          key={entry.dataKey}
-          data-sm-style="sm-style-3a3c6a968c"
-        >
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: entry.color,
-              flexShrink: 0
-            }}
-          />
-          <span data-sm-style="sm-style-2f52d20bb2">{entry.name}</span>
-          <span data-sm-style="sm-style-dee1e2e177">
-            {Number.isFinite(entry.value) ? formatter(entry.value) : '—'}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-};
-
-// ── Custom Cursor ───────────────────────────────────────────────────────────
-
-const ChartCursor = (props: { points?: Array<{ x: number }>; height?: number }) => {
-  const { points, height } = props;
-  if (!points || points.length === 0) return null;
-  const firstPoint = points[0];
-  if (!firstPoint) return null;
-  const x = firstPoint.x;
-  return (
-    <line
-      x1={x}
-      x2={x}
-      y1={0}
-      y2={height ?? 0}
-      stroke="var(--chart-cursor-color)"
-      strokeWidth={1}
-      strokeDasharray="4 3"
-    />
-  );
-};
+const AUTO_AXIS_DOMAIN: [number | 'auto', number | 'auto'] = ['auto', 'auto'];
 
 // ── Chart Placeholders ──────────────────────────────────────────────────────
 
 const ChartSkeleton = ({ height }: { height: number }) => (
   <div
-    className="chart-placeholder"
+    className="chart-placeholder chart-placeholder--loading flex-col"
     style={{ height }}
-    role="status"
-    aria-live="polite"
-    aria-label="Loading chart data"
+    aria-hidden="true"
   >
-    <div className="chart-skeleton__frame" aria-hidden="true">
-      <div className="chart-skeleton__axis-y">
-        {[0, 1, 2, 3, 4].map(tick => (
-          <span key={tick} className="loading-skeleton__block chart-skeleton__tick" />
-        ))}
-      </div>
-      <div className="chart-skeleton__plot">
-        <div className="chart-skeleton__wave" />
-      </div>
-      <div className="chart-skeleton__axis-x">
-        {[0, 1, 2, 3, 4, 5].map(tick => (
-          <span key={tick} className="loading-skeleton__block chart-skeleton__tick" />
-        ))}
-      </div>
-    </div>
-    <div className="chart-placeholder__caption">Loading timeseries…</div>
+    <div className="chart-skeleton__plot flex-1" />
   </div>
 );
 
 const ChartEmptyState = ({ height, seriesLabel }: { height: number; seriesLabel?: string }) => (
-  <div className="chart-placeholder chart-placeholder--empty" style={{ height }} role="status">
+  <div className="chart-placeholder chart-placeholder--empty flex-col items-center justify-center gap-sm p-lg text-center" style={{ height }} role="status">
     <div className="chart-placeholder__title">No data in this window</div>
     <div className="chart-placeholder__caption">
       {seriesLabel
@@ -450,12 +264,14 @@ const ChartEmptyState = ({ height, seriesLabel }: { height: number; seriesLabel?
   </div>
 );
 
-const ChartErrorState = ({ height, errorMessage }: { height: number; errorMessage?: string }) => (
-  <div className="chart-placeholder chart-placeholder--error" style={{ height }} role="alert">
-    <div className="chart-placeholder__title">Timeseries unavailable</div>
-    <div className="chart-placeholder__caption">
-      {errorMessage ?? 'The metrics history could not be loaded.'}
-    </div>
+const ChartErrorState = ({ height, seriesLabel }: { height: number; seriesLabel?: string }) => (
+  <div
+    className="chart-placeholder chart-placeholder--error flex-col items-center justify-center gap-sm p-lg text-center"
+    style={{ height }}
+    role="status"
+    aria-label={`${seriesLabel ?? 'Metric'} history unavailable`}
+  >
+    <div className="chart-placeholder__title text-error">Unavailable</div>
   </div>
 );
 
@@ -466,131 +282,63 @@ export const MetricLineChart = ({
   lines,
   unit,
   height = 320,
-  yDomain = ['auto', 'auto'],
+  yDomain = AUTO_AXIS_DOMAIN,
+  valueDomains,
   rightYAxisUnit,
-  rightYAxisDomain = ['auto', 'auto'],
+  rightYAxisDomain = AUTO_AXIS_DOMAIN,
   yAxisScale = 'linear',
   valueFormatter,
   className,
   style,
   status = 'ready',
-  errorMessage,
-  seriesLabel
+  seriesLabel,
+  ariaLabel,
 }: MetricLineChartProps) => {
-  const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(new Set());
-  const [window, setWindow] = useState({ start: 0, end: Math.max(data.length - 1, 0) });
-  const previousDataLength = useRef(data.length);
-  const chartId = useId().replace(/:/g, '');
-  const [selectedTimestamp, setSelectedTimestamp] = useState<string | undefined>(() => data.at(-1)?.timestamp);
-
-  useEffect(() => {
-    const previousLength = previousDataLength.current;
-    previousDataLength.current = data.length;
-    setWindow(previous => {
-      if (data.length === 0) return { start: 0, end: 0 };
-      if (previousLength === 0) return { start: 0, end: data.length - 1 };
-
-      const span = Math.max(1, previous.end - previous.start + 1);
-      const wasFollowingNewest = previous.end >= previousLength - 1;
-      if (wasFollowingNewest) {
-        const end = data.length - 1;
-        return { start: Math.max(0, end - span + 1), end };
-      }
-
-      const end = Math.min(previous.end, data.length - 1);
-      const start = Math.min(previous.start, end);
-      return { start, end };
-    });
-  }, [data.length]);
-
-  const selectedIndexFromTimestamp = selectedTimestamp === undefined
-    ? -1
-    : data.findIndex(point => point.timestamp === selectedTimestamp);
-  const selectedIndex = selectedIndexFromTimestamp >= 0 ? selectedIndexFromTimestamp : data.length - 1;
-  const selectedSample = selectedIndex >= 0 ? data[selectedIndex] : undefined;
-
-  // Keep sample navigation tied to dated observations as the live timeline is
-  // refreshed. If retention/range changes remove the selected observation,
-  // choose the newest observation that is still available.
-  useEffect(() => {
-    if (data.length === 0) {
-      setSelectedTimestamp(undefined);
-      return;
-    }
-    if (selectedIndexFromTimestamp < 0) {
-      setSelectedTimestamp(data.at(-1)?.timestamp);
-    }
-  }, [data, selectedIndexFromTimestamp]);
-
-  // A user can pan or zoom the graph independently from the selected sample.
-  // Keep the inspected sample visible whenever the graph window changes.
-  useEffect(() => {
-    if (selectedIndex < 0 || data.length === 0) return;
-    if (selectedIndex < window.start || selectedIndex > window.end) {
-      setSelectedTimestamp(data[window.end]?.timestamp);
-    }
-  }, [data, selectedIndex, window.end, window.start]);
-
-  const visibleData = useMemo(() => data.slice(window.start, window.end + 1), [data, window]);
-  const chartData = useMemo(() => {
-    const result: MetricChartPoint[] = [];
-    visibleData.forEach((point, index) => {
-      if (index > 0 && point.gapBefore) {
-        const previous = visibleData[index - 1];
-        const previousMs = previous ? Date.parse(previous.timestamp) : Number.NaN;
-        const currentMs = Date.parse(point.timestamp);
-        const gapTimestamp = Number.isFinite(previousMs) && Number.isFinite(currentMs)
-          ? new Date(previousMs + (currentMs - previousMs) / 2).toISOString()
-          : point.timestamp;
-        const gapRow: MetricChartPoint = {
-          timestamp: gapTimestamp,
-          ...Object.fromEntries(lines.map(line => [line.dataKey, null])),
-        };
-        result.push(gapRow);
-      }
-      result.push(point);
-    });
-    return result;
-  }, [lines, visibleData]);
-  const canZoomIn = visibleData.length >= 4;
-  const canPan = visibleData.length > 1 && (window.start > 0 || window.end < data.length - 1);
-  const zoom = (direction: 'in' | 'out') => {
-    if (data.length < 2) return;
-    if (direction === 'out') {
-      setWindow({ start: 0, end: data.length - 1 });
-      return;
-    }
-    const span = window.end - window.start + 1;
-    if (span < 4) return;
-    const nextSpan = Math.max(3, Math.ceil(span * 0.75));
-    const center = (window.start + window.end) / 2;
-    const nextStart = Math.max(0, Math.floor(center - nextSpan / 2));
-    setWindow({ start: nextStart, end: Math.min(data.length - 1, nextStart + nextSpan - 1) });
-  };
-  const pan = (direction: -1 | 1) => {
-    const span = window.end - window.start + 1;
-    const step = Math.max(1, Math.floor(span * 0.25));
-    const start = Math.max(0, Math.min(data.length - span, window.start + direction * step));
-    setWindow({ start, end: start + span - 1 });
-  };
-
-  const moveSample = (direction: -1 | 1) => {
-    const nextIndex = Math.max(0, Math.min(data.length - 1, selectedIndex + direction));
-    const nextSample = data[nextIndex];
-    if (!nextSample) return;
-    setSelectedTimestamp(nextSample.timestamp);
-    if (nextIndex < window.start) {
-      setWindow({ start: nextIndex, end: Math.min(data.length - 1, nextIndex + window.end - window.start) });
-    } else if (nextIndex > window.end) {
-      const span = window.end - window.start + 1;
-      setWindow({ start: Math.max(0, nextIndex - span + 1), end: nextIndex });
-    }
-  };
-
-  const gradientIds = useMemo(
-    () => Object.fromEntries(lines.map(line => [line.dataKey, `grad-${chartId}-${line.dataKey}`])),
-    [chartId, lines]
+  const loadingIndicatorVisible = usePendingIndicator(status === 'loading', LOADING_INDICATOR_DELAY_MS);
+  const { points: chartSamples, invalidCount: invalidObservationCount } = useMemo(
+    () => datedChartSamples(data, Date.now()),
+    [data]
   );
+  const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(new Set());
+  const chartWindow = useContext(ChartTimeWindowContext);
+  const [selection, setSelection] = useState<MetricSampleSelection>();
+  const visibleData = useMemo(() => chartWindow
+    ? chartSamples.filter(point => {
+        const time = Date.parse(point.timestamp);
+        return time >= chartWindow.start && time <= chartWindow.end;
+      })
+    : chartSamples, [chartSamples, chartWindow]);
+  const selectedIndexInWindow = selection === undefined
+    ? -1
+    : visibleData.findIndex(point => point.timestamp === selection.timestamp);
+  const selectedIndex = selectedIndexInWindow >= 0 ? selectedIndexInWindow : visibleData.length - 1;
+  const selectedSample = selectedIndex >= 0 ? visibleData[selectedIndex] : undefined;
+  const showSampleDetails = (selection?.source === 'slider' && selectedIndexInWindow >= 0) || visibleData.length === 1;
+  const selectedHasInvalidValue = Boolean(selectedSample && lines.some(line => {
+    const value = selectedSample[line.dataKey];
+    if (value === undefined || value === null) return false;
+    const domain = valueDomains?.[line.dataKey];
+    return typeof value !== 'number' || !Number.isFinite(value)
+      || Boolean(domain && (value < domain[0] || value > domain[1]));
+  }));
+
+  const selectSample = (index: number) => {
+    const timestamp = visibleData[index]?.timestamp;
+    if (timestamp) setSelection({ timestamp, source: 'slider' });
+  };
+  const inspectAtPointer = (event: { clientX: number; currentTarget: HTMLDivElement }) => {
+    if (visibleData.length < 2) return;
+    const bounds = event.currentTarget.querySelector('.metric-chart-plot__drawing')?.getBoundingClientRect();
+    if (!bounds?.width) return;
+    const first = chartWindow?.start ?? Date.parse(visibleData[0]?.timestamp ?? '');
+    const last = chartWindow?.end ?? Date.parse(visibleData.at(-1)?.timestamp ?? '');
+    const fraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+    const sample = nearestMetricSample(visibleData, first + (last - first) * fraction);
+    if (!sample) return;
+    setSelection(current => current?.timestamp === sample.timestamp
+      ? current
+      : { timestamp: sample.timestamp, source: 'pointer' });
+  };
 
   const toggleSeries = useCallback((key: string) => {
     if (!key) return;
@@ -608,197 +356,181 @@ export const MetricLineChart = ({
   }, [lines.length]);
 
   const fmtr = valueFormatter ?? defaultValueFormatter(unit);
-  const summary = data.length === 0
-    ? `No ${seriesLabel ?? 'metric'} samples are available in the selected time range.`
-    : `${seriesLabel ?? 'Metric'} chart showing ${data.length} samples${visibleData.length !== data.length ? `, ${visibleData.length} currently visible` : ''}. Use the sample controls to inspect each dated value and the chart controls to zoom, pan, or reset the view.`;
+  const plot = useMemo(() => {
+    const axes = ['left', ...(lines.some(line => line.yAxisId === 'right') ? ['right' as const] : [])] as const;
+    const axisModels = axes.flatMap(axis => {
+      const axisLines = lines.filter(line => (line.yAxisId ?? 'left') === axis && !hiddenSeries.has(line.dataKey));
+      if (!axisLines.length) return [];
+      const scale = axis === 'left' ? yAxisScale : 'linear';
+      const domain = resolveMetricAxisDomain(
+        visibleData,
+        axisLines,
+        axis,
+        axis === 'left' ? yDomain : rightYAxisDomain,
+        scale,
+        valueDomains,
+      );
+      return [{ axis, axisLines, domain, scale, ticks: metricAxisTicks(domain, scale) }];
+    });
+    const series = lines.flatMap(line => {
+      if (hiddenSeries.has(line.dataKey)) return [];
+      const axis = line.yAxisId ?? 'left';
+      const axisModel = axisModels.find(model => model.axis === axis);
+      if (!axisModel) return [];
+      const onlyPoint = visibleData.length === 1 ? visibleData[0] : undefined;
+      return [{
+        line,
+        path: buildMetricLinePath(visibleData, line, axisModel.domain, axisModel.scale, valueDomains?.[line.dataKey], chartWindow ?? undefined),
+        marker: onlyPoint
+          ? metricChartPointPosition(visibleData, onlyPoint, line.dataKey, axisModel.domain, axisModel.scale, valueDomains?.[line.dataKey], chartWindow ?? undefined)
+          : undefined,
+      }];
+    });
+    return { axisModels, series };
+  }, [visibleData, lines, hiddenSeries, yDomain, rightYAxisDomain, yAxisScale, valueDomains, chartWindow]);
+  const selectedX = selection && selectedSample?.timestamp === selection.timestamp
+    ? metricChartTimePosition(visibleData, selectedSample.timestamp, chartWindow ?? undefined)
+    : undefined;
+  const selectedMarkers = selectedX === undefined || !selectedSample ? [] : lines.flatMap(line => {
+    if (hiddenSeries.has(line.dataKey)) return [];
+    const axisModel = plot.axisModels.find(model => model.axis === (line.yAxisId ?? 'left'));
+    if (!axisModel) return [];
+    const position = metricChartPointPosition(visibleData, selectedSample, line.dataKey, axisModel.domain, axisModel.scale, valueDomains?.[line.dataKey], chartWindow ?? undefined);
+    return position ? [{ line, position }] : [];
+  });
+  const timeTicks = useMemo(
+    () => metricChartTimeTicks(visibleData, chartWindow ? 5 : Math.min(5, visibleData.length), chartWindow ?? undefined),
+    [visibleData, chartWindow],
+  );
+  const firstVisibleTime = chartWindow?.start ?? Date.parse(visibleData[0]?.timestamp ?? '');
+  const lastVisibleTime = chartWindow?.end ?? Date.parse(visibleData.at(-1)?.timestamp ?? '');
+  const formatTimeTick = (timestamp: string) => Number.isFinite(firstVisibleTime) && Number.isFinite(lastVisibleTime) && lastVisibleTime - firstVisibleTime < 60_000
+    ? formatTimeLabel(timestamp)
+    : formatChartTime(timestamp, chartWindow ? new Date(chartWindow.start).toISOString() : visibleData[0]?.timestamp);
+  const summary = chartSamples.length === 0
+    ? `No ${seriesLabel ?? 'metric'} samples are available in the selected time range${invalidObservationCount ? `; ${String(invalidObservationCount)} invalid or future observations omitted` : ''}.`
+    : `${seriesLabel ?? 'Metric'} chart showing ${String(visibleData.length)} of ${String(chartSamples.length)} dated samples${invalidObservationCount ? `; ${String(invalidObservationCount)} invalid or future observations omitted` : ''}.`;
+  const hasRangeNote = status !== 'loading'
+    && (visibleData.length !== chartSamples.length || invalidObservationCount > 0);
+  const rangeNote = [
+    visibleData.length !== chartSamples.length ? `${String(visibleData.length)} of ${String(chartSamples.length)} samples` : undefined,
+    invalidObservationCount > 0 ? `${String(invalidObservationCount)} invalid/future omitted` : undefined,
+  ].filter(Boolean).join(' · ');
 
   return (
-    <div className={className} style={{ width: '100%', ...(style ?? {}) }}>
-      <div className="metric-chart-toolbar" data-testid="metric-chart-controls" aria-label="Chart controls">
-        <span className="metric-chart-toolbar__label" role="status" aria-live="polite">{visibleData.length} of {data.length} samples</span>
-        <div className="metric-chart-toolbar__actions">
-          <button type="button" className="btn btn-icon" aria-label="Zoom in" onClick={() => { zoom('in'); }} disabled={!canZoomIn}>+</button>
-          <button type="button" className="btn btn-icon" aria-label="Zoom out" onClick={() => { zoom('out'); }} disabled={!canPan}>−</button>
-          <button type="button" className="btn btn-icon" aria-label="Pan chart left" onClick={() => { pan(-1); }} disabled={window.start === 0}>←</button>
-          <button type="button" className="btn btn-icon" aria-label="Pan chart right" onClick={() => { pan(1); }} disabled={window.end >= data.length - 1}>→</button>
-          <button type="button" className="btn btn-action metric-chart-toolbar__reset" aria-label="Reset chart view" onClick={() => { setWindow({ start: 0, end: Math.max(data.length - 1, 0) }); }} disabled={!canPan}>Reset view</button>
-        </div>
+    <div className={className} style={{ width: '100%', ...(style ?? {}) }} aria-busy={status === 'loading'}>
+      <div
+        className="metric-chart-range-caption text-xs text-muted mb-sm numeric-tabular"
+        role={hasRangeNote ? 'status' : undefined}
+        aria-live={hasRangeNote ? 'polite' : undefined}
+        aria-hidden={!hasRangeNote || undefined}
+        data-testid="metric-chart-visible-range"
+      >
+        {rangeNote}
       </div>
       {selectedSample && status !== 'loading' && (
-        <div className="metric-chart-sample-navigator" aria-label={`${seriesLabel ?? 'Metric'} sample navigation`}>
-          <button
-            type="button"
-            className="btn btn-icon metric-chart-sample-navigator__button"
-            aria-label="Previous sample"
-            onClick={() => { moveSample(-1); }}
-            disabled={selectedIndex <= 0}
-          >
-            <ChevronLeft size={18} aria-hidden="true" />
-          </button>
-          <div className="metric-chart-sample-navigator__details" aria-live="polite">
-            <div className="metric-chart-sample-navigator__position">Sample {selectedIndex + 1} of {data.length}</div>
-            <time className="metric-chart-sample-navigator__time" dateTime={selectedSample.timestamp}>
+        <div className="metric-chart-sample-navigator flex-col-gap-sm" aria-label={`${seriesLabel ?? 'Metric'} sample inspection`}>
+          {showSampleDetails && <div className="metric-chart-sample-navigator__details flex flex-wrap items-center gap-sm" aria-live="polite">
+            <div className="metric-chart-sample-navigator__position text-xs text-secondary">Sample {selectedIndex + 1} of {visibleData.length}</div>
+            <time className="metric-chart-sample-navigator__time min-w-0 numeric-tabular" dateTime={selectedSample.timestamp}>
               {formatTimeLabel(selectedSample.timestamp)}
             </time>
-            <div className="metric-chart-sample-navigator__values">
+            <div className="metric-chart-sample-navigator__values flex flex-wrap gap-sm text-xs text-secondary">
               {lines.filter(line => !hiddenSeries.has(line.dataKey)).map(line => {
                 const value = selectedSample[line.dataKey];
+                const domain = valueDomains?.[line.dataKey];
+                const formatLineValue = line.valueFormatter
+                  ?? (line.yAxisId === 'right' && rightYAxisUnit ? defaultValueFormatter(rightYAxisUnit) : fmtr);
                 return typeof value === 'number' && Number.isFinite(value)
-                  ? <span key={line.dataKey}><strong>{line.name}</strong> {fmtr(value)}</span>
+                  && (!domain || (value >= domain[0] && value <= domain[1]))
+                  ? <span key={line.dataKey}><strong>{line.name}</strong> {formatLineValue(value)}</span>
                   : null;
               })}
             </div>
-          </div>
-          <button
-            type="button"
-            className="btn btn-icon metric-chart-sample-navigator__button"
-            aria-label="Next sample"
-            onClick={() => { moveSample(1); }}
-            disabled={selectedIndex >= data.length - 1}
-          >
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
+            {selectedHasInvalidValue && <div className="metric-chart-sample-navigator__invalid text-warning" role="status">Invalid sample omitted from the chart</div>}
+          </div>}
+          {chartSamples.length > 1 && (
+            <Slider
+              className="metric-chart-sample-navigator__slider min-w-0"
+              value={selectedIndex}
+              min={0}
+              max={visibleData.length - 1}
+              step={1}
+              showValue="inline"
+              formatValue={index => formatTimeLabel(visibleData[Math.round(index)]?.timestamp ?? selectedSample.timestamp)}
+              aria-label={`Select ${seriesLabel ?? 'metric'} sample`}
+              testId="metric-chart-sample-slider"
+              onChange={selectSample}
+            />
+          )}
         </div>
       )}
-      <p className="sr-only" data-testid="metric-chart-summary">{summary}</p>
-      {data.length > 0 ? (
-        <ResponsiveContainer width="100%" height={height}>
-          <ComposedChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-            <defs>
-              {lines.map(line => (
-                <linearGradient key={line.dataKey} id={gradientIds[line.dataKey]} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={line.color} stopOpacity={0.25} />
-                  <stop offset="100%" stopColor={line.color} stopOpacity={0} />
-                </linearGradient>
-              ))}
-            </defs>
-            <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="4 4" />
-            <XAxis
-              dataKey="timestamp"
-              stroke="var(--color-text-secondary)"
-              tickFormatter={formatChartTime}
-              minTickGap={20}
-              fontSize={11}
-            />
-            <YAxis
-              yAxisId="left"
-              stroke="var(--color-text-secondary)"
-              domain={yDomain}
-              scale={yAxisScale}
-              tickFormatter={fmtr}
-              fontSize={11}
-            />
-            {lines.some(line => line.yAxisId === 'right') && (
-              <YAxis
-                yAxisId="right"
-                orientation="right"
-                stroke="var(--color-text-secondary)"
-                domain={rightYAxisDomain}
-                tickFormatter={rightYAxisUnit ? defaultValueFormatter(rightYAxisUnit) : fmtr}
-                fontSize={11}
-              />
+      <p className="rcl-visually-hidden" data-testid="metric-chart-summary" aria-hidden={status === 'loading' || undefined}>{summary}</p>
+      {status === 'loading' ? (
+        loadingIndicatorVisible
+          ? <ChartSkeleton height={height} />
+          : <div className="chart-placeholder chart-placeholder--reserved" style={{ height }} aria-hidden="true" />
+      ) : visibleData.length > 0 ? (
+        <>
+          <div className="metric-chart-plot min-w-0" role="img" aria-label={ariaLabel ?? `${seriesLabel ?? 'Metric'} history chart`} aria-description={`${summary} Use the sample slider to inspect exact values.`} onPointerMove={inspectAtPointer} onClick={inspectAtPointer} style={{ height }}>
+            <svg className="metric-chart-plot__drawing" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+            {selectedX !== undefined && <line data-testid="metric-sample-cursor" x1={selectedX} x2={selectedX} y1="12" y2="272" className="metric-chart-cursor" />}
+            {plot.axisModels.map(({ axis, domain, scale, ticks }) => (
+              <g key={axis} data-testid={`metric-axis-${axis}`} data-scale={scale} data-domain={JSON.stringify(domain)}>
+                {ticks.map((tick, index) => {
+                  const y = metricAxisY(tick, domain, scale);
+                  return <line key={index} x1="0" x2="1000" y1={y} y2={y} className="metric-chart-gridline" />;
+                })}
+              </g>
+            ))}
+            {plot.series.map(({ line, path, marker }) => (
+              <g key={line.dataKey}>
+                <path data-testid={`metric-series-${line.dataKey}`} d={path} fill="none" stroke={line.color} strokeWidth={line.strokeWidth ?? 2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                {marker && <circle data-testid={`metric-series-marker-${line.dataKey}`} cx={marker.x} cy={marker.y} r="3" fill={line.color} vectorEffect="non-scaling-stroke" />}
+              </g>
+            ))}
+            {selectedMarkers.map(({ line, position }) => (
+              <circle key={`selected-${line.dataKey}`} data-testid={`metric-series-selected-${line.dataKey}`} cx={position.x} cy={position.y} r="5" fill={line.color} stroke="var(--color-surface)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            ))}
+            </svg>
+            {selection?.source === 'pointer' && selectedSample && (
+              <div className="metric-chart-pointer-readout" aria-hidden="true">
+                <time dateTime={selectedSample.timestamp}>{formatTimeTick(selectedSample.timestamp)}</time>
+                {lines.filter(line => !hiddenSeries.has(line.dataKey)).map(line => {
+                  const value = selectedSample[line.dataKey];
+                  const domain = valueDomains?.[line.dataKey];
+                  const formatLineValue = line.valueFormatter
+                    ?? (line.yAxisId === 'right' && rightYAxisUnit ? defaultValueFormatter(rightYAxisUnit) : fmtr);
+                  return typeof value === 'number' && Number.isFinite(value)
+                    && (!domain || (value >= domain[0] && value <= domain[1]))
+                    ? <span key={line.dataKey}><strong>{line.name}</strong> {formatLineValue(value)}</span>
+                    : null;
+                })}
+              </div>
             )}
-            <Tooltip
-              content={<ChartTooltip formatter={fmtr} hiddenSeries={hiddenSeries} />}
-              cursor={<ChartCursor />}
-            />
-            <Legend
-              wrapperStyle={{ color: 'var(--color-text)', fontSize: 'var(--text-xs)' }}
-              // Rendered from `lines`, not from the chart's graphical items.
-              // Each series contributes a Line *and* a decorative Area, so an
-              // inferred legend lists every series twice.
-              content={() => (
-                <ul className="metric-chart-legend">
-                  {lines.map(line => {
-                    const isHidden = hiddenSeries.has(line.dataKey);
-                    return (
-                      <li key={line.dataKey}>
-                        <button
-                          type="button"
-                          className="metric-chart-legend__item"
-                          aria-pressed={!isHidden}
-							onClick={() => { toggleSeries(line.dataKey); }}
-                          style={{ opacity: isHidden ? 0.35 : 1 }}
-                        >
-                          <span
-                            className="metric-chart-legend__swatch"
-                            style={{ background: line.color }}
-                            aria-hidden="true"
-                          />
-                          <span style={{ textDecoration: isHidden ? 'line-through' : 'none' }}>
-                            {line.name}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            />
+            {plot.axisModels.map(({ axis, domain, scale, ticks }) => {
+              const formatter = axis === 'right' && rightYAxisUnit ? defaultValueFormatter(rightYAxisUnit) : fmtr;
+              return ticks.map((tick, index) => {
+                const y = metricAxisY(tick, domain, scale);
+                return <span key={`${axis}-${String(index)}`} className={`metric-chart-axis-label text-xs text-secondary numeric-tabular ${axis === 'left' ? 'text-right ' : ''}metric-chart-axis-label--${axis}`} style={{ top: `${String((y / 300) * 100)}%` }}>{formatter(tick)}</span>;
+              });
+            })}
+            <div className="metric-chart-time-axis">
+              {timeTicks.map(({ x, timestamp }, index) => <span key={String(index)} className="metric-chart-axis-label text-xs text-secondary numeric-tabular metric-chart-axis-label--time" style={{ left: `${String((x / 1000) * 100)}%`, transform: index === 0 ? 'translateY(-100%)' : index === timeTicks.length - 1 ? 'translate(-100%, -100%)' : 'translate(-50%, -100%)' }}>{formatTimeTick(timestamp)}</span>)}
+            </div>
+          </div>
+          <ul className="metric-chart-legend flex flex-wrap justify-center gap-md m-0 p-0">
             {lines.map(line => {
               const isHidden = hiddenSeries.has(line.dataKey);
-              return (
-                <Area
-                  key={`area-${line.dataKey}`}
-                  type={line.type ?? 'monotone'}
-                  dataKey={line.dataKey}
-                  yAxisId={line.yAxisId ?? 'left'}
-                  fill={`url(#${gradientIds[line.dataKey]})`}
-                  stroke="none"
-                  isAnimationActive={false}
-                  hide={isHidden}
-                  // The gradient fill is decoration for the line that shares
-                  // its dataKey. Without this it registers a second, unnamed
-                  // legend entry per series and doubles the legend.
-                  legendType="none"
-                />
-              );
+              return <li key={line.dataKey}><Button type="button" variant="ghost" size="sm" density="compact" shape="pill" icon={<span className="metric-chart-legend__swatch" style={{ background: line.color }} aria-hidden="true" />} aria-pressed={!isHidden} onClick={() => { toggleSeries(line.dataKey); }}><span>{line.name}</span></Button></li>;
             })}
-            {lines.map(line => {
-              const isHidden = hiddenSeries.has(line.dataKey);
-              return (
-                <Line
-                  key={line.dataKey}
-                  type={line.type ?? 'monotone'}
-                  dataKey={line.dataKey}
-                  yAxisId={line.yAxisId ?? 'left'}
-                  name={line.name}
-                  stroke={line.color}
-                  strokeWidth={line.strokeWidth ?? 2}
-                  dot={false}
-                  activeDot={{
-                    r: 4,
-                    strokeWidth: 2,
-                    stroke: 'var(--chart-dot-stroke)',
-                    fill: line.color
-                  }}
-                  isAnimationActive={false}
-                  hide={isHidden}
-                />
-              );
-            })}
-          </ComposedChart>
-        </ResponsiveContainer>
+          </ul>
+        </>
       ) : status === 'error' ? (
-        <ChartErrorState height={height} errorMessage={errorMessage} />
-      ) : status === 'loading' ? (
-        <ChartSkeleton height={height} />
+        <ChartErrorState height={height} seriesLabel={seriesLabel} />
       ) : (
         <ChartEmptyState height={height} seriesLabel={seriesLabel} />
       )}
     </div>
   );
 };
-
-// ── Barrel Re-exports ───────────────────────────────────────────────────────
-
-export { CpuDetailView } from './CpuDetailView';
-export type { CpuDetailViewProps } from './CpuDetailView';
-export { MemoryDetailView } from './MemoryDetailView';
-export type { MemoryDetailViewProps } from './MemoryDetailView';
-export { NetworkDetailView } from './NetworkDetailView';
-export type { NetworkDetailViewProps } from './NetworkDetailView';
-export { DiskDetailView } from './DiskDetailView';
-export type { DiskDetailViewProps } from './DiskDetailView';
-export { GpuDetailView } from './GpuDetailView';
-export type { GpuDetailViewProps } from './GpuDetailView';

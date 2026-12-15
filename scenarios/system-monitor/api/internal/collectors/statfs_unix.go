@@ -16,8 +16,17 @@ func statfsBytes(path string) (total, free, available int64, err error) {
 		return 0, 0, 0, err
 	}
 	blockSize := int64(stat.Bsize)
-	if blockSize <= 0 {
-		return 0, 0, 0, nil
+	total, err = checkedBlockBytes(uint64(stat.Blocks), blockSize)
+	if err != nil {
+		return 0, 0, 0, err
 	}
-	return int64(stat.Blocks) * blockSize, int64(stat.Bfree) * blockSize, int64(stat.Bavail) * blockSize, nil
+	free, err = checkedBlockBytes(uint64(stat.Bfree), blockSize)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	available, err = checkedBlockBytes(uint64(stat.Bavail), blockSize)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	return total, free, available, nil
 }

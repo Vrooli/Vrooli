@@ -1,3 +1,4 @@
+import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import type { ForensicsEnvelope, PstoreReport } from '../types';
 import { NotProvisionedCard } from './NotProvisionedCard';
 
@@ -11,11 +12,11 @@ export const PstoreArtifactList = ({ envelope }: PstoreArtifactListProps) => {
   }
   const { path, entries } = envelope.data;
   return (
-    <div className="card" data-sm-style="sm-style-7b635e08e2">
-      <div className="font-bold" data-sm-style="sm-style-b113dc3b73">
+    <SurfaceCard className="p-md">
+      <div className="font-bold mb-sm">
         Pstore Artifacts
       </div>
-      <div className="text-xs text-muted" data-sm-style="sm-style-b113dc3b73">
+      <div className="text-xs text-muted mb-sm">
         {path}
       </div>
       {entries.length === 0 ? (
@@ -24,13 +25,13 @@ export const PstoreArtifactList = ({ envelope }: PstoreArtifactListProps) => {
         </div>
       ) : (
         <div className="forensics-table-scroll" role="region" aria-label="Pstore artifact details" tabIndex={0}>
-          <table className="data-table" data-sm-style="sm-style-edba66b80f">
+          <table className="data-table forensics-pstore__table">
             <thead>
               <tr>
-                <th data-sm-style="sm-style-90a773519e">Name</th>
-                <th data-sm-style="sm-style-90a773519e">Kind</th>
-                <th data-sm-style="sm-style-905bfede49">Size</th>
-                <th data-sm-style="sm-style-90a773519e">Modified</th>
+                <th className="text-left">Name</th>
+                <th className="text-left">Kind</th>
+                <th className="text-right">Size</th>
+                <th className="text-left">Modified</th>
               </tr>
             </thead>
             <tbody>
@@ -38,7 +39,7 @@ export const PstoreArtifactList = ({ envelope }: PstoreArtifactListProps) => {
                 <tr key={e.name}>
                   <td>{e.name}</td>
                   <td>{e.kind}</td>
-                  <td data-sm-style="sm-style-905bfede49">{e.size}</td>
+                  <td className="text-right">{e.size}</td>
                   <td>{e.modified ? new Date(e.modified).toLocaleString() : '—'}</td>
                 </tr>
               ))}
@@ -46,6 +47,6 @@ export const PstoreArtifactList = ({ envelope }: PstoreArtifactListProps) => {
           </table>
         </div>
       )}
-    </div>
+    </SurfaceCard>
   );
 };

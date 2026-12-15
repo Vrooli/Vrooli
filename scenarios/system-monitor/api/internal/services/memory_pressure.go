@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"runtime"
+	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/collectors"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
@@ -47,7 +48,8 @@ func (s *MonitorService) GetMemoryPressure(ctx context.Context) (*models.MemoryP
 		return nil, errors.New("pressure collector payload has no memory-pressure reading")
 	}
 	result := MemoryPressureFromReading(reading)
-	if collectors.LevelRank(reading.Level) < collectors.LevelRank(collectors.MemoryPressureElevated) {
+	s.applyMemoryPressureFreshness(result)
+	if collectors.LevelRank(result.Level) < collectors.LevelRank(collectors.MemoryPressureElevated) {
 		result.ContributorsStatus = "not_requested"
 		result.ContributorsReason = "contributors are attributed only at elevated or critical pressure"
 		return result, nil
@@ -57,19 +59,41 @@ func (s *MonitorService) GetMemoryPressure(ctx context.Context) (*models.MemoryP
 		result.ContributorsReason = "no process sampler is configured"
 		return result, nil
 	}
-	samples, err := s.sampler.Sample(ctx)
-	switch {
-	case errors.Is(err, procsampler.ErrUnsupported):
-		result.ContributorsStatus = "unsupported"
-		result.ContributorsReason = "process sampling is unsupported on " + runtime.GOOS
-		return result, nil
-	case err != nil:
-		result.ContributorsStatus = "failed"
-		result.ContributorsReason = err.Error()
+	s.mu.RLock()
+	samples := append([]procsampler.ProcessSample(nil), s.latestProcessSamples...)
+	sampledAt := s.latestProcessSamplesAt
+	sampleStatus := s.latestProcessSamplesStatus
+	sampleReason := s.latestProcessSamplesReason
+	interval := s.procSampleEvery
+	s.mu.RUnlock()
+	if sampledAt.IsZero() {
+		result.ContributorsStatus = "not_yet_sampled"
+		result.ContributorsReason = "the scheduled process sampler has not produced a snapshot yet"
 		return result, nil
 	}
-	if s.attributor != nil {
-		s.attributor.Attribute(ctx, samples)
+	if sampleStatus == "unsupported" {
+		result.ContributorsStatus = "unsupported"
+		result.ContributorsReason = sampleReason
+		return result, nil
+	}
+	if sampleStatus == "failed" {
+		result.ContributorsStatus = "failed"
+		result.ContributorsReason = sampleReason
+		return result, nil
+	}
+	if interval <= 0 {
+		interval = 20 * time.Second
+	}
+	age := s.clock.Now().Sub(sampledAt)
+	if age < -5*time.Second {
+		result.ContributorsStatus = "failed"
+		result.ContributorsReason = "the scheduled process snapshot is implausibly future-dated"
+		return result, nil
+	}
+	if age > 2*interval {
+		result.ContributorsStatus = "stale"
+		result.ContributorsReason = "the scheduled process snapshot is older than two process-sampling intervals"
+		return result, nil
 	}
 	result.Contributors = MemoryPressureContributors(samples, memoryPressureContributorLimit)
 	result.ContributorsStatus = "measured"
@@ -77,6 +101,74 @@ func (s *MonitorService) GetMemoryPressure(ctx context.Context) (*models.MemoryP
 		result.ContributorsReason = "no process has a measured fault rate or swapped memory yet"
 	}
 	return result, nil
+}
+
+func (s *MonitorService) applyMemoryPressureFreshness(result *models.MemoryPressure) {
+	if result == nil {
+		return
+	}
+	now := s.clock.Now()
+	if result.ObservedAt.IsZero() {
+		result.Level = collectors.MemoryPressureUnknown
+		result.LevelReason = "memory-pressure reading is missing its observation time"
+		markPressureSignalsUnavailable(result, "failed", result.LevelReason)
+		return
+	}
+	age := now.Sub(result.ObservedAt)
+	if age < -5*time.Second {
+		result.Level = collectors.MemoryPressureUnknown
+		result.LevelReason = "memory-pressure reading is implausibly future-dated"
+		markPressureSignalsUnavailable(result, "failed", result.LevelReason)
+		return
+	}
+	if age < 0 {
+		age = 0
+	}
+	limit := s.memoryPressureFreshnessLimit()
+	stale := age > limit
+	for name, state := range result.Signals {
+		state.FreshnessSeconds = age.Seconds()
+		state.FreshnessBudgetSeconds = limit.Seconds()
+		if stale && state.Status == collectors.SignalMeasured {
+			state.Status = "stale"
+			state.Reason = "last observation is older than the memory-pressure freshness limit"
+		}
+		result.Signals[name] = state
+	}
+	if stale {
+		result.Level = collectors.MemoryPressureUnknown
+		result.LevelSource = "system-monitor/pressure"
+		result.LevelReason = "memory-pressure reading is stale: last observed " + age.Round(time.Second).String() + "; freshness limit " + limit.String()
+		return
+	}
+	if result.LevelSource == "" || result.LevelReason == "" || collectors.LevelRank(result.Level) == 0 && result.Level != collectors.MemoryPressureUnknown {
+		result.Level = collectors.MemoryPressureUnknown
+		result.LevelSource = "system-monitor/pressure"
+		result.LevelReason = "memory-pressure verdict is missing a valid level, source, or deciding reason"
+	}
+}
+
+func (s *MonitorService) memoryPressureFreshnessLimit() time.Duration {
+	interval := s.EffectiveCollectionInterval()
+	if s.collectors != nil {
+		if collector, ok := s.collectors.Get("pressure"); ok && collector.GetInterval() > 0 {
+			interval = collector.GetInterval()
+		}
+	}
+	if interval <= 0 {
+		interval = 10 * time.Second
+	}
+	return 2 * interval
+}
+
+func markPressureSignalsUnavailable(result *models.MemoryPressure, status, reason string) {
+	for name, state := range result.Signals {
+		if state.Status == collectors.SignalMeasured {
+			state.Status = status
+			state.Reason = reason
+			result.Signals[name] = state
+		}
+	}
 }
 
 // MemoryPressureFromReading projects a collector reading onto the API model.

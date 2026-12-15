@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/reports"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 )
 
@@ -201,6 +202,84 @@ func (r *MemoryRepository) ListEnhancedReports(ctx context.Context) ([]*models.E
 	return reports, nil
 }
 
+func (r *MemoryRepository) ScheduleRun(_ context.Context, run reports.ScheduleRun) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if old, ok := r.scheduleRuns[run.RunID]; ok && old.Status != reports.ScheduleRunScheduled {
+		return fmt.Errorf("schedule run %q is already %s", run.RunID, old.Status)
+	}
+	r.scheduleRuns[run.RunID] = run
+	return nil
+}
+
+func (r *MemoryRepository) StartScheduleRun(_ context.Context, runID string, startedAt time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	run, ok := r.scheduleRuns[runID]
+	if !ok || run.Status != reports.ScheduleRunScheduled {
+		return fmt.Errorf("schedule run %q is not scheduled", runID)
+	}
+	run.Status = reports.ScheduleRunRunning
+	started := startedAt.UTC()
+	run.StartedAt = &started
+	run.UpdatedAt = started
+	r.scheduleRuns[runID] = run
+	return nil
+}
+
+func (r *MemoryRepository) FinishScheduleRun(_ context.Context, run reports.ScheduleRun) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	current, ok := r.scheduleRuns[run.RunID]
+	if !ok || current.Status != reports.ScheduleRunRunning {
+		return fmt.Errorf("schedule run %q is not running", run.RunID)
+	}
+	current.Status = run.Status
+	current.CompletedAt = run.CompletedAt
+	current.ReportID = run.ReportID
+	current.ReportWindowStart = run.ReportWindowStart
+	current.ReportWindowEnd = run.ReportWindowEnd
+	current.Error = run.Error
+	current.UpdatedAt = run.UpdatedAt
+	r.scheduleRuns[run.RunID] = current
+	return nil
+}
+
+func (r *MemoryRepository) InterruptUnfinishedScheduleRuns(_ context.Context, before time.Time, currentInstance string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, run := range r.scheduleRuns {
+		if !run.ScheduledAt.After(before) && run.SchedulerInstance != currentInstance && (run.Status == reports.ScheduleRunScheduled || run.Status == reports.ScheduleRunRunning) {
+			now := before.UTC()
+			run.Status = reports.ScheduleRunInterrupted
+			run.CompletedAt = &now
+			run.Error = "previous scheduler instance ended before recording an outcome"
+			run.UpdatedAt = now
+			r.scheduleRuns[id] = run
+		}
+	}
+	return nil
+}
+
+func (r *MemoryRepository) ListScheduleRuns(_ context.Context, schedule string, limit int) ([]reports.ScheduleRun, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if limit <= 0 {
+		limit = 20
+	}
+	items := make([]reports.ScheduleRun, 0, len(r.scheduleRuns))
+	for _, run := range r.scheduleRuns {
+		if schedule == "" || run.ScheduleName == schedule {
+			items = append(items, run)
+		}
+	}
+	sort.Slice(items, func(i, j int) bool { return items[i].ScheduledAt.After(items[j].ScheduledAt) })
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	return items, nil
+}
+
 // ThresholdRepository implementation
 
 func (r *MemoryRepository) GetActiveThresholds(ctx context.Context) ([]*models.Threshold, error) {
@@ -311,6 +390,12 @@ func (r *MemoryRepository) ListAlerts(ctx context.Context, filter repository.Ale
 
 	var results []*models.Alert
 	for _, alert := range r.alerts {
+		if !filter.TimeRange.StartTime.IsZero() && alert.Timestamp.Before(filter.TimeRange.StartTime) {
+			continue
+		}
+		if !filter.TimeRange.EndTime.IsZero() && !alert.Timestamp.Before(filter.TimeRange.EndTime) {
+			continue
+		}
 		if filter.Type != "" && alert.Type != filter.Type {
 			continue
 		}

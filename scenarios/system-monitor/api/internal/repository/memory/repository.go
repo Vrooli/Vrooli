@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/reports"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 )
 
@@ -18,6 +19,7 @@ type MemoryRepository struct {
 	investigations  map[string]*models.Investigation
 	reports         map[string]*models.Report
 	enhancedReports map[string]*models.EnhancedSystemReport
+	scheduleRuns    map[string]reports.ScheduleRun
 	alerts          map[string]*models.Alert
 	anomalies       map[string]*models.Anomaly
 	thresholds      map[string]*models.Threshold
@@ -61,6 +63,7 @@ func NewRepository() *MemoryRepository {
 		investigations:  make(map[string]*models.Investigation),
 		reports:         make(map[string]*models.Report),
 		enhancedReports: make(map[string]*models.EnhancedSystemReport),
+		scheduleRuns:    make(map[string]reports.ScheduleRun),
 		alerts:          make(map[string]*models.Alert),
 		anomalies:       make(map[string]*models.Anomaly),
 		thresholds:      make(map[string]*models.Threshold),
@@ -219,7 +222,7 @@ func (r *MemoryRepository) GetHistoricalMetrics(ctx context.Context, metricName 
 			continue
 		}
 
-		if val, ok := repository.NumericMetricValue(entry.Values, metricName); ok {
+		if val, ok := repository.HistoricalMetricValue(entry.Values, metricName); ok {
 			points = append(points, repository.MetricDataPoint{
 				Timestamp: entry.Timestamp,
 				Value:     val,
@@ -230,19 +233,43 @@ func (r *MemoryRepository) GetHistoricalMetrics(ctx context.Context, metricName 
 	return points, nil
 }
 
-func (r *MemoryRepository) GetHistoricalMetricFields(ctx context.Context, metricNames []string, timeRange repository.TimeRange) (map[string][]repository.MetricDataPoint, error) {
+func (r *MemoryRepository) GetHistoricalMetricFields(ctx context.Context, collectorName string, metricNames []string, timeRange repository.TimeRange, sampleBuckets []repository.TimeRange) (map[string][]repository.MetricDataPoint, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	result := make(map[string][]repository.MetricDataPoint, len(metricNames))
 	for _, name := range metricNames {
 		result[name] = []repository.MetricDataPoint{}
 	}
+	buckets := sampleBuckets
+	if len(buckets) == 0 {
+		start := timeRange.StartTime
+		if !start.IsZero() {
+			start = start.Add(-time.Nanosecond)
+		}
+		buckets = []repository.TimeRange{{StartTime: start, EndTime: timeRange.EndTime}}
+	}
+	buckets = repository.BoundedTimeBuckets(buckets, repository.DefaultMetricsLimit)
+	latest := make(map[int]metricEntry, len(buckets))
 	for _, entry := range r.metrics {
-		if entry.Timestamp.Before(timeRange.StartTime) || entry.Timestamp.After(timeRange.EndTime) {
+		if entry.CollectorName != collectorName || entry.Timestamp.Before(timeRange.StartTime) || entry.Timestamp.After(timeRange.EndTime) {
+			continue
+		}
+		index := sort.Search(len(buckets), func(i int) bool { return !buckets[i].EndTime.Before(entry.Timestamp) })
+		if index >= len(buckets) || !entry.Timestamp.After(buckets[index].StartTime) {
+			continue
+		}
+		if previous, exists := latest[index]; !exists || previous.Timestamp.Before(entry.Timestamp) ||
+			(previous.Timestamp.Equal(entry.Timestamp) && previous.CycleID < entry.CycleID) {
+			latest[index] = entry
+		}
+	}
+	for index := range buckets {
+		entry, exists := latest[index]
+		if !exists {
 			continue
 		}
 		for _, name := range metricNames {
-			if value, ok := repository.NumericMetricValue(entry.Values, name); ok {
+			if value, ok := repository.HistoricalMetricValue(entry.Values, name); ok {
 				result[name] = append(result[name], repository.MetricDataPoint{Timestamp: entry.Timestamp, Value: value})
 			}
 		}

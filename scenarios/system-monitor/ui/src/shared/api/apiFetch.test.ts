@@ -61,6 +61,23 @@ describe('apiFetch and protoFetch', () => {
     expect(JSON.parse(firstInit.body)).toEqual({ fresh: false });
   });
 
+  it('keeps selected-node reads on the REST transport so node identity reaches the relay', async () => {
+    const parser = (value: unknown) => value;
+    for (const path of [
+      '/metrics/detailed?node=machine-a',
+      '/metrics/processes?node=machine-a',
+      '/metrics/timeline?window=3600&node=machine-a',
+    ]) {
+      fetchMock.mockResolvedValueOnce(ok({ selected: 'machine-a' }));
+      await expect(protoFetch(path, parser)).resolves.toEqual({ selected: 'machine-a' });
+      const call = fetchMock.mock.calls.at(-1);
+      if (!call) throw new Error(`request was not issued for ${path}`);
+      expect(call[0]).toContain(`/api/v1${path}`);
+      expect(call[0]).not.toContain('MetricsService/');
+      expect(call[1]?.method).toBeUndefined();
+    }
+  });
+
   it('maps Connect routes and query/body variants to typed procedures', async () => {
     const routes: Array<[string, RequestInit | undefined, string, Record<string, unknown>]> = [
       ['/metrics/detailed', undefined, 'GetDetailedMetrics', {}],
@@ -76,6 +93,13 @@ describe('apiFetch and protoFetch', () => {
       ['/reports/generate', { method: 'POST', body: JSON.stringify({ format: 'json' }) }, 'GenerateReport', { format: 'json' }],
       ['/capacity/overview', undefined, 'GetCapacityOverview', {}],
       ['/capacity/reconcile', { method: 'POST' }, 'ReconcileCapacity', {}],
+      ['/capacity/usage', undefined, 'GetCapacityUsage', { pool: '' }],
+      ['/capacity/usage?pool=vram&days=14', undefined, 'GetCapacityUsage', { pool: 'vram', days: 14 }],
+      ['/capacity/queue', undefined, 'GetCapacityQueue', {}],
+      ['/capacity/footprints', undefined, 'GetCapacityFootprints', { resource: '' }],
+      ['/capacity/footprints?resource=ollama', undefined, 'GetCapacityFootprints', { resource: 'ollama' }],
+      ['/capacity/consumers', undefined, 'GetCapacityConsumers', { sort: '' }],
+      ['/capacity/consumers?sort=cpu&limit=40', undefined, 'GetCapacityConsumers', { sort: 'cpu', limit: 40 }],
       ['/capacity/policy', undefined, 'GetCapacityPolicy', {}],
       ['/capacity/policy', { method: 'PUT', body: JSON.stringify({ limit: 5 }) }, 'SetCapacityPolicy', { limit: 5 }],
       ['/investigations?limit=3', undefined, 'ListInvestigations', { limit: 3 }],

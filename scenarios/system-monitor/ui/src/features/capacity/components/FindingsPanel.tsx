@@ -1,5 +1,11 @@
+import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { formatBytes } from '../../../shared/utils/formatters';
 import type { CapacityFinding } from '../types';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { Alert } from '@vrooli/react-component-library/Alert/1';
+import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
+import './FindingsPanel.css';
+
 
 interface FindingsPanelProps {
   findings: CapacityFinding[];
@@ -24,7 +30,7 @@ const findingKey = (finding: CapacityFinding) => JSON.stringify([
     ? ['claim', finding.claimId]
     : finding.pid
       ? ['process', finding.pid]
-      : ['owner', finding.ownerKind, finding.ownerId],
+      : ['owner', finding.ownerKind, finding.ownerId, finding.class, finding.processName, [...finding.pids].sort((a, b) => a - b)],
 ]);
 
 /**
@@ -36,54 +42,49 @@ const findingKey = (finding: CapacityFinding) => JSON.stringify([
 export const FindingsPanel = ({ findings, available, error, hasPreviousRead, onRetry }: FindingsPanelProps) => {
   if (error && !hasPreviousRead) {
     return (
-      <div className="card" role="alert">
-        Consumer reconciliation could not be loaded: {error}. No successful read is available, so this page cannot say whether unclaimed consumers exist.
-        <p><button type="button" className="btn btn-action" onClick={onRetry}>Retry reconciliation</button></p>
-      </div>
+      <Alert
+        tone="danger"
+        title="Reconciliation unavailable"
+        description={`${error} No successful read; consumer status is unknown.`}
+        actions={<ActionButton type="button" onClick={onRetry}>Retry</ActionButton>}
+      />
     );
   }
 
   if (!available) {
-    return (
-      <div className="card" data-sm-style="sm-style-2dce25a9dc">
-        Capacity sensing is unavailable on this host (no GPU probe), so unclaimed
-        consumers cannot be reconciled.
-      </div>
-    );
-  }
-
-  if (findings.length === 0) {
-    return (
-      <div className="card" data-sm-style="sm-style-7b635e08e2">
-        No GPU consumers above the tracking threshold.
-      </div>
-    );
+    return <Alert tone="info" title="GPU sensing unavailable" description="Consumer status is unknown on this host." />;
   }
 
   return (
-    <div className="card" data-sm-style="sm-style-7b635e08e2">
-      {error && <p role="status">The latest reconciliation failed. These are findings from the previous successful read. <button type="button" className="btn btn-action" onClick={onRetry}>Retry reconciliation</button></p>}
-      {error && findings.length === 0 ? <p>No findings were returned by the previous successful read.</p> : null}
-      <ul data-sm-style="sm-style-5897a24ddc">
+    <SurfaceCard className="p-md">
+      {error && (
+        <Alert
+          tone="warning"
+          title="Showing previous read"
+          description={`${error} This result may be stale.`}
+          actions={<ActionButton type="button" onClick={onRetry}>Retry</ActionButton>}
+        />
+      )}
+      {findings.length === 0
+        ? <p className="text-sm text-muted">{error ? 'No findings in the previous read.' : 'No GPU consumers above the tracking threshold.'}</p>
+        : <ul className="findings-panel__list">
         {findings.map((finding) => {
           const isWarn = finding.severity === 'warn';
           return (
             <li
               key={findingKey(finding)}
-              className={`finding-item ${isWarn ? 'finding-warning' : 'finding-neutral'}`}
+              className="finding-item"
             >
-              <span
-                className={`finding-label ${isWarn ? 'text-warning' : 'text-muted'}`}
-              >
+              <StatusBadge tone={isWarn ? 'warning' : 'neutral'}>
                 {CLASS_LABEL[finding.class] ?? finding.class}
-              </span>
-              <span data-sm-style="sm-style-0c1277dcaf">
+              </StatusBadge>
+              <span className="findings-panel__message">
                 {finding.message || `${finding.ownerId} — ${formatBytes(Number(finding.observedBytes))}`}
               </span>
             </li>
           );
         })}
-      </ul>
-    </div>
+      </ul>}
+    </SurfaceCard>
   );
 };

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	engine "github.com/vrooli/vrooli/internal/capacity"
@@ -16,6 +17,10 @@ type capacityApp interface {
 	Reconcile(ctx context.Context) (capacityapp.ReconcileOutput, error)
 	PolicyGet(ctx context.Context, key string) (capacityapp.PolicyOutput, error)
 	PolicySet(ctx context.Context, key, value string) (capacityapp.PolicyOutput, error)
+	Usage(ctx context.Context, req capacityapp.UsageRequest) (capacityapp.UsageOutput, error)
+	Queue(ctx context.Context, home string) (capacityapp.QueueOutput, error)
+	Footprint(ctx context.Context, req capacityapp.FootprintRequest) (capacityapp.FootprintOutput, error)
+	Consumers(ctx context.Context, req capacityapp.ConsumersRequest) (capacityapp.ConsumersOutput, error)
 }
 
 // CapacityService is system-monitor's read/governance adapter over the platform
@@ -41,8 +46,11 @@ func NewCapacityServiceWith(app capacityApp, collect func(ctx context.Context) (
 	return &CapacityService{app: app, collect: collect}
 }
 
-// GpuContention is the per-GPU contention picture: live total/used capacity plus
-// the sum of active claims attributed to that GPU.
+// GpuContention is the per-GPU contention picture. Total and used are what the
+// device reports. Free and claimed are the broker's own figures: free is what
+// admission would grant from (total less occupied, where occupied also counts
+// what live claims hold and have not loaded yet), and claimed is what live
+// claims hold. Nothing here is computed a second time.
 type GpuContention struct {
 	Index                    int
 	Name                     string
@@ -87,39 +95,69 @@ func (s *CapacityService) Overview(ctx context.Context) (CapacityOverview, error
 		out.Warnings = append(out.Warnings, "nvidia-smi binary not found")
 	}
 
-	claimedByGPU := claimedBytesByGPU(listed.Claims)
+	// Occupancy comes from the broker, read with the sampler its usage record
+	// is written with. If that reading is unavailable the card shows the
+	// device figures alone and says so.
+	occupancy := map[int]capacityapp.PoolNow{}
+	if usage, usageErr := s.app.Usage(ctx, capacityapp.UsageRequest{Pool: engine.ResourceKindVRAM}); usageErr != nil {
+		out.Warnings = append(out.Warnings, "broker occupancy unavailable: "+usageErr.Error())
+	} else {
+		for _, pool := range usage.Pools {
+			if pool.GPUIndex != nil && pool.Now != nil {
+				occupancy[*pool.GPUIndex] = *pool.Now
+			}
+		}
+	}
 	out.GPUs = make([]GpuContention, 0, len(snapshot.GPUs))
 	for _, gpu := range snapshot.GPUs {
-		total := int64(gpu.VRAMBytes)
-		used := int64(gpu.VRAMUsedBytes)
-		free := total - used
-		if free < 0 {
-			free = 0
-		}
-		out.GPUs = append(out.GPUs, GpuContention{
+		contention := GpuContention{
 			Index:                    gpu.Index,
 			Name:                     gpu.Name,
-			TotalBytes:               total,
-			UsedBytes:                used,
-			FreeBytes:                free,
-			ClaimedBytes:             claimedByGPU[gpu.Index],
+			TotalBytes:               int64(gpu.VRAMBytes),
+			UsedBytes:                int64(gpu.VRAMUsedBytes),
 			MemoryUtilizationPercent: gpu.MemoryUtilizationPercent,
-		})
+		}
+		if now, ok := occupancy[gpu.Index]; ok {
+			contention.FreeBytes, contention.ClaimedBytes = now.Free, now.Held
+		} else {
+			out.Warnings = append(out.Warnings, fmt.Sprintf("gpu %d: the broker has no current reading; free and claimed are not shown", gpu.Index))
+		}
+		out.GPUs = append(out.GPUs, contention)
 	}
 	return out, nil
 }
 
-// claimedBytesByGPU sums active vram claim amounts per GPU index. Claims with no
-// GPU index are not attributed to any single GPU and are excluded.
-func claimedBytesByGPU(claims []capacityapp.ClaimView) map[int]int64 {
-	totals := make(map[int]int64)
-	for _, c := range claims {
-		if c.ResourceKind != engine.ResourceKindVRAM || c.GPUIndex == nil {
-			continue
-		}
-		totals[*c.GPUIndex] += c.AmountBytes
+// Usage returns the broker's usage record: each pool now, by local hour of the
+// week, the next 24 hours, and how admission requests were answered. pool is
+// a kind prefix ("", "vram", "ram", "cpu"); days zero reads all history kept.
+// Every figure is the engine's; this adapter only forwards the request.
+func (s *CapacityService) Usage(ctx context.Context, pool string, days int) (capacityapp.UsageOutput, error) {
+	return s.app.Usage(ctx, capacityapp.UsageRequest{Pool: pool, Days: days})
+}
+
+// Queue returns the host's deferred-work queue for the invoking user's
+// runtime home: what waits and why, what runs, and what finished recently.
+func (s *CapacityService) Queue(ctx context.Context) (capacityapp.QueueOutput, error) {
+	return s.app.Queue(ctx, "")
+}
+
+// Footprints lists the measured footprints sizing reads, optionally for one
+// resource. It only reads: the engine's reset action is not reachable here.
+func (s *CapacityService) Footprints(ctx context.Context, resource string) ([]capacityapp.FootprintView, error) {
+	out, err := s.app.Footprint(ctx, capacityapp.FootprintRequest{Action: "list", Resource: resource})
+	if err != nil {
+		return nil, err
 	}
-	return totals
+	return out.Footprints, nil
+}
+
+// Consumers returns who is using the machine: every unit of the host with its
+// memory, CPU and threads beside what its claims reserve. order is one of the
+// engine's orderings (memory when empty); limit keeps the first that many
+// units (all when zero). CPU is measured over the engine's default window.
+// Every figure is the engine's; this adapter only forwards the request.
+func (s *CapacityService) Consumers(ctx context.Context, order string, limit int) (capacityapp.ConsumersOutput, error) {
+	return s.app.Consumers(ctx, capacityapp.ConsumersRequest{Sort: order, Limit: limit})
 }
 
 // ListClaims returns claims, optionally filtered to one owner / active only.

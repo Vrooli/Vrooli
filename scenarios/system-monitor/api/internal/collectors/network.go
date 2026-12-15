@@ -2,6 +2,7 @@ package collectors
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"runtime"
 	"strconv"
@@ -17,6 +18,9 @@ type NetworkCollector struct {
 	lastBytesRecv              int64
 	lastBytesSent              int64
 	lastCheck                  time.Time
+	bandwidthBaseline          bool
+	bandwidthStatus            string
+	bandwidthReason            string
 	rates                      *counterRateTracker
 	socketAttributionThreshold int
 }
@@ -71,122 +75,110 @@ func networkReadingValues(reading platformNetworkReading) map[string]interface{}
 	if reading.reason != "" {
 		values["reason"] = reading.reason
 	}
+	if reading.provenance != "" {
+		values["source"] = reading.provenance
+	}
 	return values
 }
 
-// getTCPConnections returns the number of TCP connections
-func (c *NetworkCollector) getTCPConnections(ctx context.Context) int {
-	if collectorOS != "linux" {
-		return 0
+func (c *NetworkCollector) bandwidthStateValues() map[string]interface{} {
+	status := c.bandwidthStatus
+	reason := c.bandwidthReason
+	if status == "" {
+		status, reason = "not_yet_sampled", "waiting for a second valid interface sample"
 	}
-
-	states, err := readTCPStates(ctx)
-	if err != nil {
-		return 0
+	values := map[string]interface{}{"bandwidth_in_status": status, "bandwidth_out_status": status}
+	if reason != "" {
+		values["bandwidth_in_reason"], values["bandwidth_out_reason"] = reason, reason
 	}
-	return states["established"]
+	return values
 }
 
-// getTCPConnectionStates returns TCP connection states breakdown
-func (c *NetworkCollector) getTCPConnectionStates(ctx context.Context) map[string]int {
-	states := map[string]int{
-		"established": 0,
-		"time_wait":   0,
-		"close_wait":  0,
-		"fin_wait1":   0,
-		"fin_wait2":   0,
-		"syn_sent":    0,
-		"syn_recv":    0,
-		"closing":     0,
-		"last_ack":    0,
-		"listen":      0,
-		"total":       0,
+func networkStatsValues(stats netDevStats) map[string]interface{} {
+	return map[string]interface{}{
+		"bytes_recv": stats.bytesRecv, "packets_recv": stats.packetsRecv,
+		"errors_in": stats.errorsIn, "dropped_in": stats.droppedIn,
+		"bytes_sent": stats.bytesSent, "packets_sent": stats.packetsSent,
+		"errors_out": stats.errorsOut, "dropped_out": stats.droppedOut,
 	}
-
-	nativeStates, err := readTCPStates(ctx)
-	if err != nil {
-		return states
-	}
-	for state, count := range nativeStates {
-		states[state] = count
-	}
-
-	return states
 }
 
-// getNetworkStats returns network statistics
-func (c *NetworkCollector) getNetworkStats(ctx context.Context) map[string]interface{} {
-	stats := map[string]interface{}{
-		"bytes_sent":   int64(0),
-		"bytes_recv":   int64(0),
-		"packets_sent": int64(0),
-		"packets_recv": int64(0),
-		"errors_in":    int64(0),
-		"errors_out":   int64(0),
-		"dropped_in":   int64(0),
-		"dropped_out":  int64(0),
+// nativeNetworkInterfaceRow gives each platform's native counters the same
+// stable per-interface shape used by Linux, including a baseline state for
+// rate fields. Counter values are unsigned in the native APIs, so reject any
+// value that cannot be represented by the persisted signed integer model.
+func nativeNetworkInterfaceRow(name, hardwareAddr string, up bool, counters map[string]uint64, tracker *counterRateTracker, maxRateInterval time.Duration, provenance string, observedAt time.Time) (map[string]interface{}, error) {
+	row := map[string]interface{}{
+		"name": name, "hardware_address": hardwareAddr, "up": up,
+		"provenance": provenance, "observed_at": observedAt,
 	}
-
-	dev, err := readPrimaryNetDev(ctx)
-	if err != nil {
-		return stats
+	keys := map[string]string{
+		"received_bytes": "bytes_recv", "transmitted_bytes": "bytes_sent",
+		"received_packets": "packets_recv", "transmitted_packets": "packets_sent",
+		"receive_errors": "errors_in", "transmit_errors": "errors_out",
+		"receive_drops": "dropped_in", "transmit_drops": "dropped_out",
 	}
-
-	stats["bytes_recv"] = dev.bytesRecv
-	stats["packets_recv"] = dev.packetsRecv
-	stats["errors_in"] = dev.errorsIn
-	stats["dropped_in"] = dev.droppedIn
-	stats["bytes_sent"] = dev.bytesSent
-	stats["packets_sent"] = dev.packetsSent
-	stats["errors_out"] = dev.errorsOut
-	stats["dropped_out"] = dev.droppedOut
-
-	return stats
-}
-
-// getPortUsage returns port usage statistics
-func (c *NetworkCollector) getPortUsage(ctx context.Context) map[string]int {
-	usage := map[string]int{
-		"used":  0,
-		"total": 32767, // Typical ephemeral port range
+	for field, counter := range keys {
+		total, exists := counters[counter]
+		if !exists {
+			row[field+"_status"] = "unsupported"
+			row[field+"_reason"] = "native interface backend does not expose this counter"
+			continue
+		}
+		if total > uint64(^uint64(0)>>1) {
+			return nil, fmt.Errorf("interface %q %s counter exceeds int64", name, field)
+		}
+		row[field] = int64(total)
 	}
-
-	used, err := countEphemeralTCPPorts(ctx)
-	if err == nil {
-		usage["used"] = used
-	}
-
-	return usage
-}
-
-// calculateBandwidth calculates network bandwidth usage
-func (c *NetworkCollector) calculateBandwidth() map[string]float64 {
-	bandwidth := map[string]float64{
-		"in_mbps":  0.0,
-		"out_mbps": 0.0,
-	}
-
-	dev, err := readPrimaryNetDev(context.Background())
-	if err != nil {
-		return bandwidth
-	}
-
-	bytesRecv := dev.bytesRecv
-	bytesSent := dev.bytesSent
-
-	// Calculate bandwidth if we have previous values
-	if c.lastBytesRecv > 0 && c.lastBytesSent > 0 {
-		timeDiff := time.Since(c.lastCheck).Seconds()
-		if timeDiff > 0 {
-			bandwidth["in_mbps"] = float64(bytesRecv-c.lastBytesRecv) * 8 / timeDiff / 1_000_000
-			bandwidth["out_mbps"] = float64(bytesSent-c.lastBytesSent) * 8 / timeDiff / 1_000_000
+	for _, field := range []string{"received_bytes", "transmitted_bytes", "received_packets", "transmitted_packets"} {
+		total := uint64(row[field].(int64))
+		if rate, measured := tracker.observeWithin(name+":"+field, total, observedAt, maxRateInterval); measured {
+			row[field+"_per_second"] = rate
+			row[field+"_rate_status"] = "measured"
+		} else {
+			row[field+"_rate_status"] = "not_yet_sampled"
 		}
 	}
+	return row, nil
+}
 
-	c.lastBytesRecv = bytesRecv
-	c.lastBytesSent = bytesSent
-	c.lastCheck = time.Now()
+func addNativeInterfaceCounter(current int64, next uint64) (int64, error) {
+	const maxInt64 = uint64(^uint64(0) >> 1)
+	if current < 0 || next > maxInt64 || uint64(current) > maxInt64-next {
+		return 0, fmt.Errorf("native interface counter sum overflows int64")
+	}
+	return current + int64(next), nil
+}
 
+func addNativePacketCounters(unicast, nonUnicast uint64) (uint64, error) {
+	if unicast > ^uint64(0)-nonUnicast {
+		return 0, fmt.Errorf("native packet counter sum overflows uint64")
+	}
+	return unicast + nonUnicast, nil
+}
+
+func (c *NetworkCollector) bandwidthFromCounters(bytesRecv, bytesSent int64, observedAt time.Time) map[string]float64 {
+	bandwidth := map[string]float64{"in_mbps": 0, "out_mbps": 0}
+	if c.bandwidthBaseline && bytesRecv >= c.lastBytesRecv && bytesSent >= c.lastBytesSent {
+		interval := observedAt.Sub(c.lastCheck)
+		elapsed := interval.Seconds()
+		maxInterval := 2 * c.GetInterval()
+		if elapsed > 0 && (maxInterval <= 0 || interval <= maxInterval) {
+			bandwidth["in_mbps"] = float64(bytesRecv-c.lastBytesRecv) * 8 / elapsed / 1_000_000
+			bandwidth["out_mbps"] = float64(bytesSent-c.lastBytesSent) * 8 / elapsed / 1_000_000
+			c.bandwidthStatus, c.bandwidthReason = "measured", ""
+		} else if elapsed > 0 {
+			c.bandwidthStatus, c.bandwidthReason = "not_yet_sampled", "interface counter interval exceeded the freshness window; waiting for a new baseline"
+		} else {
+			c.bandwidthStatus, c.bandwidthReason = "not_yet_sampled", "counter interval is not positive"
+		}
+	} else if c.bandwidthBaseline {
+		c.bandwidthStatus, c.bandwidthReason = "not_yet_sampled", "interface counter reset; waiting for a new baseline"
+	} else {
+		c.bandwidthStatus, c.bandwidthReason = "not_yet_sampled", "waiting for a second valid interface sample"
+	}
+	c.lastBytesRecv, c.lastBytesSent, c.lastCheck = bytesRecv, bytesSent, observedAt
+	c.bandwidthBaseline = true
 	return bandwidth
 }
 
@@ -201,119 +193,67 @@ type netDevStats struct {
 	droppedOut  int64
 }
 
-var tcpStateCodes = map[string]string{
-	"01": "established",
-	"02": "syn_sent",
-	"03": "syn_recv",
-	"04": "fin_wait1",
-	"05": "fin_wait2",
-	"06": "time_wait",
-	"08": "close_wait",
-	"09": "last_ack",
-	"0A": "listen",
-	"0B": "closing",
-}
-
-func readTCPStates(ctx context.Context) (map[string]int, error) {
-	states := map[string]int{
-		"established": 0,
-		"time_wait":   0,
-		"close_wait":  0,
-		"fin_wait1":   0,
-		"fin_wait2":   0,
-		"syn_sent":    0,
-		"syn_recv":    0,
-		"closing":     0,
-		"last_ack":    0,
-		"listen":      0,
-		"total":       0,
-	}
-	for _, path := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
-		if ctx.Err() != nil {
-			return states, ctx.Err()
-		}
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		for _, line := range strings.Split(string(raw), "\n")[1:] {
-			fields := strings.Fields(line)
-			if len(fields) < 4 {
-				continue
-			}
-			state, ok := tcpStateCodes[strings.ToUpper(fields[3])]
-			if !ok {
-				continue
-			}
-			states[state]++
-			states["total"]++
-		}
-	}
-	return states, nil
-}
-
-func countEphemeralTCPPorts(ctx context.Context) (int, error) {
-	count := 0
-	for _, path := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
-		if ctx.Err() != nil {
-			return count, ctx.Err()
-		}
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		for _, line := range strings.Split(string(raw), "\n")[1:] {
-			fields := strings.Fields(line)
-			if len(fields) < 3 {
-				continue
-			}
-			if isEphemeralAddressPort(fields[1]) {
-				count++
-			}
-		}
-	}
-	return count, nil
-}
-
-func isEphemeralAddressPort(address string) bool {
-	parts := strings.Split(address, ":")
-	if len(parts) != 2 {
-		return false
-	}
-	port, err := strconv.ParseInt(parts[1], 16, 64)
-	if err != nil {
-		return false
-	}
-	return port >= 30000 && port <= 69999
-}
-
-func readPrimaryNetDev(ctx context.Context) (netDevStats, error) {
-	raw, err := os.ReadFile("/proc/net/dev")
+func aggregateNetDevStats(ctx context.Context, raw string) (netDevStats, error) {
+	var total netDevStats
+	seen := 0
+	lines, err := netDevRows(raw)
 	if err != nil {
 		return netDevStats{}, err
 	}
-
-	var fallback *netDevStats
-	for _, line := range strings.Split(string(raw), "\n")[2:] {
+	for _, line := range lines {
 		if ctx.Err() != nil {
 			return netDevStats{}, ctx.Err()
 		}
 		name, stats, ok := parseNetDevLine(line)
-		if !ok || name == "lo" {
+		if !ok {
+			if strings.Contains(line, ":") {
+				return netDevStats{}, fmt.Errorf("invalid native network counter row %q", strings.TrimSpace(strings.SplitN(line, ":", 2)[0]))
+			}
 			continue
 		}
-		if strings.HasPrefix(name, "eth") || strings.HasPrefix(name, "ens") || strings.HasPrefix(name, "enp") || strings.HasPrefix(name, "wl") {
-			return stats, nil
+		var addErr error
+		if total, addErr = addNetDevStats(total, stats); addErr != nil {
+			return netDevStats{}, fmt.Errorf("sum interface %q counters: %w", name, addErr)
 		}
-		if fallback == nil {
-			copy := stats
-			fallback = &copy
-		}
+		seen++
 	}
-	if fallback != nil {
-		return *fallback, nil
+	if seen > 0 {
+		return total, nil
 	}
 	return netDevStats{}, os.ErrNotExist
+}
+
+// netDevRows validates the two-line /proc/net/dev header before exposing rows.
+// A partial read is unavailable evidence, not an empty healthy snapshot.
+func netDevRows(raw string) ([]string, error) {
+	lines := strings.Split(raw, "\n")
+	if len(lines) < 3 || !strings.Contains(lines[0], "Receive") || !strings.Contains(lines[1], "bytes") {
+		return nil, fmt.Errorf("incomplete /proc/net/dev snapshot")
+	}
+	return lines[2:], nil
+}
+
+func addNetDevStats(total, next netDevStats) (netDevStats, error) {
+	add := func(current, value int64) (int64, error) {
+		if value > 0 && current > int64(^uint64(0)>>1)-value {
+			return 0, fmt.Errorf("counter sum overflows int64")
+		}
+		return current + value, nil
+	}
+	fields := [][2]*int64{
+		{&total.bytesRecv, &next.bytesRecv}, {&total.packetsRecv, &next.packetsRecv},
+		{&total.errorsIn, &next.errorsIn}, {&total.droppedIn, &next.droppedIn},
+		{&total.bytesSent, &next.bytesSent}, {&total.packetsSent, &next.packetsSent},
+		{&total.errorsOut, &next.errorsOut}, {&total.droppedOut, &next.droppedOut},
+	}
+	for _, pair := range fields {
+		value, err := add(*pair[0], *pair[1])
+		if err != nil {
+			return netDevStats{}, err
+		}
+		*pair[0] = value
+	}
+	return total, nil
 }
 
 func parseNetDevLine(line string) (string, netDevStats, bool) {
@@ -325,35 +265,50 @@ func parseNetDevLine(line string) (string, netDevStats, bool) {
 	if len(fields) < 16 {
 		return "", netDevStats{}, false
 	}
+	// /proc/net/dev counters are native unsigned totals. A parse failure or
+	// negative value must invalidate the row; turning either into zero would
+	// manufacture a healthy observation and poison subsequent rate deltas.
+	parsed := make([]int64, 8)
+	for i, fieldIndex := range []int{0, 1, 2, 3, 8, 9, 10, 11} {
+		value, err := strconv.ParseInt(fields[fieldIndex], 10, 64)
+		if err != nil || value < 0 {
+			return "", netDevStats{}, false
+		}
+		parsed[i] = value
+	}
 	return strings.TrimSpace(parts[0]), netDevStats{
-		bytesRecv:   parseInt64OrZero(fields[0]),
-		packetsRecv: parseInt64OrZero(fields[1]),
-		errorsIn:    parseInt64OrZero(fields[2]),
-		droppedIn:   parseInt64OrZero(fields[3]),
-		bytesSent:   parseInt64OrZero(fields[8]),
-		packetsSent: parseInt64OrZero(fields[9]),
-		errorsOut:   parseInt64OrZero(fields[10]),
-		droppedOut:  parseInt64OrZero(fields[11]),
+		bytesRecv:   parsed[0],
+		packetsRecv: parsed[1],
+		errorsIn:    parsed[2],
+		droppedIn:   parsed[3],
+		bytesSent:   parsed[4],
+		packetsSent: parsed[5],
+		errorsOut:   parsed[6],
+		droppedOut:  parsed[7],
 	}, true
 }
 
-func readNetDevInterfaces(ctx context.Context, tracker *counterRateTracker) ([]map[string]interface{}, error) {
-	raw, err := os.ReadFile("/proc/net/dev")
+func netDevInterfacesFromRaw(ctx context.Context, raw string, tracker *counterRateTracker, maxRateInterval time.Duration) ([]map[string]interface{}, error) {
+	rows := make([]map[string]interface{}, 0)
+	lines, err := netDevRows(raw)
 	if err != nil {
 		return nil, err
 	}
-	rows := make([]map[string]interface{}, 0)
-	for _, line := range strings.Split(string(raw), "\n")[2:] {
+	for _, line := range lines {
 		if ctx.Err() != nil {
 			return rows, ctx.Err()
 		}
 		name, stats, ok := parseNetDevLine(line)
 		if !ok {
+			if strings.Contains(line, ":") {
+				return nil, fmt.Errorf("invalid native network counter row %q", strings.TrimSpace(strings.SplitN(line, ":", 2)[0]))
+			}
 			continue
 		}
 		now := time.Now()
 		row := map[string]interface{}{
 			"name": name, "up": true,
+			"provenance": "linux /proc/net/dev interface row", "observed_at": now,
 			"received_bytes": stats.bytesRecv, "transmitted_bytes": stats.bytesSent,
 			"received_packets": stats.packetsRecv, "transmitted_packets": stats.packetsSent,
 			"receive_errors": stats.errorsIn, "transmit_errors": stats.errorsOut,
@@ -366,7 +321,7 @@ func readNetDevInterfaces(ctx context.Context, tracker *counterRateTracker) ([]m
 			if total < 0 {
 				continue
 			}
-			if rate, measured := tracker.observe(name+":"+key, uint64(total), now); measured {
+			if rate, measured := tracker.observeWithin(name+":"+key, uint64(total), now, maxRateInterval); measured {
 				row[key+"_per_second"] = rate
 				row[key+"_rate_status"] = "measured"
 			} else {
@@ -376,11 +331,6 @@ func readNetDevInterfaces(ctx context.Context, tracker *counterRateTracker) ([]m
 		rows = append(rows, row)
 	}
 	return rows, nil
-}
-
-func parseInt64OrZero(s string) int64 {
-	n, _ := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
-	return n
 }
 
 // GetConnectionPools returns connection pool information

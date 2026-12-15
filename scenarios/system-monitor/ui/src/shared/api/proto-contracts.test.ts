@@ -32,9 +32,11 @@ describe('protobuf JSON contracts', () => {
         swap_traffic: { measured: 244.9 }
       }]
     });
-    expect(parsed.samples[0].majorFaults?.state.case).toBe('measured');
-    expect(parsed.samples[0].majorFaults?.state.value).toBe(180.8);
-    expect(parsed.samples[0].swapTraffic?.state.case).toBe('measured');
+    const sample = parsed.samples.at(0);
+    if (!sample) throw new Error('Expected one parsed timeline sample');
+    expect(sample.majorFaults?.state.case).toBe('measured');
+    expect(sample.majorFaults?.state.value).toBe(180.8);
+    expect(sample.swapTraffic?.state.case).toBe('measured');
   });
 
   it('rejects values that cannot be represented as JSON at the API boundary', () => {

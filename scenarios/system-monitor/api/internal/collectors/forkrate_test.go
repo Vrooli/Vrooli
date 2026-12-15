@@ -114,6 +114,45 @@ func TestCounterRateTrackerTracksGaugeDecreases(t *testing.T) {
 	}
 }
 
+func TestCounterRateTrackerDoesNotBridgeLongCollectionGap(t *testing.T) {
+	tracker := newCounterRateTracker()
+	t0 := time.Unix(100, 0)
+	if _, ok := tracker.observeGaugeWithin("tcp:established", 10, t0, 20*time.Second); ok {
+		t.Fatal("first gauge sample must be pending")
+	}
+	if _, ok := tracker.observeGaugeWithin("tcp:established", 40, t0.Add(21*time.Second), 20*time.Second); ok {
+		t.Fatal("long collector gap was reported as a current rate")
+	}
+	rate, ok := tracker.observeGaugeWithin("tcp:established", 42, t0.Add(22*time.Second), 20*time.Second)
+	if !ok || rate != 2 {
+		t.Fatalf("rate after re-baseline = %v, ok=%v; want 2 and true", rate, ok)
+	}
+
+	if _, ok := tracker.observeWithin("interface:rx", 100, t0, 20*time.Second); ok {
+		t.Fatal("first counter sample must be pending")
+	}
+	if _, ok := tracker.observeWithin("interface:rx", 900, t0.Add(21*time.Second), 20*time.Second); ok {
+		t.Fatal("long counter gap was reported as a current rate")
+	}
+	rate, ok = tracker.observeWithin("interface:rx", 920, t0.Add(22*time.Second), 20*time.Second)
+	if !ok || rate != 20 {
+		t.Fatalf("counter rate after re-baseline = %v, ok=%v; want 20 and true", rate, ok)
+	}
+}
+
+func TestCounterRateTrackerAcceptsExactGapLimitAndRejectsOneNanosecondOver(t *testing.T) {
+	tracker := newCounterRateTracker()
+	t0 := time.Unix(100, 0)
+	limit := 20 * time.Second
+	tracker.observeGaugeWithin("tcp:time_wait", 10, t0, limit)
+	if _, ok := tracker.observeGaugeWithin("tcp:time_wait", 12, t0.Add(limit), limit); !ok {
+		t.Fatal("sample exactly at freshness boundary should be measured")
+	}
+	if _, ok := tracker.observeGaugeWithin("tcp:time_wait", 14, t0.Add(2*limit+time.Nanosecond), limit); ok {
+		t.Fatal("sample one nanosecond beyond freshness boundary should re-baseline")
+	}
+}
+
 func TestCounterRateValuesOmitsUnmeasuredRate(t *testing.T) {
 	tracker := newCounterRateTracker()
 	values := counterRateValues(tracker, "pgmajfault", 4, time.Unix(1, 0))

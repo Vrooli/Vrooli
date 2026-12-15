@@ -118,6 +118,19 @@ func (h *ReportHandler) HandleListReports(w http.ResponseWriter, r *http.Request
 	httputil.SafeProtoJSON(w, h.log, r, resp)
 }
 
+// HandleListWeeklyScheduleRuns returns durable timer receipts independently
+// of the report table, so failed or interrupted runs remain inspectable.
+func (h *ReportHandler) HandleListWeeklyScheduleRuns(w http.ResponseWriter, r *http.Request) {
+	runs, err := h.reportService.ListWeeklyScheduleRuns(r.Context())
+	if err != nil {
+		httputil.HandleError(w, h.log, r, err)
+		return
+	}
+	if err := httputil.JSON(w, map[string]any{"runs": runs, "count": len(runs)}); err != nil && h.log != nil {
+		h.log.Error("write schedule-run response failed", "error", err)
+	}
+}
+
 // HandleGetReport handles GET /api/reports/{id}.
 func (h *ReportHandler) HandleGetReport(w http.ResponseWriter, r *http.Request) {
 	// Extract report ID from URL parameters
