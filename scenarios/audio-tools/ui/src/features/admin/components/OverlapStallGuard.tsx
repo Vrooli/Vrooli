@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 
 import { getVoiceStreamConfig, updateVoiceStreamConfig } from "../../../audio-integration";
 import { Panel } from "../../../components/ui/panel";
-import { Button } from "../../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
 import { LoadingRows } from "../../../components/composites/LoadingRows";
-import { pushToast } from "../../../components/ui/toast";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
@@ -21,6 +21,7 @@ const MAX = 10;
 // same StreamConfig update-mask save path as the other overlap levers.
 export function OverlapStallGuard() {
   const { t } = useTranslation();
+  const { push } = useToastActions();
   const qc = useQueryClient();
   const config = useQuery({ queryKey: ["stream", "config"], queryFn: getVoiceStreamConfig });
 
@@ -34,7 +35,7 @@ export function OverlapStallGuard() {
   const save = useMutation({
     mutationFn: (next: number) => updateVoiceStreamConfig({ overlapMaxStallRejects: next }),
     onSuccess: () => {
-      pushToast({ title: t(strings.streamConfigAdmin.overlapSaved) });
+      push({ title: t(strings.streamConfigAdmin.overlapSaved) });
       void qc.invalidateQueries({ queryKey: ["stream", "config"] });
     },
   });

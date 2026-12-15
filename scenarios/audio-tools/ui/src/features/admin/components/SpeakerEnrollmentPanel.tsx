@@ -3,8 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Code, ConnectError } from "@connectrpc/connect";
 
 import { Panel } from "../../../components/ui/panel";
-import { Button } from "../../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import {

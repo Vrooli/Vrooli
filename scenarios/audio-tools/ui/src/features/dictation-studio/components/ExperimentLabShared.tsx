@@ -1,4 +1,4 @@
-import { Badge } from "../../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 import { type ExperimentRow } from "../../../services/experiment";

@@ -4,7 +4,7 @@ import { useOutletContext } from "react-router-dom";
 import { GPTLiveSessionClient, type GPTLiveSessionEvent } from "@vrooli/audio-capture-browser";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import type { AppNavigationGuard } from "../../components/AppShell";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Panel } from "../../components/ui/panel";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -189,14 +189,14 @@ export function ConversationPage() {
           <div className="mt-4 grid gap-4">
             <p className="text-sm">{t(copy.approvedBudget, { amount: money(agreedMicros) })}</p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" aria-pressed={muted} disabled={phase !== "live"} onClick={toggleMute}>
+              <Button type="button" variant="secondary" aria-pressed={muted} disabled={phase !== "live"} onClick={toggleMute}>
                 {t(copy.mute)}
               </Button>
-              <Button type="button" variant="outline" disabled={phase !== "live"} onClick={interrupt}
+              <Button type="button" variant="secondary" disabled={phase !== "live"} onClick={interrupt}
                 aria-describedby={session.current?.interruptEndsSession ? "conversation-legacy-interrupt-help" : undefined}>
                 {t(copy.interrupt)}
               </Button>
-              <Button type="button" variant="destructive" onClick={() => finish("stopped")}>
+              <Button type="button" variant="danger" onClick={() => finish("stopped")}>
                 {t(copy.stop)}
               </Button>
             </div>
@@ -235,7 +235,7 @@ export function ConversationPage() {
             </Button>
           </form>
         ) : !availability.isPending && availability.data?.status !== "unsupported-browser" ? (
-          <Button className="mt-4" type="button" variant="outline" onClick={() => void availability.refetch()} disabled={availability.isFetching}>
+          <Button className="mt-4" type="button" variant="secondary" onClick={() => void availability.refetch()} disabled={availability.isFetching}>
             {t(copy.checkAgain)}
           </Button>
         ) : null}
@@ -243,7 +243,7 @@ export function ConversationPage() {
       {handoff?.visible && (
         <Panel title={t(copy.handoffTitle)}>
           <p role="status" className="text-sm text-app-muted-foreground">{t(copy.handoffDetail)}</p>
-          <Button className="mt-3" type="button" variant="outline" onClick={dismissHandoff}>
+          <Button className="mt-3" type="button" variant="secondary" onClick={dismissHandoff}>
             {t(copy.handoffDismiss)}
           </Button>
         </Panel>

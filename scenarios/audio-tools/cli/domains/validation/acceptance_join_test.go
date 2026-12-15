@@ -12,6 +12,15 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+func TestAcceptanceJoinPassRequiresEveryRequiredRow(t *testing.T) {
+	if acceptanceJoinPassed(nil) != true {
+		t.Fatal("complete acceptance join should pass")
+	}
+	if acceptanceJoinPassed([]string{"efficient-model-selection"}) {
+		t.Fatal("incomplete acceptance join must fail")
+	}
+}
+
 func TestSelectCompositeSourcesRejectsIncompleteHostPortabilityMatrix(t *testing.T) {
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	claim := map[string]any{"in_band": true, "negative_controls_passed": true}

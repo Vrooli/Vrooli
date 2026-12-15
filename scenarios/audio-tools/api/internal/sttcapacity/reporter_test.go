@@ -2,93 +2,73 @@ package sttcapacity
 
 import (
 	"context"
-	"strings"
 	"testing"
 
-	"audio-tools/internal/controlplane"
+	"github.com/vrooli/vrooli/packages/capacity/companion/companiontest"
 )
 
-func TestActiveResolvesClaimAndReports(t *testing.T) {
-	var calls [][]string
-	r := &CLIReporter{controlPlane: controlplane.NewForTest("vrooli", func(_ context.Context, _ string, args ...string) ([]byte, error) {
-		calls = append(calls, args)
-		if len(args) >= 2 && args[0] == "capacity" && args[1] == "list" {
-			return []byte(`{"claims":[{"claim_id":"clm-k","owner_id":"kyutai-stt"}]}`), nil
-		}
-		return []byte(`{}`), nil
-	})}
+// Scenario: a streaming session brackets the backing resource's own claim.
+func TestActiveMarksTheResourceClaimActiveAndIdleReleasesIt(t *testing.T) {
+	host := companiontest.NewHost(t)
+	claim := host.Seed(companiontest.VRAM("kyutai-stt", "resource", 0, companiontest.GiB(2), companiontest.GiB(2)))
+	r := &LedgerReporter{Ledger: host.Ledger}
 
 	claimID := r.Active(context.Background(), "kyutai-stt")
-	if claimID != "clm-k" {
-		t.Fatalf("claimID = %q, want clm-k", claimID)
+
+	if claimID != claim.ClaimID {
+		t.Fatalf("claimID = %q, want %q", claimID, claim.ClaimID)
 	}
-	if len(calls) != 2 {
-		t.Fatalf("expected list + activity calls, got %d: %v", len(calls), calls)
+	if got := host.Stored(claimID).ActivityState; got != "active" {
+		t.Fatalf("activity state during the session = %q, want active", got)
 	}
-	if got := strings.Join(calls[0], " "); !strings.Contains(got, "capacity list --owner kyutai-stt --active") {
-		t.Errorf("list args = %q", got)
-	}
-	if got := strings.Join(calls[1], " "); !strings.Contains(got, "capacity activity --claim-id clm-k --state active") {
-		t.Errorf("activity args = %q", got)
+
+	r.Idle(context.Background(), claimID)
+	if got := host.Stored(claimID); got.ActivityState != "idle" || got.Status != "granted" || got.AmountBytes != claim.AmountBytes {
+		t.Fatalf("claim after the session = %+v, want idle with the grant untouched", got)
 	}
 }
 
-// whisper is reported at its resource edge, NOT caller-side — the reporter must
+// whisper is reported at its resource edge, NOT caller-side: the reporter must
 // refuse to touch a whisper claim (single source of truth per the activity
-// contract).
-func TestActiveRejectsWhisper(t *testing.T) {
-	called := false
-	r := &CLIReporter{controlPlane: controlplane.NewForTest("vrooli", func(_ context.Context, _ string, _ ...string) ([]byte, error) {
-		called = true
-		return nil, nil
-	})}
-	if id := r.Active(context.Background(), "whisper"); id != "" {
-		t.Errorf("Active(whisper) = %q, want empty (whisper is edge-reported, not caller-side)", id)
-	}
-	if called {
-		t.Error("should not shell out for whisper — it is not in scope for this reporter")
+// contract). The same holds for any resource that is not whitelisted.
+func TestActiveLeavesUnlistedResourceClaimsAlone(t *testing.T) {
+	for _, resource := range []string{"whisper", "reranker"} {
+		t.Run(resource, func(t *testing.T) {
+			host := companiontest.NewHost(t)
+			claim := host.Seed(companiontest.VRAM(resource, "resource", 0, companiontest.GiB(1), companiontest.GiB(1)))
+			before := host.Stored(claim.ClaimID)
+
+			if id := (&LedgerReporter{Ledger: host.Ledger}).Active(context.Background(), resource); id != "" {
+				t.Fatalf("Active(%s) = %q, want empty", resource, id)
+			}
+			if after := host.Stored(claim.ClaimID); after.ActivityState != before.ActivityState || after.Generation != before.Generation {
+				t.Fatalf("claim touched: %+v -> %+v", before, after)
+			}
+		})
 	}
 }
 
-func TestActiveRejectsUnknownResource(t *testing.T) {
-	called := false
-	r := &CLIReporter{controlPlane: controlplane.NewForTest("vrooli", func(_ context.Context, _ string, _ ...string) ([]byte, error) {
-		called = true
-		return nil, nil
-	})}
-	if id := r.Active(context.Background(), "reranker"); id != "" {
-		t.Errorf("Active(reranker) = %q, want empty (not whitelisted)", id)
-	}
-	if called {
-		t.Error("should not shell out for a non-whitelisted resource")
-	}
-}
-
-func TestActiveNoClaimReturnsEmpty(t *testing.T) {
-	r := &CLIReporter{controlPlane: controlplane.NewForTest("vrooli", func(_ context.Context, _ string, _ ...string) ([]byte, error) {
-		return []byte(`{"claims":[]}`), nil
-	})}
-	if id := r.Active(context.Background(), "kyutai-stt"); id != "" {
+func TestActiveNoClaimReturnsEmptyAndCreatesNone(t *testing.T) {
+	host := companiontest.NewHost(t)
+	if id := (&LedgerReporter{Ledger: host.Ledger}).Active(context.Background(), "kyutai-stt"); id != "" {
 		t.Errorf("Active with no claim = %q, want empty", id)
 	}
-}
-
-func TestMissingBinaryNoOps(t *testing.T) {
-	r := &CLIReporter{} // no control-plane client
-	if id := r.Active(context.Background(), "kyutai-stt"); id != "" {
-		t.Errorf("Active without binary = %q, want empty", id)
+	if live := host.Live("kyutai-stt"); len(live) != 0 {
+		t.Errorf("reporting created claims: %+v", live)
 	}
-	r.Idle(context.Background(), "clm-k") // must not panic
 }
 
-func TestIdleReportsState(t *testing.T) {
-	var got []string
-	r := &CLIReporter{controlPlane: controlplane.NewForTest("vrooli", func(_ context.Context, _ string, args ...string) ([]byte, error) {
-		got = args
-		return nil, nil
-	})}
-	r.Idle(context.Background(), "clm-k")
-	if j := strings.Join(got, " "); !strings.Contains(j, "capacity activity --claim-id clm-k --state idle") {
-		t.Errorf("idle args = %q", j)
+// Scenario: an unavailable ledger never affects the transcription.
+func TestUnavailableLedgerNoOps(t *testing.T) {
+	for name, r := range map[string]*LedgerReporter{
+		"no ledger":         {},
+		"unreadable ledger": {Ledger: companiontest.UnreadableLedger(t)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if id := r.Active(context.Background(), "kyutai-stt"); id != "" {
+				t.Errorf("Active = %q, want empty", id)
+			}
+			r.Idle(context.Background(), "clm-k") // must not panic
+		})
 	}
 }

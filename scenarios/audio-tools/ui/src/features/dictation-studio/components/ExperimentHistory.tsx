@@ -2,8 +2,15 @@ import { useState } from "react";
 
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
 import { LoadingRows } from "../../../components/composites/LoadingRows";
-import { Button } from "../../../components/ui/button";
-import { Table, TBody, TD, TH, THead, TR } from "../../../components/ui/table";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import {
+  Table,
+  TableBody as TBody,
+  TableCell as TD,
+  TableHead as TH,
+  TableHeader as THead,
+  TableRow as TR,
+} from "@vrooli/react-component-library/Table/1";
 import { selectors } from "../../../consts/selectors";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
@@ -48,7 +55,7 @@ export function ExperimentHistory({
 
   return (
     <div className="overflow-x-auto">
-      <Table>
+      <Table mode="semantic">
         <THead>
           <TR>
             <TH>{t(strings.dictationStudio.compareSelectHeader)}</TH>
@@ -93,7 +100,7 @@ export function ExperimentHistory({
                         <Button
                           type="button"
                           size="sm"
-                          variant="destructive"
+                          variant="danger"
                           data-testid={selectors.dictationStudio.experimentCancelConfirm({ id: row.id })}
                           disabled={actionPending}
                           onClick={() => {
@@ -106,7 +113,7 @@ export function ExperimentHistory({
                         <Button
                           type="button"
                           size="sm"
-                          variant="outline"
+                          variant="secondary"
                           data-testid={selectors.dictationStudio.experimentCancelDismiss({ id: row.id })}
                           onClick={() => setConfirmCancelId("")}
                         >
@@ -115,7 +122,7 @@ export function ExperimentHistory({
                       </>
                     ) : (
                       <>
-                        <Button type="button" size="sm" variant="outline" data-testid={selectors.dictationStudio.experimentWait({ id: row.id })} disabled={actionPending} onClick={() => onWait(row.id)}>
+                        <Button type="button" size="sm" variant="secondary" data-testid={selectors.dictationStudio.experimentWait({ id: row.id })} disabled={actionPending} onClick={() => onWait(row.id)}>
                           {t(strings.dictationStudio.wait)}
                         </Button>
                         <Button type="button" size="sm" variant="ghost" data-testid={selectors.dictationStudio.experimentCancel({ id: row.id })} disabled={actionPending} onClick={() => setConfirmCancelId(row.id)}>

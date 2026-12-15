@@ -200,12 +200,13 @@ describe("ConfigurationPage", () => {
     await screen.findByText(/fp_abc123/);
 
     await user.selectOptions(capabilitySelect(), "duplex");
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    const credentialSetup = screen.getByText(i18n.t(strings.config.duplexCredentialInstructions)).parentElement;
+    expect(credentialSetup).toHaveAttribute("role", "status");
     expect(screen.getByRole("link", { name: i18n.t(strings.config.duplexCredentialOpenPlatform) }))
       .toHaveAttribute("href", "https://platform.openai.com/api-keys");
     expect(screen.getByRole("link", { name: i18n.t(strings.config.duplexCredentialOpenPlatform) }))
       .toHaveAttribute("rel", "noopener noreferrer");
-    expect(screen.getByRole("status").querySelector("code")?.textContent)
+    expect(credentialSetup?.querySelector("code")?.textContent)
       .toBe(DUPLEX_CREDENTIAL_PROVISION_COMMAND);
     expect(screen.getByRole("button", { name: i18n.t(strings.streamConfigAdmin.copyCommand) }))
       .toBeInTheDocument();

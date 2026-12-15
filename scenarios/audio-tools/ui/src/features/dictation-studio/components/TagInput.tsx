@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
@@ -68,7 +68,7 @@ export function TagInput({ tags, onChange }: Props) {
             }
           }}
         />
-        <Button type="button" variant="outline" onClick={addTag} disabled={draft.trim() === ""}>
+        <Button type="button" variant="secondary" onClick={addTag} disabled={draft.trim() === ""}>
           {t(strings.dictationStudio.addTag)}
         </Button>
       </div>

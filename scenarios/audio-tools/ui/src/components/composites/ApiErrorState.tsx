@@ -1,6 +1,6 @@
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import type { ApiError } from "../../api/client";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EmptyState } from "../ui/empty-state";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
@@ -29,7 +29,7 @@ export function ApiErrorState({ error, onRetry, title }: Props) {
       description={description}
       action={
         onRetry ? (
-          <Button variant="outline" size="sm" onClick={onRetry}>
+          <Button variant="secondary" size="sm" onClick={onRetry}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             {t(strings.common.retry)}
           </Button>

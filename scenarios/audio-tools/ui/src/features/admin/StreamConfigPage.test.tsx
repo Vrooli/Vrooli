@@ -25,8 +25,8 @@ vi.mock("../../services/models", () => ({
 }));
 
 const pushToast = vi.fn();
-vi.mock("../../components/ui/toast", () => ({
-  pushToast: (...args: unknown[]) => pushToast(...args),
+vi.mock("@vrooli/react-component-library/ToastManager/1", () => ({
+  useToastActions: () => ({ push: (...args: unknown[]) => pushToast(...args) }),
 }));
 
 // OverlapStallGuard (mounted by the page) reads/writes StreamConfig via the

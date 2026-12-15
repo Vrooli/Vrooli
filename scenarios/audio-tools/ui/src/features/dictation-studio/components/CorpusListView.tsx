@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
 import { LoadingRows } from "../../../components/composites/LoadingRows";
-import { pushToast } from "../../../components/ui/toast";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
@@ -39,6 +39,7 @@ function formatSeconds(durationMs: number): string {
 // and supports per-clip deletion.
 export function CorpusListView() {
   const { t } = useTranslation();
+  const { push } = useToastActions();
   const tr = t as unknown as Translate;
   const qc = useQueryClient();
   const clips = useQuery({ queryKey: ["corpus", "clips"], queryFn: () => listClips() });
@@ -87,7 +88,7 @@ export function CorpusListView() {
     mutationFn: (id: string) => deleteClip(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["corpus", "clips"] });
-      pushToast({ title: tr(strings.dictationStudio.clipDeleted) });
+      push({ title: tr(strings.dictationStudio.clipDeleted) });
     },
   });
   const review = useMutation({
@@ -106,7 +107,7 @@ export function CorpusListView() {
     onSuccess: async (result) => {
       await qc.invalidateQueries({ queryKey: ["corpus", "clips"] });
       setSelectedId(null);
-      pushToast({ title: "affectedCount" in result ? `Direct human review saved for ${result.affectedCount} clips.` : "Reference review saved." });
+      push({ title: "affectedCount" in result ? `Direct human review saved for ${result.affectedCount} clips.` : "Reference review saved." });
     },
   });
   const attribution = useMutation({
@@ -117,7 +118,7 @@ export function CorpusListView() {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["corpus", "clips"] });
       setSelectedId(null);
-      pushToast({ title: "Speaker attribution review saved." });
+      push({ title: "Speaker attribution review saved." });
     },
   });
 

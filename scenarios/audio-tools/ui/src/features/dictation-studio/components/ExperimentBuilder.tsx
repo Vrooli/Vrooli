@@ -2,11 +2,11 @@ import { type Dispatch, type SetStateAction } from "react";
 import { FlaskConical, Loader2 } from "lucide-react";
 
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
-import { Button } from "../../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Panel } from "../../../components/ui/panel";
-import { Select } from "../../../components/ui/select";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { selectors } from "../../../consts/selectors";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
@@ -186,17 +186,17 @@ export function ExperimentBuilder({
           <label className="flex flex-col gap-1 text-xs sm:col-span-2">
             {t(strings.dictationStudio.targetProfileLabel)}
             <Select
+              options={[
+                { value: "", label: t(strings.dictationStudio.speakerProfileNone) },
+                ...(speakerStatus.data?.profiles ?? []).map((profile) => ({
+                  value: profile.id,
+                  label: `${profile.displayName || profile.id} (${profile.clipCount})`,
+                })),
+              ]}
               data-testid={selectors.dictationStudio.experimentSpeakerProfile}
               value={input.speakerTargetProfileId}
               onChange={(event) => set("speakerTargetProfileId", event.currentTarget.value)}
-            >
-              <option value="">{t(strings.dictationStudio.speakerProfileNone)}</option>
-              {(speakerStatus.data?.profiles ?? []).map((profile) => (
-                <option key={profile.id} value={profile.id}>
-                  {profile.displayName || profile.id} ({profile.clipCount})
-                </option>
-              ))}
-            </Select>
+            />
             {speakerStatus.isPending ? <span className="text-xs text-app-muted-foreground">{t(strings.dictationStudio.speakerProfilesLoading)}</span> : null}
             {speakerStatus.isError ? <span className="text-xs text-app-warning">{t(strings.dictationStudio.speakerProfilesError)}</span> : null}
           </label>
@@ -210,11 +210,15 @@ export function ExperimentBuilder({
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t(strings.dictationStudio.speakerModeLabel)}
-            <Select value={input.speakerMode} onChange={(event) => set("speakerMode", event.currentTarget.value as StartExperimentInput["speakerMode"])}>
-              <option value="filter">{t(strings.speakerAdmin.modeFilter)}</option>
-              <option value="advisory">{t(strings.speakerAdmin.modeAdvisory)}</option>
-              <option value="off">{t(strings.speakerAdmin.modeOff)}</option>
-            </Select>
+            <Select
+              options={[
+                { value: "filter", label: t(strings.speakerAdmin.modeFilter) },
+                { value: "advisory", label: t(strings.speakerAdmin.modeAdvisory) },
+                { value: "off", label: t(strings.speakerAdmin.modeOff) },
+              ]}
+              value={input.speakerMode}
+              onChange={(event) => set("speakerMode", event.currentTarget.value as StartExperimentInput["speakerMode"])}
+            />
           </label>
           <NumberField label={t(strings.speakerAdmin.configThreshold)} value={input.speakerThreshold} step={0.05} min={0} max={1} onChange={(value) => set("speakerThreshold", value)} />
           <label className="flex items-center gap-2 text-xs sm:col-span-2">
@@ -302,7 +306,7 @@ function ClipPicker({ selected, onChange, clips }: { selected: string[]; onChang
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" data-testid={selectors.dictationStudio.clipPickerSelectAll} onClick={selectAll}>
+            <Button type="button" size="sm" variant="secondary" data-testid={selectors.dictationStudio.clipPickerSelectAll} onClick={selectAll}>
               {t(strings.dictationStudio.clipPickerSelectAll)}
             </Button>
             <Button type="button" size="sm" variant="ghost" data-testid={selectors.dictationStudio.clipPickerClear} onClick={clear}>

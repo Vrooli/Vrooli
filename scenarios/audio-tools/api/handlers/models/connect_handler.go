@@ -70,11 +70,12 @@ func (h *connectHandler) ListModels(ctx context.Context, req *connect.Request[mo
 		if msg.GetOnlyReady() && model.Readiness != modelcatalog.ReadinessAvailable {
 			continue
 		}
+		promotionVerified := verifiedFor(model)
 		eligible := model.DefaultEligible()
 		if !eligible && model.HasRole("default") {
-			eligible = verifiedFor(model)
+			eligible = promotionVerified
 		}
-		records = append(records, toProtoModel(model, defaults, eligible))
+		records = append(records, toProtoModel(model, defaults, eligible, promotionVerified))
 	}
 	return connect.NewResponse(&modelsv1.ListModelsResponse{Models: records}), nil
 }
@@ -124,12 +125,13 @@ func (h *connectHandler) ResolveModel(ctx context.Context, req *connect.Request[
 	if engineID != "" {
 		defaults[modelcatalog.Capability(capability)] = model
 	}
-	defaultEligible := model.DefaultEligible() || verifiedFor(model)
+	promotionVerified := verifiedFor(model)
+	defaultEligible := model.DefaultEligible() || promotionVerified
 	if engineID != "" && model.HasEngineDefault(engineID) && !model.HasRole("default") {
-		defaultEligible = model.EngineDefaultEligible() || verifiedFor(model)
+		defaultEligible = model.EngineDefaultEligible() || promotionVerified
 	}
 	return connect.NewResponse(&modelsv1.ResolveModelResponse{
-		Model:       toProtoModel(model, defaults, defaultEligible),
+		Model:       toProtoModel(model, defaults, defaultEligible, promotionVerified),
 		Explanation: explain(model, language, req.Msg.GetCommercial(), engineID),
 	}), nil
 }
@@ -230,35 +232,38 @@ func explain(model modelcatalog.Model, language string, commercial bool, engineI
 		strings.Join(model.Roles, ","), model.Commercial)
 }
 
-func toProtoModel(model modelcatalog.Model, defaults map[modelcatalog.Capability]modelcatalog.Model, verifiedEligible bool) *modelsv1.ModelRecord {
+func toProtoModel(model modelcatalog.Model, defaults map[modelcatalog.Capability]modelcatalog.Model, defaultEligible, promotionVerified bool) *modelsv1.ModelRecord {
 	isDefault := false
 	if winner, ok := defaults[model.Capability]; ok {
 		isDefault = winner.ID == model.ID
 	}
+	qualificationStatus, qualificationNote := model.QualificationState(promotionVerified)
 	return &modelsv1.ModelRecord{
-		Id:               model.ID,
-		Name:             model.Name,
-		ProviderIds:      append([]string(nil), model.ProviderIDs...),
-		EngineIds:        append([]string(nil), model.EngineIDs...),
-		EngineDefaults:   append([]string(nil), model.EngineDefaults...),
-		Capability:       string(model.Capability),
-		Runtime:          model.Runtime,
-		RuntimeModelId:   model.RuntimeModelID,
-		ArtifactResource: artifactResource(model.Artifact),
-		ArtifactName:     artifactName(model.Artifact),
-		Languages:        append([]string(nil), model.Languages...),
-		SizeMbApprox:     model.SizeMBApprox,
-		Params:           model.Params,
-		License:          model.License,
-		CommercialUse:    commercialToProto(model.Commercial),
-		LicenseNotes:     model.LicenseNotes,
-		SourceUrl:        model.Source.URL,
-		SourceRepo:       model.Source.Repo,
-		Readiness:        readinessToProto(model.Readiness),
-		Roles:            append([]string(nil), model.Roles...),
-		DefaultEligible:  model.DefaultEligible() || verifiedEligible,
-		IsDefault:        isDefault,
-		AllowDefault:     model.AllowDefault,
+		Id:                  model.ID,
+		Name:                model.Name,
+		ProviderIds:         append([]string(nil), model.ProviderIDs...),
+		EngineIds:           append([]string(nil), model.EngineIDs...),
+		EngineDefaults:      append([]string(nil), model.EngineDefaults...),
+		Capability:          string(model.Capability),
+		Runtime:             model.Runtime,
+		RuntimeModelId:      model.RuntimeModelID,
+		ArtifactResource:    artifactResource(model.Artifact),
+		ArtifactName:        artifactName(model.Artifact),
+		Languages:           append([]string(nil), model.Languages...),
+		SizeMbApprox:        model.SizeMBApprox,
+		Params:              model.Params,
+		License:             model.License,
+		CommercialUse:       commercialToProto(model.Commercial),
+		LicenseNotes:        model.LicenseNotes,
+		SourceUrl:           model.Source.URL,
+		SourceRepo:          model.Source.Repo,
+		Readiness:           readinessToProto(model.Readiness),
+		Roles:               append([]string(nil), model.Roles...),
+		DefaultEligible:     defaultEligible,
+		IsDefault:           isDefault,
+		AllowDefault:        model.AllowDefault,
+		QualificationStatus: qualificationStatus,
+		QualificationNote:   qualificationNote,
 		Hardware: &modelsv1.Hardware{
 			CpuCapable:  model.Hardware.CPUCapable,
 			GpuRequired: model.Hardware.GPURequired,

@@ -1,14 +1,12 @@
 /**
  * Covers lines 72-94: capabilityFromServicePath null → "unknown" sentinel,
- * header read from trailer fallback, and the defaultNotify path via pushToast.
+ * header read from trailer fallback, and the defaultNotify bridge into RCL Toast.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-// pushToast is the side-effect in defaultNotify — stub it.
+// Observe the application event dispatched by defaultNotify.
 const pushToastMock = vi.fn();
-vi.mock("../components/ui/toast", () => ({
-  pushToast: (opts: unknown) => pushToastMock(opts),
-}));
+const captureNotice = (event: Event) => pushToastMock((event as CustomEvent<unknown>).detail);
 
 import {
   createFallbackInterceptor,
@@ -17,9 +15,11 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.addEventListener("audio-tools:fallback-notice", captureNotice);
 });
 
 afterEach(() => {
+  window.removeEventListener("audio-tools:fallback-notice", captureNotice);
   vi.clearAllMocks();
 });
 
@@ -58,7 +58,7 @@ describe("createFallbackInterceptor — defaultNotify (lines 83-94)", () => {
     } as unknown as import("@connectrpc/connect").UnaryResponse;
   }
 
-  it("calls pushToast with capability/from/to/reason when no custom notify is provided", async () => {
+  it("bridges capability/from/to/reason and the status action when no custom notify is provided", async () => {
     const interceptor = createFallbackInterceptor();
     const headerVal = "from=byok;to=vrooli;reason=provider_unavailable";
     const wrapped = interceptor(
@@ -75,16 +75,20 @@ describe("createFallbackInterceptor — defaultNotify (lines 83-94)", () => {
     expect(pushToastMock).toHaveBeenCalledTimes(1);
     const call = pushToastMock.mock.calls[0]![0] as {
       title: string;
-      body: string;
-      href: string;
-      hrefLabel: string;
+      message: string;
+      action: { label: string; onSelect: () => void };
     };
     expect(call.title).toContain("STT");
     expect(call.title).toContain("VROOLI");
-    expect(call.body).toContain("BYOK");
-    expect(call.body).toContain("provider_unavailable");
-    expect(call.href).toBe("/status#stt");
-    expect(call.hrefLabel).toBe("View status");
+    expect(call.message).toContain("BYOK");
+    expect(call.message).toContain("provider_unavailable");
+    expect(call.action.label).toBe("View status");
+    const navigate = vi.fn();
+    const captureNavigation = (event: Event) => navigate((event as CustomEvent<string>).detail);
+    window.addEventListener("audio-tools:navigate", captureNavigation);
+    call.action.onSelect();
+    window.removeEventListener("audio-tools:navigate", captureNavigation);
+    expect(navigate).toHaveBeenCalledWith("/status#stt");
   });
 
   it("omits the reason parenthetical when reason is empty", async () => {
@@ -100,9 +104,9 @@ describe("createFallbackInterceptor — defaultNotify (lines 83-94)", () => {
       method: { name: "Synthesize" },
     } as unknown as Parameters<typeof wrapped>[0];
     await wrapped(req);
-    const call = pushToastMock.mock.calls[0]![0] as { body: string };
+    const call = pushToastMock.mock.calls[0]![0] as { message: string };
     // No trailing "()" from empty reason
-    expect(call.body).not.toMatch(/\(\)/);
+    expect(call.message).not.toMatch(/\(\)/);
   });
 
   it("reads the fallback header from the trailer when absent in headers", async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { streamProviderLogs } from "../../../api/providerLifecycle";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
@@ -111,8 +111,8 @@ export function LogsDrawer({ providerId, open, onClose }: LogsDrawerProps) {
         {lines.length === 0 ? (
           <p>{t(strings.status.logsWaiting)}</p>
         ) : (
-          <div style={{ height: lines.length * ROW_HEIGHT, position: "relative" }}>
-            <div style={{ position: "absolute", top: firstRow * ROW_HEIGHT, left: 0, right: 0 }}>
+          <div className="relative" style={{ height: lines.length * ROW_HEIGHT }}>
+            <div className="absolute inset-x-0" style={{ top: firstRow * ROW_HEIGHT }}>
               {visibleLines.map((line, index) => (
                 <div key={firstRow + index} className="h-[18px] w-max min-w-full whitespace-pre">
                   {line}

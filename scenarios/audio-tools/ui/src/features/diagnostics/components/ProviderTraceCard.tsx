@@ -1,5 +1,5 @@
 import { Panel } from "../../../components/ui/panel";
-import { Badge } from "../../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { cn } from "../../../lib/utils";
 import type { ProviderTrace, SuiteCapability } from "../../../services/diagnostics";
 import { useTranslation } from "../../../i18n";
@@ -41,15 +41,14 @@ export function ProviderTraceCard({ entries, filter = "all", onFilterChange, sti
         description={tr(strings.diagnostics.traceDescription)}
         bodyless
       >
-        <div className="flex flex-wrap gap-1 border-b border-app-border px-3 py-2" role="tablist" aria-label={tr(strings.diagnostics.suite.traceFilterTitle)}>
+        <div className="flex flex-wrap gap-1 border-b border-app-border px-3 py-2" role="group" aria-label={tr(strings.diagnostics.suite.traceFilterTitle)}>
           {FILTERS.map((f) => {
             const active = filter === f;
             return (
               <button
                 key={f}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 onClick={() => onFilterChange?.(f)}
                 disabled={!onFilterChange}
                 data-testid={`trace-filter-${f}`}

@@ -1,4 +1,11 @@
-import { Table, TBody, TD, TH, THead, TR } from "../../../components/ui/table";
+import {
+  Table,
+  TableBody as TBody,
+  TableCell as TD,
+  TableHead as TH,
+  TableHeader as THead,
+  TableRow as TR,
+} from "@vrooli/react-component-library/Table/1";
 import { selectors } from "../../../consts/selectors";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
@@ -92,7 +99,7 @@ export function CompareResults({ rows }: { rows: ExperimentReportRow[] }) {
   return (
     <div data-testid={selectors.dictationStudio.compareResults} className="space-y-4 overflow-x-auto">
       <div className="min-w-full">
-        <Table>
+        <Table mode="semantic">
           <THead>
             <TR>
               <TH>{t(strings.dictationStudio.colName)}</TH>
@@ -156,7 +163,7 @@ export function CompareResults({ rows }: { rows: ExperimentReportRow[] }) {
       {strategyKeys.length > 0 ? (
         <div>
           <h3 className="mb-2 text-sm font-semibold">{t(strings.dictationStudio.compareStrategyAlignmentTitle)}</h3>
-          <Table>
+          <Table mode="semantic">
             <THead>
               <TR>
                 <TH>{t(strings.dictationStudio.colStrategy)}</TH>

@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { installChunkReloadGuard } from "@vrooli/api-base";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import App from "./App";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ErrorBoundary } from "./components/AppErrorBoundary";
 import { onProfilerRender } from "./lib/profiler";
 import "./i18n";
 import "./styles.css";

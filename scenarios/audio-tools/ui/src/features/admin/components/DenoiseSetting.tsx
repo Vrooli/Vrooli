@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 
 import { getVoiceStreamConfig, updateVoiceStreamConfig } from "../../../audio-integration";
 import { Panel } from "../../../components/ui/panel";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
 import { LoadingRows } from "../../../components/composites/LoadingRows";
-import { pushToast } from "../../../components/ui/toast";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
 
 export function DenoiseSetting() {
   const { t } = useTranslation();
+  const { push } = useToastActions();
   const qc = useQueryClient();
   const config = useQuery({ queryKey: ["stream", "config"], queryFn: getVoiceStreamConfig });
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -25,7 +26,7 @@ export function DenoiseSetting() {
   const save = useMutation({
     mutationFn: (next: boolean) => updateVoiceStreamConfig({ denoiseEnabled: next }),
     onSuccess: () => {
-      pushToast({ title: t(strings.streamConfigAdmin.denoiseSaved) });
+      push({ title: t(strings.streamConfigAdmin.denoiseSaved) });
       void qc.invalidateQueries({ queryKey: ["stream", "config"] });
     },
   });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Square } from "lucide-react";
 import { acquireMicStream, installVoicePageLifecycle, releaseMicLease, type MicLease, type MicReleaseReason } from "@vrooli/audio-capture-browser";
 import { MicReadinessIndicator } from "../../../audio-integration";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
 import { transcribe, type ProviderTrace, type TranscribeResult } from "../../../services/diagnostics";
 import type { ApiError } from "../../../api/client";

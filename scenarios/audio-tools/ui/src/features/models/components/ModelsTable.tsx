@@ -1,9 +1,16 @@
 import { Fragment, useState } from "react";
 import type { TFunction } from "i18next";
-import { Badge } from "../../../components/ui/badge";
-import { Button } from "../../../components/ui/button";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { StatusDot } from "../../../components/ui/status-dot";
-import { Table, TBody, TD, TH, THead, TR } from "../../../components/ui/table";
+import {
+  Table,
+  TableBody as TBody,
+  TableCell as TD,
+  TableHead as TH,
+  TableHeader as THead,
+  TableRow as TR,
+} from "@vrooli/react-component-library/Table/1";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import type { ModelHardware, ModelRow } from "../../../services/models";
@@ -31,7 +38,7 @@ export function ModelsTable({ models }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   return (
-    <Table>
+    <Table mode="semantic">
         <THead>
           <TR>
             <TH className="w-[22%]">{t(strings.models.colModel)}</TH>
@@ -66,7 +73,7 @@ export function ModelsTable({ models }: Props) {
                         {model.id}
                       </span>
                       <Button
-                        variant="link"
+                        variant="ghost"
                         size="sm"
                         className="h-auto justify-start p-0 text-xs"
                         aria-expanded={expanded}

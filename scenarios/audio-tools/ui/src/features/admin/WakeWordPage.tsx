@@ -3,12 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Mic, Square } from "lucide-react";
 
 import { Panel } from "../../components/ui/panel";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { ApiErrorState } from "../../components/composites/ApiErrorState";
 import { LoadingRows } from "../../components/composites/LoadingRows";
-import { pushToast } from "../../components/ui/toast";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
@@ -29,6 +29,7 @@ const DEFAULT_THRESHOLD = 0.6;
 
 export function WakeWordPage() {
   const { t } = useTranslation();
+  const { push } = useToastActions();
   const qc = useQueryClient();
   const config = useQuery({ queryKey: ["wakeWord", "config"], queryFn: getWakeWordConfig });
 
@@ -60,7 +61,7 @@ export function WakeWordPage() {
     mutationFn: () => saveWakeWordTemplate({ label, threshold, samples }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["wakeWord", "config"] });
-      pushToast({ title: t(strings.wakeWordAdmin.saveSuccess) });
+      push({ title: t(strings.wakeWordAdmin.saveSuccess) });
     },
   });
 
@@ -69,7 +70,7 @@ export function WakeWordPage() {
     onSuccess: () => {
       setSamples([]);
       void qc.invalidateQueries({ queryKey: ["wakeWord", "config"] });
-      pushToast({ title: t(strings.wakeWordAdmin.deleteSuccess) });
+      push({ title: t(strings.wakeWordAdmin.deleteSuccess) });
     },
   });
 

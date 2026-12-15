@@ -1,10 +1,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Panel } from "../../components/ui/panel";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import {
+  Table,
+  TableBody as TBody,
+  TableCell as TD,
+  TableHead as TH,
+  TableHeader as THead,
+  TableRow as TR,
+} from "@vrooli/react-component-library/Table/1";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { ApiErrorState } from "../../components/composites/ApiErrorState";
 import { CopyableCommand } from "../../components/composites/CopyableCommand";
@@ -108,7 +115,7 @@ export function ConfigurationPage() {
           </div>
         ) : provider.data?.ok ? (
           <div>
-            <Table>
+            <Table mode="semantic">
               <THead>
                 <TR>
                   <TH>{t(strings.config.capabilityHeader)}</TH>
@@ -129,15 +136,15 @@ export function ConfigurationPage() {
               </TBody>
             </Table>
             <div className="flex flex-wrap gap-2 px-4 py-3">
-              <Button size="sm" variant="outline" disabled={updateMut.isPending}
+              <Button size="sm" variant="secondary" disabled={updateMut.isPending}
                 onClick={() => provider.data.ok && updateMut.mutate({ byokEnabled: !provider.data.data.byokEnabled })}>
                 {t(strings.config.toggleByok)}
               </Button>
-              <Button size="sm" variant="outline" disabled={updateMut.isPending}
+              <Button size="sm" variant="secondary" disabled={updateMut.isPending}
                 onClick={() => provider.data.ok && updateMut.mutate({ vrooliEnabled: !provider.data.data.vrooliEnabled })}>
                 {t(strings.config.toggleVrooli)}
               </Button>
-              <Button size="sm" variant="outline" disabled={updateMut.isPending}
+              <Button size="sm" variant="secondary" disabled={updateMut.isPending}
                 onClick={() => provider.data.ok && updateMut.mutate({ localEnabled: !provider.data.data.localEnabled })}>
                 {t(strings.config.toggleLocal)}
               </Button>
@@ -158,7 +165,7 @@ export function ConfigurationPage() {
             {creds.data.data.length === 0 ? (
               <div className="p-4 text-sm text-app-muted-foreground">{t(strings.config.byokEmpty)}</div>
             ) : (
-              <Table>
+              <Table mode="semantic">
                 <THead>
                   <TR>
                     <TH>{t(strings.config.providerColHeader)}</TH>
@@ -220,11 +227,9 @@ export function ConfigurationPage() {
               {byokForm.capability === "duplex" ? (
                 <div className="flex min-w-[280px] flex-1 flex-col gap-2 text-sm" role="status">
                   <p className="text-app-muted-foreground">{t(strings.config.duplexCredentialInstructions)}</p>
-                  <Button asChild size="sm" variant="link" className="w-fit px-0">
-                    <a href={DUPLEX_CREDENTIAL_OBTAIN_URL} target="_blank" rel="noopener noreferrer">
-                      {t(strings.config.duplexCredentialOpenPlatform)}
-                    </a>
-                  </Button>
+                  <a className="w-fit px-0 text-app-primary underline" href={DUPLEX_CREDENTIAL_OBTAIN_URL} target="_blank" rel="noopener noreferrer">
+                    {t(strings.config.duplexCredentialOpenPlatform)}
+                  </a>
                   <CopyableCommand
                     command={DUPLEX_CREDENTIAL_PROVISION_COMMAND}
                     copyLabel={t(strings.streamConfigAdmin.copyCommand)}

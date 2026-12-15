@@ -1,5 +1,12 @@
 import { Panel } from "../../../components/ui/panel";
-import { Table, TBody, TD, TH, THead, TR } from "../../../components/ui/table";
+import {
+  Table,
+  TableBody as TBody,
+  TableCell as TD,
+  TableHead as TH,
+  TableHeader as THead,
+  TableRow as TR,
+} from "@vrooli/react-component-library/Table/1";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import type { ModelRow } from "../../../services/models";
@@ -31,7 +38,7 @@ export function FootprintPanel({ models }: Props) {
       bodyless
       aria-label={t(strings.models.footprintTitle)}
     >
-      <Table>
+      <Table mode="semantic">
         <THead>
           <TR>
             <TH className="w-1/3">{t(strings.models.colCapability)}</TH>

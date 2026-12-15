@@ -15,16 +15,14 @@ vi.mock("../../services/tts", () => ({
   getStatus: vi.fn(),
 }));
 
-vi.mock("../../components/ui/toast", () => ({
-  pushToast: vi.fn(),
-  dismissToast: vi.fn(),
-  Toaster: () => null,
+const pushToastMock = vi.fn();
+vi.mock("@vrooli/react-component-library/ToastManager/1", () => ({
+  useToastActions: () => ({ push: pushToastMock }),
 }));
 
 import { VoicesPage } from "./VoicesPage";
 import { getVoiceOverrides, setVoiceOverride } from "../../services/settings";
 import { getStatus } from "../../services/tts";
-import { pushToast } from "../../components/ui/toast";
 
 const CANONICAL = "voice.feminine.warm";
 const ADAPTER = "local:kokoro";
@@ -130,7 +128,7 @@ describe("VoicesPage", () => {
       expect(within(row).getByText(/af_bella/)).toBeInTheDocument();
     });
     expect(within(row).queryByRole("textbox")).not.toBeInTheDocument();
-    expect(vi.mocked(pushToast)).toHaveBeenCalledWith(
+    expect(pushToastMock).toHaveBeenCalledWith(
       expect.objectContaining({ title: strings.voices.saved }),
     );
   });
@@ -156,7 +154,7 @@ describe("VoicesPage", () => {
       expect(within(row).getAllByText(strings.common.default)).toHaveLength(3);
     });
     expect(within(row).queryByText(/af_heart/)).not.toBeInTheDocument();
-    expect(vi.mocked(pushToast)).toHaveBeenCalledWith(
+    expect(pushToastMock).toHaveBeenCalledWith(
       expect.objectContaining({ title: strings.voices.deleted }),
     );
   });
@@ -209,7 +207,7 @@ describe("VoicesPage", () => {
     const alert = await within(row).findByRole("alert");
     expect(alert).toHaveTextContent(strings.voices.saveError);
     expect(within(row).getByRole("textbox")).toHaveValue("af_bella");
-    expect(vi.mocked(pushToast)).toHaveBeenCalledWith(
+    expect(pushToastMock).toHaveBeenCalledWith(
       expect.objectContaining({ title: strings.voices.saveError }),
     );
   });

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import { Button } from "../../components/ui/button";
 import { Panel } from "../../components/ui/panel";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { useTranslation } from "../../i18n";
@@ -44,12 +43,10 @@ export function DocViewerPage() {
   return (
     <div className="flex max-w-4xl flex-col gap-4 md:gap-6">
       <div>
-        <Button variant="outline" size="sm" asChild>
-          <Link to="/docs">
+        <Link to="/docs" className="inline-flex min-h-11 items-center gap-2 rounded-control border border-app-border bg-app-surface px-3 py-2 text-sm text-app-foreground hover:bg-app-surface-muted">
             <ArrowLeft className="me-1 h-4 w-4" aria-hidden="true" />
             {t(strings.docs.backToList)}
-          </Link>
-        </Button>
+        </Link>
       </div>
       <PageHeader title={title} description={path} />
       <Panel title={path || t(strings.docs.title)}>

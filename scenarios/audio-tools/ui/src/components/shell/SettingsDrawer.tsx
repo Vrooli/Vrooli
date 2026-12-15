@@ -1,7 +1,7 @@
 import * as React from "react";
 import { X } from "lucide-react";
-import { Button } from "../ui/button";
-import { Select } from "../ui/select";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import {
   SUPPORTED_LOCALES,
   getCurrentLocale,
@@ -51,28 +51,30 @@ export function SettingsDrawer({ open, onClose }: Props) {
         <div className="flex-1 overflow-y-auto p-4">
           <Field label={t(strings.settings.themeLabel)}>
             <Select
+              options={[
+                { value: "light", label: t(strings.settings.themeLight) },
+                { value: "dark", label: t(strings.settings.themeDark) },
+                { value: "system", label: t(strings.settings.themeSystem) },
+              ]}
               value={preferences.theme}
               onChange={(e) => setTheme(e.currentTarget.value as "light" | "dark" | "system")}
               aria-label={t(strings.settings.themeLabel)}
-            >
-              <option value="light">{t(strings.settings.themeLight)}</option>
-              <option value="dark">{t(strings.settings.themeDark)}</option>
-              <option value="system">{t(strings.settings.themeSystem)}</option>
-            </Select>
+            />
           </Field>
 
           <Field label={t(strings.settings.fontScaleLabel)}>
             <Select
+              options={[
+                { value: "compact", label: t(strings.settings.fontScaleCompact) },
+                { value: "comfortable", label: t(strings.settings.fontScaleComfortable) },
+                { value: "large", label: t(strings.settings.fontScaleLarge) },
+              ]}
               value={preferences.fontScale}
               onChange={(e) =>
                 setFontScale(e.currentTarget.value as "compact" | "comfortable" | "large")
               }
               aria-label={t(strings.settings.fontScaleLabel)}
-            >
-              <option value="compact">{t(strings.settings.fontScaleCompact)}</option>
-              <option value="comfortable">{t(strings.settings.fontScaleComfortable)}</option>
-              <option value="large">{t(strings.settings.fontScaleLarge)}</option>
-            </Select>
+            />
           </Field>
 
           <Field label={t(strings.settings.motionLabel)}>

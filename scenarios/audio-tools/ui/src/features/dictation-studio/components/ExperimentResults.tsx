@@ -1,7 +1,7 @@
 import { FlaskConical, Loader2 } from "lucide-react";
 
-import { Button } from "../../../components/ui/button";
-import { Badge } from "../../../components/ui/badge";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { selectors } from "../../../consts/selectors";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";

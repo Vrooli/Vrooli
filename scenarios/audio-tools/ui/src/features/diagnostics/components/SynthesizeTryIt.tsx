@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Send } from "lucide-react";
 import { HostedSpeechFeature } from "@vrooli/proto-types/audio-tools/v1/hosted/hosted_pb";
 import { Panel } from "../../../components/ui/panel";
-import { Button } from "../../../components/ui/button";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
-import { Select } from "../../../components/ui/select";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
 import { listVoices, synthesize } from "../../../services/tts";
 import type { ProviderTrace } from "../../../services/diagnostics";
@@ -87,19 +87,18 @@ export function SynthesizeTryIt({ onTrace }: { onTrace: (t: ProviderTrace) => vo
             <label htmlFor="synthesize-destination" className="flex flex-col gap-1 text-xs text-app-muted-foreground">
               {t(strings.diagnostics.synthesizeDestination)}
               <Select id="synthesize-destination" value={hosted ? "hosted" : "standard"}
-                disabled={busy || pendingHosted} onChange={(e) => setHosted(e.currentTarget.value === "hosted")}>
-                <option value="standard">{t(strings.diagnostics.processingStandard)}</option>
-                <option value="hosted">{t(strings.diagnostics.processingHosted)}</option>
-              </Select>
+                options={[
+                  { value: "standard", label: t(strings.diagnostics.processingStandard) },
+                  { value: "hosted", label: t(strings.diagnostics.processingHosted) },
+                ]}
+                disabled={busy || pendingHosted} onChange={(e) => setHosted(e.currentTarget.value === "hosted")} />
             </label>
           ) : null}
           <label htmlFor="synthesize-voice" className="flex flex-col gap-1 text-xs text-app-muted-foreground">
             {t(strings.diagnostics.synthesizeVoiceLabel)}
             <Select id="synthesize-voice" value={hosted ? hostedVoice : voice} disabled={pendingHosted}
+              options={visibleVoices.map((v) => ({ value: v.id, label: v.name }))}
               onChange={(e) => (hosted ? setHostedVoice : setVoice)(e.currentTarget.value)} className="w-56">
-              {visibleVoices.map((v) => (
-                <option key={v.id} value={v.id}>{v.name}</option>
-              ))}
             </Select>
           </label>
           {!hosted || !busy ? (
@@ -110,7 +109,7 @@ export function SynthesizeTryIt({ onTrace }: { onTrace: (t: ProviderTrace) => vo
             </Button>
           ) : null}
           {pendingHosted ? (
-            <Button variant="outline" onClick={() => void cancel()} disabled={canceling}>
+            <Button variant="secondary" onClick={() => void cancel()} disabled={canceling}>
               {canceling ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               {t(canceling ? strings.diagnostics.synthesizeHostedCanceling : strings.diagnostics.synthesizeHostedCancel)}
             </Button>

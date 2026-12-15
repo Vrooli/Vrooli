@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Send } from "lucide-react";
 import { Panel } from "../../../components/ui/panel";
-import { Button } from "../../../components/ui/button";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
-import { Select } from "../../../components/ui/select";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
 import { listSummarizeModels, summarize, type ProviderTrace } from "../../../services/diagnostics";
 import type { ApiError } from "../../../api/client";
@@ -67,30 +67,28 @@ export function SummarizeTryIt({ onTrace }: { onTrace: (t: ProviderTrace) => voi
           >
             {t(strings.diagnostics.levelLabel)}
             <Select
+              options={[
+                { value: "light", label: t(strings.diagnostics.levelLight) },
+                { value: "moderate", label: t(strings.diagnostics.levelModerate) },
+                { value: "heavy", label: t(strings.diagnostics.levelHeavy) },
+              ]}
               id="summarize-level"
               value={level}
               onChange={(e) => setLevel(e.currentTarget.value as "light" | "moderate" | "heavy")}
               className="w-40"
-            >
-              <option value="light">{t(strings.diagnostics.levelLight)}</option>
-              <option value="moderate">{t(strings.diagnostics.levelModerate)}</option>
-              <option value="heavy">{t(strings.diagnostics.levelHeavy)}</option>
-            </Select>
+            />
           </label>
           <label htmlFor="summarize-model" className="flex flex-col gap-1 text-xs text-app-muted-foreground">
             {t(strings.diagnostics.summarizeModelLabel)}
             <Select
+              options={modelRows.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
               id="summarize-model"
               aria-describedby="summarize-model-notes"
               value={model}
               onChange={(e) => setModel(e.currentTarget.value)}
               className="w-48"
               disabled={modelRows.length === 0}
-            >
-              {modelRows.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
-              ))}
-            </Select>
+            />
           </label>
           <span className="max-w-sm text-xs text-app-muted-foreground" id="summarize-model-notes">
             {modelRows.find((candidate) => candidate.id === model)?.notes}

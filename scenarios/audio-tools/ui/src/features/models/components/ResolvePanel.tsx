@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Button } from "../../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Panel } from "../../../components/ui/panel";
-import { Select } from "../../../components/ui/select";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { StatusDot } from "../../../components/ui/status-dot";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
 import { useTranslation } from "../../../i18n";
@@ -67,6 +67,7 @@ export function ResolvePanel() {
             {t(strings.models.resolveCapabilityLabel)}
           </label>
           <Select
+            options={CAPABILITIES.map((value) => ({ value, label: capabilityLabel(value, t) }))}
             id="models-resolve-capability"
             value={capability}
             onChange={(event) => {
@@ -74,13 +75,7 @@ export function ResolvePanel() {
               setCapability(next);
               if (next !== "stt") setEngineId("");
             }}
-          >
-            {CAPABILITIES.map((value) => (
-              <option key={value} value={value}>
-                {capabilityLabel(value, t)}
-              </option>
-            ))}
-          </Select>
+          />
         </div>
 
         {capability === "stt" ? (

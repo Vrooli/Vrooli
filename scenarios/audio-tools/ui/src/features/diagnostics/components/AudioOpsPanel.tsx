@@ -1,9 +1,9 @@
 import { useCallback, useId, useRef, useState } from "react";
 import { Loader2, Play } from "lucide-react";
 import { Panel } from "../../../components/ui/panel";
-import { Button } from "../../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Select } from "../../../components/ui/select";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
@@ -169,16 +169,11 @@ function AudioOpsPanelBody({ op, onSelect }: { op: AudioOpSpec; onSelect: (id: s
         <label htmlFor="audio-op-select" className="flex flex-col gap-1 text-xs text-app-muted-foreground">
           {t(strings.diagnostics.audioOps.operationLabel)}
           <Select
+            options={audioOps.map((candidate) => ({ value: candidate.id, label: t(candidate.labelKey) }))}
             id="audio-op-select"
             value={op.id}
             onChange={(e) => onSelect(e.currentTarget.value)}
-          >
-            {audioOps.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {t(candidate.labelKey)}
-              </option>
-            ))}
-          </Select>
+          />
         </label>
 
         {basic.map((param) => (
@@ -340,17 +335,12 @@ function renderControl(
     case "select":
       return (
         <Select
+          options={(param.options ?? []).map((option) => ({ value: option.value, label: t(option.labelKey) }))}
           id={id}
           value={textValue(value)}
           required={param.required}
           onChange={(e) => onChange(e.currentTarget.value)}
-        >
-          {(param.options ?? []).map((option) => (
-            <option key={option.value} value={option.value}>
-              {t(option.labelKey)}
-            </option>
-          ))}
-        </Select>
+        />
       );
     case "text":
       return (

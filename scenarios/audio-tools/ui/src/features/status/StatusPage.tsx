@@ -12,7 +12,7 @@ import { Action, type LocalProvider } from "@vrooli/proto-types/audio-tools/v1/p
 import { CapabilityRow } from "./CapabilityRow";
 import { LogsDrawer } from "./LogsDrawer";
 import { PullModelModal } from "./PullModelModal";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 
@@ -134,22 +134,22 @@ export function StatusPage() {
                 return (
                   <div className="flex flex-wrap gap-2 pt-2">
                     {actions.has(Action.START) && (
-                      <Button size="sm" variant="outline" disabled={isPending} onClick={() => triggerStart(providerId)}>
+                      <Button size="sm" variant="secondary" disabled={isPending} onClick={() => triggerStart(providerId)}>
                         {t(strings.status.actionStart)}
                       </Button>
                     )}
                     {actions.has(Action.STOP) && (
-                      <Button size="sm" variant="outline" disabled={isPending} onClick={() => triggerStop(providerId)}>
+                      <Button size="sm" variant="secondary" disabled={isPending} onClick={() => triggerStop(providerId)}>
                         {t(strings.status.actionStop)}
                       </Button>
                     )}
                     {actions.has(Action.RESTART) && (
-                      <Button size="sm" variant="outline" disabled={isPending} onClick={() => triggerRestart(providerId)}>
+                      <Button size="sm" variant="secondary" disabled={isPending} onClick={() => triggerRestart(providerId)}>
                         {t(strings.status.actionRestart)}
                       </Button>
                     )}
                     {actions.has(Action.PULL_MODEL) && (
-                      <Button size="sm" variant="subtle" onClick={() => setPullOpen(true)}>
+                      <Button size="sm" variant="secondary" onClick={() => setPullOpen(true)}>
                         {t(strings.status.actionPullModel)}
                       </Button>
                     )}

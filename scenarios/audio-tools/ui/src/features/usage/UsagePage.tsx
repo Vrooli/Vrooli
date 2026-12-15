@@ -1,7 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Panel } from "../../components/ui/panel";
-import { Badge } from "../../components/ui/badge";
-import { Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import {
+  Table,
+  TableBody as TBody,
+  TableCell as TD,
+  TableHead as TH,
+  TableHeader as THead,
+  TableRow as TR,
+} from "@vrooli/react-component-library/Table/1";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { ApiErrorState } from "../../components/composites/ApiErrorState";
 import { LoadingRows } from "../../components/composites/LoadingRows";
@@ -61,7 +68,7 @@ export function UsagePage() {
         ) : recent.data?.ok && recent.data.data.length === 0 ? (
           <div className="p-4 text-sm text-app-muted-foreground">{t(strings.usage.recentEmpty)}</div>
         ) : recent.data?.ok ? (
-          <Table>
+          <Table mode="semantic">
             <THead>
               <TR>
                 <TH>{t(strings.usage.colTime)}</TH>

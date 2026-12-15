@@ -23,7 +23,8 @@
  * easier to follow.
  */
 import "@testing-library/jest-dom/vitest";
-import { afterEach, beforeEach, vi, type MockInstance } from "vitest";
+import { installConsoleGuard } from "@vrooli/api-base/testing";
+import { afterEach, beforeEach, vi } from "vitest";
 import { i18n, i18nReady } from "./i18n";
 
 // jsdom does not implement matchMedia. The shared VoiceInputButton and the
@@ -78,31 +79,17 @@ if (typeof globalThis.ResizeObserver === "undefined") {
   });
 }
 
-type ConsoleMethod = (...args: unknown[]) => void;
-let consoleError: MockInstance<ConsoleMethod>;
-let consoleWarn: MockInstance<ConsoleMethod>;
+let finishConsoleGuard: () => void;
 
 beforeEach(async () => {
   window.localStorage.clear();
   await i18nReady;
   await i18n.changeLanguage("cimode");
-  consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-  consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  finishConsoleGuard = installConsoleGuard();
 });
 
 afterEach(() => {
-  const errorCalls = consoleError.mock.calls;
-  const warnCalls = consoleWarn.mock.calls;
-  consoleError.mockRestore();
-  consoleWarn.mockRestore();
-
-  if (errorCalls.length > 0 || warnCalls.length > 0) {
-    const formatted = [
-      ...errorCalls.map((args: unknown[]) => `console.error: ${args.map(String).join(" ")}`),
-      ...warnCalls.map((args: unknown[]) => `console.warn: ${args.map(String).join(" ")}`),
-    ].join("\n");
-    throw new Error(`Unexpected console output during test:\n${formatted}`);
-  }
+  finishConsoleGuard();
 });
 
 // Process-wide spy by intent — axe-core probes canvas during every a11y

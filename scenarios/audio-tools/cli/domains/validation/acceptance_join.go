@@ -64,10 +64,11 @@ func (h *handlers) runAcceptanceJoin(ctx cliapp.RunContext) error {
 		return fmt.Errorf("encode acceptance join: %w", err)
 	}
 	artifact := "audio-tools:acceptance-join:" + now.Format("20060102T150405.000000000Z") + ":" + hex.EncodeToString(digest[:8])
+	complete := acceptanceJoinPassed(missing)
 	_, err = client.RecordQualificationEvidence(context.Background(), connect.NewRequest(&experimentv1.RecordQualificationEvidenceRequest{Evidence: &experimentv1.QualificationEvidence{
 		EngineId: "acceptance-join", ModelId: acceptanceTargetRevision, Strategy: "composite", PolicyProfile: "policy-v1",
 		Kind:   experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE,
-		Passed: true, ArtifactRef: artifact,
+		Passed: complete, ArtifactRef: artifact,
 		Notes:       "owner-validated composite acceptance join; per-row source artifacts and simulated/native lanes retained in machine_json",
 		MachineJson: string(machine), ObservedAt: timestamppb.New(now),
 	}}))
@@ -75,11 +76,19 @@ func (h *handlers) runAcceptanceJoin(ctx cliapp.RunContext) error {
 		return cliapp.WrapAPIError("record acceptance join", err, nil)
 	}
 	if ctx.JSON() {
-		return json.NewEncoder(ctx.Stdout()).Encode(map[string]any{"passed": true, "acceptance_complete": len(missing) == 0, "missing_rows": missing, "artifact_ref": artifact, "source_count": len(sources), "build": build})
+		if err := json.NewEncoder(ctx.Stdout()).Encode(map[string]any{"passed": complete, "acceptance_complete": complete, "missing_rows": missing, "artifact_ref": artifact, "source_count": len(sources), "build": build}); err != nil {
+			return err
+		}
+	} else {
+		fmt.Fprintf(ctx.Stdout(), "acceptance evidence joined: %s (%d fresh owner sources; %d required rows unavailable)\n", artifact, len(sources), len(missing))
 	}
-	fmt.Fprintf(ctx.Stdout(), "acceptance evidence joined: %s (%d fresh owner sources; %d required rows unavailable)\n", artifact, len(sources), len(missing))
+	if !complete {
+		return fmt.Errorf("acceptance join incomplete: %d of %d required evidence rows are unavailable", len(missing), len(compositeRequiredRows))
+	}
 	return nil
 }
+
+func acceptanceJoinPassed(missingRows []string) bool { return len(missingRows) == 0 }
 
 func acceptanceJoinMachineJSON(sources map[string]compositeSource, missing []string) ([]byte, string, [32]byte, error) {
 	refs := make([]string, 0, len(sources))

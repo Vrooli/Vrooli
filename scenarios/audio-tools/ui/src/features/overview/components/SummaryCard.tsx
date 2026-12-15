@@ -1,4 +1,4 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { StatusDot } from "../../../components/ui/status-dot";
 
 export function SummaryCard({
@@ -20,8 +20,7 @@ export function SummaryCard({
     <Card>
       <CardContent>
         <CardHeader
-          className="items-center justify-between gap-2"
-          style={{ flexDirection: "row", borderBlockEnd: "none", padding: 0 }}
+          className="items-center justify-between gap-2 flex-row p-0" data-style-border-block-end="none"
         >
           <CardTitle>{title}</CardTitle>
           <span className="text-app-muted-foreground">{icon}</span>

@@ -1,4 +1,4 @@
-import { Card, CardContent, CardDescription, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardDescription, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 

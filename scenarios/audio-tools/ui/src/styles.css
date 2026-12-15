@@ -19,3 +19,6 @@ body {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+/* ADP-30bb static style contract */
+[data-style-border-block-end="none"] { border-block-end: none; }

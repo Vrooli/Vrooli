@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, RefreshCw } from "lucide-react";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Panel } from "../../../components/ui/panel";
-import { pushToast } from "../../../components/ui/toast";
 import { selectors } from "../../../consts/selectors";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
@@ -31,6 +31,7 @@ import { useExperimentStream } from "../useExperimentStream";
 
 export function ExperimentLabView() {
   const { t } = useTranslation();
+  const { push } = useToastActions();
   const qc = useQueryClient();
   const [input, setInput] = useState<StartExperimentInput>(() => defaultInput());
   const [selectedId, setSelectedId] = useState("");
@@ -67,7 +68,7 @@ export function ExperimentLabView() {
         at: row.createdAt,
       });
       void qc.invalidateQueries({ queryKey: ["experiments", "list"] });
-      pushToast({ title: t(strings.dictationStudio.experimentStarted) });
+      push({ title: t(strings.dictationStudio.experimentStarted) });
     },
   });
 
@@ -149,7 +150,7 @@ export function ExperimentLabView() {
         actions={
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             data-testid={selectors.dictationStudio.refreshExperiments}
             onClick={() => void history.refetch()}

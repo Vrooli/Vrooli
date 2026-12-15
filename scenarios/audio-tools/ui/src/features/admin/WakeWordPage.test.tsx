@@ -22,7 +22,7 @@ vi.mock("./wakeWordRecorder", () => ({
   recordWakeWordSample: () => recordWakeWordSample(),
 }));
 
-vi.mock("../../components/ui/toast", () => ({ pushToast: vi.fn() }));
+vi.mock("@vrooli/react-component-library/ToastManager/1", () => ({ useToastActions: () => ({ push: vi.fn() }) }));
 
 import { WakeWordPage } from "./WakeWordPage";
 

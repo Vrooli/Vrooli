@@ -1,8 +1,8 @@
 import { useRef } from "react";
 import { Play } from "lucide-react";
 
-import { Button } from "../../../components/ui/button";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
@@ -46,7 +46,7 @@ export function PromptPlayback({ prompt, onChange, readOnly = false, audioUrl }:
         rows={3}
       />
       <div>
-        <Button type="button" variant="outline" size="sm" onClick={play} disabled={!audioUrl}>
+        <Button type="button" variant="secondary" size="sm" onClick={play} disabled={!audioUrl}>
           <Play className="h-4 w-4" aria-hidden="true" />
           {t(strings.dictationStudio.playPrompt)}
         </Button>

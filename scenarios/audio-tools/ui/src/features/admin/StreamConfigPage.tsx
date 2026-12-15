@@ -3,12 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 
 import { Panel } from "../../components/ui/panel";
-import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 import { ApiErrorState } from "../../components/composites/ApiErrorState";
 import { LoadingRows } from "../../components/composites/LoadingRows";
-import { pushToast } from "../../components/ui/toast";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
@@ -41,6 +41,7 @@ interface PendingSwitch {
 
 export function StreamConfigPage() {
   const { t } = useTranslation();
+  const { push } = useToastActions();
   const qc = useQueryClient();
   const engines = useQuery({ queryKey: ["stt", "engines"], queryFn: listEngines });
   const config = useQuery({ queryKey: ["stream", "config"], queryFn: getVoiceStreamConfig });
@@ -73,7 +74,7 @@ export function StreamConfigPage() {
         qc.invalidateQueries({ queryKey: ["stt", "engines"] }),
         qc.invalidateQueries({ queryKey: ["stream", "config"] }),
       ]);
-      pushToast({
+      push({
         title: engineId === ""
           ? t(strings.streamConfigAdmin.automaticEngineSaved)
           : t(strings.streamConfigAdmin.switchSuccess, { engine: target?.displayName ?? engineId }),
@@ -334,7 +335,7 @@ function EngineModelFacts({ engineId, modelsQuery }: EngineModelFactsProps) {
           <span>{t(strings.streamConfigAdmin.modelsLoadError)}</span>
           <Button
             type="button"
-            variant="link"
+            variant="ghost"
             size="sm"
             className="h-auto p-0 text-xs"
             onClick={() => void modelsQuery.refetch()}

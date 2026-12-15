@@ -10,7 +10,7 @@ import {
   preloadCanonicalPcmCapture,
 } from "../../../audio-integration";
 import { VoiceInputButton } from "@vrooli/react-component-library/VoiceInputButton/4";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { AppNavigationGuard } from "../../../components/AppShell";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
@@ -702,7 +702,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
         {!virtualCaptureEnabled ? (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             aria-pressed={wakeStatus !== "off"}
             disabled={state === "preparing" || state === "recording" || state === "transcribing" || savingDeparture}
             onClick={() => void toggleWake()}
@@ -713,7 +713,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
         {state === "transcribing" ? (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             data-testid={selectors.dictationStudio.recordCancel}
             onClick={cancel}
           >
@@ -722,7 +722,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
           </Button>
         ) : null}
         {state === "failed" || state === "cancelled" ? (
-          <Button type="button" variant="outline" onClick={() => void start()} disabled={savingDeparture}>
+          <Button type="button" variant="secondary" onClick={() => void start()} disabled={savingDeparture}>
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             {t(strings.dictationStudio.retryRecording)}
           </Button>
@@ -798,7 +798,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
             <dt className="text-app-muted-foreground">{t(strings.dictationStudio.turnTerminalOutcome)}</dt><dd>{diagnostic.terminalReason ?? t(strings.dictationStudio.turnInProgress)}</dd>
           </dl>
           <p className="mt-2 text-xs text-app-muted-foreground">{t(strings.dictationStudio.turnDiagnosticPrivacy)}</p>
-          <Button type="button" variant="outline" className="mt-2" data-testid={selectors.dictationStudio.exportDiagnostic} onClick={exportDiagnostic}>
+          <Button type="button" variant="secondary" className="mt-2" data-testid={selectors.dictationStudio.exportDiagnostic} onClick={exportDiagnostic}>
             {t(strings.dictationStudio.exportDiagnostic)}
           </Button>
         </details>

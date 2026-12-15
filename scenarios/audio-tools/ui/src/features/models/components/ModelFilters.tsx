@@ -1,6 +1,6 @@
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Panel } from "../../../components/ui/panel";
-import { Select } from "../../../components/ui/select";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { CAPABILITIES, capabilityLabel } from "../modelDisplay";
@@ -36,17 +36,14 @@ export function ModelFilters({ value, onChange }: Props) {
             {t(strings.models.capabilityLabel)}
           </label>
           <Select
+            options={[
+              { value: "", label: t(strings.models.allCapabilities) },
+              ...CAPABILITIES.map((capability) => ({ value: capability, label: capabilityLabel(capability, t) })),
+            ]}
             id="models-filter-capability"
             value={value.capability}
             onChange={(event) => update({ capability: event.target.value })}
-          >
-            <option value="">{t(strings.models.allCapabilities)}</option>
-            {CAPABILITIES.map((capability) => (
-              <option key={capability} value={capability}>
-                {capabilityLabel(capability, t)}
-              </option>
-            ))}
-          </Select>
+          />
         </div>
 
         <div className="flex flex-col gap-1">

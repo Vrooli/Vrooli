@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { Button } from "./button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { expectNoA11yViolations, renderWithProviders } from "../../test-utils";
 
 describe("Button accessibility", () => {

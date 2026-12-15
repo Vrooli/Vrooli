@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { buildApiUrl } from "@vrooli/api-base";
 import { REST_API_BASE } from "../../api/base";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Panel } from "../../components/ui/panel";
 import type { AppNavigationGuard } from "../../components/AppShell";
 import { strings } from "../../consts/strings";
@@ -255,7 +255,7 @@ export function CloneAudition() {
           <Button type="button" onClick={() => void audition()} disabled={phase !== "approved" || !text.trim()}>
             {t(strings.cloneAudition.run)}
           </Button>
-          <Button type="button" variant="outline" onClick={() => void clear()}
+          <Button type="button" variant="secondary" onClick={() => void clear()}
             disabled={phase === "revoking" || (!reference && !outputURL && !text)}>
             {t(strings.cloneAudition.clear)}
           </Button>

@@ -107,24 +107,26 @@ func (h *handlers) resolveReport(ctx cliapp.OperationContext, response *modelsv1
 }
 
 const (
-	idWidth         = 30
-	capabilityWidth = 10
-	readinessWidth  = 12
-	commercialWidth = 11
-	licenseWidth    = 18
-	sizeWidth       = 12
+	idWidth            = 30
+	capabilityWidth    = 10
+	readinessWidth     = 12
+	commercialWidth    = 11
+	licenseWidth       = 18
+	sizeWidth          = 12
+	qualificationWidth = 15
 )
 
 // formatRecordRow is the single ModelRecord -> row formatter shared by the
 // `list` table and the `resolve` selection block.
 func formatRecordRow(record *modelsv1.ModelRecord) string {
-	return fmt.Sprintf("%-*s %-*s %-*s %-*s %-*s %-*s %s",
+	return fmt.Sprintf("%-*s %-*s %-*s %-*s %-*s %-*s %-*s %s",
 		idWidth, truncateField(record.GetId(), idWidth),
 		capabilityWidth, truncateField(orDash(record.GetCapability()), capabilityWidth),
 		readinessWidth, truncateField(readinessLabel(record.GetReadiness()), readinessWidth),
 		commercialWidth, truncateField(commercialLabel(record.GetCommercialUse()), commercialWidth),
 		licenseWidth, truncateField(orDash(record.GetLicense()), licenseWidth),
 		sizeWidth, formatSize(record.GetSizeMbApprox()),
+		qualificationWidth, qualificationLabel(record.GetQualificationStatus()),
 		defaultLabel(record),
 	)
 }
@@ -133,13 +135,14 @@ func formatRecordTable(records []*modelsv1.ModelRecord) []string {
 	if len(records) == 0 {
 		return []string{"(no models matched the filters)"}
 	}
-	rows := []string{fmt.Sprintf("%-*s %-*s %-*s %-*s %-*s %-*s %s",
+	rows := []string{fmt.Sprintf("%-*s %-*s %-*s %-*s %-*s %-*s %-*s %s",
 		idWidth, "ID",
 		capabilityWidth, "CAPABILITY",
 		readinessWidth, "READINESS",
 		commercialWidth, "COMMERCIAL",
 		licenseWidth, "LICENSE",
 		sizeWidth, "SIZE",
+		qualificationWidth, "QUALIFICATION",
 		"DEFAULT",
 	)}
 	for _, record := range records {
@@ -155,6 +158,10 @@ func formatFacts(record *modelsv1.ModelRecord) []string {
 		"  license:   " + orDash(record.GetLicense()),
 		"  roles:     " + joinOrDash(record.GetRoles()),
 		"  size:      " + formatSize(record.GetSizeMbApprox()),
+		"  qualification: " + qualificationLabel(record.GetQualificationStatus()),
+	}
+	if strings.TrimSpace(record.GetQualificationNote()) != "" {
+		facts = append(facts, "  qualification note: "+strings.TrimSpace(record.GetQualificationNote()))
 	}
 	if len(record.GetEngineDefaults()) > 0 {
 		facts = append(facts, "  engine defaults: "+strings.Join(record.GetEngineDefaults(), ","))
@@ -212,6 +219,14 @@ func defaultLabel(record *modelsv1.ModelRecord) string {
 		return "yes"
 	}
 	return "-"
+}
+
+func qualificationLabel(status string) string {
+	status = strings.TrimSpace(status)
+	if status == "" {
+		return "unknown"
+	}
+	return status
 }
 
 func joinOrDash(values []string) string {

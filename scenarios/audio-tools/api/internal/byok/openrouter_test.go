@@ -170,13 +170,16 @@ func TestOpenRouterSummarizeBoundsAndValidatesCLIResponse(t *testing.T) {
 func TestOpenRouterChildEnvironmentFiltersInheritedCredentials(t *testing.T) {
 	env := envMap(openRouterChildEnv([]string{
 		"PATH=/bin", "HOME=/tmp/home", "OPENROUTER_API_KEY=inherited",
-		"OPENROUTER_API_BASE=https://openrouter.invalid/v1", "UNRELATED_TOKEN=secret",
+		"OPENROUTER_API_BASE=https://openrouter.invalid/v1", "OPENROUTER_CREDENTIALS_FILE=/tmp/legacy-key.json", "UNRELATED_TOKEN=secret",
 	}))
 	if env["PATH"] != "/bin" || env["HOME"] != "/tmp/home" || env["OPENROUTER_API_BASE"] != "https://openrouter.invalid/v1" {
 		t.Fatalf("safe runtime configuration missing: %v", env)
 	}
 	if _, ok := env["OPENROUTER_API_KEY"]; ok {
 		t.Fatalf("inherited key forwarded: %v", env)
+	}
+	if _, ok := env["OPENROUTER_CREDENTIALS_FILE"]; ok {
+		t.Fatalf("legacy credential-file path forwarded: %v", env)
 	}
 	if _, ok := env["UNRELATED_TOKEN"]; ok {
 		t.Fatalf("unrelated token forwarded: %v", env)

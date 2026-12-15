@@ -18,7 +18,7 @@ Ranking is deterministic:
 3. commercial clarity (`yes` > `unknown` > `no`)
 4. model id ascending
 
-Only `available` records are default-eligible. A default candidate must also carry the `default` role; a merely available record is an alternative, not a default. A `candidate`, `experimental`, or `watch` record may carry the `default` role only with `allow_default: true`, and availability still ranks first among default candidates. `CommercialDefaultFor` fails closed: it returns only records whose `commercial_use` is explicitly `yes`.
+Routing eligibility and quality qualification are separate. A legacy code allowlist may keep a named route selectable while it lacks owner-verified promotion evidence; the model API and CLI report that record as unqualified until the owner verification succeeds. This preserves routing compatibility without presenting it as quality-qualified. Only `available` records are default-eligible unless a named legacy exception applies. A default candidate must also carry the `default` role; a merely available record is an alternative, not a default. A `candidate`, `experimental`, or `watch` record may carry the `default` role only with `allow_default: true`, and availability still ranks first among default candidates. `CommercialDefaultFor` fails closed: it returns only records whose `commercial_use` is explicitly `yes`.
 
 An STT record may additionally declare `engine_defaults` for an engine-specific model choice. `DefaultForEngine` and `model resolve --engine` honor that declaration without changing the generic capability default; these routes use the same evidence gate and commercial filter.
 

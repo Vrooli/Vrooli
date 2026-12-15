@@ -1,14 +1,16 @@
-import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { getProxyInfo } from "@vrooli/api-base";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
+import { ToastManagerProvider, useToastActions, type ToastInput } from "@vrooli/react-component-library/ToastManager/1";
 import { AppShell } from "./components/AppShell";
-import { Toaster } from "./components/ui/toast";
 import { PreferencesProvider } from "./hooks/usePreferences";
 import { useTranslation } from "./i18n";
 import { strings } from "./consts/strings";
 import { OverviewPage } from "./features/overview/OverviewPage";
 
 const DiagnosticsPage = lazy(() => import("./features/diagnostics/DiagnosticsPage").then((m) => ({ default: m.DiagnosticsPage })));
+const DeviceCapturePage = lazy(() => import("./features/device-capture/DeviceCapturePage").then((m) => ({ default: m.DeviceCapturePage })));
 const StatusPage = lazy(() => import("./features/status/StatusPage").then((m) => ({ default: m.StatusPage })));
 const ConfigurationPage = lazy(() => import("./features/configuration/ConfigurationPage").then((m) => ({ default: m.ConfigurationPage })));
 const VoicesPage = lazy(() => import("./features/voices/VoicesPage").then((m) => ({ default: m.VoicesPage })));
@@ -34,34 +36,56 @@ function getRouterBasename(): string {
 export default function App() {
   const basename = getRouterBasename();
   return (
-    <PreferencesProvider>
-      <BrowserRouter basename={basename}>
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route element={<AppShell />}>
-              <Route index element={<OverviewPage />} />
-              <Route path="diagnostics" element={<AudioIntegrationRoute><DiagnosticsPage /></AudioIntegrationRoute>} />
-              <Route path="dictation-studio" element={<AudioIntegrationRoute><DictationStudioPage /></AudioIntegrationRoute>} />
-              <Route path="conversation" element={<ConversationPage />} />
-              <Route path="status" element={<StatusPage />} />
-              <Route path="configuration" element={<ConfigurationPage />} />
-              <Route path="voices" element={<VoicesPage />} />
-              <Route path="models" element={<ModelsPage />} />
-              <Route path="usage" element={<UsagePage />} />
-              <Route path="docs" element={<DocsPage />} />
-              <Route path="docs/*" element={<DocViewerPage />} />
-              <Route path="admin/speaker-verification" element={<SpeakerVerificationPage />} />
-              <Route path="admin/wake-word" element={<WakeWordPage />} />
-              <Route path="admin/stream-config" element={<AudioIntegrationRoute><StreamConfigPage /></AudioIntegrationRoute>} />
-              <Route path="overview" element={<Navigate to="/" replace />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Route>
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
-      <Toaster />
-    </PreferencesProvider>
+    <ToastManagerProvider>
+      <PreferencesProvider>
+        <BrowserRouter basename={basename}>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route element={<AppShell />}>
+                <Route index element={<OverviewPage />} />
+                <Route path="diagnostics" element={<AudioIntegrationRoute><DiagnosticsPage /></AudioIntegrationRoute>} />
+                <Route path="device-capture" element={<AudioIntegrationRoute><DeviceCapturePage /></AudioIntegrationRoute>} />
+                <Route path="dictation-studio" element={<AudioIntegrationRoute><DictationStudioPage /></AudioIntegrationRoute>} />
+                <Route path="conversation" element={<ConversationPage />} />
+                <Route path="status" element={<StatusPage />} />
+                <Route path="configuration" element={<ConfigurationPage />} />
+                <Route path="voices" element={<VoicesPage />} />
+                <Route path="models" element={<ModelsPage />} />
+                <Route path="usage" element={<UsagePage />} />
+                <Route path="docs" element={<DocsPage />} />
+                <Route path="docs/*" element={<DocViewerPage />} />
+                <Route path="admin/speaker-verification" element={<SpeakerVerificationPage />} />
+                <Route path="admin/wake-word" element={<WakeWordPage />} />
+                <Route path="admin/stream-config" element={<AudioIntegrationRoute><StreamConfigPage /></AudioIntegrationRoute>} />
+                <Route path="overview" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Routes>
+          </Suspense>
+          <FallbackToastBridge />
+        </BrowserRouter>
+        <Toast />
+      </PreferencesProvider>
+    </ToastManagerProvider>
   );
+}
+
+function FallbackToastBridge() {
+  const { push } = useToastActions();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleNotice = (event: Event) => push((event as CustomEvent<ToastInput>).detail);
+    const handleNavigate = (event: Event) => navigate((event as CustomEvent<string>).detail);
+    window.addEventListener("audio-tools:fallback-notice", handleNotice);
+    window.addEventListener("audio-tools:navigate", handleNavigate);
+    return () => {
+      window.removeEventListener("audio-tools:fallback-notice", handleNotice);
+      window.removeEventListener("audio-tools:navigate", handleNavigate);
+    };
+  }, [navigate, push]);
+
+  return null;
 }
 
 function RouteFallback() {

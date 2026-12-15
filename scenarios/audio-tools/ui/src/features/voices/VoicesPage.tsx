@@ -3,11 +3,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Pencil } from "lucide-react";
 
 import { Panel } from "../../components/ui/panel";
-import { Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
+import {
+  Table,
+  TableBody as TBody,
+  TableCell as TD,
+  TableHead as TH,
+  TableHeader as THead,
+  TableRow as TR,
+} from "@vrooli/react-component-library/Table/1";
 import { StatusDot } from "../../components/ui/status-dot";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { pushToast } from "../../components/ui/toast";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { ApiErrorState } from "../../components/composites/ApiErrorState";
 import { LoadingRows } from "../../components/composites/LoadingRows";
@@ -33,6 +40,7 @@ interface EditTarget {
 
 export function VoicesPage() {
   const { t } = useTranslation();
+  const { push } = useToastActions();
   const qc = useQueryClient();
   const overrides = useQuery({ queryKey: ["settings", "voices"], queryFn: getVoiceOverrides });
   const ttsStatus = useQuery({ queryKey: ["tts", "status"], queryFn: getStatus, refetchInterval: 30_000 });
@@ -56,9 +64,9 @@ export function VoicesPage() {
     onSuccess: (result, vars) => {
       if (!result.ok) {
         setSaveError(t(strings.voices.saveError));
-        pushToast({
+        push({
           title: t(strings.voices.saveError),
-          body: result.error.message,
+          message: result.error.message,
         });
         return;
       }
@@ -66,7 +74,7 @@ export function VoicesPage() {
       setEditing(null);
       setDraft("");
       setSaveError(null);
-      pushToast({
+      push({
         title:
           vars.adapterVoice === ""
             ? t(strings.voices.deleted)
@@ -75,9 +83,9 @@ export function VoicesPage() {
     },
     onError: (error) => {
       setSaveError(t(strings.voices.saveError));
-      pushToast({
+      push({
         title: t(strings.voices.saveError),
-        body: error instanceof Error ? error.message : String(error),
+          message: error instanceof Error ? error.message : String(error),
       });
     },
   });
@@ -132,7 +140,7 @@ export function VoicesPage() {
             <ApiErrorState error={overrides.data.error} onRetry={() => void overrides.refetch()} />
           </div>
         ) : (
-          <Table>
+          <Table mode="semantic">
             <THead>
               <TR>
                 <TH>{t(strings.voices.canonicalHeader)}</TH>

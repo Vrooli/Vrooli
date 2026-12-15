@@ -238,6 +238,19 @@ func (e PromotionEvidence) Qualified() bool {
 	return true
 }
 
+// QualificationState separates owner-verified promotion from the eligibility
+// to route an existing default. In particular, a code-owned legacy exception
+// may keep a model selectable while its qualification remains unqualified.
+func (m Model) QualificationState(ownerVerified bool) (status, note string) {
+	if ownerVerified {
+		return "qualified", ""
+	}
+	if legacyExceptionAllowed(m.ID, m.Promotion.LegacyException) {
+		return "unqualified", "Legacy routing exception: " + m.Promotion.LegacyException
+	}
+	return "unqualified", "Owner-verified corpus-quality, latency, memory, platform, and license receipts are absent or have not passed."
+}
+
 // Pricing records published provider rates without any authorization,
 // credential, estimate, or settlement policy. Rates are integer micro-USD per declared unit.
 type Pricing struct {

@@ -33,7 +33,7 @@ func (c *Catalog) RenderMarkdown() string {
 	b.WriteString("2. role signature (`default` > `fast` > `quality` > `edge`)\n")
 	b.WriteString("3. commercial clarity (`yes` > `unknown` > `no`)\n")
 	b.WriteString("4. model id ascending\n\n")
-	b.WriteString("Only `available` records are default-eligible. A default candidate must also carry the `default` ")
+	b.WriteString("Routing eligibility and quality qualification are separate. A legacy code allowlist may keep a named route selectable while it lacks owner-verified promotion evidence; the model API and CLI report that record as unqualified until the owner verification succeeds. This preserves routing compatibility without presenting it as quality-qualified. Only `available` records are default-eligible unless a named legacy exception applies. A default candidate must also carry the `default` ")
 	b.WriteString("role; a merely available record is an alternative, not a default. A `candidate`, ")
 	b.WriteString("`experimental`, or `watch` record may carry the `default` role only with ")
 	b.WriteString("`allow_default: true`, and availability still ranks first among default candidates. ")

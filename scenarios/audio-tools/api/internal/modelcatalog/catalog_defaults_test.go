@@ -9,6 +9,24 @@ import (
 	"testing"
 )
 
+func TestQualificationStateSeparatesLegacyRoutingFromPromotion(t *testing.T) {
+	model, ok := Default().ByID("whisper-small")
+	if !ok {
+		t.Fatal("whisper-small missing from default catalog")
+	}
+	if !model.DefaultEligible() {
+		t.Fatal("authorized legacy route should remain selectable")
+	}
+	status, note := model.QualificationState(false)
+	if status != "unqualified" || !strings.Contains(note, "Legacy routing exception") {
+		t.Fatalf("legacy route qualification = %q, %q", status, note)
+	}
+	status, note = model.QualificationState(true)
+	if status != "qualified" || note != "" {
+		t.Fatalf("verified route qualification = %q, %q", status, note)
+	}
+}
+
 func TestCommercialDefaultExplainsHostMemoryMismatch(t *testing.T) {
 	_, err := Default().CommercialDefaultFor(CapabilitySummarize, "en", Platform{
 		OS: "linux", Arch: "amd64", RAMGB: 4, CPULimit: 2,

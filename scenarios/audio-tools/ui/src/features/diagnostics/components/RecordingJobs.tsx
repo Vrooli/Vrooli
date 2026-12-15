@@ -3,7 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { newSessionIdentity } from "@vrooli/audio-capture-browser";
 import { RecordingJobStatus } from "@vrooli/proto-types/audio-tools/v1/stt/recording_jobs_pb";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { transcriptionResult, type ProviderTrace } from "../../../services/diagnostics";
@@ -167,7 +167,7 @@ export function RecordingJobs({ file, disabled, onTrace }: {
           <h3 id={scope} className="text-sm font-semibold text-app-foreground">{t(copy.title)}</h3>
           <p id={`${scope}-disclosure`} className="mt-1 text-sm text-app-muted-foreground">{t(copy.disclosure)}</p>
         </div>
-        <Button variant="outline" type="button" onClick={() => submitFile()} aria-describedby={`${scope}-disclosure`}
+        <Button variant="secondary" type="button" onClick={() => submitFile()} aria-describedby={`${scope}-disclosure`}
           disabled={!file || disabled || !list.isSuccess || submit.isPending || savedSelection || tooLarge}>
           {t(needsStaging ? copy.uploadSubmit : submit.isPending ? copy.submitting : copy.submit)}
         </Button>
@@ -221,7 +221,7 @@ export function RecordingJobs({ file, disabled, onTrace }: {
         <div role="alert" className="text-sm text-app-muted-foreground">
           {t(errorCopy)}
           {uploadNeedsReplacement && (
-            <Button variant="outline" size="sm" type="button" disabled={!list.isSuccess || disabled}
+            <Button variant="secondary" size="sm" type="button" disabled={!list.isSuccess || disabled}
               onClick={() => submitFile(true)}>{t(copy.uploadStartNew)}</Button>
           )}
         </div>
@@ -276,13 +276,13 @@ export function RecordingJobs({ file, disabled, onTrace }: {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {canOpen && (
-                      <Button variant="outline" size="sm" type="button" aria-expanded={showingResult}
+                      <Button variant="secondary" size="sm" type="button" aria-expanded={showingResult}
                         onClick={() => setSelected(showingResult ? "" : job.jobId)}>
                         {t(showingResult ? copy.hideResult : openLabel)}
                       </Button>
                     )}
                     {(isActive(job.status) || retry) && (
-                      <Button variant="outline" size="sm" type="button" disabled={transition.isPending}
+                      <Button variant="secondary" size="sm" type="button" disabled={transition.isPending}
                         onClick={() => transition.mutate({ jobId: job.jobId, action: retry ? "retry" : "cancel" })}>
                         {t(retry ? copy.retry : copy.cancel)}
                       </Button>
@@ -296,7 +296,7 @@ export function RecordingJobs({ file, disabled, onTrace }: {
                 )}
                 {showingResult && detail.isPending && <p role="status" className="text-sm text-app-muted-foreground">{t(copy.loadingResult)}</p>}
                 {showingResult && (detail.isError || (detail.isSuccess && !partial && !transcript)) && (
-                  <Button variant="outline" size="sm" type="button" disabled={detail.isFetching}
+                  <Button variant="secondary" size="sm" type="button" disabled={detail.isFetching}
                     onClick={() => void detail.refetch()}>
                     {t(copy.reloadResult)}
                   </Button>

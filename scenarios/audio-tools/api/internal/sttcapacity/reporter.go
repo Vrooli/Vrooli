@@ -17,17 +17,15 @@
 // host dictation tool and browser clients audio-tools never sees. There is
 // exactly ONE reporter per resource; whisper is deliberately NOT in scope here.
 //
-// It is strictly advisory and best-effort: a missing vrooli binary, a resource
-// with no live claim, or any CLI error is swallowed. Capacity reporting NEVER
+// It is strictly advisory and best-effort: an unavailable ledger, a resource
+// with no live claim, or any ledger error is swallowed. Capacity reporting NEVER
 // affects transcription.
 package sttcapacity
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 
-	"audio-tools/internal/controlplane"
+	"github.com/vrooli/vrooli/packages/capacity/companion"
 )
 
 // allowedResources is the whitelist of backing STT resources whose capacity
@@ -50,66 +48,46 @@ type Reporter interface {
 	Idle(ctx context.Context, claimID string)
 }
 
-// CLIReporter is the production Reporter. It speaks the sanctioned
-// `vrooli capacity …` CLI (plan §8.4) so audio-tools never couples to the
-// broker's storage internals.
-type CLIReporter struct {
-	controlPlane *controlplane.Client
+// LedgerReporter is the production Reporter. It reads and updates the resource's
+// claim in the host capacity ledger in this process, through the shared
+// companion's exact-claim selection, so audio-tools never shells out and never
+// couples to the broker's storage internals.
+type LedgerReporter struct {
+	// Ledger is the host capacity ledger. nil makes every method a no-op.
+	Ledger companion.Ledger
 }
 
-// NewCLIReporter resolves the vrooli binary once at startup. The returned
-// reporter is safe even when the binary is missing (every method no-ops).
-func NewCLIReporter() *CLIReporter {
-	return &CLIReporter{controlPlane: controlplane.New()}
-}
-
-func (r *CLIReporter) run(ctx context.Context, args ...string) ([]byte, error) {
-	if r.controlPlane == nil || !r.controlPlane.Available() {
-		return nil, fmt.Errorf("vrooli binary not found on PATH")
-	}
-	return r.controlPlane.Run(ctx, args...)
-}
-
-type listResponse struct {
-	Claims []struct {
-		ClaimID string `json:"claim_id"`
-		OwnerID string `json:"owner_id"`
-	} `json:"claims"`
+// NewLedgerReporter reports through the host ledger, opened on first use. A
+// ledger that is unavailable makes every method a no-op.
+func NewLedgerReporter() *LedgerReporter {
+	return &LedgerReporter{Ledger: &companion.HostLedger{}}
 }
 
 // Active resolves the resource's active capacity claim and marks it
 // activity=active, returning the claim id (or "" if none/failed).
-func (r *CLIReporter) Active(ctx context.Context, resource string) string {
-	if r.controlPlane == nil || !r.controlPlane.Available() || resource == "" {
+func (r *LedgerReporter) Active(ctx context.Context, resource string) string {
+	if r.Ledger == nil || resource == "" {
 		return ""
 	}
 	if _, ok := allowedResources[resource]; !ok {
 		return ""
 	}
-	out, err := r.run(ctx, "capacity", "list", "--owner", resource, "--active", "--json")
-	if err != nil {
+	claim, ok := companion.Reporter{Resource: resource, Ledger: r.Ledger}.ActiveClaim(ctx)
+	if !ok {
 		return ""
 	}
-	var resp listResponse
-	if err := json.Unmarshal(out, &resp); err != nil {
+	// Generation zero is the current one: the caller is the truth source for
+	// its own session, so the last writer wins.
+	if _, err := r.Ledger.Activity(ctx, claim.ClaimID, 0, "active"); err != nil {
 		return ""
 	}
-	for _, c := range resp.Claims {
-		if c.OwnerID == resource && c.ClaimID != "" {
-			// activity auto-resolves the generation server-side, so no --generation.
-			if _, err := r.run(ctx, "capacity", "activity", "--claim-id", c.ClaimID, "--state", "active", "--json"); err != nil {
-				return ""
-			}
-			return c.ClaimID
-		}
-	}
-	return ""
+	return claim.ClaimID
 }
 
 // Idle marks the given claim activity=idle (best-effort).
-func (r *CLIReporter) Idle(ctx context.Context, claimID string) {
-	if r.controlPlane == nil || !r.controlPlane.Available() || claimID == "" {
+func (r *LedgerReporter) Idle(ctx context.Context, claimID string) {
+	if r.Ledger == nil || claimID == "" {
 		return
 	}
-	_, _ = r.run(ctx, "capacity", "activity", "--claim-id", claimID, "--state", "idle", "--json")
+	_, _ = r.Ledger.Activity(ctx, claimID, 0, "idle")
 }

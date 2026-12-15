@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { IndexedDBTurnJournalStore, readRetiredRecordingWav, type RetiredTurn } from "@vrooli/audio-capture-browser";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 
@@ -72,10 +72,10 @@ export function InterruptedRecordingRecovery({ current, onDownload }: Props) {
   return (
     <div className="flex flex-col items-start gap-2">
       {current ? (
-        <Button type="button" variant="outline" onClick={() => save(current.blob)}>{label}</Button>
+        <Button type="button" variant="secondary" onClick={() => save(current.blob)}>{label}</Button>
       ) : null}
       {available.map((turn) => (
-        <Button key={turn.key} type="button" variant="outline" disabled={pending === turn.key}
+        <Button key={turn.key} type="button" variant="secondary" disabled={pending === turn.key}
           onClick={() => void exportTurn(turn)}>
           {label}
           {current || available.length > 1 ? " (" + format.format(turn.expiresAt - IndexedDBTurnJournalStore.RETENTION_MS) + ")" : ""}

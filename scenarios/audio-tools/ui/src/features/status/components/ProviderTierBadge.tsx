@@ -1,5 +1,5 @@
 import { ProviderTier } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
-import { Badge } from "../../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 
 interface ProviderTierBadgeProps {
   tier: ProviderTier;

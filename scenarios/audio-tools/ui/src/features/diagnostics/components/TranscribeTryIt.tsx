@@ -1,6 +1,6 @@
 import { Panel } from "../../../components/ui/panel";
 import { useSearchParams } from "react-router-dom";
-import { Tabs } from "../../../components/ui/tabs";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import type { ProviderTrace } from "../../../services/diagnostics";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
@@ -29,24 +29,24 @@ export function TranscribeTryIt({ onTrace }: Props) {
       <Tabs
         ariaLabel={t(strings.diagnostics.tablistTranscribeMode)}
         items={[
-          { value: "live", label: t(strings.diagnostics.tabLiveMic) },
-          { value: "oneshot", label: t(strings.diagnostics.tabOneshot) },
-          { value: "file", label: t(strings.diagnostics.tabFile) },
+          { id: "live", label: t(strings.diagnostics.tabLiveMic) },
+          { id: "oneshot", label: t(strings.diagnostics.tabOneshot) },
+          { id: "file", label: t(strings.diagnostics.tabFile) },
         ]}
-        value={activeMode}
-        onValueChange={(next) => {
+        active={activeMode}
+        onChange={(next) => {
           const updated = new URLSearchParams(params);
           if (next === "live") updated.delete("transcribe");
           else updated.set("transcribe", next);
           setParams(updated, { replace: true });
         }}
-      >
-        {(active: string) => {
-          if (active === "live") return <LiveTry onTrace={onTrace} />;
-          if (active === "oneshot") return <OneshotTry onTrace={onTrace} />;
-          return <FileTry onTrace={onTrace} />;
+        panels={{
+          live: <LiveTry onTrace={onTrace} />,
+          oneshot: <OneshotTry onTrace={onTrace} />,
+          file: <FileTry onTrace={onTrace} />,
         }}
-      </Tabs>
+        className="flex flex-col gap-3"
+      />
     </Panel>
   );
 }

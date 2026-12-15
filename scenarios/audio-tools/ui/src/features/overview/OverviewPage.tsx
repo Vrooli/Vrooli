@@ -2,8 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, Mic, Server, Settings } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Panel } from "../../components/ui/panel";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { ApiErrorState } from "../../components/composites/ApiErrorState";
 import { LoadingRows } from "../../components/composites/LoadingRows";
@@ -55,12 +54,10 @@ export function OverviewPage() {
         title={t(strings.app.title)}
         description={t(strings.app.description)}
         actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/diagnostics">
+          <Link to="/diagnostics" className="inline-flex min-h-11 items-center gap-2 rounded-control border border-app-border bg-app-surface px-3 py-2 text-sm text-app-foreground hover:bg-app-surface-muted">
               <Mic className="h-4 w-4" aria-hidden="true" />
               {t(strings.overview.openDiagnostics)}
-            </Link>
-          </Button>
+          </Link>
         }
       />
 

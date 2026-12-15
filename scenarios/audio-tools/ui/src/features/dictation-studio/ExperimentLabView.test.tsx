@@ -39,8 +39,8 @@ vi.mock("../../services/speakerAdmin", () => ({
 }));
 
 const pushToast = vi.fn();
-vi.mock("../../components/ui/toast", () => ({
-  pushToast: (...args: unknown[]) => pushToast(...args),
+vi.mock("@vrooli/react-component-library/ToastManager/1", () => ({
+  useToastActions: () => ({ push: (...args: unknown[]) => pushToast(...args) }),
 }));
 
 import { ExperimentLabView } from "./ExperimentLabView";

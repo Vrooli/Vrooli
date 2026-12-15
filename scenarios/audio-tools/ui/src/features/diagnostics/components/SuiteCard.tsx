@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Loader2, Play, RotateCcw } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "../../../components/ui/button";
-import { Badge } from "../../../components/ui/badge";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { StatusDot } from "../../../components/ui/status-dot";
 import { cn } from "../../../lib/utils";
 import {

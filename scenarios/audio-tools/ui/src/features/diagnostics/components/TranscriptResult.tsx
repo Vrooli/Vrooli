@@ -1,6 +1,6 @@
 import { Download } from "lucide-react";
 import { useMemo } from "react";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { TranscribeResult } from "../../../services/diagnostics";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
@@ -99,12 +99,12 @@ export function TranscriptResult({ result, baseName, partial = false }: {
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={() => downloadText(result.text, "text/plain;charset=utf-8", baseName + ".txt")}>
+        <Button type="button" size="sm" variant="secondary" onClick={() => downloadText(result.text, "text/plain;charset=utf-8", baseName + ".txt")}>
           <Download className="h-4 w-4" aria-hidden="true" />
           {t(partial ? strings.diagnostics.recordingJobs.downloadPartialTranscript : strings.diagnostics.downloadTranscript)}
         </Button>
         {captions && (
-          <Button type="button" size="sm" variant="outline" onClick={() => downloadText(captions, "text/vtt;charset=utf-8", baseName + ".vtt")}>
+          <Button type="button" size="sm" variant="secondary" onClick={() => downloadText(captions, "text/vtt;charset=utf-8", baseName + ".vtt")}>
             <Download className="h-4 w-4" aria-hidden="true" />
             {t(partial ? strings.diagnostics.recordingJobs.downloadPartialCaptions : strings.diagnostics.downloadCaptions)}
           </Button>

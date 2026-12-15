@@ -4,11 +4,11 @@ import { useOutletContext } from "react-router-dom";
 
 import { Panel } from "../../components/ui/panel";
 import type { AppNavigationGuard } from "../../components/AppShell";
-import { Button } from "../../components/ui/button";
-import { Tabs } from "../../components/ui/tabs";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Tabs, type TabsItem } from "@vrooli/react-component-library/Tabs/1";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 import { ApiErrorState } from "../../components/composites/ApiErrorState";
-import { pushToast } from "../../components/ui/toast";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
@@ -25,6 +25,7 @@ type Mode = "free" | "scripted";
 
 export function DictationStudioPage() {
   const { t } = useTranslation();
+  const { push } = useToastActions();
   const qc = useQueryClient();
   const navigationGuard = useOutletContext<AppNavigationGuard | null>();
 
@@ -53,7 +54,7 @@ export function DictationStudioPage() {
       });
     },
     onSuccess: () => {
-      pushToast({ title: t(strings.dictationStudio.saveSuccess) });
+      push({ title: t(strings.dictationStudio.saveSuccess) });
       setCaptured(null);
       setTranscript("");
       setTags([]);
@@ -77,11 +78,113 @@ export function DictationStudioPage() {
 
   const canSave = captured !== null && referenceText.trim() !== "";
 
-  const tabs = [
-    { value: "record", label: t(strings.dictationStudio.tabRecord) },
-    { value: "corpus", label: t(strings.dictationStudio.tabCorpus) },
-    { value: "lab", label: t(strings.dictationStudio.tabLab) },
+  const tabs: TabsItem[] = [
+    { id: "record", label: t(strings.dictationStudio.tabRecord) },
+    { id: "corpus", label: t(strings.dictationStudio.tabCorpus) },
+    { id: "lab", label: t(strings.dictationStudio.tabLab) },
   ];
+  const panelContent = tab === "record" ? (
+    <div className="flex flex-col gap-4">
+      <Panel title={t(strings.dictationStudio.modeTitle)}>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            data-testid={selectors.dictationStudio.modeFree}
+            variant={mode === "free" ? "default" : "outline"}
+            aria-pressed={mode === "free"}
+            onClick={() => setMode("free")}
+          >
+            {t(strings.dictationStudio.modeFree)}
+          </Button>
+          <Button
+            type="button"
+            data-testid={selectors.dictationStudio.modeScripted}
+            variant={mode === "scripted" ? "default" : "outline"}
+            aria-pressed={mode === "scripted"}
+            onClick={() => setMode("scripted")}
+          >
+            {t(strings.dictationStudio.modeScripted)}
+          </Button>
+        </div>
+      </Panel>
+
+      {mode === "scripted" ? (
+        <Panel title={t(strings.dictationStudio.scriptedPromptTitle)}>
+          <div className="mb-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+            <label className="flex flex-col gap-1 text-sm font-medium text-app-foreground">
+              {t(strings.dictationStudio.scriptPickerLabel)}
+              <select
+                className="rounded-control border border-app-border bg-app-surface px-3 py-2 text-sm"
+                value={selectedScriptId}
+                onChange={(event) => onScriptChange(event.currentTarget.value)}
+                data-testid={selectors.dictationStudio.scriptPicker}
+              >
+                <option value={CUSTOM_SCRIPT_ID}>{t(strings.dictationStudio.customScript)}</option>
+                {DICTATION_SCRIPTS.map((script) => (
+                  <option key={script.id} value={script.id}>{script.title}</option>
+                ))}
+              </select>
+            </label>
+            <div
+              className="rounded-control border border-app-border bg-app-surface-muted/60 p-3 text-sm"
+              data-testid={selectors.dictationStudio.scriptDetails}
+            >
+              <p className="font-medium text-app-foreground">
+                {selectedScript?.title ?? t(strings.dictationStudio.customScript)}
+              </p>
+              <p className="mt-1 text-app-muted-foreground">
+                {selectedScript?.purpose ?? t(strings.dictationStudio.customScriptHint)}
+              </p>
+              {selectedScript ? (
+                <p className="mt-2 text-xs text-app-muted-foreground">{selectedScript.tags.join(", ")}</p>
+              ) : null}
+            </div>
+          </div>
+          <PromptPlayback
+            prompt={scriptedPrompt}
+            onChange={setScriptedPrompt}
+            readOnly={catalogScriptLocked}
+          />
+        </Panel>
+      ) : null}
+
+      <Panel title={t(strings.dictationStudio.recordTitle)}>
+        <DictationRecorder
+          onCaptured={onCaptured}
+          onTranscript={(text) => setTranscript(mode === "scripted" ? scriptedPrompt : text)}
+        />
+      </Panel>
+      <Panel title={t(strings.dictationStudio.transcriptTitle)}>
+        <TranscriptEditor
+          value={catalogScriptLocked ? selectedScript.text : transcript}
+          onChange={setTranscript}
+          readOnly={catalogScriptLocked}
+        />
+      </Panel>
+      <Panel title={t(strings.dictationStudio.tagsTitle)} description={t(strings.dictationStudio.tagsHint)}>
+        <TagInput tags={tags} onChange={setTags} />
+      </Panel>
+      <div className="flex flex-col gap-2">
+        <Button
+          type="button"
+          data-testid={selectors.dictationStudio.saveClip}
+          disabled={!canSave || save.isPending}
+          onClick={() => save.mutate()}
+        >
+          {save.isPending ? t(strings.dictationStudio.saving) : t(strings.dictationStudio.saveClip)}
+        </Button>
+        {!canSave ? (
+          <p className="text-xs text-app-muted-foreground">{t(strings.dictationStudio.saveDisabledHint)}</p>
+        ) : null}
+        {save.isError ? <ApiErrorState error={save.error} onRetry={() => save.mutate()} /> : null}
+      </div>
+    </div>
+  ) : tab === "corpus" ? (
+    <Panel title={t(strings.dictationStudio.corpusTitle)}>
+      <CorpusListView />
+    </Panel>
+  ) : <ExperimentLabView />;
+  const panels = Object.fromEntries(tabs.map(({ id }) => [id, panelContent]));
 
   return (
     <div className="flex max-w-5xl flex-col gap-4">
@@ -90,123 +193,30 @@ export function DictationStudioPage() {
         description={t(strings.dictationStudio.pageDescription)}
       />
 
-      <Tabs items={tabs} value={tab} onValueChange={(next) => {
-        if (tab === "record" && next !== "record" && navigationGuard?.shouldDelayPageChange()) return;
-        setTab(next);
-      }} ariaLabel={t(strings.dictationStudio.tabsLabel)}>
-        {(active) =>
-          active === "record" ? (
-            <div className="flex flex-col gap-4">
-              <Panel title={t(strings.dictationStudio.modeTitle)}>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    data-testid={selectors.dictationStudio.modeFree}
-                    variant={mode === "free" ? "default" : "outline"}
-                    aria-pressed={mode === "free"}
-                    onClick={() => setMode("free")}
-                  >
-                    {t(strings.dictationStudio.modeFree)}
-                  </Button>
-                  <Button
-                    type="button"
-                    data-testid={selectors.dictationStudio.modeScripted}
-                    variant={mode === "scripted" ? "default" : "outline"}
-                    aria-pressed={mode === "scripted"}
-                    onClick={() => setMode("scripted")}
-                  >
-                    {t(strings.dictationStudio.modeScripted)}
-                  </Button>
-                </div>
-              </Panel>
-
-              {mode === "scripted" ? (
-                <Panel title={t(strings.dictationStudio.scriptedPromptTitle)}>
-                  <div className="mb-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
-                    <label className="flex flex-col gap-1 text-sm font-medium text-app-foreground">
-                      {t(strings.dictationStudio.scriptPickerLabel)}
-                      <select
-                        className="rounded-control border border-app-border bg-app-surface px-3 py-2 text-sm"
-                        value={selectedScriptId}
-                        onChange={(event) => onScriptChange(event.currentTarget.value)}
-                        data-testid={selectors.dictationStudio.scriptPicker}
-                      >
-                        <option value={CUSTOM_SCRIPT_ID}>{t(strings.dictationStudio.customScript)}</option>
-                        {DICTATION_SCRIPTS.map((script) => (
-                          <option key={script.id} value={script.id}>
-                            {script.title}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <div
-                      className="rounded-control border border-app-border bg-app-surface-muted/60 p-3 text-sm"
-                      data-testid={selectors.dictationStudio.scriptDetails}
-                    >
-                      <p className="font-medium text-app-foreground">
-                        {selectedScript?.title ?? t(strings.dictationStudio.customScript)}
-                      </p>
-                      <p className="mt-1 text-app-muted-foreground">
-                        {selectedScript?.purpose ?? t(strings.dictationStudio.customScriptHint)}
-                      </p>
-                      {selectedScript ? (
-                        <p className="mt-2 text-xs text-app-muted-foreground">
-                          {selectedScript.tags.join(", ")}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                  <PromptPlayback
-                    prompt={scriptedPrompt}
-                    onChange={setScriptedPrompt}
-                    readOnly={catalogScriptLocked}
-                  />
-                </Panel>
-              ) : null}
-
-              <Panel title={t(strings.dictationStudio.recordTitle)}>
-                <DictationRecorder
-                  onCaptured={onCaptured}
-                  onTranscript={(text) => setTranscript(mode === "scripted" ? scriptedPrompt : text)}
-                />
-              </Panel>
-
-              <Panel title={t(strings.dictationStudio.transcriptTitle)}>
-                <TranscriptEditor
-                  value={catalogScriptLocked ? selectedScript.text : transcript}
-                  onChange={setTranscript}
-                  readOnly={catalogScriptLocked}
-                />
-              </Panel>
-
-              <Panel title={t(strings.dictationStudio.tagsTitle)} description={t(strings.dictationStudio.tagsHint)}>
-                <TagInput tags={tags} onChange={setTags} />
-              </Panel>
-
-              <div className="flex flex-col gap-2">
-                <div>
-                  <Button
-                    type="button"
-                    data-testid={selectors.dictationStudio.saveClip}
-                    disabled={!canSave || save.isPending}
-                    onClick={() => save.mutate()}
-                  >
-                    {save.isPending ? t(strings.dictationStudio.saving) : t(strings.dictationStudio.saveClip)}
-                  </Button>
-                </div>
-                {!canSave ? (
-                  <p className="text-xs text-app-muted-foreground">{t(strings.dictationStudio.saveDisabledHint)}</p>
-                ) : null}
-                {save.isError ? <ApiErrorState error={save.error} onRetry={() => save.mutate()} /> : null}
-              </div>
-            </div>
-          ) : active === "corpus" ? (
-            <Panel title={t(strings.dictationStudio.corpusTitle)}>
-              <CorpusListView />
-            </Panel>
-          ) : <ExperimentLabView />
-        }
-      </Tabs>
+      <div
+        onKeyDownCapture={(event) => {
+          if (
+            tab === "record" &&
+            navigationGuard?.shouldDelayPageChange() &&
+            ["ArrowLeft", "ArrowRight", "End"].includes(event.key)
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+      >
+        <Tabs
+          items={tabs}
+          active={tab}
+          onChange={(next) => {
+            if (tab === "record" && next !== "record" && navigationGuard?.shouldDelayPageChange()) return;
+            setTab(next);
+          }}
+          ariaLabel={t(strings.dictationStudio.tabsLabel)}
+          panels={panels}
+          className="flex flex-col gap-3"
+        />
+      </div>
     </div>
   );
 }

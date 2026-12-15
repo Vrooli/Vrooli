@@ -1,4 +1,11 @@
-import { Table, TBody, TD, TH, THead, TR } from "../../../components/ui/table";
+import {
+  Table,
+  TableBody as TBody,
+  TableCell as TD,
+  TableHead as TH,
+  TableHeader as THead,
+  TableRow as TR,
+} from "@vrooli/react-component-library/Table/1";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
@@ -210,7 +217,7 @@ export function EvalReportTable({ report }: { report: EvalReportData }) {
         ) : null}
       </details>
 
-      <Table data-testid={selectors.dictationStudio.evalTable}>
+      <Table mode="semantic" data-testid={selectors.dictationStudio.evalTable}>
         <THead>
           <TR>
             <TH>{t(strings.dictationStudio.colStrategy)}</TH>

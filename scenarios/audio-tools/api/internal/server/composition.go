@@ -176,7 +176,7 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		SpeakerConfig:      stores.STTSpeaker,
 		Wakeword:           stores.Wakeword,
 		Speaker:            stores.Speaker,
-		Capacity:           sttcapacity.NewCLIReporter(),
+		Capacity:           sttcapacity.NewLedgerReporter(),
 		Sessions:           streamLedgers,
 		NativeTurnLifetime: d.NativeTurnLifetime,
 		RecordingJobs:      d.RecordingJobs,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
-import { Button } from "../../../components/ui/button";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
@@ -95,11 +95,11 @@ export function TranscriptEditor({ value, onChange, readOnly = false }: Props) {
         rows={4}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="outline" disabled={!value.trim() || copyPending} onClick={() => void copyTranscript()}>
+        <Button type="button" size="sm" variant="secondary" disabled={!value.trim() || copyPending} onClick={() => void copyTranscript()}>
           {t(strings.dictationStudio.copyTranscript)}
         </Button>
         {insertionAvailable && (
-          <Button type="button" size="sm" variant="outline"
+          <Button type="button" size="sm" variant="secondary"
             disabled={!value.trim() || insertionPending || new TextEncoder().encode(value).length > 1024}
             onClick={() => void requestInsertion()}>
             {t(strings.dictationStudio.insertTranscript)}

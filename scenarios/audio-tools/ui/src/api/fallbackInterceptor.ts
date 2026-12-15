@@ -1,6 +1,5 @@
 import type { Interceptor } from "@connectrpc/connect";
-
-import { pushToast } from "../components/ui/toast";
+import type { ToastInput } from "@vrooli/react-component-library/ToastManager/1";
 
 /**
  * Connect interceptor that observes the `x-audio-tools-fallback` response
@@ -85,10 +84,16 @@ function defaultNotify(capability: string, token: FallbackToken) {
   const fromUpper = token.from.toUpperCase();
   const toUpper = token.to.toUpperCase();
   const reason = token.reason ? ` (${token.reason})` : "";
-  pushToast({
+  const statusPath = `/status#${capability}`;
+  const notice: ToastInput = {
     title: `${upper} fell back to ${toUpper}`,
-    body: `Request fell back from ${fromUpper} to ${toUpper}${reason}.`,
-    href: `/status#${capability}`,
-    hrefLabel: "View status",
-  });
+    message: `Request fell back from ${fromUpper} to ${toUpper}${reason}.`,
+    action: {
+      label: "View status",
+      onSelect: () => window.dispatchEvent(new CustomEvent("audio-tools:navigate", { detail: statusPath })),
+    },
+  };
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent<ToastInput>("audio-tools:fallback-notice", { detail: notice }));
+  }
 }

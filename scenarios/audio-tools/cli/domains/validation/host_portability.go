@@ -15,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/envkit-go"
 
 	experimentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment"
 	experimentconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment/experiment_v1connect"
@@ -423,7 +424,9 @@ func runD2SherpaInference(parent context.Context, h *handlers) map[string]any {
 	if err := exec.CommandContext(probeCtx, "docker", "image", "inspect", whisperCppImage).Run(); err != nil {
 		return unavailable("cached digest-pinned D2 image is unavailable (no pull attempted)")
 	}
-	if err := exec.CommandContext(probeCtx, "go", "version").Run(); err != nil {
+	version := exec.CommandContext(probeCtx, "go", "version")
+	version.Env = envkit.Toolchain(envkit.Env(os.Environ()), envkit.ToolchainOptions{})
+	if err := version.Run(); err != nil {
 		return unavailable("Go toolchain is unavailable for building the native smoke test")
 	}
 	buildDir, err := os.MkdirTemp("", "audio-tools-d2-build-")
@@ -436,7 +439,12 @@ func runD2SherpaInference(parent context.Context, h *handlers) map[string]any {
 	defer buildCancel()
 	build := exec.CommandContext(buildCtx, "go", "test", "-c", "-tags", "sherpa_onnx", "-o", testBinary, ".")
 	build.Dir = serverDir
-	build.Env = append(os.Environ(), "GOWORK=off", "CGO_CFLAGS=-I"+filepath.Join(runtimeRoot, "include"), "CGO_LDFLAGS=-L"+filepath.Join(runtimeRoot, "lib"))
+	buildEnv := envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{
+		"GOWORK=off",
+		"CGO_CFLAGS=-I" + filepath.Join(runtimeRoot, "include"),
+		"CGO_LDFLAGS=-L" + filepath.Join(runtimeRoot, "lib"),
+	})
+	build.Env = envkit.Toolchain(buildEnv, envkit.ToolchainOptions{})
 	if output, err := build.CombinedOutput(); err != nil {
 		return unavailable(fmt.Sprintf("native Sherpa smoke-test build failed (%v; output_sha256=%s)", err, outputSHA256(output)))
 	}

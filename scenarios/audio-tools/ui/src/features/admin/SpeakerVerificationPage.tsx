@@ -1,10 +1,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Panel } from "../../components/ui/panel";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { StatusDot } from "../../components/ui/status-dot";
-import { Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
+import {
+  Table,
+  TableBody as TBody,
+  TableCell as TD,
+  TableHead as TH,
+  TableHeader as THead,
+  TableRow as TR,
+} from "@vrooli/react-component-library/Table/1";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { ApiErrorState } from "../../components/composites/ApiErrorState";
 import { LoadingRows } from "../../components/composites/LoadingRows";
@@ -208,7 +215,7 @@ export function SpeakerVerificationPage() {
         {st.profiles.length === 0 ? (
           <p className="px-4 py-3 text-sm text-app-muted-foreground">{t(strings.speakerAdmin.profilesEmpty)}</p>
         ) : (
-          <Table>
+          <Table mode="semantic">
             <THead>
               <TR>
                 <TH>{t(strings.speakerAdmin.colId)}</TH>

@@ -119,10 +119,10 @@ describe("App", () => {
     });
   });
 
-  it("renders the Toaster live region", async () => {
+  it("renders the shared Toast viewport", async () => {
     renderApp();
     await waitFor(() => {
-      expect(document.querySelector(`[aria-live='polite']`)).toBeInTheDocument();
+      expect(screen.getByTestId("feedback.toast.viewport")).toHaveAttribute("role", "region");
     });
   });
 });
@@ -136,7 +136,7 @@ describe("App basename / proxy path", () => {
     });
   });
 
-  it("renders Toaster when proxy basePath is set (covers getRouterBasename path branch)", async () => {
+  it("renders Toast when proxy basePath is set (covers getRouterBasename path branch)", async () => {
     const { getProxyInfo } = await import("@vrooli/api-base");
     vi.mocked(getProxyInfo as ReturnType<typeof vi.fn>).mockReturnValue({
       primary: { path: "/app/" },
@@ -144,8 +144,7 @@ describe("App basename / proxy path", () => {
     });
     renderApp();
     await waitFor(() => {
-      // Toaster is outside BrowserRouter so it always renders
-      expect(document.querySelector("[aria-live]")).toHaveAttribute("aria-live", "polite");
+      expect(screen.getByTestId("feedback.toast.viewport")).toBeInTheDocument();
     });
   });
 });

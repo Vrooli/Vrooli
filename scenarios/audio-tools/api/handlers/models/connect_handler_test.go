@@ -188,17 +188,21 @@ func TestListModels_MarksExactlyOneDefaultPerCapability(t *testing.T) {
 	}
 }
 
-func TestResolveModel_SelectsPromotedDefault(t *testing.T) {
+func TestResolveModel_SelectsLegacyDefaultAndReportsUnqualified(t *testing.T) {
 	h := newCatalogHandler(t)
 	res, err := h.ResolveModel(context.Background(), connect.NewRequest(&modelsv1.ResolveModelRequest{Capability: "stt"}))
 	require.NoError(t, err)
 	require.Equal(t, "whisper-small", res.Msg.GetModel().GetId())
 	require.True(t, res.Msg.GetModel().GetIsDefault())
+	require.True(t, res.Msg.GetModel().GetDefaultEligible())
+	require.Equal(t, "unqualified", res.Msg.GetModel().GetQualificationStatus())
+	require.Contains(t, res.Msg.GetModel().GetQualificationNote(), "Legacy routing exception")
 	require.Contains(t, res.Msg.GetExplanation(), "whisper-small")
 
 	res, err = h.ResolveModel(context.Background(), connect.NewRequest(&modelsv1.ResolveModelRequest{Capability: "tts"}))
 	require.NoError(t, err)
 	require.Equal(t, "kokoro-82m-v1.0", res.Msg.GetModel().GetId())
+	require.Equal(t, "unqualified", res.Msg.GetModel().GetQualificationStatus())
 }
 
 func TestResolveModelCanUseEngineScopedDefault(t *testing.T) {
@@ -210,6 +214,7 @@ func TestResolveModelCanUseEngineScopedDefault(t *testing.T) {
 	require.Equal(t, "sherpa-zipformer-en-2023-06-26", res.Msg.GetModel().GetId())
 	require.Equal(t, []string{"sherpa-streaming"}, res.Msg.GetModel().GetEngineDefaults())
 	require.True(t, res.Msg.GetModel().GetIsDefault())
+	require.Equal(t, "unqualified", res.Msg.GetModel().GetQualificationStatus())
 	require.Contains(t, res.Msg.GetExplanation(), "engine=sherpa-streaming")
 	require.Equal(t, modelsv1.CommercialUse_COMMERCIAL_USE_ALLOWED, res.Msg.GetModel().GetCommercialUse())
 
@@ -253,8 +258,11 @@ func TestPromotionSelectionKeepsLegacyDefaultAndBlocksIncompleteDeclaration(t *t
 	}
 	require.True(t, byID[legacy.ID].GetIsDefault())
 	require.True(t, byID[legacy.ID].GetDefaultEligible())
+	require.Equal(t, "unqualified", byID[legacy.ID].GetQualificationStatus())
+	require.Contains(t, byID[legacy.ID].GetQualificationNote(), "Legacy routing exception")
 	require.False(t, byID[candidate.ID].GetIsDefault())
 	require.False(t, byID[candidate.ID].GetDefaultEligible())
+	require.Equal(t, "unqualified", byID[candidate.ID].GetQualificationStatus())
 }
 
 func TestPromotionSelectionKeepsAllLegacyDefaults(t *testing.T) {

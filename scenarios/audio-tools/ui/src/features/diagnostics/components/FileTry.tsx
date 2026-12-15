@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { HostedSpeechFeature } from "@vrooli/proto-types/audio-tools/v1/hosted/hosted_pb";
-import { Button } from "../../../components/ui/button";
-import { Select } from "../../../components/ui/select";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
 import { transcribe, type ProviderTrace, type TranscribeResult } from "../../../services/diagnostics";
 import type { ApiError } from "../../../api/client";
@@ -71,16 +71,21 @@ export function FileTry({ onTrace }: Props) {
         {options?.transcriptionAvailable ? (
           <label htmlFor="file-transcribe-destination" className="flex flex-col gap-1 text-xs text-app-muted-foreground">
             {t(strings.diagnostics.fileProcessingDestination)}
-            <Select id="file-transcribe-destination" value={hosted ? "hosted" : "standard"} disabled={busy || pending}
+            <Select
+              id="file-transcribe-destination"
+              options={[
+                { value: "standard", label: t(strings.diagnostics.processingStandard) },
+                { value: "hosted", label: t(strings.diagnostics.processingHosted) },
+              ]}
+              value={hosted ? "hosted" : "standard"}
+              disabled={busy || pending}
               onChange={(event) => {
                 setHosted(event.currentTarget.value === "hosted");
                 if (event.currentTarget.value === "hosted") setDenoiseEnabled(false);
                 setError(null);
                 setResult(null);
-              }}>
-              <option value="standard">{t(strings.diagnostics.processingStandard)}</option>
-              <option value="hosted">{t(strings.diagnostics.processingHosted)}</option>
-            </Select>
+              }}
+            />
           </label>
         ) : null}
         {!hosted ? (
@@ -103,7 +108,7 @@ export function FileTry({ onTrace }: Props) {
           </Button>
         ) : null}
         {pending ? (
-          <Button variant="outline" onClick={() => void cancel()} disabled={canceling}>
+          <Button variant="secondary" onClick={() => void cancel()} disabled={canceling}>
             {canceling ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
             {t(canceling ? strings.diagnostics.fileHostedCanceling : strings.diagnostics.fileHostedCancel)}
           </Button>

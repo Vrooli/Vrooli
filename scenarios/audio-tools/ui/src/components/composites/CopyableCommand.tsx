@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 // lib.dom declares navigator.clipboard as always present, but browsers expose
 // it only in secure contexts. Return the honest type so the guard stays real.

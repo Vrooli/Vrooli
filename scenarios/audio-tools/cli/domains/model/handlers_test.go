@@ -70,18 +70,20 @@ func modelSchema(t *testing.T, command string) cliapp.ArgSchema {
 
 func sampleRecord() *modelsv1.ModelRecord {
 	return &modelsv1.ModelRecord{
-		Id:              "whisper-large-v3",
-		Name:            "Whisper Large v3",
-		Capability:      "stt",
-		Runtime:         "faster-whisper",
-		Languages:       []string{"en", "es"},
-		License:         "MIT",
-		SizeMbApprox:    1530,
-		CommercialUse:   modelsv1.CommercialUse_COMMERCIAL_USE_ALLOWED,
-		Readiness:       modelsv1.Readiness_READINESS_AVAILABLE,
-		Roles:           []string{"default", "fast"},
-		DefaultEligible: true,
-		IsDefault:       true,
+		Id:                  "whisper-large-v3",
+		Name:                "Whisper Large v3",
+		Capability:          "stt",
+		Runtime:             "faster-whisper",
+		Languages:           []string{"en", "es"},
+		License:             "MIT",
+		SizeMbApprox:        1530,
+		CommercialUse:       modelsv1.CommercialUse_COMMERCIAL_USE_ALLOWED,
+		Readiness:           modelsv1.Readiness_READINESS_AVAILABLE,
+		Roles:               []string{"default", "fast"},
+		DefaultEligible:     true,
+		IsDefault:           true,
+		QualificationStatus: "unqualified",
+		QualificationNote:   "Legacy routing exception; owner receipts are pending.",
 	}
 }
 
@@ -114,7 +116,7 @@ func TestListHappyPathRendersTable(t *testing.T) {
 	require.NoError(t, modelBindings(h)["ModelRegistryService.ListModels"].Run(ctx))
 
 	out := buf.String()
-	for _, want := range []string{"ID", "CAPABILITY", "READINESS", "COMMERCIAL", "LICENSE", "SIZE", "DEFAULT"} {
+	for _, want := range []string{"ID", "CAPABILITY", "READINESS", "COMMERCIAL", "LICENSE", "SIZE", "QUALIFICATION", "DEFAULT"} {
 		require.Contains(t, out, want)
 	}
 	require.Contains(t, out, "whisper-large-v3")
@@ -127,6 +129,7 @@ func TestListHappyPathRendersTable(t *testing.T) {
 	require.Contains(t, out, "1530 MB")
 	require.Contains(t, out, "Defaults: stt=whisper-large-v3 (1530 MB)")
 	require.Contains(t, out, "yes")
+	require.Contains(t, out, "unqualified")
 }
 
 func TestListJSONIsProtoWireShape(t *testing.T) {
@@ -152,6 +155,8 @@ func TestListJSONIsProtoWireShape(t *testing.T) {
 	require.Equal(t, "COMMERCIAL_USE_ALLOWED", record["commercial_use"])
 	require.Equal(t, "READINESS_AVAILABLE", record["readiness"])
 	require.Equal(t, true, record["default_eligible"])
+	require.Equal(t, "unqualified", record["qualification_status"])
+	require.Contains(t, record["qualification_note"], "Legacy routing exception")
 }
 
 func TestListAPIErrorIsWrapped(t *testing.T) {
@@ -204,6 +209,8 @@ func TestResolveHappyPathShowsFacts(t *testing.T) {
 	require.Contains(t, out, "MIT")
 	require.Contains(t, out, "roles:")
 	require.Contains(t, out, "default,fast")
+	require.Contains(t, out, "qualification: unqualified")
+	require.Contains(t, out, "qualification note: Legacy routing exception")
 }
 
 func TestResolveCanRequestEngineScopedDefault(t *testing.T) {
@@ -212,7 +219,7 @@ func TestResolveCanRequestEngineScopedDefault(t *testing.T) {
 			require.Equal(t, "stt", req.GetCapability())
 			require.Equal(t, "sherpa-streaming", req.GetEngineId())
 			return &modelsv1.ResolveModelResponse{
-			Model:       &modelsv1.ModelRecord{Id: "sherpa-zipformer-en-2023-06-26", Capability: "stt", IsDefault: true, EngineDefaults: []string{"sherpa-streaming"}},
+				Model:       &modelsv1.ModelRecord{Id: "sherpa-zipformer-en-2023-06-26", Capability: "stt", IsDefault: true, EngineDefaults: []string{"sherpa-streaming"}},
 				Explanation: "selected sherpa-zipformer-en-2023-06-26 for capability=stt engine=sherpa-streaming",
 			}, nil
 		},
