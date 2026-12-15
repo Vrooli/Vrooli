@@ -233,3 +233,16 @@ func TestReviewOnlySendsVisibleDraft(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewFlagsUnfinishedDetailsButNotMarkdownLinks(t *testing.T) {
+	notes := reviewLines("Read [source](https://example.com), then visit [insert link].\nThe array is [status].")
+	var placeholders []Finding
+	for _, note := range notes {
+		if strings.HasPrefix(note.ID, "placeholder-") {
+			placeholders = append(placeholders, note)
+		}
+	}
+	if len(placeholders) != 1 || placeholders[0].Evidence != "[insert link]" || placeholders[0].Line != 1 {
+		t.Fatalf("unexpected placeholder notes: %#v", placeholders)
+	}
+}

@@ -26,11 +26,10 @@ const (
 	DefaultStartupDelay = 20 * time.Minute
 )
 
-// ConfigFromEnv builds the service configuration. floorBytes is the shared
-// disk floor every Image Tools disk admission requests.
-func ConfigFromEnv(getenv func(string) string, floorBytes int64) (Config, error) {
+// ConfigFromEnv builds the service configuration. The host disk floor is not
+// configuration: the service reads it from the shared ledger when it plans.
+func ConfigFromEnv(getenv func(string) string) (Config, error) {
 	cfg := Config{Policy: DefaultPolicy(), AutoAcquire: true, AutoOffload: true, Interval: defaultInterval, StartupDelay: DefaultStartupDelay, StagingGrace: DefaultStagingGrace, StagingBootDelay: DefaultStagingBootDelay}
-	cfg.Policy.FloorBytes = floorBytes
 	var err error
 	if cfg.AutoAcquire, err = envBool(getenv, EnvAutoAcquire, true); err != nil {
 		return cfg, err

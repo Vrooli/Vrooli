@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { Job } from "../../api/jobs";
 import {
   feedbackChoice,
@@ -168,7 +169,7 @@ export function SafetyFeedbackControl({ job, client = liveSafetyFeedbackClient, 
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
             {t(strings.reviewerFeedback.noteLabel)}
-            <textarea
+            <RclTextarea
               data-testid={selectors.activity.safetyFeedback.note}
               value={note}
               rows={2}

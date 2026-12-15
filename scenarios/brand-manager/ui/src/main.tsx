@@ -1,4 +1,5 @@
 import { i18n } from "./i18n";
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocale/1";
 import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
 import React from "react";
@@ -28,9 +29,9 @@ const appRoot = rootEl;
 const queryClient = new QueryClient();
 
 async function bootstrap() {
-  const [{ default: App }, { ErrorBoundary }, { onProfilerRender }] = await Promise.all([
+  const [{ default: App }, { AppErrorBoundary: ErrorBoundary }, { onProfilerRender }] = await Promise.all([
     import("./App"),
-    import("./components/ErrorBoundary"),
+    import("./components/AppErrorBoundary"),
     import("./lib/profiler"),
     import("./i18n"),
   ]);
@@ -38,6 +39,7 @@ async function bootstrap() {
   ReactDOM.createRoot(appRoot).render(
     // vrooli:library-strings-provider start
     <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
+    <BaseStyles />
     <React.StrictMode>
       <SpatialNavProvider controller={spatialNav}>
         <QueryClientProvider client={queryClient}>

@@ -754,6 +754,7 @@ func finishEmbeddingResponse(response *inferencev1.EmbedResponse, request Embedd
 		}
 		response.Vectors = append(response.Vectors, &inferencev1.EmbeddingVector{Values: vector})
 	}
+	response.ArtifactSha256 = result.ArtifactSHA256
 	return response
 }
 

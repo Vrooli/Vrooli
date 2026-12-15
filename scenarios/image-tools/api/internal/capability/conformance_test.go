@@ -106,6 +106,29 @@ func TestManifestBackendsExistInModelSeed(t *testing.T) {
 // not at the first use.
 func checkPresetModel(t *testing.T, m capability.Manifest, byID map[string]models.Model) {
 	t.Helper()
+	if m.Preset.Model == "" || m.Preset.Model == "auto" {
+		// Auto presets inherit the operation selector's installed best-fit model.
+		// Still prove a seeded model can serve the operation on a declared backend.
+		for _, model := range byID {
+			serves := false
+			for _, op := range model.Operations {
+				if op == m.Preset.Runs {
+					serves = true
+					break
+				}
+			}
+			if !serves {
+				continue
+			}
+			for _, b := range m.Backends {
+				if b == model.Backend {
+					return
+				}
+			}
+		}
+		t.Errorf("preset %q uses auto model selection but no seeded model serves %q on backends %v", m.ID, m.Preset.Runs, m.Backends)
+		return
+	}
 	model, ok := byID[m.Preset.Model]
 	if !ok {
 		t.Errorf("preset %q names model %q, which is not in the seed", m.ID, m.Preset.Model)

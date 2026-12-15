@@ -9,9 +9,9 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
-	ai "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/preparation"
 	pc "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/preparation/preparation_v1connect"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -35,7 +35,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 					return fmt.Errorf("invalid --max-edge-px: %w", err)
 				}
 			}
-			resp, err := c.AssessRepair(context.Background(), connect.NewRequest(&v1.AssessRepairRequest{MaskRef: ctx.Positional("mask_ref"), Inpaint: &ai.InpaintParams{CropToMask: ctx.BoolFlag("crop-to-mask"), ContextPixels: uint32(contextPixels), MaxEdgePx: uint32(maxEdge)}}))
+			resp, err := c.AssessRepair(context.Background(), connect.NewRequest(&v1.AssessRepairRequest{MaskRef: ctx.Positional("mask_ref"), Inpaint: &shared.InpaintParams{CropToMask: ctx.BoolFlag("crop-to-mask"), ContextPixels: uint32(contextPixels), MaxEdgePx: uint32(maxEdge)}}))
 			if err != nil {
 				return cliapp.WrapAPIError("assess repair context", err, nil)
 			}

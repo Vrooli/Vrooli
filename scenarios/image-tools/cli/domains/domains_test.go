@@ -12,12 +12,16 @@ import (
 
 func TestCommandGroups(t *testing.T) {
 	got := CommandGroups(&cliapp.ScenarioApp{}, readManifestForTest(t))
-	require.Len(t, got, 1)
+	require.Len(t, got, 2)
 	var names []string
 	for _, command := range got[0].Commands {
 		names = append(names, command.Name)
 	}
 	require.ElementsMatch(t, []string{"doctor", "provision"}, names)
+	require.Equal(t, "Local Browser", got[1].Title)
+	require.Len(t, got[1].Commands, 1)
+	require.Equal(t, "browser", got[1].Commands[0].Name)
+	require.NotNil(t, got[1].Commands[0].RunCtx)
 }
 
 // TestSubcommandGroups proves the aggregator returns whatever domains

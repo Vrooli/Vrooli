@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	corestorage "github.com/vrooli/api-core/storage"
+
 	"image-tools/internal/fetch"
 )
 
@@ -221,7 +223,7 @@ func (s *Service) SweepStaging(ctx context.Context, trigger string, dryRun bool)
 		case current.State != StageAbandoned:
 			// written or reclaimed since the listing
 		default:
-			if rmErr := os.RemoveAll(e.Path); rmErr != nil {
+			if rmErr := corestorage.RemoveTree(e.Path); rmErr != nil {
 				errs = append(errs, fmt.Errorf("modelstorage: reclaim staging %s: %w", e.Path, rmErr))
 			} else {
 				s.logReclaim(trigger, current, "reclaimed")

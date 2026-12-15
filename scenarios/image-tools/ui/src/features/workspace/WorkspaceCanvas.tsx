@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Loader2 } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -225,7 +227,7 @@ export function WorkspaceCanvas({
 
       <div className="canvas-checker relative flex min-h-64 flex-1 items-center justify-center overflow-auto rounded-panel border border-app-border p-3">
         {baseUrl === null ? (
-          <button
+          <RclButton
             type="button"
             data-testid={selectors.workspace.dropzone}
             onClick={openPicker}
@@ -235,9 +237,9 @@ export function WorkspaceCanvas({
           >
             <span className="font-medium text-app-foreground">{t(strings.workspace.uploadLabel)}</span>
             <span>{t(strings.workspace.canvas.empty)}</span>
-          </button>
+          </RclButton>
         ) : showCompare ? (
-          <BeforeAfter beforeUrl={baseUrl} afterUrl={previewUrl} />
+          <BeforeAfter beforeUrl={baseUrl} afterUrl={previewUrl}  />
         ) : (
           <div className="relative inline-block">
             <SensitiveImage
@@ -282,7 +284,7 @@ export function WorkspaceCanvas({
             )}
           </div>
         )}
-        <input
+        <RclInput
           ref={fileInputRef}
           type="file"
           accept="image/*"

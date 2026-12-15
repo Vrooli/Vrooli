@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-label="Three task cards connected by a path passing a small marker">
+  <title>Work handoff cards</title><desc>Original wordless vector artwork; title is typeset separately.</desc>
+  <g fill="#F9F8F2" stroke="#132A43" stroke-width="7" stroke-linejoin="round">
+    <path d="M108 470h218v150H108z"/><path d="M190 535h218v150H190z"/><path d="M270 600h218v150H270z"/>
+  </g>
+  <g fill="none" stroke="#3B8581" stroke-width="6" stroke-linecap="round">
+    <path d="M139 515h150M139 545h111M221 580h150M221 610h110M301 645h150M301 675h111"/>
+    <path d="M326 493C374 488 401 507 414 541S432 595 457 620"/>
+  </g>
+  <circle cx="326" cy="493" r="14" fill="#EAB83F" stroke="#132A43" stroke-width="5"/>
+  <path d="m446 612 13 10-3 17" fill="none" stroke="#132A43" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

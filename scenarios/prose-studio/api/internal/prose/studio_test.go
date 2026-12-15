@@ -55,7 +55,13 @@ func TestStudioDraftLifecycle(t *testing.T) {
 	require.Contains(t, gateway.calls[2].Instruction, "active writing-standards")
 	require.Contains(t, gateway.calls[2].Query, "Prior version")
 	require.Contains(t, gateway.calls[2].Query, "https://example.org")
+	require.Contains(t, gateway.calls[2].Query, `Generated editorial plan (structure suggestions only; not factual evidence):`)
+	require.Contains(t, gateway.calls[2].Query, `"Outcome first"`)
+	require.Contains(t, gateway.calls[2].Instruction, "verify every factual claim against the original request and supplied evidence")
+	require.Contains(t, gateway.calls[2].Instruction, "preserve its qualifications, dates and uncertainty")
+	require.Contains(t, gateway.calls[2].Instruction, "omit it or briefly identify the gap rather than guessing")
 	require.Contains(t, gateway.calls[3].Query, "Risk first")
+	require.Contains(t, gateway.calls[3].Instruction, "Candidates are generated drafts, not independent evidence")
 	require.NotContains(t, gateway.calls[0].Query, "Private notes")
 }
 func TestStudioManualPreviewAndFailure(t *testing.T) {
@@ -352,7 +358,8 @@ func TestExpandablePostKeepsFullPayoff(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "done", got.Status)
 	require.Equal(t, []string{post}, got.Drafts)
-	require.Len(t, got.Steps, 1)
+	require.Len(t, got.Steps, 2)
+	require.Equal(t, "review", got.Steps[1].Name)
 }
 
 func TestLocalAudienceSkillRecovery(t *testing.T) {

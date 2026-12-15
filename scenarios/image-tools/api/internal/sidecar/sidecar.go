@@ -17,6 +17,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // PackageName is the importable module name (and the embedded directory name).
@@ -47,16 +49,13 @@ func Materialize(root string) (pythonPath string, err error) {
 		}
 		dest := filepath.Join(root, rel)
 		if d.IsDir() {
-			return os.MkdirAll(dest, 0o755)
+			return corestorage.EnsureDirectory(dest, 0o755)
 		}
 		data, readErr := pyFS.ReadFile(p)
 		if readErr != nil {
 			return readErr
 		}
-		if mkErr := os.MkdirAll(filepath.Dir(dest), 0o755); mkErr != nil {
-			return mkErr
-		}
-		return os.WriteFile(dest, data, 0o644)
+		return corestorage.WriteFileAtomic(dest, data, 0o644)
 	})
 	if err != nil {
 		return "", fmt.Errorf("sidecar: materialize: %w", err)

@@ -1,4 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Form } from "@vrooli/react-component-library/Form/1";
+import { createFormStore, useFormStore } from "@vrooli/react-component-library/FormStore/1";
 
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -28,7 +32,8 @@ export interface MaskSelectByNameProps {
 export function MaskSelectByName({ image, onSelected, client }: MaskSelectByNameProps) {
   const { t } = useTranslation();
   const selection = useNamedSelection(client);
-  const [phrase, setPhrase] = useState("");
+  const [formStore] = useState(() => createFormStore({ initialValues: { phrase: "" } }));
+  const phrase = useFormStore(formStore, "phrase");
 
   const run = async (text: string) => {
     if (!image || selection.busy || !text.trim()) return;
@@ -36,55 +41,51 @@ export function MaskSelectByName({ image, onSelected, client }: MaskSelectByName
     if (mask) onSelected(mask, text.trim());
   };
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void run(phrase);
-  };
-
   return (
-    <form
+    <Form
+      store={formStore}
       data-testid={selectors.workspace.mask.selectRoot}
-      onSubmit={submit}
+      onSubmit={(values: { phrase: string }) => run(values.phrase)}
       className="flex flex-col gap-2"
       aria-label={t(strings.workspace.mask.select.title)}
     >
       <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
         <span>{t(strings.workspace.mask.select.title)}</span>
         <div className="flex gap-2">
-          <input
+          <RclInput
             data-testid={selectors.workspace.mask.selectInput}
             type="text"
-            value={phrase}
+            value={phrase.value}
             maxLength={120}
             placeholder={t(strings.workspace.mask.select.placeholder)}
-            onChange={(event) => setPhrase(event.target.value)}
+            onChange={(event) => phrase.setValue(event.target.value)}
             className="min-w-0 flex-1 rounded-control border border-app-border bg-app-surface px-2 py-2 text-sm text-app-foreground"
           />
-          <button
+          <RclButton
             type="submit"
             data-testid={selectors.workspace.mask.selectRun}
-            disabled={!image || selection.busy || !phrase.trim()}
+            disabled={!image || selection.busy || !phrase.value.trim()}
             className="rounded-control bg-app-primary px-3 py-2 text-sm font-medium text-app-primary-foreground disabled:opacity-50"
           >
             {selection.busy ? t(strings.workspace.mask.select.busy) : t(strings.workspace.mask.select.run)}
-          </button>
+          </RclButton>
         </div>
       </label>
       <div className="flex flex-wrap gap-2" role="group" aria-label={t(strings.workspace.mask.select.quick)}>
         {QUICK_PHRASES.map((quick) => (
-          <button
+          <RclButton
             key={quick.phrase}
             type="button"
             data-testid={selectors.workspace.maskQuickSelect({ phrase: quick.phrase })}
             disabled={!image || selection.busy}
             onClick={() => {
-              setPhrase(quick.phrase);
+              phrase.setValue(quick.phrase);
               void run(quick.phrase);
             }}
             className="rounded-control border border-app-border px-3 py-2 text-sm text-app-foreground disabled:opacity-50"
           >
             {t(quick.label)}
-          </button>
+          </RclButton>
         ))}
       </div>
       {selection.busy && (
@@ -97,6 +98,6 @@ export function MaskSelectByName({ image, onSelected, client }: MaskSelectByName
           {selection.error}
         </p>
       )}
-    </form>
+    </Form>
   );
 }

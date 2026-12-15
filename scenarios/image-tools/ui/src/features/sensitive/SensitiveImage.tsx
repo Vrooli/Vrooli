@@ -1,4 +1,5 @@
 import { forwardRef, useContext, useEffect, useState, type ImgHTMLAttributes } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Eye, EyeOff } from "lucide-react";
 
 import { strings } from "../../consts/strings";
@@ -55,7 +56,7 @@ export const SensitiveImage = forwardRef<HTMLImageElement, SensitiveImageProps>(
         <img ref={ref} src={src} alt={blurred ? "" : alt} aria-hidden={blurred || undefined} className={className} {...rest} />
       </span>
       {interactive ? (
-        <button
+        <RclButton
           type="button"
           aria-pressed={revealed}
           onClick={() => setRevealed((v) => !v)}
@@ -66,11 +67,11 @@ export const SensitiveImage = forwardRef<HTMLImageElement, SensitiveImageProps>(
               : "absolute bottom-1.5 right-1.5 rounded-control bg-app-surface/90 px-2 py-1 text-app-foreground",
           )}
         >
-          {blurred ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
+          {blurred ? <EyeOff aria-hidden="true" className="h-4 w-4"  /> : <Eye aria-hidden="true" className="h-4 w-4" />}
           <span className={cn(compact && "sr-only")}>
             {t(blurred ? strings.sensitive.reveal : strings.sensitive.hide)}
           </span>
-        </button>
+        </RclButton>
       ) : (
         <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-app-surface/40">
           <EyeOff className="h-4 w-4 text-app-foreground" />

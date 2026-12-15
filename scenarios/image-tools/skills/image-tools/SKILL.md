@@ -36,7 +36,8 @@ carries typed parameters, and returns a durable job handle.
 
 - Deterministic, pure-Go work: `image-tools ops list`, then `image-tools ops run
   <operation> <input> --out <output>` (for example `resize`, `crop`, `convert`,
-  `print_prep`, `canny`, `compose`). These do not download models.
+  `print_prep`, `canny`, `overlay`, `composite`). These do not download models.
+  `overlay` text is watermark annotation, not a layout or typesetting surface.
 - Model-backed generation or enhancement: `image-tools ai list`, then
   `image-tools ai <verb> <input> --prompt "..." --wait --out out.png`. Use
   `--explain` first to see which model and backend would run.
@@ -82,6 +83,13 @@ selected base architecture. LoRA, ControlNet, and IP-Adapter are conditioning
 modifiers; pass them with `--lora id[:scale]`, `--controlnet ...`, or
 `--ip-adapter ...`. Never assert an adapter is ready on the operator's behalf:
 readiness is an attended decision recorded by the owner.
+
+
+### Book art, illustration and cover styles
+
+`book_art_*` presets (line art, picture book, comic ink, cookbook, cover art, and the generic `book_art_cover` / `book_art_illustration`) omit a hardcoded model: they inherit `models select text_to_image` (installed best-fit; GPU quality tiers preferred) and the selected model's sampling defaults. Verify with `image-tools models select text_to_image --json` and `image-tools models explain book_art_cover` before a run. Do not pass an old checkpoint or SDXL-era step/CFG values unless you are deliberately overriding.
+
+For cover and interior-illustration art direction, styles and seeded form prompts live in `packages/asset-generation` (`routes`, `styles`, `compose`). Choose image-tools for raster/painterly/photo/character art; programmatic SVG/Chrome or graphics-studio is a first-class route for geometric/typographic/diagram/ornament work. Live type is always composed separately in Book Studio — generated art must never contain lettering. Use `--width-in`/`--height-in` for the placed print box and retain the recipe receipt.
 
 ### Safety, rights, and storage
 

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -77,7 +76,7 @@ func importLinkHandler(store ImportLinkStore, fetcher RemoteImageFetcher, guard 
 		}
 		// A bounded 64 MiB import is a small write: the ledger holds it to its
 		// small-write floor, not the install-sized floor of a 40 GB download.
-		lease, err := disk.ReserveDiskJob(r.Context(), diskpolicy.Resolve(os.Getenv).Request(
+		lease, err := disk.ReserveDiskJob(r.Context(), diskpolicy.Request(
 			"image-tools:link-import", uuid.NewString(),
 			[]sharedcapacity.DiskJobPath{{Path: root, Role: "imported-input-image", PeakBytes: importLinkPeakBytes}},
 		))

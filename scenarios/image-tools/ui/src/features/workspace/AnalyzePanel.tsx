@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, Loader2 } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -458,7 +459,7 @@ export function AnalyzePanel({ analyze, input, initialAction }: AnalyzePanelProp
               const Icon = meta?.Icon ?? familyIcon("extract");
               const isSelected = op.name === operation;
               return (
-                <button
+                <RclButton
                   key={op.name}
                   type="button"
                   role="radio"
@@ -472,7 +473,7 @@ export function AnalyzePanel({ analyze, input, initialAction }: AnalyzePanelProp
                       : "flex items-start gap-3 rounded-control border border-app-border bg-app-surface p-3 text-left hover:border-app-primary disabled:opacity-60"
                   }
                 >
-                  <Icon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-app-brand" />
+                  <Icon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-app-brand"  />
                   <span className="flex flex-col">
                     <span className="text-sm font-medium text-app-foreground">
                       {meta?.labelKey ? t(meta.labelKey) : op.summary || op.name}
@@ -481,7 +482,7 @@ export function AnalyzePanel({ analyze, input, initialAction }: AnalyzePanelProp
                       {meta?.descKey ? t(meta.descKey) : op.summary}
                     </span>
                   </span>
-                </button>
+                </RclButton>
               );
             })}
           </div>

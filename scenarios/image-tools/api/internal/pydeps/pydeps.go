@@ -17,6 +17,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 //go:embed requirements.lock
@@ -47,14 +49,14 @@ func LockHash() string {
 // rewritten only when its bytes differ, so the pyenv lock-hash sentinel stays
 // meaningful (an unchanged lock does not trigger a venv resync) across restarts.
 func Materialize(dir string) (string, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(dir, 0o755); err != nil {
 		return "", fmt.Errorf("pydeps: create dir %q: %w", dir, err)
 	}
 	dst := filepath.Join(dir, LockName)
 	if existing, err := os.ReadFile(dst); err == nil && bytes.Equal(existing, lockBytes) {
 		return dst, nil
 	}
-	if err := os.WriteFile(dst, lockBytes, 0o644); err != nil {
+	if err := corestorage.WriteFileAtomic(dst, lockBytes, 0o644); err != nil {
 		return "", fmt.Errorf("pydeps: write lock %q: %w", dst, err)
 	}
 	return dst, nil

@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"encoding/binary"
 	"image"
 	"image/color"
 	"image/draw"
@@ -46,5 +47,32 @@ func TestPrintPrepAcceptsVisibleOneBitIllustration(t *testing.T) {
 	}
 	if result.ResolvedParams["ink_coverage"] <= 0 || result.ResolvedParams["ink_coverage"] >= 1 {
 		t.Fatalf("ink coverage = %v, want a nonempty, non-solid result", result.ResolvedParams["ink_coverage"])
+	}
+}
+
+func TestPrintPrepNeverRoundsRequestedDPIDown(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	draw.Draw(img, img.Bounds(), &image.Uniform{C: color.RGBA{R: 255, G: 255, B: 255, A: 255}}, image.Point{}, draw.Src)
+	draw.Draw(img, image.Rect(2, 2, 6, 6), &image.Uniform{C: color.RGBA{A: 255}}, image.Point{}, draw.Src)
+	result, err := ExecuteContext(context.Background(), "print_prep", encodePNG(t, img),
+		&Params{WidthIn: 1, HeightIn: 1, DPI: 300, InkMode: "1bit"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ppm := uint32(0)
+	for offset := 8; offset+12 <= len(result.Bytes); {
+		length := int(binary.BigEndian.Uint32(result.Bytes[offset : offset+4]))
+		end := offset + 12 + length
+		if end > len(result.Bytes) {
+			t.Fatal("invalid PNG chunk bounds")
+		}
+		if string(result.Bytes[offset+4:offset+8]) == "pHYs" {
+			ppm = binary.BigEndian.Uint32(result.Bytes[offset+8 : offset+12])
+			break
+		}
+		offset = end
+	}
+	if ppm < 11812 { // ceil(300 / 0.0254) pixels per metre.
+		t.Fatalf("PNG declares %d pixels/metre (%.2f dpi), want at least 300 dpi", ppm, float64(ppm)*0.0254)
 	}
 }

@@ -1,9 +1,10 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
 
 import { uploadAttachment } from "../../api/notes";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { FileUpload } from "@vrooli/react-component-library/FileUpload/0";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -44,11 +45,9 @@ export function AttachmentUpload({ noteId }: AttachmentUploadProps) {
     },
   });
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const nextFile = event.target.files?.[0] ?? null;
-    setUploadState((state) => nextFile
-      ? transitionAttachmentUpload(state, { type: "select", file: nextFile })
-      : transitionAttachmentUpload(state, { type: "reset" }));
+  const handleFiles = (files: FileList) => {
+    const file = files[0];
+    if (file) setUploadState((state) => transitionAttachmentUpload(state, { type: "select", file }));
   };
 
   const handleUpload = () => {
@@ -63,13 +62,7 @@ export function AttachmentUpload({ noteId }: AttachmentUploadProps) {
 
   return (
     <div data-testid={selectors.notes.attachmentUpload} className="mt-3 flex flex-col gap-2">
-      <input
-        data-testid={selectors.notes.attachmentFile}
-        aria-label={t(strings.notes.attachmentFileLabel)}
-        className="block w-full text-xs text-app-muted-foreground file:me-3 file:rounded-control file:border-0 file:bg-app-surface-muted file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-app-foreground"
-        type="file"
-        onChange={handleFileChange}
-      />
+      <FileUpload onFiles={handleFiles}>{t(strings.notes.attachmentFileLabel)}</FileUpload>
       <Button
         data-testid={selectors.notes.attachmentButton}
         type="button"

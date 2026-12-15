@@ -1,4 +1,7 @@
 import { X } from "lucide-react";
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 import { composeColor, parseColor } from "./colorMath";
 
@@ -18,7 +21,7 @@ export interface ColorFieldProps {
 /**
  * A native color swatch plus an alpha range and a Clear button. Emits "" when
  * cleared (backend default), a 6-digit hex at full opacity, or an 8-digit hex
- * with alpha. The native `<input type=color>` is the keyboard-accessible core.
+ * with alpha. The native `<RclInput type=color>` is the keyboard-accessible core.
  */
 export function ColorField({
   label,
@@ -35,7 +38,7 @@ export function ColorField({
     <div className="flex flex-col gap-1">
       <span className="text-xs text-app-muted-foreground">{label}</span>
       <div className="flex items-center gap-2">
-        <input
+        <RclInput
           type="color"
           aria-label={label}
           data-testid={rest["data-testid"]}
@@ -43,27 +46,26 @@ export function ColorField({
           onChange={(e) => onChange(composeColor(e.target.value, alpha))}
           className="h-8 w-10 cursor-pointer rounded-control border border-app-border bg-app-surface-muted p-0.5"
         />
-        <input
-          type="range"
+        <RclSlider
+          
           aria-label={alphaLabel}
           min={0}
           max={100}
           value={hasColor ? alpha : 100}
           disabled={!hasColor}
-          onChange={(e) => onChange(composeColor(base, Number(e.target.value)))}
-          style={{ accentColor: "var(--color-primary)" }}
-          className="flex-1"
+          onChange={(value) => onChange(composeColor(base, value))}
+                    className="flex-1"
         />
         {hasColor ? (
-          <button
+          <RclButton
             type="button"
             aria-label={clearLabel}
             title={clearLabel}
             onClick={() => onChange("")}
             className="rounded-control p-1 text-app-muted-foreground hover:text-app-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/50"
           >
-            <X aria-hidden="true" className="h-4 w-4" />
-          </button>
+            <X aria-hidden="true" className="h-4 w-4"  />
+          </RclButton>
         ) : null}
       </div>
     </div>

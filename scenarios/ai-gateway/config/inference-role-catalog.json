@@ -811,6 +811,21 @@
       },
       "timeout_ms": 300000
     },
+    "write.cadence": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Explicit local noncommercial writing experiments only. No fallback.",
+          "resource_role": "write.cadence"
+        }
+      ],
+      "description": "Personal noncommercial writing experiments with Cadence-9B (CC BY-NC 4.0).",
+      "sampling": {
+        "overridable": true,
+        "temperature": 0.9
+      },
+      "timeout_ms": 240000
+    },
     "write.default": {
       "candidates": [
         {

@@ -15,7 +15,8 @@ import (
 type PresetSpec struct {
 	// Runs is the operation the request becomes.
 	Runs string `json:"runs"`
-	// Model is the model used when the caller names none.
+	// Model is the optional model used when the caller names none. Empty (or
+	// "auto") delegates to the operation's best-fit installed model selection.
 	Model string `json:"model,omitempty"`
 	// Adapters are the conditioning adapters the preset adds, in the order given.
 	Adapters []PresetAdapter `json:"adapters"`
@@ -125,7 +126,11 @@ func PresetTarget(op string) (runs string, model string, adapters []PresetAdapte
 	if !found || m.Preset == nil {
 		return "", "", nil, false
 	}
-	return m.Preset.Runs, m.Preset.Model, m.Preset.Adapters, true
+	selectedModel := m.Preset.Model
+	if selectedModel == "auto" {
+		selectedModel = ""
+	}
+	return m.Preset.Runs, selectedModel, m.Preset.Adapters, true
 }
 
 // schemaDeclares reports whether a params_schema has a property of this name.

@@ -17,11 +17,15 @@ from host.engine import SessionKernel
 
 def library(scenario, name):
     base = ROOT / 'scenarios' / scenario / '.vrooli/program-runtime'
-    source = (base / (name + '.py')).read_text()
-    declaration = json.loads((base / (name + '.json')).read_text())
+    source = (base / (name + '.py')).read_bytes()
+    contract = (base / (name + '.json')).read_bytes()
+    declaration = json.loads(contract)
+    # Match Program Runtime's contracts.ContentDigest, including the raw declaration.
+    schema = (base / declaration['output_schema']).read_bytes() if declaration.get('output_schema') else b''
+    digest = hashlib.sha256(contract + b'\0' + source + (b'\0' + schema if schema else b''))
     return dict(name=name, scenario=scenario, contract=True, current=True,
-                version=int(declaration['version']), source=source, declaration=declaration,
-                digest=hashlib.sha256(source.encode()).hexdigest())
+                version=int(declaration['version']), source=source.decode(), declaration=declaration,
+                digest=digest.hexdigest())
 
 
 def validated(label='infra', **extra):
@@ -165,7 +169,7 @@ class ClassificationPrograms(unittest.TestCase):
                 result = self.run_program(name, {'corpus': ['x'], 'labels': ['infra']})
                 self.assertEqual('ok' if valid else 'failed', result['status'])
                 self.assertEqual(1 if valid else 0, result['signals']['validated'])
-                self.assertEqual(64, len(result['evidence'][-1]['artifact']['digest']))
+                self.assertEqual(self.specs[0]['digest'], result['evidence'][-1]['artifact']['digest'])
 
     def test_refusal_is_not_retried_or_reported_as_a_label(self):
         for message, status, kind in [('requires an explicit grant', 'refused', 'no_grant'),

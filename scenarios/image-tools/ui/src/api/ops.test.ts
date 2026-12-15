@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { requireFormData } from "./testSupport";
 
 const mocks = vi.hoisted(() => ({
   client: {
@@ -21,14 +22,10 @@ const makeResponse = (init: {
   if (init.contentType) {
     headers.set("Content-Type", init.contentType);
   }
-  return {
-    ok: init.ok ?? true,
-    status: init.status ?? 200,
+  return new Response(init.body ?? null, {
+    status: init.status ?? (init.ok === false ? 500 : 200),
     headers,
-    blob: vi.fn(() => Promise.resolve(init.body instanceof Blob ? init.body : new Blob([]))),
-    text: vi.fn(() => Promise.resolve(typeof init.body === "string" ? init.body : "")),
-    json: vi.fn(() => Promise.resolve({})),
-  } as unknown as Response;
+  });
 };
 
 describe("api/ops", () => {
@@ -81,8 +78,9 @@ describe("api/ops", () => {
     });
 
     const [url, requestInit] = vi.mocked(fetch).mock.calls[0] ?? [];
-    expect(url as string).toContain("/ops/resize?output=bytes");
-    const body = requestInit?.body as FormData;
+    if (typeof url !== "string") throw new Error("Expected request URL");
+    expect(url).toContain("/ops/resize?output=bytes");
+    const body = requireFormData(requestInit?.body);
     expect(body.get("params")).toBe(JSON.stringify({ resize: { width: 256, fit: "fit" } }));
     expect(body.get("file")).toBe(file);
   });
@@ -97,7 +95,7 @@ describe("api/ops", () => {
     const overlay = new File(["wm"], "mark.png", { type: "image/png" });
     await runOp("overlay", file, { text: "hi" }, { overlay });
 
-    const body = vi.mocked(fetch).mock.calls[0]?.[1]?.body as FormData;
+    const body = requireFormData(vi.mocked(fetch).mock.calls[0]?.[1]?.body);
     expect(body.get("overlay")).toBe(overlay);
   });
 

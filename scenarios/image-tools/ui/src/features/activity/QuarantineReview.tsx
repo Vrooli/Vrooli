@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { QuarantinedOutput } from "../../api/quarantine";
 import type { FeedbackChoice } from "../../api/safetyFeedback";
 import { selectors } from "../../consts/selectors";

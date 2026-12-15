@@ -545,9 +545,9 @@
       "standalone-capable": {
         "capability_id": "install_surface",
         "local_level_impact": "L1",
-        "global_impact": "hardening_gap",
+        "global_impact": "capability_gap",
         "dimension": "branding",
-        "severity_default": "SEVERITY_INFO",
+        "severity_default": "SEVERITY_ERROR",
         "fix_class": "auto",
         "fixer_status": "implemented",
         "recommended_skill_ids": [
@@ -584,12 +584,12 @@
       "ios-statusbar-safe-area": {
         "capability_id": "install_surface",
         "local_level_impact": "L2",
-        "global_impact": "hardening_gap",
+        "global_impact": "capability_gap",
         "dimension": "branding",
-        "severity_default": "SEVERITY_WARNING",
+        "severity_default": "SEVERITY_ERROR",
         "fix_class": "auto",
         "fixer_status": "implemented",
-        "reason": "Injects viewport-fit=cover + a safe-area-inset token deterministically; the runtime render is out of scope (ui-health/device harness).",
+        "reason": "Replace the translucent status bar with default. Safe-area padding alone cannot prevent iOS header blur. Check a fresh Home Screen launch on device.",
         "recommended_skill_ids": [
           "brand-manager"
         ],

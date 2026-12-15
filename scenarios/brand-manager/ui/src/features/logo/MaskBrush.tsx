@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
 
 const CANVAS_EDGE = 512;
 const DEFAULT_BRUSH = 24;
@@ -96,18 +98,16 @@ export function MaskBrush({ onSubmit, disabled = false }: MaskBrushProps) {
           drawing.current = false;
         }}
       />
-      <label className="flex items-center gap-2 text-xs text-slate-400">
-        {t(strings.logo.maskBrushSize)}
-        <input
-          type="range"
-          min={4}
-          max={64}
-          value={brush}
-          onChange={(event) => setBrush(Number(event.target.value))}
-        />
-      </label>
+      <RclSlider
+        className="flex items-center gap-2 text-xs text-slate-400"
+        label={t(strings.logo.maskBrushSize)}
+        min={4}
+        max={64}
+        value={brush}
+        onChange={setBrush}
+      />
       <div className="flex gap-2">
-        <button
+        <RclButton
           type="button"
           disabled={disabled || !dirty}
           data-testid={selectors.logo.maskSubmit}
@@ -115,8 +115,8 @@ export function MaskBrush({ onSubmit, disabled = false }: MaskBrushProps) {
           onClick={submit}
         >
           {t(strings.logo.maskSubmit)}
-        </button>
-        <button
+        </RclButton>
+        <RclButton
           type="button"
           className="rounded-control border border-white/10 px-2 py-1 text-xs text-slate-300"
           onClick={() => {
@@ -125,7 +125,7 @@ export function MaskBrush({ onSubmit, disabled = false }: MaskBrushProps) {
           }}
         >
           {t(strings.logo.maskClear)}
-        </button>
+        </RclButton>
       </div>
     </div>
   );

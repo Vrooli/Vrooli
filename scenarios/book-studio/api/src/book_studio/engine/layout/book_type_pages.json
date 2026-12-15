@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "owner": "scenarios/book-studio/api/src/book_studio/engine/layout/book_type_pages.json",
+  "note": "Page-type geometry in normalized spread coordinates (x, y, width, height). Page-type ids come from packages/book-interiors/templates/*.json. Add a template id here to enable template-book rendering; the critic and skill references read the same ids.",
+  "templates": {
+    "picture-book": {
+      "trim_in": {
+        "width": 8.5,
+        "height": 8.5
+      },
+      "bleed_in": 0.125,
+      "front_matter_pages": 4,
+      "back_matter_pages": 4,
+      "default_spread_count": 12,
+      "minimum_distinct_page_types": 3,
+      "page_types": {
+        "FB": {
+          "mode": "spread-art",
+          "art_area_fraction": 1.0,
+          "zones": {
+            "bottom-left": {
+              "x": 0.06,
+              "y": 0.66,
+              "width": 0.32,
+              "height": 0.25
+            },
+            "top-left": {
+              "x": 0.06,
+              "y": 0.09,
+              "width": 0.32,
+              "height": 0.22
+            },
+            "top-right": {
+              "x": 0.62,
+              "y": 0.09,
+              "width": 0.32,
+              "height": 0.22
+            },
+            "bottom-right": {
+              "x": 0.62,
+              "y": 0.66,
+              "width": 0.32,
+              "height": 0.25
+            }
+          }
+        },
+        "HP": {
+          "mode": "art-page",
+          "art_area_fraction": 0.5,
+          "art_page": "left",
+          "zones": {
+            "right": {
+              "x": 0.58,
+              "y": 0.2,
+              "width": 0.29,
+              "height": 0.6
+            }
+          }
+        },
+        "WS": {
+          "mode": "spot-white",
+          "art_area_fraction": 0.5,
+          "art_page": "left",
+          "art_box": {
+            "x": 0.04,
+            "y": 0.09,
+            "width": 0.44,
+            "height": 0.82
+          },
+          "zones": {
+            "right": {
+              "x": 0.58,
+              "y": 0.2,
+              "width": 0.29,
+              "height": 0.6
+            }
+          }
+        },
+        "FF": {
+          "mode": "spread-art",
+          "art_area_fraction": 1.0,
+          "text_container": "circle-wash",
+          "zones": {
+            "right": {
+              "x": 0.59,
+              "y": 0.22,
+              "width": 0.29,
+              "height": 0.56
+            }
+          }
+        },
+        "SB": {
+          "mode": "art-page",
+          "art_area_fraction": 0.5,
+          "art_page": "left",
+          "zones": {
+            "right": {
+              "x": 0.58,
+              "y": 0.2,
+              "width": 0.29,
+              "height": 0.6
+            }
+          }
+        },
+        "DV": {
+          "mode": "disc",
+          "art_area_fraction": 0.5,
+          "art_page": "left",
+          "art_box": {
+            "x": 0.04,
+            "y": 0.1,
+            "width": 0.36,
+            "height": 0.8
+          },
+          "zones": {
+            "right": {
+              "x": 0.58,
+              "y": 0.2,
+              "width": 0.29,
+              "height": 0.6
+            }
+          }
+        },
+        "EV-wide": {
+          "mode": "spread-art",
+          "art_area_fraction": 1.0,
+          "zones": {
+            "bottom-left": {
+              "x": 0.06,
+              "y": 0.66,
+              "width": 0.32,
+              "height": 0.25
+            },
+            "top-right": {
+              "x": 0.62,
+              "y": 0.09,
+              "width": 0.32,
+              "height": 0.22
+            }
+          }
+        },
+        "EV-close": {
+          "mode": "disc",
+          "art_area_fraction": 0.5,
+          "art_page": "right",
+          "art_box": {
+            "x": 0.54,
+            "y": 0.1,
+            "width": 0.36,
+            "height": 0.8
+          },
+          "zones": {
+            "left": {
+              "x": 0.07,
+              "y": 0.2,
+              "width": 0.29,
+              "height": 0.6
+            }
+          }
+        },
+        "EV-gutter": {
+          "mode": "spread-art",
+          "art_area_fraction": 1.0,
+          "zones": {
+            "bottom-right": {
+              "x": 0.62,
+              "y": 0.64,
+              "width": 0.32,
+              "height": 0.26
+            },
+            "top-left": {
+              "x": 0.06,
+              "y": 0.09,
+              "width": 0.32,
+              "height": 0.22
+            }
+          }
+        },
+        "WL": {
+          "mode": "spread-art",
+          "art_area_fraction": 1.0,
+          "wordless": true,
+          "zones": {}
+        },
+        "PP": {
+          "mode": "panel-grid",
+          "art_area_fraction": 1.0,
+          "zones": {
+            "bottom-right": {
+              "x": 0.62,
+              "y": 0.64,
+              "width": 0.32,
+              "height": 0.26
+            }
+          }
+        },
+        "CL": {
+          "mode": "spot-white",
+          "art_area_fraction": 0.5,
+          "art_page": "right",
+          "art_box": {
+            "x": 0.54,
+            "y": 0.1,
+            "width": 0.44,
+            "height": 0.8
+          },
+          "wordless": true,
+          "zones": {}
+        }
+      }
+    },
+    "board-book": {
+      "trim_in": {
+        "width": 7.0,
+        "height": 7.0
+      },
+      "bleed_in": 0.125,
+      "front_matter_pages": 0,
+      "back_matter_pages": 0,
+      "default_spread_count": 8,
+      "minimum_distinct_page_types": 1,
+      "page_types": {
+        "one-object": {
+          "mode": "art-page",
+          "art_area_fraction": 0.5,
+          "art_page": "right",
+          "zones": {
+            "left": {
+              "x": 0.07,
+              "y": 0.28,
+              "width": 0.36,
+              "height": 0.44
+            }
+          }
+        },
+        "flap": {
+          "mode": "art-page",
+          "art_area_fraction": 0.5,
+          "art_page": "left",
+          "zones": {
+            "right": {
+              "x": 0.57,
+              "y": 0.22,
+              "width": 0.31,
+              "height": 0.56
+            }
+          }
+        }
+      }
+    },
+    "early-reader": {
+      "trim_in": {
+        "width": 8.5,
+        "height": 8.5
+      },
+      "bleed_in": 0.125,
+      "front_matter_pages": 4,
+      "back_matter_pages": 4,
+      "default_spread_count": 12,
+      "minimum_distinct_page_types": 2,
+      "page_types": {
+        "S1": {
+          "mode": "art-page",
+          "art_area_fraction": 0.5,
+          "art_page": "left",
+          "zones": {
+            "right": {
+              "x": 0.57,
+              "y": 0.24,
+              "width": 0.3,
+              "height": 0.52
+            }
+          }
+        },
+        "BP": {
+          "mode": "spread-art",
+          "art_area_fraction": 1.0,
+          "text_container": "circle-wash",
+          "zones": {
+            "top-right": {
+              "x": 0.58,
+              "y": 0.07,
+              "width": 0.31,
+              "height": 0.25
+            },
+            "top-left": {
+              "x": 0.11,
+              "y": 0.07,
+              "width": 0.31,
+              "height": 0.25
+            }
+          }
+        },
+        "PP": {
+          "mode": "panel-grid",
+          "art_area_fraction": 1.0,
+          "zones": {
+            "bottom-right": {
+              "x": 0.62,
+              "y": 0.64,
+              "width": 0.32,
+              "height": 0.26
+            }
+          }
+        },
+        "WL": {
+          "mode": "spread-art",
+          "art_area_fraction": 1.0,
+          "wordless": true,
+          "zones": {}
+        }
+      }
+    }
+  }
+}

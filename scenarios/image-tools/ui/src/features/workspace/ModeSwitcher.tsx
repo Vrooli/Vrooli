@@ -1,4 +1,5 @@
 import { selectors } from "../../consts/selectors";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { MODE_LABEL } from "./modeLabels";
@@ -27,7 +28,7 @@ export function ModeSwitcher({ mode, onModeChange }: ModeSwitcherProps) {
       {WORKSPACE_MODES.map((m) => {
         const active = mode === m;
         return (
-          <button
+          <RclButton
             key={m}
             type="button"
             aria-pressed={active}
@@ -40,7 +41,7 @@ export function ModeSwitcher({ mode, onModeChange }: ModeSwitcherProps) {
             }
           >
             {t(MODE_LABEL[m])}
-          </button>
+          </RclButton>
         );
       })}
     </div>

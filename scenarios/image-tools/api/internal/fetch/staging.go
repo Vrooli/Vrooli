@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // Acquisition staging.
@@ -190,13 +192,13 @@ func claimStage(ctx context.Context, root, destination string, source Source) (s
 	case statErr == nil && info.IsDir():
 		resumed = true
 	case statErr == nil:
-		if err := os.RemoveAll(stage); err != nil {
+		if err := corestorage.RemoveTree(stage); err != nil {
 			return "", false, err
 		}
 	case !os.IsNotExist(statErr):
 		return "", false, statErr
 	}
-	if err := os.MkdirAll(stage, 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(stage, 0o755); err != nil {
 		return "", false, err
 	}
 	// Resuming must not leave the directory looking untouched to a sweep.
@@ -215,9 +217,9 @@ func recoverPrevious(destination, previous string) error {
 		return err
 	}
 	if _, err := os.Lstat(destination); os.IsNotExist(err) {
-		return os.Rename(previous, destination)
+		return corestorage.RenameFile(previous, destination)
 	} else if err != nil {
 		return err
 	}
-	return os.RemoveAll(previous)
+	return corestorage.RemoveTree(previous)
 }

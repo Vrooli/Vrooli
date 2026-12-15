@@ -3,6 +3,7 @@ package editions
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -29,6 +30,8 @@ func Register() cliapp.SubcommandGroup {
 		Name: "editions", Description: "List exact editions and download verified proofs", NeedsAPI: true,
 		Subcommands: []cliapp.Command{
 			{Name: "list", Description: "List private proof editions", RunCtx: list},
+			{Name: "intake-pdf", Description: "Import a PDF as an immutable page-anchored review edition", RunCtx: intakePDF,
+				Args: cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "pdf", Required: true, Description: "PDF file to import"}}}},
 			{Name: "anchors", Description: "List logical pages, mapped PDF pages, and note anchors", RunCtx: anchors,
 				Args: cliapp.ArgSchema{Positionals: []cliapp.Positional{editionArg}}},
 			{Name: "notes", Description: "List notes on an exact edition", RunCtx: notes,
@@ -70,6 +73,38 @@ func Register() cliapp.SubcommandGroup {
 			},
 		},
 	}
+}
+
+func intakePDF(ctx cliapp.RunContext) error {
+	path := ctx.Positional("pdf")
+	file, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("open PDF: %w", err)
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, 80<<20+1))
+	if err != nil {
+		return err
+	}
+	if len(data) > 80<<20 {
+		return fmt.Errorf("PDF exceeds 80 MiB intake limit")
+	}
+	hash := sha256.Sum256(data)
+	body := map[string]string{"pdf_sha256": fmt.Sprintf("%x", hash), "pdf_base64": base64.StdEncoding.EncodeToString(data)}
+	result, err := ctx.Core().RequestRoot(http.MethodPost, "/api/editions/intake-pdf", nil, body)
+	if err != nil {
+		return err
+	}
+	var receipt map[string]any
+	if err := json.Unmarshal(result, &receipt); err != nil {
+		return fmt.Errorf("decode intake receipt: %w", err)
+	}
+	encoded, err := json.MarshalIndent(receipt, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(ctx.Stdout(), string(encoded))
+	return err
 }
 
 func list(ctx cliapp.RunContext) error {

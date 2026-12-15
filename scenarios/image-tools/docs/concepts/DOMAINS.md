@@ -76,9 +76,9 @@ Explicit non-domains and superseded names:
 - `internal/capability`, `internal/technique`, and `internal/resolver` are
   shared technical layers, not parallel user-facing domains.
 - `internal/capability` is the declarative manifest set (one record per
-  operation across both operation tables, tagged `operations` or `ops`). It is a
-  technical layer: `safety` reads consent weights from it, and `make
-  capability-gen` renders the UI catalog from it. Not a product domain.
+  operation, with an engine identifying its runtime owner). It is a technical
+  layer: `safety` reads consent weights from it, and `make capability-gen`
+  renders generated UI/CLI surfaces from it. Not a product domain.
 - `internal/database`, `internal/modules`, `internal/module`, `internal/server`
   and `internal/testutil` are infrastructure. Host hardware detection and
   remediation belong to the platform control plane; Image Tools consumes its

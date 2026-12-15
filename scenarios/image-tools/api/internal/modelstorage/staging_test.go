@@ -208,7 +208,7 @@ func TestSweepPassOnlyReportsWhenAutoOffloadIsOff(t *testing.T) {
 }
 
 func TestStagingGraceConfig(t *testing.T) {
-	cfg, err := ConfigFromEnv(func(string) string { return "" }, gib)
+	cfg, err := ConfigFromEnv(func(string) string { return "" })
 	if err != nil || cfg.StagingGrace != DefaultStagingGrace {
 		t.Fatalf("default grace = %v err=%v", cfg.StagingGrace, err)
 	}
@@ -217,7 +217,7 @@ func TestStagingGraceConfig(t *testing.T) {
 			return "45m"
 		}
 		return ""
-	}, gib)
+	})
 	if err != nil || cfg.StagingGrace != 45*time.Minute {
 		t.Fatalf("grace = %v err=%v", cfg.StagingGrace, err)
 	}
@@ -226,7 +226,7 @@ func TestStagingGraceConfig(t *testing.T) {
 			return "-1h"
 		}
 		return ""
-	}, gib); err == nil {
+	}); err == nil {
 		t.Fatal("negative grace accepted")
 	}
 }

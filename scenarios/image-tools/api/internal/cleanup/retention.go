@@ -31,14 +31,17 @@ const OutputBudgetName = "job_outputs"
 // Protection reasons reported for reclaimable outputs the owner refused to
 // delete. They make a cycle that could not reach its budget explain itself.
 const (
-	ProtectedPinned         = "pinned"
-	ProtectedActiveInput    = "active_job_input"
-	ProtectedRecentGrace    = "recent_grace"
-	ProtectedUnindexed      = "unindexed"
-	defaultOutputGrace      = time.Hour
-	defaultOutputMaxDeletes = 5000
-	defaultOutputJobLimit   = 200000
-	outputCycleReceiptName  = "job-outputs-cycle.json"
+	ProtectedPinned           = "pinned"
+	ProtectedActiveInput      = "active_job_input"
+	ProtectedRecentGrace      = "recent_grace"
+	ProtectedUnindexed        = "unindexed"
+	defaultOutputGrace        = time.Hour
+	defaultOutputMaxDeletes   = 5000
+	defaultOutputJobLimit     = 200000
+	outputCycleReceiptName    = "job-outputs-cycle.json"
+	ThumbnailBudgetName       = "photo_thumbnails"
+	thumbnailProbeKey         = "out/photo-thumbnails/.retention-probe"
+	thumbnailCycleReceiptName = "photo-thumbnails-cycle.json"
 )
 
 // deleteMu serializes every deletion of managed outputs, whether driven by the
@@ -283,7 +286,20 @@ func measureOutputs(root string) (map[string]*outputFile, error) {
 			}
 			return walkErr
 		}
-		if d.IsDir() || !d.Type().IsRegular() {
+		if d.IsDir() {
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			// Photo thumbnails have their own declared budget and eviction
+			// owner; counting them here would make job_outputs look over budget
+			// while protecting every thumbnail as an unindexed job result.
+			if filepath.ToSlash(rel) == "photo-thumbnails" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
 			return nil
 		}
 		info, err := d.Info()
@@ -340,6 +356,100 @@ func OutputBudget(manifestPath, maxAge, maxBytes string) (retention.Budget, erro
 	return retention.Budget{}, fmt.Errorf("%s retention declaration is required", OutputBudgetName)
 }
 
+// ThumbnailBudget loads the declared age and byte bounds for rebuildable photo
+// derivatives. Unlike job outputs, thumbnail eligibility is filesystem age at
+// the file level because the content-addressed cache has no one-to-one job row.
+func ThumbnailBudget(manifestPath string) (retention.Budget, error) {
+	specs, err := retention.LoadSpecs(retention.ScenarioConfig{ManifestPath: manifestPath})
+	if err != nil {
+		return retention.Budget{}, err
+	}
+	for _, spec := range specs {
+		if spec.Budget.Name != ThumbnailBudgetName {
+			continue
+		}
+		if !spec.Budget.HasAgeBound() || !spec.Budget.HasByteBound() {
+			return retention.Budget{}, fmt.Errorf("%s requires age and byte bounds", ThumbnailBudgetName)
+		}
+		return spec.Budget, nil
+	}
+	return retention.Budget{}, fmt.Errorf("%s retention declaration is required", ThumbnailBudgetName)
+}
+
+// ThumbnailRetention prunes whole versioned thumbnail files through api-core's
+// bounded directory pruner. Entry depth two selects <version>/<digest>.jpg,
+// leaving each version namespace intact while reclaiming individual objects.
+type ThumbnailRetention struct {
+	Store *storage.Store
+	Now   func() time.Time
+}
+
+func (t ThumbnailRetention) Prune(ctx context.Context, budget retention.Budget) (retention.Result, error) {
+	if t.Store == nil {
+		return retention.Result{Budget: budget.Name, Incomplete: true}, errors.New("thumbnail retention: blob store is required")
+	}
+	probe, err := t.Store.PathForKeyContext(ctx, thumbnailProbeKey)
+	if err != nil {
+		return retention.Result{Budget: budget.Name, Incomplete: true}, fmt.Errorf("thumbnail retention: resolve cache root: %w", err)
+	}
+	root := filepath.Dir(probe)
+	removeBlob := func(path string, _ func() error) error {
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		rel = strings.TrimSuffix(rel, ".meta")
+		if !strings.HasSuffix(rel, ".jpg") || strings.HasPrefix(rel, "../") {
+			return fmt.Errorf("thumbnail retention: refusing unexpected cache entry %q", rel)
+		}
+		// BlobStore.Delete also removes the MIME sidecar. The pruner may see
+		// both files as entries, so repeated deletion of the same blob is safe.
+		return t.Store.Delete(ctx, "out/photo-thumbnails/"+rel)
+	}
+	pruner, err := retention.NewDirectoryPruner(retention.DirectoryConfig{
+		Path: root, EntryDepth: 2, MaxItems: 5000,
+		MaxDeleteFraction: 0.25, Now: t.Now, RemoveHook: removeBlob,
+	})
+	if err != nil {
+		return retention.Result{Budget: budget.Name, Incomplete: true}, err
+	}
+	return pruner.Prune(ctx, budget)
+}
+
+type thumbnailCycleReceipt struct {
+	Owner         string           `json:"owner"`
+	Entry         string           `json:"entry"`
+	CycleTime     time.Time        `json:"cycle_time"`
+	MaxAgeSeconds int64            `json:"max_age_seconds"`
+	MaxBytes      int64            `json:"max_bytes"`
+	Result        retention.Result `json:"result"`
+	Error         string           `json:"error,omitempty"`
+}
+
+func recordThumbnailReceipt(namespace string, at time.Time, budget retention.Budget, result retention.Result, cycleErr error) error {
+	path, err := retention.EnforcementReceiptPath(namespace)
+	if err != nil {
+		return err
+	}
+	detail := thumbnailCycleReceipt{
+		Owner: namespace, Entry: ThumbnailBudgetName, CycleTime: at,
+		MaxAgeSeconds: int64(budget.MaxAge / time.Second), MaxBytes: budget.MaxBytes, Result: result,
+	}
+	if cycleErr != nil {
+		detail.Error = cycleErr.Error()
+	} else if result.OverBudget(budget) {
+		detail.Error = fmt.Sprintf("photo thumbnails over budget after cycle: used %d of %d bytes", result.After.Bytes, budget.MaxBytes)
+	} else if result.Incomplete {
+		detail.Error = "photo thumbnail retention incomplete; backlog remains"
+	}
+	data, err := json.MarshalIndent(detail, "", "  ")
+	if err != nil {
+		return err
+	}
+	return corestorage.WriteFileAtomic(filepath.Join(filepath.Dir(path), thumbnailCycleReceiptName), append(data, '\n'), corestorage.DefaultFilePerm)
+}
+
 // OutputReceiptError makes the durable receipt honest: an incomplete cycle or
 // one that leaves outputs over their byte ceiling has not enforced the budget,
 // and the error names what the owner protected.
@@ -394,23 +504,7 @@ func RecordOutputReceipt(namespace string, at time.Time, budget retention.Budget
 		return err
 	}
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".job-outputs-cycle-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	defer func() { _ = os.Remove(tmpPath) }()
-	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpPath, filepath.Join(dir, outputCycleReceiptName))
+	return corestorage.WriteFileAtomic(filepath.Join(dir, outputCycleReceiptName), append(data, '\n'), corestorage.DefaultFilePerm)
 }
 
 // RetentionConfig wires the periodic owner loop.
@@ -418,6 +512,7 @@ type RetentionConfig struct {
 	ManifestPath string
 	Jobs         outputIndex
 	Store        *storage.Store
+	CacheRoot    string
 	Logger       *slog.Logger
 	// Interval between cycles (IMAGE_TOOLS_OUTPUT_RETENTION_INTERVAL).
 	Interval time.Duration
@@ -440,6 +535,10 @@ func StartOutputRetention(ctx context.Context, cfg RetentionConfig) error {
 	if err != nil {
 		return err
 	}
+	thumbnailBudget, err := ThumbnailBudget(cfg.ManifestPath)
+	if err != nil {
+		return err
+	}
 	interval := cfg.Interval
 	if raw := strings.TrimSpace(os.Getenv("IMAGE_TOOLS_OUTPUT_RETENTION_INTERVAL")); raw != "" {
 		interval, err = time.ParseDuration(raw)
@@ -455,18 +554,46 @@ func StartOutputRetention(ctx context.Context, cfg RetentionConfig) error {
 		return err
 	}
 	owner := OutputRetention{Jobs: cfg.Jobs, Store: cfg.Store}
+	thumbnailOwner := ThumbnailRetention{Store: cfg.Store}
 	cycle := func(ctx context.Context) error {
 		cycleCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()
-		result, err := owner.Prune(cycleCtx, budget)
+		result, outputErr := owner.Prune(cycleCtx, budget)
 		logger.Info("image-tools output retention cycle", "used_bytes", result.AfterBytes,
 			"max_bytes", budget.MaxBytes, "max_age", budget.MaxAge, "freed_bytes", result.FreedBytes,
 			"deleted", result.Deleted, "incomplete", result.Incomplete, "protected", result.ProtectedTotal(),
-			"protected_reasons", result.ProtectedSummary(), "error", err)
-		if receiptErr := RecordOutputReceipt(namespace, time.Now().UTC(), budget, result, err); receiptErr != nil {
-			return receiptErr
+			"protected_reasons", result.ProtectedSummary(), "error", outputErr)
+		thumbnailResult, thumbnailErr := thumbnailOwner.Prune(cycleCtx, thumbnailBudget)
+		logger.Info("image-tools thumbnail retention cycle", "used_bytes", thumbnailResult.After.Bytes,
+			"max_bytes", thumbnailBudget.MaxBytes, "max_age", thumbnailBudget.MaxAge,
+			"freed_bytes", thumbnailResult.FreedBytes, "deleted", thumbnailResult.Deleted,
+			"incomplete", thumbnailResult.Incomplete, "refused", thumbnailResult.Refused,
+			"refused_reason", thumbnailResult.RefusedReason, "error", thumbnailErr)
+
+		at := time.Now().UTC()
+		var receiptErrors []error
+		if receiptErr := RecordOutputReceipt(namespace, at, budget, result, outputErr); receiptErr != nil {
+			receiptErrors = append(receiptErrors, receiptErr)
 		}
-		return err
+		thumbnailReceiptErr := thumbnailErr
+		if thumbnailReceiptErr == nil && thumbnailResult.OverBudget(thumbnailBudget) {
+			thumbnailReceiptErr = fmt.Errorf("photo thumbnails over budget after cycle: used %d of %d bytes", thumbnailResult.After.Bytes, thumbnailBudget.MaxBytes)
+		}
+		if thumbnailReceiptErr == nil && thumbnailResult.Incomplete {
+			thumbnailReceiptErr = errors.New("photo thumbnail retention incomplete; backlog remains")
+		}
+		if thumbnailReceiptErr == nil && thumbnailResult.Refused {
+			thumbnailReceiptErr = fmt.Errorf("photo thumbnail retention refused: %s", thumbnailResult.RefusedReason)
+		}
+		if receiptErr := recordThumbnailReceipt(namespace, at, thumbnailBudget, thumbnailResult, thumbnailReceiptErr); receiptErr != nil {
+			receiptErrors = append(receiptErrors, receiptErr)
+		}
+		cycleErr := errors.Join(OutputReceiptError(result, budget, outputErr), thumbnailReceiptErr)
+		if receiptErr := retention.RecordEnforcementReceipt(namespace, at, cycleErr); receiptErr != nil {
+			receiptErrors = append(receiptErrors, receiptErr)
+		}
+		receiptErrors = append(receiptErrors, cycleErr)
+		return errors.Join(receiptErrors...)
 	}
 	runner := scheduler.New(interval, cycle)
 	runner.Start(ctx)
@@ -482,6 +609,13 @@ func StartOutputRetention(ctx context.Context, cfg RetentionConfig) error {
 		}()
 	}
 	logger.Info("image-tools output retention configured", "max_bytes", budget.MaxBytes,
-		"max_age", budget.MaxAge, "interval", interval, "namespace", namespace)
+		"max_age", budget.MaxAge, "thumbnail_max_bytes", thumbnailBudget.MaxBytes,
+		"thumbnail_max_age", thumbnailBudget.MaxAge, "interval", interval, "namespace", namespace)
+	if strings.TrimSpace(cfg.CacheRoot) != "" {
+		if err := StartVideoExperimentRetention(ctx, cfg.ManifestPath,
+			filepath.Join(cfg.CacheRoot, "video-experiments"), interval, cfg.StartupDelay, logger); err != nil {
+			logger.Warn("image-tools video experiment retention disabled", "error", err)
+		}
+	}
 	return nil
 }

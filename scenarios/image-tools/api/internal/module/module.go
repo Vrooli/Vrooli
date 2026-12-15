@@ -42,6 +42,11 @@ type (
 	Example            = endpoints.Example
 )
 
+// BrowserRESTException declares an explicitly non-proto browser payload shape.
+func BrowserRESTException(note string) *RESTException {
+	return endpoints.BrowserRESTException(note)
+}
+
 // Canonical REST-exception reasons, re-exported from api-core/endpoints.
 const (
 	RESTReasonMultipartUpload = endpoints.RESTReasonMultipartUpload

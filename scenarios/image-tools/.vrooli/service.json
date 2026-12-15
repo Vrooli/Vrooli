@@ -1,6 +1,23 @@
 {
   "$schema": "../../../../.vrooli/schemas/service.schema.json",
   "version": "1.0.0",
+  "authentication": {
+    "version": 1,
+    "profile": "scenario_authenticator",
+    "provider": "scenario-authenticator",
+    "resource": "image-tools",
+    "default_mode": "personal_local",
+    "supported_modes": ["personal_local", "local_multi_user", "remote_vrooli"],
+    "human_sign_in": "optional",
+    "scenario_audience": "scenario-authenticator:image-tools",
+    "requires_authenticator": false,
+    "public_routes": ["/health", "/api/v1/health", "/ready"],
+    "protected_routes": ["/api/v1/library/"],
+    "capabilities": [
+      {"id": "image-tools:read", "effect": "read", "agent_eligible": false},
+      {"id": "image-tools:write", "effect": "write", "agent_eligible": false}
+    ]
+  },
   "service": {
     "parent": "vrooli",
     "name": "image-tools",
@@ -96,10 +113,14 @@
         "class": "data",
         "regenerable": false,
         "subpath": "image-tools.db",
-        "rationale": "Scenario-owned SQLite database contains durable job, model-install, adapter-install, settings, and audit state; whole-file cleanup is forbidden.",
+        "rationale": "Scenario-owned SQLite database contains durable job, model-install, adapter-install, settings, audit, and photo-library metadata; whole-file cleanup is forbidden.",
         "budget": {
           "max_bytes": "5GiB",
           "rationale": "Durable application state is alarm-only; reclaim requires domain migrations or explicit database maintenance."
+        },
+        "sqlite_maintenance": {
+          "mode": "reuse",
+          "rationale": "Durable jobs, model-install, audit, and photo-library records are not routinely pruned; SQLite should reuse freed pages within the declared 5GiB budget without startup compaction."
         },
         "format": "sqlite"
       },
@@ -130,7 +151,7 @@
       "model_staging": {
         "rung": "owned",
         "kind": "dir",
-        "class": "data",
+        "class": "cache",
         "regenerable": true,
         "subpath": "staging",
         "rationale": "Partial model and adapter downloads (staging/models, staging/adapters, `.acquiring-*`) are published into models/ or adapters/ by rename only after verification, so a leftover is never served. It sits beside those directories, not inside them, because the durable declarations above them would otherwise govern it. The image-tools owner (internal/modelstorage) reclaims directories with no owning install and no write for IMAGE_TOOLS_MODEL_STAGING_GRACE (2h) at boot, every periodic pass and before a pre-acquisition offload, and resumes a partial snapshot of the same repository revision instead of restarting it.",
@@ -189,6 +210,38 @@
           "max_age": "30d",
           "max_bytes": "32GiB",
           "rationale": "Thirty days preserves result retrieval for consumers that fetch late while bounding derived output growth (an August 2026 burst wrote 8.4k outputs, ~5GiB, never reclaimed). Consumers that keep a result must copy its bytes or pin the job; IMAGE_TOOLS_OUTPUT_RETENTION_MAX_AGE/_MAX_BYTES override for an operator."
+        },
+        "reclaim": {
+          "pruner": "custom"
+        }
+      },
+      "video_experiments": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "cache",
+        "regenerable": true,
+        "subpath": "video-experiments",
+        "rationale": "Local experiments recorded by scripts/record-video-experiment.py use the cache root and retain receipts, inputs, logs and declared outputs for a bounded review window. Completed and failed unpinned runs are pruned by the image-tools owner; running, unknown and explicitly kept runs are protected. Promote evidence worth keeping to its research topic. Large model weights must use the managed model catalog or remain research acquisitions with source receipts, never accumulate in this cache.",
+        "budget": {
+          "max_age": "30d",
+          "max_bytes": "8GiB",
+          "rationale": "A 30-day review window and 8GiB ceiling bound disposable local experiment runs. An operator can retain a run explicitly and promote it to the owning research topic."
+        },
+        "reclaim": {
+          "pruner": "custom"
+        }
+      },
+      "photo_thumbnails": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "cache",
+        "regenerable": true,
+        "subpath": "blobs/out/photo-thumbnails",
+        "rationale": "Versioned photo thumbnails are deterministic, rebuildable derivatives. The image-tools cleanup owner (internal/cleanup/retention.go) uses api-core's directory pruner at depth two so pressure removes individual cache objects across versions and never original photos or an entire live version namespace.",
+        "budget": {
+          "max_age": "30d",
+          "max_bytes": "8GiB",
+          "rationale": "A 30-day cache horizon and 8GiB ceiling keep frequently viewed thumbnails while bounding disposable card-preview storage; evicted derivatives are recreated from retained originals."
         },
         "reclaim": {
           "pruner": "custom"
@@ -408,7 +461,7 @@
       "capacity_use_leases": {
         "rung": "owned",
         "kind": "dir",
-        "class": "data",
+        "class": "state",
         "regenerable": true,
         "subpath": ".capacity-use-leases",
         "rationale": "Cross-process artifact use locks created by packages/capacity next to the artifact collection; empty locks after release.",

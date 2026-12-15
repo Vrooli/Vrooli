@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1536" viewBox="0 0 1536 1536">
+  <rect width="1536" height="1536" fill="#F3EAD7"/>
+  <!-- calm title field above the scene -->
+  <rect x="0" y="0" width="1536" height="470" fill="#F3EAD7"/>
+  <!-- soft ground shadow / print offset -->
+  <rect x="258" y="512" width="940" height="900" rx="46" fill="#E8DCC4"/>
+  <!-- window block -->
+  <rect x="236" y="490" width="940" height="870" rx="38" fill="#1E4C58"/>
+  <rect x="282" y="536" width="848" height="764" rx="22" fill="#F1C467"/>
+  <rect x="282" y="536" width="280" height="764" fill="#E9A762"/>
+  <!-- window mullions -->
+  <rect x="558" y="536" width="28" height="764" fill="#1E4C58"/>
+  <rect x="838" y="536" width="28" height="764" fill="#1E4C58"/>
+  <rect x="282" y="790" width="848" height="26" fill="#1E4C58"/>
+  <!-- moon in upper pane -->
+  <circle cx="974" cy="696" r="126" fill="#FBF3DF"/>
+  <circle cx="974" cy="696" r="102" fill="#F1C467" opacity="0.65"/>
+  <circle cx="944" cy="674" r="20" fill="#E8DCC4" opacity="0.8"/>
+  <!-- night sky wedge in right pane -->
+  <path d="M866 536 H1130 V662 Q1030 600 940 664 Q890 610 866 570 Z" fill="#2E6470"/>
+  <!-- rain, calm and sparse -->
+  <g stroke="#FBF3DF" stroke-width="10" stroke-linecap="round" opacity="0.9">
+    <line x1="404" y1="592" x2="366" y2="700"/>
+    <line x1="694" y1="578" x2="656" y2="686"/>
+    <line x1="760" y1="650" x2="722" y2="758"/>
+    <line x1="1062" y1="742" x2="1024" y2="850"/>
+    <line x1="920" y1="872" x2="882" y2="980"/>
+    <line x1="444" y1="868" x2="406" y2="976"/>
+  </g>
+  <g stroke="#2E6470" stroke-width="9" stroke-linecap="round" opacity="0.55">
+    <line x1="640" y1="760" x2="602" y2="868"/>
+    <line x1="1090" y1="950" x2="1052" y2="1058"/>
+  </g>
+  <!-- sill -->
+  <rect x="200" y="1270" width="1012" height="64" rx="16" fill="#163D47"/>
+  <rect x="222" y="1334" width="968" height="46" rx="12" fill="#2E6470"/>
+  <!-- geometric moth on the glass -->
+  <g transform="translate(690 1010)">
+    <!-- wings -->
+    <path d="M-18 -22 C-170 -190 -316 -214 -372 -112 C-314 -22 -188 42 -26 42 Z" fill="#D77A3F"/>
+    <path d="M18 -22 C170 -190 316 -214 372 -112 C314 -22 188 42 26 42 Z" fill="#E4A640"/>
+    <path d="M-18 34 C-138 44 -238 118 -252 208 C-158 236 -56 184 -8 92 Z" fill="#B95238"/>
+    <path d="M18 34 C138 44 238 118 252 208 C158 236 56 184 8 92 Z" fill="#C66A3B"/>
+    <!-- wing spots and veins -->
+    <circle cx="-214" cy="-104" r="34" fill="#FBF3DF" opacity="0.9"/>
+    <circle cx="214" cy="-104" r="34" fill="#FBF3DF" opacity="0.9"/>
+    <circle cx="-292" cy="-128" r="14" fill="#1E4C58" opacity="0.75"/>
+    <circle cx="292" cy="-128" r="14" fill="#1E4C58" opacity="0.75"/>
+    <path d="M-40 -16 L-260 -138 M-44 10 L-238 -30 M40 -16 L260 -138 M44 10 L238 -30" stroke="#1E4C58" stroke-width="8" stroke-linecap="round" opacity="0.5"/>
+    <path d="M-26 54 L-164 170 M26 54 L164 170" stroke="#1E4C58" stroke-width="7" stroke-linecap="round" opacity="0.4"/>
+    <!-- body -->
+    <ellipse cx="0" cy="8" rx="34" ry="104" fill="#163D47"/>
+    <circle cx="0" cy="-120" r="40" fill="#163D47"/>
+    <circle cx="-15" cy="-132" r="8" fill="#FBF3DF"/>
+    <circle cx="15" cy="-132" r="8" fill="#FBF3DF"/>
+    <!-- antennae -->
+    <path d="M-18 -152 C-70 -224 -128 -232 -168 -196" fill="none" stroke="#163D47" stroke-width="10" stroke-linecap="round"/>
+    <path d="M18 -152 C70 -224 128 -232 168 -196" fill="none" stroke="#163D47" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <!-- cut-paper plants at the sill -->
+  <g>
+    <path d="M180 1378 C148 1284 186 1174 280 1128 C314 1224 282 1332 204 1380 Z" fill="#2F6352"/>
+    <path d="M306 1380 C286 1296 330 1214 420 1194 C424 1286 378 1362 320 1382 Z" fill="#66875E"/>
+    <path d="M1230 1380 C1204 1274 1250 1196 1352 1170 C1358 1282 1312 1360 1244 1382 Z" fill="#2F6352"/>
+    <path d="M1114 1382 C1108 1310 1148 1246 1220 1228 C1222 1306 1182 1364 1128 1384 Z" fill="#66875E"/>
+    <path d="M1024 1384 C1024 1334 1064 1288 1124 1282 C1112 1338 1078 1372 1034 1386 Z" fill="#D77A3F" opacity="0.8"/>
+  </g>
+  <!-- pot on porch step -->
+  <path d="M944 1380 L1004 1276 H1178 L1238 1380 Z" fill="#B95238"/>
+  <rect x="980" y="1250" width="222" height="44" rx="20" fill="#D77A3F"/>
+  <path d="M1010 1384 H1176 L1160 1452 H1026 Z" fill="#163D47" opacity="0.22"/>
+</svg>

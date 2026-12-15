@@ -11,7 +11,7 @@ import {
   type ListDiffModesResponse,
 } from "@vrooli/proto-types/image-tools/v1/diff/diff_pb";
 
-import { decodeApiError, PROTO_READ_OPTIONS, transport, uploadFile, type JsonValue } from "./client";
+import { decodeApiError, PROTO_READ_OPTIONS, toJsonValue, transport, uploadFile } from "./client";
 
 /**
  * Typed Connect client for DiffService discovery (`ListDiffModes`) plus the
@@ -71,6 +71,6 @@ export async function compare(input: CompareInput): Promise<DiffResult> {
   if (!res.ok) {
     throw await decodeApiError(res);
   }
-  const json = (await res.json()) as JsonValue;
+  const json = toJsonValue(await res.json());
   return fromJson(DiffResultSchema, json, PROTO_READ_OPTIONS);
 }

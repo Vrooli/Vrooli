@@ -1,7 +1,10 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -81,6 +84,31 @@ func TestEditionCommandsUseAuthenticatedExactProofRoute(t *testing.T) {
 			http.Error(w, "Missing test credential", http.StatusUnauthorized)
 			return
 		}
+		if r.URL.Path == "/api/preflight" {
+			var body map[string]string
+			pdfHash := fmt.Sprintf("%x", sha256.Sum256(proof))
+			if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&body) != nil ||
+				(body["edition_id"] != id && body["pdf_sha256"] != pdfHash) {
+				http.Error(w, "Incorrect preflight request", http.StatusBadRequest)
+				return
+			}
+			_, _ = io.WriteString(w, `{"edition_id":"`+id+`","findings":[],"saved":[]}`)
+			return
+		}
+		if r.URL.Path == "/api/editions/intake-pdf" {
+			var body map[string]string
+			if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&body) != nil {
+				http.Error(w, "Incorrect intake request", http.StatusBadRequest)
+				return
+			}
+			pdf, err := base64.StdEncoding.DecodeString(body["pdf_base64"])
+			if err != nil || body["pdf_sha256"] != fmt.Sprintf("%x", sha256.Sum256(pdf)) || string(pdf) != string(proof) {
+				http.Error(w, "Intake PDF bytes or hash differ", http.StatusBadRequest)
+				return
+			}
+			_, _ = io.WriteString(w, `{"edition_id":"`+id+`","pages":34,"pdf_sha256":"`+body["pdf_sha256"]+`","anchor_model":"pdf-page-only"}`)
+			return
+		}
 		switch r.URL.Path {
 		case "/api/editions":
 			_, _ = io.WriteString(w, `[{"edition_id":"`+id+`","title":"Planner","selected":true}]`)
@@ -130,6 +158,19 @@ func TestEditionCommandsUseAuthenticatedExactProofRoute(t *testing.T) {
 	}
 	if err := run("list", "--json"); err != nil {
 		t.Fatal(err)
+	}
+	if err := app.Run([]string{"--api-base", server.URL, "preflight", id, "--json"}); err != nil {
+		t.Fatalf("preflight command failed: %v", err)
+	}
+	inputPDF := filepath.Join(t.TempDir(), "book.pdf")
+	if err := os.WriteFile(inputPDF, proof, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Run([]string{"--api-base", server.URL, "editions", "intake-pdf", inputPDF, "--json"}); err != nil {
+		t.Fatalf("PDF intake command failed: %v", err)
+	}
+	if err := app.Run([]string{"--api-base", server.URL, "preflight", inputPDF, "--json"}); err != nil {
+		t.Fatalf("PDF preflight command failed: %v", err)
 	}
 	if err := run("anchors", id, "--json"); err != nil {
 		t.Fatal(err)

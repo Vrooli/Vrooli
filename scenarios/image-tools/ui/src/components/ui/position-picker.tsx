@@ -1,4 +1,5 @@
 import { cn } from "../../lib/utils";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 /** The 9 gravity/position tokens the backend accepts (row-major). */
 export const POSITION_TOKENS = [
@@ -48,7 +49,7 @@ export function PositionPicker({
       {POSITION_TOKENS.map((token) => {
         const active = token === value;
         return (
-          <button
+          <RclButton
             key={token}
             type="button"
             role="radio"
@@ -67,8 +68,8 @@ export function PositionPicker({
                 "h-2 w-2 rounded-pill",
                 active ? "bg-app-primary" : "bg-app-border",
               )}
-            />
-          </button>
+             />
+          </RclButton>
         );
       })}
     </div>

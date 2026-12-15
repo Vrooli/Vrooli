@@ -274,9 +274,10 @@ export function Workspace({
             hasBase={ws.base !== null}
             hasSteps={hasSteps}
             previewUrl={ws.previewUrl}
+            formStore={ws.formStore}
             onSelectOperation={ws.setOperation}
             onParam={ws.setParam}
-            onApply={(overlay) => void ws.apply(overlay)}
+            onApply={(overlay, params) => void ws.apply(overlay, params)}
           />
         )}
       </div>

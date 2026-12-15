@@ -1,7 +1,9 @@
 import { useId, useRef, type ChangeEvent } from "react";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 import { SegmentedControl } from "../../components/ui/segmented-control";
-import { Slider } from "../../components/ui/slider";
+import { ResettableSlider } from "../../components/ui/ResettableSlider";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -97,7 +99,7 @@ export function CompareView({ client }: CompareViewProps = {}) {
           />
         </div>
         <div className="min-w-[12rem] flex-1">
-          <Slider
+          <ResettableSlider
             label={t(strings.compare.tolerance)}
             value={Math.round(c.tolerance * TOLERANCE_MAX_PCT)}
             min={0}
@@ -109,7 +111,7 @@ export function CompareView({ client }: CompareViewProps = {}) {
             onChange={(pct) => c.setTolerance(pct / TOLERANCE_MAX_PCT)}
           />
         </div>
-        <button
+        <RclButton
           type="button"
           data-testid={selectors.compare.runButton}
           disabled={!c.canCompare || c.phase === "comparing"}
@@ -117,15 +119,15 @@ export function CompareView({ client }: CompareViewProps = {}) {
           className="rounded-control bg-app-primary px-4 py-2 text-sm font-medium text-app-primary-foreground disabled:opacity-50"
         >
           {t(strings.compare.run)}
-        </button>
-        <button
+        </RclButton>
+        <RclButton
           type="button"
           data-testid={selectors.compare.reset}
           onClick={c.reset}
           className="rounded-control px-3 py-2 text-sm text-app-muted-foreground hover:text-app-foreground"
         >
           {t(strings.compare.reset)}
-        </button>
+        </RclButton>
       </div>
 
       {c.phase === "comparing" ? (
@@ -139,7 +141,7 @@ export function CompareView({ client }: CompareViewProps = {}) {
         </p>
       ) : null}
 
-      {c.result ? <Results result={c.result} heatmapUrl={c.heatmapUrl} baseUrl={c.baseUrl} compareUrl={c.compareUrl} /> : null}
+      {c.result ? <Results result={c.result} heatmapUrl={c.heatmapUrl} baseUrl={c.baseUrl} compareUrl={c.compareUrl}  /> : null}
     </section>
   );
 }
@@ -159,7 +161,7 @@ interface DropzoneProps {
 
 /**
  * One labelled input slot. The visible button opens the native file picker (the
- * keyboard / no-pointer path); a hidden, labelled `<input type="file">` carries
+ * keyboard / no-pointer path); a hidden, labelled `<RclInput type="file">` carries
  * the actual selection so there is never a pointer-only route to choosing an
  * image. Once a file is picked its preview replaces the prompt.
  */
@@ -204,14 +206,14 @@ function Dropzone({
         ) : (
           <p className="text-sm text-app-muted-foreground">{dropHint}</p>
         )}
-        <button
+        <RclButton
           type="button"
           onClick={() => fileInputRef.current?.click()}
           className="rounded-control border border-app-border px-3 py-1.5 text-sm font-medium hover:bg-app-surface"
         >
           {chooseLabel}
-        </button>
-        <input
+        </RclButton>
+        <RclInput
           ref={fileInputRef}
           data-testid={fileInputTestId}
           type="file"
@@ -219,7 +221,7 @@ function Dropzone({
           className="sr-only"
           aria-label={chooseLabel}
           onChange={onChange}
-        />
+         />
       </div>
     </div>
   );

@@ -1,17 +1,13 @@
-// Package cmdmerge overlays code-defined CLI commands onto the declarations
-// the manifest already built.
+// Package cmdmerge overlays the exceptional code-defined CLI commands that
+// cannot use the manifest handler-family contract.
 //
-// cli/manifest.json is the CLI's single source of truth: every runtime leaf is
-// declared there. Some commands are built in code because their shape comes
-// from generated tables (one command per AI operation, one per deterministic
-// op) or because they drive a REST multipart edge that a Connect binding cannot
-// express. Those code-built commands carry the authoritative ArgSchema and
-// RunCtx; this helper replaces the manifest-built placeholder of the same name
-// instead of appending a duplicate.
+// cli/manifest.json declares generated AI and deterministic command shapes and
+// binds them to reusable handler families. This helper remains for the two
+// layered REST operations whose multipart shape is not a scalar generated
+// operation.
 //
-// The manifest declarations are kept honest by TestManifestMatchesRuntime: it
-// rebuilds the command groups and requires each declaration's positionals,
-// flags and description to match the code-built command exactly.
+// TestManifestMatchesRuntime checks that the layered operation declarations
+// still match their runtime implementations.
 package cmdmerge
 
 import "github.com/vrooli/cli-core/cliapp"

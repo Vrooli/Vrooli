@@ -1,0 +1,3511 @@
+{
+  "schema_version": 1,
+  "generated_by": "packages/book-interiors/bin/rules.mjs",
+  "digest": "07e9bae7b9ce461c0ec5b039f940e899761f6ae2f2ef27849a816dc85e3c708b",
+  "checks_digest": "5902ff3530800f13ebdffea082a64860d80c37f25abf9e2f40624ce5ae68fd77",
+  "counts": {
+    "total": 121,
+    "by_severity": {
+      "blocker": 17,
+      "high": 32,
+      "medium": 43,
+      "low": 29
+    },
+    "by_type": {
+      "activity-workbook": 34,
+      "board-book": 39,
+      "chapter-book": 27,
+      "comic-graphic-novel": 37,
+      "early-reader": 40,
+      "exercise-workbook": 29,
+      "illustrated-nonfiction": 26,
+      "manga": 39,
+      "novel": 24,
+      "picture-book": 45,
+      "prompt-journal": 22,
+      "webtoon": 10
+    },
+    "by_operator": {
+      "small-picture-text-below": 4,
+      "bland": 5,
+      "text-placement": 10,
+      "workbook-character": 10,
+      "longform-illustration": 8
+    },
+    "automatic": 100,
+    "mixed": 14,
+    "vision_judgment": 7,
+    "operator_marked": 37,
+    "derived_threshold": 11
+  },
+  "checks": [
+    {
+      "id": "12-critic-checks#small-picture-text-band",
+      "slug": "small-picture-text-band",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: small picture with text below",
+      "operator": "small-picture-text-below",
+      "claim": "No page is a small picture box with a text band under it.",
+      "signal": "for each page or spread: the largest image bbox as a share of page height and area; text blocks whose top is below the image bottom and whose centre is within 10 % of the page centre line",
+      "pass": "fail when, on a non-vignette page, image height is under 40 % of page height AND a centred text block sits below it; the book fails when 3 or more pages fail (the weak form is any 3 of the 8 weak-form-check-list tests)",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "PDF geometry (image and text boxes per page, as in checks/pdf_image_bounds.py)",
+      "measure_class": "automatic",
+      "fix": "choose a page type from the template (full bleed with quiet zone, art page plus paper page, white spot) instead of the inline-figure-plus-caption chassis",
+      "evidence": [
+        "01/weak-form-check-list",
+        "01/what-the-weak-form-does",
+        "02/weak-one-box",
+        "02/weak-text-under",
+        "03/fake-page-failure-checklist"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "activity-workbook",
+        "chapter-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#art-share-spread-floor",
+      "slug": "art-share-spread-floor",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: small picture with text below",
+      "operator": "small-picture-text-below",
+      "claim": "Picture-led spreads carry enough art: white-ground spot spreads at least 25 % ink, every other spread a full or near-full painting.",
+      "signal": "art coverage of each spread: share of the spread area taken by the union of image boxes (spot art measured by non-white ink inside its box)",
+      "pass": "every spread at 25 % or more; at least half the spreads at 85 % or more (home family FB or HP is 6 to 9 of 12); weak form is 13 to 30 % of a single page",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "colour stats (non-white pixel share per spread) plus PDF geometry",
+      "measure_class": "automatic",
+      "fix": "enlarge the art to the template page type; spot art feathered on white keeps 25 to 60 %",
+      "evidence": [
+        "01/default-twelve-spread-recipe",
+        "01/white-ground-spot-pages",
+        "01/what-the-weak-form-does",
+        "01/book-form-families"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#art-height-on-plate-page",
+      "slug": "art-height-on-plate-page",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: small picture with text below",
+      "operator": "small-picture-text-below",
+      "claim": "Where a plate-and-caption page is used the plate is large and flexes with the caption.",
+      "signal": "plate image height as a share of page height and caption line count",
+      "pass": "plate 65 to 85 % of page height with a 15 to 20 % caption strip; 2 caption lines: 70 to 75 %; 4 to 5 lines: 55 to 60 %; 6 to 8 lines: 38 to 45 %",
+      "judgment": null,
+      "severity": "high",
+      "measure": "PDF geometry",
+      "measure_class": "automatic",
+      "fix": "flex art height inversely with caption length; below 65 % with a short caption is the weak form",
+      "evidence": [
+        "01/plate-and-caption-works-when-the-plate-is-big",
+        "07/picture-flexes-to-caption"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "chapter-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-inline-figure-only",
+      "slug": "workbook-inline-figure-only",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: small picture with text below",
+      "operator": "small-picture-text-below",
+      "claim": "Workbook and nonfiction pages are not an inline figure with a caption below.",
+      "signal": "share of figure sections placed `inline` or `half` with a caption directly below, among all figure sections (Book Studio source data)",
+      "pass": "under 40 % of figures are inline or half with a caption below; the rest are scene, spot-on-colour, labelled-drawing or full-art placements",
+      "judgment": null,
+      "severity": "high",
+      "measure": "source data (figure placement and caption position per section)",
+      "measure_class": "automatic",
+      "fix": "add page types and placements from the template; stop defaulting to `inline`",
+      "evidence": [
+        "07/machine-layout-failure-modes",
+        "08/picture-first-text-second",
+        "06/art-share-by-page-type"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#footprint-repeat-3",
+      "slug": "footprint-repeat-3",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Operator: bland interiors",
+      "operator": "bland",
+      "claim": "The art footprint changes: it is never identical on three consecutive spreads.",
+      "signal": "quantise the main image box on each spread to a 5 % grid; compare consecutive spreads",
+      "pass": "no run of 3 or more consecutive spreads with the same quantised footprint",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "PDF geometry",
+      "measure_class": "automatic",
+      "fix": "rotate through the template page types; spend the 2 to 4 event spreads where the story changes",
+      "evidence": [
+        "01/weak-form-check-list",
+        "01/spread-class-sequencing",
+        "02/weak-one-box"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "activity-workbook",
+        "exercise-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#page-type-variety",
+      "slug": "page-type-variety",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Operator: bland interiors",
+      "operator": "bland",
+      "claim": "The book uses the page types its template names, in their stated proportions.",
+      "signal": "classify each page or spread into a template page type; count distinct types used and their shares",
+      "pass": "a 12-spread picture book uses at least 3 types (a home family plus event and wordless spreads); a comic uses three-tier, splash and wordless-run pages; a workbook uses colouring, activity, scene, puzzle and review pages; a nonfiction book uses hero, modular, map or timeline and activity spreads",
+      "judgment": null,
+      "severity": "high",
+      "measure": "source data (page-type tags from the page plan) cross-checked by vision model for books without tags",
+      "measure_class": "mixed",
+      "fix": "generate the page plan from templates/<type>.json and keep its sequence_rules; never one chassis for every page",
+      "evidence": [
+        "01/book-form-families",
+        "03/splash-budget",
+        "06/page-type-ratio",
+        "08/dense-sparse-hero-alternation",
+        "07/frame-repeats-content-varies"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "webtoon",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#same-chassis-every-page",
+      "slug": "same-chassis-every-page",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Operator: bland interiors",
+      "operator": "bland",
+      "claim": "Pages do not all share one text frame, one heading style and one colour.",
+      "signal": "count distinct (text bbox quantised, heading size, page ground colour) tuples across pages",
+      "pass": "at least 3 distinct tuples per 12 pages in a picture book or workbook; page ground colour changes at least once every 4 pages in a workbook; machine layout is exactly one tuple",
+      "judgment": null,
+      "severity": "high",
+      "measure": "colour stats plus PDF geometry",
+      "measure_class": "automatic",
+      "fix": "give each page type its own frame; vary ground colour by beat",
+      "evidence": [
+        "07/machine-layout-failure-modes",
+        "01/ground-colour-per-beat",
+        "06/page-types-as-design-variable"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "webtoon",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#book-feels-designed",
+      "slug": "book-feels-designed",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Operator: bland interiors",
+      "operator": "bland",
+      "claim": "A reviewer who flips the book sees the form of its type, not a generic document.",
+      "signal": "flip-through of 12 evenly spaced pages at phone width",
+      "pass": null,
+      "judgment": {
+        "rubric": "Compare the 12 pages with the named type. Would a person who owns real books of this type recognise it? Fail on: the same box and the same text position on most pages, no variation of ground or scale, no cast or device, headings in one style throughout. Pass needs a visible home layout plus at least two clearly different event pages.",
+        "pass_example": "Book Dash books measured in list 01 (Sbu's Special Shoes, A Beautiful Day): a home page family with event spreads",
+        "fail_example": "The Red Raincoat, Singing in the Rain (GDL/StoryWeaver re-layouts): one 261 pt box and one centred line on every page"
+      },
+      "severity": "high",
+      "measure": "vision model with 12 sampled page images plus the template id",
+      "measure_class": "vision-judgment",
+      "fix": "revisit the page plan and the five levers (cast, colour system, art or scene pages, rewards, voice)",
+      "evidence": [
+        "07/five-levers-of-love",
+        "01/what-the-weak-form-does",
+        "03/fake-page-failure-checklist"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "webtoon",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#colour-by-beat",
+      "slug": "colour-by-beat",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: bland interiors",
+      "operator": "bland",
+      "claim": "Ground colour changes with the beat and is not held constant.",
+      "signal": "dominant hue of each spread or page; hue distance between consecutive beats",
+      "pass": "at least one clear change of dominant ground per beat or scene; the emotion-to-ground table is fixed per book; the same page colour held for 12 pages fails",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "colour stats (dominant hue per page)",
+      "measure_class": "automatic",
+      "fix": "author one emotion-to-ground table per book and apply it to the beat tags",
+      "evidence": [
+        "01/ground-colour-per-beat",
+        "01/emotion-to-ground-table",
+        "03/ground-set-per-beat",
+        "07/ground-colour-per-page"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#text-centred-under-picture",
+      "slug": "text-centred-under-picture",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Operator: text not placed thoughtfully",
+      "operator": "text-placement",
+      "claim": "Text is not centred under the picture on every page.",
+      "signal": "for each spread: text block centre x relative to the page, and text top below image bottom",
+      "pass": "fewer than 3 consecutive spreads (and under 50 % of all) with a centred block under the art",
+      "judgment": null,
+      "severity": "high",
+      "measure": "PDF geometry",
+      "measure_class": "automatic",
+      "fix": "place the block in the quiet zone the art leaves, or on its own paper page with the template anchor",
+      "evidence": [
+        "01/weak-form-check-list",
+        "02/weak-text-under",
+        "01/text-zone-table"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#text-zone-quiet",
+      "slug": "text-zone-quiet",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Operator: text not placed thoughtfully",
+      "operator": "text-placement",
+      "claim": "Each text block sits in a quiet zone of the art.",
+      "signal": "edge density and luminance variance under the text bbox, compared with the page",
+      "pass": "text bbox area has at most 40 % of the page median edge density; a quiet zone of 35 to 45 % of page width by 10 to 25 % of page height (or at least 28 % of the spread) exists where the block is",
+      "judgment": null,
+      "severity": "high",
+      "measure": "colour stats (Sobel edge density and luminance variance under the text bbox)",
+      "measure_class": "automatic",
+      "fix": "ask the art step for the quiet zone (image-tools book_art_recipe); or move the block; or paint a flat wash at about 60 % opacity",
+      "evidence": [
+        "01/zone-before-text",
+        "02/zone-size-spec",
+        "02/plan-the-zone-before-the-art",
+        "02/zone-made-by-a-wash"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#text-on-face-or-detail",
+      "slug": "text-on-face-or-detail",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Operator: text not placed thoughtfully",
+      "operator": "text-placement",
+      "claim": "Text never covers a face or busy detail.",
+      "signal": "face boxes from a detector and OCR text boxes; overlap area",
+      "pass": "overlap area is 0 for balloons, captions and text blocks over faces; no text over the busiest 20 % of the art",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "OCR boxes plus a face detector",
+      "measure_class": "automatic",
+      "fix": "move the block or regenerate the art with the zone reserved; re-letter after inks",
+      "evidence": [
+        "01/text-never-on-faces-or-detail",
+        "02/text-never-on-the-pattern",
+        "04/balloon-bbox-vs-face-check",
+        "03/never-over-the-face"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#text-position-varies",
+      "slug": "text-position-varies",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Operator: text not placed thoughtfully",
+      "operator": "text-placement",
+      "claim": "The text block position moves with the picture, or follows a declared fixed anchor.",
+      "signal": "text block anchor (left, centre, right and top, middle, bottom thirds) per spread",
+      "pass": "never the same side 3 spreads in a row; position follows the focal figure or speaker unless the template fixes an anchor (paper-page template: fixed 34 to 66 % height)",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "PDF geometry",
+      "measure_class": "automatic",
+      "fix": "alternate the text side every 1 to 2 spreads; place by gaze and speaker",
+      "evidence": [
+        "01/text-side-alternation-rule",
+        "01/block-position-moves-per-spread",
+        "01/fixed-anchor-is-a-rhythm",
+        "02/place-by-gaze-and-speaker"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#text-block-size-and-count",
+      "slug": "text-block-size-and-count",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Operator: text not placed thoughtfully",
+      "operator": "text-placement",
+      "claim": "Blocks per spread, lines per block and share of the spread follow the template.",
+      "signal": "count of text blocks, lines per block, words per block and area share per spread",
+      "pass": "at most 3 blocks per spread (4 for a staggered conversation); 2 to 6 lines per block on art; block width 20 to 35 % of the spread on art, 45 to 65 % of the page on paper; text 2 to 6 % of the spread area; at most about 22 words per block",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "PDF geometry plus OCR boxes",
+      "measure_class": "automatic",
+      "fix": "split the text by beat; cut words before shrinking type",
+      "evidence": [
+        "01/block-count-and-size-per-spread",
+        "02/block-max-three-per-spread",
+        "02/text-block-shapes",
+        "02/text-share-of-the-spread"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#line-break-single-word",
+      "slug": "line-break-single-word",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Operator: text not placed thoughtfully",
+      "operator": "text-placement",
+      "claim": "No line break leaves a single word alone, and breaks follow the beat.",
+      "signal": "last line of each block, word count; break position against clause and rhyme boundaries",
+      "pass": "no block ends with a one-word line unless the word is a deliberate beat; rhyme words end lines; ellipsis or punctuation closes every turn",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "OCR boxes (line boxes and tokens) plus vision model for beat quality",
+      "measure_class": "mixed",
+      "fix": "re-break by clause or rhyme; stop breaking by box width",
+      "evidence": [
+        "01/weak-form-check-list",
+        "02/break-by-beat",
+        "02/weak-wrap-breaks",
+        "02/rhyme-breaks-at-the-rhyme"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#text-ends-high-with-empty-paper",
+      "slug": "text-ends-high-with-empty-paper",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Operator: text not placed thoughtfully",
+      "operator": "text-placement",
+      "claim": "Text does not end high on the page with empty paper below.",
+      "signal": "bottom of the last text line as a share of page height; empty paper fraction below",
+      "pass": "text bottom under 65 % of page height with the rest empty fails on a text-and-art page; weak form is 44 to 62 % with 38 to 80 % of the page empty",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "PDF geometry plus colour stats",
+      "measure_class": "automatic",
+      "fix": "move the block, or fill the page with art",
+      "evidence": [
+        "01/weak-form-check-list",
+        "01/what-the-weak-form-does"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#text-contrast-on-art",
+      "slug": "text-contrast-on-art",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Operator: text not placed thoughtfully",
+      "operator": "text-placement",
+      "claim": "Text keeps contrast on its ground.",
+      "signal": "luminance contrast ratio between text and the 90th percentile of the ground inside the text bbox",
+      "pass": "at least 4.5:1 (WCAG AA, not a corpus value: the corpus gives no target, see its open question); type colour follows the ground and size and weight hold when it flips",
+      "judgment": null,
+      "severity": "high",
+      "measure": "colour stats (contrast of text pixels against ground)",
+      "measure_class": "automatic",
+      "fix": "flip text colour with the ground; add a flat wash at about 60 % opacity; replan the zone",
+      "evidence": [
+        "02/open-contrast-target",
+        "02/flip-colour-keep-size",
+        "01/text-colour-follows-the-ground",
+        "02/black-or-near-black-default"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#text-placement-judgment",
+      "slug": "text-placement-judgment",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Operator: text not placed thoughtfully",
+      "operator": "text-placement",
+      "claim": "The text looks placed: it follows the gaze, the speaker and the beat.",
+      "signal": "a rendered spread or page with the text visible",
+      "pass": null,
+      "judgment": {
+        "rubric": "Does the eye reach the text after the focal figure and in the order of the story? Text must sit in negative space, near the speaker or the gaze direction, not over the subject, with line breaks that follow the beat. Fail on: text in the same band on every page, text across a face or pattern, one-word lines, a block that fights the focal figure.",
+        "pass_example": "Ann-Nem-Oh-Nee (Book Dash): text on a plain wash, 28 % of the spread, breaks by beat",
+        "fail_example": "Smile Please, Fat King Thin Dog (GDL re-layout): centred 12 pt lines starting 30 pt under a 261 pt box"
+      },
+      "severity": "high",
+      "measure": "vision model with the spread image and the beat tag",
+      "measure_class": "vision-judgment",
+      "fix": "regenerate the text zone and block per spread; reserve the zone before the art",
+      "evidence": [
+        "01/zone-before-text",
+        "02/place-by-gaze-and-speaker",
+        "03/eye-line-test",
+        "04/balloon-placement-is-not-a-fixed-corner"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#type-voice-ladder",
+      "slug": "type-voice-ladder",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Operator: text not placed thoughtfully",
+      "operator": "text-placement",
+      "claim": "Size and weight carry voice: a loudness ladder exists and is used.",
+      "signal": "distinct font sizes and weights in the book relative to body",
+      "pass": "at least one emphasis or call size (1.3 to 4 x body) in the book where the story has a shout; at most one emphasised word per block; sound words at most 3 per book; body size constant",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata (font sizes per span) plus OCR boxes",
+      "measure_class": "automatic",
+      "fix": "apply the loudness ladder from the template",
+      "evidence": [
+        "02/loudness-ladder",
+        "02/emphasis-one-per-block",
+        "02/sound-words-big-and-few",
+        "02/weak-no-voice",
+        "02/weak-plain-sound"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-cast-on-openers",
+      "slug": "workbook-cast-on-openers",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Operator: workbooks without character",
+      "operator": "workbook-character",
+      "claim": "A named recurring character appears on every section opener, and as a spot elsewhere.",
+      "signal": "detect the cast (repeated figure) on opener pages and as spot art",
+      "pass": "on every section opener at 12 to 20 % of page height; spot at about 6 % at the foot of exercises; cast size 1 to 3 (more only when units own a character)",
+      "judgment": null,
+      "severity": "high",
+      "measure": "vision model (detect repeated figure) plus source data (cast list and placements)",
+      "measure_class": "mixed",
+      "fix": "add a cast with jobs to the template and place it at the point of use",
+      "evidence": [
+        "07/love-audit-checks",
+        "07/mascot-has-a-job",
+        "07/mascot-two-sizes",
+        "07/cast-size"
+      ],
+      "applies": [
+        "activity-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-colour-system",
+      "slug": "workbook-colour-system",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Operator: workbooks without character",
+      "operator": "workbook-character",
+      "claim": "A colour or icon system encodes meaning and repeats in at least three places.",
+      "signal": "colour and icon vocabulary used in contents, legend and title bands",
+      "pass": "at least one system (difficulty, subject, task type) repeated in 3 or more places, e.g. contents, legend and every title band; accent cycle of 5 with no neighbour repeat",
+      "judgment": null,
+      "severity": "high",
+      "measure": "source data (system definition and usage count) plus colour stats",
+      "measure_class": "automatic",
+      "fix": "define the difficulty or subject system in the template and apply it to contents, legend and bands",
+      "evidence": [
+        "07/love-audit-checks",
+        "07/difficulty-three-icons-three-colours",
+        "07/colour-must-encode-something",
+        "07/accent-cycle-never-repeats"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-no-bare-draw-box",
+      "slug": "workbook-no-bare-draw-box",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: workbooks without character",
+      "operator": "workbook-character",
+      "claim": "No answer space is a bare white rectangle.",
+      "signal": "blank rectangles on a page that carry no prop, no label, no ghost example",
+      "pass": "0 bare blanks; every blank is a prop (scroll, frame, chest, magnifier, cut-out oval), a labelled box or a ghosted example",
+      "judgment": null,
+      "severity": "high",
+      "measure": "colour stats (empty rectangle detection) plus source data",
+      "measure_class": "automatic",
+      "fix": "make the answer space a prop that takes 40 to 60 % of the page",
+      "evidence": [
+        "07/love-audit-checks",
+        "06/answer-space-is-a-prop",
+        "07/blank-is-the-point"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-physical-payoff",
+      "slug": "workbook-physical-payoff",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Operator: workbooks without character",
+      "operator": "workbook-character",
+      "claim": "The book ends on a physical or collectible payoff.",
+      "signal": "last pages and back matter: certificate, pledge, sticker sheet, cut-out, pull-out",
+      "pass": "at least one closing reward object; the weak form has none",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "source data (reward object section) plus vision model",
+      "measure_class": "mixed",
+      "fix": "add the closing reward object from the template",
+      "evidence": [
+        "07/love-audit-checks",
+        "06/closing-reward-object",
+        "07/reward-is-physical"
+      ],
+      "applies": [
+        "activity-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-response-types",
+      "slug": "workbook-response-types",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Operator: workbooks without character",
+      "operator": "workbook-character",
+      "claim": "The book uses many response types and does not repeat a type on consecutive pages.",
+      "signal": "response type per exercise (draw, circle, match, trace, fill, colour by code, maze, word search, crossword, dot-to-dot)",
+      "pass": "at least 6 distinct types per book (12 to 15 in a 24-page lesson set); never the same type on consecutive pages unless it is the anchor type",
+      "judgment": null,
+      "severity": "high",
+      "measure": "source data (exercise section kinds)",
+      "measure_class": "automatic",
+      "fix": "draw from the response-type bank; apply the no-neighbour rule",
+      "evidence": [
+        "07/love-audit-checks",
+        "06/response-type-count",
+        "07/no-neighbour-repeat"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-one-sentence-instruction",
+      "slug": "workbook-one-sentence-instruction",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Operator: workbooks without character",
+      "operator": "workbook-character",
+      "claim": "Child-facing instructions are one imperative sentence; adult text sits apart.",
+      "signal": "sentence count per instruction block, font size, width share",
+      "pass": "one sentence (4 to 9 words typical), 8 to 10 pt, 40 to 55 % of page width; a 3 to 4 line intro is the ceiling for readers; adult-facing text in a separate labelled place",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "OCR boxes plus source data",
+      "measure_class": "automatic",
+      "fix": "cut the instruction to one imperative sentence; move adult guidance to a parent note",
+      "evidence": [
+        "07/love-audit-checks",
+        "06/one-imperative-sentence",
+        "07/instruction-length",
+        "06/adult-child-split"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-page-fill-floor",
+      "slug": "workbook-page-fill-floor",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Operator: workbooks without character",
+      "operator": "workbook-character",
+      "claim": "No page is under 25 % full by overflow.",
+      "signal": "ink or text coverage per page after flow",
+      "pass": "every page at 25 % or more unless it is a deliberate section break; no page with 1 to 2 lines and 90 % blank",
+      "judgment": null,
+      "severity": "high",
+      "measure": "colour stats (non-white fraction per page)",
+      "measure_class": "automatic",
+      "fix": "rebalance the flow; merge or fill the page with the answer-space prop",
+      "evidence": [
+        "07/love-audit-checks",
+        "06/no-orphan-pages-check"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-art-share-floor",
+      "slug": "workbook-art-share-floor",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: workbooks without character",
+      "operator": "workbook-character",
+      "claim": "Art, scene, puzzle graphic or answer-space prop takes at least 30 % of an exercise page.",
+      "signal": "non-text ink share per exercise page",
+      "pass": "30 % or more on exercise pages; 45 to 60 % on colour spreads; 70 % or more on scene and lesson pages; under 5 % is the weak form",
+      "judgment": null,
+      "severity": "high",
+      "measure": "colour stats plus PDF geometry",
+      "measure_class": "automatic",
+      "fix": "enlarge the art or the prop; use scene pages at unit openers",
+      "evidence": [
+        "07/art-share-floor",
+        "06/art-share-by-page-type",
+        "07/love-audit-checks"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook",
+        "activity-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-one-drawing-hand",
+      "slug": "workbook-one-drawing-hand",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: workbooks without character",
+      "operator": "workbook-character",
+      "claim": "All art in the set is in one drawing hand.",
+      "signal": "style consistency across the art set",
+      "pass": null,
+      "judgment": {
+        "rubric": "Are line weight, colour treatment and character design shared across the sampled pages? Fail when two or more unrelated styles (flat vector, cartoon, photo-like, colour squares) share a page or a section.",
+        "pass_example": "CHL: 190 woodcuts all line engraving with hatching; OXF round cats and a goat",
+        "fail_example": "ALPH: four unrelated clip-art styles on one sheet"
+      },
+      "severity": "medium",
+      "measure": "vision model with 8 sampled art pages",
+      "measure_class": "vision-judgment",
+      "fix": "fix one style per book and regenerate the outliers",
+      "evidence": [
+        "07/one-hand-one-voice",
+        "07/variety-from-reused-art"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-answer-key-mirror",
+      "slug": "workbook-answer-key-mirror",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Operator: workbooks without character",
+      "operator": "workbook-character",
+      "claim": "The answer key mirrors the exercises in order, headings and page numbers.",
+      "signal": "answer-key entries against exercise order, headings and page references",
+      "pass": "same order and headings; each answer cites the exercise page; each exercise cites the key page",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "source data",
+      "measure_class": "automatic",
+      "fix": "generate the key from the same exercise list",
+      "evidence": [
+        "06/answer-key-mirror-rule",
+        "08/answers-mirror-the-exercise-headings"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#longform-illustration-rate",
+      "slug": "longform-illustration-rate",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: no rich illustration in long-form",
+      "operator": "longform-illustration",
+      "claim": "An illustrated chapter book carries art at the rate of its age band.",
+      "signal": "illustration count per page window; images per chapter",
+      "pass": "ages 6 to 9: an illustration about every other page, mostly spots; ages 9 to 12: a handful, about one per chapter; plates every 6 to 14 pages in the classic form; no art-free run over 30 pages",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "PDF geometry (images per page) plus source data",
+      "measure_class": "automatic",
+      "fix": "schedule spots and plates from the template; add openers with a picture",
+      "evidence": [
+        "09/chapter-book-density",
+        "09/plate-placement",
+        "08/three-weights-of-illustration",
+        "06/page-count-and-trim-of-an-open-book"
+      ],
+      "applies": [
+        "chapter-book"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#longform-chapter-opener-picture",
+      "slug": "longform-chapter-opener-picture",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: no rich illustration in long-form",
+      "operator": "longform-illustration",
+      "claim": "Each chapter opens with a picture and one opener component.",
+      "signal": "image box at the top of each chapter-opener page",
+      "pass": "picture 18 to 28 % of page height (or 22 to 35 % in the corpus ranges) with the title in a notch or below; the same component on contents, list of illustrations and dedication",
+      "judgment": null,
+      "severity": "high",
+      "measure": "PDF geometry",
+      "measure_class": "automatic",
+      "fix": "add the opener component with a picture to every chapter",
+      "evidence": [
+        "08/chapter-opener-picture-with-notch-title",
+        "09/kidnapped-device-family",
+        "09/chapter-opener-page"
+      ],
+      "applies": [
+        "chapter-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#longform-three-weights",
+      "slug": "longform-three-weights",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: no rich illustration in long-form",
+      "operator": "longform-illustration",
+      "claim": "Pictures come in three weights: plates, tinted-ground pages and marginal vignettes.",
+      "signal": "classify each art page as plate, tinted ground or vignette",
+      "pass": "all three present in a book of 100 pages or more; about one spread in three with a full-page or full-spread painting is the upper end (Half-Blood Prince), about one in two with some art",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "PDF geometry plus colour stats",
+      "measure_class": "automatic",
+      "fix": "plan the three weights per chapter; cluster dark or tinted spreads by scene",
+      "evidence": [
+        "08/three-weights-of-illustration",
+        "08/set-piece-pictures-between-dense-text",
+        "08/hero-image-budget"
+      ],
+      "applies": [
+        "chapter-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#nonfiction-hero-share",
+      "slug": "nonfiction-hero-share",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: no rich illustration in long-form",
+      "operator": "longform-illustration",
+      "claim": "Each nonfiction spread has a hero picture at 40 to 100 % of the spread with a text plate flush to an art edge.",
+      "signal": "largest image box as a share of the spread; text plate adjacency to an art edge",
+      "pass": "hero 40 to 100 % of the spread; one text plate flush to an art edge; picture-share rises as age falls (about 80 % for the youngest)",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "PDF geometry",
+      "measure_class": "automatic",
+      "fix": "rebuild the spread from the hero zone plus modules grid",
+      "evidence": [
+        "08/hero-anchored-to-edge-text-fills-remainder",
+        "08/picture-first-text-second",
+        "08/picture-share-rises-as-age-falls"
+      ],
+      "applies": [
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#nonfiction-text-block-share",
+      "slug": "nonfiction-text-block-share",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Operator: no rich illustration in long-form",
+      "operator": "longform-illustration",
+      "claim": "No text block takes over 40 % of the page, and none sits on raw paint.",
+      "signal": "largest contiguous text area as a share of the page; text over image without a plate",
+      "pass": "at most 40 %; text on an opaque plate or a quiet area, never on raw paint",
+      "judgment": null,
+      "severity": "high",
+      "measure": "PDF geometry plus colour stats",
+      "measure_class": "automatic",
+      "fix": "cut the text or split it into modules and move the picture up",
+      "evidence": [
+        "08/no-pure-text-block-over-40-percent",
+        "08/text-never-over-raw-paint",
+        "06/text-on-opaque-plates"
+      ],
+      "applies": [
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#nonfiction-labelled-drawing",
+      "slug": "nonfiction-labelled-drawing",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Operator: no rich illustration in long-form",
+      "operator": "longform-illustration",
+      "claim": "Explanations are labels on the picture, with hairline leaders and numbered dots, not separate text blocks.",
+      "signal": "leader line count, weight, length and label distance",
+      "pass": "leader lines 0.3 pt hairlines, each no longer than about 25 % of the spread; labels within 6 mm of their dot; 8 to 12 callouts on a species spread, 5 to 15 labels on a cutaway; no stacked callouts",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "PDF geometry (vector line widths and lengths)",
+      "measure_class": "automatic",
+      "fix": "attach callouts to the drawing; use numbered dots on the drawing",
+      "evidence": [
+        "08/leader-lines-are-hairlines-and-short",
+        "08/callouts-attached-not-stacked",
+        "08/numbered-caption-dots-on-the-drawing"
+      ],
+      "applies": [
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#nonfiction-landmark-rate",
+      "slug": "nonfiction-landmark-rate",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Operator: no rich illustration in long-form",
+      "operator": "longform-illustration",
+      "claim": "Landmark openers occur at the budgeted rate and the grid never changes.",
+      "signal": "count of landmark or full-spread openers per spread count",
+      "pass": "about 1 per 5 to 8 spreads in children reference; 1 per 10 articles in adult reference; dense, sparse and hero spreads alternate",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "source data (page-type tags) plus colour stats",
+      "measure_class": "automatic",
+      "fix": "schedule landmarks from the template",
+      "evidence": [
+        "08/hero-image-budget",
+        "08/landmark-spread-opener",
+        "08/dense-sparse-hero-alternation"
+      ],
+      "applies": [
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-visual-richness",
+      "slug": "novel-visual-richness",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Operator: no rich illustration in long-form",
+      "operator": "longform-illustration",
+      "claim": "Illustrated novels use plates on a recto with a blank verso, at the plate rate.",
+      "signal": "plate pages: recto, blank unnumbered verso, size, spacing",
+      "pass": "about 78 % of page width by 82 % of height; blank unnumbered verso counted in the pagination; plates every 6 to 14 pages; caption in tracked small caps about 7 pt, 2 lines max",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "PDF geometry plus file metadata",
+      "measure_class": "automatic",
+      "fix": "place plates from the template; keep the blank verso in the page count",
+      "evidence": [
+        "09/plate-placement",
+        "09/illustrated-novel-lesson"
+      ],
+      "applies": [
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#spread-class-run",
+      "slug": "spread-class-run",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "No spread class repeats more than 3 times in a row.",
+      "signal": "spread class tag per spread",
+      "pass": "run length of one class at most 3",
+      "judgment": null,
+      "severity": "high",
+      "measure": "source data (page-type tags)",
+      "measure_class": "automatic",
+      "fix": "insert an event spread",
+      "evidence": [
+        "01/spread-class-sequencing",
+        "01/book-form-families"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#home-family-share",
+      "slug": "home-family-share",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "One home page family covers 6 to 9 of 12 spreads, with 2 to 4 event spreads.",
+      "signal": "count of spreads per page family",
+      "pass": "home family 6 to 9 of 12; event spreads 2 to 4; pure-family books only when camera and scale change every spread",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "source data",
+      "measure_class": "automatic",
+      "fix": "set the home family and event count from the template",
+      "evidence": [
+        "01/default-twelve-spread-recipe",
+        "01/book-form-families"
+      ],
+      "applies": [
+        "picture-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#wordless-spread-present",
+      "slug": "wordless-spread-present",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "There is a wordless spread, placed after the heaviest text.",
+      "signal": "text word count per spread",
+      "pass": "at least one wordless spread of 12 (up to 3 in a wordless-peak book); it follows the spread with the most words; a spread of about 40 words or more is followed by a text-light one",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "OCR boxes (word count per spread)",
+      "measure_class": "automatic",
+      "fix": "cut the text of the spread after the heaviest",
+      "evidence": [
+        "01/wordless-spread-after-the-longest-text",
+        "02/wordless-after-the-heaviest-text",
+        "02/disagree-silent-spread-count"
+      ],
+      "applies": [
+        "picture-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#word-curve",
+      "slug": "word-curve",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "Words per spread follow a curve: heaviest at setup, least at the emotional peak, lightest at the end.",
+      "signal": "words per spread series",
+      "pass": "last spread is the lightest or among the 3 lightest; the peak spread has fewer words than the median; the series is not flat (range over mean at least 0.5)",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "rewrite the text by beat",
+      "evidence": [
+        "01/word-count-curve-follows-the-story",
+        "01/word-count-curve-rules",
+        "02/text-volume-peaks-then-drops",
+        "02/sparse-end-spread"
+      ],
+      "applies": [
+        "picture-book"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#words-per-spread-band",
+      "slug": "words-per-spread-band",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "Words per spread fit the age band.",
+      "signal": "words per spread and per book",
+      "pass": "board 3 to 5 per spread and under 300 in the book; picture book mean 10 to 30 (5 to 30), 85 to 370 over 12 spreads, ceiling about 500 and 1000; read-aloud 35 to 60 per spread, 450 to 800 in the book; early reader 1000 to 2500, balloon-led 170 to 275",
+      "judgment": null,
+      "severity": "high",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "cut words before shrinking the art or the type",
+      "evidence": [
+        "02/book-dash-words-per-spread",
+        "02/board-book-word-budget",
+        "02/read-aloud-long-form-bands",
+        "02/age-band-table",
+        "01/picture-book-total-word-counts"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#page-turn-hook",
+      "slug": "page-turn-hook",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "Page turns are designed: a hook at the foot of the left page, the payoff after the turn.",
+      "signal": "last sentence of each left page",
+      "pass": "at most 1 of 12 turns lands on a finished sentence with nothing pending; sentences, rhymes or questions end at the turn; an ellipsis handshake is used where a sentence crosses it",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "OCR boxes plus vision model for hook quality",
+      "measure_class": "mixed",
+      "fix": "move the sentence break to the turn; make the next picture the answer",
+      "evidence": [
+        "01/page-turn-is-the-unit",
+        "01/hook-then-answer-picture",
+        "02/turn-is-punctuation",
+        "02/ellipsis-handshake",
+        "02/weak-no-turn"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#rhyme-lands-after-turn",
+      "slug": "rhyme-lands-after-turn",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "A rhyme word lands after the turn, not before it.",
+      "signal": "rhyme pairs split across spreads",
+      "pass": "where a couplet crosses a turn the second rhyme word is on the next spread",
+      "judgment": null,
+      "severity": "low",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "reflow the couplet",
+      "evidence": [
+        "01/rhyme-lands-after-the-turn",
+        "02/rhyme-breaks-at-the-rhyme"
+      ],
+      "applies": [
+        "picture-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#gutter-faces",
+      "slug": "gutter-faces",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "No face or key word sits in the gutter band.",
+      "signal": "face boxes and text boxes against the centre 5 to 8 % of the spread",
+      "pass": "zero overlap with the centre band (8 % of spread width for picture books, the fold area for comics)",
+      "judgment": null,
+      "severity": "high",
+      "measure": "OCR boxes plus a face detector",
+      "measure_class": "automatic",
+      "fix": "move the subject onto one page",
+      "evidence": [
+        "01/gutter-safe-zone",
+        "02/gutter-keepout",
+        "10/no-faces-in-the-fold"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#text-margins-from-trim",
+      "slug": "text-margins-from-trim",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "Text keeps its distance from the trim and the gutter.",
+      "signal": "text bbox distance to trim and to the gutter",
+      "pass": "at least 8 % of spread width from trim (range 4 to 10) and 15 % from the gutter; and at least 0.5 in inside the KDP safety margin",
+      "judgment": null,
+      "severity": "high",
+      "measure": "PDF geometry",
+      "measure_class": "automatic",
+      "fix": "shift the block inward",
+      "evidence": [
+        "02/margins-from-trim-and-gutter",
+        "10/interior-safety-margin"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#type-size-picture-book",
+      "slug": "type-size-picture-book",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "Body size is one constant, large enough for the age.",
+      "signal": "body font size on a 200 mm square page, scaled to the trim",
+      "pass": "14 to 30 pt (estimate, about 20 pt typical) on 200 mm; first readers about 30 to 40 pt; never below 7 pt",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata (font sizes)",
+      "measure_class": "automatic",
+      "fix": "set the size from the template and scale to the trim",
+      "evidence": [
+        "02/book-dash-type-table",
+        "02/size-ladder-by-reader",
+        "02/disagree-type-size",
+        "10/min-7pt"
+      ],
+      "applies": [
+        "picture-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#one-face-one-size",
+      "slug": "one-face-one-size",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "One body face and one body size per book.",
+      "signal": "distinct body font families and sizes",
+      "pass": "one family (a second for one named role only); one body size; a light geometric or rounded sans or an old-style serif",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata",
+      "measure_class": "automatic",
+      "fix": "remove stray faces",
+      "evidence": [
+        "02/one-face-one-size-per-book",
+        "02/disagree-one-face-vs-two",
+        "02/geometric-sans-dominates-book-dash"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#leading-and-measure-picture-book",
+      "slug": "leading-and-measure-picture-book",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "Leading and measure fit short blocks.",
+      "signal": "leading ratio and characters per line",
+      "pass": "leading 1.35 to 1.45 (to 1.6 for centred blocks); 25 to 45 characters per line",
+      "judgment": null,
+      "severity": "low",
+      "measure": "OCR boxes plus file metadata",
+      "measure_class": "automatic",
+      "fix": "adjust the line box",
+      "evidence": [
+        "02/leading-ratio",
+        "02/characters-per-line",
+        "02/disagree-line-length"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#ragged-right-never-justified",
+      "slug": "ragged-right-never-justified",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "Text is ragged right and not justified in picture books.",
+      "signal": "alignment per block",
+      "pass": "no justified block; no hyphenation in short blocks; curly quotes and the ellipsis character",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata plus OCR boxes",
+      "measure_class": "automatic",
+      "fix": "set text-align left; turn off hyphenation",
+      "evidence": [
+        "02/ragged-right-never-justified",
+        "02/no-hyphens-in-short-blocks",
+        "02/curly-quotes-and-ellipsis-character"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#colour-per-speaker-stays",
+      "slug": "colour-per-speaker-stays",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "A speaker keeps one colour for the whole book.",
+      "signal": "colour of each speaker tag across spreads",
+      "pass": "one hue family per speaker, constant; balloons by exception only",
+      "judgment": null,
+      "severity": "low",
+      "measure": "colour stats plus vision model",
+      "measure_class": "mixed",
+      "fix": "fix the voice registry",
+      "evidence": [
+        "01/colour-per-speaker",
+        "02/colour-per-speaker-stays-for-the-book",
+        "02/balloons-by-exception"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#cover-title-in-art",
+      "slug": "cover-title-in-art",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "The cover title is lettered into the art, not a band over a picture.",
+      "signal": "title bbox against the image box and a plain band",
+      "pass": null,
+      "judgment": {
+        "rubric": "Is the title part of the picture, sized by importance, and does the cover image recur inside? Fail on a title in a plain band, a level badge, or the cover as the first art box with a logo.",
+        "pass_example": "Brave Bora, Sbu's Special Shoes (Book Dash): title lettered into the art, key word large",
+        "fail_example": "The Red Raincoat (GDL cover): first art box with a logo and a level badge"
+      },
+      "severity": "medium",
+      "measure": "vision model plus PDF geometry",
+      "measure_class": "vision-judgment",
+      "fix": "letter the title into the art",
+      "evidence": [
+        "01/cover-title-is-art",
+        "02/cover-key-word-big",
+        "02/title-size-per-line",
+        "01/cover-promises-an-inside-spread",
+        "02/weak-no-cover"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#envelope-present",
+      "slug": "envelope-present",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "The book has a designed envelope: belongs-to page, endpapers, imprint spread, exit page.",
+      "signal": "presence of each front and back matter page",
+      "pass": "imprint spread present; back matter at most 1 page in 14; exit page one spot with no text at about 15 to 20 % of the page; licence pages not 12 to 53 % of the book",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "source data plus vision model",
+      "measure_class": "mixed",
+      "fix": "add the envelope pages from the template",
+      "evidence": [
+        "01/envelope-sequence-table",
+        "01/front-matter-order",
+        "01/back-page-spot-sizes",
+        "01/imprint-spread",
+        "02/weak-backmatter",
+        "01/weak-form-check-list"
+      ],
+      "applies": [
+        "picture-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#imprint-type-size-print",
+      "slug": "imprint-type-size-print",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Picture book",
+      "operator": null,
+      "claim": "Imprint and credit type still meets the 7 pt print floor.",
+      "signal": "smallest font size in the PDF",
+      "pass": "at least 7 pt on every text span (the imprint is 5 to 7 pt in the corpus, so on KDP files the floor wins)",
+      "judgment": null,
+      "severity": "high",
+      "measure": "file metadata",
+      "measure_class": "automatic",
+      "fix": "raise to 7 pt",
+      "evidence": [
+        "10/min-7pt",
+        "02/imprint-type-size",
+        "01/imprint-spread",
+        "10/credit-line-size-vs-7pt"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#early-reader-sentence-per-spread",
+      "slug": "early-reader-sentence-per-spread",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Early reader",
+      "operator": null,
+      "claim": "The first-reader form has one short sentence per spread in large type.",
+      "signal": "sentences and words per spread; font size",
+      "pass": "1 sentence of 4 to 10 words; about 30 to 40 pt on a 200 mm page; left aligned; leading about 1.15; block about 50 % of page width",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "OCR boxes plus file metadata",
+      "measure_class": "automatic",
+      "fix": "cut to one sentence",
+      "evidence": [
+        "02/one-sentence-per-page-first-reader",
+        "02/sentence-is-a-pacing-unit",
+        "02/size-ladder-by-reader"
+      ],
+      "applies": [
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#balloon-page-staging",
+      "slug": "balloon-page-staging",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Early reader",
+      "operator": null,
+      "claim": "Balloon-led pages are staged: balloons in the upper half, figures grounded below, one tint per speaker.",
+      "signal": "balloon bbox y range; figure baseline; fill colours",
+      "pass": "balloons in the top quarter to upper half; figures on one baseline in the lower half; one soft tint per speaker, constant; balloon size is volume; staircase order by height",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "colour stats plus OCR boxes",
+      "measure_class": "automatic",
+      "fix": "restage the page",
+      "evidence": [
+        "01/balloon-page-white-ground",
+        "02/balloon-book-staging",
+        "02/balloon-staircase-by-height",
+        "01/balloon-size-is-volume"
+      ],
+      "applies": [
+        "early-reader"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#board-book-word-budget-check",
+      "slug": "board-book-word-budget-check",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Board book",
+      "operator": null,
+      "claim": "A board book stays inside its word budget with one object per spread.",
+      "signal": "words per spread and per book",
+      "pass": "3 to 5 words per spread, 1 to 7 per line, under 300 in the book; one focal object per spread; question on one page and the answer on the turn",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "cut words",
+      "evidence": [
+        "02/board-book-word-budget",
+        "01/board-book-footprint",
+        "02/question-ends-the-page-the-turn-answers"
+      ],
+      "applies": [
+        "board-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-art-share",
+      "slug": "comic-art-share",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Art covers 85 to 97 % of the page.",
+      "signal": "non-margin art area share per page",
+      "pass": "85 to 97 % (manga 88 to 97 %); the fake page with a small image and caption is far below",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "colour stats plus PDF geometry",
+      "measure_class": "automatic",
+      "fix": "rebuild the page on the three-tier grid",
+      "evidence": [
+        "03/art-share-of-page",
+        "05/manga-art-share",
+        "03/fake-page-failure-checklist"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-panels-per-page",
+      "slug": "comic-panels-per-page",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Panels per page stay in budget.",
+      "signal": "panel count per page (contour detection of the frame lines or from source data)",
+      "pass": "default 5 to 7, range 4 to 9, hard cap 9 outside a teaching comic; peak pages 1 to 3; tiers three (up to four)",
+      "judgment": null,
+      "severity": "high",
+      "measure": "source data or colour stats (connected-component panel detection)",
+      "measure_class": "automatic",
+      "fix": "merge panels or reduce beats",
+      "evidence": [
+        "03/panels-per-page-table",
+        "03/overcrowding-check",
+        "03/three-tier-default",
+        "05/manga-tier-count"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-anchor-panel",
+      "slug": "comic-anchor-panel",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Each page has one anchor panel of 40 to 65 % of the page.",
+      "signal": "largest panel area share",
+      "pass": "largest panel 40 to 65 % on a non-splash page; exactly one dominant panel",
+      "judgment": null,
+      "severity": "high",
+      "measure": "colour stats (panel detection)",
+      "measure_class": "automatic",
+      "fix": "enlarge the anchor and shrink the rest",
+      "evidence": [
+        "03/one-anchor-panel-per-page",
+        "03/size-equals-importance",
+        "05/manga-anchor-panel"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-gutter-and-frame",
+      "slug": "comic-gutter-and-frame",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Gutters and frames follow the table.",
+      "signal": "gutter width as a share of page width; frame weight",
+      "pass": "gutter 1.5 to 2.5 % of page width (heavy ink 2.5 to 3.5 %); horizontal gutters thicker than vertical; frame 0.3 to 1 pt; same value on every page of the book",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "colour stats plus PDF geometry",
+      "measure_class": "automatic",
+      "fix": "set one gutter and frame per book",
+      "evidence": [
+        "03/gutter-and-frame-table",
+        "03/horizontal-gutter-thicker",
+        "05/manga-gutter-values"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-bleed-rule",
+      "slug": "comic-bleed-rule",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Bleed is all or nothing per page and never toward the fold.",
+      "signal": "which panel edges reach the trim; panel edges at the bind side",
+      "pass": "a bleeding panel bleeds on its outside edges only; at most 1 to 2 edges per page and up to 3 panels; none to the fold except a designed spread; text inside the live area",
+      "judgment": null,
+      "severity": "high",
+      "measure": "PDF geometry",
+      "measure_class": "automatic",
+      "fix": "pull panels in from the fold or extend the bleed",
+      "evidence": [
+        "03/bleed-all-or-nothing",
+        "03/bleed-edge-budget",
+        "03/fold-safe-art",
+        "03/text-inside-live-area",
+        "05/manga-never-bleed-into-fold"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-splash-cadence",
+      "slug": "comic-splash-cadence",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Splash pages come at the budgeted interval.",
+      "signal": "splash page indices",
+      "pass": "one per 12 to 15 pages (action up to one per 8 to 10; manga one per 8 to 12); no two within the interval; breaks and splashes about 1 in 7",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "source data or colour stats",
+      "measure_class": "automatic",
+      "fix": "insert or remove splash pages",
+      "evidence": [
+        "03/splash-budget",
+        "03/break-budget",
+        "05/manga-splash-cadence"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-wordless-runs",
+      "slug": "comic-wordless-runs",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Comic",
+      "operator": null,
+      "claim": "An action book has wordless runs and talk alternates with silence.",
+      "signal": "balloon count per page series",
+      "pass": "at least one wordless or near-wordless run; text volume is not constant across pages (20 to 60 words per page with silence; 16 % of pages without speech in the webcomic benchmark)",
+      "judgment": null,
+      "severity": "low",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "cut balloons on action pages",
+      "evidence": [
+        "03/wordless-runs",
+        "03/words-per-page-table",
+        "04/pc-text-per-page",
+        "03/alternate-talk-and-silence"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-balloon-over-face",
+      "slug": "comic-balloon-over-face",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Comic",
+      "operator": null,
+      "claim": "No balloon overlaps a face.",
+      "signal": "balloon and face bounding boxes",
+      "pass": "overlap 0",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "OCR boxes plus a face detector",
+      "measure_class": "automatic",
+      "fix": "reposition the balloon; reserve the text zone first",
+      "evidence": [
+        "04/balloon-bbox-vs-face-check",
+        "03/never-over-the-face",
+        "03/balloons-before-panel-sizes"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-balloon-order",
+      "slug": "comic-balloon-order",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Balloons read in order (top-left to bottom-right, Z per tier; right to left for manga).",
+      "signal": "balloon reading order vs the expected order",
+      "pass": null,
+      "judgment": {
+        "rubric": "Trace one line through the balloons in the script order. Pass: the line moves forward without crossing back, speakers alternate in a staircase, and the first balloon is in the top third. Fail: balloons scattered in every corner, a tail pointing at the wrong head, or two close balloons whose speaker is unclear.",
+        "pass_example": "Pepper&Carrot episodes (white ovals ordered top-left to bottom-right, measured in list 04)",
+        "fail_example": "Haikyuu hand re-layout (fake-page failure: eye lands bottom-right first)"
+      },
+      "severity": "high",
+      "measure": "OCR boxes plus vision model",
+      "measure_class": "vision-judgment",
+      "fix": "reorder or restage balloons",
+      "evidence": [
+        "04/balloon-order-reads-top-left-to-bottom-right",
+        "04/no-wall-between-speakers",
+        "03/eye-line-test",
+        "03/z-path-per-tier",
+        "05/manga-rtl-order"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-balloon-size-and-fill",
+      "slug": "comic-balloon-size-and-fill",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Balloon fill, padding and size scale with the text.",
+      "signal": "balloon fill colour, outline, padding as em, width as a share of page width",
+      "pass": "white fill, no stroke or a thin outline (one choice per book); 1 em padding above and below; 1 to 4 line balloons 12.7 to 21.2 % of page width; text centred; fits the text like a glove",
+      "judgment": null,
+      "severity": "low",
+      "measure": "colour stats plus OCR boxes",
+      "measure_class": "automatic",
+      "fix": "fit balloon shapes to the text",
+      "evidence": [
+        "04/pc-balloon-fill-and-outline",
+        "04/pc-balloon-padding",
+        "04/pc-balloon-size-by-line-count",
+        "04/balloon-fits-the-text-like-a-glove"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-tail",
+      "slug": "comic-tail",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Tails aim at the mouth and are one letter wide.",
+      "signal": "tail tip to mouth distance and tail width",
+      "pass": "tail aims at the mouth, ends 50 to 60 % of the way, width about one letter",
+      "judgment": null,
+      "severity": "low",
+      "measure": "vision model plus OCR boxes",
+      "measure_class": "mixed",
+      "fix": "redraw the tail",
+      "evidence": [
+        "04/tail-aims-at-the-mouth",
+        "04/tail-width-equals-one-letter"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-lettering-size",
+      "slug": "comic-lettering-size",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Lettering is one face at one body size, scaled by a ladder, and never below the print floor.",
+      "signal": "text height as a share of page width; font count; smallest pt",
+      "pass": "body about 1.83 % of page width (print 7 to 8 pt on a 5.5 to 7 in trim, 0.8 to 1.3 % of page height); tiers whisper <0.85, body 0.85 to 1.15 (79 % of text), emphasis 1.15 to 1.5, shout 1.5 to 2, peak 2 or more; one dialogue face; at least 7 pt",
+      "judgment": null,
+      "severity": "high",
+      "measure": "file metadata plus OCR boxes",
+      "measure_class": "automatic",
+      "fix": "set the lettering from the template",
+      "evidence": [
+        "04/pc-body-size-45",
+        "04/pc-size-tiers",
+        "04/print-balloon-type-7-to-8-pt",
+        "04/one-face-one-size-for-dialogue",
+        "10/min-7pt"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-lettering-layer",
+      "slug": "comic-lettering-layer",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Lettering is a separate vector layer, after inks and before colour.",
+      "signal": "PDF text is live text over raster art",
+      "pass": "lettering extractable as text objects; not baked into the art raster",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata (text objects over image XObjects)",
+      "measure_class": "automatic",
+      "fix": "keep lettering in its own layer",
+      "evidence": [
+        "04/lettering-is-a-separate-layer",
+        "04/lettering-after-inks-before-colour",
+        "05/convert-keep-lettering-layered"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-sfx-budget",
+      "slug": "comic-sfx-budget",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Sound effects are few and treated as art.",
+      "signal": "SFX count per page",
+      "pass": "at most 0 to 4 per page, 0 to 2 for a calm book; two tiers (quiet and loud)",
+      "judgment": null,
+      "severity": "low",
+      "measure": "vision model",
+      "measure_class": "mixed",
+      "fix": "cut SFX",
+      "evidence": [
+        "04/pc-sfx-measured",
+        "04/sfx-two-tier-quiet-and-loud",
+        "04/sfx-as-art-not-text"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-lettering-typography",
+      "slug": "comic-lettering-typography",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Lettering typography rules hold.",
+      "signal": "text patterns in the lettering",
+      "pass": "crossbar I only for the speaker I; three-period ellipsis; double hyphen not em dash; ?! order; numbers spelled out",
+      "judgment": null,
+      "severity": "low",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "run the lettering QA pass",
+      "evidence": [
+        "04/crossbar-i-rule",
+        "04/ellipsis-three-periods",
+        "04/double-dash-not-em-dash",
+        "04/question-exclamation-order",
+        "04/numbers-spelled-out",
+        "04/lettering-qa-pass"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-fake-page",
+      "slug": "comic-fake-page",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Comic",
+      "operator": null,
+      "claim": "The page is not a re-layout with wrong hierarchy, odd gutter holes or overlapping rows.",
+      "signal": "a rendered comic page",
+      "pass": null,
+      "judgment": {
+        "rubric": "Does the first panel read first, are gutters even with no white hole, are bottom-row panels aligned? Fail on: wrong hierarchy (a bottom-right panel enlarged so the eye lands there first), an odd white hole near the centre, bottom-row panels misaligned or overlapping, two balloons too close.",
+        "pass_example": "Persepolis (gutter 2.5 to 3.5 % of page width, one value per book, list 03)",
+        "fail_example": "Haikyuu page re-laid by hand in 20 minutes"
+      },
+      "severity": "high",
+      "measure": "vision model with the page image",
+      "measure_class": "vision-judgment",
+      "fix": "rebuild the layout from the template",
+      "evidence": [
+        "03/fake-page-failure-checklist",
+        "03/page-hierarchy-levers",
+        "03/eye-line-test"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-chapter-opener",
+      "slug": "comic-chapter-opener",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Chapters open with an opener from the table, not a bold line.",
+      "signal": "opener page type per chapter",
+      "pass": "splash with title in the art, title band in the first panel, chapter card as a panel, or one to four colour pages (manga); no blank verso plus a headline sheet",
+      "judgment": null,
+      "severity": "low",
+      "measure": "vision model plus source data",
+      "measure_class": "mixed",
+      "fix": "pick an opener type from the table",
+      "evidence": [
+        "03/chapter-opener-table",
+        "03/title-as-scene",
+        "05/manga-chapter-opening-order"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-folio",
+      "slug": "comic-folio",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Folios follow the comic table and are suppressed on splash and opener pages.",
+      "signal": "folio position and presence",
+      "pass": "outer foot corner, small (about 0.8 % of height); none on splash, opener and bleed pages; no running head by default",
+      "judgment": null,
+      "severity": "low",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "apply the folio table",
+      "evidence": [
+        "03/folio-and-running-head-table",
+        "03/margin-modes"
+      ],
+      "applies": [
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#comic-black-ground-mode",
+      "slug": "comic-black-ground-mode",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Comic",
+      "operator": null,
+      "claim": "Black-ground pages are rare and keep their text rules.",
+      "signal": "pages with a mostly black ground",
+      "pass": "about once per 20 to 30 pages; white type with no balloon in the loudest beats or white balloons with black text",
+      "judgment": null,
+      "severity": "low",
+      "measure": "colour stats",
+      "measure_class": "automatic",
+      "fix": "limit the mode",
+      "evidence": [
+        "03/black-ground-mode-page",
+        "03/text-without-balloon-on-black"
+      ],
+      "applies": [
+        "comic-graphic-novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#manga-rtl-order",
+      "slug": "manga-rtl-order",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Manga",
+      "operator": null,
+      "claim": "Manga is right to left throughout.",
+      "signal": "page order, reading order, cover layout, ebook metadata",
+      "pass": "RTL page order; binding on the right; page 1 on the right; RTL cover layout and metadata; no mirrored-art-with-text flip",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "file metadata (PDF /ViewerPreferences Direction R2L, epub page-progression-direction)",
+      "measure_class": "automatic",
+      "fix": "set RTL and re-letter if the art was mirrored",
+      "evidence": [
+        "05/manga-rtl-order",
+        "05/manga-flipped-edition-hazard",
+        "05/manga-rtl-cover-layout",
+        "05/manga-rtl-ebook-metadata"
+      ],
+      "applies": [
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#manga-tone-moire",
+      "slug": "manga-tone-moire",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Manga",
+      "operator": null,
+      "claim": "Screentone is print-safe and shows no moire.",
+      "signal": "tone frequency and source resolution",
+      "pass": "at most 60 lpi; source 600 dpi (1-bit); no moire after rescale",
+      "judgment": null,
+      "severity": "high",
+      "measure": "colour stats (FFT of tone regions)",
+      "measure_class": "automatic",
+      "fix": "re-render the tone at 600 dpi",
+      "evidence": [
+        "05/tone-moire-spec",
+        "05/tone-moire-causes",
+        "10/manga-moire-spec"
+      ],
+      "applies": [
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#manga-colour-page-economy",
+      "slug": "manga-colour-page-economy",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Manga",
+      "operator": null,
+      "claim": "Colour is spent on the first two to four pages and the title only.",
+      "signal": "count of colour pages and their position",
+      "pass": "1 to 4 colour opening pages; the rest black and white with screentone",
+      "judgment": null,
+      "severity": "low",
+      "measure": "colour stats",
+      "measure_class": "automatic",
+      "fix": "convert story pages to line and tone",
+      "evidence": [
+        "05/manga-colour-page-economy",
+        "05/manga-chapter-opening-order"
+      ],
+      "applies": [
+        "manga"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#webtoon-canvas-spec",
+      "slug": "webtoon-canvas-spec",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Webtoon",
+      "operator": null,
+      "claim": "The canvas and slices meet the upload spec.",
+      "signal": "slice width, height, file size, format",
+      "pass": "width 800 px (690 and 700 observed); slices at most 1280 px tall; JPEG under 2 MB each and 20 MB per episode",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "file metadata",
+      "measure_class": "automatic",
+      "fix": "resize and recompress with one setting for the episode",
+      "evidence": [
+        "05/webtoon-upload-file",
+        "05/webtoon-canvas-widths",
+        "05/webtoon-slice-heights",
+        "05/webtoon-file-size-caps",
+        "05/webtoon-compression-ladder"
+      ],
+      "applies": [
+        "webtoon"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#webtoon-cut-in-white",
+      "slug": "webtoon-cut-in-white",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Webtoon",
+      "operator": null,
+      "claim": "Slices are cut only inside white pads.",
+      "signal": "the pixel row at each cut",
+      "pass": "the cut row is background in every column (no panel, balloon or SFX crossed)",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "colour stats (row at each slice boundary)",
+      "measure_class": "automatic",
+      "fix": "move the cut into a pad",
+      "evidence": [
+        "05/cut-only-in-white",
+        "05/slice-is-not-a-page"
+      ],
+      "applies": [
+        "webtoon"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#webtoon-beat-and-white",
+      "slug": "webtoon-beat-and-white",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Webtoon",
+      "operator": null,
+      "claim": "White space times the beats.",
+      "signal": "beat heights between white pads",
+      "pass": "beat 700 to 1500 px; simple panels 500 to 700 px (reveals taller); no white void without a reason",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "colour stats",
+      "measure_class": "automatic",
+      "fix": "tighten or lengthen the pad",
+      "evidence": [
+        "05/beat-is-the-unit",
+        "05/white-is-the-timer",
+        "05/webtoon-simple-panel-height",
+        "05/white-void-without-reason-is-weak"
+      ],
+      "applies": [
+        "webtoon"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#webtoon-cold-open",
+      "slug": "webtoon-cold-open",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Webtoon",
+      "operator": null,
+      "claim": "A cold open runs before the title.",
+      "signal": "position of the title card in the strip",
+      "pass": "title card after 25 to 40 % of the episode (or declared absent)",
+      "judgment": null,
+      "severity": "low",
+      "measure": "source data",
+      "measure_class": "automatic",
+      "fix": "move the title card",
+      "evidence": [
+        "05/cold-open-before-title",
+        "05/no-title-card-valid"
+      ],
+      "applies": [
+        "webtoon"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#webtoon-text-size",
+      "slug": "webtoon-text-size",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Webtoon",
+      "operator": null,
+      "claim": "Dialogue text is readable at phone width.",
+      "signal": "text height in px at 800 px width",
+      "pass": "dialogue cap height 20 to 28 px (2.5 to 3.5 % of width), text height 30 to 60 px; SFX 8 to 20 % of width ambient, 25 to 80 % loud",
+      "judgment": null,
+      "severity": "high",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "scale the lettering",
+      "evidence": [
+        "05/webtoon-text-height-in-file",
+        "05/webtoon-text-size-default",
+        "05/sfx-size-by-loudness",
+        "04/webtoon-sfx-size"
+      ],
+      "applies": [
+        "webtoon"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#webtoon-balloon-in-white",
+      "slug": "webtoon-balloon-in-white",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Webtoon",
+      "operator": null,
+      "claim": "Balloons sit in the white above the panel and dip into the art.",
+      "signal": "balloon position relative to panels",
+      "pass": "balloon in the pad; tail overlaps the art by a quarter to a third; no balloon over a face",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "move the balloon into the pad",
+      "evidence": [
+        "05/balloon-sits-in-the-white",
+        "04/webtoon-balloons-in-white-above-the-panel"
+      ],
+      "applies": [
+        "webtoon"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#webtoon-width-tiers",
+      "slug": "webtoon-width-tiers",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Webtoon",
+      "operator": null,
+      "claim": "Panels use the three width tiers.",
+      "signal": "panel widths as a share of canvas width",
+      "pass": "tiers 100 %, 65 to 90 %, 25 to 40 %; all three used in an episode; frame breaks for climax only",
+      "judgment": null,
+      "severity": "low",
+      "measure": "colour stats",
+      "measure_class": "automatic",
+      "fix": "vary panel widths",
+      "evidence": [
+        "05/panel-width-tiers",
+        "05/break-the-frame-only-for-climax"
+      ],
+      "applies": [
+        "webtoon"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-mascot-at-point-of-use",
+      "slug": "workbook-mascot-at-point-of-use",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Workbook",
+      "operator": null,
+      "claim": "The mascot sits at the point of use, posed for the instruction.",
+      "signal": "mascot position relative to the answer space and instruction",
+      "pass": "mascot beside or leaning on the answer space; two sizes (lead 12 to 20 % of page height, spot about 6 % or 12 to 25 mm in the margin)",
+      "judgment": null,
+      "severity": "low",
+      "measure": "vision model",
+      "measure_class": "mixed",
+      "fix": "move and re-pose the mascot",
+      "evidence": [
+        "07/mascot-at-point-of-use",
+        "07/mascot-pose-matches-the-instruction",
+        "07/mascot-two-sizes"
+      ],
+      "applies": [
+        "activity-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-ghost-example",
+      "slug": "workbook-ghost-example",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Workbook",
+      "operator": null,
+      "claim": "A new exercise type opens with item 1 done in grey.",
+      "signal": "first item of each new exercise type",
+      "pass": "item 1 filled at about 15 % grey with a pencil glyph and a short arrow; the three-state scaffold on story problems",
+      "judgment": null,
+      "severity": "low",
+      "measure": "vision model plus source data",
+      "measure_class": "mixed",
+      "fix": "add the worked example",
+      "evidence": [
+        "06/worked-example-ghosted",
+        "07/ghosted-worked-example",
+        "06/three-state-scaffold"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-answer-space-size",
+      "slug": "workbook-answer-space-size",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Workbook",
+      "operator": null,
+      "claim": "Answer spaces are sized to the hand.",
+      "signal": "writing line spacing, table row height, drawing box size in mm",
+      "pass": "writing lines 12 to 14 mm apart; table rows 9 to 10 mm; drawing boxes 60 x 55 to 110 x 80 mm; the answer prop 40 to 60 % of the page",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "PDF geometry",
+      "measure_class": "automatic",
+      "fix": "resize the space",
+      "evidence": [
+        "06/sized-to-the-hand",
+        "07/answer-space-sized-for-the-hand",
+        "06/answer-space-is-a-prop"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-unit-module",
+      "slug": "workbook-unit-module",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Workbook",
+      "operator": null,
+      "claim": "Units are modules in a fixed order with a review every 3rd or 4th unit.",
+      "signal": "block order per unit; review page positions",
+      "pass": "every unit has the same block order; a review after every 3 to 4 units, built from earlier content; a puzzle every 3 to 5 pages; 3 colouring to 2 activity pages in a colouring-led book",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "source data",
+      "measure_class": "automatic",
+      "fix": "regenerate the unit from the module",
+      "evidence": [
+        "06/unit-module-fixed-order",
+        "06/review-cycle",
+        "06/page-type-ratio"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-topic-opener-left",
+      "slug": "workbook-topic-opener-left",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Workbook",
+      "operator": null,
+      "claim": "Topic openers fall on a left page.",
+      "signal": "page parity of each opener",
+      "pass": "at least 85 % of topic openers on a left (verso) page (20 of 23 in the corpus example)",
+      "judgment": null,
+      "severity": "low",
+      "measure": "source data plus file metadata",
+      "measure_class": "automatic",
+      "fix": "insert a blank or reorder",
+      "evidence": [
+        "06/topic-opener-left"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-colour-no-neighbour-repeat",
+      "slug": "workbook-colour-no-neighbour-repeat",
+      "list": "12-critic-checks",
+      "layer": "art",
+      "group": "Workbook",
+      "operator": null,
+      "claim": "No accent hue repeats on consecutive items or facing pages.",
+      "signal": "accent hue per opener, box or page",
+      "pass": "cycle of 5, no consecutive repeat; one hazard colour reserved",
+      "judgment": null,
+      "severity": "low",
+      "measure": "colour stats",
+      "measure_class": "automatic",
+      "fix": "rotate the accent cycle",
+      "evidence": [
+        "07/accent-cycle-never-repeats",
+        "07/no-neighbour-repeat",
+        "07/single-hazard-accent",
+        "08/accent-colour-rotation-per-article"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook",
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-physical-device-spacing",
+      "slug": "workbook-physical-device-spacing",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Workbook",
+      "operator": null,
+      "claim": "Physical devices come every 5 to 20 pages and are mixed with plain pages.",
+      "signal": "positions of fold, cut, sticker and flap pages",
+      "pass": "one device every fifth to twentieth page; never grouped; printed dotted guides on cut or fold pages; cut pages printed back to back",
+      "judgment": null,
+      "severity": "low",
+      "measure": "source data",
+      "measure_class": "automatic",
+      "fix": "respace the devices",
+      "evidence": [
+        "06/physical-trick-frequency",
+        "07/device-density",
+        "06/cut-pages-back-to-back",
+        "07/printed-cues-for-maker-effort"
+      ],
+      "applies": [
+        "prompt-journal",
+        "activity-workbook"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#journal-prompt-block",
+      "slug": "journal-prompt-block",
+      "list": "12-critic-checks",
+      "layer": "text placement",
+      "group": "Prompt journal",
+      "operator": null,
+      "claim": "A prompt has verb, object and one to three lines at the top outer edge, leaving 85 to 90 % open.",
+      "signal": "prompt block structure and position",
+      "pass": "three parts; top outer edge; reader area 85 to 90 % of the spread; about seven prompt kinds interleaved, not grouped",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "OCR boxes plus vision model",
+      "measure_class": "mixed",
+      "fix": "rebuild the prompt block",
+      "evidence": [
+        "06/prompt-block-three-parts",
+        "06/prompt-type-mix"
+      ],
+      "applies": [
+        "prompt-journal"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#workbook-print-ink-and-margins",
+      "slug": "workbook-print-ink-and-margins",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Workbook",
+      "operator": null,
+      "claim": "KDP bleed trigger and margins hold for image pages.",
+      "signal": "image pages that touch the edge; inside margin by page count; outside, top and bottom margins",
+      "pass": "any edge-touching image means bleed for the whole file; art scaled to the bleed; inside margin 0.375 to 0.875 in by page count; outside, top, bottom at least 0.25 in (0.375 with bleed)",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "file metadata (TrimBox, BleedBox) plus PDF geometry",
+      "measure_class": "automatic",
+      "fix": "enable bleed for the file or pull art inside the margins",
+      "evidence": [
+        "06/kdp-bleed-trigger-is-image-pages",
+        "06/kdp-scale-art-to-bleed",
+        "06/kdp-margin-minimums",
+        "10/inside-margin-by-page-count",
+        "10/bleed-all-or-nothing"
+      ],
+      "applies": [
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#nonfiction-grid",
+      "slug": "nonfiction-grid",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Illustrated nonfiction",
+      "operator": null,
+      "claim": "Everything snaps to one grid.",
+      "signal": "column and margin positions of text boxes and images",
+      "pass": "a 3-column grid (about 55 mm columns, 4 mm gutter, 12 mm margins on a 195 x 233 mm page) or the 3 x 3 modular grid; all boxes snap to 1, 2 or 3 columns",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "PDF geometry",
+      "measure_class": "automatic",
+      "fix": "snap boxes to the grid",
+      "evidence": [
+        "08/big-ideas-three-column-grid",
+        "08/dk-modular-3x3-topic-grid",
+        "08/modular-grid-for-illustrated-nonfiction"
+      ],
+      "applies": [
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": true,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#nonfiction-body-type",
+      "slug": "nonfiction-body-type",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Illustrated nonfiction",
+      "operator": null,
+      "claim": "Body type stays in the measured band and above the print floor.",
+      "signal": "body size, leading, characters per line",
+      "pass": "about 8.5 pt on 11.5 pt, 30 to 33 characters per line, left aligned (stored as a share of page height: body about 1.3 %, title about 7.6 %); never below 7 pt on KDP; title to body jump about 7:1",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata plus OCR boxes",
+      "measure_class": "automatic",
+      "fix": "set the chassis from the template",
+      "evidence": [
+        "08/big-ideas-three-column-grid",
+        "08/sizes-read-from-video-are-estimates",
+        "08/scale-jump-title-to-body",
+        "10/min-7pt"
+      ],
+      "applies": [
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#nonfiction-box-roles",
+      "slug": "nonfiction-box-roles",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Illustrated nonfiction",
+      "operator": null,
+      "claim": "Box colour roles are fixed and one colour is reserved for hazard.",
+      "signal": "box fill per role across the book",
+      "pass": "one colour per role for the whole book; hazard colour used only for hazard; chapter colour repeats in contents, opener and footer",
+      "judgment": null,
+      "severity": "low",
+      "measure": "colour stats",
+      "measure_class": "automatic",
+      "fix": "fix the role table",
+      "evidence": [
+        "08/colour-roles-for-boxes",
+        "08/hazard-in-one-colour",
+        "08/chapter-colour-coding-contents-to-opener-to-footer"
+      ],
+      "applies": [
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#nonfiction-one-idea-spread",
+      "slug": "nonfiction-one-idea-spread",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Illustrated nonfiction",
+      "operator": null,
+      "claim": "Each spread carries one idea and its payoff.",
+      "signal": "a spread",
+      "pass": null,
+      "judgment": {
+        "rubric": "Can you state the spread's one idea from its title and picture in a sentence? Pass: a claim or question title, a hero picture that shows the idea, three reading speeds (heading, picture and labels, body), a closing payoff. Fail: two unrelated topics, a title that names a topic only, text before picture.",
+        "pass_example": "DK Big Ideas spreads; Look Inside Space",
+        "fail_example": "a half-width figure with a caption and three paragraphs"
+      },
+      "severity": "medium",
+      "measure": "vision model with the spread image and the topic label",
+      "measure_class": "vision-judgment",
+      "fix": "split or merge the content",
+      "evidence": [
+        "08/one-spread-one-idea",
+        "08/end-of-the-spread-payoff",
+        "08/claim-title-plus-topic-label"
+      ],
+      "applies": [
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#nonfiction-map-and-timeline",
+      "slug": "nonfiction-map-and-timeline",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Illustrated nonfiction",
+      "operator": null,
+      "claim": "Maps and timelines use the right form.",
+      "signal": "map and timeline objects",
+      "pass": "locator inset and scale bar in the same corner; map layers before countries; timeline form by event count (8 to 16 straight, 5 vertical, 1 footer bar); busy-map limit respected",
+      "judgment": null,
+      "severity": "low",
+      "measure": "vision model",
+      "measure_class": "mixed",
+      "fix": "select the timeline form",
+      "evidence": [
+        "08/locator-inset-and-scale-bar-same-corner",
+        "08/timeline-forms-by-job",
+        "08/busy-map-limit",
+        "08/flat-map-for-locating-illustrated-map-for-discovering"
+      ],
+      "applies": [
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#nonfiction-back-matter",
+      "slug": "nonfiction-back-matter",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Illustrated nonfiction",
+      "operator": null,
+      "claim": "Back matter is complete and usable.",
+      "signal": "back matter pages",
+      "pass": "index with visible letter heads; catalogue page; answers mirror the exercises; contents as a poster of claims",
+      "judgment": null,
+      "severity": "low",
+      "measure": "source data",
+      "measure_class": "automatic",
+      "fix": "add the missing back matter",
+      "evidence": [
+        "08/index-letter-heads-must-be-visible",
+        "08/back-matter-sequence-and-catalogue-page",
+        "08/contents-as-poster-of-claims"
+      ],
+      "applies": [
+        "illustrated-nonfiction"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-trim-and-block",
+      "slug": "novel-trim-and-block",
+      "list": "12-critic-checks",
+      "layer": "page geometry",
+      "group": "Long-form",
+      "operator": null,
+      "claim": "Trim and text block fit a novel.",
+      "signal": "trim and text block as a share of the page",
+      "pass": "trim 5 x 8, 5.25 x 8, 5.5 x 8.5 or 6 x 9; text block 77 to 84 % wide by 80 to 85 % high; margins 8 to 12 %; under 70 % wide needs a reason (art or a short block)",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata plus PDF geometry",
+      "measure_class": "automatic",
+      "fix": "set the block from the template",
+      "evidence": [
+        "09/trim-sizes-regular",
+        "09/text-block-share",
+        "09/margin-split"
+      ],
+      "applies": [
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-type-chassis",
+      "slug": "novel-type-chassis",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Long-form",
+      "operator": null,
+      "claim": "Body face, size, leading and measure sit in the band.",
+      "signal": "body size, leading ratio, characters per line, lines per page",
+      "pass": "old-style serif 10.5 to 11 pt on 13.5 to 14 pt (125 to 130 %, check band 120 to 145 %); 48 to 60 characters per line (target 50 to 62, warn outside 45 to 75); 29 to 38 lines per page; at least 7 pt",
+      "judgment": null,
+      "severity": "high",
+      "measure": "file metadata plus OCR boxes",
+      "measure_class": "automatic",
+      "fix": "set the chassis from the template",
+      "evidence": [
+        "09/body-size-print",
+        "09/leading-ratio",
+        "09/measure-chars",
+        "09/lines-per-page",
+        "10/min-7pt"
+      ],
+      "applies": [
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-paragraph-style",
+      "slug": "novel-paragraph-style",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Long-form",
+      "operator": null,
+      "claim": "Paragraphs are indented and justified; the first paragraph is flush.",
+      "signal": "paragraph indent, alignment, spacing",
+      "pass": "1 em indent with no paragraph space (indent xor space); justified and hyphenated for adult text; first paragraph flush with a small-caps run-in; drop caps off by default; no more than 2 hyphens in a row",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "OCR boxes plus file metadata",
+      "measure_class": "automatic",
+      "fix": "apply the paragraph style",
+      "evidence": [
+        "09/indent-size",
+        "09/indent-xor-space",
+        "09/justify-and-hyphenate",
+        "09/first-paragraph-flush",
+        "09/small-caps-run-in",
+        "09/drop-cap-usage"
+      ],
+      "applies": [
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-widows-orphans",
+      "slug": "novel-widows-orphans",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Long-form",
+      "operator": null,
+      "claim": "No widows or orphans, and word spacing stays even.",
+      "signal": "last and first lines of paragraphs at page breaks; word-space variance",
+      "pass": "no single-line widow or orphan; hyphenation control on",
+      "judgment": null,
+      "severity": "low",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "adjust the paragraph or turn on widow control",
+      "evidence": [
+        "09/widows-orphans",
+        "09/hyphenation-control",
+        "09/word-space-and-thin-space"
+      ],
+      "applies": [
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-chapter-opener",
+      "slug": "novel-chapter-opener",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Long-form",
+      "operator": null,
+      "claim": "Chapters open on a recto with a sunk head and no running head.",
+      "signal": "opener page parity, head position, running head presence",
+      "pass": "recto; head sunk 12 to 25 % of page height; no running head on the opener; folio at the foot",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata plus OCR boxes",
+      "measure_class": "automatic",
+      "fix": "insert a blank verso and sink the head",
+      "evidence": [
+        "09/chapter-opener-page",
+        "09/chapters-start-recto",
+        "09/no-head-on-openers",
+        "09/head-space-values"
+      ],
+      "applies": [
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-running-head-folio",
+      "slug": "novel-running-head-folio",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Long-form",
+      "operator": null,
+      "claim": "Running heads and folios follow the recipe.",
+      "signal": "text in the top and bottom margins",
+      "pass": "title on verso, chapter on recto (or per one of the three recipes); folio at the outer corner; same baseline; none on the opener",
+      "judgment": null,
+      "severity": "low",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "apply a recipe",
+      "evidence": [
+        "09/running-head-recipes",
+        "09/folio-styles",
+        "09/head-position"
+      ],
+      "applies": [
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-scene-break",
+      "slug": "novel-scene-break",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Long-form",
+      "operator": null,
+      "claim": "Scene breaks use the escalating signals.",
+      "signal": "gap or glyph between scenes",
+      "pass": "a blank line or spaced dots in print (a 25 % hairline in the ebook); three escalating signals scene, section, chapter",
+      "judgment": null,
+      "severity": "low",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "choose the scene-break form",
+      "evidence": [
+        "09/break-escalation",
+        "09/break-blank-line",
+        "09/break-spaced-dots",
+        "09/se-scene-break-css"
+      ],
+      "applies": [
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-front-matter-order",
+      "slug": "novel-front-matter-order",
+      "list": "12-critic-checks",
+      "layer": "sequencing",
+      "group": "Long-form",
+      "operator": null,
+      "claim": "Front matter follows the order.",
+      "signal": "page sequence before the first chapter",
+      "pass": "half-title, series list on verso, title page, copyright, dedication, epigraph, then contents; cover is type",
+      "judgment": null,
+      "severity": "low",
+      "measure": "source data",
+      "measure_class": "automatic",
+      "fix": "reorder the front matter",
+      "evidence": [
+        "09/front-matter-order",
+        "09/half-title",
+        "09/title-page",
+        "09/copyright-page",
+        "09/dedication"
+      ],
+      "applies": [
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-typography-marks",
+      "slug": "novel-typography-marks",
+      "list": "12-critic-checks",
+      "layer": "type",
+      "group": "Long-form",
+      "operator": null,
+      "claim": "Quotes, dashes and ellipses are typographic.",
+      "signal": "straight quotes, double hyphens, three dots in the text",
+      "pass": "curly quotes and apostrophes; American quote punctuation; proper dash forms; ellipsis glyph; italic for emphasis; no typewriter habits",
+      "judgment": null,
+      "severity": "low",
+      "measure": "OCR boxes",
+      "measure_class": "automatic",
+      "fix": "run the typography clean-up",
+      "evidence": [
+        "09/curly-quotes-apostrophes",
+        "09/american-quote-punctuation",
+        "09/dash-forms",
+        "09/ellipsis-glyph",
+        "09/typewriter-habits-list"
+      ],
+      "applies": [
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#novel-genre-skin",
+      "slug": "novel-genre-skin",
+      "list": "12-critic-checks",
+      "layer": "devices",
+      "group": "Long-form",
+      "operator": null,
+      "claim": "Genre books wear the neutral book skin (the corpus carries no genre conventions).",
+      "signal": "declared genre against the template",
+      "pass": "no genre-specific ornament without a source; epistolary devices only for epistolary works",
+      "judgment": null,
+      "severity": "low",
+      "measure": "source data",
+      "measure_class": "automatic",
+      "fix": "use the neutral skin",
+      "evidence": [
+        "09/genre-sources-silent",
+        "09/genre-skin-recommendation",
+        "09/genre-epistolary-devices"
+      ],
+      "applies": [
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#print-trim-bleed-box",
+      "slug": "print-trim-bleed-box",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Print",
+      "operator": null,
+      "claim": "Trim and bleed boxes match the declared trim and bleed.",
+      "signal": "PDF TrimBox, BleedBox, MediaBox against trim",
+      "pass": "page size is trim plus 0.125 in wide and trim plus 0.25 in tall when bleed is used, or exactly trim when it is not; the whole file is one or the other",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "file metadata (as checks pdf.trim_geometry)",
+      "measure_class": "automatic",
+      "fix": "regenerate the PDF at the template trim",
+      "evidence": [
+        "10/bleed-amount",
+        "10/bleed-all-or-nothing",
+        "10/bleed-decision-by-book-type",
+        "10/set-trim-then-margins"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#print-safe-margins",
+      "slug": "print-safe-margins",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Print",
+      "operator": null,
+      "claim": "Text and non-bleed art stay inside the safety margin.",
+      "signal": "text and image boxes against the trim",
+      "pass": "at least 0.5 in from trim (safety margin) with the inside margin by page count 0.375 to 0.875 in; outside, top, bottom at least 0.25 in (0.375 with bleed)",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "PDF geometry (as checks pdf.text_geometry)",
+      "measure_class": "automatic",
+      "fix": "pull the box inward",
+      "evidence": [
+        "10/interior-safety-margin",
+        "10/inside-margin-by-page-count",
+        "10/outside-top-bottom-minimum",
+        "10/bind-edge-white-strip"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#print-min-type-embedded",
+      "slug": "print-min-type-embedded",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Print",
+      "operator": null,
+      "claim": "Type is at least 7 pt and every font is embedded.",
+      "signal": "font sizes and embedding flags",
+      "pass": "every span at least 7 pt (including text in images and on the cover); all fonts embedded without subset traps",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "file metadata",
+      "measure_class": "automatic",
+      "fix": "embed the fonts and raise small text",
+      "evidence": [
+        "10/min-7pt",
+        "10/embed-fonts-no-subset-trap",
+        "10/pdf-standard-and-settings"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#print-image-dpi",
+      "slug": "print-image-dpi",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Print",
+      "operator": null,
+      "claim": "Images are at least 300 dpi at placed size (600 for 1-bit).",
+      "signal": "pixels divided by printed inches",
+      "pass": "300 dpi or more; 600 for line art; Book Studio gate rejects 139 dpi",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "file metadata (as checks pdf.image_bounds and the dpi gate)",
+      "measure_class": "automatic",
+      "fix": "regenerate or upscale line art first",
+      "evidence": [
+        "10/kdp-min-300-dpi",
+        "10/is-bw-image-rules",
+        "10/upscale-line-art-first"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#print-colour-ink",
+      "slug": "print-colour-ink",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Print",
+      "operator": null,
+      "claim": "Colour files obey the ink limits where the printer states them.",
+      "signal": "CMYK conversion, total ink, black build, small-text black",
+      "pass": "IngramSpark: CMYK, 175 lpi, total ink at most 240 %, rich black 60/40/40/100, text 24 pt and below in 100 % K only; KDP: no stated cap",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata plus colour stats",
+      "measure_class": "automatic",
+      "fix": "convert and limit ink",
+      "evidence": [
+        "10/is-colour-rules",
+        "10/cover-cmyk-flat"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#print-single-pages",
+      "slug": "print-single-pages",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Print",
+      "operator": null,
+      "claim": "The interior is single pages, not spreads.",
+      "signal": "page count and page size",
+      "pass": "every page is one trim-size page; spreads are two facing pages",
+      "judgment": null,
+      "severity": "blocker",
+      "measure": "file metadata",
+      "measure_class": "automatic",
+      "fix": "split spreads into single pages",
+      "evidence": [
+        "10/single-pages-only"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#print-page-count-and-blanks",
+      "slug": "print-page-count-and-blanks",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Print",
+      "operator": null,
+      "claim": "Page count is valid and blank runs are within limits.",
+      "signal": "page count, blank page runs",
+      "pass": "at least 24 pages (hardcover 75), even count, multiple of 4 or 8; at most 4 blank pages in a row at the start or middle and 10 at the end",
+      "judgment": null,
+      "severity": "high",
+      "measure": "file metadata (as checks pdf.blank_pages)",
+      "measure_class": "automatic",
+      "fix": "pad or trim the signature",
+      "evidence": [
+        "10/page-count-min-and-even",
+        "10/blank-page-limit",
+        "10/signature-by-trim"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#print-spine-text-page-count",
+      "slug": "print-spine-text-page-count",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Print",
+      "operator": null,
+      "claim": "Spine text only at 80 pages or more.",
+      "signal": "cover spine text and page count",
+      "pass": "spine text only when the book has at least 80 pages (KDP); width = pages x paper rate",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata (as checks cover.wrap_geometry)",
+      "measure_class": "automatic",
+      "fix": "remove spine text",
+      "evidence": [
+        "10/spine-text-minimum-pages",
+        "10/spine-width-formula"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#print-picture-book-32",
+      "slug": "print-picture-book-32",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Print",
+      "operator": null,
+      "claim": "A 32-page picture book is a softcover on a KDP large trim.",
+      "signal": "page count and trim",
+      "pass": "32 pages softcover; trim 8.25 x 8.25 or 8.5 x 8.5 (no square regular trim on KDP)",
+      "judgment": null,
+      "severity": "medium",
+      "measure": "file metadata",
+      "measure_class": "automatic",
+      "fix": "choose a listed trim",
+      "evidence": [
+        "10/picture-book-32-page-softcover",
+        "01/page-count-multiples-of-8"
+      ],
+      "applies": [
+        "picture-book"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    },
+    {
+      "id": "12-critic-checks#print-locator-folios",
+      "slug": "print-locator-folios",
+      "list": "12-critic-checks",
+      "layer": "print",
+      "group": "Print",
+      "operator": null,
+      "claim": "Folios and locators match the page parity rule.",
+      "signal": "folio position and parity",
+      "pass": "even left, odd right (reversed for RTL); folio at the outer corner",
+      "judgment": null,
+      "severity": "low",
+      "measure": "OCR boxes (as checks print.locator_folios)",
+      "measure_class": "automatic",
+      "fix": "fix the parity",
+      "evidence": [
+        "10/even-left-odd-right",
+        "10/folio-by-side",
+        "03/folio-and-running-head-table"
+      ],
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel"
+      ],
+      "derived_threshold": false,
+      "checkable": true
+    }
+  ]
+}

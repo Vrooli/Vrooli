@@ -3,7 +3,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { expectNoA11yViolations, renderWithProviders } from "../../test-utils";
+import { expectNoA11yViolations, renderWithProviders, requireElement } from "../../test-utils";
 import { JobLane, JobQueue, JobState } from "../../api/jobs";
 import { makeApiError } from "../../api/client";
 import { strings } from "../../consts/strings";
@@ -275,10 +275,9 @@ describe("ActivityCard", () => {
     await waitFor(() => {
       expect(screen.getByTestId(selectors.activity.list)).toBeInTheDocument();
     });
-    const img = screen.getByTestId(selectors.activity.list).querySelector("img");
-    expect(img).not.toBeNull();
-    fireEvent.error(img as HTMLImageElement);
-    expect((img as HTMLImageElement).style.display).toBe("none");
+    const img = requireElement(screen.getByTestId(selectors.activity.list).querySelector("img"), HTMLImageElement);
+    fireEvent.error(img);
+    expect(img.style.display).toBe("none");
   });
 
   it("has no accessibility violations", async () => {

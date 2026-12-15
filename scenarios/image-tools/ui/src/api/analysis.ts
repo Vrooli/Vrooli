@@ -11,9 +11,9 @@ import {
   fromJson,
   makeApiError,
   PROTO_READ_OPTIONS,
+  toJsonValue,
   transport,
   uploadFile,
-  type JsonValue,
 } from "./client";
 
 /**
@@ -155,7 +155,7 @@ export async function analyze(operation: string, file: File): Promise<AnalyzeRes
   if (!res.ok) {
     throw await decodeApiError(res);
   }
-  const json = (await res.json()) as JsonValue;
+  const json = toJsonValue(await res.json());
   const parsed = fromJson(AnalyzeResponseSchema, json, PROTO_READ_OPTIONS);
   const jobId = parsed.jobId;
 

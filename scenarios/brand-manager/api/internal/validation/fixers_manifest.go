@@ -112,6 +112,14 @@ func fixManifestCompleteness(root string, apply bool) (Candidate, bool, error) {
 	}
 
 	changed := false
+	if kept, remove := withoutBrowserControls(obj); remove {
+		if len(kept) == 0 {
+			delete(obj, "display_override")
+		} else {
+			obj["display_override"] = kept
+		}
+		changed = true
+	}
 	for key, val := range fillable {
 		if strings.TrimSpace(val) == "" {
 			continue
@@ -127,7 +135,7 @@ func fixManifestCompleteness(root string, apply bool) (Candidate, bool, error) {
 	out, _ := json.MarshalIndent(obj, "", "  ")
 	cand := Candidate{
 		FilePath:    rel,
-		Description: "Fill the missing scalar manifest fields from the scenario identity and house defaults (icons still require a logo).",
+		Description: "Repair manifest fields and remove launch modes that show browser controls. Icons require a logo.",
 		Before:      "(incomplete manifest)",
 		After:       string(out),
 	}

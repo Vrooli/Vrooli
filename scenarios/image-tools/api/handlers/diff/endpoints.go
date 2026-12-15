@@ -47,6 +47,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "Two image payloads cannot ride proto fields; the request is multipart. The result metadata is proto-typed (DiffResult).",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request: module.RESTPayload{
+					ProtoFullName: "vrooli.image_tools.v1.diff.DiffParams",
 					Transport:   "multipart/form-data",
 					Conformance: "transport_only",
 				},

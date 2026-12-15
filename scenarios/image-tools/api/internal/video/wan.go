@@ -17,6 +17,7 @@ import (
 	"image-tools/internal/modelenv"
 	"image-tools/internal/models"
 	"image-tools/internal/technique"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // WanWeights are resolved by the model owner before generation.
@@ -454,11 +455,11 @@ func (t Tools) generateWan(ctx context.Context, runtime NativeVideoRuntime, weig
 	if err != nil {
 		return Info{}, err
 	}
-	dir, err := os.MkdirTemp(work, "wan-frames-")
+	dir, err := corestorage.CreateTempDir(work, "wan-frames-")
 	if err != nil {
 		return Info{}, err
 	}
-	defer os.RemoveAll(dir)
+	defer corestorage.RemoveTree(dir)
 	args := []string{
 		"-M", "vid_gen", "--threads", strconv.Itoa(threads),
 		"--diffusion-model", weights.Diffusion, "--t5xxl", weights.TextEncoder, "--vae", weights.VAE,

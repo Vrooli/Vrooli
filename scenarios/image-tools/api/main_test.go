@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/vrooli/api-core/database"
+	internaldb "image-tools/internal/database"
 	internalmodels "image-tools/internal/models"
 	"image-tools/internal/modules"
 )
@@ -43,6 +44,39 @@ func TestConfigureTestPoolSchemasInitializesOnlyLeasedPool(t *testing.T) {
 	}
 	if primaryTables != 0 {
 		t.Fatalf("test-pool initialization touched primary jobs table; count=%d", primaryTables)
+	}
+}
+
+func TestMigrateUsesRoutedTestPool(t *testing.T) {
+	ctx := context.Background()
+	db, err := database.Open(ctx, database.Config{Driver: database.DriverSQLite, DSN: filepath.Join(t.TempDir(), "primary.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	configureTestPoolSchemas(db)
+	if err := db.InstallTestPool(ctx, filepath.Join(t.TempDir(), "leased.db"), "migration-test", 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.ClearTestPool("migration-test") })
+
+	routed := database.WithTestMode(ctx)
+	if err := internaldb.Migrate(routed, db); err != nil {
+		t.Fatalf("Migrate through routed test pool: %v", err)
+	}
+	var testMigrations int
+	if err := db.QueryRowContext(routed, "SELECT count(*) FROM schema_migrations").Scan(&testMigrations); err != nil {
+		t.Fatalf("read routed migrations: %v", err)
+	}
+	if testMigrations == 0 {
+		t.Fatal("routed test pool has no recorded migrations")
+	}
+	var primaryTable int
+	if err := db.Primary().QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='schema_migrations'").Scan(&primaryTable); err != nil {
+		t.Fatalf("read primary migration table: %v", err)
+	}
+	if primaryTable != 0 {
+		t.Fatalf("routed migration created the schema_migrations table in primary; count=%d", primaryTable)
 	}
 }
 

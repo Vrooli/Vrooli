@@ -1,0 +1,830 @@
+{
+  "schema": "vrooli.outreach.campaign/v1",
+  "id": "o14-market-scan-buyers",
+  "line": "O14",
+  "project": "tool-sites",
+  "title": "O14 — Sample-first outreach to small agencies for the Company Market Scan reserve",
+  "offer": {
+    "name": "Company Market Scan sample",
+    "summary": "A bounded public-source comparison for one vendor or market decision; sample first, paid $49 scan only if the operator releases the offer and a named buyer has a funded scope.",
+    "price_state": "reserve/held; no live checkout or release"
+  },
+  "audience": {
+    "who": "Small marketing, web and business consultancies in Philadelphia and South Jersey who make vendor or market decisions for clients",
+    "source": "O14 agent-commerce and market-scan research; local agency discovery"
+  },
+  "status": "prepared_awaiting_offer_release",
+  "approval": {
+    "gate": "vrooli-mail exact draft revision + Notification Hub operator approval; offer release and payment route also gated",
+    "send_credential": "none",
+    "approved_count": 0,
+    "submitted_to_mail_count": 0,
+    "mail_account_status": "no agent account grant; request files staged only"
+  },
+  "sequence_ids": [
+    "o14-market-scan-buyer"
+  ],
+  "leads": [
+    {
+      "lead_id": "O14-001",
+      "organization": "Milk Street Marketing",
+      "url": "https://milkstreetmarketing.com/",
+      "public_email": "info@milkstreetmarketing.com",
+      "contact_url": "https://milkstreetmarketing.com/",
+      "organization_type": "agency",
+      "source_date": "2026-12-15",
+      "fit_score": 86,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "notes": "Philadelphia marketing agency; public business email and site; plausible buyer of a sample public-source market scan for a client decision.",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-002",
+      "organization": "Brolik",
+      "url": "https://brolik.com/",
+      "public_email": "info@brolik.com",
+      "contact_url": "https://brolik.com/",
+      "organization_type": "agency",
+      "source_date": "2026-12-15",
+      "fit_score": 82,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "notes": "Philadelphia digital marketing agency; public business email and site.",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-003",
+      "organization": "Casta Media",
+      "url": "https://castellamedia.com/small-business-marketing-philadelphia",
+      "public_email": "info@castellamedia.com",
+      "contact_url": "https://castellamedia.com/",
+      "organization_type": "agency",
+      "source_date": "2026-12-15",
+      "fit_score": 84,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "notes": "Philadelphia small-business marketing service; public business email displayed.",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-004",
+      "organization": "Overskies",
+      "url": "https://www.overskies.com/",
+      "public_email": "hello@overskies.com",
+      "contact_url": "https://www.overskies.com/",
+      "organization_type": "agency",
+      "source_date": "2026-12-15",
+      "fit_score": 80,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "notes": "New Jersey branding and content studio; public business email displayed.",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-005",
+      "organization": "Build a Brand",
+      "url": "https://buildabrand.business/south-jersey-business-consulting/",
+      "public_email": "info@buildabrand.business",
+      "contact_url": "https://buildabrand.business/",
+      "organization_type": "consultancy",
+      "source_date": "2026-12-15",
+      "fit_score": 84,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "notes": "South Jersey business consulting; public business email; local fit.",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "consultancy"
+    },
+    {
+      "lead_id": "O14-006",
+      "organization": "RC Website Group",
+      "url": "https://rcwebsitegroup.com/south-jersey-web-design/",
+      "public_email": "contact form",
+      "contact_url": "https://rcwebsitegroup.com/",
+      "organization_type": "agency",
+      "source_date": "2026-12-15",
+      "fit_score": 74,
+      "tier": "B",
+      "strategy": "sample-first-diagnostic",
+      "notes": "South Jersey web design; contact form; serves Cherry Hill/Camden/Burlington.",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-007",
+      "organization": "HitUsUpDesigns",
+      "url": "https://hitusupdesigns.com/service-areas/",
+      "public_email": "contact form",
+      "contact_url": "https://hitusupdesigns.com/",
+      "organization_type": "agency",
+      "source_date": "2026-12-15",
+      "fit_score": 74,
+      "tier": "B",
+      "strategy": "sample-first-diagnostic",
+      "notes": "South Jersey web design and SEO agency; serves Cherry Hill/Camden/Burlington/Gloucester.",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "agency"
+    },
+    {
+      "lead_id": "O14-008",
+      "organization": "Spencer Taylor",
+      "url": "https://spencer-taylor.com/south-jersey-website-designer/",
+      "public_email": "contact form",
+      "contact_url": "https://spencer-taylor.com/",
+      "organization_type": "freelance designer",
+      "source_date": "2026-12-15",
+      "fit_score": 70,
+      "tier": "B",
+      "strategy": "sample-first-diagnostic",
+      "notes": "South Jersey website designer; contact page.",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "freelance designer"
+    },
+    {
+      "lead_id": "O14-009",
+      "organization": "Marketing With Jared",
+      "url": "https://marketingwithjared.com/",
+      "public_email": "contact page",
+      "contact_url": "https://marketingwithjared.com/",
+      "organization_type": "consultant",
+      "source_date": "2026-12-15",
+      "fit_score": 66,
+      "tier": "B",
+      "strategy": "sample-first-diagnostic",
+      "notes": "South Jersey marketing consultant; public website; browser button returned partial content, re-check route.",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "consultant"
+    },
+    {
+      "lead_id": "O14-010",
+      "organization": "The 215 Guys",
+      "url": "https://www.the215guys.com/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "We [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "hello@the215guys.com",
+      "contact_url": "https://www.the215guys.com/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-011",
+      "organization": "John Walsh Design",
+      "url": "https://johnwalsh.design/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "I’m a Philadelphia-based freelancer with over 10 years of experience building websites. I’m committed to helping local small businesses, individuals, and non-profits get online. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "hello@johnwalsh.design",
+      "contact_url": "https://johnwalsh.design/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-012",
+      "organization": "Dynamic Wave Consulting",
+      "url": "https://dynamicwaveconsulting.com/full-stack-website-crm-development-company-philadelphia/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Dynamic Wave Consulting - Award-Winning website development, E-Commerce, and Marketing Plans in Philadelphia, PA. Schedule your free consultation today. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "bruce@dynamicwaveconsulting.com",
+      "contact_url": "https://dynamicwaveconsulting.com/full-stack-website-crm-development-company-philadelphia/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-013",
+      "organization": "Media Proper",
+      "url": "https://mediaproper.com/philadelphia-web-design/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Custom web design, WordPress development & marketing for Philadelphia small businesses, from a suburban agency that knows the city. Get a free quote. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "info@mediaproper.com",
+      "contact_url": "https://mediaproper.com/philadelphia-web-design/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-014",
+      "organization": "Mountwell Marketing",
+      "url": "https://mountwell.marketing/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Small business websites from $999, done in a single day, and marketing retainers from $999/month that scale with you. Serving Greater Philadelphia and beyond. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "hi@mountwell.marketing",
+      "contact_url": "https://mountwell.marketing/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-015",
+      "organization": "Sparkable",
+      "url": "https://sparkable.com/services/small-business/",
+      "source_date": "2026-12-15",
+      "fit_score": 70,
+      "tier": "B",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Small Business Marketing Agency in NJ | Sparkable [public site; contact route needs verification]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 0,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=0, public_route=10, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "unknown",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "contact route needs verification",
+      "contact_url": "https://sparkable.com/services/small-business/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-016",
+      "organization": "Nova Studios NJ",
+      "url": "https://novastudiosnj.com/about/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Meet the South Jersey creative studio behind Nova Studios NJ. See how we work, why we're different, and how we help local businesses grow. (856) 822-0381. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "hello@novastudiosnj.com",
+      "contact_url": "https://novastudiosnj.com/about/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-017",
+      "organization": "Cherry Hill Web Design",
+      "url": "https://cherryhillwebdesign.com/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "IE=edge\" http-equiv=\"X-UA-Compatible\"><meta content=\"width=device-width,initial-scale=1\" name=\"viewport\"><meta content= [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "ken@cherryhillwebdesign.com",
+      "contact_url": "https://cherryhillwebdesign.com/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-018",
+      "organization": "Digital Creek",
+      "url": "https://digitalcreek.us/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Stand out from the crowd with custom brand designed websites aligned with your corporate Identity. Small business web design | logo design [public contact/submission form on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "contact form",
+      "contact_url": "https://digitalcreek.us/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-019",
+      "organization": "Strativera",
+      "url": "https://strativera.com/locations/cherry-hill-nj/web-design/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "NJ website design company: conversion-focused WordPress sites built for SEO, speed and CRM integration. Cherry Hill agency rated 5.0 on Clutch. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "info@strativera.com",
+      "contact_url": "https://strativera.com/locations/cherry-hill-nj/web-design/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-020",
+      "organization": "Gallagher Business Development",
+      "url": "https://www.gallagherbd.com/marketing-consulting-in-mt-laurel-nj/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Gallagher Business Development offers expert marketing consulting services in Mt Laurel, NJ. We help local businesses grow with customized strategies, powerful branding, and measurable results. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "kevin@gallagherbd.com",
+      "contact_url": "https://www.gallagherbd.com/marketing-consulting-in-mt-laurel-nj/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-021",
+      "organization": "Grey Matter Direct",
+      "url": "https://greymatterdirect.com/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Grey Matter Direct is a digital marketing agency located in Mt. Laurel, NJ that specializes in advanced digital marketing, SEO, e-mail & websites. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "nedbarrett@greymatterdirect.com",
+      "contact_url": "https://greymatterdirect.com/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-022",
+      "organization": "Camden Design Studio",
+      "url": "https://camdends.com/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Grow Your Business in Todays Digital Market We work with small business owners to allow growth and brand recognition, that creates a more valuable business. Web Design & Development Videography Photography Marketing A 10+ year journey is not too long, but we a [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "sales@camdends.com",
+      "contact_url": "https://camdends.com/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-024",
+      "organization": "Thrive Internet Marketing Agency",
+      "url": "https://thriveagency.com/camden-digital-marketing-agency/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Thrive is an award winning Camden digital marketing agency. We specialize in helping businesses succeed with SEO, PPC & social media. [public contact/submission form on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "contact form",
+      "contact_url": "https://thriveagency.com/camden-digital-marketing-agency/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-025",
+      "organization": "CBI Hub",
+      "url": "https://www.createbyinfluence.com/service-areas/voorhees-nj",
+      "source_date": "2026-12-15",
+      "fit_score": 90,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "AI marketing, local SEO, websites, and lead generation for Voorhees, NJ businesses, about 22 minutes from our Williamstown HQ. Contractors, home services, real estate, salons, restaurants & more. [public site; contact route needs verification]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=10, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "unknown",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "contact route needs verification",
+      "contact_url": "https://www.createbyinfluence.com/service-areas/voorhees-nj",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-026",
+      "organization": "Lumi Digital",
+      "url": "https://lumidigitalcreative.com/voorhees-nj/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Web design, local SEO, AI visibility, and social media for Voorhees, NJ businesses, from a full-service agency in nearby Marlton. Schedule a free consult. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "info@lumidigitalcreative.com",
+      "contact_url": "https://lumidigitalcreative.com/voorhees-nj/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-027",
+      "organization": "Engage Media",
+      "url": "https://engagemedia.com/contact/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Want to learn more about how we can transform your business's marketing strategy? Connect with our client success team today! [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "info@engagemedia.com",
+      "contact_url": "https://engagemedia.com/contact/",
+      "organization_type": "agency_or_consultancy"
+    },
+    {
+      "lead_id": "O14-028",
+      "organization": "Quantum Advertising",
+      "url": "https://quantumadvertising.ai/social-media-management/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-diagnostic",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public business website + web-search discovery",
+      "notes": "Social media shouldn't just look good, it needs to drive revenue consistently and be a key part of your business where you can be focused, not distracted. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, geography=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "info@quantumadvertising.ai",
+      "contact_url": "https://quantumadvertising.ai/social-media-management/",
+      "organization_type": "agency_or_consultancy"
+    }
+  ],
+  "lead_count": 9,
+  "source_log": [
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "marketing agency Philadelphia small business contact",
+      "result": "Milk Street Marketing, Brolik, Casta Media"
+    },
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "independent marketing consultant South Jersey contact",
+      "result": "Marketing With Jared, Build a Brand, Overskies"
+    },
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "small business web design agency Camden County NJ contact",
+      "result": "RC Website Group, HitUsUpDesigns, Spencer Taylor, Creative Web Group"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "Philadelphia web design agency small business",
+      "result": "5 rows parsed; 4 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-market-scan-buyers-2026-12-15-084726.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "South Jersey marketing agency small business",
+      "result": "5 rows parsed; 3 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-market-scan-buyers-2026-12-15-084726.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "Cherry Hill NJ web design agency",
+      "result": "5 rows parsed; 3 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-market-scan-buyers-2026-12-15-084726.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "Mount Laurel NJ marketing consultant",
+      "result": "5 rows parsed; 2 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-market-scan-buyers-2026-12-15-084726.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "Camden County NJ branding agency",
+      "result": "5 rows parsed; 3 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-market-scan-buyers-2026-12-15-084726.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "Voorhees NJ marketing agency",
+      "result": "5 rows parsed; 4 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-market-scan-buyers-2026-12-15-084726.json"
+    },
+    {
+      "tool": "manual review",
+      "date": "2026-12-15",
+      "query": "Discovery candidate review",
+      "result": "Removed one discovery candidate (O14-023, signs manufacturer) as outside the agency/consultancy target; cleaned display names for clarity."
+    }
+  ],
+  "evidence_refs": [
+    "docs/marketing/evidence/outreach/2026-12-15/o14-market-scan-buyers.md",
+    "docs/marketing/evidence/outreach/2026-12-15/source-receipts.json"
+  ],
+  "proof_assets": [
+    {
+      "name": "O14 sample public-source Market Scan",
+      "path": "scenarios/content-desk/outreach/proof/o14-market-scan-sample/index.html",
+      "status": "prepared_sample_proof"
+    },
+    {
+      "name": "O14 sample sources receipt",
+      "path": "scenarios/content-desk/outreach/proof/o14-market-scan-sample/sources.json",
+      "status": "prepared_sample_proof"
+    },
+    {
+      "name": "Outreach Readiness Check free browser-only tool (prepared, not published)",
+      "path": "scenarios/content-desk/outreach/proof/outreach-readiness-tool/index.html",
+      "status": "prepared_free_tool_lead_magnet_not_published"
+    }
+  ],
+  "rules_register": "scenarios/content-desk/outreach/rules/register.json",
+  "operator_setup": {
+    "example": "scenarios/content-desk/outreach/operator-setup.example.json",
+    "private_path": "~/private/marketing/operator-setup.json",
+    "status": "operator_action_required"
+  },
+  "origin_policy": "public_business_only",
+  "qualification": {
+    "required_gates": [
+      "public_business_page",
+      "reachability",
+      "geography",
+      "agency_fit",
+      "manual_review"
+    ],
+    "note": "Agency/consultancy fit, geography, reachable public route, public page and manual review. Offer release/payment gates remain separate.",
+    "evidence_store": "outreach.db lead_gate_evidence (DB authoritative; evidence refs required)"
+  }
+}

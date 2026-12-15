@@ -12,21 +12,6 @@ import { selectors } from "../../consts/selectors";
 import { setLocale } from "../../i18n";
 import { MaskBrush } from "./MaskBrush";
 
-// jsdom ships no PointerEvent constructor; @testing-library's fireEvent.pointer*
-// then drops clientX/pointerId. Polyfill a minimal one (MouseEvent carries the
-// coordinates) so the paint plumbing sees real points + a pointer id.
-class PointerEventPolyfill extends MouseEvent {
-  pointerId: number;
-  constructor(type: string, init: PointerEventInit = {}) {
-    super(type, init);
-    this.pointerId = init.pointerId ?? 0;
-  }
-}
-if (typeof window.PointerEvent === "undefined") {
-  (window as unknown as { PointerEvent: typeof PointerEvent }).PointerEvent =
-    PointerEventPolyfill as unknown as typeof PointerEvent;
-}
-
 /** A 2D-context double recording the draw calls MaskBrush makes. */
 const makeCtx = () => ({
   fillStyle: "",
@@ -45,6 +30,11 @@ const makeCtx = () => ({
   clearRect: vi.fn(),
 });
 
+const canvasContextDescriptors: Array<PropertyDescriptor | undefined> = [];
+const pointerCaptureDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "setPointerCapture");
+
+const hasPointerCapture = () => typeof Reflect.get(HTMLElement.prototype, "setPointerCapture") === "function";
+
 beforeEach(async () => {
   await setLocale("en");
 });
@@ -54,25 +44,33 @@ afterEach(() => {
   // Drop every per-test prototype spy (getContext / toBlob / getBoundingClientRect)
   // so none leaks into the next test, then re-assert the process-wide null
   // getContext the setup file installs (it is deliberately never restored).
+  while (canvasContextDescriptors.length > 0) {
+    const descriptor = canvasContextDescriptors.pop();
+    if (descriptor) Object.defineProperty(HTMLCanvasElement.prototype, "getContext", descriptor);
+    else Reflect.deleteProperty(HTMLCanvasElement.prototype, "getContext");
+  }
   vi.restoreAllMocks();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  if (pointerCaptureDescriptor) Object.defineProperty(HTMLElement.prototype, "setPointerCapture", pointerCaptureDescriptor);
+  else Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
 });
 
 /** Stub a real 2D surface + a synchronous toBlob for the painting path. */
 const installCanvasSurface = () => {
   const ctx = makeCtx();
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
-    ctx as unknown as CanvasRenderingContext2D,
-  );
+  const getContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
+  canvasContextDescriptors.push(getContext);
+  Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+    configurable: true,
+    value: () => ctx,
+  });
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
     (cb: BlobCallback) => cb(new Blob(["mask"], { type: "image/png" })),
   );
   // jsdom has no pointer capture — assign no-ops so onPointerDown can capture.
-  const proto = HTMLElement.prototype as unknown as {
-    setPointerCapture?: (id: number) => void;
-  };
-  if (!proto.setPointerCapture) {
-    proto.setPointerCapture = () => {};
+  const proto = HTMLElement.prototype;
+  if (!hasPointerCapture()) {
+    Object.defineProperty(proto, "setPointerCapture", { configurable: true, value: () => {} });
   }
   return ctx;
 };
@@ -105,11 +103,8 @@ const stubCanvasRect = (rect: Partial<DOMRect> = {}) =>
 
 /** Stub only pointer capture (no real 2D surface) for null-context paths. */
 const stubPointerCapture = () => {
-  const proto = HTMLElement.prototype as unknown as {
-    setPointerCapture?: (id: number) => void;
-  };
-  if (!proto.setPointerCapture) {
-    proto.setPointerCapture = () => {};
+  if (!hasPointerCapture()) {
+    Object.defineProperty(HTMLElement.prototype, "setPointerCapture", { configurable: true, value: () => {} });
   }
 };
 
@@ -123,7 +118,7 @@ describe("MaskBrush", () => {
 
   it("emits the uploaded mask file via the accessible fallback", async () => {
     const user = userEvent.setup();
-    const onMask = vi.fn();
+    const onMask = vi.fn<(mask: File | null) => void>();
     renderWithProviders(<MaskBrush imageUrl="blob:img" onMask={onMask} />);
 
     const mask = new File(["m"], "mask.png", { type: "image/png" });
@@ -169,7 +164,7 @@ describe("MaskBrush", () => {
   it("paints a stroke and exports a white-on-black mask File on pointer up", async () => {
     const ctx = installCanvasSurface();
     stubCanvasRect();
-    const onMask = vi.fn();
+    const onMask = vi.fn<(mask: File | null) => void>();
     renderWithProviders(<MaskBrush imageUrl="blob:img" onMask={onMask} />);
     loadImage(100, 80);
 
@@ -189,7 +184,8 @@ describe("MaskBrush", () => {
     fireEvent.pointerUp(canvas, { pointerId: 1 });
     // Pointer-up composites + exports the mask as a PNG File.
     await waitFor(() => expect(onMask).toHaveBeenCalled());
-    const exported = onMask.mock.calls.at(-1)?.[0] as File;
+    const exported = onMask.mock.calls.at(-1)?.[0];
+    if (!(exported instanceof File)) throw new Error("Expected an exported mask file.");
     expect(exported).toBeInstanceOf(File);
     expect(exported.name).toBe("mask.png");
     expect(exported.type).toBe("image/png");

@@ -1,0 +1,562 @@
+{
+  "schema": "vrooli.outreach.sequence/v1",
+  "id": "aquila-launch-partner-email",
+  "title": "Aquila launch partner email sequence",
+  "status": "draft_for_operator_review",
+  "channel": "email_copy_artifact_only",
+  "entry_criteria": "Developer newsletter editor, directory curator or launch partner with a public contact/submission route.",
+  "cadence_days": [
+    0,
+    4,
+    10,
+    18
+  ],
+  "one_ask": "Ask for a listing, review or a short interview about Aquila",
+  "word_limit": "120 for outbound; shorter for replies where possible",
+  "footer_requirements": "Append the approved sender identity, business name, postal address and opt-out line before any send. US English B2B only until the rule register clears other jurisdictions.",
+  "personalization_contract": {
+    "allowed_tokens": [
+      "first_name",
+      "company",
+      "sender_name",
+      "slot_1",
+      "slot_2"
+    ],
+    "missing_token_rule": "If any token cannot be filled truthfully from verified public business information, do not render or stage the message."
+  },
+  "nodes": [
+    {
+      "id": "P1",
+      "delay_days": 0,
+      "subject_options": [
+        "Aquila: a browser workspace for coding-agent work",
+        "A developer tool for long-running terminal sessions"
+      ],
+      "body": "Hi {{first_name}} — I am building Aquila, a browser-based workspace for working with coding agents, with a pane-based terminal. I am looking for one honest first look from a developer audience, not a paid placement. The current repo targets reconnect-safe sessions; before you decide anything, I can send a 90-second demo and a short note on what is actually shipped in the build. Would that fit {{company}}?",
+      "branches": {
+        "positive": "BR-POSITIVE",
+        "curious": "BR-CURIOUS",
+        "price": "BR-PRICE",
+        "no": "BR-NO",
+        "not_now": "BR-NOT-NOW-DATED",
+        "wrong_person": "BR-WRONG-PERSON",
+        "referral": "BR-REFERRAL",
+        "send_info": "BR-SEND-INFO",
+        "opt_out": "BR-OPT-OUT"
+      },
+      "kind": "outbound",
+      "send_guard": "artifact_only; never enqueue or send",
+      "exit_conditions": [
+        "reply_received",
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped",
+        "sequence_complete"
+      ]
+    },
+    {
+      "id": "P2",
+      "delay_days": 4,
+      "subject_options": [
+        "Re: Aquila: a browser workspace for coding-agent work"
+      ],
+      "body": "One follow-up: the current build targets a terminal session that can reconnect after a disconnect. If a listing or review is a fit, I can send the demo, the exact link and a three-line factual description with shipped/not-shipped notes. If not, a one-line no is fine.",
+      "branches": {
+        "positive": "BR-POSITIVE",
+        "curious": "BR-CURIOUS",
+        "send_info": "BR-SEND-INFO",
+        "no": "BR-NO",
+        "not_now": "BR-NOT-NOW-DATED",
+        "opt_out": "BR-OPT-OUT"
+      },
+      "kind": "outbound",
+      "send_guard": "artifact_only; never enqueue or send",
+      "exit_conditions": [
+        "reply_received",
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped",
+        "sequence_complete"
+      ]
+    },
+    {
+      "id": "P3",
+      "delay_days": 10,
+      "subject_options": [
+        "Re: Aquila: a browser workspace for coding-agent work"
+      ],
+      "body": "No pressure on this. Is there a better person for developer-tool reviews or directory submissions at {{company}}, or should I close the loop here?",
+      "branches": {
+        "referral": "BR-REFERRAL",
+        "wrong_person": "BR-WRONG-PERSON",
+        "no": "BR-NO",
+        "opt_out": "BR-OPT-OUT"
+      },
+      "kind": "outbound",
+      "send_guard": "artifact_only; never enqueue or send",
+      "exit_conditions": [
+        "reply_received",
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped",
+        "sequence_complete"
+      ]
+    },
+    {
+      "id": "P4",
+      "delay_days": 18,
+      "subject_options": [
+        "Closing the loop on Aquila"
+      ],
+      "body": "I will close the loop here so I am not cluttering your inbox. If Aquila becomes relevant for a future issue, reply and I will send the demo then. Thanks.",
+      "branches": {
+        "no": "BR-NO",
+        "opt_out": "BR-OPT-OUT",
+        "not_now": "BR-NOT-NOW-DATED",
+        "positive": "BR-POSITIVE"
+      },
+      "kind": "outbound",
+      "send_guard": "artifact_only; never enqueue or send",
+      "exit_conditions": [
+        "reply_received",
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped",
+        "sequence_complete"
+      ]
+    },
+    {
+      "id": "BR-POSITIVE",
+      "kind": "branch",
+      "trigger_class": "positive",
+      "body": "Thanks — the useful next step is 15 minutes on your service area and how inquiries reach you. I have {{slot_1}} or {{slot_2}}. If neither works, send a time that does. I will send a one-page agenda first so it is not a sales call.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "call_or_async",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-CURIOUS",
+      "kind": "branch",
+      "trigger_class": "curious",
+      "body": "The repo describes Aquila as a browser-based workspace for working with coding agents, with a pane-based terminal and message views. Reconnect-safe session continuity is a target in the repo and must be verified on the pinned build. I am not claiming users or revenue; I can send the demo and exact shipped/not-shipped notes.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "qualify",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-SEND-INFO",
+      "kind": "branch",
+      "trigger_class": "send_info",
+      "body": "Here is the short factual summary: the repo describes Aquila as a browser-based workspace for working with coding agents, with a pane-based terminal and message views. Reconnect-safe session continuity is listed as a target and must be verified on the pinned build. I can send a 90-second demo and the exact shipped/not-shipped notes. No claim of users, funding or revenue.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "qualify",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-PRICE",
+      "kind": "branch",
+      "trigger_class": "price",
+      "body": "There is no paid placement being asked for here. If you only do sponsored placements, tell me the rate and I will take it back as an option instead of assuming it is editorial.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "call_or_async",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-NOT-NOW-DATED",
+      "kind": "branch",
+      "trigger_class": "not_now_dated",
+      "body": "Understood. I will check back in {{month}}. Is there a better month, or should I leave it with you?",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "close_later",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-NOT-NOW-INDEFINITE",
+      "kind": "terminal",
+      "trigger_class": "not_now_indefinite",
+      "body": "Understood — I will close the loop here and will not keep following up. If it becomes useful later, reply and I will pick it back up.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "terminal",
+      "exit_conditions": [
+        "terminal"
+      ]
+    },
+    {
+      "id": "BR-NO",
+      "kind": "terminal",
+      "trigger_class": "no",
+      "body": "Thanks for the clear no — I will not follow up again unless you ask.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "terminal",
+      "exit_conditions": [
+        "terminal"
+      ]
+    },
+    {
+      "id": "BR-WRONG-PERSON",
+      "kind": "branch",
+      "trigger_class": "wrong_person",
+      "body": "Thanks — is there someone else who handles marketing, operations or estimates for {{company}}? If you can point me to them, I will take it from there and stop bothering you.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "referral",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-REFERRAL",
+      "kind": "terminal",
+      "trigger_class": "referral",
+      "body": "That is helpful — thank you. May I mention that you pointed me to them? I will not use your name without your OK.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "terminal",
+      "exit_conditions": [
+        "terminal"
+      ]
+    },
+    {
+      "id": "BR-ALREADY-HAVE",
+      "kind": "branch",
+      "trigger_class": "already_have",
+      "body": "That is useful to know. I am not asking to displace a tool you already cover; if there is an editorial gap around browser workspaces for coding agents or terminal sessions that reconnect, I can send one demo and you decide.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "qualify_or_close",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-BUSY",
+      "kind": "branch",
+      "trigger_class": "busy",
+      "body": "That is a good problem. If capacity is the constraint, this can be timed to a softer stretch and capped at what you can serve. Is there a month where a small test would be welcome, or should I check back next season?",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "close_later",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-NO-MAIL",
+      "kind": "branch",
+      "trigger_class": "no_mail",
+      "body": "Understood — I will remove you from any mail contact. Would a different route be acceptable, or should I close the file?",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "channel_check",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-CALL-REQUESTED",
+      "kind": "branch",
+      "trigger_class": "call_requested",
+      "body": "Happy to call. I am free {{slot_1}} or {{slot_2}}; send the number and best time if neither works. I will keep it to 15 minutes and bring the one-page scope.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "call",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-OPT-OUT",
+      "kind": "terminal",
+      "trigger_class": "opt_out",
+      "body": "Done — I have removed you and will not contact you again. Sorry for the interruption.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "terminal",
+      "exit_conditions": [
+        "terminal"
+      ]
+    },
+    {
+      "id": "BR-WHO-ARE-YOU",
+      "kind": "branch",
+      "trigger_class": "who_are_you",
+      "body": "I am {{sender_name}}, working on a browser-based workspace for working with coding agents. Reconnect-safe continuity is a target in the repo and must be verified on the pinned build. This is a small test, not a lead service, and I am happy to share who I am and where I am based before you decide anything.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "qualify",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-HOW-GOT-EMAIL",
+      "kind": "branch",
+      "trigger_class": "how_got_email",
+      "body": "I found {{company}} through your public business website while researching developer-tool newsletters and directories. If I got the wrong route, tell me and I will remove it.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "qualify_or_close",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-AFTER-CALL",
+      "kind": "branch",
+      "trigger_class": "after_call",
+      "body": "Thanks for the call. Here is the short recap: {{call_recap}}. If that matches what you meant, reply and I will send the one-page scope. If I missed something, correct it in one line.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "proposal",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-PROPOSAL-SENT",
+      "kind": "branch",
+      "trigger_class": "proposal_sent",
+      "body": "Here is the one-page scope we discussed. It is intentionally small: {{scope_summary}}. Reply with any change or with “looks right” and we will take the next step from there.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "proposal_review",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-STALL",
+      "kind": "branch",
+      "trigger_class": "stall",
+      "body": "I know this has gone quiet — no pressure. Is the scope still useful, or should I close the loop for now?",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "close_later",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-WON",
+      "kind": "branch",
+      "trigger_class": "won",
+      "body": "Great — thanks for moving ahead. I will send the exact next-step details and a plain-text receipt; nothing goes out until you approve the final version.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "delivery",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    },
+    {
+      "id": "BR-LOST",
+      "kind": "terminal",
+      "trigger_class": "lost",
+      "body": "Thanks for letting me know. I will close the file and not follow up. If the timing changes, you have my note.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "terminal",
+      "exit_conditions": [
+        "terminal"
+      ]
+    },
+    {
+      "id": "BR-REENGAGE",
+      "kind": "branch",
+      "trigger_class": "reengage",
+      "body": "Checking back in as promised — is a first look at a browser-based workspace for coding agents useful this season? A one-line yes, no or not-now is plenty.",
+      "variables": [
+        "first_name",
+        "company",
+        "sender_name",
+        "slot_1",
+        "slot_2"
+      ],
+      "send_guard": "artifact_only; never enqueue or send; reply content is a draft for operator review",
+      "next_state": "qualify_or_close",
+      "exit_conditions": [
+        "opt_out",
+        "suppression_hit",
+        "strategy_stopped"
+      ]
+    }
+  ],
+  "send_credential": "none",
+  "external_effects": "disabled",
+  "approval_surface": "vrooli-mail draft + review request; Notification Hub exact-revision approval; separate send grant"
+}

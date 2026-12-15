@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { X } from "lucide-react";
 
 export interface SheetProps {
@@ -94,12 +95,13 @@ export function Sheet({ open, onClose, title, subtitle, closeLabel, testId, chil
       className="fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-4"
       role="presentation"
     >
-      <button
+      <RclButton
         type="button"
         tabIndex={-1}
         aria-label={closeLabel}
         className="absolute inset-0 bg-app-overlay backdrop-blur-sm"
         onClick={onClose}
+        children={null}
       />
       <div
         ref={panelRef}
@@ -119,7 +121,7 @@ export function Sheet({ open, onClose, title, subtitle, closeLabel, testId, chil
               <div className="mt-0.5 text-xs text-app-muted-foreground">{subtitle}</div>
             ) : null}
           </div>
-          <button
+          <RclButton
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
@@ -127,7 +129,7 @@ export function Sheet({ open, onClose, title, subtitle, closeLabel, testId, chil
             className="shrink-0 rounded-control p-1.5 text-app-muted-foreground hover:bg-app-surface-muted hover:text-app-foreground"
           >
             <X aria-hidden="true" className="h-5 w-5" />
-          </button>
+          </RclButton>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       </div>

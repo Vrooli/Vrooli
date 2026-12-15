@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { SegmentedControl } from "../../components/ui/segmented-control";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
-import { Toggle } from "../../components/ui/toggle";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -34,6 +37,8 @@ import { defaultSelection, extentOpParams, type ExtentSelection } from "./swapEx
 import { MODE_LABEL } from "./modeLabels";
 import { isCreateActive, type CreateVariation, type UseCreate } from "./useCreate";
 import { VariationGrid } from "./VariationGrid";
+import { BookArtRecipeStatus } from "./BookArtRecipeStatus";
+import { isBookArtPreset, useBookArtRecipe } from "./useBookArtRecipe";
 import { cn } from "../../lib/utils";
 
 const AI_OPS_QUERY_KEY = ["ai-operations"] as const;
@@ -73,12 +78,15 @@ export function CreatePanel({
   const { t } = useTranslation();
   const aiOpsQuery = useQuery({ queryKey: AI_OPS_QUERY_KEY, queryFn: listAIOperations });
   const policyQuery = useSafetyPolicy();
+  const bookArtWorkflow = useBookArtRecipe();
 
   const [operation, setOperation] = useState(initialAction ?? "");
   const [consentAffirmed, setConsentAffirmed] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [negative, setNegative] = useState("");
   const [sizeKey, setSizeKey] = useState<string>(DEFAULT_SIZE_PRESET.key);
+  const [trimWidthIn, setTrimWidthIn] = useState("8.5");
+  const [trimHeightIn, setTrimHeightIn] = useState("11");
   const [seed, setSeed] = useState("");
   const [seedLocked, setSeedLocked] = useState(false);
   const [variations, setVariations] = useState<string>(VARIATION_OPTIONS[0]);
@@ -109,23 +117,26 @@ export function CreatePanel({
   );
 
   const opMeta = operation ? capabilityPresentation(operation) : undefined;
+  const isBookArt = isBookArtPreset(operation);
+  const isCurrentBookArtRecipe = bookArtWorkflow.activeRun?.request.preset_id === operation;
   const operationLabel = opMeta?.labelKey ? t(opMeta.labelKey) : operation;
 
-  // Default to the first generation op once discovery resolves.
+  // Restore the most recent durable book-art recipe when re-entering Create.
   useEffect(() => {
     if (!operation && generationOps.length > 0) {
-      setOperation(generationOps[0]?.name ?? "");
+      const savedPreset = bookArtWorkflow.activeRun?.request.preset_id;
+      setOperation(generationOps.find((op) => op.name === savedPreset)?.name ?? generationOps[0]?.name ?? "");
     }
-  }, [operation, generationOps]);
+  }, [operation, generationOps, bookArtWorkflow.activeRun]);
 
   // Preview the selected op's model so the badge + install gate are honest
   // before the user commits.
   const { preview } = create;
   useEffect(() => {
-    if (operation) {
+    if (operation && !isBookArt) {
       preview(operation);
     }
-  }, [operation, preview]);
+  }, [operation, preview, isBookArt]);
 
   // A new op means a new input contract; drop a stale mask and re-affirm consent.
   useEffect(() => {
@@ -154,9 +165,9 @@ export function CreatePanel({
   // leave it (cloud provider, remote node) or run on a public deployment asks.
   // Until that answer arrives the deployment tier's own rule stands in.
   const consentQuery = useQuery({
-    queryKey: ["create-consent", operation, modelOverride, allowByok, forceCpu],
+    queryKey: ["create-consent", operation, isBookArt ? "" : modelOverride, isBookArt ? false : allowByok, forceCpu],
     queryFn: () =>
-      modelsClient.explainResolution({ operation, modelId: modelOverride, allowByok, forceCpu }),
+      modelsClient.explainResolution({ operation, modelId: isBookArt ? "" : modelOverride, allowByok: isBookArt ? false : allowByok, forceCpu }),
     enabled: !!operation && !!opInfo,
     retry: false,
     staleTime: 30_000,
@@ -167,9 +178,9 @@ export function CreatePanel({
     : needsConsent(policyQuery.data, operation);
   const consentOffMachine = !!explained?.consentRequired && explained.consentBasis === "route";
   const showSize = operation === "text_to_image";
-  const showVariations = !requiresMask;
+  const showVariations = !requiresMask && !isBookArt;
 
-  const busy = isCreateActive(create.phase);
+  const busy = isCreateActive(create.phase) || bookArtWorkflow.isRunning;
   // Every variation of a run belongs to one job, and the rating attaches to it.
   const ratedJobId = create.results[0]?.result.jobId ?? "";
   const { model } = create;
@@ -278,6 +289,7 @@ export function CreatePanel({
     poseChartOp,
     poseCell,
     reference,
+    isBookArt,
   ]);
 
   const missingImage = poseChartOp ? !poseChartFile || !poseCell : requiresImage && !input;
@@ -285,12 +297,16 @@ export function CreatePanel({
   const missingReference = requiresReference && !reference;
   const missingPrompt = promptDriven && !prompt.trim();
   const missingConsent = requiresConsent && !consentAffirmed;
+  const trimWidth = Number(trimWidthIn);
+  const trimHeight = Number(trimHeightIn);
+  const trimSizeValid = Number.isFinite(trimWidth) && Number.isFinite(trimHeight) &&
+    trimWidth > 0 && trimHeight > 0 && trimWidth * trimHeight * 90_000 <= 100_000_000;
   // Keep this route staged while the adapter and its pinned pose runtime are
   // not installed and output-quality-qualified. Terms acceptance is captured
   // in the typed request for any future submission.
   const poseRouteUnavailable = operation === "text_to_image" && !!poseSource;
   const canRun =
-    !busy && !!operation && !missingImage && !missingMask && !missingReference && !missingPrompt && !missingConsent && !poseRouteUnavailable;
+    !busy && !!operation && !missingImage && !missingMask && !missingReference && !missingPrompt && !missingConsent && !poseRouteUnavailable && (!isBookArt || trimSizeValid);
 
   const randomizeSeed = () => {
     setSeed(String(Math.floor(Math.random() * 1_000_000_000)));
@@ -299,6 +315,15 @@ export function CreatePanel({
 
   const run = () => {
     if (!canRun) {
+      return;
+    }
+    if (isBookArt) {
+      bookArtWorkflow.start(operation, {
+        ...params,
+        variations: 1,
+        allowByok: false,
+        modelOverride: "",
+      }, trimWidth, trimHeight);
       return;
     }
     create.start(operation, params, {
@@ -325,7 +350,7 @@ export function CreatePanel({
         data-testid={selectors.workspace.create.intro}
         className="mt-1 text-xs text-app-muted-foreground"
       >
-        {t(strings.workspace.create.intro)}
+        {t(isBookArt ? strings.workspace.create.recipe.intro : strings.workspace.create.intro)}
       </p>
 
       {aiOpsQuery.isLoading ? (
@@ -352,7 +377,7 @@ export function CreatePanel({
               const Icon = meta?.Icon ?? familyIcon(undefined);
               const selected = op.name === operation;
               return (
-                <button
+                <RclButton
                   key={op.name}
                   type="button"
                   role="radio"
@@ -366,7 +391,7 @@ export function CreatePanel({
                       : "flex items-start gap-2 rounded-control border border-app-border bg-app-surface p-2 text-left hover:border-app-primary disabled:opacity-60"
                   }
                 >
-                  <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-app-brand" />
+                  <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-app-brand"  />
                   <span className="flex flex-col items-start gap-1">
                     <span className="text-xs font-medium text-app-foreground">
                       {meta?.labelKey ? t(meta.labelKey) : op.name}
@@ -375,7 +400,7 @@ export function CreatePanel({
                       <VerdictBadge verdict={op.defaultVerdict} testId={selectors.workspace.opVerdict({ name: op.name })} />
                     ) : null}
                   </span>
-                </button>
+                </RclButton>
               );
             })}
           </div>
@@ -399,7 +424,7 @@ export function CreatePanel({
             <fieldset className="flex flex-col gap-2 rounded-control border border-app-border bg-app-surface-muted p-3">
               <legend className="px-1 text-xs font-medium text-app-foreground">{t(strings.workspace.create.poseChart.title)}</legend>
               <p className="text-xs text-app-muted-foreground">{t(strings.workspace.create.poseChart.hint)}</p>
-              <input
+              <RclInput
                 data-testid="pose-chart-file"
                 type="file"
                 accept="image/*"
@@ -424,7 +449,7 @@ export function CreatePanel({
               </p>
               <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
                 <span>{t(strings.workspace.create.pose.stageLabel)}</span>
-                <input
+                <RclInput
                   data-testid="create-pose-source"
                   type="file"
                   accept="image/*"
@@ -437,9 +462,8 @@ export function CreatePanel({
                 </span>
               )}
               <label className="flex items-start gap-2 text-xs text-app-muted-foreground">
-                <input
+                <RclCheckbox
                   data-testid="create-pose-license-acceptance"
-                  type="checkbox"
                   checked={openRailMAccepted}
                   onChange={(event) => setOpenRailMAccepted(event.currentTarget.checked)}
                 />
@@ -451,6 +475,24 @@ export function CreatePanel({
                   {t(strings.workspace.create.pose.acceptSuffix)}
                 </span>
               </label>
+            </fieldset>
+          )}
+
+          {isBookArt && (
+            <fieldset className="flex flex-col gap-2 rounded-control border border-app-border bg-app-surface-muted p-3">
+              <legend className="px-1 text-xs font-medium text-app-foreground">{t(strings.workspace.create.recipe.trimTitle)}</legend>
+              <p className="text-xs text-app-muted-foreground">{t(strings.workspace.create.recipe.trimHelp)}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
+                  <span>{t(strings.workspace.create.recipe.widthIn)}</span>
+                  <Input type="number" min={0.1} max={100} step={0.1} value={trimWidthIn} onChange={(event) => setTrimWidthIn(event.target.value)} />
+                </label>
+                <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
+                  <span>{t(strings.workspace.create.recipe.heightIn)}</span>
+                  <Input type="number" min={0.1} max={100} step={0.1} value={trimHeightIn} onChange={(event) => setTrimHeightIn(event.target.value)} />
+                </label>
+              </div>
+              {!trimSizeValid && <p className="text-xs text-app-warning">{t(strings.workspace.create.recipe.trimInvalid)}</p>}
             </fieldset>
           )}
 
@@ -488,7 +530,7 @@ export function CreatePanel({
           {(requiresReference || poseChartOp) && (
             <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
               <span>{poseChartOp ? t(strings.workspace.create.poseChart.reference) : t(strings.workspace.create.reference.label)}</span>
-              <input
+              <RclInput
                 data-testid={selectors.workspace.create.reference}
                 type="file"
                 accept="image/*"
@@ -559,21 +601,21 @@ export function CreatePanel({
                 onChange={(e) => setSeed(e.target.value)}
                 className="flex-1"
               />
-              <button
+              <RclButton
                 type="button"
                 data-testid={selectors.workspace.create.seedRandomize}
                 onClick={randomizeSeed}
                 className="rounded-control border border-app-border px-2 py-2 text-xs text-app-foreground hover:border-app-primary"
               >
                 {t(strings.workspace.create.seedRandomize)}
-              </button>
+              </RclButton>
             </div>
-            <Toggle
+            <Switch
               label={t(strings.workspace.create.seedLock)}
               checked={seedLocked}
-              onChange={setSeedLocked}
+              onCheckedChange={setSeedLocked}
               data-testid={selectors.workspace.create.seedLock}
-            />
+             />
           </div>
 
           <details className="rounded-control border border-app-border bg-app-surface-muted p-2">
@@ -596,16 +638,18 @@ export function CreatePanel({
                   onChange={(e) => setNegative(e.target.value)}
                 />
               </label>
-              <Toggle
-                label={t(strings.workspace.create.byokLabel)}
-                checked={allowByok}
-                onChange={setAllowByok}
-                data-testid={selectors.workspace.create.byok}
-              />
-              <Toggle
+              {!isBookArt && (
+                <Switch
+                  label={t(strings.workspace.create.byokLabel)}
+                  checked={allowByok}
+                  onCheckedChange={setAllowByok}
+                  data-testid={selectors.workspace.create.byok}
+                />
+              )}
+              <Switch
                 label={t(strings.workspace.create.forceCpuLabel)}
                 checked={forceCpu}
-                onChange={setForceCpu}
+                onCheckedChange={setForceCpu}
                 data-testid={selectors.workspace.create.forceCpu}
               />
               {operation === "edit_instruct" && (
@@ -644,10 +688,10 @@ export function CreatePanel({
               )}
               {operation === "inpaint" && (
                 <>
-                  <Toggle
+                  <Switch
                     label={t(strings.workspace.create.cropToMaskLabel)}
                     checked={cropToMask}
-                    onChange={setCropToMask}
+                    onCheckedChange={setCropToMask}
                     data-testid={selectors.workspace.create.cropToMask}
                   />
                   {cropToMask && (
@@ -678,14 +722,14 @@ export function CreatePanel({
                   {explained.consentReason}
                 </p>
               )}
-              <Toggle
+              <Switch
                 label={t(
                   consentOffMachine
                     ? strings.workspace.create.consent.labelOffMachine
                     : strings.workspace.create.consent.label,
                 )}
                 checked={consentAffirmed}
-                onChange={setConsentAffirmed}
+                onCheckedChange={setConsentAffirmed}
                 data-testid={selectors.workspace.create.consent}
               />
               {missingConsent && (
@@ -699,7 +743,7 @@ export function CreatePanel({
             </div>
           )}
 
-          {operation && (
+          {operation && !isBookArt && (
             <div data-testid={selectors.workspace.create.modelBadge}>
               <ModelPickerButton
                 operation={operation}
@@ -711,9 +755,23 @@ export function CreatePanel({
             </div>
           )}
 
-          <ModelCapacityNote model={operation && !modelOverride && !forceCpu ? model : null} />
+          {!isBookArt && <ModelCapacityNote model={operation && !modelOverride && !forceCpu ? model : null} />}
 
-          {create.phase === "needs-install" && model ? (
+          {isBookArt && (
+            <BookArtRecipeStatus
+              workflow={bookArtWorkflow}
+              presetId={operation}
+              onPresetSelect={setOperation}
+            />
+          )}
+
+          {isBookArt && !busy && (
+            <Button type="button" data-testid={selectors.workspace.create.run} disabled={!canRun} onClick={run} shape="square">
+              {t(strings.workspace.create.recipe.run)}
+            </Button>
+          )}
+
+          {!isBookArt && (create.phase === "needs-install" && model ? (
             <div
               data-testid={selectors.workspace.create.installGate}
               className="flex flex-col gap-2 rounded-control border border-app-border bg-app-surface-muted p-3"
@@ -787,9 +845,19 @@ export function CreatePanel({
             >
               {t(strings.workspace.create.run)}
             </Button>
+          ))}
+
+          {isBookArt && isCurrentBookArtRecipe && bookArtWorkflow.result && (
+            <VariationGrid
+              results={[bookArtWorkflow.result]}
+              requestedCount={1}
+              busy={bookArtWorkflow.isRunning}
+              onSendToCanvas={onSendToCanvas}
+              onSendToEnhance={onSendToEnhance}
+            />
           )}
 
-          {create.warnings.length > 0 && (
+          {!isBookArt && create.warnings.length > 0 && (
             <div
               data-testid={selectors.workspace.create.warnings}
               className="rounded-control border border-app-warning/50 bg-app-surface-muted p-2 text-xs text-app-foreground"
@@ -803,7 +871,7 @@ export function CreatePanel({
             </div>
           )}
 
-          {create.phase === "succeeded" && (
+          {!isBookArt && create.phase === "succeeded" && (
             <p
               data-testid={selectors.workspace.create.succeeded}
               className="text-sm text-app-success"
@@ -812,7 +880,7 @@ export function CreatePanel({
             </p>
           )}
 
-          {create.phase === "failed" && (
+          {!isBookArt && create.phase === "failed" && (
             <div className="flex flex-col gap-2">
               <p data-testid={selectors.workspace.create.failed} className="text-sm text-app-danger">
                 {create.error ?? t(strings.workspace.create.failed)}
@@ -838,15 +906,17 @@ export function CreatePanel({
             </div>
           )}
 
-          <VariationGrid
-            results={create.results}
-            requestedCount={create.requestedCount}
-            busy={busy}
-            onSendToCanvas={onSendToCanvas}
-            onSendToEnhance={onSendToEnhance}
-          />
+          {!isBookArt && (
+            <VariationGrid
+              results={create.results}
+              requestedCount={create.requestedCount}
+              busy={isCreateActive(create.phase)}
+              onSendToCanvas={onSendToCanvas}
+              onSendToEnhance={onSendToEnhance}
+            />
+          )}
 
-          {create.phase === "succeeded" && ratedJobId ? <JobRatingControl jobId={ratedJobId} /> : null}
+          {!isBookArt && create.phase === "succeeded" && ratedJobId ? <JobRatingControl jobId={ratedJobId} /> : null}
         </div>
       )}
     </section>

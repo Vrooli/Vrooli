@@ -463,3 +463,52 @@ func requireRule(t *testing.T, findings []*conformancev1.ConformanceFinding, rul
 	}
 	require.Failf(t, "missing rule", "rule %s not found in %#v", ruleID, findings)
 }
+
+func TestEmbeddingFindingsFollowVectorStorageDeclarations(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "api/store.go", "package store\nconst pattern = \"docs/*\"\nconst schema = `"+`
+CREATE TABLE IF NOT EXISTS embedding_experiment_arms (recipe_id TEXT, state TEXT);
+CREATE TABLE embedding_telemetry (vector_count INTEGER, role TEXT, model TEXT);
+CREATE INDEX embedding_created ON embedding_telemetry (vector_count);
+CREATE TABLE "summaries" (
+ id TEXT PRIMARY KEY, -- role model dimension content_version migration
+ vector_blob BLOB NOT NULL DEFAULT X'',
+ note TEXT DEFAULT 'model TEXT, dimension INTEGER, role TEXT'
+);
+CREATE TABLE documents (
+ embedding vector(384),
+ role TEXT,
+ model TEXT,
+ dimensions INTEGER CHECK(dimensions > 0),
+ content_hash TEXT,
+ retarget_strategy TEXT
+);
+`+"`"+`
+func inventoryCollections() {
+  alias := namespace.Collection("embedding-fleet")
+  _ = inventoryQdrantCollections(alias)
+  client.CreateCollection("embeddings", vectorSize)
+}
+`)
+	writeFile(t, root, "db/vectors.sql", `
+-- CREATE TABLE fake (embedding BLOB);
+CREATE TABLE model_info (role TEXT, model TEXT, dimensions INTEGER);
+CREATE TABLE articles (id TEXT, "embedding" BLOB, model_name TEXT);
+CREATE TABLE points (id TEXT, coordinates vector(128), content_version INTEGER);
+CREATE TABLE messages (body TEXT, created_at TEXT);
+CREATE TABLE retrieval (embedding BLOB, role TEXT, model TEXT, dimensions INTEGER, content_version INTEGER, migration TEXT);
+`)
+	report, err := conformance.NewScanner().Scan(t.Context(), conformance.ScanRequest{Scenario: "fixture", Path: root})
+	require.NoError(t, err)
+	var locations []string
+	for _, f := range report.Findings {
+		if f.GetRuleId() == "ai.embedding_metadata_missing" {
+			locations = append(locations, f.GetPath())
+			if f.GetPath() == "db/vectors.sql:4" {
+				require.Contains(t, f.GetMessage(), "articles")
+				require.NotContains(t, f.GetMessage(), "model")
+			}
+		}
+	}
+	require.ElementsMatch(t, []string{"api/store.go:7", "api/store.go:24", "db/vectors.sql:4", "db/vectors.sql:5"}, locations)
+}

@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"mime"
@@ -34,6 +38,16 @@ var editionID = regexp.MustCompile(`^[0-9a-f]{64}$`)
 var noteID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 const revisionBuildBudget = 100 * time.Second
+
+const retainedRebuildBudget = 10 * time.Minute
+
+const retainedRebuildOperation = "book-studio.editions.rebuild"
+
+const fixedPDFIntakeOperation = "book-studio.editions.intake_pdf"
+
+const maxFixedPDFIntakeBytes = 80 << 20
+
+func pdfIntakeTarget(sha string) string { return "book-studio:pdf/" + sha }
 
 var revisionVersion = regexp.MustCompile(`^[0-9]{1,12}\.[0-9]{1,12}\.[0-9]{1,12}$`)
 
@@ -71,7 +85,8 @@ func (renderer rendererConfig) ready() bool {
 	if err != nil || !info.IsDir() {
 		return false
 	}
-	for _, path := range []string{renderer.EPUBCheck, filepath.Join(renderer.Directory, "export_revision.py"), filepath.Join(renderer.Directory, "renderer_adapter.py")} {
+	for _, path := range []string{renderer.EPUBCheck, filepath.Join(renderer.Directory, "import_edition.py"),
+		filepath.Join(renderer.Directory, "page_map.py"), filepath.Join(renderer.Directory, "pdf_page_map.py")} {
 		info, err := os.Stat(path)
 		if err != nil || !info.Mode().IsRegular() {
 			return false
@@ -100,6 +115,56 @@ func reviewHandler(auth authn.Config, worker reviewWorker, renderer rendererConf
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	}))
+	mux.HandleFunc("POST /api/editions/intake-pdf", func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
+			http.Error(w, "Authentication required", http.StatusUnauthorized)
+			return
+		}
+		if _, err := authn.RequireCapability(r.Context(), "book-studio:write"); err != nil {
+			http.Error(w, "PDF intake write access required", http.StatusForbidden)
+			return
+		}
+		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || media != "application/json" {
+			http.Error(w, "Expected application/json", http.StatusUnsupportedMediaType)
+			return
+		}
+		var request struct {
+			SHA256 string `json:"pdf_sha256"`
+			PDF    string `json:"pdf_base64"`
+		}
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 110<<20))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&request) != nil || !editionID.MatchString(request.SHA256) || request.PDF == "" ||
+			decoder.Decode(new(any)) != io.EOF {
+			http.Error(w, "Expected one PDF payload and SHA-256", http.StatusBadRequest)
+			return
+		}
+		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", fixedPDFIntakeOperation, pdfIntakeTarget(request.SHA256))
+		if err != nil {
+			http.Error(w, "PDF intake access required for this SHA-256", http.StatusForbidden)
+			return
+		}
+		pdf, err := base64.StdEncoding.DecodeString(request.PDF)
+		if err != nil || len(pdf) > maxFixedPDFIntakeBytes {
+			http.Error(w, "Invalid or oversized PDF payload", http.StatusBadRequest)
+			return
+		}
+		if actual := fmt.Sprintf("%x", sha256.Sum256(pdf)); actual != request.SHA256 {
+			http.Error(w, "PDF SHA-256 does not match payload", http.StatusBadRequest)
+			return
+		}
+		data, err := worker(r.Context(), bytes.NewReader(pdf), "intake-pdf", request.SHA256)
+		log.Printf("book-studio.editions.intake_pdf source=%q actor=%q pdf_sha256=%s success=%t", principal.Source, principal.Subject, request.SHA256, err == nil && json.Valid(data))
+		if err != nil || !json.Valid(data) {
+			http.Error(w, "Could not validate and retain PDF edition", http.StatusUnprocessableEntity)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write(data)
+	})
 	mux.HandleFunc("GET /api/editions/{edition}/proof/{format}", requireReview(func(w http.ResponseWriter, r *http.Request) {
 		id, format := r.PathValue("edition"), r.PathValue("format")
 		if !editionID.MatchString(id) || (format != "pdf" && format != "epub" && format != "publisher-epub" && format != "publisher-listing" && format != "publisher-packet" && format != "reader-sample") {
@@ -205,6 +270,60 @@ func reviewHandler(auth authn.Config, worker reviewWorker, renderer rendererConf
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	}))
+	mux.HandleFunc("POST /api/preflight", func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
+			http.Error(w, "Authentication required", http.StatusUnauthorized)
+			return
+		}
+		var request struct {
+			EditionID string `json:"edition_id"`
+			PDFSHA256 string `json:"pdf_sha256"`
+		}
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&request) != nil || (request.EditionID == "") == (request.PDFSHA256 == "") || decoder.Decode(new(any)) != io.EOF {
+			http.Error(w, "Expected one edition_id or pdf_sha256", http.StatusBadRequest)
+			return
+		}
+		if _, err := authn.RequireCapability(r.Context(), "book-studio:write"); err != nil {
+			http.Error(w, "Edition preflight access required", http.StatusForbidden)
+			return
+		}
+		id := request.EditionID
+		if id == "" {
+			if !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(request.PDFSHA256) {
+				http.Error(w, "Invalid PDF SHA-256", http.StatusBadRequest)
+				return
+			}
+			data, err := worker(r.Context(), nil, "resolve-pdf", request.PDFSHA256)
+			var resolved struct {
+				EditionID string `json:"edition_id"`
+			}
+			if err != nil || json.Unmarshal(data, &resolved) != nil || !editionID.MatchString(resolved.EditionID) {
+				http.Error(w, "PDF does not identify one retained edition", http.StatusUnprocessableEntity)
+				return
+			}
+			id = resolved.EditionID
+		}
+		if !editionID.MatchString(id) {
+			http.NotFound(w, r)
+			return
+		}
+		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.preflight.run", retainedEditionTarget(id))
+		if err != nil {
+			http.Error(w, "Edition preflight access required", http.StatusForbidden)
+			return
+		}
+		data, err := worker(r.Context(), nil, "preflight", id)
+		log.Printf("book-studio.preflight.run source=%q actor=%q edition=%s success=%t", principal.Source, principal.Subject, id, err == nil && json.Valid(data))
+		if err != nil || !json.Valid(data) {
+			http.Error(w, "Preflight could not inspect the retained edition", http.StatusUnprocessableEntity)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(data)
+	})
 	mux.HandleFunc("POST /api/editions/{edition}/notes", func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
 			http.Error(w, "Authentication required", http.StatusUnauthorized)
@@ -215,7 +334,7 @@ func reviewHandler(auth authn.Config, worker reviewWorker, renderer rendererConf
 			http.NotFound(w, r)
 			return
 		}
-		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.notes.add", id)
+		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.notes.add", retainedEditionTarget(id))
 		if err != nil {
 			http.Error(w, "Edition note access required", http.StatusForbidden)
 			return
@@ -369,8 +488,56 @@ func reviewHandler(auth authn.Config, worker reviewWorker, renderer rendererConf
 		panic(err)
 	}
 	mux.Handle("POST /api/editions/{edition}/notes/{note}/build", buildHandler)
+	rebuildHandler, err := server.WithOperationBudget(retainedRebuildHandler(worker), retainedRebuildBudget)
+	if err != nil {
+		panic(err)
+	}
+	mux.Handle("POST /api/editions/{edition}/rebuild", rebuildHandler)
 	return authn.Middleware(auth)(mux)
 }
+
+func retainedRebuildHandler(worker reviewWorker) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := identity.PrincipalFromContext(r.Context()); !ok {
+			http.Error(w, "Authentication required", http.StatusUnauthorized)
+			return
+		}
+		id := r.PathValue("edition")
+		if !editionID.MatchString(id) {
+			http.NotFound(w, r)
+			return
+		}
+		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", retainedRebuildOperation, retainedEditionTarget(id))
+		if err != nil {
+			http.Error(w, "Edition rebuild access required", http.StatusForbidden)
+			return
+		}
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+		if err != nil || len(bytes.TrimSpace(body)) != 0 || r.URL.RawQuery != "" {
+			http.Error(w, "Rebuild requests do not accept caller-supplied paths or options", http.StatusBadRequest)
+			return
+		}
+		data, err := worker(r.Context(), nil, "rebuild-retained", id)
+		var receipt struct {
+			EditionID string `json:"edition_id"`
+			SHA256    string `json:"sha256"`
+		}
+		if err != nil || json.Unmarshal(data, &receipt) != nil ||
+			receipt.EditionID != id || !editionID.MatchString(receipt.SHA256) {
+			log.Printf("book-studio.editions.rebuild source=%q actor=%q edition=%s success=false",
+				principal.Source, principal.Subject, id)
+			http.Error(w, "Retained edition rebuild unavailable", http.StatusUnprocessableEntity)
+			return
+		}
+		log.Printf("book-studio.editions.rebuild source=%q actor=%q edition=%s success=true",
+			principal.Source, principal.Subject, id)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(receipt)
+	}
+}
+
+func retainedEditionTarget(id string) string { return "book-studio:edition/" + id }
 
 func main() {
 	if preflight.Run(preflight.Config{ScenarioName: "book-studio"}) {
@@ -421,6 +588,31 @@ func pythonReviewWorker(store string, renderer rendererConfig) reviewWorker {
 		timeout := 15 * time.Second
 		executable := "uv"
 		base := []string{"run", "--no-project", "python", "-m", "book_studio.review", "--store-dir", store}
+		if len(args) == 2 && (args[0] == "preflight" || args[0] == "resolve-pdf") {
+			executable = renderer.Python
+			if executable == "" {
+				executable = "python3"
+			}
+			base = []string{"-m", "book_studio.review", "--store-dir", store}
+		}
+		if len(args) == 2 && args[0] == "intake-pdf" {
+			timeout = 2 * time.Minute
+			executable = renderer.Python
+			if executable == "" {
+				executable = "python3"
+			}
+			base = []string{"-m", "book_studio.intake_pdf", "--store-dir", store, "--sha256", args[1]}
+			args = nil
+		}
+		if len(args) == 2 && args[0] == "rebuild-retained" && editionID.MatchString(args[1]) {
+			timeout = retainedRebuildBudget
+			executable = renderer.Python
+			if executable == "" {
+				executable = "python3"
+			}
+			base = []string{"-m", "book_studio.retained_rebuild", "--store-dir", store}
+			args = args[1:]
+		}
 		if len(args) == 5 && args[0] == "draft" && args[3] == "--build-version" {
 			timeout = revisionBuildBudget
 			executable = renderer.Python

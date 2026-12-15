@@ -1,23 +1,108 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { SelectControl } from "../../components/ui/select-control";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NavLink } from "react-router-dom";
-import { Download, Images } from "lucide-react";
+import { Download, FolderInput, Images } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EmptyState } from "../../components/ui/empty-state";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { blobUrl, fetchBlob } from "../../api/client";
 import { jobsClient } from "../../api/jobs";
+import { photoLibraryClient, type PhotoSourceFolder } from "../../api/photoLibrary";
 import { errorMessage } from "../../lib/errorMessage";
 import { useTranslation } from "../../i18n";
 import { SensitiveImage } from "../sensitive/SensitiveImage";
 import { operationLabelKey } from "../workspace/operationLabel";
-import { imageOutputs, type OutputItem } from "./outputs";
+import { excludedResultCount, imageOutputs, type OutputItem } from "./outputs";
 import { useReopenOutput } from "./useReopenOutput";
+import { PhotoLibraryPanel } from "./PhotoLibraryPanel";
 
 const JOBS_QUERY_KEY = ["jobs"] as const;
+
+const supportedPhotoExtensions = new Set(["jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "tif", "tiff", "bmp"]);
+
+function outputFileName(item: OutputItem): string {
+  const leaf = item.resultRef.split("/").pop() || `${item.jobId}.png`;
+  return leaf.replace(/[\\/\0]/g, "_").slice(-180);
+}
+
+function OutputImportForm({ item, onClose, onOpenPhotos }: { item: OutputItem; onClose: () => void; onOpenPhotos: () => void }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [libraryId, setLibraryId] = useState("");
+  const [folderId, setFolderId] = useState("");
+  const librariesQuery = useQuery({ queryKey: ["photo-libraries"], queryFn: photoLibraryClient.listLibraries });
+  const libraries = librariesQuery.data?.libraries ?? [];
+  const selectedLibraryId = libraries.some((library) => library.id === libraryId) ? libraryId : libraries[0]?.id ?? "";
+  const foldersQuery = useQuery({
+    queryKey: ["photo-folders", selectedLibraryId],
+    queryFn: () => photoLibraryClient.listFolders(selectedLibraryId),
+    enabled: Boolean(selectedLibraryId),
+  });
+  const folders: PhotoSourceFolder[] = foldersQuery.data?.folders ?? [];
+  const selectedFolderId = folders.some((folder) => folder.id === folderId) ? folderId : folders[0]?.id ?? "";
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const blob = await fetchBlob(item.resultRef);
+      const name = outputFileName(item);
+      const file = new File([blob], name, { type: blob.type || "application/octet-stream" });
+      const relativePath = `generated-outputs/${item.jobId}/${name}`;
+      return photoLibraryClient.importFile(selectedLibraryId, selectedFolderId, relativePath, file, "", "", "");
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["photo-assets", selectedLibraryId] });
+    },
+  });
+  const extension = outputFileName(item).split(".").pop()?.toLowerCase() ?? "";
+  const supported = supportedPhotoExtensions.has(extension);
+
+  return (
+    <section className="flex flex-col gap-3 rounded-panel border border-app-border bg-app-surface p-3" aria-label={t(strings.library.importOutputTitle)}>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-medium text-app-foreground">{t(strings.library.importOutputTitle)}</h3>
+        <RclButton type="button" onClick={onClose} className="text-xs text-app-primary hover:underline">{t(strings.library.clearSelection)}</RclButton>
+      </div>
+      <p className="text-xs text-app-muted-foreground">{t(strings.library.importOutputDescription)}</p>
+      {librariesQuery.isLoading ? <p role="status" className="text-xs text-app-muted-foreground">{t(strings.library.loading)}</p> : null}
+      {librariesQuery.error ? <p role="alert" className="text-xs text-app-danger">{errorMessage(librariesQuery.error, t)}</p> : null}
+      {libraries.length > 0 ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
+            {t(strings.library.importCollection)}
+            <SelectControl value={selectedLibraryId} onChange={(event) => { setLibraryId(event.target.value); setFolderId(""); }} className="rounded-control border border-app-border bg-app-surface px-2 py-2 text-sm text-app-foreground">
+              {libraries.map((library) => <option key={library.id} value={library.id}>{library.name}</option>)}
+            </SelectControl>
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
+            {t(strings.library.importSourceFolder)}
+            <SelectControl value={selectedFolderId} onChange={(event) => setFolderId(event.target.value)} disabled={folders.length === 0} className="rounded-control border border-app-border bg-app-surface px-2 py-2 text-sm text-app-foreground disabled:opacity-60">
+              {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.label}</option>)}
+            </SelectControl>
+          </label>
+        </div>
+      ) : null}
+      {foldersQuery.error ? <p role="alert" className="text-xs text-app-danger">{errorMessage(foldersQuery.error, t)}</p> : null}
+      {libraries.length > 0 && !foldersQuery.isLoading && folders.length === 0 ? <p className="text-xs text-app-muted-foreground">{t(strings.library.importNoSourceFolder)}</p> : null}
+      {libraries.length === 0 || (!foldersQuery.isLoading && folders.length === 0) ? (
+        <Button size="sm" variant="ghost" onClick={onOpenPhotos}>{t(strings.library.openPhotoCollections)}</Button>
+      ) : null}
+      {!supported ? <p role="alert" className="text-xs text-app-danger">{t(strings.library.importUnsupportedFormat)}</p> : null}
+      {mutation.error ? <p role="alert" className="text-xs text-app-danger">{errorMessage(mutation.error, t)}</p> : null}
+      {mutation.isSuccess ? <p role="status" className="text-xs text-emerald-700">{t(strings.library.importOutputSuccess)}</p> : null}
+      <div>
+        <Button size="sm" onClick={() => mutation.mutate()} disabled={!selectedLibraryId || !selectedFolderId || !supported || mutation.isPending || foldersQuery.isLoading}>
+          <FolderInput aria-hidden="true" className="me-2 h-4 w-4"  />
+          {mutation.isPending ? t(strings.library.importingOutput) : t(strings.library.importToPhotos)}
+        </Button>
+      </div>
+    </section>
+  );
+}
 
 /** Fetch an output's bytes and trigger a browser download. */
 async function downloadOutput(item: OutputItem): Promise<void> {
@@ -36,8 +121,9 @@ async function downloadOutput(item: OutputItem): Promise<void> {
  * Library — the outputs gallery. Derived from `ListJobs` (succeeded jobs with a
  * result blob, per the Stage-4 contract decision — no separate outputs
  * backend); each item renders a thumbnail you can open back into the Workspace,
- * filter by operation, multi-select, and bulk-download. Loading / error / empty
- * / no-match states are all handled. (Output deletion needs a backend verb
+ * filter by operation, multi-select, bulk-download, and explicitly import a
+ * result into a configured photo collection. Loading / error / empty / no-match
+ * states are all handled. (Output deletion needs a backend verb
  * image-tools doesn't expose yet — see PROGRESS; outputs stay user-owned and
  * removable on disk.)
  */
@@ -46,13 +132,25 @@ export function LibraryView() {
   const reopen = useReopenOutput();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [importingOutput, setImportingOutput] = useState<OutputItem | null>(null);
+  const [activeView, setActiveView] = useState<"outputs" | "photos">("outputs");
 
-  const jobsQuery = useQuery({
+  const jobsQuery = useInfiniteQuery({
     queryKey: JOBS_QUERY_KEY,
-    queryFn: () => jobsClient.listJobs({ limit: 100 }),
+    queryFn: ({ pageParam }) => jobsClient.listJobs({ limit: 100, cursor: pageParam }),
+    initialPageParam: "",
+    getNextPageParam: (lastPage) => lastPage.nextCursor || undefined,
+    enabled: activeView === "outputs",
   });
 
-  const allItems = useMemo(() => imageOutputs(jobsQuery.data?.jobs ?? []), [jobsQuery.data]);
+  const allItems = useMemo(
+    () => imageOutputs(jobsQuery.data?.pages.flatMap((page) => page.jobs) ?? []),
+    [jobsQuery.data],
+  );
+  const excludedCount = useMemo(
+    () => excludedResultCount(jobsQuery.data?.pages.flatMap((page) => page.jobs) ?? []),
+    [jobsQuery.data],
+  );
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -158,8 +256,7 @@ export function LibraryView() {
                 />
                 <label className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-control bg-app-surface/90">
                   <span className="sr-only">{label}</span>
-                  <input
-                    type="checkbox"
+                  <RclCheckbox
                     data-testid={selectors.library.select({ index: index + 1 })}
                     checked={selected.has(item.jobId)}
                     onChange={() => toggle(item.jobId)}
@@ -169,15 +266,19 @@ export function LibraryView() {
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-xs font-medium text-app-foreground">{label}</span>
-                <button
+                <RclButton
                   type="button"
                   data-testid={selectors.library.open({ index: index + 1 })}
                   onClick={() => void reopen(item)}
                   className="shrink-0 text-xs font-medium text-app-primary hover:underline"
                 >
                   {t(strings.library.open)}
-                </button>
+                </RclButton>
               </div>
+              <Button size="sm" variant="ghost" onClick={() => setImportingOutput(item)}>
+                <FolderInput aria-hidden="true" className="me-2 h-4 w-4"  />
+                {t(strings.library.importToPhotos)}
+              </Button>
             </li>
           );
         })}
@@ -187,6 +288,41 @@ export function LibraryView() {
 
   return (
     <div data-testid={selectors.library.root} className="flex flex-col gap-4">
+      <div role="tablist" aria-label={t(strings.library.views)} className="flex gap-2 border-b border-app-border">
+        <RclButton
+          type="button"
+          role="tab"
+          id="library-outputs-tab"
+          aria-controls="library-panel"
+          aria-selected={activeView === "outputs"}
+          onClick={() => setActiveView("outputs")}
+          className="border-b-2 border-transparent px-3 py-2 text-sm text-app-muted-foreground aria-selected:border-app-primary aria-selected:text-app-foreground"
+        >
+          {t(strings.library.createdOutputs)}
+        </RclButton>
+        <RclButton
+          type="button"
+          role="tab"
+          id="library-photos-tab"
+          aria-controls="library-panel"
+          aria-selected={activeView === "photos"}
+          onClick={() => setActiveView("photos")}
+          className="border-b-2 border-transparent px-3 py-2 text-sm text-app-muted-foreground aria-selected:border-app-primary aria-selected:text-app-foreground"
+        >
+          {t(strings.photoLibrary.title)}
+        </RclButton>
+      </div>
+      {activeView === "photos" ? (
+        <div id="library-panel" role="tabpanel" aria-labelledby="library-photos-tab">
+          <PhotoLibraryPanel  />
+        </div>
+      ) : <div id="library-panel" role="tabpanel" aria-labelledby="library-outputs-tab">
+      {excludedCount > 0 && (
+        <p role="status" className="mb-3 text-sm text-app-muted-foreground">
+          {t(strings.library.excludedResults, { count: excludedCount })}
+        </p>
+      )}
+      {importingOutput ? <OutputImportForm item={importingOutput} onClose={() => setImportingOutput(null)} onOpenPhotos={() => setActiveView("photos")} /> : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-app-muted-foreground">{t(strings.library.description)}</p>
         <Input
@@ -205,28 +341,28 @@ export function LibraryView() {
           <span data-testid={selectors.library.count}>
             {t(strings.library.count, { count: items.length })}
           </span>
-          <button
+          <RclButton
             type="button"
             data-testid={selectors.library.selectAll}
             onClick={selectAll}
             className="font-medium text-app-primary hover:underline"
           >
             {t(strings.library.selectAll)}
-          </button>
+          </RclButton>
           {selectedCount > 0 ? (
             <>
               <span>{t(strings.library.selected, { count: selectedCount })}</span>
-              <button
+              <RclButton
                 type="button"
                 data-testid={selectors.library.clearSelection}
                 onClick={clearSelection}
                 className="font-medium text-app-primary hover:underline"
               >
                 {t(strings.library.clearSelection)}
-              </button>
+              </RclButton>
               <Button size="sm" data-testid={selectors.library.downloadSelected} onClick={downloadSelected}
                 shape="square">
-                <Download aria-hidden="true" className="me-2 h-4 w-4" />
+                <Download aria-hidden="true" className="me-2 h-4 w-4"  />
                 {t(strings.library.downloadSelected)}
               </Button>
             </>
@@ -235,6 +371,17 @@ export function LibraryView() {
       ) : null}
 
       {body}
+      {jobsQuery.hasNextPage && (
+        <div className="mt-5 flex justify-center">
+          <Button
+            onClick={() => void jobsQuery.fetchNextPage()}
+            disabled={jobsQuery.isFetchingNextPage}
+          >
+            {jobsQuery.isFetchingNextPage ? t(strings.library.loadingMore) : t(strings.library.loadMore)}
+          </Button>
+        </div>
+      )}
+      </div>}
     </div>
   );
 }

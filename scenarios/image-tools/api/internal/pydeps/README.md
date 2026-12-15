@@ -21,8 +21,7 @@ Scenario Dependency Analyzer's governed entry point; it follows the API's
 compatibility `requirements.txt` forwarder to this canonical input/lock pair:
 
 ```bash
-scenario-dependency-analyzer deps install pip/<name>@<version> \
-  --scenario image-tools --surface api --json
+scenario-dependency-analyzer deps install pip/Pillow@10.4.0 --scenario image-tools --surface api --json
 # Inspect the preview, then repeat with --apply when the dependency is approved.
 ```
 
@@ -43,8 +42,11 @@ Every **direct** dependency in `requirements.in` must be approved in the Scenari
 Dependency Analyzer (governed, never hand-edited):
 
 ```bash
-scenario-dependency-analyzer deps approved approve pip/<name> --range ">=X" --rationale "..." --apply
+scenario-dependency-analyzer deps install pip/Pillow@10.4.0 --scenario image-tools --surface api --json
 ```
+
+The governed install gateway checks the approval record for each direct
+dependency; the CLI has no separate `deps approved approve` command.
 
 Transitive pins (the CUDA `nvidia-*` libraries, `triton`, etc.) are covered by
 their direct parents' approval and are not individually governed. The

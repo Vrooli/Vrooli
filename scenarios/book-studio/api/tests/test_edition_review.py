@@ -1,13 +1,17 @@
 import io
 import json
+import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 from zipfile import ZipFile
+from pypdf import PdfWriter
 
 from book_studio.build_revision import render_revision
-from book_studio.editions import EDITABLE, FIXED, FileEditionRepository, digest
+from book_studio.editions import EDITABLE, FIXED, FIXED_PDF, FileEditionRepository, digest
+from book_studio.intake_pdf import import_pdf
 from book_studio.review import FileNoteRepository, PublisherPacketBindingError, Reviews, download_publisher_packet
 
 
@@ -51,6 +55,53 @@ class EditionReviewTests(unittest.TestCase):
     def review(self) -> Reviews:
         return Reviews(FileEditionRepository(self.editions.root),
                        FileNoteRepository(self.root / "notes"))
+
+    def test_pdf_only_intake_creates_physical_page_anchors_without_panel_ids(self) -> None:
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        writer.add_blank_page(width=612, height=792)
+        stream = io.BytesIO()
+        writer.write(stream)
+        raw = stream.getvalue()
+        sha256 = hashlib.sha256(raw).hexdigest()
+        receipt = import_pdf(raw, sha256, self.editions.root)
+        edition = self.editions.get(receipt["edition_id"])
+
+        self.assertEqual(FIXED_PDF, json.loads((self.editions.root / edition.identity / ".edition.json").read_text())["schema"])
+        self.assertEqual((1, 2), edition.pages)
+        self.assertEqual({}, edition.panels)
+        self.assertEqual([1, 2], [anchor["page"] for anchor in self.review().anchors(edition.identity)])
+        self.assertTrue(all(not anchor["blocks"] for anchor in self.review().anchors(edition.identity)))
+        with self.editions.open_artifact(edition.identity, edition.proof_files[0]) as stored:
+            self.assertEqual(raw, stored.read())
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            import_pdf(raw, "0" * 64, self.editions.root)
+
+    def test_preflight_saves_idempotent_machine_notes_on_page_anchors(self) -> None:
+        manifest = self.package(FIXED, "preflight")
+        pdf = manifest.parent / "read-aloud-review.pdf"
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        writer.add_blank_page(width=612, height=792)
+        with pdf.open("wb") as stream:
+            writer.write(stream)
+        document = json.loads(manifest.read_text())
+        document["files_sha256"][pdf.name] = digest(pdf)
+        manifest.write_text(json.dumps(document), encoding="utf-8")
+        edition = self.editions.import_package(manifest, digest(manifest))
+        reviews = self.review()
+
+        with patch("book_studio.engine.checks.image_bounds.inspect_pdf_images", return_value={"placements": []}):
+            first = reviews.preflight(edition.identity)
+            second = reviews.preflight(edition.identity)
+
+        self.assertTrue(any("No bleed" in row["text"] for row in first["findings"]))
+        self.assertTrue(any("Fallback fonts:" in row["text"] for row in first["findings"]))
+        self.assertTrue(any("Art area share:" in row["text"] for row in first["findings"]))
+        self.assertEqual(5, len(first["saved"]))
+        self.assertEqual([], second["saved"])
+        self.assertTrue(all(note.kind == "machine" and note.page in (1, 2)
+                            for note in reviews.list(edition.identity)))
 
     def test_publisher_packet_rejects_incomplete_sample_and_orphan_cover_receipts(self) -> None:
         for present, missing in (
@@ -160,7 +211,7 @@ class EditionReviewTests(unittest.TestCase):
                 self.fail("changed proof bytes were exposed")
 
     # [REQ:BOOK-P1-001] A rebuild preserves the selected native export settings.
-    def test_render_revision_preserves_recorded_epub_options(self) -> None:
+    def test_render_revision_runs_the_single_in_process_chain(self) -> None:
         options = {
             "scalable_form_labels": "--epub-scalable-form-labels",
             "scalable_prompt_labels": "--epub-scalable-prompt-labels",
@@ -181,15 +232,70 @@ class EditionReviewTests(unittest.TestCase):
                 base = Mock(identity="retained-base", label="example-book")
                 renderer = self.root / "renderer"
                 epubcheck = self.root / "epubcheck.jar"
-                with patch("book_studio.build_revision.subprocess.run") as run, \
-                        patch("book_studio.build_revision.intake_revision"):
+                with patch("book_studio.build_revision.render_draft") as render, \
+                        patch("book_studio.build_revision.export_revision") as export, \
+                        patch("book_studio.build_revision.intake_revision") as intake:
+                    export.return_value = self.root / "package"
                     render_revision(b"{}", editions, base, renderer, epubcheck, "0.9.3")
-                self.assertEqual(run.call_count, 2)
-                export = run.call_args_list[1].args[0]
-                self.assertEqual(export[1], str(renderer / "export_revision.py"))
-                self.assertEqual("--epub-chapters" in export, digital.get("spine_documents", 0) > 1)
-                anchors = [export[index + 1] for index, value in enumerate(export)
-                           if value == "--epub-section-start"]
-                self.assertEqual(anchors, digital.get("section_starts", []))
+                render.assert_called_once()
+                export.assert_called_once()
+                intake.assert_called_once_with(b"{}", self.root / "package", editions.root, renderer, "0.9.3")
+                options = export.call_args.kwargs
+                self.assertEqual(options["epub_chapters"], digital.get("spine_documents", 0) > 1)
+                self.assertEqual(options["epub_section_starts"], tuple(digital.get("section_starts", [])))
                 for setting, flag in options.items():
-                    self.assertEqual(flag in export, setting in enabled)
+                    if setting in ("epub_scalable_form_labels", "epub_scalable_prompt_labels"):
+                        source_setting = setting.removeprefix("epub_")
+                        self.assertEqual(flag, source_setting in enabled)
+
+    def test_revision_build_has_one_scenario_module_and_no_script_hops(self) -> None:
+        source_root = Path(__file__).parents[1] / "src" / "book_studio"
+        legacy_chain = ("render_draft.py", "build_revision.py", "intake_revision.py",
+                        "renderer_adapter.py", "export_revision.py")
+        self.assertEqual(len(legacy_chain), 5)
+        chain_modules = legacy_chain
+        present = [name for name in chain_modules if (source_root / name).is_file()]
+        self.assertEqual(present, ["build_revision.py"])
+        source = (source_root / "build_revision.py").read_text(encoding="utf-8")
+        self.assertNotIn("subprocess.run", source)
+        self.assertNotIn("import subprocess", source)
+        self.assertNotIn("PACKAGE", source)
+        self.assertNotIn("book_studio.render_draft", source)
+        self.assertNotIn("export_revision.py", source)
+
+    def test_export_calls_scenario_packager_in_process_and_preserves_html(self) -> None:
+        from book_studio.build_revision import digest, export_revision
+
+        revision = self.root / "preview" / "0.9.3"
+        output = self.root / "proofs"
+        revision.mkdir(parents=True)
+        files = {
+            "source.json": b"{}", "trim.json": b"{}", "customization.json": b"{}",
+            "interior.html": b"<html><body>proof</body></html>",
+        }
+        for name, content in files.items():
+            (revision / name).write_bytes(content)
+        manifest = {"version": "0.9.3", "files": {name: digest(content) for name, content in files.items()}}
+        (revision / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+        def package(argv, *, stdout, stderr):
+            root = Path(argv[argv.index("--root") + 1])
+            package_dir = root / "example-book" / "0.9.3" / "trade"
+            package_dir.mkdir(parents=True)
+            exported = {"interior.html": files["interior.html"],
+                        "interior.pdf": b"pdf", "interior.epub": b"epub"}
+            for name, content in exported.items():
+                (package_dir / name).write_bytes(content)
+            proof = {"files": {name: {"sha256": digest(content)}
+                               for name, content in exported.items()}}
+            (package_dir / "manifest.json").write_text(json.dumps(proof), encoding="utf-8")
+            stdout.write(str(package_dir))
+            return 0
+
+        with patch("book_studio.build_revision.verified_layout", return_value={"layout": "default"}), \
+                patch("book_studio.build_revision._engine_module", return_value=SimpleNamespace(main=package)) as engine:
+            result = export_revision(revision, output, "0.9.3", "trade")
+
+        self.assertEqual((result / "interior.html").read_bytes(), files["interior.html"])
+        self.assertEqual((result / "interior.pdf").read_bytes(), b"pdf")
+        engine.assert_called_once_with("package_book")

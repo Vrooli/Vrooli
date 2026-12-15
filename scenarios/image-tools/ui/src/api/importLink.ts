@@ -10,6 +10,23 @@ interface ImportLinkResponse {
   height: number;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function parseImportLinkResponse(value: unknown): ImportLinkResponse {
+  if (!isRecord(value)) throw new Error("Image Tools returned an invalid import result");
+  const record = value;
+  const { input_ref, format, mime_type, width, height } = record;
+  if (
+    typeof input_ref !== "string" || !input_ref ||
+    typeof format !== "string" || !format ||
+    typeof mime_type !== "string" || !mime_type ||
+    typeof width !== "number" || !Number.isFinite(width) ||
+    typeof height !== "number" || !Number.isFinite(height)
+  ) throw new Error("Image Tools returned an incomplete import result");
+  return { input_ref, format, mime_type, width, height };
+}
+
 /** Import a public image URL through the server's SSRF-safe downloader. */
 export async function importImageLink(url: string): Promise<File> {
   const response = await fetch(
@@ -24,10 +41,7 @@ export async function importImageLink(url: string): Promise<File> {
   if (!response.ok) {
     throw await decodeApiError(response);
   }
-  const imported = (await response.json()) as ImportLinkResponse;
-  if (!imported.input_ref || !imported.format || !imported.mime_type) {
-    throw new Error("Image Tools returned an incomplete import result");
-  }
+  const imported = parseImportLinkResponse(await response.json());
   const blob = await fetchBlob(imported.input_ref);
   return new File([blob], `imported.${imported.format}`, {
     type: imported.mime_type || blob.type || "application/octet-stream",

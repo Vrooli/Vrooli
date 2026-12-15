@@ -3,6 +3,7 @@ package brands
 import (
 	"context"
 	"log"
+	"strings"
 
 	"brand-manager/internal/brands"
 
@@ -125,7 +126,50 @@ func (h *connectHandler) GetTokens(ctx context.Context, req *connect.Request[bra
 	}
 	colors := brand.Colors
 	values := []*brandsv1.Token{{Name: "$brand.primary", Value: colors.Primary}, {Name: "$brand.secondary", Value: colors.Secondary}, {Name: "$brand.accent", Value: colors.Accent}, {Name: "$brand.background", Value: colors.Background}, {Name: "$brand.surface", Value: colors.Surface}, {Name: "$brand.text", Value: colors.Text}, {Name: "$brand.error", Value: colors.Error}}
-	return connect.NewResponse(&brandsv1.GetTokensResponse{Tokens: values}), nil
+	missing := missingKitFields(brand)
+	return connect.NewResponse(&brandsv1.GetTokensResponse{
+		Tokens:           values,
+		HeadingFontId:    brand.Typography.HeadingFont,
+		BodyFontId:       brand.Typography.BodyFont,
+		MonoFontId:       brand.Typography.MonoFont,
+		MarkUri:          assetURI(brand.MarkAssetID),
+		SmallMarkUri:     assetURI(brand.SmallMarkAssetID),
+		ContainerStyleId: brand.ContainerStyleID,
+		Complete:         len(missing) == 0,
+		MissingFields:    missing,
+		CompletenessNote: completenessNote(missing),
+	}), nil
+}
+
+func missingKitFields(brand brands.Brand) []string {
+	missing := make([]string, 0, 12)
+	for _, field := range []struct{ name, value string }{
+		{"primary color", brand.Colors.Primary}, {"secondary color", brand.Colors.Secondary},
+		{"accent color", brand.Colors.Accent}, {"background color", brand.Colors.Background},
+		{"surface color", brand.Colors.Surface}, {"text color", brand.Colors.Text},
+		{"error color", brand.Colors.Error}, {"heading font", brand.Typography.HeadingFont},
+		{"body font", brand.Typography.BodyFont}, {"mono font", brand.Typography.MonoFont},
+		{"mark", brand.MarkAssetID}, {"container style", brand.ContainerStyleID},
+	} {
+		if strings.TrimSpace(field.value) == "" {
+			missing = append(missing, field.name)
+		}
+	}
+	return missing
+}
+
+func assetURI(id string) string {
+	if strings.TrimSpace(id) == "" {
+		return ""
+	}
+	return "brand-manager://assets/" + id
+}
+
+func completenessNote(missing []string) string {
+	if len(missing) == 0 {
+		return "complete"
+	}
+	return "missing: " + strings.Join(missing, ", ")
 }
 
 // translate maps a domain error to a Connect error, logging only genuine

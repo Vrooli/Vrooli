@@ -316,3 +316,10 @@ func (h *Deps) submitStored(ctx context.Context, request *aiv1.SubmitStoredAIReq
 	}
 	return h.admitStored(ctx, request.GetOperation(), params, strings.TrimSpace(request.GetInputRef()), strings.TrimSpace(request.GetMaskRef()), strings.TrimSpace(request.GetReferenceRef()), operationID, gate)
 }
+
+// SubmitStoredAI exposes the same owner admission path to in-process durable
+// workflows. Callers cannot bypass preflight, safety, model selection, or job
+// identity by submitting a child job directly.
+func (h *Deps) SubmitStoredAI(ctx context.Context, request *aiv1.SubmitStoredAIRequest) (*aiv1.SubmitAIResponse, error) {
+	return h.submitStored(ctx, request)
+}

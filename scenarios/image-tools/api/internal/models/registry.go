@@ -650,9 +650,9 @@ func licenseGateAgrees(m Model) error {
 	return nil
 }
 
-// seedFile mirrors the on-disk registry.seed.json top-level shape. The operation
-// vocabulary is NOT declared here — it lives in the SSOT (internal/operations);
-// the registry reads it from there and validates every model op against it.
+// seedFile mirrors the on-disk registry.seed.json top-level shape. Operation
+// membership is declared by the capability manifests; the model registry reads
+// that set and validates every model operation against it.
 type seedFile struct {
 	SchemaVersion string           `json:"schema_version"`
 	Models        []Model          `json:"models"`

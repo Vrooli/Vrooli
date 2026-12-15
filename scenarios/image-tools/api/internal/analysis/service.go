@@ -20,6 +20,7 @@ import (
 	"image-tools/internal/posemap"
 	"image-tools/internal/safety"
 	"image-tools/internal/sidecar"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // Config configures a Service.
@@ -37,7 +38,7 @@ type Config struct {
 	AcquireModelUse func(modelID string) (release func(), err error)
 	// AcquireCapacity is the shared host admission owner. Production supplies
 	// capacity.AcquireScoped; nil is reserved for isolated domain tests.
-	AcquireCapacity func(context.Context, sharedcapacity.Request) (*sharedcapacity.Scope, error)
+	AcquireCapacity func(context.Context, sharedcapacity.Work) (*sharedcapacity.Scope, error)
 	ModelRAMBytes   func(string) (int64, error)
 	ModelReady      func(context.Context, string) (bool, string)
 	// ModelsRoot is the absolute directory model weights live under (per model:
@@ -72,7 +73,7 @@ type Service struct {
 	maintenanceFile string
 	modelInstalled  func(string) bool
 	acquireModel    func(context.Context, string, string, func(int, string)) error
-	acquireCapacity func(context.Context, sharedcapacity.Request) (*sharedcapacity.Scope, error)
+	acquireCapacity func(context.Context, sharedcapacity.Work) (*sharedcapacity.Scope, error)
 	modelRAMBytes   func(string) (int64, error)
 	modelReady      func(context.Context, string) (bool, string)
 	acquireModelUse func(string) (func(), error)
@@ -137,7 +138,7 @@ func (s *Service) Operations(ctx context.Context) []OpInfo {
 		return ops
 	}
 	for i := range ops {
-		if !ops[i].ModelBacked || ops[i].Name != OpOCR {
+		if !ops[i].ModelBacked || (ops[i].Name != OpOCR && ops[i].Name != OpFaceDetection) {
 			continue
 		}
 		model, err := s.selectModel(ctx, ops[i].Name)
@@ -244,7 +245,7 @@ func (s *Service) PoseMap(ctx context.Context, req posemap.Request) error {
 		return fmt.Errorf("analysis: pose options: %w", err)
 	}
 	docPath := req.Output + ".pose.json"
-	defer func() { _ = os.Remove(docPath) }()
+	defer func() { _ = corestorage.RemoveFile(docPath) }()
 	args := []string{"-m", "image_tools_sidecar.pose_extract", "--model", s.modelDir(posemap.ModelID), "--image", req.Source, "--out", docPath, "--params", string(params)}
 	if _, err := s.resolveRun()(ctx, python, args); err != nil {
 		return commandError("analysis: pose estimation", err)
@@ -268,7 +269,7 @@ func (s *Service) PoseMap(ctx context.Context, req posemap.Request) error {
 	if view, err = posemap.Fit([4]float64{view.X0, view.Y0, view.X1, view.Y1}, float64(req.Width)/float64(req.Height)); err != nil {
 		return err
 	}
-	file, err := os.OpenFile(req.Output, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	file, err := corestorage.OpenFile(req.Output, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("analysis: create pose map: %w", err)
 	}
@@ -286,13 +287,13 @@ func (s *Service) modelDir(modelID string) string {
 
 // withTempInput writes src to a temp file and invokes fn with its path.
 func withTempInput(src []byte, fn func(path string) error) error {
-	dir, err := os.MkdirTemp("", "imgtools-analysis-*")
+	dir, err := corestorage.CreateTempDir("", "imgtools-analysis-*")
 	if err != nil {
 		return fmt.Errorf("analysis: temp dir: %w", err)
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
+	defer func() { _ = corestorage.RemoveTree(dir) }()
 	path := filepath.Join(dir, "input-"+uuid.NewString())
-	if err := os.WriteFile(path, src, 0o600); err != nil {
+	if err := corestorage.WriteFileAtomic(path, src, 0o600); err != nil {
 		return fmt.Errorf("analysis: write temp input: %w", err)
 	}
 	return fn(path)
@@ -308,6 +309,77 @@ func (s *Service) OCR(ctx context.Context, src []byte) (OCRResult, error) {
 		return OCRResult{}, err
 	}
 	return results[0], nil
+}
+
+// FaceDetection runs the local YuNet detector on an EXIF-oriented raster and
+// returns normalized anonymous geometry only. It never computes an identity
+// embedding or compares images.
+func (s *Service) FaceDetection(ctx context.Context, src []byte) (result FaceDetectionResult, runErr error) {
+	ctx, finish, err := s.execution(ctx, OpFaceDetection)
+	if err != nil {
+		return FaceDetectionResult{}, err
+	}
+	defer func() { runErr = errors.Join(runErr, finish()) }()
+	if strings.TrimSpace(s.pythonProgram) == "" {
+		return FaceDetectionResult{}, fmt.Errorf("%w: isolated Python environment is not provisioned; install uv and restart image-tools", ErrBackendUnavailable)
+	}
+	python, err := s.resolveLookPath()(s.pythonProgram)
+	if err != nil {
+		return FaceDetectionResult{}, fmt.Errorf("%w: isolated Python interpreter is unavailable at %q", ErrBackendUnavailable, s.pythonProgram)
+	}
+	model, err := s.selectOperationModel(ctx, OpFaceDetection)
+	if err != nil {
+		return FaceDetectionResult{}, err
+	}
+	if model.ID != "yunet" || model.Backend != "library-cgo" {
+		return FaceDetectionResult{}, fmt.Errorf("%w: selected face detector %q (%s) has no analysis adapter", ErrBackendUnavailable, model.ID, model.Backend)
+	}
+	if !s.modelInstalled(model.ID) {
+		return FaceDetectionResult{}, fmt.Errorf("%w: model %q not installed — run `image-tools models install %s`", ErrBackendUnavailable, model.ID, model.ID)
+	}
+	returnResult := FaceDetectionResult{}
+	err = withTempInput(src, func(path string) error {
+		outPath := path + ".faces.json"
+		defer func() { _ = corestorage.RemoveFile(outPath) }()
+		args := []string{"-m", "image_tools_sidecar.face_detection", "--model", filepath.Join(s.modelDir(model.ID), "face_detection_yunet_2023mar.onnx"), "--image", path, "--out", outPath}
+		if _, err := s.resolveRun()(ctx, python, args); err != nil {
+			return commandError("analysis: YuNet face detection", err)
+		}
+		raw, err := os.ReadFile(outPath)
+		if err != nil {
+			return fmt.Errorf("analysis: read face detection output: %w", err)
+		}
+		returnResult, err = parseFaceDetection(raw)
+		return err
+	})
+	if err != nil {
+		return FaceDetectionResult{}, err
+	}
+	return returnResult, nil
+}
+
+func parseFaceDetection(raw []byte) (FaceDetectionResult, error) {
+	var payload struct {
+		Image struct {
+			Width  int `json:"width"`
+			Height int `json:"height"`
+		} `json:"image"`
+		Faces []struct {
+			Box       FloatBox `json:"bbox"`
+			Score     float64  `json:"score"`
+			Landmarks []Point  `json:"landmarks"`
+		} `json:"faces"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return FaceDetectionResult{}, fmt.Errorf("analysis: parse face detection output: %w", err)
+	}
+	return FaceDetectionResult{ImageWidth: payload.Image.Width, ImageHeight: payload.Image.Height, Faces: func() []DetectedFace {
+		faces := make([]DetectedFace, 0, len(payload.Faces))
+		for _, face := range payload.Faces {
+			faces = append(faces, DetectedFace{Box: face.Box, Score: face.Score, Landmarks: face.Landmarks})
+		}
+		return faces
+	}()}, nil
 }
 
 type ocrGPUKey struct{}
@@ -370,6 +442,9 @@ func (s *Service) OCRModel(ctx context.Context) (models.Model, error) {
 // selectOperationModel asks the catalog which model serves operation, falling back
 // to the built-in OCR default when no selector is wired (tests, read-only wiring).
 func (s *Service) selectOperationModel(ctx context.Context, operation string) (models.Model, error) {
+	if admitted, ok := ctx.Value(admittedModel{}).(models.Model); ok {
+		return admitted, nil
+	}
 	if s.selectModel != nil {
 		model, err := s.selectModel(ctx, operation)
 		if err != nil {
@@ -379,6 +454,9 @@ func (s *Service) selectOperationModel(ctx context.Context, operation string) (m
 	}
 	if operation == OpOCR {
 		return models.Model{ID: "tesseract", Backend: models.BackendTesseract}, nil
+	}
+	if operation == OpFaceDetection {
+		return models.Model{ID: "yunet", Backend: "library-cgo"}, nil
 	}
 	return models.Model{}, fmt.Errorf("%w: no model selector for %s", ErrBackendUnavailable, operation)
 }
@@ -413,7 +491,7 @@ func (s *Service) ocrONNX(ctx context.Context, model models.Model, paths []strin
 		return nil, fmt.Errorf("%w: model %q not installed — run `image-tools models install %s`", ErrBackendUnavailable, model.ID, model.ID)
 	}
 	outPath := paths[0] + ".ocr.json"
-	defer func() { _ = os.Remove(outPath) }()
+	defer func() { _ = corestorage.RemoveFile(outPath) }()
 	args := []string{"-m", "image_tools_sidecar.ocr", "--model", s.modelDir(model.ID), "--out", outPath}
 	for _, path := range paths {
 		args = append(args, "--image", path)

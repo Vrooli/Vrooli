@@ -31,6 +31,8 @@ Choose the smallest writing request that lets a reader decide or act. Keep the e
 
 ### Opening and payoff
 
+For a standalone post, read the actual post with the brief, previous posts and private review notes hidden. Can its intended reader tell what the subject is, what happened or is being proposed, why it matters and what useful idea or action follows? Supply those answers in the post or its explicitly attached asset, not only in the handoff. Explain unfamiliar names when needed. Repair dangling references and vague questions; if the essential facts are unavailable, leave the item open instead of inventing them. This is a judgment, not an automatic guarantee. See the saved [writing reference index](~/.vrooli/research/library/marketing-creative/sources/prose-studio-20261215/INDEX.md), R1 and R3.
+
 Write for one recognizable moment. Privately try a direct answer, a tension the reader has lived and a visual demonstration. Pick the shortest honest line that makes the next beat necessary. A plain sentence can win. Never print the exercise unless requested.
 
 Match the opening to a real behavior. For an X post worth expanding, put the result and the unresolved mechanism together in the visible lines. Pay off that question immediately after the break, then give readers something worth keeping. Preview width varies. Never pad a short answer or assume one account limit. For a carousel, make each swipe resolve a specific prediction and set up the next. For video, show a clue in the opening frame that takes on a different meaning when it returns at the end. For a directory, reveal the deciding field before asking for a click. Choose one tactic the evidence earns.

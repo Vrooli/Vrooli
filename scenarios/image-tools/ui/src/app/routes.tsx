@@ -50,7 +50,7 @@ export function AppRouter() {
   // Re-create per mount so HMR / re-mounts pick up updated routes during dev
   // and so tests that manipulate `window.history` see fresh routing each time.
   const router = createBrowserRouter(routes, {
-    basename: getProxyInfo()?.primary?.path || "/",
+    basename: getProxyInfo()?.primary.path || "/",
     future: routerFutureFlags,
   });
   // v7_startTransition is read from the RouterProvider prop (it governs React

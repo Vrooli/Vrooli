@@ -18,11 +18,8 @@ import (
 	opsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops/ops_v1connect"
 )
 
-// Module returns the ops domain's contribution: the OpsService discovery
-// handler (Connect-RPC) plus the two REST edges — the multipart execution edge
-// (POST /api/v1/ops/{operation}) and the result-blob serve (GET
-// /api/v1/blobs/{key}). Single-view operations run synchronously and record a
-// terminal job. Parallax sequences submit to the existing durable CPU lane.
+// Module returns the ops domain's discovery handler, synchronous multipart
+// execution edge, retained print-preparation submission, and result-blob serve.
 func Module(store *storage.Store, jobs *internaljobs.Manager, disk sharedcapacity.DiskJobAdmitter, logger *log.Logger, modeled ...*ModeledClips) module.Module {
 	if logger == nil {
 		logger = log.Default()
@@ -39,6 +36,7 @@ func Module(store *storage.Store, jobs *internaljobs.Manager, disk sharedcapacit
 		Mount: func(r *mux.Router) {
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
 			r.Handle("/api/v1/ops/{operation}", httpx.SyncBudgetFunc(rest.runHandler)).Methods(http.MethodPost)
+			r.HandleFunc("/api/v1/ops/print_prep/jobs", rest.submitStoredPrintPrep).Methods(http.MethodPost)
 			video := videoJobs{store: store, disk: disk, logger: logger}
 			if len(modeled) != 0 && modeled[0] != nil {
 				video.modeled, video.gate = modeled[0], modeled[0].Gate

@@ -6,10 +6,11 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { refineCandidate } from "../../api/candidates";
 import { uploadAsset } from "../../api/assets";
 import { MaskBrush } from "./MaskBrush";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 interface LogoRefinePanelProps {
   brandId: string;
@@ -83,7 +84,7 @@ export function LogoRefinePanel({ brandId, candidate }: LogoRefinePanelProps) {
       >
         <label className="flex flex-col gap-1 text-xs text-slate-400">
           {t(strings.logo.instructionLabel)}
-          <input
+          <RclInput
             data-testid={selectors.logo.instructionInput}
             value={instruction}
             onChange={(event) => setInstruction(event.target.value)}

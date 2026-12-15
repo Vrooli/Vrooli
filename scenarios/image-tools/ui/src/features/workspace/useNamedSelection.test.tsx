@@ -22,16 +22,17 @@ afterEach(() => vi.clearAllMocks());
 it("selects by phrase with the default segmentation model and returns the mask as a PNG file", async () => {
   const client = makeClient();
   const { result } = renderHook(() => useNamedSelection(client));
-  let mask: File | null = null;
-  await act(async () => { mask = await result.current.select(photo, "  hair "); });
+  await act(async () => {
+    const mask = await result.current.select(photo, "  hair ");
+    if (!(mask instanceof File)) throw new Error("Expected the selected mask file.");
+    expect(mask.type).toBe("image/png");
+  });
   expect(client.submit).toHaveBeenCalledWith(
     "segment",
     { opParams: { segmentation: { text: "hair" } } },
     expect.objectContaining({ image: photo, operationId: expect.any(String) }),
   );
   expect(client.fetchMask).toHaveBeenCalledWith("out/mask.png");
-  expect(mask).toBeInstanceOf(File);
-  expect((mask as unknown as File).type).toBe("image/png");
   expect(result.current.busy).toBe(false);
   expect(result.current.error).toBe("");
 });

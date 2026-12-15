@@ -12,16 +12,10 @@ vi.mock("@connectrpc/connect", () => ({
 
 import { compare, DiffMode, listDiffModes } from "./diff";
 import { ApiError } from "./client";
+import { requireFormData, requireString } from "./testSupport";
 
 const makeResponse = (init: { ok?: boolean; status?: number; json?: unknown }): Response =>
-  ({
-    ok: init.ok ?? true,
-    status: init.status ?? 200,
-    headers: new Headers(),
-    json: vi.fn(() => Promise.resolve(init.json ?? {})),
-    text: vi.fn(() => Promise.resolve("")),
-    blob: vi.fn(() => Promise.resolve(new Blob([]))),
-  }) as unknown as Response;
+  new Response(JSON.stringify(init.json ?? {}), { status: init.status ?? (init.ok === false ? 500 : 200) });
 
 const BASE = new File(["base"], "base.png", { type: "image/png" });
 const COMPARE = new File(["compare"], "compare.png", { type: "image/png" });
@@ -69,7 +63,7 @@ describe("api/diff", () => {
     expect(out.heatmapRef).toBe("out/heat.png");
     expect(out.warnings).toHaveLength(1);
     // The multipart body carried both files + protojson params.
-    const body = vi.mocked(fetch).mock.calls[0]?.[1]?.body as FormData;
+    const body = requireFormData(vi.mocked(fetch).mock.calls[0]?.[1]?.body);
     expect(body.get("base")).toBeInstanceOf(File);
     expect(body.get("compare")).toBeInstanceOf(File);
     expect(body.get("params")).toContain("DIFF_MODE_PERCEPTUAL");
@@ -78,15 +72,15 @@ describe("api/diff", () => {
   it("compare defaults includeHeatmap to true", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(makeResponse({ json: { verdict: "identical" } }));
     await compare({ base: BASE, compare: COMPARE });
-    const body = vi.mocked(fetch).mock.calls[0]?.[1]?.body as FormData;
+    const body = requireFormData(vi.mocked(fetch).mock.calls[0]?.[1]?.body);
     expect(body.get("params")).toContain("\"includeHeatmap\":true");
   });
 
   it("compare can disable the heat-map for a metrics-only run", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(makeResponse({ json: { verdict: "similar" } }));
     await compare({ base: BASE, compare: COMPARE, includeHeatmap: false, highlightHex: "#ff00ff" });
-    const body = vi.mocked(fetch).mock.calls[0]?.[1]?.body as FormData;
-    const params = body.get("params") as string;
+    const body = requireFormData(vi.mocked(fetch).mock.calls[0]?.[1]?.body);
+    const params = requireString(body.get("params"));
     expect(params).not.toContain("\"includeHeatmap\":true");
     expect(params).toContain("#ff00ff");
   });

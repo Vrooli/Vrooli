@@ -61,8 +61,8 @@ all call it, so the default shown by `ai list` is the model a submit runs
 
 ## Field schema
 
-See `field_reference` inside the JSON; the operation vocabulary is the SSOT
-(`api/internal/operations`), not declared in the seed. Every entry
+See `field_reference` inside the JSON; operation IDs are declared by the
+capability manifests (`api/internal/capability/manifests.seed.json`). Every entry
 carries: `id`, `name`, `operations`, `default_for`, `tier`, `backend` +
 `alt_backends`, `requires_comfyui` (always `false` — ComfyUI is an optional
 plug-in only), `size_mb_approx` + `quant_variants`, `hardware`

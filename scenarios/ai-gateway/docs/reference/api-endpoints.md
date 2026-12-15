@@ -303,7 +303,8 @@ is refused.
 | | |
 |---|---|
 | **Request** | `EmbedRequest { texts, role, profile: LOCAL_ONLY, privacy_class, privacy_provenance }` |
-| **Response** | `EmbedResponse { vectors, provider, model, dimension, usage, error, normalization }` |
+| **Response** | `EmbedResponse { vectors, provider, model, dimension, usage, error, normalization, artifact_sha256 }` |
+| **Model identity** | `artifact_sha256` is the verified runtime model digest for every vector in this response, encoded as 64 lowercase hexadecimal characters. Use it alongside provider, model, dimension and normalization when comparing stored vectors. An empty value means identity is unavailable. It identifies neither the runtime binary nor the policy file. |
 | **Scale** | `normalization` is the scale the role declares for every vector, read from the role's `embedding` block in `config/inference-role-catalog.json`; `l2` means unit length, so a dot product equals cosine similarity. The gateway checks each vector against it and refuses a candidate that breaks it. One text and many texts take the same path and share the scale. |
 | **Batching** | A request authorizes the role once and sends its texts to the resource in as few calls as the role's `max_batch_inputs` and `max_batch_bytes` allow (the bounds of `resource-ollama gateway embed --input-json-stdin`). One response always comes from one candidate. |
 | **Locality** | Any profile other than explicit `LOCAL_ONLY` is refused. There is no remote embedding fallback. |

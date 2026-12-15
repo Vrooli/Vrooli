@@ -11,6 +11,8 @@ curl "$API_BASE/vrooli.brand_manager.v1.brands.BrandsService/GetTokens" \
   -d '{"brand_id":"abc123"}'
 ```
 
-The response is a versioned projection of the persisted brand colors. Consumers
-must resolve the values at composition time; they must not read Brand Manager's
-database or maintain a second palette authority.
+The response also includes heading, body and mono font ids; mark and small-mark
+URIs (`brand-manager://assets/{id}`); the container style id; and `complete`,
+`missing_fields` and `completeness_note`. The small mark is optional. Consumers
+resolve asset bytes through `AssetsService/DownloadAsset` and must not read
+Brand Manager's database or maintain a second palette authority.

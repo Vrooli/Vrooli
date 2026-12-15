@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { Form } from "@vrooli/react-component-library/Form/1";
+import { FormActions } from "@vrooli/react-component-library/FormActions/1";
+import { useFormStore, type FormStore } from "@vrooli/react-component-library/FormStore/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ColorField } from "../../components/ui/color-field";
 import { FilterThumbnailGrid } from "../../components/ui/filter-thumbnail-grid";
 import { FormatPills } from "../../components/ui/format-pills";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { PositionPicker, type PositionToken } from "../../components/ui/position-picker";
 import { SegmentedControl } from "../../components/ui/segmented-control";
-import { Slider } from "../../components/ui/slider";
+import { ResettableSlider } from "../../components/ui/ResettableSlider";
 import { TargetSizeField } from "../../components/ui/target-size-field";
-import { Toggle } from "../../components/ui/toggle";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -24,7 +27,7 @@ import {
 import { OpPicker } from "./OpPicker";
 import type { OpField, OpSpec } from "./opSpecs";
 import { MODE_LABEL } from "./modeLabels";
-import type { WorkspaceMode } from "./useWorkspace";
+import type { WorkspaceFormValues, WorkspaceMode } from "./useWorkspace";
 
 export interface InspectorProps {
   mode: WorkspaceMode;
@@ -40,9 +43,10 @@ export interface InspectorProps {
   hasSteps: boolean;
   /** Current canvas image URL, used to preview filter thumbnails. */
   previewUrl: string | null;
+  formStore: FormStore<WorkspaceFormValues>;
   onSelectOperation: (operation: string) => void;
   onParam: (name: string, value: string | number | boolean) => void;
-  onApply: (overlay?: File) => void;
+  onApply: (overlay?: File, params?: OpParamValues) => void;
 }
 
 /** A `segmented`-control option-label map by op field name. */
@@ -73,12 +77,13 @@ export function Inspector({
   hasBase,
   hasSteps,
   previewUrl,
+  formStore,
   onSelectOperation,
   onParam,
   onApply,
 }: InspectorProps) {
   const { t } = useTranslation();
-  const [overlay, setOverlay] = useState<File | null>(null);
+  const overlay = useFormStore(formStore, "overlay");
 
   const renderControl = (field: OpField) => {
     const value = params[field.name];
@@ -88,17 +93,17 @@ export function Inspector({
     switch (field.control) {
       case "toggle":
         return (
-          <Toggle
+          <Switch
             label={label}
             checked={Boolean(value)}
-            onChange={(checked) => onParam(field.name, checked)}
+            onCheckedChange={(checked) => onParam(field.name, checked)}
             data-testid={testId}
           />
         );
 
       case "slider":
         return (
-          <Slider
+          <ResettableSlider
             label={label}
             value={Number(value ?? field.default)}
             min={field.min ?? 0}
@@ -251,12 +256,10 @@ export function Inspector({
           {t(strings.workspace.error)}
         </p>
       ) : (
-        <form
+        <Form<WorkspaceFormValues>
+          store={formStore}
+          onSubmit={(values: WorkspaceFormValues) => onApply(spec?.acceptsOverlay ? values.overlay ?? undefined : undefined, values.params)}
           data-testid={selectors.workspace.paramsForm}
-          onSubmit={(e) => {
-            e.preventDefault();
-            onApply(spec?.acceptsOverlay ? overlay ?? undefined : undefined);
-          }}
           className="mt-3 flex flex-col gap-4"
         >
           <OpPicker
@@ -303,25 +306,27 @@ export function Inspector({
               >
                 {t(strings.workspace.overlayLabel)}
               </label>
-              <input
+              <RclInput
                 id={selectors.workspace.overlayInput}
                 data-testid={selectors.workspace.overlayInput}
                 type="file"
                 accept="image/*"
-                onChange={(e) => setOverlay(e.target.files?.[0] ?? null)}
+                onChange={(e) => overlay.setValue(e.target.files?.[0] ?? null)}
                 className="block w-full text-xs text-app-muted-foreground file:mr-3 file:rounded-control file:border-0 file:bg-app-primary file:px-3 file:py-2 file:text-app-primary-foreground"
               />
             </div>
           )}
 
-          <Button
-            data-testid={selectors.workspace.applyButton}
-            type="submit"
-            disabled={!hasBase || !operation || applying}
-            shape="square"
-          >
-            {applying ? t(strings.workspace.running) : t(strings.workspace.run)}
-          </Button>
+          <FormActions align="start">
+            <Button
+              data-testid={selectors.workspace.applyButton}
+              type="submit"
+              disabled={!hasBase || !operation || applying}
+              shape="square"
+            >
+              {applying ? t(strings.workspace.running) : t(strings.workspace.run)}
+            </Button>
+          </FormActions>
 
           {runError != null && (
             <p data-testid={selectors.workspace.runError} className="text-sm text-app-danger">
@@ -334,7 +339,7 @@ export function Inspector({
               {t(strings.workspace.empty)}
             </p>
           )}
-        </form>
+        </Form>
       )}
     </section>
   );

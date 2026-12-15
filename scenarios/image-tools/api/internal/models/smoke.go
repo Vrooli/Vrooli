@@ -14,6 +14,7 @@ import (
 	"github.com/vrooli/vrooli/packages/capacity"
 	"image-tools/internal/sidecar"
 	"image-tools/internal/smoke"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // ErrSmokeFailed is returned when a model's install-time load-smoke probe ran and
@@ -41,7 +42,7 @@ type SmokeConfig struct {
 	Run smoke.Runner
 	// Acquire admits the CPU-only model load. Production supplies the shared
 	// broker; tests may inject isolated leases without host state.
-	Acquire func(context.Context, capacity.Request) (*capacity.Scope, error)
+	Acquire func(context.Context, capacity.Work) (*capacity.Scope, error)
 }
 
 // shallowSmokeRAMGB bounds the RAM a non-deep smoke reserves. The shallow probe
@@ -199,7 +200,7 @@ func (in *Installer) ensureSmoke(ctx context.Context, m Model, dir, modelHash st
 		if m.Hardware.MinRAMGB <= 0 || m.Hardware.MinRAMGB > 1024 {
 			return fmt.Errorf("models: smoke %q needs a bounded model RAM budget", m.ID)
 		}
-		request := capacity.Request{OwnerID: "image-tools:model-smoke:" + m.ID, RAMBytes: smokeRAMBytes(m, cfg.Deep), CPUMilli: int64(threads) * 1000, Priority: "service", NoReclaim: true}
+		request := capacity.Work{OwnerID: "image-tools:model-smoke:" + m.ID, Tier: "service", Demand: capacity.Demand{RAMBytes: smokeRAMBytes(m, cfg.Deep), CPUMilli: int64(threads) * 1000}, NoReclaim: true}
 		var owned *capacity.Scope
 		for {
 			var err error
@@ -247,7 +248,7 @@ func (in *Installer) ensureSmoke(ctx context.Context, m Model, dir, modelHash st
 	if ctx.Err() != nil {
 		return context.Cause(ctx)
 	}
-	if err := os.MkdirAll(evidenceDir, 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(evidenceDir, 0o755); err != nil {
 		return fmt.Errorf("models: create smoke evidence directory: %w", err)
 	}
 	verdict := smoke.Verdict{

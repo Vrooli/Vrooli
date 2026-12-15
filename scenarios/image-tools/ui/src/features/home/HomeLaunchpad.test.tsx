@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 
-import { expectNoA11yViolations, renderWithProviders } from "../../test-utils";
+import { expectNoA11yViolations, renderWithProviders, requireElement } from "../../test-utils";
 import { makeHealthResponse } from "../../test-utils/factories";
 import { JobState } from "../../api/jobs";
 import { makeJob, makeListJobsResponse } from "../jobs/mocks/factories";
@@ -49,6 +50,7 @@ import { HomeLaunchpad } from "./HomeLaunchpad";
 import { jobsClient } from "../../api/jobs";
 
 const pngFile = () => new File([new Uint8Array([1, 2, 3])], "x.png", { type: "image/png" });
+const renderHome = () => renderWithProviders(<MemoryRouter><HomeLaunchpad /></MemoryRouter>);
 
 describe("HomeLaunchpad", () => {
   beforeEach(() => {
@@ -63,7 +65,7 @@ describe("HomeLaunchpad", () => {
   });
 
   it("renders the hero, the universal entry, and an intent tile per group", async () => {
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     expect(screen.getByTestId(selectors.home.hero)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.home.dropzone)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.home.chooseButton)).toBeInTheDocument();
@@ -79,7 +81,7 @@ describe("HomeLaunchpad", () => {
 
   it("a quick-edit tile stages an edit-mode intent for the workspace", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await user.click(screen.getByTestId(selectors.home.tile({ name: "crop" })));
     const intent = takeWorkspaceIntent();
     expect(intent?.mode).toBe("edit");
@@ -90,7 +92,7 @@ describe("HomeLaunchpad", () => {
     const user = userEvent.setup();
     const imported = new File([new Uint8Array([9, 8, 7])], "imported.png", { type: "image/png" });
     importImageLink.mockResolvedValue(imported);
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await user.type(screen.getByRole("textbox", { name: "home.entry.linkLabel" }), "https://images.example/photo.png");
     await user.click(screen.getByRole("button", { name: "home.entry.importLink" }));
     await waitFor(() => expect(takeWorkspaceIntent()?.file).toBe(imported));
@@ -99,7 +101,7 @@ describe("HomeLaunchpad", () => {
 
   it("an enhance tile stages an enhance-mode intent carrying the chosen action", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await user.click(screen.getByTestId(selectors.home.tile({ name: "upscale" })));
     const intent = takeWorkspaceIntent();
     expect(intent?.mode).toBe("enhance");
@@ -108,7 +110,7 @@ describe("HomeLaunchpad", () => {
 
   it("the create tile stages a create-mode text_to_image intent", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await user.click(screen.getByTestId(selectors.home.tile({ name: "text_to_image" })));
     const intent = takeWorkspaceIntent();
     expect(intent?.mode).toBe("create");
@@ -117,7 +119,7 @@ describe("HomeLaunchpad", () => {
 
   it("the analyze tile stages an analyze-mode intent with no operation", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await user.click(screen.getByTestId(selectors.home.tile({ name: "analyze" })));
     const intent = takeWorkspaceIntent();
     expect(intent?.mode).toBe("analyze");
@@ -126,7 +128,7 @@ describe("HomeLaunchpad", () => {
 
   it("choosing a file from the picker opens it in edit mode and dismisses first-run", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     // First-run hint shows when there are no recent outputs.
     await waitFor(() => {
       expect(screen.getByTestId(selectors.home.firstRun)).toBeInTheDocument();
@@ -142,7 +144,7 @@ describe("HomeLaunchpad", () => {
   });
 
   it("dropping a file onto the dropzone opens it in edit mode", () => {
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     const dropzone = screen.getByTestId(selectors.home.dropzone);
     fireEvent.dragOver(dropzone, { dataTransfer: { files: [] } });
     fireEvent.drop(dropzone, { dataTransfer: { files: [pngFile()] } });
@@ -152,39 +154,35 @@ describe("HomeLaunchpad", () => {
   });
 
   it("a drop with no file is a no-op (no intent staged)", () => {
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     const dropzone = screen.getByTestId(selectors.home.dropzone);
     fireEvent.drop(dropzone, { dataTransfer: { files: [] } });
     expect(takeWorkspaceIntent()).toBeNull();
   });
 
   it("pasting an image anywhere on Home opens it", async () => {
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await waitFor(() => {
       expect(screen.getByTestId(selectors.home.root)).toBeInTheDocument();
     });
-    const event = new Event("paste") as ClipboardEvent;
-    Object.defineProperty(event, "clipboardData", { value: { files: [pngFile()] } });
-    fireEvent(window, event);
+    fireEvent.paste(window, { clipboardData: { files: [pngFile()] } });
     const intent = takeWorkspaceIntent();
     expect(intent?.file).toBeInstanceOf(File);
   });
 
   it("pasting non-image content is ignored", async () => {
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await waitFor(() => {
       expect(screen.getByTestId(selectors.home.root)).toBeInTheDocument();
     });
     const textFile = new File(["hi"], "n.txt", { type: "text/plain" });
-    const event = new Event("paste") as ClipboardEvent;
-    Object.defineProperty(event, "clipboardData", { value: { files: [textFile] } });
-    fireEvent(window, event);
+    fireEvent.paste(window, { clipboardData: { files: [textFile] } });
     expect(takeWorkspaceIntent()).toBeNull();
   });
 
   it("the sample button loads the default sample and opens it in its mode", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await user.click(screen.getByTestId(selectors.home.sampleButton));
     await waitFor(() => {
       expect(loadSampleFile).toHaveBeenCalledWith(DEFAULT_SAMPLE);
@@ -198,7 +196,7 @@ describe("HomeLaunchpad", () => {
   it("keeps the launchpad usable and reports an accessible error when a sample cannot load", async () => {
     const user = userEvent.setup();
     loadSampleFile.mockRejectedValueOnce(new Error("bundled sample unavailable"));
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
 
     await user.click(screen.getByTestId(selectors.home.sampleButton));
 
@@ -215,7 +213,7 @@ describe("HomeLaunchpad", () => {
     const user = userEvent.setup();
     const receipt = SAMPLES.find((s) => s.key === "receipt");
     expect(receipt).toBeDefined();
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await user.click(screen.getByTestId(selectors.home.sample({ key: "receipt" })));
     await waitFor(() => {
       expect(loadSampleFile).toHaveBeenCalledWith(receipt);
@@ -232,7 +230,7 @@ describe("HomeLaunchpad", () => {
         jobs: [makeJob({ id: "r1", state: JobState.SUCCEEDED, resultRef: "out/r1.png", operation: "upscale" })],
       }),
     );
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await waitFor(() => {
       expect(screen.getByTestId(selectors.home.recentList)).toBeInTheDocument();
     });
@@ -254,20 +252,19 @@ describe("HomeLaunchpad", () => {
         jobs: [makeJob({ id: "r1", state: JobState.SUCCEEDED, resultRef: "out/r1.png", operation: "upscale" })],
       }),
     );
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await waitFor(() => {
       expect(screen.getByTestId(selectors.home.recentList)).toBeInTheDocument();
     });
-    const img = screen.getByTestId(selectors.home.recentList).querySelector("img");
-    expect(img).not.toBeNull();
-    fireEvent.error(img as HTMLImageElement);
+    const img = requireElement(screen.getByTestId(selectors.home.recentList).querySelector("img"), HTMLImageElement);
+    fireEvent.error(img);
     // The onError handler hides the <li> ancestor of the broken thumbnail.
-    expect((img as HTMLImageElement).closest("li")?.getAttribute("hidden")).toBe("true");
+    expect(img.closest("li")?.getAttribute("hidden")).toBe("true");
   });
 
   it("the dropzone, choose, and camera buttons open their hidden file inputs; drag-leave resets state", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
 
     // Both the dropzone and the explicit Choose button proxy a click to the
     // hidden file input; the camera button proxies to the camera input.
@@ -294,7 +291,7 @@ describe("HomeLaunchpad", () => {
 
   it("capturing from the camera input opens the image in edit mode", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     await user.upload(screen.getByTestId(selectors.home.cameraInput), pngFile());
     const intent = takeWorkspaceIntent();
     expect(intent?.mode).toBe("edit");
@@ -303,7 +300,7 @@ describe("HomeLaunchpad", () => {
 
   it("the recent empty-state sample action also loads the default sample", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HomeLaunchpad />);
+    renderHome();
     const empty = await screen.findByTestId(selectors.home.recentEmpty);
     await user.click(within(empty).getByRole("button"));
     await waitFor(() => {
@@ -312,7 +309,7 @@ describe("HomeLaunchpad", () => {
   });
 
   it("has no accessibility violations", async () => {
-    const { container } = renderWithProviders(<HomeLaunchpad />);
+    const { container } = renderHome();
     await waitFor(() => {
       expect(screen.getByTestId(selectors.home.recentEmpty)).toBeInTheDocument();
     });

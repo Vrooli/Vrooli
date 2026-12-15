@@ -1,4 +1,5 @@
 import { selectors } from "../consts/selectors";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../consts/strings";
 import { ModelDefaultsCard } from "../features/models/ModelDefaultsCard";
 import { ResponsibleUsePanel } from "../features/settings/ResponsibleUsePanel";
@@ -80,7 +81,7 @@ function SettingsRadioGroup<T extends string>({
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((option) => (
-        <button
+        <RclButton
           key={option}
           type="button"
           role="radio"
@@ -94,7 +95,7 @@ function SettingsRadioGroup<T extends string>({
           }
         >
           {labelFor(option)}
-        </button>
+        </RclButton>
       ))}
     </div>
   );
@@ -133,7 +134,7 @@ export function SettingsPage() {
           onChange={setTheme}
           labelFor={(c) => t(THEME_CHOICE_LABEL[c])}
           testIdFor={(c) => selectors.settingsPage.themeOption({ choice: c })}
-        />
+         />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -142,7 +143,7 @@ export function SettingsPage() {
         </h3>
         <div role="radiogroup" aria-label={t(strings.locale.switcherLabel)} className="flex gap-2">
           {SUPPORTED_LOCALES.map((lng) => (
-            <button
+            <RclButton
               key={lng}
               type="button"
               role="radio"
@@ -156,7 +157,7 @@ export function SettingsPage() {
               }
             >
               {getLocaleConfig(lng).nativeLabel}
-            </button>
+            </RclButton>
           ))}
         </div>
       </div>
@@ -175,7 +176,7 @@ export function SettingsPage() {
             onChange={(fontScale) => setSettings({ fontScale })}
             labelFor={(c) => t(FONT_SCALE_LABEL[c])}
             testIdFor={(c) => selectors.settingsPage.fontScaleOption({ choice: c })}
-          />
+           />
         </div>
 
         <div className="flex flex-col gap-2">

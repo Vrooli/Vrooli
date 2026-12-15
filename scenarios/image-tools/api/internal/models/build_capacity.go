@@ -10,7 +10,7 @@ import (
 // work requires an exact, no-reclaim RAM claim and retains the shared lease
 // until the exporter exits.
 type BuildCapacityBroker interface {
-	AcquireNoReclaim(context.Context, string, int64, int64) (capacity.Lease, capacity.Verdict, error)
+	Admit(context.Context, capacity.Work) (capacity.RenewableLease, capacity.Verdict, error)
 	Close() error
 }
 

@@ -31,6 +31,7 @@ import (
 	"strings"
 	"time"
 
+	corestorage "github.com/vrooli/api-core/storage"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	"image-tools/internal/fetch"
 	"image-tools/internal/modelenv"
@@ -615,7 +616,7 @@ func (s *Scanner) Reclaim(ctx context.Context, id string) (Receipt, error) {
 			return Receipt{}, fmt.Errorf("modelstray: refusing to delete %s: managed copy does not match: %w", f.Path, err)
 		}
 	}
-	if err := os.RemoveAll(f.Path); err != nil {
+	if err := corestorage.RemoveTree(f.Path); err != nil {
 		if errors.Is(err, fs.ErrPermission) {
 			return Receipt{}, fmt.Errorf("modelstray: %s is protected (%v); request a storage-manager deletion grant for that path and retry", f.Path, err)
 		}
@@ -777,10 +778,10 @@ func compareRegularFiles(ctx context.Context, left, right string) error {
 
 func (s *Scanner) record(r Receipt) error {
 	p := ReceiptsPath(s.cfg.Root)
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
-	file, err := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	file, err := corestorage.OpenAppendFile(p, 0o644)
 	if err != nil {
 		return err
 	}
@@ -802,7 +803,7 @@ func moveTree(ctx context.Context, src, dst string, disk sharedcapacity.DiskJobA
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return false, err
 	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(filepath.Dir(dst), 0o755); err != nil {
 		return false, err
 	}
 	if err := renameNoReplace(src, dst); err == nil {

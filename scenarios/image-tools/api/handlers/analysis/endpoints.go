@@ -16,7 +16,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        analysisconnect.AnalysisServiceListAnalysisOperationsProcedure,
 		Method:      "POST",
 		Summary:     "List image→data analysis operations",
-		Description: "Returns the analysis operation catalog (ocr, nsfw_classify, probe) with each op's model-backing and default model.",
+		Description: "Returns the analysis operation catalog (including anonymous face_detection) with each op's model-backing and default model.",
 		Category:    "analysis",
 		Response: &module.Schema{
 			Type:       "object",
@@ -31,7 +31,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        "/api/v1/analysis/{operation}",
 		Method:      "POST",
 		Summary:     "Run an analysis operation on an uploaded image",
-		Description: "Executes one analysis op (ocr / nsfw_classify / probe) on a multipart-uploaded image. The `file` part carries the image bytes; the structured result is returned as AnalyzeResponse (protojson). `probe` is pure-Go and always available; `ocr`/`nsfw_classify` require their backend + model installed.",
+		Description: "Executes one analysis op on a multipart-uploaded image. The `file` part carries the image bytes; the structured result is returned as AnalyzeResponse (protojson). `probe` is pure-Go; model-backed operations require their backend and selected model. `face_detection` returns anonymous geometry only and does not recognize identity.",
 		Category:    "analysis",
 		Errors: []module.ErrorDesc{
 			{Status: 400, Code: "invalid_request", Description: "Malformed multipart form or missing image part"},

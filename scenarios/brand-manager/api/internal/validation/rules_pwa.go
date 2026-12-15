@@ -7,9 +7,7 @@ import (
 )
 
 // This file holds the accessibility-depth (dark mode) and PWA/mobile-theming
-// rules. They are all UI-surface-conditional (registered with surfaceUI) and
-// never error-severity: a missing dark mode or PWA polish is advisory, per the
-// branding severity contract.
+// rules. Broken launch settings are errors. Cosmetic polish is advisory.
 
 // ruleDarkModeContrast re-checks the core color pairings against the dark-scheme
 // overrides. It only fires when a dark block ships AND a pairing fails there —
@@ -116,64 +114,59 @@ func hasDarkMediaVariant(metas []metaTag) bool {
 // standaloneMetas are the two capability metas an installable PWA declares.
 var standaloneMetas = []string{"mobile-web-app-capable", "apple-mobile-web-app-capable"}
 
+func localManifest(href string) bool {
+	href = strings.TrimSpace(href)
+	return href != "" && !strings.Contains(href, ":") && !strings.HasPrefix(href, "//") && !strings.Contains(href, "\\")
+}
+
 // ruleStandaloneCapable requires BOTH the standard and Apple "web app capable"
 // metas so an installed PWA launches without browser chrome on every platform.
 func ruleStandaloneCapable(c *scanContext) (Finding, bool) {
 	var missing []string
 	for _, name := range standaloneMetas {
-		if v, ok := c.head().metaByName(name); !ok || strings.TrimSpace(v) == "" {
+		if v, ok := c.head().metaByName(name); !ok || !strings.EqualFold(strings.TrimSpace(v), "yes") {
 			missing = append(missing, name)
 		}
+	}
+	// A protected app needs its session cookie on the manifest fetch too.
+	if link, ok := c.head().linkByRel("manifest"); ok && localManifest(link.href) && !strings.EqualFold(link.crossOrigin, "use-credentials") {
+		missing = append(missing, "manifest crossorigin=use-credentials")
 	}
 	if len(missing) == 0 {
 		return Finding{}, false
 	}
+	severity := SeverityError
+	if _, linked := c.head().linkByRel("manifest"); !linked {
+		severity = SeverityInfo
+	}
 	return Finding{
-		Severity:               SeverityInfo,
-		Title:                  "Not declared as a standalone-capable web app",
-		Description:            "ui/index.html is missing a web-app-capable meta, so an installed PWA may launch inside browser chrome.",
+		Severity:               severity,
+		Title:                  "Incomplete standalone launch settings",
+		Description:            "Check both capability tags and local manifest credentials. A sign-in page returned instead of a manifest can leave browser controls visible.",
 		FilePath:               indexHTMLRel,
 		WhyItMatters:           "Both mobile-web-app-capable and apple-mobile-web-app-capable are needed for a chrome-free install across platforms.",
-		RecommendedRemediation: "Add the missing web-app-capable metas to ui/index.html.",
+		RecommendedRemediation: "Set both web-app-capable metas to yes and set crossorigin=use-credentials on the local manifest link. Add to Home Screen with Open as Web App enabled.",
 		Evidence:               map[string]any{"missing": missing},
 	}, true
 }
 
-const (
-	statusBarStyleMeta  = "apple-mobile-web-app-status-bar-style"
-	translucentStyle    = "black-translucent"
-	viewportFitCover    = "viewport-fit=cover"
-	safeAreaInsetMarker = "safe-area-inset"
-)
+const statusBarStyleMeta = "apple-mobile-web-app-status-bar-style"
 
-// ruleIOSStatusBarSafeArea fires when the translucent iOS status-bar style is
-// requested but the page does not opt into the full-bleed layout it requires:
-// viewport-fit=cover AND real env(safe-area-inset-*) usage. Without both, content
-// renders under the status bar / notch.
+// Keep the existing rule ID so existing scan and repair clients pick this up.
+// Safe-area padding protects layout but cannot disable the iOS scroll-edge blur.
 func ruleIOSStatusBarSafeArea(c *scanContext) (Finding, bool) {
-	style, ok := c.head().metaByName(statusBarStyleMeta)
-	if !ok || strings.TrimSpace(style) != translucentStyle {
-		return Finding{}, false // only the translucent style needs safe-area handling
-	}
-	viewport, _ := c.head().viewportContent()
-	missing := map[string]any{}
-	if !strings.Contains(strings.ReplaceAll(viewport, " ", ""), viewportFitCover) {
-		missing["viewport_fit_cover"] = true
-	}
-	if !c.uiCSSContains(safeAreaInsetMarker) {
-		missing["safe_area_inset_usage"] = true
-	}
-	if len(missing) == 0 {
+	style, _ := c.head().metaByName(statusBarStyleMeta)
+	if !strings.EqualFold(strings.TrimSpace(style), "black-translucent") {
 		return Finding{}, false
 	}
 	return Finding{
-		Severity:               SeverityWarning,
-		Title:                  "Translucent iOS status bar without safe-area handling",
-		Description:            "apple-mobile-web-app-status-bar-style is black-translucent but the layout does not opt into the safe area it requires (viewport-fit=cover + env(safe-area-inset-*)).",
+		Severity:               SeverityError,
+		Title:                  "Translucent iOS status bar can blur the header",
+		Description:            "Home Screen apps can retain black-translucent across updates even with safe-area padding.",
 		FilePath:               indexHTMLRel,
-		WhyItMatters:           "Under a translucent status bar, content renders beneath the clock/notch unless the page reserves the safe-area insets.",
-		RecommendedRemediation: "Add viewport-fit=cover to the viewport meta and pad the layout with env(safe-area-inset-*).",
-		Evidence:               missing,
+		WhyItMatters:           "The iPhone scroll-edge effect can obscure navigation and badges.",
+		RecommendedRemediation: "Set apple-mobile-web-app-status-bar-style to default. Test a new Home Screen icon with Open as Web App enabled and verify both a sharp header and no Safari toolbar.",
+		Evidence:               map[string]any{"status_bar_style": style},
 	}, true
 }
 
@@ -198,16 +191,24 @@ func ruleManifestCompleteness(c *scanContext) (Finding, bool) {
 			missing = append(missing, key)
 		}
 	}
+	_, toolbar := withoutBrowserControls(obj)
+	if toolbar {
+		missing = append(missing, "display_override")
+	}
 	if !manifestHasMaskableIcon(obj) {
 		missing = append(missing, "icons[maskable]")
 	}
 	if len(missing) == 0 {
 		return Finding{}, false
 	}
+	severity := SeverityWarning
+	if toolbar || !manifestHasKey(obj, "display") {
+		severity = SeverityError
+	}
 	return Finding{
-		Severity:               SeverityWarning,
-		Title:                  "Web-app manifest is incomplete",
-		Description:            "The manifest is missing fields needed for an installable, shareable PWA.",
+		Severity:               severity,
+		Title:                  "Web-app manifest has missing or invalid fields",
+		Description:            "Use standalone or fullscreen display to avoid a browser toolbar and supply all required launch fields.",
 		FilePath:               rel,
 		WhyItMatters:           "Incomplete manifests degrade the install prompt, home-screen icon, and themed launch.",
 		RecommendedRemediation: "Fill the missing manifest fields; generate the 192/512 + maskable icon set from the logo.",
@@ -217,6 +218,9 @@ func ruleManifestCompleteness(c *scanContext) (Finding, bool) {
 
 func manifestHasKey(obj map[string]any, key string) bool {
 	v, ok := obj[key]
+	if key == "display" {
+		return v == "standalone" || v == "fullscreen"
+	}
 	if !ok || v == nil {
 		return false
 	}
@@ -269,4 +273,16 @@ func ruleManifestIdentity(c *scanContext) (Finding, bool) {
 		RecommendedRemediation: "Remove id; it then defaults to the resolved start_url, which equals the origin at a host root (existing installs keep their identity) and the app's own prefix behind a proxy.",
 		Evidence:               map[string]any{"id": id},
 	}, true
+}
+
+// Keep desktop-specific modes and their order when repairing a phone launch.
+func withoutBrowserControls(obj map[string]any) ([]any, bool) {
+	modes, _ := obj["display_override"].([]any)
+	var kept []any
+	for _, mode := range modes {
+		if mode != "minimal-ui" && mode != "browser" {
+			kept = append(kept, mode)
+		}
+	}
+	return kept, len(kept) != len(modes)
 }

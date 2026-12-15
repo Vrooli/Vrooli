@@ -21,6 +21,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/blobstore"
 	testdb "github.com/vrooli/api-core/databasetest"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	"google.golang.org/protobuf/encoding/protojson"
 	internalai "image-tools/internal/ai"
@@ -290,7 +291,9 @@ func TestSegment_ManagedInstallSAM2DurableJob(t *testing.T) {
 	var capacityBroker capacity.Broker
 	if qualifyGPU {
 		hostProbe = capabilities.NewCLIProbe()
-		capacityBroker = &capacity.CLIBroker{}
+		ledger := capacity.NewLedgerBroker(&sharedcapacity.HostBroker{})
+		t.Cleanup(func() { _ = ledger.Close() })
+		capacityBroker = ledger
 		host, probeErr := hostProbe.Inventory(context.Background())
 		if probeErr != nil {
 			t.Fatalf("native GPU inventory: %v", probeErr)

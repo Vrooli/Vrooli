@@ -69,7 +69,7 @@ func (s *Service) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, erro
 	}
 	threads := cpuThreadsFor(job.Operation)
 	var chosen *models.Model
-	if job.Operation == OpNSFW || job.Operation == OpOCR {
+	if job.Operation == OpNSFW || job.Operation == OpOCR || job.Operation == OpFaceDetection {
 		var modelIDs []string
 		if job.Operation == OpNSFW {
 			modelIDs = s.profile.ClassifierIDs()
@@ -77,7 +77,7 @@ func (s *Service) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, erro
 				modelIDs = []string{"falconsai-nsfw"}
 			}
 		} else {
-			selected, err := s.selectOperationModel(ctx, OpOCR)
+			selected, err := s.selectOperationModel(ctx, job.Operation)
 			if err != nil {
 				return admission, err
 			}
@@ -152,7 +152,7 @@ func (s *Service) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, erro
 	ram, cpuMilli := capacity.ApplyResourceFloor(ctx, ram, int64(threads)*1000)
 	if s.acquireCapacity != nil {
 		var err error
-		scope, err = s.acquireCapacity(ctx, sharedcapacity.Request{OwnerID: "image-tools:" + job.ID + ":analysis", RAMBytes: ram, CPUMilli: cpuMilli, Priority: string(job.Priority), NoReclaim: true})
+		scope, err = s.acquireCapacity(ctx, sharedcapacity.Work{OwnerID: "image-tools:" + job.ID + ":analysis", Tier: job.Priority.Tier(), Demand: sharedcapacity.Demand{RAMBytes: ram, CPUMilli: cpuMilli}, NoReclaim: true})
 		if err != nil {
 			var unavailable *sharedcapacity.UnavailableError
 			if errors.As(err, &unavailable) {

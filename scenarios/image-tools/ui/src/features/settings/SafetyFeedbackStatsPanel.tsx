@@ -1,4 +1,5 @@
 import { selectors } from "../../consts/selectors";
+import { Table as RclTable } from "@vrooli/react-component-library/Table/1";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import type { SafetyFeedbackStats } from "../../api/safetyFeedback";
@@ -56,7 +57,7 @@ function StatsBody({ stats }: { stats: SafetyFeedbackStats }) {
           <h4 className="text-xs font-semibold uppercase text-app-muted-foreground">
             {t(strings.settings.safetyFeedback.byReason)}
           </h4>
-          <table className="w-full text-sm">
+          <RclTable className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-app-muted-foreground">
                 <th className="py-1 font-medium">{t(strings.settings.safetyFeedback.reason)}</th>
@@ -77,7 +78,7 @@ function StatsBody({ stats }: { stats: SafetyFeedbackStats }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </RclTable>
         </div>
       ) : null}
 
@@ -86,7 +87,7 @@ function StatsBody({ stats }: { stats: SafetyFeedbackStats }) {
           <h4 className="text-xs font-semibold uppercase text-app-muted-foreground">
             {t(strings.settings.safetyFeedback.byProfile)}
           </h4>
-          <table className="w-full text-sm">
+          <RclTable className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-app-muted-foreground">
                 <th className="py-1 font-medium">{t(strings.settings.safetyFeedback.profile)}</th>
@@ -107,7 +108,7 @@ function StatsBody({ stats }: { stats: SafetyFeedbackStats }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </RclTable>
         </div>
       ) : null}
 
@@ -116,15 +117,19 @@ function StatsBody({ stats }: { stats: SafetyFeedbackStats }) {
   );
 }
 
+export type SafetyFeedbackStatsPanelState =
+  | { kind: "loading" }
+  | { kind: "error" }
+  | { kind: "loaded"; stats: SafetyFeedbackStats };
+
 /**
  * Read-only calibration panel: how often the reviewer's refusals/flags were
  * judged wrong, split by reason code and reviewer profile. The labels come from
  * the Activity control (or `image-tools safety feedback`); the corpus export is
  * the handoff to `scripts/safety-corpus-replay.py`.
  */
-export function SafetyFeedbackStatsPanel() {
+export function SafetyFeedbackStatsPanelView({ state }: { state: SafetyFeedbackStatsPanelState }) {
   const { t } = useTranslation();
-  const query = useSafetyFeedbackStats();
 
   return (
     <section
@@ -136,17 +141,27 @@ export function SafetyFeedbackStatsPanel() {
         {t(strings.settings.safetyFeedback.heading)}
       </h3>
       <p className="text-sm text-app-muted-foreground">{t(strings.settings.safetyFeedback.description)}</p>
-      {query.isLoading ? (
+      {state.kind === "loading" ? (
         <p data-testid={selectors.responsibleUse.feedbackLoading} className="text-sm text-app-muted-foreground">
           {t(strings.settings.safetyFeedback.loading)}
         </p>
-      ) : query.error || !query.data ? (
+      ) : state.kind === "error" ? (
         <p data-testid={selectors.responsibleUse.feedbackError} className="text-sm text-app-danger">
           {t(strings.settings.safetyFeedback.error)}
         </p>
       ) : (
-        <StatsBody stats={query.data} />
+        <StatsBody stats={state.stats} />
       )}
     </section>
   );
+}
+
+export function SafetyFeedbackStatsPanel() {
+  const query = useSafetyFeedbackStats();
+  const state: SafetyFeedbackStatsPanelState = query.isLoading
+    ? { kind: "loading" }
+    : query.error || !query.data
+      ? { kind: "error" }
+      : { kind: "loaded", stats: query.data };
+  return <SafetyFeedbackStatsPanelView state={state} />;
 }

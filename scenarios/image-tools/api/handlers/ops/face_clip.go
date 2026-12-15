@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/schedule"
+	corestorage "github.com/vrooli/api-core/storage"
 
 	"image-tools/internal/ai"
 	"image-tools/internal/jobs"
@@ -173,7 +174,7 @@ func (h videoJobs) transformReferenceClip(ctx context.Context, tools video.Tools
 		return video.Info{}, false, fmt.Errorf("reference review: %s", decision.Reason)
 	}
 	reference := filepath.Join(work, "reference")
-	if err := os.WriteFile(reference, data, 0600); err != nil {
+	if err := corestorage.WriteFileAtomic(reference, data, corestorage.SecretFilePerm); err != nil {
 		return video.Info{}, false, err
 	}
 	ctx, err = prepare()

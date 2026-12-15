@@ -97,41 +97,9 @@ check the change in the print proof and verify the EPUB projection and its
 links separately. Paragraphs that share text across formats should show the
 replacement in both proofs.
 
-To stage the verified draft with the shared renderer, point
-`BOOK_RENDERER_DIR` at the trusted research Studio adapter directory.
-Use a fresh output root and a revision version distinct from the base.
-
-```bash
-PYTHONPATH=src python3 -m book_studio.render_draft chapter-draft.json \
-  --store-dir "$BOOK_STUDIO_EDITION_STORE" --renderer-dir "$BOOK_RENDERER_DIR" \
-  --version "$REVISION_VERSION" --output "$OUTPUT_ROOT/$REVISION_VERSION"
-python3 "$BOOK_RENDERER_DIR/export_revision.py" "$OUTPUT_ROOT/$REVISION_VERSION" \
-  --output "$OUTPUT_ROOT/proofs" --version "$REVISION_VERSION" --format trade \
-  --print-locators --epub-chapters --epubcheck "$EPUBCHECK_JAR"
-```
-
-The preview command verifies the base edition and its renderer configuration.
-The shared exporter independently checks preview identity before exposing the
-proof files. This replay uses a local toolchain and writes to the chosen output
-root.
-
-Bring the freshly exported trade package back into the review catalog with the
-same draft and edition store. The renderer importer verifies the package and
-builds its PDF page map. Book Studio then checks the manuscript against the
-note-backed draft and retains the origin in the imported manifest.
-
-```bash
-PYTHONPATH=src python3 -m book_studio.intake_revision chapter-draft.json \
-  "$OUTPUT_ROOT/proofs/$BOOK_ID/$REVISION_VERSION/trade" \
-  --store-dir "$BOOK_STUDIO_EDITION_STORE" --renderer-dir "$BOOK_RENDERER_DIR" \
-  --version "$REVISION_VERSION"
-```
-
-The returned edition ID identifies the revision proof available for comparison.
-Setting the revision current is a separate review action.
-
-The complete verified proof path is also available as one command. It retains
-the base edition’s export format, print locator setting, and EPUB spine mode.
+The verified proof path is one in-process build function. It retains the base
+edition’s export format, print locator setting, and EPUB spine mode. Use a
+revision version distinct from the base.
 
 ```bash
 PYTHONPATH=src python3 -m book_studio.build_revision chapter-draft.json \
@@ -139,9 +107,9 @@ PYTHONPATH=src python3 -m book_studio.build_revision chapter-draft.json \
   --version "$REVISION_VERSION" --epubcheck "$EPUBCHECK_JAR"
 ```
 
-It emits the imported edition ID after the shared print and EPUB build
-succeeds. The EPUBCheck report is retained with the edition. The temporary
-preview and export are cleaned up, and selection remains a separate action.
+It emits the imported edition ID after the local engine builds the HTML, PDF,
+and EPUB and the EPUBCheck report passes. Preview, export, and import run in the
+same Python build call. Selection remains a separate review action.
 
 The authenticated build endpoint accepts `replacement` and a three-part
 `version` at `POST /api/editions/{edition}/notes/{note}/build`. It returns
@@ -160,7 +128,9 @@ checks that the base remains current, and downloads the fresh PDF and EPUB.
 
 For a managed local runtime, put `renderer.json` in the Book Studio scenario
 data directory alongside `editions/`. Supply absolute paths for the trusted
-adapter directory, EPUBCheck JAR, and optional Python executable.
+renderer support directory, EPUBCheck JAR, and optional Python executable.
+The support directory provides the retained-edition import and PDF page-map
+helpers; preview and package rendering run from the scenario engine.
 
 ```json
 {

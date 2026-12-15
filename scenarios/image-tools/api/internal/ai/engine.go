@@ -31,6 +31,7 @@ import (
 	"image-tools/internal/storage"
 
 	"github.com/google/uuid"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // BlobStore is the persistence surface the engine needs (satisfied by
@@ -1216,7 +1217,7 @@ func (e *Engine) fetchToFile(ctx context.Context, dir, name, key string) (string
 		ext = ".png"
 	}
 	path := filepath.Join(dir, name+ext)
-	f, err := os.Create(path)
+	f, err := corestorage.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return "", fmt.Errorf("ai: create input file: %w", err)
 	}

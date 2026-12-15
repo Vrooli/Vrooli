@@ -1,9 +1,9 @@
-import { type JsonValue, fromJson } from "@bufbuild/protobuf";
+import { fromJson } from "@bufbuild/protobuf";
 import { buildApiUrl } from "@vrooli/api-base";
 import { ResponseSchema } from "@vrooli/proto-types/image-tools/v1/health/health_pb";
 import type { Response as HealthResponse } from "@vrooli/proto-types/image-tools/v1/health/health_pb";
 
-import { API_BASE, PROTO_READ_OPTIONS, decodeApiError } from "./client";
+import { API_BASE, PROTO_READ_OPTIONS, decodeApiError, toJsonValue } from "./client";
 
 export async function fetchHealth(): Promise<HealthResponse> {
   const res = await fetch(buildApiUrl("/health", { baseUrl: API_BASE }), {
@@ -13,7 +13,7 @@ export async function fetchHealth(): Promise<HealthResponse> {
   if (!res.ok) {
     throw await decodeApiError(res);
   }
-  return fromJson(ResponseSchema, (await res.json()) as JsonValue, PROTO_READ_OPTIONS);
+  return fromJson(ResponseSchema, toJsonValue(await res.json()), PROTO_READ_OPTIONS);
 }
 
 export type { HealthResponse };

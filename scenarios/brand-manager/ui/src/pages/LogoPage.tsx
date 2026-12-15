@@ -15,6 +15,7 @@ import { LogoCompare } from "../features/logo/LogoCompare";
 import { LogoExploreForm } from "../features/logo/LogoExploreForm";
 import { LogoRefinePanel } from "../features/logo/LogoRefinePanel";
 import { LogoTargetPreview } from "../features/logo/LogoTargetPreview";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const MAX_COMPARE = 4;
 const GALLERY_LIMIT = 48;
@@ -84,24 +85,17 @@ export function LogoPage() {
         </h2>
         <label className="flex items-center gap-2 text-sm text-slate-400">
           {t(strings.logo.brandLabel)}
-          <select
+          <RclSelect options={[{ value: "", label: String(t(strings.logo.brandPlaceholder)) }, ...brands.map((brand) => ({ value: String(brand.id), label: String(brand.name) }))]}
             data-testid={selectors.logo.brandSelect}
             value={selectedBrandId}
-            onChange={(event) => {
-              const value = event.target.value;
+            onValueChange={(selectedValue) => {
+              const value = selectedValue;
               setSearchParams(value ? { brand: value } : {}, { replace: true });
               setCompareIds([]);
               setRefineTarget(null);
             }}
             className="rounded-control border border-white/10 bg-black/30 px-2 py-1 text-sm text-slate-200"
-          >
-            <option value="">{t(strings.logo.brandPlaceholder)}</option>
-            {brands.map((brand) => (
-              <option key={brand.id} value={brand.id}>
-                {brand.name}
-              </option>
-            ))}
-          </select>
+          ></RclSelect>
         </label>
         {brandsQuery.error && (
           <p className="text-sm text-red-400">{errorMessage(brandsQuery.error, t)}</p>

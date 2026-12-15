@@ -15,6 +15,7 @@ import (
 
 	"github.com/disintegration/imaging"
 	"image-tools/internal/ops"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 const maxFrameOperations = 4
@@ -156,7 +157,7 @@ func (t Tools) renderFrameOperations(ctx context.Context, decodeArgs []string, i
 	videoOutput := output
 	var scratchDir string
 	if audio {
-		dir, mkdirErr := os.MkdirTemp(filepath.Dir(output), ".video-audio-")
+		dir, mkdirErr := corestorage.CreateTempDir(filepath.Dir(output), ".video-audio-")
 		if mkdirErr != nil {
 			return Info{}, mkdirErr
 		}
@@ -174,12 +175,12 @@ func (t Tools) renderFrameOperations(ctx context.Context, decodeArgs []string, i
 			stopProcess(cancel, encoder)
 		}
 		if scratchDir != "" {
-			if cleanupErr := os.RemoveAll(scratchDir); cleanupErr != nil {
+			if cleanupErr := corestorage.RemoveTree(scratchDir); cleanupErr != nil {
 				err = errors.Join(err, cleanupErr)
 			}
 		}
 		if err != nil {
-			if cleanupErr := os.Remove(output); cleanupErr != nil && !errors.Is(cleanupErr, os.ErrNotExist) {
+			if cleanupErr := corestorage.RemoveFile(output); cleanupErr != nil && !errors.Is(cleanupErr, os.ErrNotExist) {
 				err = errors.Join(err, cleanupErr)
 			}
 		}

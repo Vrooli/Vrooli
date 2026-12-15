@@ -25,7 +25,11 @@ describe("api/health.fetchHealth", () => {
     await fetchHealth();
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    const call = fetchSpy.mock.calls[0];
+    if (!call || typeof call[0] !== "string" || typeof call[1] !== "object" || call[1] === null) {
+      throw new Error("Expected fetch URL and request options");
+    }
+    const [url, init] = call;
     expect(url).toMatch(/\/health$/);
     expect(init).toMatchObject({
       method: "GET",

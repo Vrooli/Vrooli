@@ -1,4 +1,5 @@
 import { Check, X } from "lucide-react";
+import { Table as RclTable } from "@vrooli/react-component-library/Table/1";
 
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -86,7 +87,7 @@ function PolicyBody({ policy }: { policy: SafetyPolicy }) {
           {t(strings.settings.responsibleUse.weightsHeading)}
         </h4>
         {policy.opWeights.length > 0 ? (
-          <table data-testid={selectors.responsibleUse.weights} className="w-full text-sm">
+          <RclTable data-testid={selectors.responsibleUse.weights} className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-app-muted-foreground">
                 <th className="py-1 font-medium">
@@ -107,7 +108,7 @@ function PolicyBody({ policy }: { policy: SafetyPolicy }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </RclTable>
         ) : (
           <p className="text-sm text-app-muted-foreground">
             {t(strings.settings.responsibleUse.empty)}

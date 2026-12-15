@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	corestorage "github.com/vrooli/api-core/storage"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	"image-tools/internal/diskpolicy"
 	"image-tools/internal/modelenv"
@@ -85,7 +86,7 @@ func (a Acquirer) EnsureCompanions(ctx context.Context, source Source, emit func
 		return fmt.Errorf("fetch: the configured repository fetcher cannot place hub companions in the managed cache")
 	}
 	hub := HubCacheDir()
-	if err := os.MkdirAll(hub, 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(hub, 0o755); err != nil {
 		return err
 	}
 	for _, c := range missing {
@@ -100,10 +101,10 @@ func (a Acquirer) EnsureCompanions(ctx context.Context, source Source, emit func
 		// A pinned companion is "main" in the managed cache: libraries resolve a
 		// repo id offline through refs/main, which a by-SHA download never writes.
 		repoDir := filepath.Dir(filepath.Dir(dir))
-		if err := os.MkdirAll(filepath.Join(repoDir, "refs"), 0o755); err != nil {
+		if err := corestorage.EnsureDirectory(filepath.Join(repoDir, "refs"), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(repoDir, "refs", "main"), []byte(c.Revision), 0o644); err != nil {
+		if err := corestorage.WriteFileAtomic(filepath.Join(repoDir, "refs", "main"), []byte(c.Revision), 0o644); err != nil {
 			return err
 		}
 		size, err := directoryBytes(repoDir)
@@ -111,7 +112,7 @@ func (a Acquirer) EnsureCompanions(ctx context.Context, source Source, emit func
 			return err
 		}
 		if size > HuggingFaceCacheAllowanceBytes {
-			return errors.Join(fmt.Errorf("fetch: hub companion %s took %d bytes, above the %d-byte companion allowance: narrow its allow_patterns", c.RepoID, size, HuggingFaceCacheAllowanceBytes), os.RemoveAll(filepath.Dir(filepath.Dir(dir))))
+			return errors.Join(fmt.Errorf("fetch: hub companion %s took %d bytes, above the %d-byte companion allowance: narrow its allow_patterns", c.RepoID, size, HuggingFaceCacheAllowanceBytes), corestorage.RemoveTree(filepath.Dir(filepath.Dir(dir))))
 		}
 	}
 	return nil
@@ -128,14 +129,14 @@ func RepairCompanions(ctx context.Context, admit sharedcapacity.DiskJobAdmitter,
 		return errors.New("fetch: shared host disk admission is unavailable; refusing to fetch hub companions")
 	}
 	hub := HubCacheDir()
-	if err := os.MkdirAll(hub, 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(hub, 0o755); err != nil {
 		return err
 	}
 	canonical, err := canonicalDiskJobPath(hub)
 	if err != nil {
 		return err
 	}
-	lease, err := ReserveAttempt(ctx, admit, diskpolicy.Resolve(os.Getenv).Request(owner, job, []sharedcapacity.DiskJobPath{{Path: canonical, Role: "huggingface-hub-cache", PeakBytes: HuggingFaceCacheAllowanceBytes}}))
+	lease, err := ReserveAttempt(ctx, admit, diskpolicy.Request(owner, job, []sharedcapacity.DiskJobPath{{Path: canonical, Role: "huggingface-hub-cache", PeakBytes: HuggingFaceCacheAllowanceBytes}}))
 	if err != nil {
 		return fmt.Errorf("fetch: reserve disk for hub companions: %w", err)
 	}

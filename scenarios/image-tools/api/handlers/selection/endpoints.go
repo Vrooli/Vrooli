@@ -64,6 +64,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "Image bytes cannot ride a proto field; the request is multipart. The result metadata is proto-typed (SegmentResult).",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request: module.RESTPayload{
+					ProtoFullName: "vrooli.image_tools.v1.selection.SegmentParams",
 					Transport:   "multipart/form-data",
 					Conformance: "transport_only",
 				},

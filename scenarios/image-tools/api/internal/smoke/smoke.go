@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	corestorage "github.com/vrooli/api-core/storage"
 	"github.com/vrooli/envkit-go"
 )
 
@@ -116,5 +117,5 @@ func WriteVerdict(modelDir string, v Verdict) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(modelDir, VerdictFile), append(data, '\n'), 0o644)
+	return corestorage.WriteFileAtomic(filepath.Join(modelDir, VerdictFile), append(data, '\n'), 0o644)
 }

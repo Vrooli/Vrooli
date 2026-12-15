@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child';
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 import App from "./App";
 import "./index.css";
 
@@ -18,6 +19,7 @@ if (typeof window !== 'undefined' && window.parent !== window && !window.__bedti
   window.__bedtimeStoryBridgeInitialized = true;
 }
 
+initSpatialNav();
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <App />

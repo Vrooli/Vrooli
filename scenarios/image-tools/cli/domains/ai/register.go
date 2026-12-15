@@ -3,27 +3,34 @@ package ai
 import (
 	"fmt"
 
-	"image-tools/cli/internal/cmdmerge"
-
 	"github.com/vrooli/cli-core/cliapp"
 )
 
 // Register builds the ai subcommand group. `list` is bound from the manifest to
-// the AIService.ListAIOperations Connect RPC; the per-operation submit commands
-// drive the REST multipart edge and are appended directly from the generated
-// table (cli-manifest binds only Connect calls, so these cannot be declared there).
+// the AIService.ListAIOperations Connect RPC; generated REST submit operations
+// use the manifest's handler-family bindings and argument declarations.
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
 	bindings := map[string]func(cliapp.RunContext) error{
 		"AIService.ListAIOperations": h.list,
 		"AIService.SubmitStoredAI":   h.submitStored,
 	}
-	group, err := cliapp.LoadFromManifest(manifest, GroupName, bindings)
+	group, err := cliapp.LoadFromManifestWithHandlerFamilies(manifest, GroupName, bindings, map[string]cliapp.ManifestHandlerFamily{
+		"ai-submit": h.submitFamily,
+	})
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("ai: load from manifest: %w", err)
 	}
-	group = cmdmerge.Overlay(group, h.submitCommands())
 	return group, nil
+}
+
+func (h *handlers) submitFamily(operation string) (func(cliapp.RunContext) error, bool) {
+	for _, spec := range generatedSubmitSpecs {
+		if spec.Op == operation {
+			return h.submit(spec.Op, spec.NeedsInput, spec.NeedsMask, spec.NeedsReference), true
+		}
+	}
+	return nil, false
 }
 
 func inputArg() cliapp.Positional {
@@ -86,6 +93,8 @@ var submitFlagDefs = map[string]cliapp.Flag{
 	"seed":                     {Name: "seed", Description: "RNG seed (0 = random)"},
 	"width":                    {Name: "width", Description: "Output width in px"},
 	"height":                   {Name: "height", Description: "Output height in px"},
+	"width-in":                 {Name: "width-in", Description: "Placed print width in inches (book-art recipes)"},
+	"height-in":                {Name: "height-in", Description: "Placed print height in inches (book-art recipes)"},
 	"steps":                    {Name: "steps", Description: "Sampler steps"},
 	"cfg-scale":                {Name: "cfg-scale", Description: "Prompt-adherence strength"},
 	"variations":               {Name: "variations", Description: "Number of outputs to produce"},

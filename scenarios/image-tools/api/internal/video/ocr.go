@@ -3,10 +3,10 @@ package video
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"image-tools/internal/analysis"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 const OCROperation = "video_ocr"
@@ -54,7 +54,7 @@ func (t Tools) RecognizeText(ctx context.Context, input, scratchDir string, requ
 	err := visitSampleCommands(input, source, request.TimestampsMS, "", func(i int, args []string) error {
 		path := filepath.Join(scratchDir, fmt.Sprintf("ocr-%02d.png", i))
 		_, err := t.decodeFrames(ctx, args, func(frame []byte) error {
-			return os.WriteFile(path, frame, 0600)
+			return corestorage.WriteFileAtomic(path, frame, 0600)
 		})
 		if err != nil {
 			return err

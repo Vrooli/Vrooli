@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Star } from "lucide-react";
+import { create } from "@bufbuild/protobuf";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { MAX_RATING, MAX_RATING_NOTE, type JobRating } from "../../api/jobs";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { JobRatingSchema } from "@vrooli/proto-types/image-tools/v1/jobs/jobs_pb";
+import { MAX_RATING, MAX_RATING_NOTE, RATING_ACTOR, type JobRating } from "../../api/jobs";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -63,7 +67,7 @@ export function JobRatingControl({ jobId, client = liveRatingClient, className }
     setError(null);
     try {
       const stored = await client.rate(jobId, score, text);
-      setRating(stored ?? ({ jobId, score, note: text } as JobRating));
+      setRating(stored ?? create(JobRatingSchema, { jobId, score, note: text, ratedBy: RATING_ACTOR }));
     } catch (err) {
       setError(errorMessage(err, t));
     } finally {
@@ -106,7 +110,7 @@ export function JobRatingControl({ jobId, client = liveRatingClient, className }
 
       <div role="group" aria-label={t(strings.workspace.rating.groupLabel)} className="flex items-center gap-1">
         {SCORES.map((value) => (
-          <button
+          <RclButton
             key={value}
             type="button"
             data-testid={selectors.workspace.ratingScore({ score: value })}
@@ -117,8 +121,8 @@ export function JobRatingControl({ jobId, client = liveRatingClient, className }
             // 44px square: the minimum comfortable touch target on a phone.
             className="flex h-11 w-11 items-center justify-center rounded-control text-app-warning hover:bg-app-surface-muted disabled:opacity-60"
           >
-            <Star aria-hidden="true" className={cn("h-6 w-6", value <= score ? "fill-current" : "fill-transparent")} />
-          </button>
+            <Star aria-hidden="true" className={cn("h-6 w-6", value <= score ? "fill-current" : "fill-transparent")}  />
+          </RclButton>
         ))}
       </div>
 
@@ -126,7 +130,7 @@ export function JobRatingControl({ jobId, client = liveRatingClient, className }
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
             {t(strings.workspace.rating.noteLabel)}
-            <textarea
+            <RclTextarea
               data-testid={selectors.workspace.rating.note}
               value={note}
               maxLength={MAX_RATING_NOTE}

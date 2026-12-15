@@ -1,6 +1,6 @@
 # Book Studio
 
-Review exact book editions, anchored notes, and reproducible proofs.
+Build and review exact book editions with data-driven book types, covers, print profiles, composition checks, anchored notes, and reproducible proofs. Retained books live in the project edition store (`~/.vrooli/data/vrooli/book-studio/editions`), indexed by `catalog.json`; shared type guidance lives in `packages/book-interiors`.
 
 This scenario was generated from the `python-uv-react-vite` template and packages
 the standard full-stack Vrooli scenario shape:
@@ -16,6 +16,22 @@ the standard full-stack Vrooli scenario shape:
 > owns the first-session initialization protocol — charter, requirements,
 > domain map, design language, placeholder replacement, and first real
 > vertical slice. Run `make orient` for a machine-readable gate status.
+
+
+## Book types, templates, and library
+
+Book Studio reads type templates and critic checks from `packages/book-interiors`, the shared repository data package. Add or edit a template there and run its generator; Book Studio presets, skill references, and checks consume the same data.
+
+```bash
+node packages/book-interiors/bin/rules.mjs templates list
+node packages/book-interiors/bin/rules.mjs checks list --applies picture-book --severity blocker
+node packages/book-interiors/bin/rules.mjs references generate --out scenarios/book-studio/skills/book-studio-book-design/references
+cd scenarios/book-studio
+PYTHONPATH=api/src/book_studio/engine python3 -m template_book api/src/book_studio/engine/source/template-picture-book-sample.json --html /tmp/sample.html
+PYTHONPATH=api/src python3 -m book_studio.library --store-dir ~/.vrooli/data/vrooli/book-studio/editions catalog --output docs/library/catalog.json
+```
+
+See [`docs/guides/book-type-system.md`](docs/guides/book-type-system.md) for the ownership table, add-a-type workflow, calibration pairs, and library import commands. See [`docs/library/CATALOG.md`](docs/library/CATALOG.md) for the current book/rating inventory.
 
 ## Local edition review
 

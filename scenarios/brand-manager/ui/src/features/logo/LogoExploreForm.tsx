@@ -5,9 +5,14 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { exploreCandidates } from "../../api/candidates";
 import { listBrands } from "../../api/brands";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 interface LogoExploreFormProps {
   brandId: string;
@@ -70,7 +75,7 @@ export function LogoExploreForm({ brandId }: LogoExploreFormProps) {
       <h3 className="text-sm font-medium text-slate-400">{t(strings.logo.exploreTitle)}</h3>
       <label className="flex flex-col gap-1 text-xs text-slate-400">
         {t(strings.logo.briefLabel)}
-        <input
+        <RclInput
           data-testid={selectors.logo.briefInput}
           value={brief}
           onChange={(event) => setBrief(event.target.value)}
@@ -80,7 +85,7 @@ export function LogoExploreForm({ brandId }: LogoExploreFormProps) {
       </label>
       <label className="flex flex-col gap-1 text-xs text-slate-400">
         {t(strings.logo.conceptsLabel)}
-        <textarea
+        <RclTextarea
           data-testid={selectors.logo.conceptsInput}
           value={conceptsText}
           onChange={(event) => setConceptsText(event.target.value)}
@@ -91,24 +96,17 @@ export function LogoExploreForm({ brandId }: LogoExploreFormProps) {
       </label>
       <label className="flex flex-col gap-1 text-xs text-slate-400">
         {t(strings.logo.styleReferenceLabel)}
-        <select
+        <RclSelect options={[{ value: "", label: String(t(strings.logo.styleReferenceNone)) }, ...(references.data ?? []).map((brand) => ({ value: String(brand.id), label: String(brand.identity?.displayName || brand.name) }))]}
           data-testid={selectors.logo.styleReferenceSelect}
           value={styleReferenceBrand}
-          onChange={(event) => setStyleReferenceBrand(event.target.value)}
+          onValueChange={(selectedValue) => setStyleReferenceBrand(selectedValue)}
           className="rounded-control border border-white/10 bg-black/30 px-2 py-1 text-sm text-slate-200"
-        >
-          <option value="">{t(strings.logo.styleReferenceNone)}</option>
-          {(references.data ?? []).map((brand) => (
-            <option key={brand.id} value={brand.id}>
-              {brand.identity?.displayName || brand.name}
-            </option>
-          ))}
-        </select>
+        ></RclSelect>
       </label>
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-xs text-slate-400">
           {t(strings.logo.variationsLabel)}
-          <input
+          <RclInput
             data-testid={selectors.logo.variationsInput}
             type="number"
             min={1}
@@ -118,15 +116,7 @@ export function LogoExploreForm({ brandId }: LogoExploreFormProps) {
             className="w-16 rounded-control border border-white/10 bg-black/30 px-2 py-1 text-sm text-slate-200"
           />
         </label>
-        <label className="flex items-center gap-2 text-xs text-slate-400">
-          <input
-            type="checkbox"
-            checked={preferVector}
-            disabled={styleReferenceBrand !== ""}
-            onChange={(event) => setPreferVector(event.target.checked)}
-          />
-          {t(strings.logo.preferVectorLabel)}
-        </label>
+        <RclCheckbox className="flex items-center gap-2 text-xs text-slate-400" label={<>{t(strings.logo.preferVectorLabel)}</>} checked={preferVector} disabled={styleReferenceBrand !== ""} onChange={(event) => setPreferVector(event.target.checked)} />
       </div>
       {explore.error && <p className="text-sm text-red-400">{errorMessage(explore.error, t)}</p>}
       {(explore.data?.warnings ?? []).map((warning) => (

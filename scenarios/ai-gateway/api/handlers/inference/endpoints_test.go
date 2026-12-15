@@ -3,6 +3,8 @@ package inference
 import (
 	"strings"
 	"testing"
+
+	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 )
 
 func TestInferenceEndpointDescriptorsExposeProfileAndPrivacyContract(t *testing.T) {
@@ -33,6 +35,13 @@ func TestInferenceEndpointDescriptorsExposeProfileAndPrivacyContract(t *testing.
 func TestInferenceEmbedDescriptorDocumentsLocalOnlyBoundary(t *testing.T) {
 	for _, endpoint := range Endpoints {
 		if endpoint.ID == "inference_embed" {
+			fields := (&inferencev1.EmbedResponse{}).ProtoReflect().Descriptor().Fields()
+			for i := 0; i < fields.Len(); i++ {
+				name := string(fields.Get(i).Name())
+				if endpoint.Response.Properties[name] == "" {
+					t.Errorf("embedding response descriptor omits %q", name)
+				}
+			}
 			if endpoint.Request.Properties["profile"] != "Profile" {
 				t.Fatal("embedding request must expose its explicit profile")
 			}

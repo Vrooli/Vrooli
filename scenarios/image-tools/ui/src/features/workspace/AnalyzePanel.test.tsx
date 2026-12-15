@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { renderWithProviders } from "../../test-utils";
+import { renderWithProviders, requireElement } from "../../test-utils";
 import { selectors } from "../../consts/selectors";
 import { setLocale } from "../../i18n";
 import {
@@ -330,7 +330,7 @@ describe("AnalyzePanel", () => {
 
     // The pHash copy button (labelled "Copy") copies the pHash value.
     const copyButtons = screen.getAllByRole("button", { name: /copy/i });
-    await user.click(copyButtons[0] as HTMLElement);
+    await user.click(requireElement(copyButtons[0] ?? null, HTMLButtonElement));
     expect(writeText).toHaveBeenCalledWith("abcd1234");
   });
 

@@ -259,8 +259,7 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 		if err != nil {
 			return admission, err
 		}
-		floor := diskpolicy.Resolve(os.Getenv)
-		lease, err := e.deps.Disk.ReserveDiskJob(ctx, floor.Request(
+		lease, err := e.deps.Disk.ReserveDiskJob(ctx, diskpolicy.Request(
 			// The jobs scheduler can re-run admission for the same durable job
 			// after a capacity-busy refusal. Disk receipts are immutable and
 			// owner/job keys are unique, so give each admission attempt a distinct
@@ -272,7 +271,7 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 			},
 		))
 		if err != nil {
-			return admission, diskAdmissionError(err, outputRoot, outputPeak+tempPeak, floor)
+			return admission, diskAdmissionError(ctx, e.deps.Disk, err, outputRoot, outputPeak+tempPeak)
 		}
 		if lease == nil {
 			return admission, errors.New("ai: disk admission returned no job lease")
@@ -458,7 +457,6 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 			} else {
 				lease, claimBytes = residentLease, resident
 				meta["gpu_residency"] = "resident"
-				meta["gpu_residency_reclaim_bytes"] = strconv.FormatInt(residentLease.ReclaimBytes, 10)
 			}
 		}
 		if lease.ClaimID == "" {
@@ -469,11 +467,6 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 			}
 		}
 		meta["gpu_claim_bytes"] = strconv.FormatInt(claimBytes, 10)
-		if lease.ReclaimBytes > 0 {
-			// What the broker took from idle lower-priority owners to admit this job;
-			// it never takes an active or protected owner's claim.
-			meta["gpu_reclaimed_bytes"] = strconv.FormatInt(lease.ReclaimBytes, 10)
-		}
 		group.releases = append(group.releases, func(cleanup context.Context) error { return e.deps.Capacity.Release(cleanup, lease) })
 		group.activity = append(group.activity, activityFunc(func(ctx context.Context, active bool) error {
 			return capacity.ReportActivity(ctx, e.deps.Capacity, lease, active)
@@ -497,7 +490,7 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 		} else {
 			pl.GPUUUID = gpu.UUID
 			var stop func()
-			ctx, stop = capacity.KeepAlive(ctx, e.deps.Capacity, lease, capacity.ClaimTTL/3)
+			ctx, stop = capacity.KeepAlive(ctx, e.deps.Capacity, lease, sharedcapacity.RecommendedLeaseHeartbeatInterval())
 			group.stops = append(group.stops, stop)
 			meta["gpu_capacity_claim_id"] = lease.ClaimID
 			meta["gpu_uuid"] = gpu.UUID
@@ -584,15 +577,19 @@ func estimateDiskPeak(pl Payload) (outputBytes, tempBytes int64, err error) {
 // other owners' in-flight reservations (a large model install, another
 // scenario's job), nothing is wrong with this job: it waits and is admitted
 // again like any busy capacity claim instead of failing.
-func diskAdmissionError(err error, outputRoot string, peak int64, floor diskpolicy.Floor) error {
+func diskAdmissionError(ctx context.Context, floors diskpolicy.FloorReader, err error, outputRoot string, peak int64) error {
 	if !errors.Is(err, sharedcapacity.ErrDiskAdmissionDenied) {
 		return fmt.Errorf("ai: reserve complete disk job peak: %w", err)
 	}
-	free, statErr := fetch.DefaultDiskAvail(outputRoot)
-	if statErr == nil && free-floor.Bytes >= peak {
-		return fmt.Errorf("%w: waiting for other disk reservations to finish (%d bytes free, floor %d, this job needs %d): %w", jobs.ErrCapacityBusy, free, floor.Bytes, peak, err)
+	floor, floorErr := diskpolicy.Floor(ctx, floors)
+	if floorErr != nil {
+		return fmt.Errorf("ai: reserve complete disk job peak: %w", errors.Join(err, floorErr))
 	}
-	return fmt.Errorf("ai: reserve complete disk job peak: the disk is too full for this job above the %.1f GiB floor: %w", float64(floor.Bytes)/float64(1<<30), err)
+	free, statErr := fetch.DefaultDiskAvail(outputRoot)
+	if statErr == nil && free-floor >= peak {
+		return fmt.Errorf("%w: waiting for other disk reservations to finish (%d bytes free, floor %d, this job needs %d): %w", jobs.ErrCapacityBusy, free, floor, peak, err)
+	}
+	return fmt.Errorf("ai: reserve complete disk job peak: the disk is too full for this job above the %.1f GiB host floor: %w", float64(floor)/float64(1<<30), err)
 }
 
 func estimateDiskPeakForInputs(pl Payload, inputPixels []int64) (outputBytes, tempBytes int64, err error) {

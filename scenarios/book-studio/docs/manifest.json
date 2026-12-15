@@ -982,6 +982,34 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "guides/book-type-system.md",
+          "docType": "guide",
+          "title": "Book Type System and Library",
+          "aliases": [
+            "book-types",
+            "templates",
+            "library",
+            "catalog"
+          ],
+          "description": "Shared book-type templates, critic checks, template renderer, skill generation and project library catalog",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "book-type-system",
+            "book-library"
+          ],
+          "maturity": "active",
+          "completion": "optional",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
         }
       ]
     },
@@ -1167,6 +1195,31 @@
               "Ejections",
               "Missing Assets",
               "Cross-References"
+            ]
+          }
+        },
+        {
+          "path": "library/CATALOG.md",
+          "docType": "reference",
+          "title": "Book Library Catalog",
+          "aliases": [
+            "book-catalog",
+            "library-catalog"
+          ],
+          "description": "Project-owned retained books, ratings and partial-material summary",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "book-library-catalog"
+          ],
+          "maturity": "active",
+          "completion": "optional",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
             ]
           }
         }

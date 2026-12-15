@@ -81,6 +81,7 @@ func setMetaContent(content string, kind brandsurface.TagKind, key, value string
 	return strings.Replace(content, tag, updated, 1), true
 }
 
+var crossOriginAttr = regexp.MustCompile(`(?i)\s+crossorigin\b(\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?`)
 var contentAttrRe = regexp.MustCompile(`(?is)content\s*=\s*"[^"]*"`)
 
 func setContentAttr(tag, value string) string {
@@ -90,27 +91,6 @@ func setContentAttr(tag, value string) string {
 	}
 	// No content attr — add one before the closing '>'.
 	return strings.TrimRight(strings.TrimRight(tag, ">"), "/ ") + " " + repl + " />"
-}
-
-// addViewportFitCover appends viewport-fit=cover to the viewport meta's content,
-// returning changed=false when already present or no viewport meta exists.
-func addViewportFitCover(content string) (string, bool) {
-	re := regexp.MustCompile(`(?is)<meta\b[^>]*\bname\s*=\s*"viewport"[^>]*>`)
-	tag := re.FindString(content)
-	if tag == "" {
-		return content, false
-	}
-	cur := parseAttrs(tag)["content"]
-	if strings.Contains(strings.ReplaceAll(cur, " ", ""), viewportFitCover) {
-		return content, false
-	}
-	next := strings.TrimSpace(cur)
-	if next != "" {
-		next += ", "
-	}
-	next += viewportFitCover
-	updated := setContentAttr(tag, next)
-	return strings.Replace(content, tag, updated, 1), true
 }
 
 // removeLinkMatching deletes whole lines whose <link> tag matches pred, returning

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // A boot identity is available on Linux. Other platforms continue to clean up
@@ -20,26 +21,6 @@ type Identity struct {
 	Boot    string `json:"boot"`
 }
 
-func CurrentIdentity() (Identity, bool) {
-	machine, err := os.ReadFile("/etc/machine-id")
-	if err != nil {
-		return Identity{}, false
-	}
-	boot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
-	if err != nil {
-		return Identity{}, false
-	}
-	m, err := uuid.Parse(strings.TrimSpace(string(machine)))
-	if err != nil || m == uuid.Nil {
-		return Identity{}, false
-	}
-	b, err := uuid.Parse(strings.TrimSpace(string(boot)))
-	if err != nil || b == uuid.Nil {
-		return Identity{}, false
-	}
-	return Identity{Machine: m.String(), Boot: b.String()}, true
-}
-
 // Mark must run before staging media. An incomplete marker is
 // deliberately not recoverable and is left for an operator to inspect.
 func Mark(dir, marker string, identity Identity) error {
@@ -47,7 +28,12 @@ func Mark(dir, marker string, identity Identity) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, marker), data, 0600)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return corestorage.WriteFileAtomicInRoot(root, marker, data, corestorage.SecretFilePerm)
 }
 
 // RecoverPreviousBoot only removes directories created by this
@@ -56,7 +42,7 @@ func Mark(dir, marker string, identity Identity) error {
 // legacy scratch, and directories belonging to other machines remain intact.
 // Disk receipts are deliberately not settled here.
 func RecoverPreviousBoot(root, prefix, markerName string, identity Identity) (int, error) {
-	return VisitPreviousBoot(root, prefix, markerName, identity, func(dir, _ string) error { return os.RemoveAll(dir) })
+	return VisitPreviousBoot(root, prefix, markerName, identity, func(dir, _ string) error { return corestorage.RemoveTree(dir) })
 }
 
 // VisitPreviousBoot validates ownership before handing each scratch directory

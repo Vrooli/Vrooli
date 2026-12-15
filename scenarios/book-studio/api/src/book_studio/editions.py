@@ -16,6 +16,7 @@ from typing import BinaryIO
 EDITABLE = "book-studio.version-manifest.v1"
 PANEL = "book-studio.fixed-layout-review-handoff.v1"
 FIXED = "book-studio.fixed-layout-page-review-handoff.v1"
+FIXED_PDF = "book-studio.fixed-layout-pdf-review-handoff.v1"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 RETAINED_MANIFEST = ".edition.json"
 
@@ -33,7 +34,7 @@ class Edition:
     pages: tuple[int, ...]
     label: str
     version: str | None
-    proof_files: tuple[str, str]
+    proof_files: tuple[str, ...]
     panels: dict[str, int]
     epub_pages: tuple[str, ...]
 
@@ -68,6 +69,21 @@ class Edition:
             if (not pages or any(type(page) is not int for page in pages) or
                     pages != tuple(range(1, len(pages) + 1))):
                 raise ValueError("fixed-layout pages must be consecutive from page one")
+        elif schema == FIXED_PDF:
+            kind = "fixed-layout"
+            files = document["files_sha256"]
+            proof_files = ("read-aloud-review.pdf",)
+            required = set(proof_files)
+            if not isinstance(files, dict) or set(files) != required:
+                raise ValueError("PDF-only editions may retain only the source PDF")
+            page_rows = document.get("pages")
+            if (document.get("anchor_model") != "pdf-page-only" or not isinstance(page_rows, list) or
+                    not page_rows or any(not isinstance(row, dict) or set(row) != {"pdf_page"}
+                                         or type(row["pdf_page"]) is not int for row in page_rows)):
+                raise ValueError("PDF-only editions require explicit physical-page anchors and no panel IDs")
+            pages = tuple(row["pdf_page"] for row in page_rows)
+            if pages != tuple(range(1, len(pages) + 1)):
+                raise ValueError("PDF-only page anchors must match consecutive physical PDF pages")
         elif document.get("schema") == EDITABLE:
             kind = "editable"
             files = document["files"]

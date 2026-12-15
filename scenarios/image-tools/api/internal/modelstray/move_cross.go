@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	corestorage "github.com/vrooli/api-core/storage"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	"image-tools/internal/bootscratch"
 	"image-tools/internal/diskpolicy"
@@ -42,7 +43,7 @@ func copyAcrossFilesystems(ctx context.Context, src, dst string, disk sharedcapa
 		}
 	}
 	attempt := uuid.NewString()
-	lease, err := disk.ReserveDiskJob(ctx, diskpolicy.Resolve(os.Getenv).Request("image-tools:stray-adopt", attempt, []sharedcapacity.DiskJobPath{{Path: parent, Role: "stray-adoption", PeakBytes: peak}}))
+	lease, err := disk.ReserveDiskJob(ctx, diskpolicy.Request("image-tools:stray-adopt", attempt, []sharedcapacity.DiskJobPath{{Path: parent, Role: "stray-adoption", PeakBytes: peak}}))
 	if err != nil {
 		return fmt.Errorf("reserve cross-filesystem adoption: %w", err)
 	}
@@ -76,7 +77,7 @@ func copyAcrossFilesystems(ctx context.Context, src, dst string, disk sharedcapa
 			runErr = errors.Join(runErr, fmt.Errorf("adoption disk heartbeat: %w", heartbeatErr))
 		}
 		if stage != "" {
-			if err := os.RemoveAll(stage); err != nil {
+			if err := corestorage.RemoveTree(stage); err != nil {
 				runErr = errors.Join(runErr, fmt.Errorf("adoption scratch cleanup: %w", err))
 				return
 			}
@@ -87,7 +88,7 @@ func copyAcrossFilesystems(ctx context.Context, src, dst string, disk sharedcapa
 			runErr = errors.Join(runErr, fmt.Errorf("complete adoption disk lease: %w", err))
 		}
 	}()
-	stage, err = os.MkdirTemp(parent, ".stray-adopt-"+attempt+"-")
+	stage, err = corestorage.CreateTempDir(parent, ".stray-adopt-"+attempt+"-")
 	if err != nil {
 		return err
 	}
@@ -252,20 +253,20 @@ func copyTreeBounded(ctx context.Context, src, dst string, bytes, entries int64)
 		target := filepath.Join(dst, rel)
 		switch {
 		case d.IsDir():
-			return os.MkdirAll(target, 0o755)
+			return corestorage.EnsureDirectory(target, 0o755)
 		case d.Type()&fs.ModeSymlink != 0:
 			link, err := os.Readlink(p)
 			if err != nil {
 				return err
 			}
-			return os.Symlink(link, target)
+			return corestorage.CreateSymlink(link, target)
 		case d.Type().IsRegular():
 			in, err := os.Open(p)
 			if err != nil {
 				return err
 			}
 			defer in.Close()
-			out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+			out, err := corestorage.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 			if err != nil {
 				return err
 			}
@@ -295,7 +296,7 @@ func recoverAdoptionParent(ctx context.Context, parent string, identity bootscra
 				if entry.Name() == ".stray-adopt-owner.json" {
 					continue
 				}
-				if err := os.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
+				if err := corestorage.RemoveTree(filepath.Join(dir, entry.Name())); err != nil {
 					return err
 				}
 			}
@@ -310,7 +311,7 @@ func recoverAdoptionParent(ctx context.Context, parent string, identity bootscra
 					return errors.New("adoption scratch still contains payload")
 				}
 			}
-			return os.RemoveAll(dir)
+			return corestorage.RemoveTree(dir)
 		})
 	}); err != nil {
 		return fmt.Errorf("recover previous-boot adoption scratch: %w", err)

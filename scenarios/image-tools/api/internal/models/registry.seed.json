@@ -13,7 +13,7 @@
   "checksum_policy": "On first download of a model artifact, compute sha256, store it as source.checksum.value, and flip source.checksum.status to 'pinned'. Subsequent downloads must match the pinned hash or fail. Until then status is 'unverified-capture-on-download'.",
   "field_reference": {
     "id": "stable kebab-case identifier (registry key)",
-    "operations": "ops this entry can serve (vocabulary SSOT: api/internal/operations)",
+    "operations": "ops this entry can serve (declared by api/internal/capability/manifests.seed.json)",
     "default_for": "ops for which this entry is the seeded default (subset of operations)",
     "tier": "default | default-variant | quality | nice-to-have",
     "backend": "primary standalone (non-ComfyUI) execution backend",

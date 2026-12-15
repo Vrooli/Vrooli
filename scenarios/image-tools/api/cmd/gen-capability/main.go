@@ -12,7 +12,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
+
+	corestorage "github.com/vrooli/api-core/storage"
 
 	"image-tools/internal/capability"
 	"image-tools/internal/wireops"
@@ -29,13 +30,7 @@ func main() {
 	flag.Parse()
 
 	write := func(path, content, label string) {
-		if dir := filepath.Dir(path); dir != "" {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				fmt.Fprintf(os.Stderr, "gen-capability: create %s: %v\n", dir, err)
-				os.Exit(1)
-			}
-		}
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		if err := corestorage.WriteFileAtomic(path, []byte(content), 0o644); err != nil {
 			fmt.Fprintf(os.Stderr, "gen-capability: write %s: %v\n", path, err)
 			os.Exit(1)
 		}

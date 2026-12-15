@@ -2,9 +2,10 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 
 import { JobState, type Job } from "../../api/jobs";
 import { isSensitiveRef } from "../../lib/sensitiveMedia";
+import { CAPABILITIES } from "../workspace/capabilityCatalog.generated";
 
 /**
- * A library output — a succeeded job that produced a result blob. Derived from
+ * An image-library output — a succeeded image job that produced a result blob. Derived from
  * `JobsService.ListJobs` (no separate outputs backend, per the Stage-4 contract
  * decision); the result image is fetched via the blob-serve edge.
  */
@@ -17,14 +18,19 @@ export interface OutputItem {
   sensitive: boolean;
 }
 
-/**
- * Succeeded jobs that produced a result blob, newest first. A non-image
- * resultRef (e.g. an analysis job) simply fails to render as a thumbnail and is
- * hidden on the `<img>` error path — so no output-kind metadata is needed.
- */
+/** Number of successful result jobs not declared as image outputs, including unknown operations. */
+export function excludedResultCount(jobs: readonly Job[]): number {
+  return jobs.filter((job) =>
+    job.state === JobState.SUCCEEDED &&
+    job.resultRef !== "" &&
+    CAPABILITIES[job.operation]?.outputKind !== "image",
+  ).length;
+}
+
+/** Succeeded jobs whose declared operation output is an image, newest first. */
 export function imageOutputs(jobs: readonly Job[]): OutputItem[] {
   return jobs
-    .filter((job) => job.state === JobState.SUCCEEDED && job.resultRef !== "")
+    .filter((job) => job.state === JobState.SUCCEEDED && job.resultRef !== "" && CAPABILITIES[job.operation]?.outputKind === "image")
     .map((job) => ({
       jobId: job.id,
       operation: job.operation,

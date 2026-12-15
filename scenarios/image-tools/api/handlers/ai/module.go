@@ -24,16 +24,30 @@ import (
 // queue. Both submission transports enforce the same Responsible-Use deployment
 // gate.
 func Module(engine *internalai.Engine, previewer *models.Previewer, verdictSvc *verdicts.Service, store *storage.Store, jobs *internaljobs.Manager, gate *safety.Gate, logger *log.Logger) module.Module {
+	return ModuleWithDeps(previewer, verdictSvc, NewRESTDeps(engine, store, jobs, gate, logger))
+}
+
+// NewRESTDeps constructs the shared AI submission owner for native HTTP and
+// other in-process capabilities that must preserve the same admission checks.
+func NewRESTDeps(engine *internalai.Engine, store *storage.Store, jobs *internaljobs.Manager, gate *safety.Gate, logger *log.Logger) *Deps {
 	if logger == nil {
 		logger = log.Default()
 	}
-	rest := &Deps{
+	return &Deps{
 		Engine: engine,
 		Store:  store,
 		Jobs:   jobs,
 		Guard:  storage.DefaultGuard(),
 		Gate:   gate,
 		Logger: logger,
+	}
+}
+
+// ModuleWithDeps lets workflow owners reuse the exact AI admission instance
+// they call for child stages.
+func ModuleWithDeps(previewer *models.Previewer, verdictSvc *verdicts.Service, rest *Deps) module.Module {
+	if rest == nil {
+		panic("ai: ModuleWithDeps requires dependencies")
 	}
 	connectPath, connectHandler := aiconnect.NewAIServiceHandler(NewConnectHandler(previewer, verdictSvc, rest))
 	return module.Module{

@@ -328,3 +328,17 @@ func TestEmbeddingRequiresARoleThatDeclaresItsContract(t *testing.T) {
 	require.Contains(t, err.Error(), "declares no embedding contract")
 	require.Zero(t, runner.count("gateway embed"))
 }
+
+func TestEmbedReportsVerifiedArtifactOnlyOnSuccess(t *testing.T) {
+	repository, runner := newEmbeddingFixture(t)
+	service := NewService(repository)
+	request := embeddingRequest("first", "second")
+	response := service.Embed(context.Background(), request)
+	require.Nil(t, response.Error)
+	require.Equal(t, strings.Repeat("c", 64), response.ArtifactSha256)
+
+	runner.dropVectors = 1
+	response = service.Embed(context.Background(), request)
+	require.NotNil(t, response.Error)
+	require.Empty(t, response.ArtifactSha256)
+}

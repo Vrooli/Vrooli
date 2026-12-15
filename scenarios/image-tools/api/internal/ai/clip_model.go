@@ -732,7 +732,7 @@ func (e *Engine) claimClipGPU(group *leaseGroup, job jobs.Job, uuid string, byte
 		return false, errors.New("video GPU admission returned no claim")
 	}
 	memory := capacity.NewMemoryLease(e.deps.Capacity, lease)
-	scope := sharedcapacity.MaintainWithInterval(ctx, memory, capacity.ClaimTTL/3)
+	scope := sharedcapacity.MaintainWithInterval(ctx, memory, sharedcapacity.RecommendedLeaseHeartbeatInterval())
 	group.ctx = context.WithValue(scope.Context(), clipGPUReleaseKey{}, scope.Release)
 	group.ctx = context.WithValue(group.ctx, gpuBudgetContextKey{}, bytes)
 	group.releases = append(group.releases, scope.Release)

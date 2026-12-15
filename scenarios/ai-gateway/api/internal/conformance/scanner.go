@@ -268,6 +268,7 @@ func scanOneFile(root, path string, registry governedModelRegistry) ([]*conforma
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 64*1024), 4*1024*1024)
 	lineNo := 0
+	var storage embeddingStorageScan
 	for scanner.Scan() {
 		lineNo++
 		line := scanner.Text()
@@ -275,6 +276,7 @@ func scanOneFile(root, path string, registry governedModelRegistry) ([]*conforma
 		usesGateway = usesGateway || lineUsesGateway(lower)
 		aiSignal = aiSignal || lineAISignal(lower)
 		findings = append(findings, lineFindings(rel, lineNo, line, registry)...)
+		findings = append(findings, storage.scan(rel, lineNo, lower)...)
 	}
 	return findings, usesGateway, aiSignal, scanner.Err()
 }
@@ -311,15 +313,6 @@ func lineFindings(rel string, lineNo int, line string, registry governedModelReg
 			location,
 			"Direct resource command usage is missing visible role/profile policy selection.",
 			"Call resource role/policy commands or AI Gateway profiles so provider selection remains resource-owned.",
-		))
-	}
-	if embeddingMetadataMissing(line) {
-		findings = append(findings, conformanceFinding(
-			"ai.embedding_metadata_missing",
-			"high",
-			location,
-			"Vector/embedding storage appears to lack role, model, dimension, content-version, or migration metadata.",
-			"Persist embedding role, resolved model evidence, dimensions, content version, and retarget strategy beside stored vectors.",
 		))
 	}
 	return append(findings, ruleFindings(rel, location, line, registry)...)
@@ -428,19 +421,6 @@ func usesResourceCommandWithoutRole(line string) bool {
 		return false
 	}
 	return !strings.Contains(l, "role") && !strings.Contains(l, "profile") && !strings.Contains(l, "policy")
-}
-
-func embeddingMetadataMissing(line string) bool {
-	l := strings.ToLower(line)
-	if !strings.Contains(l, "embedding") && !strings.Contains(l, "vector") {
-		return false
-	}
-	if !strings.Contains(l, "create table") && !strings.Contains(l, "create index") && !strings.Contains(l, "collection") {
-		return false
-	}
-	return !strings.Contains(l, "role") && !strings.Contains(l, "model") &&
-		!strings.Contains(l, "dimension") && !strings.Contains(l, "content_version") &&
-		!strings.Contains(l, "migration")
 }
 
 func hasUnreviewedException(line string) bool {

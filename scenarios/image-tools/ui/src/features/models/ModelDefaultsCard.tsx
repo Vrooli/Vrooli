@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SelectControl } from "../../components/ui/select-control";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -89,7 +90,7 @@ export function ModelDefaultsCard() {
                   <label htmlFor={selectId} className="text-xs text-app-muted-foreground">
                     {t(strings.models.defaults.modelLabel)}
                   </label>
-                  <select
+                  <SelectControl
                     id={selectId}
                     data-testid={selectors.models.defaults.select}
                     value={isOverride ? d.modelId : ""}
@@ -107,7 +108,7 @@ export function ModelDefaultsCard() {
                         {m.name}
                       </option>
                     ))}
-                  </select>
+                  </SelectControl>
                 </div>
                 <div data-testid={selectors.models.defaults.source} className="text-xs text-app-muted-foreground">
                   {t(strings.models.defaults.sourceLabel)}{" "}

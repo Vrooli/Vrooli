@@ -7,6 +7,7 @@ import (
 	"image-tools/cli/domains/backends"
 	"image-tools/cli/domains/diff"
 	"image-tools/cli/domains/jobs"
+	"image-tools/cli/domains/library"
 	"image-tools/cli/domains/looks"
 	"image-tools/cli/domains/measures"
 	"image-tools/cli/domains/models"
@@ -18,6 +19,7 @@ import (
 	"image-tools/cli/domains/settings"
 	"image-tools/cli/domains/video"
 
+	"github.com/vrooli/api-core/localhttp/browserbridge"
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -28,7 +30,12 @@ import (
 // registrations here. For greenfield scenarios, domain packages are the
 // default architecture; do not treat flat command files as the long-term plan.
 func CommandGroups(core *cliapp.ScenarioApp, manifest []byte) []cliapp.CommandGroup {
-	return []cliapp.CommandGroup{models.RootCommands(core, manifest)}
+	_ = core
+	privateBrowser := browserbridge.Command(browserbridge.Options{Scenario: "image-tools", RPCPrefix: "/vrooli.image_tools."})
+	return []cliapp.CommandGroup{
+		models.RootCommands(core, manifest),
+		{Title: "Local Browser", Commands: []cliapp.Command{privateBrowser}},
+	}
 }
 
 // SubcommandGroups aggregates hierarchical command groups from domain packages.
@@ -110,5 +117,9 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 	if err != nil {
 		return nil, err
 	}
-	return []cliapp.SubcommandGroup{preparationGroup, qualityGroup, measuresGroup, jobsGroup, modelsGroup, adaptersGroup, backendsGroup, opsGroup, video.Register(core), aiGroup, analyzeGroup, settingsGroup, looksGroup, selectGroup, diffGroup, safetyGroup}, nil
+	libraryGroup, err := library.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	return []cliapp.SubcommandGroup{preparationGroup, qualityGroup, measuresGroup, libraryGroup, jobsGroup, modelsGroup, adaptersGroup, backendsGroup, opsGroup, video.Register(core), aiGroup, analyzeGroup, settingsGroup, looksGroup, selectGroup, diffGroup, safetyGroup}, nil
 }

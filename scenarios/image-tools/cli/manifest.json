@@ -1468,7 +1468,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "aberration"
           },
           "governance": {
             "effect": "write",
@@ -1516,7 +1518,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "adjust"
           },
           "governance": {
             "effect": "write",
@@ -1527,7 +1531,10 @@
           }
         },
         {
-          "name": "ascii_mosaic",
+          "name": "ascii-mosaic",
+          "aliases": [
+            "ascii_mosaic"
+          ],
           "description": "Rebuild the image as tone-matched ASCII glyphs",
           "needs_api": true,
           "positionals": [
@@ -1565,7 +1572,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "ascii_mosaic"
           },
           "governance": {
             "effect": "write",
@@ -1605,7 +1614,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "bloom"
           },
           "governance": {
             "effect": "write",
@@ -1645,7 +1656,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "canny"
           },
           "governance": {
             "effect": "write",
@@ -1689,7 +1702,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "canvas"
           },
           "governance": {
             "effect": "write",
@@ -1734,7 +1749,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "compress"
           },
           "governance": {
             "effect": "write",
@@ -1775,7 +1792,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "convert"
           },
           "governance": {
             "effect": "write",
@@ -1823,7 +1842,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "crop"
           },
           "governance": {
             "effect": "write",
@@ -1855,7 +1876,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "curve"
           },
           "governance": {
             "effect": "write",
@@ -1895,7 +1918,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "defocus"
           },
           "governance": {
             "effect": "write",
@@ -1927,7 +1952,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "deskew"
           },
           "governance": {
             "effect": "write",
@@ -1975,7 +2002,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "displacement"
           },
           "governance": {
             "effect": "write",
@@ -1986,7 +2015,10 @@
           }
         },
         {
-          "name": "dither_diffusion",
+          "name": "dither-diffusion",
+          "aliases": [
+            "dither_diffusion"
+          ],
           "description": "Apply deterministic Floyd-Steinberg error diffusion",
           "needs_api": true,
           "positionals": [
@@ -2016,7 +2048,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "dither_diffusion"
           },
           "governance": {
             "effect": "write",
@@ -2027,7 +2061,10 @@
           }
         },
         {
-          "name": "dither_ordered",
+          "name": "dither-ordered",
+          "aliases": [
+            "dither_ordered"
+          ],
           "description": "Apply a deterministic Bayer ordered dither",
           "needs_api": true,
           "positionals": [
@@ -2057,7 +2094,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "dither_ordered"
           },
           "governance": {
             "effect": "write",
@@ -2110,7 +2149,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "duotone"
           },
           "governance": {
             "effect": "write",
@@ -2159,7 +2200,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "engraving"
           },
           "governance": {
             "effect": "write",
@@ -2195,7 +2238,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "filter"
           },
           "governance": {
             "effect": "write",
@@ -2227,7 +2272,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "flip"
           },
           "governance": {
             "effect": "write",
@@ -2267,7 +2314,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "grain"
           },
           "governance": {
             "effect": "write",
@@ -2320,7 +2369,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "halftone"
           },
           "governance": {
             "effect": "write",
@@ -2331,7 +2382,10 @@
           }
         },
         {
-          "name": "icon_container",
+          "name": "icon-container",
+          "aliases": [
+            "icon_container"
+          ],
           "description": "Pack PNG renders into an ICO or ICNS container",
           "needs_api": true,
           "positionals": [
@@ -2357,7 +2411,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "icon_container"
           },
           "governance": {
             "effect": "write",
@@ -2368,7 +2424,10 @@
           }
         },
         {
-          "name": "line_screen",
+          "name": "line-screen",
+          "aliases": [
+            "line_screen"
+          ],
           "description": "Render perceptual lightness as a line screen",
           "needs_api": true,
           "positionals": [
@@ -2410,7 +2469,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "line_screen"
           },
           "governance": {
             "effect": "write",
@@ -2453,7 +2514,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "metadata"
           },
           "governance": {
             "effect": "write",
@@ -2464,7 +2527,10 @@
           }
         },
         {
-          "name": "motion_blur",
+          "name": "motion-blur",
+          "aliases": [
+            "motion_blur"
+          ],
           "description": "Blur along a deterministic motion axis",
           "needs_api": true,
           "positionals": [
@@ -2493,7 +2559,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "motion_blur"
           },
           "governance": {
             "effect": "write",
@@ -2545,7 +2613,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "overlay"
           },
           "governance": {
             "effect": "write",
@@ -2556,7 +2626,10 @@
           }
         },
         {
-          "name": "pixel_sort",
+          "name": "pixel-sort",
+          "aliases": [
+            "pixel_sort"
+          ],
           "description": "Sort bright runs by lightness along an axis",
           "needs_api": true,
           "positionals": [
@@ -2581,7 +2654,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "pixel_sort"
           },
           "governance": {
             "effect": "write",
@@ -2626,7 +2701,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "posterize"
           },
           "governance": {
             "effect": "write",
@@ -2637,7 +2714,10 @@
           }
         },
         {
-          "name": "print_prep",
+          "name": "print-prep",
+          "aliases": [
+            "print_prep"
+          ],
           "description": "Resize an illustration to a physical print box, tag DPI and produce colour or binary ink on alpha",
           "needs_api": true,
           "positionals": [
@@ -2678,7 +2758,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "print_prep"
           },
           "governance": {
             "effect": "write",
@@ -2718,7 +2800,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "rasterize"
           },
           "governance": {
             "effect": "write",
@@ -2762,7 +2846,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "resize"
           },
           "governance": {
             "effect": "write",
@@ -2803,7 +2889,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "rotate"
           },
           "governance": {
             "effect": "write",
@@ -2814,7 +2902,10 @@
           }
         },
         {
-          "name": "screenshot_cleanup",
+          "name": "screenshot-cleanup",
+          "aliases": [
+            "screenshot_cleanup"
+          ],
           "description": "Trim uniform screenshot chrome, frame, and letterbox bands",
           "needs_api": true,
           "positionals": [
@@ -2843,7 +2934,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "screenshot_cleanup"
           },
           "governance": {
             "effect": "write",
@@ -2903,7 +2996,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "scrim"
           },
           "governance": {
             "effect": "write",
@@ -2956,7 +3051,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "stipple"
           },
           "governance": {
             "effect": "write",
@@ -2992,7 +3089,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "thumbnail"
           },
           "governance": {
             "effect": "write",
@@ -3056,7 +3155,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ops-run",
+            "operation": "vectorize"
           },
           "governance": {
             "effect": "write",
@@ -3376,7 +3477,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "text_to_image"
           },
           "governance": {
             "effect": "write",
@@ -3552,7 +3655,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "image_to_image"
           },
           "governance": {
             "effect": "write",
@@ -3728,7 +3833,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "edit_instruct"
           },
           "governance": {
             "effect": "write",
@@ -3922,7 +4029,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "inpaint"
           },
           "governance": {
             "effect": "write",
@@ -4098,7 +4207,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "outpaint"
           },
           "governance": {
             "effect": "write",
@@ -4245,7 +4356,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "object_removal"
           },
           "governance": {
             "effect": "write",
@@ -4380,7 +4493,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "background_removal"
           },
           "governance": {
             "effect": "write",
@@ -4556,7 +4671,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "background_replace"
           },
           "governance": {
             "effect": "write",
@@ -4746,7 +4863,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "face_swap"
           },
           "governance": {
             "effect": "write",
@@ -4922,7 +5041,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "garment_replace"
           },
           "governance": {
             "effect": "write",
@@ -5081,7 +5202,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "color_transfer"
           },
           "governance": {
             "effect": "write",
@@ -5228,7 +5351,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "pose_chart_split"
           },
           "governance": {
             "effect": "write",
@@ -5375,7 +5500,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "pose_extract"
           },
           "governance": {
             "effect": "write",
@@ -5563,7 +5690,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "pose_generate"
           },
           "governance": {
             "effect": "write",
@@ -5714,7 +5843,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "mask_composite"
           },
           "governance": {
             "effect": "write",
@@ -5853,7 +5984,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "upscale"
           },
           "governance": {
             "effect": "write",
@@ -5988,7 +6121,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "denoise"
           },
           "governance": {
             "effect": "write",
@@ -6123,7 +6258,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "deblur"
           },
           "governance": {
             "effect": "write",
@@ -6267,7 +6404,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "naturalize"
           },
           "governance": {
             "effect": "write",
@@ -6402,7 +6541,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "colorize"
           },
           "governance": {
             "effect": "write",
@@ -6537,7 +6678,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "old_photo_restore"
           },
           "governance": {
             "effect": "write",
@@ -6672,7 +6815,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "face_restore"
           },
           "governance": {
             "effect": "write",
@@ -6815,7 +6960,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "segment"
           },
           "governance": {
             "effect": "read",
@@ -6950,7 +7097,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "depth_map"
           },
           "governance": {
             "effect": "write",
@@ -7089,7 +7238,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "scene_geometry"
           },
           "governance": {
             "effect": "write",
@@ -7232,7 +7383,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "image_to_object"
           },
           "governance": {
             "effect": "write",
@@ -7367,7 +7520,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "normal_map"
           },
           "governance": {
             "effect": "write",
@@ -7506,7 +7661,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "caption"
           },
           "governance": {
             "effect": "write",
@@ -7641,7 +7798,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "object_detection"
           },
           "governance": {
             "effect": "write",
@@ -7776,7 +7935,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "tagging"
           },
           "governance": {
             "effect": "write",
@@ -7911,7 +8072,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "embedding"
           },
           "governance": {
             "effect": "write",
@@ -7947,6 +8110,14 @@
               "description": "Output height in px"
             },
             {
+              "name": "width-in",
+              "description": "Placed print width in inches (book-art recipes)"
+            },
+            {
+              "name": "height-in",
+              "description": "Placed print height in inches (book-art recipes)"
+            },
+            {
               "name": "steps",
               "description": "Sampler steps"
             },
@@ -8063,7 +8234,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "book_art_line_art"
           },
           "governance": {
             "effect": "write",
@@ -8099,6 +8272,14 @@
               "description": "Output height in px"
             },
             {
+              "name": "width-in",
+              "description": "Placed print width in inches (book-art recipes)"
+            },
+            {
+              "name": "height-in",
+              "description": "Placed print height in inches (book-art recipes)"
+            },
+            {
               "name": "steps",
               "description": "Sampler steps"
             },
@@ -8215,7 +8396,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "book_art_picture_book"
           },
           "governance": {
             "effect": "write",
@@ -8251,6 +8434,14 @@
               "description": "Output height in px"
             },
             {
+              "name": "width-in",
+              "description": "Placed print width in inches (book-art recipes)"
+            },
+            {
+              "name": "height-in",
+              "description": "Placed print height in inches (book-art recipes)"
+            },
+            {
               "name": "steps",
               "description": "Sampler steps"
             },
@@ -8367,7 +8558,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "book_art_comic_ink"
           },
           "governance": {
             "effect": "write",
@@ -8403,6 +8596,14 @@
               "description": "Output height in px"
             },
             {
+              "name": "width-in",
+              "description": "Placed print width in inches (book-art recipes)"
+            },
+            {
+              "name": "height-in",
+              "description": "Placed print height in inches (book-art recipes)"
+            },
+            {
               "name": "steps",
               "description": "Sampler steps"
             },
@@ -8519,7 +8720,9 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "book_art_cookbook"
           },
           "governance": {
             "effect": "write",
@@ -8555,6 +8758,14 @@
               "description": "Output height in px"
             },
             {
+              "name": "width-in",
+              "description": "Placed print width in inches (book-art recipes)"
+            },
+            {
+              "name": "height-in",
+              "description": "Placed print height in inches (book-art recipes)"
+            },
+            {
               "name": "steps",
               "description": "Sampler steps"
             },
@@ -8671,7 +8882,333 @@
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "book_art_cover_art"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "book-art-illustration",
+          "description": "Book-art preset: styled interior illustration (auto model)",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "prompt",
+              "description": "Prompt or instruction text"
+            },
+            {
+              "name": "negative",
+              "description": "Negative prompt"
+            },
+            {
+              "name": "seed",
+              "description": "RNG seed (0 = random)"
+            },
+            {
+              "name": "width",
+              "description": "Output width in px"
+            },
+            {
+              "name": "height",
+              "description": "Output height in px"
+            },
+            {
+              "name": "width-in",
+              "description": "Placed print width in inches (book-art recipes)"
+            },
+            {
+              "name": "height-in",
+              "description": "Placed print height in inches (book-art recipes)"
+            },
+            {
+              "name": "steps",
+              "description": "Sampler steps"
+            },
+            {
+              "name": "operation-id",
+              "description": "Stable UUID for retrying the same operation without duplicate inference"
+            },
+            {
+              "name": "out",
+              "description": "Path to write the result (with --wait)"
+            },
+            {
+              "name": "wait",
+              "description": "Block once until the job finishes and download the result",
+              "bool": true
+            },
+            {
+              "name": "model",
+              "description": "Force a specific model id (override hardware-fit)"
+            },
+            {
+              "name": "byok",
+              "description": "Allow a paid BYOK cloud provider unless --fallback-policy=local_only",
+              "bool": true
+            },
+            {
+              "name": "quality-policy",
+              "description": "Candidate ordering policy: quality, balanced, or fast"
+            },
+            {
+              "name": "fallback-policy",
+              "description": "Provider fallback policy: any, cloud_allowed, or local_only"
+            },
+            {
+              "name": "role",
+              "description": "OpenRouter model role (e.g. image.vector.default, image.generate.logo) for the gateway"
+            },
+            {
+              "name": "max-wait",
+              "description": "Longest to wait for local capacity before re-routing to the cloud, e.g. 90s or 10m (0 = wait locally without limit; default: deployment, 10m). Needs the cloud to be permitted and within the spend caps"
+            },
+            {
+              "name": "max-cost",
+              "description": "Per-job cloud spend cap in USD, e.g. 0.25 (0 = no cloud spend for this job; default: deployment, $0.25). The daily cap is set by the deployment"
+            },
+            {
+              "name": "edit-style",
+              "description": "Cloud role choice for edits: identity (keep the subject recognisable) or stylized (restyle it). Default: detected from the prompt"
+            },
+            {
+              "name": "no-preserve-identity",
+              "description": "Send the edit instruction exactly as written (by default edit_instruct adds an identity-preservation sentence; the effective prompt is in the job meta)",
+              "bool": true
+            },
+            {
+              "name": "priority",
+              "description": "Capacity priority: service, interactive, or batch"
+            },
+            {
+              "name": "no-reclaim",
+              "description": "Do not reclaim cold-idle local resources for this job",
+              "bool": true
+            },
+            {
+              "name": "require-gpu",
+              "description": "Require local GPU execution; fail if capacity would degrade this job to CPU",
+              "bool": true
+            },
+            {
+              "name": "force-cpu",
+              "description": "Force a declared CPU model/backend even when a GPU is available",
+              "bool": true
+            },
+            {
+              "name": "no-auto-acquire",
+              "description": "Fail instead of downloading the selected model's weights when they are not installed",
+              "bool": true
+            },
+            {
+              "name": "explain",
+              "description": "Print which model/technique would run (native-vs-derived) and exit without submitting",
+              "bool": true
+            },
+            {
+              "name": "consent",
+              "description": "Affirm you have the right to edit the people in these images. Needed only when the request would leave this machine (cloud provider or remote node) or the deployment is public; local runs never need it. --explain says whether it applies",
+              "bool": true
+            },
+            {
+              "name": "lora",
+              "description": "Conditioning LoRA to apply: id[:scale] (repeatable)"
+            },
+            {
+              "name": "controlnet",
+              "description": "Conditioning ControlNet: id[:scale[:conditioning_image_key]] (repeatable)"
+            },
+            {
+              "name": "pose-control",
+              "description": "Use the input image's detected pose with controlnet-openpose-sd15 (requires that adapter to be enabled and installed)",
+              "bool": true
+            },
+            {
+              "name": "accept-openrail-m",
+              "description": "Affirm acceptance of CreativeML OpenRAIL-M v2022-08-22 use restrictions and pass-through duties for the OpenPose adapter; read adapters terms openrail-m first",
+              "bool": true
+            },
+            {
+              "name": "ip-adapter",
+              "description": "Conditioning IP-Adapter: id[:scale]:reference_image_key (repeatable)"
+            },
+            {
+              "name": "op-params",
+              "description": "Operation-specific parameters as JSON, validated against the operation's capability schema (e.g. '{\"grow_px\":12}')"
+            }
+          ],
+          "binding": {
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "book_art_illustration"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "book-art-cover",
+          "description": "Book-art preset: styled cover art (auto model)",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "prompt",
+              "description": "Prompt or instruction text"
+            },
+            {
+              "name": "negative",
+              "description": "Negative prompt"
+            },
+            {
+              "name": "seed",
+              "description": "RNG seed (0 = random)"
+            },
+            {
+              "name": "width",
+              "description": "Output width in px"
+            },
+            {
+              "name": "height",
+              "description": "Output height in px"
+            },
+            {
+              "name": "width-in",
+              "description": "Placed print width in inches (book-art recipes)"
+            },
+            {
+              "name": "height-in",
+              "description": "Placed print height in inches (book-art recipes)"
+            },
+            {
+              "name": "steps",
+              "description": "Sampler steps"
+            },
+            {
+              "name": "operation-id",
+              "description": "Stable UUID for retrying the same operation without duplicate inference"
+            },
+            {
+              "name": "out",
+              "description": "Path to write the result (with --wait)"
+            },
+            {
+              "name": "wait",
+              "description": "Block once until the job finishes and download the result",
+              "bool": true
+            },
+            {
+              "name": "model",
+              "description": "Force a specific model id (override hardware-fit)"
+            },
+            {
+              "name": "byok",
+              "description": "Allow a paid BYOK cloud provider unless --fallback-policy=local_only",
+              "bool": true
+            },
+            {
+              "name": "quality-policy",
+              "description": "Candidate ordering policy: quality, balanced, or fast"
+            },
+            {
+              "name": "fallback-policy",
+              "description": "Provider fallback policy: any, cloud_allowed, or local_only"
+            },
+            {
+              "name": "role",
+              "description": "OpenRouter model role (e.g. image.vector.default, image.generate.logo) for the gateway"
+            },
+            {
+              "name": "max-wait",
+              "description": "Longest to wait for local capacity before re-routing to the cloud, e.g. 90s or 10m (0 = wait locally without limit; default: deployment, 10m). Needs the cloud to be permitted and within the spend caps"
+            },
+            {
+              "name": "max-cost",
+              "description": "Per-job cloud spend cap in USD, e.g. 0.25 (0 = no cloud spend for this job; default: deployment, $0.25). The daily cap is set by the deployment"
+            },
+            {
+              "name": "edit-style",
+              "description": "Cloud role choice for edits: identity (keep the subject recognisable) or stylized (restyle it). Default: detected from the prompt"
+            },
+            {
+              "name": "no-preserve-identity",
+              "description": "Send the edit instruction exactly as written (by default edit_instruct adds an identity-preservation sentence; the effective prompt is in the job meta)",
+              "bool": true
+            },
+            {
+              "name": "priority",
+              "description": "Capacity priority: service, interactive, or batch"
+            },
+            {
+              "name": "no-reclaim",
+              "description": "Do not reclaim cold-idle local resources for this job",
+              "bool": true
+            },
+            {
+              "name": "require-gpu",
+              "description": "Require local GPU execution; fail if capacity would degrade this job to CPU",
+              "bool": true
+            },
+            {
+              "name": "force-cpu",
+              "description": "Force a declared CPU model/backend even when a GPU is available",
+              "bool": true
+            },
+            {
+              "name": "no-auto-acquire",
+              "description": "Fail instead of downloading the selected model's weights when they are not installed",
+              "bool": true
+            },
+            {
+              "name": "explain",
+              "description": "Print which model/technique would run (native-vs-derived) and exit without submitting",
+              "bool": true
+            },
+            {
+              "name": "consent",
+              "description": "Affirm you have the right to edit the people in these images. Needed only when the request would leave this machine (cloud provider or remote node) or the deployment is public; local runs never need it. --explain says whether it applies",
+              "bool": true
+            },
+            {
+              "name": "lora",
+              "description": "Conditioning LoRA to apply: id[:scale] (repeatable)"
+            },
+            {
+              "name": "controlnet",
+              "description": "Conditioning ControlNet: id[:scale[:conditioning_image_key]] (repeatable)"
+            },
+            {
+              "name": "pose-control",
+              "description": "Use the input image's detected pose with controlnet-openpose-sd15 (requires that adapter to be enabled and installed)",
+              "bool": true
+            },
+            {
+              "name": "accept-openrail-m",
+              "description": "Affirm acceptance of CreativeML OpenRAIL-M v2022-08-22 use restrictions and pass-through duties for the OpenPose adapter; read adapters terms openrail-m first",
+              "bool": true
+            },
+            {
+              "name": "ip-adapter",
+              "description": "Conditioning IP-Adapter: id[:scale]:reference_image_key (repeatable)"
+            },
+            {
+              "name": "op-params",
+              "description": "Operation-specific parameters as JSON, validated against the operation's capability schema (e.g. '{\"grow_px\":12}')"
+            }
+          ],
+          "binding": {
+            "kind": "handler-family",
+            "family": "ai-submit",
+            "operation": "book_art_cover"
           },
           "governance": {
             "effect": "write",
@@ -8794,6 +9331,28 @@
         {
           "name": "quality",
           "description": "Report image dimensions and no-reference sharpness/exposure/contrast heuristics (pure-Go)",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "input",
+              "description": "Path to the input image",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "faces",
+          "description": "Detect anonymous face boxes and landmarks locally (no identity recognition)",
           "needs_api": true,
           "positionals": [
             {
@@ -9688,6 +10247,29 @@
           }
         },
         {
+          "name": "report",
+          "description": "Read and verify a retained quality evaluation report",
+          "positionals": [
+            {
+              "name": "job_id",
+              "description": "Durable quality evaluation job ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "QualityService",
+            "method": "GetEvaluationReport"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "evaluate",
           "description": "Score an output-set manifest with reference metrics, local judge and regression budgets",
           "needs_api": true,
@@ -9804,6 +10386,3482 @@
           },
           "governance": {
             "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "library",
+      "description": "Manage owner-scoped photo collections and source folders",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List photo collections",
+          "needs_api": true,
+          "binding": {
+            "kind": "local",
+            "handler": "list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "audit",
+          "description": "Read photo library audit history",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "limit",
+              "description": "Events per page, maximum 200"
+            },
+            {
+              "name": "cursor",
+              "description": "Cursor from the previous page"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "audit"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "create",
+          "description": "Create a photo collection",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "name",
+              "description": "Collection name",
+              "required": true
+            },
+            {
+              "name": "timezone",
+              "description": "IANA timezone used for photo capture dates"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "create"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "update",
+          "description": "Update a photo collection name and IANA timezone",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "description": "New collection name",
+              "required": true
+            },
+            {
+              "name": "timezone",
+              "description": "IANA timezone used for future photo capture processing",
+              "required": true
+            },
+            {
+              "name": "default-metadata-policy",
+              "description": "Default metadata policy for new source folders: none, basic, or descriptive; omitted preserves current setting"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "update"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "folders",
+          "description": "List configured source folders in a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "state",
+              "description": "Folder state: active or removed"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folders"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "folder-create",
+          "description": "Add a source-folder configuration to a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "label",
+              "description": "Visible folder name",
+              "required": true
+            },
+            {
+              "name": "settings",
+              "description": "Folder settings as a JSON object",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folder-create"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "folder-update",
+          "description": "Update a source-folder name and settings",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "folder-id",
+              "description": "Source-folder ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "label",
+              "description": "Visible folder name",
+              "required": true
+            },
+            {
+              "name": "settings",
+              "description": "Complete folder settings as a JSON object",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folder-update"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "folder-archive",
+          "description": "Archive folder settings while retaining paths and photos",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "folder-id",
+              "description": "Source-folder configuration ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folder-archive"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "folder-restore",
+          "description": "Restore an archived source-folder configuration",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "folder-id",
+              "description": "Source-folder configuration ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folder-restore"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "folder-locations",
+          "description": "Page imported relative paths and fingerprints for a source folder",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "folder-id",
+              "description": "Source-folder configuration ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, up to 200"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folder-locations"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "folder-import",
+          "description": "Import photos from a local directory into a configured source folder",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "folder-id",
+              "description": "Configured source-folder ID",
+              "required": true
+            },
+            {
+              "name": "source-dir",
+              "description": "Local directory to scan and import",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "resume-run",
+              "description": "Resume this durable import run after verifying the selected folder manifest"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folder-import"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "folder-reconcile",
+          "description": "Record a metadata-only scan of a local folder, including excluded and unsupported paths, or a durable unavailable outcome for denied or inaccessible roots",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "folder-id",
+              "description": "Configured source-folder ID",
+              "required": true
+            },
+            {
+              "name": "source-dir",
+              "description": "Explicit local directory to enumerate",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folder-reconcile"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "folder-reconciliations",
+          "description": "Page reconciliation history for a configured source folder",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "folder-id",
+              "description": "Source-folder configuration ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, up to 200"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folder-reconciliations"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "folder-reconciliation-items",
+          "description": "Page observed, excluded, unsupported, missing, and move-candidate paths for one reconciliation",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "folder-id",
+              "description": "Source-folder configuration ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Reconciliation run ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, up to 200"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folder-reconciliation-items"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "folder-relink",
+          "description": "Confirm a source path relink using the fingerprint of one destination file; metadata only, with no old-path check or photo-byte movement/deletion",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "folder-id",
+              "description": "Configured source-folder ID",
+              "required": true
+            },
+            {
+              "name": "source-dir",
+              "description": "Explicit local directory containing the destination file",
+              "required": true
+            },
+            {
+              "name": "from-relative-path",
+              "description": "Previously imported relative path to relink",
+              "required": true
+            },
+            {
+              "name": "to-relative-path",
+              "description": "New relative path of the matching file under source-dir",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "folder-relink"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "orientation-reindex",
+          "description": "Reindex unknown photo orientation metadata in bounded pages",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "limit",
+              "description": "Assets per request page, from 1 to 200 (default 50)"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "orientation-reindex"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "metadata-reindex",
+          "description": "Start or resume an explicit-policy library-wide metadata backfill and process bounded pages",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "policy",
+              "description": "Required for a new run: basic or descriptive"
+            },
+            {
+              "name": "run-id",
+              "description": "Resume an existing backfill run"
+            },
+            {
+              "name": "limit",
+              "description": "Assets per API page, from 1 to 200 (default 50)"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "metadata-reindex"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "metadata-reindexes",
+          "description": "List durable metadata backfill runs for a photo collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, from 1 to 200 (default 50)"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "metadata-reindexes"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "metadata-reindex-show",
+          "description": "Inspect a metadata backfill run and aggregate item counts",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Metadata backfill run ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "metadata-reindex-show"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "metadata-reindex-items",
+          "description": "Page metadata backfill item history and stable failure codes",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Metadata backfill run ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous item page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, from 1 to 200 (default 50)"
+            },
+            {
+              "name": "state",
+              "description": "Optional item state: pending, processing, complete, or failed"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "metadata-reindex-items"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "metadata-reindex-retry",
+          "description": "Retry failed items under their run's immutable policy snapshot",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Metadata backfill run ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "metadata-reindex-retry"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "metadata-reindex-cancel",
+          "description": "Cancel future claims for a metadata backfill run",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Metadata backfill run ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "metadata-reindex-cancel"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "thumbnail-index",
+          "description": "Start or return the active durable thumbnail indexing run",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "thumbnail-index"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "thumbnail-indexes",
+          "description": "List durable thumbnail indexing runs",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, from 1 to 200"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "thumbnail-indexes"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "thumbnail-index-show",
+          "description": "Inspect thumbnail indexing run progress and counts",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Thumbnail indexing run ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "thumbnail-index-show"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "thumbnail-index-items",
+          "description": "Page thumbnail item states and stable failure codes",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Thumbnail indexing run ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous item page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, from 1 to 200"
+            },
+            {
+              "name": "state",
+              "description": "Optional item state: pending, processing, ready, failed, or cancelled"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "thumbnail-index-items"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "thumbnail-index-retry",
+          "description": "Retry failed thumbnail items under the same run",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Thumbnail indexing run ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "thumbnail-index-retry"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "thumbnail-index-pause",
+          "description": "Pause new thumbnail claims and preserve the durable run for resume",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Thumbnail indexing run ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "thumbnail-index-pause"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "thumbnail-index-resume",
+          "description": "Resume pending thumbnail items with a new idempotent job attempt",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Thumbnail indexing run ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "thumbnail-index-resume"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "thumbnail-index-cancel",
+          "description": "Cancel the durable thumbnail indexing run",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Thumbnail indexing run ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "thumbnail-index-cancel"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "thumbnail-cache-status",
+          "description": "Read the latest thumbnail cache usage and retention cycle status",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "thumbnail-cache-status"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "data-export-snapshot",
+          "description": "Create a durable inventory snapshot of every retained photo in a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-export-snapshot"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "data-export-snapshots",
+          "description": "List durable photo data export inventory snapshots",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, from 1 to 200"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-export-snapshots"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "data-export-show",
+          "description": "Inspect a photo data export snapshot",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Photo export snapshot ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-export-show"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "data-export-items",
+          "description": "Page stable asset and digest records from a photo export snapshot",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Photo export snapshot ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, from 1 to 200"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-export-items"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "data-export-delete",
+          "description": "Delete a saved export inventory snapshot without deleting photos",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Photo export snapshot ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-export-delete"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "data-export-download",
+          "description": "Download and verify snapshotted originals, configuration, and portable catalog records into a resumable local export directory; includes relative source paths and authored notes, not a database backup",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Photo export snapshot ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "out",
+              "description": "New output directory; existing directories are not overwritten",
+              "required": true
+            },
+            {
+              "name": "resume",
+              "description": "Set true to resume a matching incomplete output directory"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-export-download"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "data-import-preview",
+          "description": "Validate and hash a format-2 export package, compare relationships, configuration, reviews, and category overrides against a destination collection, and write an owner-review report; does not import assets or relationships",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Destination photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "package",
+              "description": "Existing format-2 exported package directory to inspect",
+              "required": true
+            },
+            {
+              "name": "folder-mappings",
+              "description": "Version 1 JSON mapping every package source-folder label to an active destination folder ID; required when package locations exist"
+            },
+            {
+              "name": "report",
+              "description": "New JSONL report path; existing files are not overwritten",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-import-preview"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "data-import-apply",
+          "description": "Import digest-verified package originals and mapped source locations, then apply additive album, subject, active user-tag, review, and category-override records through a durable resumable run",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Destination photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "package",
+              "description": "Existing format-2 exported package directory",
+              "required": true
+            },
+            {
+              "name": "preview-report",
+              "description": "Complete data-import-preview JSONL report for this destination",
+              "required": true
+            },
+            {
+              "name": "report",
+              "description": "New mode-0600 JSONL apply report; existing files are not overwritten",
+              "required": true
+            },
+            {
+              "name": "destination-folder-id",
+              "description": "Active destination folder for imported originals; package-relative paths become photos/<digest>.<extension>",
+              "required": true
+            },
+            {
+              "name": "folder-mappings",
+              "description": "Version 1 JSON mapping every package source-folder label to an active destination folder ID; required when package locations exist"
+            },
+            {
+              "name": "review-conflicts",
+              "description": "New-run policy for differing destination reviews: preserve or replace"
+            },
+            {
+              "name": "override-conflicts",
+              "description": "New-run policy for differing destination category overrides: preserve or replace"
+            },
+            {
+              "name": "run-id",
+              "description": "Existing durable run ID to resume after its lease expires"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-import-apply"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "data-import-runs",
+          "description": "List durable photo package import runs for a collection, including progress counts and status",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "limit",
+              "description": "Page size from 1 to 200"
+            },
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-import-runs"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "data-import-status",
+          "description": "Show the durable state and processed counts for one photo package import run",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Durable package import run ID",
+              "required": true
+            }
+          ],
+          "flags": [],
+          "binding": {
+            "kind": "local",
+            "handler": "data-import-status"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "data-import-cancel",
+          "description": "Cancel an active photo package import run and retain its committed checkpoints for inspection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Durable package import run ID",
+              "required": true
+            }
+          ],
+          "flags": [],
+          "binding": {
+            "kind": "local",
+            "handler": "data-import-cancel"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "data-import-assets",
+          "description": "Page through original-asset checkpoints for a photo package import run",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Durable package import run ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "limit",
+              "description": "Page size from 1 to 200"
+            },
+            {
+              "name": "after-sequence",
+              "description": "Return checkpoints after this asset sequence"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-import-assets"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "data-import-records",
+          "description": "Page through relationship outcomes for a photo package import run without exposing package payloads",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "run-id",
+              "description": "Durable package import run ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "limit",
+              "description": "Page size from 1 to 200"
+            },
+            {
+              "name": "after-sequence",
+              "description": "Return outcomes after this record sequence"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "data-import-records"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "source-state-evidence",
+          "description": "Read bounded, unverified source metadata and lifecycle claims for one photo asset",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Destination photo asset ID",
+              "required": true
+            }
+          ],
+          "flags": [],
+          "binding": {
+            "kind": "local",
+            "handler": "source-state-evidence"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "assets",
+          "description": "Search and page through photo assets in a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "q",
+              "description": "Search text"
+            },
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, up to 200"
+            },
+            {
+              "name": "sort",
+              "description": "newest, oldest, largest, smallest, path_asc, path_desc, capture_asc, or capture_desc"
+            },
+            {
+              "name": "state",
+              "description": "Asset view: active or trash (default active)"
+            },
+            {
+              "name": "favorite",
+              "description": "Filter by favorite flag: true or false"
+            },
+            {
+              "name": "review-state",
+              "description": "Filter by decision: unreviewed, keep, or reject"
+            },
+            {
+              "name": "min-rating",
+              "description": "Minimum rating from 1 to 5"
+            },
+            {
+              "name": "min-width",
+              "description": "Minimum oriented width in pixels"
+            },
+            {
+              "name": "max-width",
+              "description": "Maximum oriented width in pixels"
+            },
+            {
+              "name": "min-height",
+              "description": "Minimum oriented height in pixels"
+            },
+            {
+              "name": "max-height",
+              "description": "Maximum oriented height in pixels"
+            },
+            {
+              "name": "format",
+              "description": "Exact image format token or unknown"
+            },
+            {
+              "name": "media-type",
+              "description": "Exact MIME type or unknown"
+            },
+            {
+              "name": "orientation-state",
+              "description": "Filter structural orientation: known or unknown"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "assets"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "repair-queue",
+          "description": "List failed photo imports across a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, up to 200"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "repair-queue"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "searches",
+          "description": "List saved photo searches in a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "searches"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "search-create",
+          "description": "Save a named photo search and its filters",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "label",
+              "description": "Saved search name",
+              "required": true
+            },
+            {
+              "name": "query",
+              "description": "Search text"
+            },
+            {
+              "name": "sort",
+              "description": "newest, oldest, largest, smallest, path_asc, path_desc, capture_asc, or capture_desc"
+            },
+            {
+              "name": "subject-id",
+              "description": "Optional named person or pet filter"
+            },
+            {
+              "name": "review-filters",
+              "description": "Review filters as a JSON object"
+            },
+            {
+              "name": "structural-filters",
+              "description": "Image property filters as a JSON object: min_width, max_width, min_height, max_height, format, media_type, orientation_state"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "search-create"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "search-delete",
+          "description": "Delete a saved photo search",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "search-id",
+              "description": "Saved search ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "search-delete"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "albums",
+          "description": "List static photo albums in a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "albums"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "album-create",
+          "description": "Create an empty static photo album",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "label",
+              "description": "Album name",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "album-create"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "album-delete",
+          "description": "Delete an album while retaining its photos",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "album-id",
+              "description": "Album ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "album-delete"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "album-assets",
+          "description": "Search and page photos in a static album",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "album-id",
+              "description": "Album ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "q",
+              "description": "Search text"
+            },
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, up to 200"
+            },
+            {
+              "name": "sort",
+              "description": "Photo ordering"
+            },
+            {
+              "name": "state",
+              "description": "Asset view: active or trash"
+            },
+            {
+              "name": "favorite",
+              "description": "Filter by favorite flag: true or false"
+            },
+            {
+              "name": "review-state",
+              "description": "Filter by decision: unreviewed, keep, or reject"
+            },
+            {
+              "name": "min-rating",
+              "description": "Minimum rating from 1 to 5"
+            },
+            {
+              "name": "min-width",
+              "description": "Minimum oriented width in pixels"
+            },
+            {
+              "name": "max-width",
+              "description": "Maximum oriented width in pixels"
+            },
+            {
+              "name": "min-height",
+              "description": "Minimum oriented height in pixels"
+            },
+            {
+              "name": "max-height",
+              "description": "Maximum oriented height in pixels"
+            },
+            {
+              "name": "format",
+              "description": "Exact image format token or unknown"
+            },
+            {
+              "name": "media-type",
+              "description": "Exact MIME type or unknown"
+            },
+            {
+              "name": "orientation-state",
+              "description": "Filter structural orientation: known or unknown"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "album-assets"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "album-add",
+          "description": "Add up to 200 photos to a static album",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "album-id",
+              "description": "Album ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated photo asset IDs, up to 200",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "album-add"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "album-remove",
+          "description": "Remove up to 200 photos from a static album",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "album-id",
+              "description": "Album ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated photo asset IDs, up to 200",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "album-remove"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "tags",
+          "description": "List user and model tags attached to one photo",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "tags"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "tag-catalog",
+          "description": "Browse collection tags and assignment counts",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "q",
+              "description": "Filter labels by substring"
+            },
+            {
+              "name": "limit",
+              "description": "Results per page, maximum 200"
+            },
+            {
+              "name": "cursor",
+              "description": "Cursor from the previous page"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "tag-catalog"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "tags-add",
+          "description": "Add one user tag to up to 200 photos",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated photo asset IDs, up to 200",
+              "required": true
+            },
+            {
+              "name": "label",
+              "description": "User tag",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "tags-add"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "tags-remove",
+          "description": "Recoverably remove one user tag from up to 200 photos",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated photo asset IDs, up to 200",
+              "required": true
+            },
+            {
+              "name": "label",
+              "description": "User tag",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "tags-remove"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "tags-restore",
+          "description": "Restore one removed user tag on up to 200 photos",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated photo asset IDs, up to 200",
+              "required": true
+            },
+            {
+              "name": "label",
+              "description": "User tag",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "tags-restore"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "tags-remove-all",
+          "description": "Recoverably remove one user tag across a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "label",
+              "description": "Exact user tag label",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "tags-remove-all"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "tags-restore-all",
+          "description": "Restore one removed user tag across a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "label",
+              "description": "Exact user tag label",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "tags-restore-all"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "tags-rename",
+          "description": "Rename or merge a user tag across a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "old-label",
+              "description": "Current tag name",
+              "required": true
+            },
+            {
+              "name": "new-label",
+              "description": "Replacement tag name",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "tags-rename"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "subjects",
+          "description": "List named people and pets in a photo collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "subjects"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "subject-create",
+          "description": "Create a manually named person or pet group",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "kind",
+              "description": "Subject type: person or pet",
+              "required": true
+            },
+            {
+              "name": "label",
+              "description": "Person or pet name",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "subject-create"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "subject-merge",
+          "description": "Merge one named person or pet group into another group of the same kind",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "source-subject-id",
+              "description": "Group to merge and remove",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "target-subject-id",
+              "description": "Existing same-kind group to retain",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "subject-merge"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "subject-split",
+          "description": "Move selected photos and linked face or pet regions into a new named group",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "source-subject-id",
+              "description": "Existing group to split from",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "label",
+              "description": "Name for the new group",
+              "required": true
+            },
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated photo asset IDs, 1 to 200 unique IDs",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "subject-split"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "subject-assets",
+          "description": "Search and page photos assigned to a named person or pet",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "subject-id",
+              "description": "Named person or pet ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "search",
+              "description": "Optional photo search text"
+            },
+            {
+              "name": "cursor",
+              "description": "Opaque cursor from the previous page"
+            },
+            {
+              "name": "limit",
+              "description": "Page size, up to 200"
+            },
+            {
+              "name": "sort",
+              "description": "Photo ordering"
+            },
+            {
+              "name": "min-width",
+              "description": "Minimum oriented width in pixels"
+            },
+            {
+              "name": "max-width",
+              "description": "Maximum oriented width in pixels"
+            },
+            {
+              "name": "min-height",
+              "description": "Minimum oriented height in pixels"
+            },
+            {
+              "name": "max-height",
+              "description": "Maximum oriented height in pixels"
+            },
+            {
+              "name": "format",
+              "description": "Exact image format token or unknown"
+            },
+            {
+              "name": "media-type",
+              "description": "Exact MIME type or unknown"
+            },
+            {
+              "name": "orientation-state",
+              "description": "Filter structural orientation: known or unknown"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "subject-assets"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "subject-assign",
+          "description": "Manually assign one photo to a named person or pet",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            },
+            {
+              "name": "subject-id",
+              "description": "Named person or pet ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "subject-assign"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "subject-remove",
+          "description": "Remove one manual photo assignment from a named person or pet",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            },
+            {
+              "name": "subject-id",
+              "description": "Named person or pet ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "subject-remove"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "subject-batch-assign",
+          "description": "Assign up to 200 photos to one named person or pet",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "subject-id",
+              "description": "Named person or pet ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated photo asset IDs, up to 200",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "subject-batch-assign"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "subject-batch-remove",
+          "description": "Remove up to 200 photos from one named person or pet",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "subject-id",
+              "description": "Named person or pet ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated photo asset IDs, up to 200",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "subject-batch-remove"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "categories",
+          "description": "List model category suggestions for one photo",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "categories"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "review",
+          "description": "Read rating, favorite, keep or reject decision, and note for one photo",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "review"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "review-save",
+          "description": "Save a rating, favorite flag, keep or reject decision, and note for one photo",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "rating",
+              "description": "Rating from 0 to 5; 0 clears the rating",
+              "required": true
+            },
+            {
+              "name": "favorite",
+              "description": "Favorite flag: true or false",
+              "required": true
+            },
+            {
+              "name": "state",
+              "description": "Decision: unreviewed, keep, or reject",
+              "required": true
+            },
+            {
+              "name": "note",
+              "description": "Owner note, up to 2,000 Unicode characters; use an empty value to clear it",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "review-save"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "review-batch",
+          "description": "Apply rating, favorite, keep or reject decision, and note to up to 200 photos atomically",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated unique photo asset IDs, 1\u2013200",
+              "required": true
+            },
+            {
+              "name": "rating",
+              "description": "Rating from 0 to 5",
+              "required": true
+            },
+            {
+              "name": "favorite",
+              "description": "Favorite flag: true or false",
+              "required": true
+            },
+            {
+              "name": "state",
+              "description": "Decision: unreviewed, keep, or reject",
+              "required": true
+            },
+            {
+              "name": "note",
+              "description": "Owner note, up to 2,000 Unicode characters; use an empty value to clear it",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "review-batch"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "trash-batch",
+          "description": "Move up to 200 photos in an owned collection to reversible trash atomically",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated unique photo asset IDs, 1\u2013200",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "trash-batch"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "export",
+          "description": "Download selected originals with a photo catalog manifest and JSON sidecars",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated unique photo asset IDs, 1\u2013200",
+              "required": true
+            },
+            {
+              "name": "out",
+              "description": "New output ZIP path; existing files are not overwritten",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "export"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "configuration-export",
+          "description": "Export a path-free collection configuration JSON snapshot",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "out",
+              "description": "New output JSON path; written with private permissions and never overwritten",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "configuration-export"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "configuration-import",
+          "description": "Merge a validated path-free collection configuration JSON snapshot",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Destination photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "config",
+              "description": "Version 1 configuration JSON file",
+              "required": true
+            },
+            {
+              "name": "apply-detection-policies",
+              "description": "Set to true to explicitly apply face and pet policy states; disabling may delete their regions and assignments"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "configuration-import"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "restore-batch",
+          "description": "Restore up to 200 photos from trash atomically",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated unique photo asset IDs, 1\u2013200",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "restore-batch"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "category-review",
+          "description": "Accept or reject one model category suggestion",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            },
+            {
+              "name": "suggestion-id",
+              "description": "Category suggestion ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "state",
+              "description": "Review outcome: accepted or rejected",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "category-review"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "category-override",
+          "description": "Read effective user category overrides for a photo",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "category-override"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "category-override-set",
+          "description": "Set authoritative user categories for one photo",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "categories",
+              "description": "Comma-separated taxonomy values; an empty value intentionally sets no effective categories",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "category-override-set"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "category-override-clear",
+          "description": "Clear user categories and restore model suggestions as effective categories",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "category-override-clear"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "category-override-batch-set",
+          "description": "Set effective user categories on up to 200 selected photos",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated unique photo IDs, 1\u2013200",
+              "required": true
+            },
+            {
+              "name": "categories",
+              "description": "Comma-separated taxonomy values; an empty value intentionally sets no effective categories",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "category-override-batch-set"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "category-override-batch-clear",
+          "description": "Clear user category overrides on up to 200 selected photos",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "asset-ids",
+              "description": "Comma-separated unique photo IDs, 1\u2013200",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "category-override-batch-clear"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "category-suggest",
+          "description": "Run local tagging on one owned photo and save category suggestions",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "operation-id",
+              "description": "Stable UUID for safely retrying an uncertain submission"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "category-suggest"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "face-policy",
+          "description": "Read the collection's face-region organization setting",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "face-policy"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "face-policy-set",
+          "description": "Enable or disable anonymous face-region organization for a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "enabled",
+              "description": "Set to true or false",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "face-policy-set"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "face-detect",
+          "description": "Detect anonymous face regions in one photo (requires collection opt-in)",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "face-detect"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "faces",
+          "description": "List anonymous face regions and manually assigned person names for one photo",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "faces"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "face-assign",
+          "description": "Manually assign one detected face to a person group",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            },
+            {
+              "name": "face-id",
+              "description": "Detected face region ID",
+              "required": true
+            },
+            {
+              "name": "subject-id",
+              "description": "Person subject ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "face-assign"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "face-unassign",
+          "description": "Remove a manually assigned name from one detected face",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            },
+            {
+              "name": "face-id",
+              "description": "Detected face region ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "face-unassign"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pet-policy",
+          "description": "Read the collection's animal-region detection setting",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "pet-policy"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pet-policy-set",
+          "description": "Enable or disable animal-region organization for a collection",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "enabled",
+              "description": "Set to true or false",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "pet-policy-set"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pet-detect",
+          "description": "Run local-only animal-region suggestions for one opted-in photo",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "operation-id",
+              "description": "Stable UUID for safely retrying an uncertain submission"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "pet-detect"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pets",
+          "description": "List detected animal regions and manually assigned pet names for one photo",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "pets"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pet-assign",
+          "description": "Manually assign one detected animal region to a pet group",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            },
+            {
+              "name": "detection-id",
+              "description": "Detected animal region ID",
+              "required": true
+            },
+            {
+              "name": "subject-id",
+              "description": "Pet subject ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "pet-assign"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pet-unassign",
+          "description": "Remove a manually assigned name from one detected animal region",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "library-id",
+              "description": "Photo collection ID",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Photo asset ID",
+              "required": true
+            },
+            {
+              "name": "detection-id",
+              "description": "Detected animal region ID",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "pet-unassign"
+          },
+          "governance": {
+            "effect": "write",
             "run_eligible": true,
             "permissions": [
               "network:internal"
@@ -10326,6 +14384,21 @@
               "bool": true
             }
           ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "browser",
+          "description": "Open a private browser session on this machine",
+          "needs_api": false,
           "binding": {
             "kind": "local"
           },

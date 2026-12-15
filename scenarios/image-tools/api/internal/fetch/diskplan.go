@@ -172,7 +172,7 @@ func PlanInstallDiskJob(ctx context.Context, ownerID, jobID, root string, sizeMB
 	if !declared && total > InstallOwnerCeilingBytes {
 		return sharedcapacity.DiskJobRequest{}, fmt.Errorf("complete model/adapter install peak %d bytes exceeds the 25 GB owner planning ceiling", total)
 	}
-	return diskpolicy.Resolve(os.Getenv).Request(ownerID, jobID, paths), nil
+	return diskpolicy.Request(ownerID, jobID, paths), nil
 }
 
 func canonicalDiskJobPath(path string) (string, error) {

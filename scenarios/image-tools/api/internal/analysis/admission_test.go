@@ -34,9 +34,9 @@ func TestPreparedAnalysisUsesDeclaredBudgetAndRetainsClaimsUntilCleanup(t *testi
 		ModelInstalled: func(string) bool { return true },
 		LookPath:       func(string) (string, error) { return "tesseract", nil },
 		Run:            func(context.Context, string, []string) ([]byte, error) { return []byte("synthetic fixture"), nil },
-		AcquireCapacity: func(ctx context.Context, request sharedcapacity.Request) (*sharedcapacity.Scope, error) {
+		AcquireCapacity: func(ctx context.Context, request sharedcapacity.Work) (*sharedcapacity.Scope, error) {
 			acquisitions.Add(1)
-			if request.RAMBytes != 512<<20 || request.CPUMilli != int64(cpuThreadsFor(OpOCR))*1000 || request.Priority != "interactive" || !request.NoReclaim {
+			if request.Demand.RAMBytes != 512<<20 || request.Demand.CPUMilli != int64(cpuThreadsFor(OpOCR))*1000 || request.Tier != "interactive" || !request.NoReclaim {
 				t.Fatalf("unbounded or wrong admission: %+v", request)
 			}
 			return sharedcapacity.Maintain(ctx, lease), nil
@@ -72,8 +72,8 @@ func TestAnalysisAdmissionHonorsComposedResourceFloor(t *testing.T) {
 	lease := &analysisLease{}
 	service, err := NewService(Config{
 		ModelInstalled: func(string) bool { return true },
-		AcquireCapacity: func(ctx context.Context, request sharedcapacity.Request) (*sharedcapacity.Scope, error) {
-			if request.RAMBytes != 3<<30 || request.CPUMilli != 6000 {
+		AcquireCapacity: func(ctx context.Context, request sharedcapacity.Work) (*sharedcapacity.Scope, error) {
+			if request.Demand.RAMBytes != 3<<30 || request.Demand.CPUMilli != 6000 {
 				t.Fatalf("request=%+v", request)
 			}
 			return sharedcapacity.Maintain(ctx, lease), nil
@@ -101,7 +101,7 @@ func TestAnalysisAdmissionDenialRollsBackModelReader(t *testing.T) {
 		ModelInstalled:  func(string) bool { return true },
 		ModelRAMBytes:   func(string) (int64, error) { return 4 << 30, nil },
 		AcquireModelUse: func(string) (func(), error) { readers.Add(1); return func() { readers.Add(-1) }, nil },
-		AcquireCapacity: func(context.Context, sharedcapacity.Request) (*sharedcapacity.Scope, error) {
+		AcquireCapacity: func(context.Context, sharedcapacity.Work) (*sharedcapacity.Scope, error) {
 			return nil, &sharedcapacity.UnavailableError{Verdict: sharedcapacity.Verdict{Kind: "queue", Reason: "occupied"}}
 		},
 	})

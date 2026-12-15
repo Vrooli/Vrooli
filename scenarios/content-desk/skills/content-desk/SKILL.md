@@ -34,12 +34,13 @@ Before creating a draft, read:
 ### Agent workflow
 
 1. Create an evidence-backed campaign and activate it.
-2. Create a draft against an active campaign slot and post type.
-3. Create shared claims with evidence; use a re-runnable check for
+2. For one-to-one outreach campaigns, read and use `scenarios/content-desk/skills/outreach-campaign/SKILL.md`; outreach data and prepared Vrooli Mail packets live in `scenarios/content-desk/outreach/` and never send without operator approval.
+3. Create a draft against an active campaign slot and post type.
+4. Create shared claims with evidence; use a re-runnable check for
    quantitative, existence, and status claims.
-4. Cite each claim against the exact span of the current draft body.
-5. Request/record the appropriate review verdicts.
-6. Inspect the draft's cited claims and blockers. An agent must never approve
+5. Cite each claim against the exact span of the current draft body.
+6. Request/record the appropriate review verdicts.
+7. Inspect the draft's cited claims and blockers. An agent must never approve
    or publish a draft; an operator performs approval and the scheduler owns
    external publishing.
 

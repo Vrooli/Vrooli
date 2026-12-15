@@ -1,0 +1,13 @@
+{
+  "schema": "vrooli.outreach.operator-setup/v1",
+  "status": "template_incomplete",
+  "operator_id": "operator",
+  "display_name": "__OPERATOR_DISPLAY_NAME__",
+  "business_name": "__OPERATOR_BUSINESS_NAME__",
+  "postal_address": "__OPERATOR_POSTAL_ADDRESS__",
+  "sending_address": "__APPROVED_SENDING_ADDRESS__",
+  "mail_account_id": "__BOUND_MAIL_ACCOUNT_ID__",
+  "footer": "{{sender_name}} · {{business_name}} · {{postal_address}}\nThis is a commercial solicitation. If you would rather not hear from me, reply \"stop\" and I will remove you and not contact you again.",
+  "operator_confirmed_at": "",
+  "note": "Do not fill this example in the repository. Copy it to ~/private/marketing/operator-setup.json (mode 0600), fill real values, set operator_confirmed_at, and change status to ready. The store checks this before any email can become ready."
+}

@@ -1,5 +1,14 @@
 {
   "_comment": "Two interpolation surfaces live in this file. (1) Generator-time: tokens like Prose Studio are uppercase-snake-case placeholders replaced by `template-manager generate` before the scenario is built — they appear as literal display values at runtime. (2) Runtime: tokens like {{count}} are i18next interpolation, replaced by `t(key, { count })` at render time. Keys that start with an underscore (like this one) are sentinels — skipped by the codegen, parity test, and unused-key audit.",
+  "contextReview": {
+    "title": "Review the opening without context",
+    "limitation": "This shows the first two non-empty lines, not a platform preview. Line wrapping and cutoffs vary. It cannot judge whether the post is self-contained; review the whole post and any images too.",
+    "opening": "Opening for review",
+    "prompt": "Imagine a reader who has not seen the brief:",
+    "subject": "Can they tell what this is about and why it matters?",
+    "references": "Can they understand references such as “this”, “it”, or an unexplained name?",
+    "payoff": "Does the rest of the post supply the promised explanation or useful next step?"
+  },
   "app": {
     "description": "This starter UI is intentionally minimal. Replace it with your scenario-specific experience while keeping the styling conventions (Tailwind + shadcn) and API wiring in place.",
     "eyebrow": "Scenario Template",

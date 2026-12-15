@@ -29,7 +29,13 @@ Two rules govern every item here:
 2. **A guard replaces a habit.** If a rule matters, a test enforces it. If it
    cannot be enforced, it belongs in a doc, not in a checklist.
 
-## Current state (baseline 2026-07-05)
+## Historical baseline (2026-07-05)
+
+These values are the dated starting snapshot for this plan, not current
+measurements. Refresh a metric before using it to make a current size or coverage
+claim. A later working-tree duplication snapshot is recorded in the active
+image-tools-foundation research folder, but it includes uncommitted edits and is
+not a clean comparison to this baseline.
 
 | Signal | Value |
 |---|---|
@@ -43,6 +49,16 @@ Two rules govern every item here:
 | Models | 62 seeded, 30 enabled, 18 backends |
 | Open debt entries | 17 in `PROBLEMS.md` (5 resolved) |
 | Requirement ledger | 14 refs to non-existent packages; 50 validations falsely `failing` |
+
+### Working-tree duplication snapshot (2026-12-10)
+
+The current `scenarios/image-tools/api` working tree has 80,139 non-test Go LOC
+in 373 files. `dupl -t 60 -plumbing` reports 2,315 clone-covered source lines
+(2.89% when each source line is counted once). The API has 51 Git status entries
+in this shared checkout, so this is an operational snapshot, not a clean
+commit-to-commit trend. The detailed method and rerunnable script are in the
+`photo-management-debt-2026-12-09` work folder under the existing
+`image-tools-foundation` research topic.
 
 ## Debt register
 
@@ -230,7 +246,9 @@ reviewer is now bundled and on by default (2026-11-22) — see SECURITY.md
 manifest set is the declaration, `internal/ops` owns execution only, and both the
 AI and analysis catalogs are projections of it.
 
-**No open debt items remain.** D3 closed with generated typed parameter views:
+**The D1–D13 items in this maturity plan are closed.** This does not close
+incident-shaped or deferred items in [`PROBLEMS.md`](PROBLEMS.md), nor the open
+operational targets in the PRD. D3 closed with generated typed parameter views:
 `api/internal/opparams/params.generated.go` is rendered from each operation's
 `params_schema`, and the technique/builtin argument builders read those types
 instead of parsing the persisted string map by hand. The string map stays as the

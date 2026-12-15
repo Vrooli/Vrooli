@@ -83,7 +83,7 @@ body {
   }
 }
 .animate-develop {
-  animation: lume-develop var(--motion-develop) var(--ease-develop) both;
+  animation: lume-develop var(--dur-moderate) var(--ease-develop) both;
 }
 
 /* The gold "luminous dot" pulse — the first-run / primary-call invitation. */
@@ -124,3 +124,4 @@ body {
   );
   animation: lume-shimmer 1.6s ease-in-out infinite;
 }
+

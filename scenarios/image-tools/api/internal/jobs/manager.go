@@ -1077,6 +1077,12 @@ func (m *Manager) List(ctx context.Context, limit int) ([]Job, error) {
 	return m.st.list(ctx, limit)
 }
 
+// ListPage returns one stable page of recent jobs and an opaque cursor when
+// more jobs remain. The legacy List method remains for bounded internal reads.
+func (m *Manager) ListPage(ctx context.Context, limit int, cursor string) ([]Job, string, error) {
+	return m.st.listPage(ctx, limit, cursor)
+}
+
 // ListRetentionCandidates returns the oldest successful jobs with managed
 // output blobs older than before. It is intentionally separate from List so a
 // cleanup owner cannot accidentally treat arbitrary recent or caller-owned job

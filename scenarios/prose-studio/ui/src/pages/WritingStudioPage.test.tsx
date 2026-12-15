@@ -5,7 +5,7 @@ beforeWorkspaceTest(async () => {
   await setLocale("en");
 });
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
 import { studioApi } from "../api/studio";
 import { EvidencePanel } from "../features/research";
@@ -88,6 +88,29 @@ describe("WritingStudioPage", () => {
     expect(screen.getByLabelText(en.workspace.editSecondDraft)).toHaveValue(
       "My revised version",
     );
+  });
+
+  it("compares the selected edited draft with the run's original material", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      if (url.endsWith("/situations") || url.endsWith("/runs?view=summary")) return json([]);
+      return json(run({ request: { message: "Original brief", context: "Original source notes" }, evidence: { summary: "Research evidence for this run" } }));
+    });
+    renderWithProviders(<WritingStudioPage />);
+    fireEvent.change(screen.getByLabelText(en.workspace.writingBrief), { target: { value: "Current brief" } });
+    fireEvent.click(screen.getByRole("button", { name: "Write two drafts" }));
+    await waitFor(() => expect(screen.getByLabelText(en.workspace.editFirstDraft)).toHaveValue("Draft one"));
+    fireEvent.click(screen.getByText(/Compare claims with source material/));
+    expect(screen.getByText(/Human verification is needed/)).toBeVisible();
+    expect(screen.getByText(/Original brief/)).toBeVisible();
+    expect(screen.getByText(/Original source notes/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText(en.workspace.writingBrief), { target: { value: "Changed brief" } });
+    fireEvent.click(screen.getByRole("tab", { name: "A different angle" }));
+    fireEvent.change(screen.getByLabelText(en.workspace.editSecondDraft), { target: { value: "Revised factual claim" } });
+    expect(within(screen.getByRole("region", { name: "Selected draft for review" })).getByText(/Revised factual claim/)).toBeVisible();
+    expect(screen.getByText(/Original brief/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /View Sources evidence panel/ }));
+    expect(screen.getByText(/Research evidence for this run/)).toBeVisible();
   });
 
   it("polls queued guidance previews without replacing editor text", async () => {
@@ -360,9 +383,9 @@ describe("Writing workspace actions", () => {
     examples: ["Request an update"],
     skills: [],
   };
-  function setup() {
+  function setup(extraSituations: (typeof email)[] = []) {
     const requests: { path: string; body?: unknown }[] = [];
-    const situations = [email];
+    const situations = [email, ...extraSituations];
     vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
       const path = url instanceof Request ? url.url : url.toString();
       const body: unknown =
@@ -382,6 +405,21 @@ describe("Writing workspace actions", () => {
     renderWithProviders(<WritingStudioPage />);
     return requests;
   }
+  it("discloses the additional review when a social post is selected", async () => {
+    setup([{ ...email, id: "social-post", title: "Social post" }]);
+    expect(screen.getByText(/additional model review/)).toHaveTextContent(/auto-select/);
+    expect(screen.queryByText(/cold-read model call/)).not.toBeInTheDocument();
+    fireEvent.click(button(en.workspace.localOnly));
+    expect(screen.getByText(/cold-read model call/)).toHaveTextContent(/auto-select.*separate local cold-read model call/);
+    fireEvent.click(await screen.findByRole("button", { name: "Social post" }));
+    expect(screen.getByText(/additional model review/)).toHaveTextContent(/model call.*cost more.*separate local cold-read model call/);
+    fireEvent.click(button(en.workspace.localOnly));
+    expect(screen.queryByText(/cold-read model call/)).not.toBeInTheDocument();
+    fireEvent.click(button(en.workspace.localOnly));
+    fireEvent.click(button("Email"));
+    expect(screen.queryByText(/additional model review/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/cold-read model call/)).not.toBeInTheDocument();
+  });
   it("uses a selected voice locally without putting example text in the writing request", async () => {
     const requests = setup();
     vi.spyOn(studioApi, "voices").mockResolvedValue([]);
@@ -738,6 +776,40 @@ describe("Writing workspace actions", () => {
     fireEvent.click(button(en.workspace.heading));
     expect(editor).toHaveValue("My **work**");
   });
+  it("adds optional prompts and local files to editable context without replacing existing text", async () => {
+    const requests = setup();
+    await screen.findByRole("button", { name: "Email" });
+    fireEvent.click(screen.getByText(en.workspace.backgroundAndSourceMaterial, { selector: "summary" }));
+    input(en.workspace.backgroundAndSourceMaterial, "Existing facts");
+    fireEvent.click(button("+ Audience"));
+    expect(screen.getByLabelText(en.workspace.backgroundAndSourceMaterial)).toHaveValue("Existing facts\n\nAudience: ");
+    fireEvent.change(screen.getByLabelText(/Add a file/), { target: { files: [new File(["Local notes"], "notes.md", { type: "text/markdown" })] } });
+    await screen.findByText(/Added notes.md/);
+    expect(screen.getByLabelText(en.workspace.backgroundAndSourceMaterial)).toHaveValue("Existing facts\n\nAudience: \n\nLocal notes");
+    input(en.workspace.writingBrief, "Write a note");
+    fireEvent.click(button("Write two drafts"));
+    await waitFor(() => expect(requests.find((x) => x.path.endsWith("/write"))?.body).toMatchObject({ context: "Existing facts\n\nAudience: \n\nLocal notes" }));
+  });
+
+  it("imports reader text and retains context when a file cannot be read", async () => {
+    setup();
+    await screen.findByRole("button", { name: "Email" });
+    fireEvent.click(screen.getByText(en.workspace.backgroundAndSourceMaterial, { selector: "summary" }));
+    vi.mocked(globalThis.fetch).mockImplementation((url) => {
+      const path = url instanceof Request ? url.url : url.toString();
+      if (path.includes("/formats/import")) return json({ text: "Extracted document" });
+      if (path.endsWith("/situations")) return json([email]);
+      if (path.endsWith("/runs?view=summary")) return json([]);
+      return json(run());
+    });
+    fireEvent.change(screen.getByLabelText(/Add a file/), { target: { files: [new File(["pdf"], "sample.pdf")] } });
+    await screen.findByText(/Added sample.pdf/);
+    expect(screen.getByLabelText(en.workspace.backgroundAndSourceMaterial)).toHaveValue("Extracted document");
+    fireEvent.change(screen.getByLabelText(/Add a file/), { target: { files: [new File(["bad"], "bad.rtf")] } });
+    expect(await screen.findByText(/Choose a .txt/)).toBeVisible();
+    expect(screen.getByLabelText(en.workspace.backgroundAndSourceMaterial)).toHaveValue("Extracted document");
+  });
+
   it("preserves context on manual save and polls a local revision submitted with the keyboard", async () => {
     const requests = setup();
     fireEvent.click(await screen.findByRole("button", { name: "Email" }));

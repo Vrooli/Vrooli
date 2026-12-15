@@ -15,15 +15,16 @@ import (
 )
 
 type buildCapacityStub struct {
-	lease    capacity.Lease
-	verdict  capacity.Verdict
-	owner    string
-	ram, cpu int64
-	closed   bool
+	lease     capacity.RenewableLease
+	verdict   capacity.Verdict
+	owner     string
+	ram, cpu  int64
+	noReclaim bool
+	closed    bool
 }
 
-func (b *buildCapacityStub) AcquireNoReclaim(_ context.Context, owner string, ram, cpu int64) (capacity.Lease, capacity.Verdict, error) {
-	b.owner, b.ram, b.cpu = owner, ram, cpu
+func (b *buildCapacityStub) Admit(_ context.Context, work capacity.Work) (capacity.RenewableLease, capacity.Verdict, error) {
+	b.owner, b.ram, b.cpu, b.noReclaim = work.OwnerID, work.Demand.RAMBytes, work.Demand.CPUMilli, work.NoReclaim
 	return b.lease, b.verdict, nil
 }
 func (b *buildCapacityStub) Close() error { b.closed = true; return nil }
@@ -216,7 +217,7 @@ func TestBuildUsesExactNoReclaimRAMAdmissionAndReleases(t *testing.T) {
 	if err == nil || !owner.started {
 		t.Fatalf("expected owner-managed exporter to start after grant and return its failure; err=%v started=%v", err, owner.started)
 	}
-	if broker.owner != "image-tools:model-build:big-lama-test" || broker.ram != lamaBuildRAMBytes || broker.cpu != lamaBuildCPUMillicores {
+	if broker.owner != "image-tools:model-build:big-lama-test" || broker.ram != lamaBuildRAMBytes || broker.cpu != lamaBuildCPUMillicores || !broker.noReclaim {
 		t.Fatalf("unexpected capacity request: owner=%q ram=%d cpu=%d", broker.owner, broker.ram, broker.cpu)
 	}
 	if !lease.released || !broker.closed || !owner.released {

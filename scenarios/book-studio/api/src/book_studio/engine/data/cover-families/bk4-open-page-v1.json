@@ -1,0 +1,39 @@
+{
+  "family_id": "bk4-open-page-v1",
+  "book_id": "BK4",
+  "composition": "open-page",
+  "palette": {
+    "paper": "#FBF8F2",
+    "ink": "#292D3A",
+    "accent": "#596B9C",
+    "secondary": "#D78E6E"
+  },
+  "type_pairing": {
+    "display": "DM Sans, Arial, sans-serif",
+    "text": "Georgia, Times New Roman, serif",
+    "audit": "CSS system stacks only; no font files bundled. Licensing and glyph coverage unaudited."
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      55,
+      88,
+      490,
+      225
+    ],
+    "artSlot": [
+      58,
+      405,
+      484,
+      390
+    ],
+    "artScale": 1.08,
+    "displaySize": 56,
+    "titleAlign": "left"
+  },
+  "art_asset": "assets/covers/nb7/BK4/bk4-open-page-v1.svg",
+  "source_family": "families/BK4/open-page/family.json",
+  "art_sha256": "041794a898ab030bace2aabbbb396417b12e505876064316e76e8837d15e457e",
+  "rights": "Original SVG geometry authored for this family; no external assets."
+}

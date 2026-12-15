@@ -60,6 +60,21 @@ export type OperationDescKey =
   | CreateOpKeys["desc"]
   | AnalyzeOpKeys["desc"];
 
+const operationGroups = [
+  ...Object.values(strings.workspace.op),
+  ...Object.values(strings.workspace.aiOp),
+  ...Object.values(strings.workspace.createOp),
+  ...Object.values(strings.workspace.analyzeOp),
+];
+
+function isOperationLabelKey(value: string | undefined): value is OperationLabelKey {
+  return value !== undefined && operationGroups.some((operation) => operation.label === value);
+}
+
+function isOperationDescKey(value: string | undefined): value is OperationDescKey {
+  return value !== undefined && operationGroups.some((operation) => operation.desc === value);
+}
+
 /**
  * Presentation for one operation, resolved from the generated manifest catalog.
  * `labelKey`/`descKey` are i18n keys and are absent for operations that have no
@@ -83,10 +98,10 @@ export const capabilityPresentation = (id: string): CapabilityPresentation | und
     return undefined;
   }
   return {
-    labelKey: meta.labelKey as OperationLabelKey | undefined,
-    descKey: meta.descKey as OperationDescKey | undefined,
+    labelKey: isOperationLabelKey(meta.labelKey) ? meta.labelKey : undefined,
+    descKey: isOperationDescKey(meta.descKey) ? meta.descKey : undefined,
     Icon: iconByName(meta.icon) ?? familyIcon(meta.family),
-    panel: meta.panel as WorkspacePanel | undefined,
+    panel: meta.panel === "create" || meta.panel === "enhance" || meta.panel === "analyze" ? meta.panel : undefined,
   };
 };
 

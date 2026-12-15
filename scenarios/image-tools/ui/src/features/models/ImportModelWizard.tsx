@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Form } from "@vrooli/react-component-library/Form/1";
+import { createFormStore, useFormStore } from "@vrooli/react-component-library/FormStore/1";
+import { SelectControl } from "../../components/ui/select-control";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -35,7 +39,8 @@ export function ImportModelWizard() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
-  const [source, setSource] = useState("");
+  const [formStore] = useState(() => createFormStore({ initialValues: { source: "" } }));
+  const source = useFormStore(formStore, "source");
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [architecture, setArchitecture] = useState("");
@@ -54,7 +59,7 @@ export function ImportModelWizard() {
   const importMutation = useMutation({
     mutationFn: () =>
       modelsClient.importModel({
-        source: source.trim(),
+        source: formStore.getValues().source.trim(),
         id: id.trim(),
         name: name.trim(),
         architecture: architecture.trim(),
@@ -69,11 +74,8 @@ export function ImportModelWizard() {
   const inferred = preview?.architecture;
   const needsArchitecture = Boolean(preview) && !architecture.trim();
 
-  const onInspect = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (source.trim()) {
-      inspectMutation.mutate(source.trim());
-    }
+  const onInspect = (values: { source: string }) => {
+    if (values.source.trim()) inspectMutation.mutate(values.source.trim());
   };
 
   const fieldId = (key: string) => `models-import-${key}`;
@@ -85,7 +87,8 @@ export function ImportModelWizard() {
     >
       <h2 className="text-sm font-medium text-app-muted-foreground">{t(strings.models.import.title)}</h2>
 
-      <form
+      <Form
+        store={formStore}
         data-testid={selectors.models.import.form}
         onSubmit={onInspect}
         className="mt-3 flex flex-col gap-3"
@@ -98,21 +101,21 @@ export function ImportModelWizard() {
             <Input
               id={fieldId("source")}
               data-testid={selectors.models.import.source}
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
+              value={source.value}
+              onChange={(e) => source.setValue(e.target.value)}
               required
             />
             <Button
               data-testid={selectors.models.import.inspect}
               type="submit"
-              disabled={!source.trim() || inspectMutation.isPending}
+              disabled={!source.value.trim() || inspectMutation.isPending}
               shape="square"
             >
               {inspectMutation.isPending ? t(strings.models.import.inspecting) : t(strings.models.import.inspect)}
             </Button>
           </div>
         </div>
-      </form>
+      </Form>
 
       {preview && (
         <div data-testid={selectors.models.import.preview} className="mt-4 flex flex-col gap-3">
@@ -167,7 +170,7 @@ export function ImportModelWizard() {
             <label htmlFor={fieldId("architecture")} className="text-xs text-app-muted-foreground">
               {t(strings.models.import.architectureLabel)}
             </label>
-            <select
+            <SelectControl
               id={fieldId("architecture")}
               data-testid={selectors.models.import.architecture}
               value={architecture}
@@ -180,15 +183,14 @@ export function ImportModelWizard() {
                   {arch}
                 </option>
               ))}
-            </select>
+            </SelectControl>
             {needsArchitecture && (
               <p className="text-xs text-app-warning">{t(strings.models.import.needsArchitecture)}</p>
             )}
           </div>
 
           <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
-            <input
-              type="checkbox"
+            <RclCheckbox
               data-testid={selectors.models.import.attest}
               checked={attest}
               onChange={(e) => setAttest(e.target.checked)}

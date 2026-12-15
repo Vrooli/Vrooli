@@ -7,6 +7,35 @@ import { ReviewWorkspace } from "./ReviewWorkspace";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("shows PDF-only preflight findings by page beside human notes", async () => {
+  const edition = "f".repeat(64);
+  const route = `/editions/${edition}`;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const path = new URL(url, window.location.origin).pathname.replace(/^\/api/, "");
+    if (path === "/editions") return Response.json([{
+      edition_id: edition, title: "A Place Out of the Rain", kind: "fixed-layout",
+      selected: false, epub_available: false,
+    }]);
+    if (path.endsWith("/revision-renderer")) return Response.json({ available: false });
+    if (path === `${route}/anchors`) return Response.json([{ page: 1, pdf_pages: [1], blocks: [] }]);
+    if (path === `${route}/notes`) return Response.json([
+      { id: "human", page: 1, block_id: null, text: "Human page review" },
+      { id: "bleed", page: 1, block_id: null, kind: "machine", text: "No bleed: BleedBox matches TrimBox." },
+      { id: "art", page: 1, block_id: null, kind: "machine", text: "Art area share: 25.4% raster placement area." },
+    ]);
+    throw new Error(`Unexpected request: ${path}`);
+  }));
+
+  renderWithProviders(<ReviewWorkspace />);
+  const human = await screen.findByText("Human page review");
+  const bleed = screen.getByText("No bleed: BleedBox matches TrimBox.");
+  const art = screen.getByText("Art area share: 25.4% raster placement area.");
+  expect(human.closest("li")).toBeInTheDocument();
+  expect(bleed.closest("li")).toHaveTextContent("Automated preflight");
+  expect(art.closest("li")).toHaveTextContent("Automated preflight");
+  expect(screen.queryByRole("link", { name: "pages.review.epub" })).not.toBeInTheDocument();
+});
+
 it("describes print-only replacement text for notes on paragraphs with separate EPUB wording", async () => {
   const edition = "a".repeat(64);
   const route = `/editions/${edition}`;
@@ -21,6 +50,7 @@ it("describes print-only replacement text for notes on paragraphs with separate 
       ],
     }]],
     [`${route}/notes`, [
+      { id: "preflight", page: 9, block_id: null, text: "No bleed: BleedBox matches TrimBox.", kind: "machine" },
       { id: "shared", page: 9, block_id: "chapter-9/section-1", text: "Clarify the shared paragraph" },
       { id: "print", page: 9, block_id: "chapter-9/section-2", text: "Clarify the return instructions" },
       { id: "table", page: 9, block_id: "chapter-9/section-3", text: "Review the worked example" },
@@ -37,6 +67,7 @@ it("describes print-only replacement text for notes on paragraphs with separate 
   const sample = await screen.findByRole<HTMLAnchorElement>("link", { name: "pages.review.readerSample" });
   expect(new URL(sample.href).pathname).toBe(`/api${route}/proof/reader-sample`);
   const printNote = (await screen.findByText("Clarify the return instructions")).closest("li")!;
+  expect(within(screen.getByText("No bleed: BleedBox matches TrimBox.").closest("li")!).getByText("Automated preflight")).toBeInTheDocument();
   const sharedNote = screen.getByText("Clarify the shared paragraph").closest("li")!;
   for (const note of [printNote, sharedNote]) {
     await user.click(within(note).getByText("pages.review.draftFromNote"));

@@ -13,6 +13,7 @@ import (
 	"image/png"
 	"io"
 	"os"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 const AssembleOperation = "video_assemble"
@@ -179,7 +180,7 @@ func (t Tools) encodeFrameSequence(ctx context.Context, output string, fps, widt
 	// The caller provides a fresh, private scratch directory.
 	defer func() {
 		if runErr != nil {
-			_ = os.Remove(output)
+			_ = corestorage.RemoveFile(output)
 		}
 	}()
 	ctx, cancel := context.WithCancel(ctx)

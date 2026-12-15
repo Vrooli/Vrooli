@@ -11,12 +11,11 @@ import (
 
 // RecoverAdoptionDiskJob transfers an abandoned reservation before removing
 // payload, and retains its marker until the ledger records cleanup.
-func (b *CLIBroker) RecoverAdoptionDiskJob(ctx context.Context, attempt, parent string, cleanup, finish func() error) error {
-	broker, err := sharedcapacity.NewBroker(ctx, "")
+func (b *LedgerBroker) RecoverAdoptionDiskJob(ctx context.Context, attempt, parent string, cleanup, finish func() error) error {
+	broker, err := b.ledger(ctx)
 	if err != nil {
 		return err
 	}
-	defer broker.Close()
 	return recoverAdoptionDiskJob(ctx, broker, attempt, parent, cleanup, finish)
 }
 
@@ -27,12 +26,11 @@ type adoptionRecoveryLedger interface {
 
 // AdoptionRecoveryParents lists receipt destinations, not arbitrary cache
 // paths. The caller must still check containment and the scratch marker.
-func (b *CLIBroker) AdoptionRecoveryParents(ctx context.Context) ([]string, error) {
-	broker, err := sharedcapacity.NewBroker(ctx, "")
+func (b *LedgerBroker) AdoptionRecoveryParents(ctx context.Context) ([]string, error) {
+	broker, err := b.ledger(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer broker.Close()
 	rows, err := broker.ListDiskJobs(ctx, "image-tools:stray-adopt", false)
 	if err != nil {
 		return nil, err

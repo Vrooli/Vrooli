@@ -1438,3 +1438,21 @@
 .visual-page hr { border: 0; border-top: 2px dashed #8caaa1; margin-block: 1.5em; break-after: page; }
 .visual-page table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-block: .65em; }
 .visual-page td { padding: .3em .55em; border: 1px solid #c4d6ce; vertical-align: top; overflow-wrap: anywhere; }
+
+.context-material summary span { color: var(--ink-soft); font-weight: normal; }
+.context-material p { margin: 10px 0 8px; line-height: 1.5; }
+.context-prompts { display: flex; flex-wrap: wrap; gap: 6px; }
+.context-prompts button, .context-import-label {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  padding: 6px 9px;
+  cursor: pointer;
+  font: inherit;
+}
+.context-prompts button:hover, .context-import-label:hover { background: var(--line); }
+.context-import { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.context-import-label { position: relative; overflow: hidden; }
+.context-import-label:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.context-import-label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

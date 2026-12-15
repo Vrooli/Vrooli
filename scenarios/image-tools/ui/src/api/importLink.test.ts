@@ -3,13 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { importImageLink } from "./importLink";
 
 const makeResponse = (init: { ok?: boolean; status?: number; json?: unknown; blob?: Blob }): Response =>
-  ({
-    ok: init.ok ?? true,
-    status: init.status ?? 200,
-    headers: new Headers(),
-    json: vi.fn(() => Promise.resolve(init.json ?? {})),
-    blob: vi.fn(() => Promise.resolve(init.blob ?? new Blob([]))),
-  }) as unknown as Response;
+  new Response(init.blob ?? JSON.stringify(init.json ?? {}), {
+    status: init.status ?? (init.ok === false ? 500 : 200),
+    headers: init.blob ? { "Content-Type": init.blob.type } : undefined,
+  });
 
 describe("api/importLink", () => {
   beforeEach(() => vi.stubGlobal("fetch", vi.fn()));

@@ -24,21 +24,44 @@ func injectMissingMetas(root, ruleID, description string, want []brandsurface.Ta
 	if !ok {
 		return Candidate{}, false, nil
 	}
+	updated := content
 	h := parseHead(content, true)
+	if ruleID == "standalone-capable" {
+		updated = linkRe.ReplaceAllStringFunc(updated, func(tag string) string {
+			a := parseAttrs(tag)
+			if !strings.EqualFold(a["rel"], "manifest") || !localManifest(a["href"]) {
+				return tag
+			}
+			const attr = ` crossorigin="use-credentials"`
+			if crossOriginAttr.MatchString(tag) {
+				return crossOriginAttr.ReplaceAllString(tag, attr)
+			}
+			return strings.TrimRight(tag, " />") + attr + " />"
+		})
+	}
 	var lines []string
 	for _, t := range want {
 		if strings.TrimSpace(t.Content) == "" {
 			continue // not derivable (e.g. empty description) — leave to a human
 		}
-		if v, present := h.metaBy(t.Kind, t.Key); present && strings.TrimSpace(v) != "" {
+		if v, present := h.metaBy(t.Kind, t.Key); present {
+			if ruleID == "standalone-capable" {
+				updated, _ = setMetaContent(updated, t.Kind, t.Key, t.Content)
+				continue
+			}
+			if strings.TrimSpace(v) == "" {
+				lines = append(lines, metaLine(t))
+			}
 			continue
 		}
 		lines = append(lines, metaLine(t))
 	}
-	if len(lines) == 0 {
+	if len(lines) == 0 && updated == content {
 		return Candidate{}, false, nil
 	}
-	updated := injectBeforeHeadClose(content, lines)
+	if len(lines) > 0 {
+		updated = injectBeforeHeadClose(updated, lines)
+	}
 	cand := Candidate{FilePath: indexHTMLRel, Description: description, Before: content, After: updated}
 	if apply {
 		if err := writeIndexHTML(root, updated); err != nil {
@@ -129,9 +152,6 @@ func defaultThemeColor(root string) string {
 	return "#0f172a"
 }
 
-// fixSafeArea injects viewport-fit=cover into the viewport meta and a
-// --safe-area-inset-top token into the design tokens, the deterministic half of
-// the translucent-status-bar safe-area handling.
 func fixSafeArea(root string, apply bool) (Candidate, bool, error) {
 	if !ruleFiresIsolated(root, "ios-statusbar-safe-area") {
 		return Candidate{}, false, nil
@@ -140,45 +160,18 @@ func fixSafeArea(root string, apply bool) (Candidate, bool, error) {
 	if !ok {
 		return Candidate{}, false, nil
 	}
-	updated, viewportChanged := addViewportFitCover(content)
-	c := newScanContext("", root)
-	needsToken := !c.uiCSSContains(safeAreaInsetMarker)
-	if !viewportChanged && !needsToken {
+	updated, changed := setMetaContent(content, brandsurface.KindName, statusBarStyleMeta, "default")
+	if !changed {
 		return Candidate{}, false, nil
 	}
-	cand := Candidate{
-		FilePath:    indexHTMLRel,
-		Description: "Add viewport-fit=cover and a --safe-area-inset-top token so the translucent status bar does not overlap content.",
-		Before:      content,
-		After:       updated,
-	}
+	cand := Candidate{FilePath: indexHTMLRel, Description: "Use the default iOS status bar and preserve existing viewport and safe-area layout.", Before: content, After: updated}
 	if apply {
-		if viewportChanged {
-			if err := writeIndexHTML(root, updated); err != nil {
-				return Candidate{}, false, err
-			}
-		}
-		if needsToken {
-			if err := appendSafeAreaInsetCSS(root); err != nil {
-				return Candidate{}, false, err
-			}
+		if err := writeIndexHTML(root, updated); err != nil {
+			return Candidate{}, false, err
 		}
 		cand.Applied = true
 	}
 	return cand, true, nil
-}
-
-const safeAreaInsetCSS = `
-/* brand-manager: iOS safe-area inset for the translucent status bar */
-:root {
-  --safe-area-inset-top: env(safe-area-inset-top);
-  --safe-area-inset-bottom: env(safe-area-inset-bottom);
-}
-`
-
-func appendSafeAreaInsetCSS(root string) error {
-	existing, _ := readFile(root, designSystemCSSRel)
-	return writeScenarioFile(root, designSystemCSSRel, []byte(existing+safeAreaInsetCSS), 0o600)
 }
 
 // fixNameConsistency rewrites every present-but-mismatched name surface to

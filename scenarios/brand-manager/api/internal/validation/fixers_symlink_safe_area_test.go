@@ -3,11 +3,11 @@ package validation
 import (
 	"os"
 	"path/filepath"
-	"strings"
+
 	"testing"
 )
 
-func TestFreshMaintainerRejectsSymlinkedSafeAreaCSSDestination(t *testing.T) {
+func TestFreshMaintainerLeavesSymlinkedCSSUntouched(t *testing.T) {
 	root := fullyBrandedScenario(t)
 	html := injectBeforeHeadCloseRaw(compliantIndexHTML, `<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />`)
 	writeFile(t, root, "ui/index.html", html)
@@ -27,12 +27,10 @@ func TestFreshMaintainerRejectsSymlinkedSafeAreaCSSDestination(t *testing.T) {
 	}
 
 	_, _, err := BuildFixCandidates(root, []string{"ios-statusbar-safe-area"}, true)
-	if err == nil {
-		t.Fatal("BuildFixCandidates accepted symlinked safe-area CSS destination")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(err.Error(), "refuse symlink component") {
-		t.Fatalf("expected symlink refusal error, got: %v", err)
-	}
+	mustNotFire(t, root, "ios-statusbar-safe-area")
 
 	after, readErr := os.ReadFile(sentinelPath)
 	if readErr != nil {

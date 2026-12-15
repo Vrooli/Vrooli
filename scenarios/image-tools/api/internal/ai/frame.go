@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/disintegration/imaging"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // Frame policies recorded in a job's meta (frame_policy) so a result says what
@@ -71,7 +72,7 @@ func matchSourceFrame(op, sourcePath, outPath string, params map[string]string) 
 	if err := imaging.Encode(&encoded, imaging.Resize(result, sw, sh, imaging.Lanczos), imaging.PNG); err != nil {
 		return "", false, fmt.Errorf("ai: encode frame-matched output: %w", err)
 	}
-	if err := os.WriteFile(outPath, withPNGTextChunks(encoded.Bytes(), pngTextChunks(original)), 0o600); err != nil {
+	if err := corestorage.WriteFileAtomic(outPath, withPNGTextChunks(encoded.Bytes(), pngTextChunks(original)), 0o600); err != nil {
 		return "", false, fmt.Errorf("ai: write frame-matched output: %w", err)
 	}
 	return framePolicyResample, true, nil

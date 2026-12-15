@@ -1,5 +1,6 @@
 import { SegmentedControl } from "../../components/ui/segmented-control";
-import { Toggle } from "../../components/ui/toggle";
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -52,10 +53,10 @@ export function SwapExtentControl({ extent, selection, onChange }: SwapExtentCon
       <div className="flex flex-col gap-1" aria-label={t(strings.workspace.extent.stagesLabel)}>
         {choices.map((stage) => (
           <div key={stage.id} className="flex flex-col">
-            <Toggle
+            <Switch
               label={t(extentLabelKey(stage))}
               checked={selection.stages.includes(stage.id)}
-              onChange={() => onChange(toggleStage(extent, selection, stage.id))}
+              onCheckedChange={() => onChange(toggleStage(extent, selection, stage.id))}
               data-testid={`${selectors.workspace.create.extentStage}-${stage.id}`}
             />
             <span className="text-xs text-app-muted-foreground">{t(extentDescKey(stage))}</span>
@@ -70,14 +71,14 @@ export function SwapExtentControl({ extent, selection, onChange }: SwapExtentCon
           <span>
             {t(strings.workspace.extent.strengthLabel)}: {selection.faceStrength.toFixed(2)}
           </span>
-          <input
-            type="range"
+          <RclSlider
+            
             min={0}
             max={1}
             step={0.05}
             value={selection.faceStrength}
             data-testid={selectors.workspace.create.extentStrength}
-            onChange={(event) => onChange({ ...selection, faceStrength: Number(event.currentTarget.value) })}
+            onChange={(value) => onChange({ ...selection, faceStrength: value })}
           />
           <span>{t(strings.workspace.extent.strengthHint)}</span>
         </label>

@@ -41,5 +41,6 @@ func (h *handlers) runCommands() []cliapp.Command {
 		cmd("nsfw", "nsfw_classify", "Classify an image for NSFW / unsafe content"),
 		cmd("duplicate", "duplicate_detect", "Compute perceptual fingerprints for near-duplicate detection (pure-Go)"),
 		cmd("quality", "quality_assessment", "Report image dimensions and no-reference sharpness/exposure/contrast heuristics (pure-Go)"),
+		cmd("faces", "face_detection", "Detect anonymous face boxes and landmarks locally (no identity recognition)"),
 	}
 }

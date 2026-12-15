@@ -7,13 +7,7 @@ import (
 	"image"
 	"io"
 
-	// Register the standard decoders so DecodeConfig can peek their headers.
-	// Phase 2 registers the remaining formats (webp/avif/heic/tiff/bmp) via
-	// image.RegisterFormat; the guard picks them up automatically — no change
-	// here is needed when a new decoder is registered.
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
+	_ "image-tools/internal/imageformats"
 )
 
 // Decompression-bomb / oversize defaults. Recorded in docs/internal/DECISIONS.md.
@@ -77,7 +71,7 @@ type Inspected struct {
 // so a bomb is rejected before any large allocation.
 //
 // Unrecognized formats (no registered decoder) pass the dimension check by
-// design: the byte cap is the backstop, and Phase 2 registers more decoders.
+// design: the byte cap is the backstop, and upload admission rejects them.
 func (g Guard) Inspect(r io.Reader) (Inspected, error) {
 	if r == nil {
 		return Inspected{}, ErrEmpty

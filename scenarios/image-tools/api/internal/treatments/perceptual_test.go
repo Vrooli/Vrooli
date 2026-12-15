@@ -261,7 +261,7 @@ func TestQuantizingTreatmentsAreBinary(t *testing.T) {
 
 // TestEveryTreatmentChangesItsInput catches silent no-ops. The audit found
 // pixel_sort returning output with byte-identical statistics to its input, and
-// backdrop-studio's guided lane filing its own input as its output. An
+// graphics-studio's guided lane filing its own input as its output. An
 // operation that cannot be shown to have done anything must not ship.
 func TestEveryTreatmentChangesItsInput(t *testing.T) {
 	src := toNRGBA(t, sceneFixture(assertW, assertH))

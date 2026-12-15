@@ -52,11 +52,12 @@ export const SENSITIVE_IMAGES_CHOICES: readonly SensitiveImages[] = ["blur", "sh
 
 export const SETTINGS_STORAGE_KEY = "vrooli.display-settings";
 
-const FONT_SCALE_SET = new Set<string>(FONT_SCALES);
-const REDUCED_MOTION_SET = new Set<string>(REDUCED_MOTION_CHOICES);
-const TEXT_DIRECTION_SET = new Set<string>(TEXT_DIRECTION_CHOICES);
-const HANDEDNESS_SET = new Set<string>(HANDEDNESS_CHOICES);
-const SENSITIVE_IMAGES_SET = new Set<string>(SENSITIVE_IMAGES_CHOICES);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+const isChoice = <T extends string>(value: unknown, choices: readonly T[]): value is T =>
+  typeof value === "string" && choices.some((choice) => choice === value);
 
 /**
  * Read persisted settings, tolerating a missing/partial/corrupt blob: any
@@ -77,26 +78,19 @@ export function readStoredSettings(): SettingsState {
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
-  if (typeof parsed !== "object" || parsed === null) {
+  if (!isRecord(parsed)) {
     return { ...DEFAULT_SETTINGS };
   }
-  const record = parsed as Record<string, unknown>;
+  const choose = <T extends string>(key: string, choices: readonly T[], fallback: T): T => {
+    const candidate = parsed[key];
+    return isChoice<T>(candidate, choices) ? candidate : fallback;
+  };
   return {
-    fontScale: FONT_SCALE_SET.has(record.fontScale as string)
-      ? (record.fontScale as FontScale)
-      : DEFAULT_SETTINGS.fontScale,
-    reducedMotion: REDUCED_MOTION_SET.has(record.reducedMotion as string)
-      ? (record.reducedMotion as ReducedMotion)
-      : DEFAULT_SETTINGS.reducedMotion,
-    textDirection: TEXT_DIRECTION_SET.has(record.textDirection as string)
-      ? (record.textDirection as TextDirection)
-      : DEFAULT_SETTINGS.textDirection,
-    handedness: HANDEDNESS_SET.has(record.handedness as string)
-      ? (record.handedness as Handedness)
-      : DEFAULT_SETTINGS.handedness,
-    sensitiveImages: SENSITIVE_IMAGES_SET.has(record.sensitiveImages as string)
-      ? (record.sensitiveImages as SensitiveImages)
-      : DEFAULT_SETTINGS.sensitiveImages,
+    fontScale: choose("fontScale", FONT_SCALES, DEFAULT_SETTINGS.fontScale),
+    reducedMotion: choose("reducedMotion", REDUCED_MOTION_CHOICES, DEFAULT_SETTINGS.reducedMotion),
+    textDirection: choose("textDirection", TEXT_DIRECTION_CHOICES, DEFAULT_SETTINGS.textDirection),
+    handedness: choose("handedness", HANDEDNESS_CHOICES, DEFAULT_SETTINGS.handedness),
+    sensitiveImages: choose("sensitiveImages", SENSITIVE_IMAGES_CHOICES, DEFAULT_SETTINGS.sensitiveImages),
   };
 }
 

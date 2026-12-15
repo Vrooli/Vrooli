@@ -249,9 +249,10 @@ type metaTag struct {
 }
 
 type linkTag struct {
-	rel   string
-	href  string
-	sizes string
+	crossOrigin string
+	rel         string
+	href        string
+	sizes       string
 }
 
 var (
@@ -283,7 +284,7 @@ func parseHead(content string, present bool) *headDoc {
 	}
 	for _, tag := range linkRe.FindAllString(content, -1) {
 		attrs := parseAttrs(tag)
-		h.links = append(h.links, linkTag{rel: attrs["rel"], href: attrs["href"], sizes: attrs["sizes"]})
+		h.links = append(h.links, linkTag{crossOrigin: attrs["crossorigin"], rel: attrs["rel"], href: attrs["href"], sizes: attrs["sizes"]})
 	}
 	return h
 }
@@ -334,18 +335,6 @@ func (h *headDoc) metasBy(kind brandsurface.TagKind, key string) []metaTag {
 		}
 	}
 	return out
-}
-
-// rawMeta returns the literal source of the first `<meta name|property=key>`
-// occurrence (used by viewport, which carries no name/property and so is matched
-// against raw).
-func (h *headDoc) viewportContent() (string, bool) {
-	re := regexp.MustCompile(`(?is)<meta\b[^>]*\bname\s*=\s*"viewport"[^>]*>`)
-	tag := re.FindString(h.raw)
-	if tag == "" {
-		return "", false
-	}
-	return parseAttrs(tag)["content"], true
 }
 
 // linkByRel returns the first `<link rel=rel>` and whether it exists.

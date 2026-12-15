@@ -13,16 +13,10 @@ vi.mock("@connectrpc/connect", () => ({
 
 import { listRegionClasses, segment, SegmentMode, suggestEdits } from "./selection";
 import { ApiError } from "./client";
+import { requireFormData } from "./testSupport";
 
 const makeResponse = (init: { ok?: boolean; status?: number; json?: unknown }): Response =>
-  ({
-    ok: init.ok ?? true,
-    status: init.status ?? 200,
-    headers: new Headers(),
-    json: vi.fn(() => Promise.resolve(init.json ?? {})),
-    text: vi.fn(() => Promise.resolve("")),
-    blob: vi.fn(() => Promise.resolve(new Blob([]))),
-  }) as unknown as Response;
+  new Response(JSON.stringify(init.json ?? {}), { status: init.status ?? (init.ok === false ? 500 : 200) });
 
 const PNG = new File(["bytes"], "in.png", { type: "image/png" });
 
@@ -59,7 +53,7 @@ describe("api/selection", () => {
     expect(out.regionClass).toBe("object");
     expect(out.suggestedEdits).toHaveLength(1);
     // The multipart body carried the file + protojson params.
-    const body = vi.mocked(fetch).mock.calls[0]?.[1]?.body as FormData;
+    const body = requireFormData(vi.mocked(fetch).mock.calls[0]?.[1]?.body);
     expect(body.get("file")).toBeInstanceOf(File);
     expect(body.get("params")).toContain("SEGMENT_MODE_POINT");
   });

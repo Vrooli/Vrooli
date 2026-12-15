@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { renderWithProviders as render } from "../../test-utils";
+import { renderWithProviders as render, requireElement } from "../../test-utils";
 import userEvent from "@testing-library/user-event";
 
 import { Sheet } from "./sheet";
@@ -78,8 +78,8 @@ describe("Sheet", () => {
     // The backdrop is a tabIndex=-1 button carrying the close label.
     const backdrops = screen.getAllByRole("button", { name: "Close" });
     const backdrop = backdrops.find((b) => b.getAttribute("tabindex") === "-1");
-    expect(backdrop).toBeDefined();
-    await user.click(backdrop as HTMLElement);
+    if (!(backdrop instanceof HTMLElement)) throw new Error("Expected a sheet backdrop.");
+    await user.click(backdrop);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -117,7 +117,8 @@ describe("Sheet", () => {
     renderSheet();
     const dialog = screen.getByRole("dialog");
     const buttons = within(dialog).getAllByRole("button");
-    const [first, last] = [buttons.at(0)!, buttons.at(-1)!];
+    const first = requireElement(buttons.at(0) ?? null, HTMLButtonElement);
+    const last = requireElement(buttons.at(-1) ?? null, HTMLButtonElement);
 
     last.focus();
     fireEvent.keyDown(document, { key: "Tab" });
@@ -128,7 +129,8 @@ describe("Sheet", () => {
     renderSheet();
     const dialog = screen.getByRole("dialog");
     const buttons = within(dialog).getAllByRole("button");
-    const [first, last] = [buttons.at(0)!, buttons.at(-1)!];
+    const first = requireElement(buttons.at(0) ?? null, HTMLButtonElement);
+    const last = requireElement(buttons.at(-1) ?? null, HTMLButtonElement);
 
     first.focus();
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
@@ -146,7 +148,7 @@ describe("Sheet", () => {
       ),
     });
     const dialog = screen.getByRole("dialog");
-    const middle = within(dialog).getAllByRole("button").at(1)!;
+    const middle = requireElement(within(dialog).getAllByRole("button").at(1) ?? null, HTMLButtonElement);
     middle.focus();
     fireEvent.keyDown(document, { key: "Tab" });
     // Focus is unchanged — the trap only fires at the two edges.

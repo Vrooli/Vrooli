@@ -12,6 +12,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 type resumableDigestDownloader interface {
@@ -114,7 +116,7 @@ func (d HTTPDownloader) downloadResumableWithDigest(ctx context.Context, rawURL,
 	if err != nil || n != 3 || contentRange != fmt.Sprintf("bytes %d-%d/%d", start, end, total) || start != existing || end < start || total <= end || (resp.ContentLength >= 0 && resp.ContentLength != end-start+1) {
 		return "", 0, errors.New("resume response has invalid Content-Range")
 	}
-	out, err := os.OpenFile(dest, os.O_WRONLY|os.O_APPEND, 0)
+	out, err := corestorage.OpenFile(dest, os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return "", 0, err
 	}

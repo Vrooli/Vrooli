@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Cpu, Sparkles } from "lucide-react";
 
@@ -84,14 +85,14 @@ export function ModelPickerButton({ operation, operationLabel, value, onChange, 
       <span className="text-[11px] font-medium uppercase tracking-wide text-app-muted-foreground">
         {t(strings.models.picker.trigger.label)}
       </span>
-      <button
+      <RclButton
         type="button"
         data-testid={selectors.models.pickerTrigger}
         onClick={() => setOpen(true)}
         className="flex items-center justify-between gap-2 rounded-control border border-app-border bg-app-surface px-3 py-2 text-left hover:border-app-primary"
       >
         <span className="flex min-w-0 items-center gap-2">
-          <FitIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-app-brand" />
+          <FitIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-app-brand"  />
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium text-app-foreground">
               {selection.isLoading
@@ -108,7 +109,7 @@ export function ModelPickerButton({ operation, operationLabel, value, onChange, 
           {t(strings.models.picker.trigger.change)}
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
         </span>
-      </button>
+      </RclButton>
 
       {derivedCaveat ? (
         <p

@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/blobstore"
 	qualityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality"
@@ -25,7 +26,7 @@ type queue struct{ specs []jobs.Spec }
 
 func (q *queue) Submit(_ context.Context, s jobs.Spec) (jobs.Job, error) {
 	q.specs = append(q.specs, s)
-	return jobs.Job{ID: "quality-job", Operation: s.Operation, Payload: s.Payload}, nil
+	return jobs.Job{ID: "8f428578-73c7-49a6-9d54-a0c4f2fc592b", Operation: s.Operation, Payload: s.Payload}, nil
 }
 func upload(t *testing.T, manifest string, assets map[string][]byte) *http.Request {
 	t.Helper()
@@ -68,9 +69,10 @@ func TestEvaluationMultipartRetainsInputsAndRunsDurableReport(t *testing.T) {
 	require.NoError(t, protojson.Unmarshal(task.Manifest, m))
 	require.Contains(t, m.Cases[0].Input, "inputs/quality/")
 	require.Equal(t, m.Cases[0].Input, m.Cases[0].Reference)
-	result, err := (&internalquality.Runner{Evaluator: &internalquality.Evaluator{}, Store: store}).Run(context.Background(), jobs.Job{ID: "quality-job", Payload: q.specs[0].Payload}, func(int, string) {})
+	jobID := "8f428578-73c7-49a6-9d54-a0c4f2fc592b"
+	result, err := (&internalquality.Runner{Evaluator: &internalquality.Evaluator{}, Store: store}).Run(context.Background(), jobs.Job{ID: jobID, Payload: q.specs[0].Payload}, func(int, string) {})
 	require.NoError(t, err)
-	require.Equal(t, "outputs/quality-job/quality.json", result.Ref)
+	require.Equal(t, "outputs/"+jobID+"/quality.json", result.Ref)
 	rc, _, err := store.Get(context.Background(), result.Ref)
 	require.NoError(t, err)
 	defer rc.Close()
@@ -81,7 +83,10 @@ func TestEvaluationMultipartRetainsInputsAndRunsDurableReport(t *testing.T) {
 	require.NoError(t, protojson.Unmarshal(reportData.Bytes(), report))
 	require.True(t, report.Passed)
 	require.NoError(t, internalquality.VerifyReport(report))
-	require.Equal(t, "quality-job", report.JobId)
+	require.Equal(t, jobID, report.JobId)
+	received, err := h.GetEvaluationReport(context.Background(), connect.NewRequest(&qualityv1.GetEvaluationReportRequest{JobId: jobID}))
+	require.NoError(t, err)
+	require.Equal(t, report, received.Msg)
 }
 
 func TestEvaluationDoesNotReadServerFilesystemPaths(t *testing.T) {

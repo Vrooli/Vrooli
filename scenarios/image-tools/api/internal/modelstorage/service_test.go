@@ -39,6 +39,24 @@ func (d *fakeDisk) avail(string) (int64, error) {
 	return d.free, nil
 }
 
+// fakeFloor is the shared ledger's host disk floor as the service reads it.
+type fakeFloor struct {
+	mu    sync.Mutex
+	bytes int64
+}
+
+func (f *fakeFloor) DiskFloor(context.Context) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.bytes, nil
+}
+
+func (f *fakeFloor) set(n int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.bytes = n
+}
+
 func (d *fakeDisk) add(n int64) {
 	d.mu.Lock()
 	d.free += n
@@ -112,6 +130,7 @@ type harness struct {
 	svc       *Service
 	installer *fakeInstaller
 	disk      *fakeDisk
+	floor     *fakeFloor
 	store     *Store
 	active    map[string]bool
 	inUse     map[string]bool
@@ -141,8 +160,10 @@ func newHarness(t *testing.T, freeHeadroom int64, cfg Config) *harness {
 	if cfg.Policy == (Policy{}) {
 		cfg.Policy = testPolicy()
 	}
+	// The policy fixture's floor stands in for the ledger's disk_floor lever.
 	h := &harness{
 		disk:    &fakeDisk{free: cfg.Policy.FloorBytes + freeHeadroom},
+		floor:   &fakeFloor{bytes: cfg.Policy.FloorBytes},
 		store:   NewStore(sqlDB),
 		active:  map[string]bool{},
 		inUse:   map[string]bool{},
@@ -183,6 +204,7 @@ func newHarness(t *testing.T, freeHeadroom int64, cfg Config) *harness {
 			return nil
 		},
 		DiskAvail: h.disk.avail,
+		Floors:    h.floor,
 		Store:     h.store,
 		Measure: func(path string) (int64, error) {
 			return h.installer.sizes[filepath.Base(path)], nil
@@ -513,16 +535,16 @@ func TestEnsureInstalledSingleFlightsConcurrentJobs(t *testing.T) {
 
 func TestConfigFromEnv(t *testing.T) {
 	env := map[string]string{EnvAutoOffload: "off", EnvReserve: "8GiB", EnvAmple: "64GiB", EnvMinIdle: "6h", EnvInterval: "5m"}
-	cfg, err := ConfigFromEnv(func(k string) string { return env[k] }, 120*gib)
+	cfg, err := ConfigFromEnv(func(k string) string { return env[k] })
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !cfg.AutoAcquire || cfg.AutoOffload || cfg.Policy.ReserveBytes != 8*gib || cfg.Policy.AmpleBytes != 64*gib ||
-		cfg.Policy.MinIdle != 6*time.Hour || cfg.Interval != 5*time.Minute || cfg.Policy.FloorBytes != 120*gib {
+		cfg.Policy.MinIdle != 6*time.Hour || cfg.Interval != 5*time.Minute || cfg.Policy.FloorBytes != 0 {
 		t.Fatalf("cfg=%+v", cfg)
 	}
 	for _, bad := range []map[string]string{{EnvAutoAcquire: "maybe"}, {EnvReserve: "8"}, {EnvReserve: "90GiB", EnvAmple: "64GiB"}, {EnvMinIdle: "-1h"}} {
-		if _, err := ConfigFromEnv(func(k string) string { return bad[k] }, 120*gib); err == nil {
+		if _, err := ConfigFromEnv(func(k string) string { return bad[k] }); err == nil {
 			t.Errorf("config %v accepted", bad)
 		}
 	}
@@ -596,5 +618,27 @@ func TestRevalidationRefusesReasonsItCannotResolve(t *testing.T) {
 		if err := h.svc.Revalidatable(context.Background(), h.seed["m"], reason); err != nil {
 			t.Fatalf("%s: err=%v, want revalidation allowed", reason, err)
 		}
+	}
+}
+
+// The floor is the ledger's, read when the service plans: an operator who
+// raises disk_floor shrinks the headroom the next plan reports, with no
+// Image Tools setting involved.
+func TestPlanReadsTheHostFloorFromTheLedger(t *testing.T) {
+	h := newHarness(t, 150*gib, Config{})
+	report, err := h.svc.Plan(context.Background(), "test", 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Policy.FloorBytes != testPolicy().FloorBytes || report.Pressure.HeadroomBytes != 150*gib || report.Pressure.Mode != ModeAmple {
+		t.Fatalf("initial plan: floor=%d headroom=%d mode=%s", report.Policy.FloorBytes, report.Pressure.HeadroomBytes, report.Pressure.Mode)
+	}
+	h.floor.set(testPolicy().FloorBytes + 140*gib)
+	report, err = h.svc.Plan(context.Background(), "test", 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Policy.FloorBytes != testPolicy().FloorBytes+140*gib || report.Pressure.HeadroomBytes != 10*gib || report.Pressure.Mode != ModeReserveDeficit {
+		t.Fatalf("plan after the floor was raised: floor=%d headroom=%d mode=%s", report.Policy.FloorBytes, report.Pressure.HeadroomBytes, report.Pressure.Mode)
 	}
 }

@@ -8,7 +8,7 @@ import (
 )
 
 // TestEveryEmittedParameterSurvivesTheWire is the gate that would have caught a
-// defect shipped on 2026-08-12: backdrop-studio styles requested "normalize"
+// defect shipped on 2026-08-12: graphics-studio styles requested "normalize"
 // and brand inks on the Tier-2 screens, but neither existed on the proto
 // messages. protojson rejects unknown fields, so those styles did not degrade
 // quietly — they failed the render with a 400. The unit suites never saw it

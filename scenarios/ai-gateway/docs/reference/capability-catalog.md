@@ -77,7 +77,10 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `summarize.audio_tools` | typed_value | 120000 | 1 |
 | `summarize.audio_tools.quality` | typed_value | 120000 | 1 |
 | `summarize.faithful` | typed_value | 120000 | 1 |
-| `ux.visual-critique` | typed_value | 90000 | 1 |
+| `ux.visual-critique` | typed_value | 300000 | 1 |
+| `ux.visual-critique.gemma4-probe` | typed_value | 300000 | 1 |
+| `ux.visual-critique.qwen35-probe` | typed_value | 300000 | 1 |
+| `write.cadence` | typed_value | 240000 | 1 |
 | `write.default` | typed_value | 240000 | 4 |
 | `write.diverse` | typed_value | 300000 | 5 |
 | `write.git_control_tower_release` | typed_value | 600000 | 1 |
@@ -191,6 +194,9 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `summarize.audio_tools.quality` | `ollama` | `summarize.audio_tools.quality` | Audio Tools quality alternative. The compact 1.7B default retained 14/22 facts on one 300-word report; preserve this option for fact-dense input. |
 | `summarize.faithful` | `ollama` | `summarize.default` | Resource-owned summarization policy; concrete model and fallback remain governed by resource policy. |
 | `ux.visual-critique` | `ollama` | `vision.default` | Keep UX screenshots on the local, resource-governed vision model; preserve the caller's finding schema. |
+| `ux.visual-critique.gemma4-probe` | `ollama` | `image.quality.judge` | Experiment-only local vision comparison route; the production ux.visual-critique role remains bound to vision.default. |
+| `ux.visual-critique.qwen35-probe` | `ollama` | `vision.qwen35.critic-probe` | Experiment-only local qwen3.5:4b visual critic comparison; production ux.visual-critique remains bound to vision.default. |
+| `write.cadence` | `ollama` | `write.cadence` | Explicit local noncommercial writing experiments only. No fallback. |
 | `write.default` | `ollama` | `write.default` | Local prose keeps drafts on the host and is the BYOK path a self-hoster gets with no credential. |
 | `write.default` | `openrouter` | `write.default` | Hosted fallback where prose quality is the binding constraint; the model stays a resource policy decision. |
 | `write.default` | `orcarouter` | `write.default` | Hosted OrcaRouter prose fallback. |

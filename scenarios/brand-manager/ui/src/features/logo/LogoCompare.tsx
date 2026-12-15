@@ -39,7 +39,10 @@ export function LogoCompare({ candidates }: { candidates: LogoCandidate[] }) {
                   key={size}
                   src={candidateThumbnailUrl(candidate.id)}
                   alt={`${candidate.concept} at ${size}px`}
-                  style={{ width: size, height: size }}
+                  style={{
+                    width: String(size) + "px",
+                    height: String(size) + "px",
+                  }}
                   className="rounded bg-slate-900 object-contain"
                 />
               ))}

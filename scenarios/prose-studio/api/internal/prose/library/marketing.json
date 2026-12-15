@@ -2,8 +2,20 @@
   "id": "marketing",
   "title": "Marketing copy",
   "description": "Write public-facing product marketing such as landing page copy, ads and launch announcements with a call to action.",
-  "instructions": "Identify the intended audience, their need, the offer, the channel, and the one useful next action. Base product, performance, price, availability, customer, and comparative claims only on supplied current evidence; distinguish observed facts from interpretation and omit unknowns. Lead with a concrete audience benefit that the evidence supports. Use channel shape and length only when provided, and do not claim platform compliance from a generic text check. Prefer specific proof and plain language over hype, inflated certainty, repeated slogans, or urgency unsupported by a real deadline. Keep voice consistent with supplied brand guidance without inventing brand policy. Produce reviewable copy with claims traceable to its sources; do not publish, schedule, or contact anyone.",
-  "skills": ["launch-video", "social-media-scheduler", "creative-pairs"],
-  "examples": ["Write three short launch announcement options for this verified feature; each must state who benefits, cite the supplied evidence in a private notes field only if requested, and avoid implying general availability.", "Rewrite this product paragraph for a skeptical first-time user; keep every factual claim within the provided product record."],
-  "sources": ["scenarios/prose-studio/docs/guides/marketing-format-contract.md", "scenarios/prompt-manager/store/skills/packs/core/launch-video/SKILL.md", "output/portfolio-2026-12-08/marketing/ASSIGNMENT.md", "output/portfolio-2026-12-08/marketing/README.md"]
+  "instructions": "Identify the intended audience, their need, the offer, the channel, and the one useful next action. A reader who sees the piece in isolation must understand the subject, the relevant situation, why it matters and what the offer or next action actually entails; include necessary context in the copy rather than relying on the brief, a previous campaign, or a private report. Explain unfamiliar product names by what they do, without inventing features or availability. Base product, performance, price, availability, customer, and comparative claims only on supplied current evidence; distinguish observed facts from interpretation and omit unknowns. Lead with a concrete audience benefit that the evidence supports. Use channel shape and length only when provided, and do not claim platform compliance from a generic text check. Prefer specific proof and plain language over hype, inflated certainty, repeated slogans, or urgency unsupported by a real deadline. Keep voice consistent with supplied brand guidance without inventing brand policy. Produce reviewable copy with claims traceable to its sources; do not publish, schedule, or contact anyone.",
+  "skills": [
+    "launch-video",
+    "social-media-scheduler",
+    "creative-pairs"
+  ],
+  "examples": [
+    "Write three short launch announcement options for this verified feature; each must state who benefits, cite the supplied evidence in a private notes field only if requested, and avoid implying general availability.",
+    "Rewrite this product paragraph for a skeptical first-time user; keep every factual claim within the provided product record."
+  ],
+  "sources": [
+    "scenarios/prose-studio/docs/guides/marketing-format-contract.md",
+    "scenarios/prompt-manager/store/skills/packs/core/launch-video/SKILL.md",
+    "output/portfolio-2026-12-08/marketing/ASSIGNMENT.md",
+    "output/portfolio-2026-12-08/marketing/README.md"
+  ]
 }

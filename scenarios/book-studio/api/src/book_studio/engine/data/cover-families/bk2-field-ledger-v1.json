@@ -1,0 +1,39 @@
+{
+  "family_id": "bk2-field-ledger-v1",
+  "book_id": "BK2",
+  "composition": "field-ledger",
+  "palette": {
+    "paper": "#F4F0E4",
+    "ink": "#252C29",
+    "accent": "#536451",
+    "rule": "#C8C5B7"
+  },
+  "type_pairing": {
+    "display": "Georgia, serif",
+    "body": "Arial, sans-serif",
+    "audit": "CSS system font stacks only; no font files bundled. Licensing and glyph coverage are not audited."
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      55,
+      90,
+      490,
+      220
+    ],
+    "artSlot": [
+      50,
+      420,
+      500,
+      420
+    ],
+    "artScale": 1.0,
+    "displaySize": 56,
+    "titleAlign": "left"
+  },
+  "art_asset": "assets/covers/nb7/BK2/bk2-field-ledger-v1.svg",
+  "source_family": "families/BK2/field-ledger/family.json",
+  "art_sha256": "90828fa97c3b662a01dce2a3d216244c29f87434c71c99c65c98319268e0b68d",
+  "rights": "Original SVG geometry created for this family; no external assets."
+}

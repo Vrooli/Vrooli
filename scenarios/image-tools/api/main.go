@@ -51,9 +51,11 @@ import (
 
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
 	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
@@ -63,21 +65,26 @@ import (
 	adaptersH "image-tools/handlers/adapters"
 	aiH "image-tools/handlers/ai"
 	analysisH "image-tools/handlers/analysis"
+	libraryH "image-tools/handlers/api/library"
+	measuresH "image-tools/handlers/api/measures"
+	recipesH "image-tools/handlers/api/recipes"
+	straysH "image-tools/handlers/api/strays"
 	catalogH "image-tools/handlers/catalog"
 	diffH "image-tools/handlers/diff"
 	healthH "image-tools/handlers/health"
 	jobsH "image-tools/handlers/jobs"
 	looksH "image-tools/handlers/looks"
-	measuresH "image-tools/handlers/measures"
 	modelsH "image-tools/handlers/models"
 	opsH "image-tools/handlers/ops"
 	preparationH "image-tools/handlers/preparation"
 	qualityH "image-tools/handlers/quality"
 	safetyH "image-tools/handlers/safety"
 	selectionH "image-tools/handlers/selection"
-	straysH "image-tools/handlers/strays"
+	internallibrary "image-tools/internal/library"
 
 	internalstorage "image-tools/internal/storage"
+
+	opsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops"
 )
 
 const (
@@ -212,7 +219,7 @@ func main() {
 	// the declarative schema is the target shape, CREATE TABLE IF NOT EXISTS is a
 	// no-op on an existing DB, and the migration performs what declarative DDL
 	// cannot (drops, alters, backfills). See internal/database/migrations/.
-	if err := localdb.Migrate(bootCtx, db.Primary()); err != nil {
+	if err := localdb.Migrate(bootCtx, db); err != nil {
 		log.Fatalf("schema migration failed: %v", err)
 	}
 	// Reconcile (not just verify): a column added to a declared table is replayed
@@ -274,7 +281,7 @@ func main() {
 		// A download resumes from its staging directory, so a drain stops it
 		// instead of waiting for it, and the next process continues it.
 		Restartable: func(operation string) bool {
-			return operation == internalmodels.InstallJobOperation || operation == internaladapters.InstallJobOperation
+			return operation == internalmodels.InstallJobOperation || operation == internaladapters.InstallJobOperation || operation == internallibrary.PhotoThumbnailOperation
 		},
 		Reroute: func(ctx context.Context, job internaljobs.Job) (*internaljobs.Reroute, error) {
 			engine := rerouteEngine.Load()
@@ -327,6 +334,7 @@ func main() {
 	if err := internalcleanup.StartOutputRetention(jobCtx, internalcleanup.RetentionConfig{
 		Jobs:         jobManager,
 		Store:        blobStore,
+		CacheRoot:    primaryFileRoots.CacheDir,
 		StartupDelay: 2 * time.Minute,
 	}); err != nil {
 		log.Printf("WARNING: output retention disabled: %v", err)
@@ -409,7 +417,8 @@ func main() {
 	// (fetch → env → smoke) through the venv interpreter so an installed-but-broken
 	// model fails the install instead of surfacing as a late job crash.
 	modelUseGate := internalmodels.NewModelUseGate(modelsRoot)
-	imageCapacity := &capacity.CLIBroker{}
+	imageCapacity := capacity.NewLedgerBroker(&sharedcapacity.HostBroker{})
+	defer imageCapacity.Close()
 	// A previous process's warm residents (RAM and VRAM claims) outlive it when
 	// its shutdown release timed out or it was killed; the ledger would keep that
 	// memory refused until the claims' heartbeats lapse. Give back every resident
@@ -541,6 +550,7 @@ func main() {
 	})
 
 	opsH.RegisterParallaxRunner(dispatcher, blobStore)
+	opsH.RegisterPrintPrepRunner(dispatcher, blobStore, internalstorage.DefaultGuard())
 
 	// On-demand host-tool backend provisioning. The durable job shells
 	// `vrooli host install <tool> --json` (the same compose-don't-reinvent path
@@ -649,7 +659,7 @@ func main() {
 	modelStorage, err := newModelStorage(modelStorageDeps{
 		root: modelsRoot, installer: installer, registry: registry, overlay: modelStore,
 		usage: measureRec, jobs: jobManager, useGate: modelUseGate, rights: rightsEvaluator,
-		db: db, installMBPerSecond: runtimeCfg.InstallMBPerSecond,
+		db: db, installMBPerSecond: runtimeCfg.InstallMBPerSecond, floors: imageCapacity,
 	})
 	if err != nil {
 		log.Fatalf("model storage init failed: %v", err)
@@ -875,16 +885,41 @@ func main() {
 	rerouteEngine.Store(aiEngine)
 	// Register the AI op runners on the dispatcher (the jobs Manager fans its
 	// single Runner out to these per-operation handlers).
+	photoLibraryRepository := internallibrary.NewSQLRepository(db)
+	thumbnailIndexer := internallibrary.NewThumbnailIndexer(photoLibraryRepository, blobStore, internalstorage.DefaultGuard())
+	dispatcher.Register(internallibrary.PhotoThumbnailOperation, func(jobCtx context.Context, job internaljobs.Job, emit func(progress int, message string)) (internaljobs.Result, error) {
+		var payload struct {
+			RunID string `json:"run_id"`
+		}
+		if err := json.Unmarshal(job.Payload, &payload); err != nil || payload.RunID == "" {
+			return internaljobs.Result{}, fmt.Errorf("invalid thumbnail index payload")
+		}
+		err := thumbnailIndexer.Run(jobCtx, payload.RunID, emit)
+		if err != nil && jobCtx.Err() == nil {
+			_ = photoLibraryRepository.FailThumbnailIndexRun(context.Background(), payload.RunID, "worker_failed")
+		}
+		return internaljobs.Result{}, err
+	})
 	for op, run := range aiEngine.BuildRunners() {
 		dispatcher.Register(op, run)
 		dispatcher.RegisterAdmission(op, aiEngine.Admit)
 	}
+	dispatcher.WrapAdmission("object_detection", libraryH.NewPetDetectionAdmission(photoLibraryRepository))
 	// Every operation handler is registered: settle the jobs the previous
 	// process left queued, admitting or running (see jobs.Manager.Recover).
 	if err := jobManager.Recover(); err != nil {
 		cancelJobs()
 		log.Fatalf("job recovery failed: %v", err)
 	}
+	// Recipes reconcile only after every native child runner has recovered. The
+	// coordinator submits AI and deterministic ops children through their owning
+	// admission paths, while the parent workflow keeps its own durable lineage.
+	aiREST := aiH.NewRESTDeps(aiEngine, blobStore, jobManager, safetyGate, log.Default())
+	submitPrintPrep := func(ctx context.Context, operationID, inputRef string, params *opsv1.OpParams) (internaljobs.Job, error) {
+		return opsH.SubmitStoredPrintPrep(ctx, jobManager, blobStore, internalstorage.DefaultGuard(), operationID, inputRef, params)
+	}
+	recipeCoordinator := recipesH.NewCoordinator(db, jobManager, aiREST.SubmitStoredAI, submitPrintPrep)
+	recipeCoordinator.Reconcile(jobCtx)
 
 	// Non-critical health summary: an enabled model whose install-time load-smoke
 	// FAILED (installed but not runnable) degrades /health so the standard probe
@@ -943,12 +978,13 @@ func main() {
 		adaptersH.Module(db, adapterRegistry, registry, adapterInstaller, jobManager, func(sizeMBApprox int) int {
 			return internaladapters.EstimateInstallSeconds(sizeMBApprox)
 		}, log.Default()),
-		aiH.Module(aiEngine, previewer, verdictSvc, blobStore, jobManager, safetyGate, log.Default()),
+		aiH.ModuleWithDeps(previewer, verdictSvc, aiREST),
 		analysisH.Module(analysisService, blobStore, jobManager, log.Default()),
 		catalogH.Module(),
 		internalcleanup.Module(internalcleanup.Deps{Jobs: jobManager, Store: blobStore}),
 		diffH.Module(blobStore, jobManager, log.Default()),
 		jobsH.Module(jobManager, verdictSvc.Ratings, log.Default()),
+		libraryH.Module(photoLibraryRepository, blobStore, jobManager, libraryH.NewYuNetFaceDetector(analysisService), libraryH.NewStoredAIJobSubmitter(aiREST.SubmitStoredAI)),
 		looksH.Module(db, blobStore, log.Default()),
 		measuresH.Module(measureRec),
 		preparationH.Module(db, blobStore),
@@ -961,6 +997,7 @@ func main() {
 			Installed: adapterInstalled,
 		}, rightsEvaluator, modelStorage, aiEngine.CapacityManagedGPU(), explainConsent(safetyGate), log.Default()),
 		opsH.Module(blobStore, jobManager, imageCapacity, log.Default(), clipModels),
+		recipesH.ModuleWithCoordinator(recipeCoordinator),
 		safetyH.ModuleWithDeps(safetyH.Deps{
 			Policy:       safetyPolicy,
 			Feedback:     safety.NewFeedbackStore(db.Primary()),
@@ -972,7 +1009,7 @@ func main() {
 			Logger:       log.Default(),
 		}),
 		selectionH.Module(blobStore, jobManager, log.Default()),
-		straysH.Module(strayScanner, log.Default()),
+		straysH.Module(strayScanner, imageCapacity, log.Default()),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development
@@ -980,7 +1017,6 @@ func main() {
 	// runtime test DB pool and file roots without restarting this scenario.
 	rootMux := http.NewServeMux()
 	devrouting.RegisterWithFileRoots(rootMux, db, fileRoots)
-
 	rootMux.Handle("/", srv.Handler())
 
 	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the
@@ -988,7 +1024,7 @@ func main() {
 	// installed test pool. Self-disables in production mode.
 	handler := apihttp.TestModeMiddleware(rootMux)
 
-	if err := apiserver.Run(apiserver.Config{
+	serverConfig := apiserver.Config{
 		Handler: handler,
 		// A restart drain waits only for jobs that are computing (reported with
 		// their progress); waiting jobs go back on the queue.
@@ -1004,7 +1040,16 @@ func main() {
 			}
 			return db.Close()
 		},
-	}); err != nil {
+	}
+	sharedAuth, err := authn.FromEnvironment(os.Getenv)
+	if err != nil {
+		log.Fatalf("authentication configuration failed: %v", err)
+	}
+	serverConfig.Authentication = &sharedAuth
+	if localhttp.Supported {
+		serverConfig.LocalOwnerSocket = localhttp.ScenarioNamespace("image-tools")
+	}
+	if err := apiserver.Run(serverConfig); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
 }
@@ -1029,13 +1074,15 @@ type modelStorageDeps struct {
 	db        *database.RoutedDB
 	// installMBPerSecond is the operator's measured install throughput.
 	installMBPerSecond int
+	// floors reads the host disk floor from the shared ledger.
+	floors diskpolicy.FloorReader
 }
 
 // newModelStorage wires the model-storage owner to the facts it reads: install
 // receipts, durable successful use, active jobs, the shared use lease, the
 // enabled overlay, rights and the install disk plan.
 func newModelStorage(d modelStorageDeps) (*modelstorage.Service, error) {
-	cfg, err := modelstorage.ConfigFromEnv(os.Getenv, diskpolicy.Resolve(os.Getenv).Bytes)
+	cfg, err := modelstorage.ConfigFromEnv(os.Getenv)
 	if err != nil {
 		return nil, err
 	}
@@ -1044,6 +1091,7 @@ func newModelStorage(d modelStorageDeps) (*modelstorage.Service, error) {
 	}
 	return modelstorage.New(modelstorage.Deps{
 		Root:      d.root,
+		Floors:    d.floors,
 		Installer: d.installer,
 		Seed:      d.registry.ByID,
 		Custom:    d.installer.Custom.List,

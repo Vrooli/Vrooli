@@ -307,6 +307,33 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 	},
 	{
+		ID: "ops_print_prep_submit_stored", Path: "/api/v1/ops/print_prep/jobs", Method: "POST", Category: "ops",
+		Summary:     "Queue stored print preparation",
+		Description: "Queues typed print_prep work for a managed Image Tools image reference. Supply a stable operation UUID; retries with the same UUID and exact content/params return the retained job. The result is a managed PNG with resolved DPI, dimensions, and ink coverage metadata.",
+		Request: &module.Schema{Type: "object", Properties: map[string]string{
+			"operation_id": "stable UUID idempotency key", "input_ref": "managed Image Tools image reference", "params": "vrooli.image_tools.v1.ops.OpParams protojson with print_prep",
+		}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{"jobId": "durable job identity"}},
+		Errors: []module.ErrorDesc{
+			{Status: 400, Code: "invalid_request", Description: "Invalid operation UUID, typed parameters, or input reference"},
+			{Status: 404, Code: "not_found", Description: "The input reference is not a retained Image Tools artifact"},
+			{Status: 409, Code: "invalid_request", Description: "The operation UUID already names different input or parameters"},
+			{Status: 413, Code: "invalid_request", Description: "The typed request exceeds the request size limit"},
+			{Status: 422, Code: "invalid_request", Description: "The input image or print dimensions are unsupported"},
+			{Status: 503, Code: "unavailable", Description: "The durable job manager is unavailable"},
+		},
+		Examples: []module.Example{{Name: "Queue print preparation", Curl: "curl -X POST http://localhost:${API_PORT}/api/v1/ops/print_prep/jobs -H 'Content-Type: application/json' -d '{\"operation_id\":\"<stable-uuid>\",\"input_ref\":\"<managed-image-ref>\",\"params\":{\"print_prep\":{\"width_in\":8.5,\"height_in\":11,\"dpi\":300,\"ink_mode\":\"1bit\"}}}'"}},
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonBrowserSurface,
+			Note:   "The request carries an opaque managed blob reference and protojson parameters. It never accepts host paths; the completed native job owns the result reference and resolved metadata.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "json", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+					Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+	{
 		ID:          "ops_blob_get",
 		Path:        "/api/v1/blobs/{key}",
 		Method:      "GET",

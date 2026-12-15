@@ -71,9 +71,10 @@ describe("SmartSelectView", () => {
     await userEvent.click(screen.getByTestId(selectors.select.selectPointButton));
 
     await waitFor(() => expect(client.segment).toHaveBeenCalled());
-    const call = (client.segment as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+    const call = vi.mocked(client.segment).mock.calls[0]?.[0];
+    if (!call) throw new Error("Expected the segment request.");
     expect(call.mode).toBeDefined();
-    expect(call.points?.[0].x).toBeCloseTo(0.25);
+    expect(call.points?.[0]?.x).toBeCloseTo(0.25);
   });
 
   it("applies a no-prompt edit as a masked AI submit", async () => {
@@ -99,7 +100,8 @@ describe("SmartSelectView", () => {
     await userEvent.type(screen.getByTestId(selectors.select.promptInput), "a red ball");
     await userEvent.click(screen.getByTestId(selectors.select.editButton({ id: "replace" })));
     await waitFor(() => expect(client.submitAI).toHaveBeenCalled());
-    const params = (client.submitAI as ReturnType<typeof vi.fn>).mock.calls[0]?.[1];
+    const params = vi.mocked(client.submitAI).mock.calls[0]?.[1];
+    if (!params) throw new Error("Expected the AI submission parameters.");
     expect(params.prompt).toContain("a red ball");
   });
 

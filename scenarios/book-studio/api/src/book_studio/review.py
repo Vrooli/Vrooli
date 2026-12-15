@@ -6,6 +6,7 @@ from hashlib import file_digest
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -26,6 +27,7 @@ class Note:
     page: int
     block_id: str | None
     text: str
+    kind: str = "human"
 
 
 class NoteRepository(Protocol):
@@ -219,6 +221,69 @@ class Reviews:
         self.notes.save(note)
         return note
 
+    def preflight(self, edition_id: str) -> dict:
+        edition = self.editions.get(edition_id)
+        pdf_name = edition.proof_files[0]
+        with self.editions.open_artifact(edition_id, pdf_name) as stream:
+            return self._preflight_pdf(edition, Path(stream.name))
+
+    def _preflight_pdf(self, edition: Edition, path: Path) -> dict:
+        from pypdf import PdfReader
+        from .engine.checks.image_bounds import inspect_pdf_images
+        reader = PdfReader(str(path), strict=True)
+        images = inspect_pdf_images(path, fail_on_bounds=False)
+        by_page: dict[int, list[list[float]]] = {}
+        for image in images["placements"]:
+            by_page.setdefault(image["page"], []).append(image["bbox_pt"])
+        findings = []
+        for number, page in enumerate(reader.pages, 1):
+            trim = tuple(float(value) for value in (page.get("/TrimBox") or page.mediabox))
+            bleed = tuple(float(value) for value in (page.get("/BleedBox") or page.mediabox))
+            if trim == bleed:
+                findings.append({"page": number, "rule_id": "bleed", "text": "No bleed: BleedBox matches TrimBox."})
+            x0, y0, x1, y1 = (float(value) for value in page.mediabox)
+            area = (x1 - x0) * (y1 - y0)
+            covered = 0.0
+            for box in by_page.get(number, []):
+                left, bottom, right, top = box
+                covered += max(0.0, min(right, x1) - max(left, x0)) * max(0.0, min(top, y1) - max(bottom, y0))
+            share = min(1.0, covered / area) if area else 0.0
+            findings.append({"page": number, "rule_id": "art-area-share", "text": f"Art area share: {share:.1%} raster placement area."})
+            outside = [placement for placement in images["placements"]
+                       if placement["page"] == number and placement["out_of_bounds"]]
+            if outside:
+                findings.append({"page": number, "rule_id": "art-bounds",
+                                 "text": f"Raster art extends beyond page bounds ({len(outside)} placement(s))."})
+        fonts = subprocess.run(["pdffonts", str(path)], check=True, capture_output=True, text=True).stdout
+        rows = [line.split() for line in fonts.splitlines()[2:] if line.split()]
+        fallback = sorted({row[0] for row in rows if len(row) >= 5 and row[4].lower() != "yes"})
+        findings.append({"page": 1, "rule_id": "fallback-fonts",
+                         "text": "Fallback fonts: " + (", ".join(fallback) if fallback else "none detected; listed PDF fonts are embedded.")})
+        notes = self.notes.list(edition.identity)
+        saved = []
+        for finding in findings:
+            page = finding["page"]
+            if page not in edition.pages and edition.kind == "fixed-layout":
+                continue
+            text = finding["text"]
+            if not any(note.kind == "machine" and note.page == page and note.text == text for note in notes):
+                note = Note(uuid4().hex, edition.identity, page, None, text, "machine")
+                self.notes.save(note)
+                saved.append(asdict(note))
+        return {"edition_id": edition.identity, "findings": findings, "saved": saved}
+
+    def resolve_pdf(self, sha256: str) -> str:
+        if not re.fullmatch(r"[0-9a-f]{64}", sha256):
+            raise ValueError("expected PDF SHA-256")
+        matches = []
+        for edition in self.editions.list():
+            filename = edition.proof_files[0]
+            if edition.files.get(filename) == sha256:
+                matches.append(edition.identity)
+        if len(matches) != 1:
+            raise ValueError("PDF must match exactly one retained edition")
+        return matches[0]
+
     def list(self, edition_id: str) -> list[Note]:
         return self.notes.list(self.editions.get(edition_id).identity)
 
@@ -315,6 +380,10 @@ def main() -> None:
     changes.add_argument("edition_id")
     anchors = commands.add_parser("anchors", help="list review anchors and mapped PDF pages")
     anchors.add_argument("edition_id")
+    preflight = commands.add_parser("preflight", help="inspect and save machine review findings")
+    preflight.add_argument("edition_id")
+    resolve_pdf = commands.add_parser("resolve-pdf", help=argparse.SUPPRESS)
+    resolve_pdf.add_argument("sha256")
     listing = commands.add_parser("list", help="read the notes on an imported edition")
     listing.add_argument("edition_id")
     download = commands.add_parser("download", help="copy a verified PDF or EPUB from an imported edition")
@@ -333,6 +402,7 @@ def main() -> None:
             selected = EditionSelection(editions).current_by_book()
             result = [{"edition_id": edition.identity, "kind": edition.kind,
                        "label": edition.label, "title": reviews.display_title(edition), "version": edition.version,
+                       "epub_available": len(edition.proof_files) > 1,
                        "base_edition_id": reviews.revision_base(edition.identity),
                        "publisher_epub": "publisher.epub" in edition.files,
                        "publisher_listing": "publisher-listing.md" in edition.files,
@@ -370,15 +440,23 @@ def main() -> None:
             result = reviews.revision_pages(args.edition_id)
         elif args.command == "anchors":
             result = reviews.anchors(args.edition_id)
+        elif args.command == "preflight":
+            result = reviews.preflight(args.edition_id)
+        elif args.command == "resolve-pdf":
+            result = {"edition_id": reviews.resolve_pdf(args.sha256)}
         elif args.format == "publisher-packet":
             result = download_publisher_packet(editions, editions.get(args.edition_id), args.destination)
         else:
             edition = editions.get(args.edition_id)
             filename = {
-                "pdf": edition.proof_files[0], "epub": edition.proof_files[1],
+                "pdf": edition.proof_files[0],
                 "publisher-epub": "publisher.epub", "publisher-listing": "publisher-listing.md",
                 "reader-sample": "reader-sample.pdf",
-            }[args.format]
+            }.get(args.format)
+            if args.format == "epub" and len(edition.proof_files) > 1:
+                filename = edition.proof_files[1]
+            if filename is None:
+                raise ValueError(f"edition has no {args.format} artifact")
             if args.format == "reader-sample":
                 receipt = "reader-sample-receipt.json"
                 if filename in edition.files or receipt in edition.files:

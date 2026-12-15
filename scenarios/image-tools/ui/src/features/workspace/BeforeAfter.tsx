@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
 
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -13,7 +14,7 @@ export interface BeforeAfterProps {
 /**
  * Before/after comparison: the "after" image is clipped to a draggable split
  * controlled by a range slider, revealing the "before" image underneath. The
- * slider is a real <input type="range"> so it is keyboard-accessible and works
+ * slider is a real <RclSlider> so it is keyboard-accessible and works
  * on touch (mobile). Both images carry alt text via the i18n labels.
  */
 export function BeforeAfter({ beforeUrl, afterUrl }: BeforeAfterProps) {
@@ -42,14 +43,13 @@ export function BeforeAfter({ beforeUrl, afterUrl }: BeforeAfterProps) {
       </div>
       <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
         <span>{t(strings.workspace.compare.before)}</span>
-        <input
+        <RclSlider
           data-testid={selectors.workspace.compare.slider}
-          type="range"
           min={0}
           max={100}
           value={split}
           aria-label={t(strings.workspace.compare.slider)}
-          onChange={(e) => setSplit(Number(e.target.value))}
+          onChange={setSplit}
           className="flex-1"
         />
         <span>{t(strings.workspace.compare.after)}</span>

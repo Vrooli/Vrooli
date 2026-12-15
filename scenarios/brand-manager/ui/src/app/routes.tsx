@@ -4,6 +4,7 @@ import {
   RouterProvider,
   type RouteObject,
 } from "react-router-dom";
+import { getProxyInfo } from "@vrooli/api-base";
 
 import { AppShell } from "../layout/AppShell";
 import { ApplyPage } from "../pages/ApplyPage";
@@ -51,6 +52,7 @@ export function AppRouter() {
   // Re-create per mount so HMR / re-mounts pick up updated routes during dev
   // and so tests that manipulate `window.history` see fresh routing each time.
   const router = createBrowserRouter(routes, {
+    basename: getProxyInfo()?.primary?.path || "/",
     future: { v7_relativeSplatPath: true },
   });
   return <RouterProvider router={router} future={{ v7_startTransition: true }} />;

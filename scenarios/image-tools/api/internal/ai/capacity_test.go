@@ -16,13 +16,11 @@ import (
 	"image-tools/internal/storage"
 
 	"github.com/vrooli/api-core/blobstore"
-	vroolicli "github.com/vrooli/vrooli-cli-go"
 )
 
 // fakeBroker records the claim it received and returns a scripted verdict.
 type fakeBroker struct {
 	degrade      bool
-	reclaimBytes int64
 	claimErr     error
 	heartbeatErr error
 	releaseErr   error
@@ -128,7 +126,7 @@ func (b *fakeBroker) Claim(_ context.Context, ownerID string, preferredBytes int
 	if b.claimErr != nil {
 		return capacity.Lease{}, b.claimErr
 	}
-	return capacity.Lease{ClaimID: "clm-test", DegradeToCPU: b.degrade, ReclaimBytes: b.reclaimBytes}, nil
+	return capacity.Lease{ClaimID: "clm-test", DegradeToCPU: b.degrade}, nil
 }
 
 func (b *fakeBroker) Release(_ context.Context, lease capacity.Lease) error {
@@ -350,7 +348,7 @@ func TestCapacity_ClaimErrorDoesNotRunUnadmittedGPUWork(t *testing.T) {
 
 func TestCapacity_RenewalLossCancelsConsumer(t *testing.T) {
 	b := &fakeBroker{heartbeatErr: errors.New("reservation expired")}
-	ctx, stop := capacity.KeepAlive(context.Background(), b, capacity.Lease{ClaimID: "claim", Generation: 1}, time.Millisecond)
+	ctx, stop := capacity.KeepAlive(context.Background(), b, capacity.Lease{ClaimID: "claim"}, time.Millisecond)
 	defer stop()
 	select {
 	case <-ctx.Done():
@@ -359,43 +357,6 @@ func TestCapacity_RenewalLossCancelsConsumer(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("consumer continued without admission")
-	}
-}
-
-// The shared client tests own wire-level policy. These checks cover the engine
-// adapter's distinction between a valid denial and an admission/cleanup error.
-type capacityRunner struct{ fail bool }
-
-func (r capacityRunner) Run(ctx context.Context, _ string, args ...string) ([]byte, error) {
-	if r.fail {
-		return nil, errors.New("broker unavailable")
-	}
-	if len(args) > 1 && args[0] == "host" {
-		return []byte(`{"gpus":[{"index":0,"uuid":"GPU-test"}]}`), nil
-	}
-	return []byte(`{"verdict":{"kind":"deny","reason":"contended","warnings":["held by another owner"],"reclaim_bytes":42},"enforce":"advisory"}`), nil
-}
-
-func (r capacityRunner) RunCombined(ctx context.Context, name string, args ...string) ([]byte, error) {
-	return r.Run(ctx, name, args...)
-}
-
-func TestSharedCapacityAdapterDenialPermitsCPUButTransportFailureDoesNot(t *testing.T) {
-	for _, fail := range []bool{false, true} {
-		b := &capacity.CLIBroker{Client: vroolicli.New(vroolicli.WithRunner(capacityRunner{fail: fail}))}
-		lease, err := b.Claim(context.Background(), "image-tools:job", 1<<30, capacity.ClaimOptions{GPUUUID: "GPU-test"})
-		if fail {
-			if err == nil || lease.DegradeToCPU {
-				t.Fatalf("transport error became CPU fallback: %+v %v", lease, err)
-			}
-		} else {
-			if err != nil || !lease.DegradeToCPU || lease.ReclaimBytes != 42 || len(lease.Warnings) != 2 || lease.Warnings[1] != "contended" || lease.ClaimID != "" {
-				t.Fatalf("denial metadata lost: %+v %v", lease, err)
-			}
-			if err := b.Release(context.Background(), lease); err != nil {
-				t.Fatal(err)
-			}
-		}
 	}
 }
 
@@ -431,7 +392,7 @@ func (b *scriptedBroker) Claim(_ context.Context, _ string, preferredBytes int64
 	if preferredBytes > b.denyAbove {
 		return capacity.Lease{DegradeToCPU: true, Warnings: []string{"idle residents are still inside their grace window"}}, nil
 	}
-	return capacity.Lease{ClaimID: fmt.Sprintf("clm-%d", preferredBytes>>30), ReclaimBytes: 4 << 30}, nil
+	return capacity.Lease{ClaimID: fmt.Sprintf("clm-%d", preferredBytes>>30)}, nil
 }
 func (b *scriptedBroker) Release(_ context.Context, lease capacity.Lease) error {
 	b.released = append(b.released, lease.ClaimID)
@@ -510,25 +471,6 @@ func TestCapacity_LedgerTimeoutRequeuesInsteadOfFailing(t *testing.T) {
 				t.Fatalf("capacity-busy = %v for %q: %v", busy, name, err)
 			}
 		})
-	}
-}
-
-// What the broker reclaimed from idle owners to admit the job is part of the
-// job's record.
-func TestCapacity_JobMetaRecordsWhatWasReclaimed(t *testing.T) {
-	broker := &fakeBroker{reclaimBytes: 3 << 30}
-	eng, modelID := newCapacityTestEngine(t, "text_to_image", &fakeProvider{}, broker)
-	raw, err := marshalPinnedPayload(t, eng, "text_to_image", Payload{Operation: "text_to_image", ModelID: modelID, GPU: true, CapacityPriority: "service", AllowReclaim: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	admission, err := eng.Admit(context.Background(), internaljobs.Job{ID: "job-xyz", Operation: "text_to_image", Payload: raw})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = admission.Release(context.Background()) }()
-	if got := admission.Meta["gpu_reclaimed_bytes"]; got != fmt.Sprint(int64(3<<30)) {
-		t.Fatalf("meta = %v", admission.Meta)
 	}
 }
 

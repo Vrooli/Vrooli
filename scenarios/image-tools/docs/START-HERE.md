@@ -107,10 +107,7 @@ EOF
 - [ ] Generate and publish the PRD:
 
 ```bash
-business-health wizard start  # (was: prd generate) image-tools \
-  --context-file /tmp/prd_context_image-tools.md \
-  --publish \
-  --json
+business-health wizard start image-tools --interactive
 ```
 
 - [ ] Validate the PRD:
@@ -162,9 +159,7 @@ EOF
 - [ ] Generate requirements:
 
 ```bash
-business-health wizard apply  # (was: requirements generate) image-tools \
-  --context-file /tmp/requirements_context_image-tools.md \
-  --json
+business-health wizard apply image-tools --json
 ```
 
 - [ ] Validate requirements:
@@ -368,17 +363,14 @@ react-component-library components draft-publish <component>
       it so the canon inherits the claims rather than losing them:
 
 ```bash
-react-component-library components ingest image-tools <tsx-path> <slug> \
-  --experience-contract experience/components/<component>.json \
-  --display-name "<Name>" --slot <slot>
+react-component-library components ingest image-tools "<source-file>" "<slug>" --experience-contract "experience/components/<component>.json" --display-name "<Name>" --slot "<slot>"
 ```
 
 - [ ] Validate before calling anything canonical:
 
 ```bash
-react-component-library components test <component-id>
-react-component-library components style-fit <component-id> image-tools
-react-component-library catalog evidence capture <asset-id>
+react-component-library components check "<component-id>" --json
+react-component-library catalog record-gate --all --asset-id "<asset-id>" --json
 ```
 
 - [ ] Read the promotion gate. It requires parity, examples, dependency
@@ -386,14 +378,13 @@ react-component-library catalog evidence capture <asset-id>
       scenario:
 
 ```bash
-react-component-library workflows promotion-readiness <asset-id> \
-  --origin-scenario image-tools
+react-component-library workflows promotion-readiness "<asset-id>" --origin-scenario image-tools --json
 ```
 
 - [ ] Adopt the published version back, then delete the local original:
 
 ```bash
-react-component-library adoptions apply <component-id> image-tools <adopted-path>
+react-component-library adoptions link "<component-id>" image-tools --version "<version>" --json
 ```
 
       Promotion is not finished while this scenario still runs its own copy.

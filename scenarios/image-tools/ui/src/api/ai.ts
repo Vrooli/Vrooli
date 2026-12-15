@@ -13,9 +13,9 @@ import {
   decodeApiError,
   fetchBlob,
   PROTO_READ_OPTIONS,
+  toJsonValue,
   transport,
   uploadFile,
-  type JsonValue,
 } from "./client";
 import { markSensitive } from "../lib/sensitiveMedia";
 
@@ -79,7 +79,7 @@ export async function submitAI(
   if (!res.ok) {
     throw await decodeApiError(res);
   }
-  const json = (await res.json()) as JsonValue;
+  const json = toJsonValue(await res.json());
   const parsed: SubmitAIResponse = fromJson(SubmitAIResponseSchema, json, PROTO_READ_OPTIONS);
   return {
     jobId: parsed.jobId,
@@ -107,6 +107,9 @@ export interface AICaptionResult {
   model: string;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 /** Fetch and validate the JSON result emitted by the durable caption job. */
 export async function fetchAICaptionResult(resultRef: string): Promise<AICaptionResult> {
   const blob = await fetchBlob(resultRef);
@@ -116,14 +119,16 @@ export async function fetchAICaptionResult(resultRef: string): Promise<AICaption
   } catch {
     throw new Error("Caption job returned invalid JSON");
   }
-  if (!payload || typeof payload !== "object" || !("caption" in payload) || typeof payload.caption !== "string" || !payload.caption.trim()) {
+  if (!isRecord(payload) || typeof payload.caption !== "string" || !payload.caption.trim()) {
     throw new Error("Caption job returned no text");
   }
-  const record = payload as { caption: string; backend?: unknown; model?: unknown };
+  const caption = payload.caption;
+  const backend = payload.backend;
+  const model = payload.model;
   return {
-    caption: record.caption.trim(),
-    backend: typeof record.backend === "string" ? record.backend : "",
-    model: typeof record.model === "string" ? record.model : "",
+    caption: caption.trim(),
+    backend: typeof backend === "string" ? backend : "",
+    model: typeof model === "string" ? model : "",
   };
 }
 

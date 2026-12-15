@@ -37,6 +37,9 @@ such as BlobStore.
 | Data | Owning Domain | Storage | Source Of Truth | Retention | Notes |
 |---|---|---|---|---|---|
 | _(your data)_ | _(owning domain)_ | SQLite (default) | `api/internal/<domain>/schema.sql` | Product-defined delete trigger. | Per-domain ownership. |
+| Retained book editions and immutable proofs | library / edition review | Filesystem store (`~/.vrooli/data/vrooli/book-studio/editions/<sha256>/`) | `.edition.json` manifest hash | Retained until operator delete; exact bytes verified on read | Includes `interior.pdf`, `interior.epub`, source/customization/page maps and cover assets. |
+| Library catalog and imported exact verdicts | library | Store `catalog.json` + `reviews/` | `book_studio.library` output | Regenerated from store + imported verdict manifest | `reviews/manifest.json` binds each copied verdict to its source path and SHA-256. |
+| Book-type templates and critic checks | shared package | `packages/book-interiors/` | `templates/*.json`, `critic-checks.jsonl`, generated `catalog/` | Repository-versioned | Runtime reads catalog; research library is provenance only. |
 
 ## Schema Map
 

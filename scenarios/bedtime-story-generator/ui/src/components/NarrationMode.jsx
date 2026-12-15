@@ -234,8 +234,8 @@ const NarrationMode = ({ story, isActive, onToggle, onNarrationUpdate }) => {
           <div className="progress-bar">
             <div 
               className="progress-fill" 
-              style={{ 
-                width: `${(currentWord / (story?.content?.split(" ").length || 1)) * 100}%` 
+              style={{
+                width: `${(currentWord / (story?.content?.split(" ").length || 1)) * 100}%`,
               }}
             />
           </div>

@@ -27,13 +27,13 @@ afterEach(() => cleanup());
 describe("MaskBrush select by name", () => {
   it("a quick choice selects that part and hands the mask to the edit", async () => {
     const client = makeClient();
-    const onMask = vi.fn();
+    const onMask = vi.fn<(mask: File | null) => void>();
     renderWithProviders(<MaskBrush imageUrl={null} image={photo} onMask={onMask} selectionClient={client} />);
     await userEvent.click(screen.getByTestId(selectors.workspace.maskQuickSelect({ phrase: "hair" })));
     await waitFor(() => expect(onMask).toHaveBeenCalledTimes(1));
     expect(client.submit).toHaveBeenCalledWith("segment", { opParams: { segmentation: { text: "hair" } } }, expect.objectContaining({ image: photo }));
-    const mask = onMask.mock.calls[0]?.[0] as File;
-    expect(mask).toBeInstanceOf(File);
+    const mask = onMask.mock.calls[0]?.[0];
+    if (!(mask instanceof File)) throw new Error("Expected the selected mask file.");
     expect(screen.getByTestId(selectors.workspace.mask.status).textContent).toBe(strings.workspace.mask.selected);
   });
 

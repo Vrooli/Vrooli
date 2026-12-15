@@ -47,6 +47,21 @@ func TestResearchFlagConflicts(t *testing.T) {
 	}
 }
 
+func TestRequestJSONRejectsIgnoredWritingInputs(t *testing.T) {
+	for _, args := range [][]string{
+		{"preview", "--request-json", `{ "message": "brief" }`, "--local-only"},
+		{"--request-json", `{ "message": "brief" }`, "--local-only=false"},
+		{"--request-json", `{ "message": "brief" }`, "--situation", "marketing"},
+		{"--request-json", `{ "message": "brief" }`, "--count", "1"},
+		{"different brief", "--request-json", `{ "message": "brief" }`},
+		{"save", "--request-json", `{ "draft": "copy" }`, "--draft", "other copy"},
+	} {
+		if err := runStudioCommand(nil, args); err == nil || !strings.Contains(err.Error(), "--request-json") {
+			t.Fatalf("args %q: expected request-json conflict, got %v", args, err)
+		}
+	}
+}
+
 func TestWaitForWriting(t *testing.T) {
 	start := []byte(`{"id":"abc","status":"queued"}`)
 	done := []byte(`{"id":"abc","status":"done","drafts":["Ready"]}`)

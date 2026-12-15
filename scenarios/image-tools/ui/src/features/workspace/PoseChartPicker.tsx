@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 import { submitAI } from "../../api/ai";
 import { fetchBlob } from "../../api/client";
@@ -12,8 +13,11 @@ export interface PoseCellThumb {
   url: string;
 }
 
-interface PoseChartShape {
-  cells?: Array<{ number?: number; box?: [number, number, number, number] }>;
+type PoseChartCell = { number: number; box: [number, number, number, number] };
+
+function isPoseChartCell(value: unknown): value is PoseChartCell {
+  if (!value || typeof value !== "object" || !("number" in value) || typeof value.number !== "number" || !("box" in value) || !Array.isArray(value.box) || value.box.length !== 4) return false;
+  return value.box.every((coordinate) => typeof coordinate === "number");
 }
 
 /**
@@ -71,17 +75,16 @@ export function PoseChartPicker({
           throw new Error(response.job?.error || response.job?.message || "the chart split did not finish");
         }
         const blob = await fetchBlob(response.job.resultRef);
-        const doc = (JSON.parse(await blob.text()) as PoseChartShape) ?? {};
-        const found = (doc.cells ?? []).filter(
-          (cell): cell is { number: number; box: [number, number, number, number] } =>
-            typeof cell.number === "number" && Array.isArray(cell.box) && cell.box.length === 4,
-        );
+        const doc: unknown = JSON.parse(await blob.text());
+        const found = doc && typeof doc === "object" && "cells" in doc && Array.isArray(doc.cells)
+          ? doc.cells.filter(isPoseChartCell)
+          : [];
         if (found.length === 0) throw new Error("the chart has no pose to select");
         const thumbs = await cropCells(chart, found);
         if (active.current !== work) return;
         setCells(thumbs);
         const first = thumbs.length === 1 ? thumbs[0]?.number : undefined;
-        if (first) {
+        if (first !== undefined) {
           setSelected(first);
           onSelect(first);
         }
@@ -119,7 +122,7 @@ export function PoseChartPicker({
         {cells.map((cell) => {
           const activeCell = cell.number === selected;
           return (
-            <button
+            <RclButton
               key={cell.number}
               type="button"
               disabled={disabled}
@@ -133,9 +136,9 @@ export function PoseChartPicker({
                   : "overflow-hidden rounded-control border border-app-border hover:border-app-primary"
               }
             >
-              <img src={cell.url} alt="" className="block h-auto w-full" />
+              <img src={cell.url} alt="" className="block h-auto w-full"  />
               <span className="block py-1 text-center text-[11px] text-app-muted-foreground">{cell.number}</span>
-            </button>
+            </RclButton>
           );
         })}
       </div>

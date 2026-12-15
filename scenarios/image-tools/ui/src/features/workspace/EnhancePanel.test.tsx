@@ -174,6 +174,7 @@ describe("EnhancePanel", () => {
     await waitFor(() => {
       expect(screen.getByTestId(selectors.workspace.enhance.run)).toBeInTheDocument();
     });
+    await screen.findByTestId(selectors.workspace.enhance.modelBadge);
     await expectNoA11yViolations(container);
   });
 

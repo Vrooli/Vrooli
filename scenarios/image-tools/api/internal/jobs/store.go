@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -10,6 +11,14 @@ import (
 )
 
 const jobTimeFormat = time.RFC3339Nano
+const maxJobPageSize = 500
+
+var ErrInvalidListCursor = fmt.Errorf("jobs: invalid list cursor")
+
+type jobListCursor struct {
+	CreatedAt string `json:"created_at"`
+	ID        string `json:"id"`
+}
 
 // SQLExecutor is the narrow database surface the store depends on. Both *sql.DB
 // (unit tests) and *database.RoutedDB (production) satisfy it.
@@ -140,6 +149,63 @@ func (s *store) list(ctx context.Context, limit int) ([]Job, error) {
 		return nil, fmt.Errorf("jobs: list rows: %w", err)
 	}
 	return out, nil
+}
+
+func (s *store) listPage(ctx context.Context, limit int, cursor string) ([]Job, string, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	if limit > maxJobPageSize {
+		limit = maxJobPageSize
+	}
+	var anchor jobListCursor
+	if cursor != "" {
+		if len(cursor) > 1024 {
+			return nil, "", ErrInvalidListCursor
+		}
+		decoded, err := base64.RawURLEncoding.DecodeString(cursor)
+		if err != nil || json.Unmarshal(decoded, &anchor) != nil || anchor.ID == "" {
+			return nil, "", ErrInvalidListCursor
+		}
+		if _, err := time.Parse(jobTimeFormat, anchor.CreatedAt); err != nil {
+			return nil, "", ErrInvalidListCursor
+		}
+	}
+
+	query := "SELECT " + selectJobColumns + " FROM jobs"
+	args := []any{}
+	if cursor != "" {
+		query += " WHERE julianday(created_at) < julianday(?) OR (julianday(created_at) = julianday(?) AND id < ?)"
+		args = append(args, anchor.CreatedAt, anchor.CreatedAt, anchor.ID)
+	}
+	query += " ORDER BY julianday(created_at) DESC, id DESC LIMIT ?"
+	args = append(args, limit+1)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, "", fmt.Errorf("jobs: list page: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := make([]Job, 0, limit+1)
+	for rows.Next() {
+		job, err := scanJob(rows)
+		if err != nil {
+			return nil, "", err
+		}
+		out = append(out, job)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, "", fmt.Errorf("jobs: list page rows: %w", err)
+	}
+	if len(out) <= limit {
+		return out, "", nil
+	}
+	out = out[:limit]
+	last := out[len(out)-1]
+	encoded, err := json.Marshal(jobListCursor{CreatedAt: last.CreatedAt.UTC().Format(jobTimeFormat), ID: last.ID})
+	if err != nil {
+		return nil, "", fmt.Errorf("jobs: encode list cursor: %w", err)
+	}
+	return out, base64.RawURLEncoding.EncodeToString(encoded), nil
 }
 
 // listRetentionCandidates returns the oldest terminal jobs whose managed

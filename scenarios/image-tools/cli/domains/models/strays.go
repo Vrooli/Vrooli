@@ -14,7 +14,7 @@ import (
 )
 
 // The containment verbs talk to the operator-diagnostic REST routes served by
-// handlers/strays (scan, adopt, reclaim and the pin/floor report).
+// handlers/api/strays (scan, adopt, reclaim and the pin/floor report).
 
 type strayFinding struct {
 	ID          string   `json:"id"`

@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from "react";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import "./ParentDashboard.css";
 
 const ParentDashboard = ({ onClose }) => {
   const [stories, setStories] = useState([]);
   const [selectedStory, setSelectedStory] = useState(null);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
   const [filterAgeGroup, setFilterAgeGroup] = useState("all");
   const [sortBy, setSortBy] = useState("created_at");
   const [isLoading, setIsLoading] = useState(true);
@@ -81,10 +84,7 @@ const ParentDashboard = ({ onClose }) => {
   };
 
   const deleteStory = async (storyId) => {
-    if (!window.confirm("Are you sure you want to delete this story?")) {
-      return;
-    }
-
+    setDeleteError("");
     try {
       const apiUrl =
         globalThis.__VROOLI_CONFIG__?.apiUrl ||
@@ -98,9 +98,13 @@ const ParentDashboard = ({ onClose }) => {
         if (selectedStory?.id === storyId) {
           setSelectedStory(null);
         }
+        setPendingDelete(null);
+      } else {
+        setDeleteError("Could not delete the story. Try again.");
       }
     } catch (error) {
       console.error("Failed to delete story:", error);
+      setDeleteError("Could not delete the story. Try again.");
     }
   };
 
@@ -207,7 +211,8 @@ const ParentDashboard = ({ onClose }) => {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        deleteStory(story.id);
+                        setDeleteError("");
+                        setPendingDelete(story);
                       }}
                       className="delete-btn"
                     >
@@ -249,6 +254,17 @@ const ParentDashboard = ({ onClose }) => {
           </div>
         )}
       </div>
+      <AlertDialog
+        open={Boolean(pendingDelete)}
+        destructive
+        title="Delete this story?"
+        description={pendingDelete ? `Delete “${pendingDelete.title}”? This cannot be undone.` : "This action cannot be undone."}
+        confirmLabel="Delete story"
+        status={deleteError ? "error" : "default"}
+        errorMessage={deleteError || undefined}
+        onCancel={() => { setPendingDelete(null); setDeleteError(""); }}
+        onConfirm={() => pendingDelete && deleteStory(pendingDelete.id)}
+      />
     </div>
   );
 };

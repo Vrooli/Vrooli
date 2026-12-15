@@ -88,7 +88,7 @@ describe("ThemeProvider", () => {
   it("resolves system to light when matchMedia is absent (guard branch)", () => {
     const original = window.matchMedia;
     // Delete the global so resolveChoice's `if (!matchMedia)` guard fires.
-    delete (window as { matchMedia?: typeof window.matchMedia }).matchMedia;
+    Reflect.deleteProperty(window, "matchMedia");
     try {
       const { result } = renderHook(() => useTheme(), { wrapper: wrapper("system") });
       expect(result.current.resolved).toBe("light");

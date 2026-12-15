@@ -1,0 +1,79 @@
+{
+  "schema": "vrooli.outreach.discovery-queries/v1",
+  "updated": "2026-12-15",
+  "note": "Default discovery queries for automated public-source discovery. Only public business/channel pages are fetched; no logins, no personal profiles, no marketplace posts, no SCRYR private-store data. Excluded hosts are directories/aggregators/social/login-walled sites that add noise or are not reuse-safe as leads.",
+  "campaigns": {
+    "o14-market-scan-buyers": {
+      "queries": [
+        "Philadelphia web design agency small business",
+        "South Jersey marketing agency small business",
+        "Cherry Hill NJ web design agency",
+        "Mount Laurel NJ marketing consultant",
+        "Camden County NJ branding agency",
+        "Voorhees NJ marketing agency"
+      ],
+      "excluded_hosts": [
+        "yelp.com",
+        "bbb.org",
+        "thumbtack.com",
+        "angi.com",
+        "homeadvisor.com",
+        "houzz.com",
+        "clutch.co",
+        "upcity.com",
+        "designrush.com",
+        "goodfirms.co",
+        "sortlist.com",
+        "expertise.com",
+        "g2.com",
+        "capterra.com",
+        "indeed.com",
+        "ziprecruiter.com",
+        "glassdoor.com",
+        "yellowpages.com",
+        "manta.com",
+        "nextdoor.com",
+        "crunchbase.com",
+        "trustpilot.com",
+        "medium.com",
+        "digitalagencynetwork.com"
+      ]
+    },
+    "aquila-launch-partners": {
+      "queries": [
+        "developer newsletter submit a tool",
+        "launch directory for developer tools submit",
+        "indie maker launch platform submit product",
+        "developer community share side project",
+        "devtools newsletter directory 2026"
+      ],
+      "excluded_hosts": [
+        "medium.com",
+        "dev.to",
+        "hashnode.com",
+        "wikipedia.org",
+        "amazon.com",
+        "producthunt.com",
+        "news.ycombinator.com",
+        "github.com",
+        "gitlab.com",
+        "t.me",
+        "discord.com",
+        "discord.gg",
+        "cal.com",
+        "docs.google.com",
+        "developer.chrome.com",
+        "learn.microsoft.com",
+        "smollaunch.com",
+        "blastra.io",
+        "thevaluable.dev",
+        "redditgrow.ai",
+        "tools.cafe",
+        "ajlaunch.com",
+        "developer.apple.com",
+        "indiemakerlist.com",
+        "reo.dev"
+      ]
+    }
+  }
+}

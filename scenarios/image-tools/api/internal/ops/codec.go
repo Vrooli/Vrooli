@@ -21,14 +21,9 @@ import (
 	"io"
 	"strings"
 
-	// Standard + extended decoders register themselves via init(), so
-	// image.Decode auto-detects them. x/image adds tiff/bmp/webp-decode; the
-	// gen2brain packages add webp/avif/heic via embedded WASM codecs (pure Go,
-	// no cgo). Encoders are called explicitly in Encode.
-	_ "github.com/gen2brain/avif"
-	_ "github.com/gen2brain/heic"
-	_ "golang.org/x/image/bmp"
-	_ "golang.org/x/image/tiff"
+	// Import once so guarded ingest and operation decoding share the same set
+	// of registered raster formats. Encoders are called explicitly in Encode.
+	_ "image-tools/internal/imageformats"
 
 	"github.com/gen2brain/avif"
 	"github.com/gen2brain/webp"

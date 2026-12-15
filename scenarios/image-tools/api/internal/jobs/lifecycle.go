@@ -40,6 +40,10 @@ func (j *Job) transition(next State, at time.Time, message string) error {
 	return nil
 }
 
+// Tier is the capacity tier this priority admits under. An empty or unknown
+// priority is "service".
+func (p Priority) Tier() string { return string(normalizePriority(p)) }
+
 func normalizePriority(priority Priority) Priority {
 	switch priority {
 	case PriorityInteractive, PriorityService, PriorityBatch:

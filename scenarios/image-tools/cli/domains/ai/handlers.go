@@ -238,6 +238,17 @@ func (h *handlers) submit(operation string, needsInput, needsMask, needsReferenc
 				return err
 			}
 		}
+		if isBookArtPreset(operation) {
+			widthIn, err := strconv.ParseFloat(ctx.Flag("width-in"), 64)
+			if err != nil || widthIn <= 0 {
+				return fmt.Errorf("book-art recipes require a positive --width-in")
+			}
+			heightIn, err := strconv.ParseFloat(ctx.Flag("height-in"), 64)
+			if err != nil || heightIn <= 0 {
+				return fmt.Errorf("book-art recipes require a positive --height-in")
+			}
+			return runBookArtRecipe(ctx, h.core, operation, params, widthIn, heightIn)
+		}
 		resp, err := submitAI(h.core, operation, input, mask, reference, params, flagOr(ctx, "operation-id"))
 		if err != nil {
 			return err

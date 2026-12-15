@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "tokens": {
+    "default": {
+      "palette": {
+        "ink": "#17212b",
+        "accent": "#49637a",
+        "paper": "#ffffff",
+        "rule": "#8393a0",
+        "cover_palette": {"paper":"#ffffff","ink":"#17212b","accent":"#49637a"}
+      },
+      "layout": {},
+      "features": []
+    },
+    "field-notes": {
+      "palette": {
+        "ink": "#17212b",
+        "accent": "#1f6b59",
+        "paper": "#fbfaf6",
+        "rule": "#8393a0",
+        "cover_palette": {"paper":"#fbfaf6","ink":"#17212b","accent":"#1f6b59"}
+      },
+      "layout": {},
+      "features": []
+    },
+    "BK1-season-coordination": {
+      "palette": {
+        "ink": "#173d3a",
+        "accent": "#b84b31",
+        "paper": "#f2ebdd",
+        "rule": "#9dab9e",
+        "cover_palette": {"paper":"#F2EBDD","ink":"#173D3A","accent":"#B84B31","rule":"#9DAB9E"}
+      },
+      "layout": {
+        "chapter": {"border_top":"1px solid var(--book-rule)","padding_top":".42in"},
+        "heading": {"size":"24pt","line_height":"1.05","max_width":"5in","color":"var(--book-ink)","letter_spacing":"-.025em"},
+        "marker": {"display":"block","width":".52in","height":"0","border_top":"3px solid var(--book-accent)","margin":"0 0 .22in"},
+        "eyebrow": {"weight":"600","size":"9pt","family":"Arial, sans-serif","letter_spacing":".13em","transform":"uppercase"},
+        "low_ink": {"ink":"#111","accent":"#111","rule":"#777"}
+      },
+      "features": ["planner"]
+    },
+    "BK2-field-observation": {
+      "palette": {
+        "ink": "#252c29",
+        "accent": "#536451",
+        "paper": "#f4f0e4",
+        "rule": "#c8c5b7",
+        "cover_palette": {"paper":"#F4F0E4","ink":"#252C29","accent":"#536451","rule":"#C8C5B7"}
+      },
+      "layout": {
+        "chapter": {"border_left":"2px solid var(--book-rule)","padding_left":".25in"},
+        "heading": {"size":"21pt","line_height":"1.2","max_width":"4.8in","color":"var(--book-ink)"},
+        "marker": {"display":"block","width":".18in","height":".18in","border":"1.5px solid var(--book-accent)","radius":"50%","margin":"0 0 .18in"},
+        "eyebrow": {"weight":"600","size":"8.5pt","family":"Arial, sans-serif","letter_spacing":".16em","transform":"uppercase"},
+        "low_ink": {"ink":"#111","accent":"#111","rule":"#888"},
+        "plain_chapter": {"border_left":"0","padding_left":"0"},
+        "record_field_label": {"border":"1px solid var(--book-rule)","padding":".04in"}
+      },
+      "features": []
+    },
+    "BK3-workplace-dialogue": {
+      "palette": {
+        "ink": "#172b45",
+        "accent": "#167c80",
+        "paper": "#ffffff",
+        "rule": "#aebdc0",
+        "cover_palette": {"ink":"#172B45","paper":"#FFFFFF","teal":"#167C80","yellow":"#F0BE45"}
+      },
+      "layout": {
+        "chapter": {"border_top":"3px solid var(--book-accent)","padding_top":".26in"},
+        "heading": {"size":"22pt","line_height":"1.08","max_width":"4.9in","color":"var(--book-ink)","letter_spacing":"-.02em"},
+        "marker": {"display":"block","width":".42in","height":"0","border_top":"3px solid var(--book-ink)","margin":"0 0 .17in"},
+        "eyebrow": {"weight":"700","size":"9pt","family":"Arial, sans-serif","letter_spacing":".1em","transform":"uppercase"},
+        "low_ink": {"ink":"#111","accent":"#111","rule":"#777","conversation_border":"1px solid #555","conversation_background":"#fff"},
+        "plain_chapter": {"border_top":"0","padding_top":"0"},
+        "conversation": {"border_left":"3px solid var(--book-accent)","background":"#f3f7f5"},
+        "section_heading": {"border_top":"1px solid var(--book-rule)","padding_top":".10in","margin":".18in 0 .05in","font":"bold 12pt Arial, sans-serif","next_margin":".07in"}
+      },
+      "features": []
+    },
+    "BK4-reflection": {
+      "palette": {
+        "ink": "#32372e",
+        "accent": "#6d7351",
+        "paper": "#f8f6ef",
+        "rule": "#d5d2c5",
+        "cover_palette": {"paper":"#FBF8F2","ink":"#292D3A","accent":"#596B9C","secondary":"#D78E6E"}
+      },
+      "layout": {
+        "chapter": {"padding_top":".3in"},
+        "heading": {"size":"23pt","line_height":"1.08","max_width":"4.7in","color":"var(--book-ink)","letter_spacing":"-.02em","weight":"400"},
+        "marker": {"display":"block","width":".32in","height":"0","border_top":"2px solid var(--book-accent)","margin":"0 0 .2in"},
+        "eyebrow": {"weight":"600","size":"8.5pt","family":"Arial, sans-serif","letter_spacing":".15em","transform":"uppercase"},
+        "low_ink": {"ink":"#111","accent":"#111","rule":"#888"},
+        "guided_card": {"border_top":"1px solid var(--book-rule)","padding_top":".18in"}
+      },
+      "features": []
+    },
+    "noticing-journal": {
+      "extends": "BK4-reflection",
+      "features": ["noticing-journal"],
+      "layout": {
+        "noticing_journal": {"border_top":"2px solid var(--book-accent)","padding_top":".24in","heading_font":"bold 10pt Arial, sans-serif","heading_letter_spacing":".06em","prompt_margin":".18in"}
+      }
+    },
+    "season-planner-indexed": {
+      "extends": "BK1-season-coordination",
+      "features": ["planner","checkboxes","contents-folios","folio"],
+      "contents_folios": {"1":"3","2":"4","3":"5","4":"6","5":"7","6":"9","7":"10","8":"11","9":"12","10":"13","11":"14","12":"15","13":"17","14":"18–20","15":"21","16":"22","17":"23","18":"24","19":"25","20":"26","21":"27"}
+    },
+    "season-planner-indexed-press": {
+      "extends": "BK1-season-coordination",
+      "features": ["planner","checkboxes","contents-folios","press-folios","press-folio"],
+      "contents_folios": {"1":"3","2":"4","3":"5","4":"6","5":"7","6":"9","7":"10","8":"11","9":"12","10":"13","11":"14","12":"15","13":"17","14":"18–20","15":"21","16":"22","17":"23","18":"24","19":"25","20":"26","21":"27"}
+    },
+    "season-planner-proof": {"extends":"BK1-season-coordination","features":["planner","checkboxes","folio"]},
+    "picture-story": {
+      "extends": "default",
+      "features": ["picture-story"],
+      "layout": {
+        "heading": {"display":"none"},
+        "eyebrow": {"display":"none"}
+      }
+    }
+  },
+  "presets": {
+    "default": {
+      "id": "default",
+      "revision": 1,
+      "tokens": "default",
+      "style": {"design_id":"default","ornament":"plain","ink_mode":"standard","reading_level":"large-print"},
+      "cover": "unassigned"
+    },
+    "field-notes": {
+      "id": "field-notes",
+      "revision": 2,
+      "tokens": "field-notes",
+      "style": {"design_id":"default","ornament":"plain","ink_mode":"standard","reading_level":"workbook"},
+      "cover": "field-notes"
+    },
+    "BK1": {
+      "id": "bk1-editorial-itinerary-v1",
+      "revision": 1,
+      "tokens": "BK1-season-coordination",
+      "style": {"design_id":"BK1-season-coordination","ornament":"decorated","ink_mode":"standard","reading_level":"large-print"},
+      "cover": "BK1"
+    },
+    "BK2": {
+      "id": "bk2-field-ledger-v1",
+      "revision": 1,
+      "tokens": "BK2-field-observation",
+      "style": {"design_id":"BK2-field-observation","ornament":"decorated","ink_mode":"standard","reading_level":"large-print"},
+      "cover": "BK2"
+    },
+    "BK3": {
+      "id": "bk3-dialogue-orbit-v1",
+      "revision": 1,
+      "tokens": "BK3-workplace-dialogue",
+      "style": {"design_id":"BK3-workplace-dialogue","ornament":"decorated","ink_mode":"standard","reading_level":"workbook"},
+      "cover": "BK3"
+    },
+    "BK4": {
+      "id": "bk4-open-page-v1",
+      "revision": 1,
+      "tokens": "BK4-reflection",
+      "style": {"design_id":"BK4-reflection","ornament":"decorated","ink_mode":"standard","reading_level":"large-print"},
+      "cover": "BK4"
+    },
+    "BK1-NB9-illustrated": {
+      "id": "bk1-nb9-illustrated-local-v1",
+      "revision": 1,
+      "tokens": "BK1-season-coordination",
+      "style": {"design_id":"BK1-season-coordination","ornament":"decorated","ink_mode":"low_ink","reading_level":"large-print"},
+      "cover": "BK1-NB9"
+    },
+    "BK1-low-ink": {
+      "extends": "BK1",
+      "revision": 2,
+      "style": {"ornament":"plain","ink_mode":"low_ink"},
+      "cover_variants": {"decorated":false,"low_ink":true,"monochrome":false,"plain":true}
+    },
+    "BK2-low-ink": {
+      "extends": "BK2",
+      "revision": 2,
+      "style": {"ornament":"plain","ink_mode":"low_ink"},
+      "cover_variants": {"decorated":false,"low_ink":true,"monochrome":true,"plain":true}
+    },
+    "BK3-low-ink": {
+      "extends": "BK3",
+      "revision": 2,
+      "style": {"ornament":"plain","ink_mode":"low_ink"},
+      "cover_variants": {"decorated":false,"low_ink":true,"monochrome":true,"plain":true}
+    },
+    "BK4-low-ink": {
+      "extends": "BK4",
+      "revision": 2,
+      "style": {"ornament":"plain","ink_mode":"low_ink"},
+      "cover_variants": {"decorated":false,"low_ink":true,"monochrome":true,"plain":true}
+    }
+  },
+  "covers": {
+    "field-notes": {
+      "family": "unassigned",
+      "composition": "unassigned",
+      "type_pairing": {"display":"Georgia","body":"Georgia"},
+      "grid": {},
+      "art_asset": null,
+      "variants": {"decorated":false,"plain":true,"monochrome":true,"low_ink":false}
+    },
+    "BK1": {
+      "family": "bk1-editorial-itinerary-v1",
+      "composition": "editorial-itinerary",
+      "type_pairing": {"display":"Georgia, serif","body":"Arial, sans-serif"},
+      "grid": {"viewBox":"0 0 600 900","safeInset":54,"titleBand":[54,76,454,360],"artSlot":[320,500,212,282]},
+      "art_asset": "assets/covers/BK1/bk1-editorial-itinerary-v1/art.svg",
+      "variants": {"decorated":true,"plain":false,"monochrome":false,"low_ink":false}
+    },
+    "BK2": {
+      "family": "bk2-field-ledger-v1",
+      "composition": "field-ledger",
+      "type_pairing": {"display":"Georgia, serif","body":"Arial, sans-serif"},
+      "grid": {"viewBox":"0 0 600 900","safeInset":54,"titleBand":[72,76,450,330],"artSlot":[50,460,500,390]},
+      "art_asset": "assets/covers/BK2/bk2-field-ledger-v1/art.svg",
+      "variants": {"decorated":true,"plain":true,"monochrome":true,"low_ink":true}
+    },
+    "BK3": {
+      "family": "bk3-dialogue-orbit-v1",
+      "composition": "dialogue-orbit",
+      "type_pairing": {"display":"Arial, Helvetica, sans-serif; weight 800","body":"Arial, Helvetica, sans-serif; weight 400"},
+      "grid": {"viewBox":"0 0 600 900","safeInset":54,"titleBand":[56,76,488,310],"artSlot":[92,388,416,400]},
+      "art_asset": "assets/covers/BK3/bk3-dialogue-orbit-v1/art.svg",
+      "variants": {"decorated":true,"plain":true,"monochrome":true,"low_ink":true}
+    },
+    "BK4": {
+      "family": "bk4-open-page-v1",
+      "composition": "open-page",
+      "type_pairing": {"display":"DM Sans, Arial, sans-serif","body":"Georgia, Times New Roman, serif"},
+      "grid": {"viewBox":"0 0 600 900","safeInset":54,"titleBand":[52,70,496,340],"artSlot":[80,490,440,260]},
+      "art_asset": "assets/covers/BK4/bk4-open-page-v1/art.svg",
+      "variants": {"decorated":true,"plain":true,"monochrome":true,"low_ink":true}
+    },
+    "BK1-NB9": {
+      "family": "bk1-nb9-generated-art-v1",
+      "composition": "editorial-artwork-title-safe-band",
+      "type_pairing": {"display":"Georgia, serif","body":"Arial, sans-serif"},
+      "grid": {"viewBox":"0 0 600 900","safeInset":54,"titleBand":[54,76,454,360],"artSlot":[320,500,212,282]},
+      "art_asset": "assets/covers/BK1/bk1-nb9-illustrated/art.svg",
+      "variants": {"decorated":true,"plain":false,"monochrome":true,"low_ink":true}
+    },
+    "unassigned": {
+      "family": "unassigned",
+      "composition": "unassigned",
+      "type_pairing": {"display":"Georgia","body":"Georgia"},
+      "grid": {},
+      "art_asset": null,
+      "variants": {"decorated":false,"plain":true,"monochrome":true,"low_ink":false}
+    }
+  }
+}

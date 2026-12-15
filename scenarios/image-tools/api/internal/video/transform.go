@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // ErrFrameCleanup means temporary video bytes could not be confirmed removed.
@@ -79,7 +80,7 @@ func (t Tools) transformFrames(ctx context.Context, input, output string, fps in
 	}
 	defer func() {
 		if err != nil {
-			if cleanupErr := os.Remove(output); cleanupErr != nil && !errors.Is(cleanupErr, os.ErrNotExist) {
+			if cleanupErr := corestorage.RemoveFile(output); cleanupErr != nil && !errors.Is(cleanupErr, os.ErrNotExist) {
 				err = errors.Join(err, fmt.Errorf("%w: %w", ErrFrameCleanup, cleanupErr))
 			}
 		}
@@ -111,12 +112,12 @@ func (t Tools) transformFrames(ctx context.Context, input, output string, fps in
 		// The final frame count is only known after the worker finishes. Encode
 		// video first so the audio mux can use its exact duration rather than
 		// FFmpeg's -shortest packet boundary.
-		dir, mkdirErr := os.MkdirTemp(filepath.Dir(output), ".video-audio-")
+		dir, mkdirErr := corestorage.CreateTempDir(filepath.Dir(output), ".video-audio-")
 		if mkdirErr != nil {
 			return Info{}, mkdirErr
 		}
 		defer func() {
-			if cleanupErr := os.RemoveAll(dir); cleanupErr != nil {
+			if cleanupErr := corestorage.RemoveTree(dir); cleanupErr != nil {
 				err = errors.Join(err, fmt.Errorf("%w: %w", ErrFrameCleanup, cleanupErr))
 			}
 		}()

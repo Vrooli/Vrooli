@@ -15,6 +15,7 @@ import (
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	"image-tools/internal/catalogstate"
 	"image-tools/internal/fetch"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // =============================================================================
@@ -195,7 +196,7 @@ func (in *Installer) removePath(path string) error {
 	if in.removeAll != nil {
 		return in.removeAll(path)
 	}
-	return os.RemoveAll(path)
+	return corestorage.RemoveTree(path)
 }
 
 // Resolve returns the model entry for id from the seed or, failing that, the
@@ -590,13 +591,13 @@ func (in *Installer) Remove(ctx context.Context, id string) error {
 		// leaves either the intact installed tree or no tree at the path checked
 		// by Installed; a partially cleaned quarantine can never be served.
 		quarantineDir := in.removalDir(id)
-		if err := os.MkdirAll(filepath.Dir(quarantineDir), 0o755); err != nil {
+		if err := corestorage.EnsureDirectory(filepath.Dir(quarantineDir), 0o755); err != nil {
 			return fmt.Errorf("models: create removal quarantine for %q: %w", id, err)
 		}
 		if err := in.removeExistingPath(quarantineDir); err != nil {
 			return fmt.Errorf("models: clean interrupted removal %q: %w", id, err)
 		}
-		if err := os.Rename(modelDir, quarantineDir); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := corestorage.RenameFile(modelDir, quarantineDir); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("models: stage weights removal %q: %w", id, err)
 		}
 		if err := in.removeExistingPath(quarantineDir); err != nil {

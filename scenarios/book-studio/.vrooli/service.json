@@ -181,5 +181,21 @@
       }
     ],
     "requires_authenticator": true
+  },
+  "skills": {
+    "feature": [
+      {
+        "source": "skills/book-studio-book-design/SKILL.md",
+        "programs": []
+      },
+      {
+        "source": "skills/book-studio-cover-design/SKILL.md",
+        "programs": []
+      },
+      {
+        "source": "skills/book-studio-illustration-design/SKILL.md",
+        "programs": []
+      }
+    ]
   }
 }

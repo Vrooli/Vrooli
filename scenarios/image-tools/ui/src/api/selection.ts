@@ -12,7 +12,7 @@ import {
   type SuggestedEdit,
 } from "@vrooli/proto-types/image-tools/v1/selection/selection_pb";
 
-import { decodeApiError, PROTO_READ_OPTIONS, transport, uploadFile, type JsonValue } from "./client";
+import { decodeApiError, PROTO_READ_OPTIONS, toJsonValue, transport, uploadFile } from "./client";
 
 /**
  * Typed Connect client for SelectionService discovery + the pure contextual-edit
@@ -73,6 +73,6 @@ export async function segment(input: SegmentInput): Promise<SegmentResult> {
   if (!res.ok) {
     throw await decodeApiError(res);
   }
-  const json = (await res.json()) as JsonValue;
+  const json = toJsonValue(await res.json());
   return fromJson(SegmentResultSchema, json, PROTO_READ_OPTIONS);
 }

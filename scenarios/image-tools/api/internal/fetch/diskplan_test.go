@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/vrooli/vrooli/packages/capacity"
-	"image-tools/internal/diskpolicy"
 	"image-tools/internal/modelenv"
 	"net/http"
 	"net/http/httptest"
@@ -222,29 +221,18 @@ func TestGrowthExtensionTracksObservedBytes(t *testing.T) {
 	}
 }
 
-func TestInstallPlanUsesBoundedFloorForSmallWritesAndHostFloorForBulk(t *testing.T) {
+// The ledger holds every install to the host floor, so no install plan names
+// one, small or bulk.
+func TestInstallPlanNamesNoFloor(t *testing.T) {
 	managed := useManagedRoot(t)
-	request, err := PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-floor", managed, 8, Source{DownloadURL: "https://models.example/weights.bin"}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if request.Class != "" || request.FloorBytes != diskpolicy.SmallAcquisitionFloorBytes {
-		t.Fatalf("a bounded 8 MiB install must use the bounded acquisition floor, got class=%q floor=%d", request.Class, request.FloorBytes)
-	}
-	bulk, err := PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-floor-bulk", managed, 17<<10, Source{DownloadURL: "https://models.example/weights.bin"}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bulk.FloorBytes != diskpolicy.HostMinimumFloorBytes {
-		t.Fatalf("a bulk install must use the host floor, got %d", bulk.FloorBytes)
-	}
-	t.Setenv(diskpolicy.EnvFloor, "200GiB")
-	request, err = PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-floor", managed, 8, Source{DownloadURL: "https://models.example/weights.bin"}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if request.FloorBytes != 200<<30 {
-		t.Fatalf("operator floor not applied: %d", request.FloorBytes)
+	for name, sizeMB := range map[string]int{"small": 8, "bulk": 17 << 10} {
+		request, err := PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-floor-"+name, managed, sizeMB, Source{DownloadURL: "https://models.example/weights.bin"}, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if request.Class != "" || request.FloorBytes != 0 {
+			t.Fatalf("%s install: class=%q floor=%d, want an ordinary job with no floor", name, request.Class, request.FloorBytes)
+		}
 	}
 }
 
@@ -281,8 +269,8 @@ func TestInstallPlanBoundsDeclaredSizesByHostAdmissionNotTheProbeCeiling(t *test
 	if total <= InstallOwnerCeilingBytes {
 		t.Fatalf("expected a planned peak above the probe ceiling, got %d", total)
 	}
-	if request.FloorBytes != diskpolicy.HostMinimumFloorBytes {
-		t.Fatalf("host admission floor = %d, want %d", request.FloorBytes, diskpolicy.HostMinimumFloorBytes)
+	if request.FloorBytes != 0 {
+		t.Fatalf("install plan named floor %d; the ledger applies the host floor", request.FloorBytes)
 	}
 
 	oversized := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

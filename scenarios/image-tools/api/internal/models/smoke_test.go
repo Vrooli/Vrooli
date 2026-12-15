@@ -358,8 +358,8 @@ func TestSmokeAdmissionCoversLoadAndReleasesAfterCanceledWorker(t *testing.T) {
 	m.Hardware.MinRAMGB = 4
 	dir := t.TempDir()
 	in := &Installer{Smoke: &SmokeConfig{Python: fakeInterp(t), LockHash: "lock"}}
-	in.Smoke.Acquire = func(ctx context.Context, request capacity.Request) (*capacity.Scope, error) {
-		if request.RAMBytes != 4<<30 || request.CPUMilli <= 0 || request.CPUMilli > 4000 || !request.NoReclaim {
+	in.Smoke.Acquire = func(ctx context.Context, request capacity.Work) (*capacity.Scope, error) {
+		if request.Demand.RAMBytes != 4<<30 || request.Demand.CPUMilli <= 0 || request.Demand.CPUMilli > 4000 || !request.NoReclaim {
 			t.Fatalf("request = %+v", request)
 		}
 		return capacity.Maintain(ctx, lease), nil
@@ -393,7 +393,7 @@ func TestSmokeCapacityWaitCanBeCanceledBeforeLoad(t *testing.T) {
 	m := diffusersModel()
 	m.Hardware.MinRAMGB = 4
 	in := &Installer{Smoke: &SmokeConfig{Python: fakeInterp(t), LockHash: "lock"}}
-	in.Smoke.Acquire = func(context.Context, capacity.Request) (*capacity.Scope, error) {
+	in.Smoke.Acquire = func(context.Context, capacity.Work) (*capacity.Scope, error) {
 		cancel()
 		return nil, &capacity.UnavailableError{Verdict: capacity.Verdict{Kind: "queue", Reason: "RAM busy"}}
 	}

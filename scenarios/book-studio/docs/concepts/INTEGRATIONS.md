@@ -17,6 +17,9 @@ Use this document to answer:
 | Dependency | Type | Required? | Used By | Contract | Failure Behavior |
 |---|---|---|---|---|---|
 | SQLite | embedded storage | yes | API, persistence-backed domains | resolved by `api-core/storage` from the scenario id | API reports unhealthy if unreachable. |
+| `packages/book-interiors` | shared repo data package | yes for template book rendering/checks | Book Studio engine, skill generation, Prose Studio `book_type` contract | 12 type templates + 121 critic checks + generated catalog | Named `book_interiors_*` fail-closed errors; run package generator. |
+| `packages/design-fonts` | shared repo font registry | yes for book typography | Engine font resolution/embedding | Pinned font ids/files/hashes/licences | Named `book_type_font_*` errors; no fallback family. |
+| Scenario Authenticator | Vrooli scenario | yes for private edition review | Book Studio sign-in and authenticated edition routes | `.vrooli/service.json` declares required `try_start`; login requests the `book-studio` resource and accepts only the `scenario-authenticator:book-studio` audience. | Private edition routes fail closed when identity cannot be verified; sign-in reports the identity service as unavailable. |
 | Vrooli lifecycle | local platform | yes | API, UI, CLI | `.vrooli/service.json`, Makefile targets | Scenario should be started through lifecycle commands. |
 
 ## Vrooli Resources
@@ -33,7 +36,7 @@ requires them.
 
 | Scenario | Status | Reason | Contract |
 |---|---|---|---|
-| None yet. | not-applicable | Generated scenario is standalone. | Add when this scenario calls or composes another scenario. |
+| `scenario-authenticator` | required; `try_start` | Verifies the audience-specific account identity for private Book Studio review. | Declared in `.vrooli/service.json`; private edition routes fail closed when identity cannot be verified. |
 
 ## Third-Party Services
 
@@ -46,6 +49,7 @@ requires them.
 | Dependency | Failure Signal | Expected Behavior | Tests |
 |---|---|---|---|
 | SQLite | `PingContext` error | `/health` returns unhealthy dependency status. | health handler tests |
+| Scenario Authenticator | Identity lookup unavailable, rejected, or wrong audience | Private edition routes require a verified identity; sign-in returns an unavailable or declined response. | `api/session_test.go`; authenticated-route checks in `api/main_test.go` |
 
 ## Cross-References
 

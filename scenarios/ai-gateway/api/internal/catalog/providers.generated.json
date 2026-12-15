@@ -581,7 +581,11 @@
         "code.default": {
           "model": "gpt-6.1-terra",
           "canonical_model": "codex/gpt-6.1-terra",
-          "description": "Capable implementation and judgment with operator-selected GPT-6.1 Terra; no automatic model or provider fallback.",
+          "description": "Capable implementation and judgment with operator-selected GPT-6.1 Terra or the reviewed GPT-6.3 Astra low-effort challenger; no automatic model or provider fallback.",
+          "challenger": {
+            "model": "gpt-6.3-astra",
+            "sample_rate": 0
+          },
           "capabilities": [
             "code",
             "tools"
@@ -591,6 +595,24 @@
               "model": "gpt-6.1-terra",
               "source": "codex-subscription",
               "effort": "high"
+            },
+            {
+              "model": "gpt-6.3-astra",
+              "source": "codex-subscription",
+              "effort": "low",
+              "economics": {
+                "subscription_allowance_factor": 3,
+                "subscription_allowance_unit": "included Work/Codex usage",
+                "subscription_allowance_basis": "relative to GPT-6.2 Astra on the same eligible plan; this is allowance, not token price",
+                "subscription_allowance_source": "OpenAI usage guidance and operator-provided model comparison",
+                "subscription_allowance_source_url": "https://help.openai.com/en/articles/12003714-chatgpt-business-models-and-limits",
+                "subscription_allowance_observed_at": "2026-12-14",
+                "quality_status": "inferred",
+                "quality_summary": "Operator-reported low-effort GPT-6.3 Astra is comparable to or better than higher-effort GPT-6.2 models; validate on Vrooli work before promotion.",
+                "quality_source": "operator report; no retained Vrooli evaluation yet",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
             }
           ]
         },
@@ -890,6 +912,11 @@
           "canonical_model": "codex/gpt-6.2-astra",
           "provider": "codex"
         },
+        "gpt-6.3-astra": {
+          "canonical_model": "codex/gpt-6.3-astra",
+          "provider": "codex",
+          "display_name": "GPT-6.3 Astra"
+        },
         "gpt-6.2-sol": {
           "canonical_model": "codex/gpt-6.2-sol",
           "provider": "codex"
@@ -917,8 +944,8 @@
         "effort": "high"
       },
       "provenance": {
-        "source": "policy refresh by local user matthalloran8 (no agent signal) from codex-cli 0.167.0 codex debug models; earlier: Operator-directed update 2026-11-17: use GPT-6.2 Sol as the direct replacement for GPT-6.1 Sol; keep Sol restricted to code.fallback and make it the interactive default. GPT-6.2 Astra replaces the excluded GPT-6 Astra. Availability was reported by the operator; live discovery could not run because the local capacity admission lock is on a read-only filesystem. Prior verified catalog: codex-cli 0.167.0. No automatic provider fallback.",
-        "observed_at": "2026-12-11"
+        "source": "Live codex debug models from codex-cli 0.177.3 observed 2026-12-14; GPT-6.3 Astra is registered as a code.default low-effort choice, not made the interactive default. OpenAI documents GPT-6.3 Astra API pricing as unchanged from GPT-6.2 Astra and reports approximately 3x included Work/Codex usage versus GPT-6.2 Astra on the same eligible plan; that subscription allowance multiplier is modeled separately from API token price. Earlier operator policy retains GPT-6.2 Sol as the interactive default and fallback. No automatic provider fallback.",
+        "observed_at": "2026-12-14"
       },
       "billing": {
         "mode": "subscription",
@@ -1018,8 +1045,8 @@
         "gpt-5.6-sol"
       ],
       "provenance": {
-        "source": "OpenCode models listing, OpenRouter model catalog, and optional OrcaRouter/Abliteration/SubQ provider catalogs; refreshed 2026-12-02",
-        "observed_at": "2026-12-02"
+        "source": "OpenCode models listing, OpenRouter model catalog, and optional OrcaRouter/Abliteration/SubQ provider catalogs; refreshed 2026-12-14. DeepSeek V4.1 Flash 1214 is registered as an explicit OpenRouter candidate and is not made the default; current OpenRouter pricing and release metadata are separately attributed to the model entry.",
+        "observed_at": "2026-12-14"
       },
       "billing": {
         "mode": "unknown",
@@ -1075,6 +1102,11 @@
           "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash",
           "provider": "openrouter",
           "display_name": "DeepSeek V4.1 Flash"
+        },
+        "openrouter/deepseek/deepseek-v4.1-flash-1214": {
+          "canonical_model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+          "provider": "openrouter",
+          "display_name": "DeepSeek V4.1 Flash 1214"
         },
         "openrouter/deepseek/deepseek-v4-flash-0731": {
           "canonical_model": "openrouter/deepseek/deepseek-v4-flash-0731",
@@ -1220,7 +1252,36 @@
             {
               "model": "openrouter/deepseek/deepseek-v4.1-flash",
               "source": "openrouter",
-              "effort": null
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.026,
+                "output_price_per_million_usd": 0.26,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "No retained Vrooli comparison evidence for this snapshot.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+              "source": "openrouter",
+              "effort": null,
+              "economics": {
+                "input_price_per_million_usd": 0.018,
+                "output_price_per_million_usd": 0.45,
+                "price_source": "OpenRouter model catalog",
+                "price_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+                "price_observed_at": "2026-12-14",
+                "quality_status": "untested",
+                "quality_summary": "Newer snapshot; no retained Vrooli comparison evidence yet.",
+                "quality_source": "Vrooli evaluation evidence",
+                "quality_observed_at": "2026-12-14",
+                "quality_sample_count": 0
+              }
             },
             {
               "model": "subq/subq-savant-1.4",
@@ -6505,6 +6566,31 @@
               "sample_count": 0
             }
           },
+          "write.cadence": {
+            "model": "cadence:9b-nc",
+            "fallbacks": [],
+            "required_capabilities": [
+              "generate",
+              "chat"
+            ],
+            "description": "Explicit noncommercial personal writing experiments only. CC BY-NC 4.0.",
+            "preference": 95,
+            "sampling_defaults": {
+              "temperature": 0.9,
+              "top_p": 1.0
+            },
+            "sampling_support": {
+              "temperature": "honored"
+            },
+            "max_tokens": 4096,
+            "provenance": {
+              "source_kind": "manual_policy",
+              "confidence": "medium",
+              "source": "https://huggingface.co/abhisheke203/cadence-9b",
+              "observed_at": "2026-12-15",
+              "sample_count": 0
+            }
+          },
           "write.default": {
             "model": "gemma4:12b",
             "fallbacks": [
@@ -7262,6 +7348,101 @@
                 "observed_at": "2026-06-23",
                 "sample_count": 0
               }
+            }
+          },
+          "cadence:9b-nc": {
+            "family": "qwen3.5",
+            "tags": [
+              "9b",
+              "noncommercial"
+            ],
+            "capabilities": [
+              "generate",
+              "chat"
+            ],
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "context_window_tokens": 16384,
+            "disk_size_gb_estimate": 5.81,
+            "ram_gb_estimate": 10,
+            "vram_gb_estimate": 9,
+            "default_eligible": false,
+            "use_case_notes": "Cadence-9B by abhisheke203, Q4_K_M by bartowski. Explicit personal experiments only.",
+            "caveats": [
+              "CC BY-NC 4.0. Exclude monetized projects."
+            ],
+            "provenance": {
+              "modalities": {
+                "source_kind": "manual_policy",
+                "confidence": "medium",
+                "source": "https://huggingface.co/abhisheke203/cadence-9b",
+                "observed_at": "2026-12-15",
+                "sample_count": 0
+              },
+              "identity": {
+                "source_kind": "manual_policy",
+                "confidence": "medium",
+                "source": "https://huggingface.co/abhisheke203/cadence-9b",
+                "observed_at": "2026-12-15",
+                "sample_count": 0
+              },
+              "capacity_estimates": {
+                "source_kind": "static_estimate",
+                "confidence": "medium",
+                "source": "Q4_K_M artifact and 16k context estimate",
+                "observed_at": "2026-12-15",
+                "sample_count": 0
+              }
+            },
+            "runtime_identity": {
+              "provider": "ollama",
+              "model": "cadence:9b-nc",
+              "artifact_id": "local/cadence:9b-nc",
+              "artifact_revision": "ollama-manifest:sha256:7a5fbf8cc1c93ccd7a99466afd47691d7c37b1ea40b931c6e246de02c9653d8a",
+              "digest_kind": "ollama_model_contents",
+              "digest": "7a5fbf8cc1c93ccd7a99466afd47691d7c37b1ea40b931c6e246de02c9653d8a",
+              "source": "ollama /api/tags",
+              "observed_at": "2026-12-15"
+            },
+            "rights": {
+              "artifact_id": "local/cadence:9b-nc",
+              "revision": "ollama-manifest:sha256:7a5fbf8cc1c93ccd7a99466afd47691d7c37b1ea40b931c6e246de02c9653d8a",
+              "sha256": "7a5fbf8cc1c93ccd7a99466afd47691d7c37b1ea40b931c6e246de02c9653d8a",
+              "license_id": "CC-BY-NC-4.0",
+              "classification": "prohibited",
+              "evidence": {
+                "url": "https://huggingface.co/abhisheke203/cadence-9b/blob/ae26f5b376361174b9a7d4cf7594e99c660a0f85/README.md",
+                "revision": "ae26f5b376361174b9a7d4cf7594e99c660a0f85",
+                "sha256": "1b6d2052155c9a74dbdbf1f67e0a599208f8db889cc2b0f201009417ad64d1b9",
+                "observed_at": "2026-12-15"
+              },
+              "lineage": [
+                {
+                  "kind": "upstream_model",
+                  "identity": "abhisheke203/cadence-9b",
+                  "revision": "ae26f5b376361174b9a7d4cf7594e99c660a0f85"
+                },
+                {
+                  "kind": "upstream_model",
+                  "identity": "bartowski/abhisheke203_cadence-9b-GGUF",
+                  "revision": "22d452aa4e02a8218afda394e4ad8e0e96ddeb3c"
+                }
+              ],
+              "obligations": [
+                "Credit abhisheke203, identify modifications and retain CC BY-NC 4.0. No commercial use."
+              ],
+              "review_triggers": [
+                "license_source_revision_changed",
+                "artifact_revision_changed",
+                "business_context_changed",
+                "use_changed"
+              ]
             }
           },
           "gemma4:12b": {
@@ -13625,6 +13806,21 @@
           "temperature": 0
         },
         "timeout_ms": 300000
+      },
+      "write.cadence": {
+        "candidates": [
+          {
+            "provider": "ollama",
+            "reason": "Explicit local noncommercial writing experiments only. No fallback.",
+            "resource_role": "write.cadence"
+          }
+        ],
+        "description": "Personal noncommercial writing experiments with Cadence-9B (CC BY-NC 4.0).",
+        "sampling": {
+          "overridable": true,
+          "temperature": 0.9
+        },
+        "timeout_ms": 240000
       },
       "write.default": {
         "candidates": [

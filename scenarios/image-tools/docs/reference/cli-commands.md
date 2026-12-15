@@ -687,7 +687,7 @@ does not read. Flag descriptions live in `cli/domains/ops/params.go`.
 ```bash
 image-tools ops list                          # names, categories, summaries
 image-tools ops resize photo.jpg --width 1600 --out hero.webp
-image-tools ops screenshot_cleanup shot.png --padding-px 8 --out clean.png
+image-tools ops screenshot-cleanup shot.png --padding-px 8 --out clean.png
 image-tools ops canny photo.jpg --amount 1.4 --out edges.png
 ```
 
@@ -695,7 +695,7 @@ image-tools ops canny photo.jpg --amount 1.4 --out edges.png
 to WebP for any operation). Repeated parameters take the plural field name, e.g.
 `--keep-colors` and `--sizes`.
 
-### `image-tools ops screenshot_cleanup <input>`
+### `image-tools ops screenshot-cleanup <input>`
 
 Trim the uniform bands a screenshot carries around its subject: window chrome,
 the frame a picture was embedded in, and letterbox bars. Parameters:
@@ -710,7 +710,7 @@ Anything printed **on** the picture (a floating button, a burned-in toolbar) is
 not a band; chain the masked `inpaint` operation for that. The seeded
 `screenshot-cleanup` Look runs the trim and then upscales the result.
 
-## Scenario commands — `ops` vector bridge (`rasterize`, `vectorize`, `icon_container`)
+## Scenario commands — `ops` vector bridge (`rasterize`, `vectorize`, `icon-container`)
 
 Three deterministic operations turn a flat mark into every icon target. All three
 are pure Go, always available, and reachable from the CLI and the REST edge
@@ -741,16 +741,16 @@ image-tools ops rasterize logo.svg --width 512 --height 512 --out logo-512.png
 image-tools ops rasterize logo.svg --width 180 --height 180 --background '#0f172a' --out apple-touch-icon.png
 ```
 
-### `image-tools ops icon_container <input>`
+### `image-tools ops icon-container <input>`
 
 Pack PNG renders of one SVG or raster into an ICO or ICNS container. Repeatable
 `--sizes` sets the exact pixel sizes; ICNS emits both the standard and @2x OSTypes
 for 256 and 512.
 
 ```bash
-image-tools ops icon_container logo.svg --format ico --sizes 16 --sizes 24 --sizes 32 \
+image-tools ops icon-container logo.svg --format ico --sizes 16 --sizes 24 --sizes 32 \
   --sizes 48 --sizes 64 --sizes 128 --sizes 256 --out icon.ico
-image-tools ops icon_container logo.svg --format icns --sizes 32 --sizes 64 --sizes 128 \
+image-tools ops icon-container logo.svg --format icns --sizes 32 --sizes 64 --sizes 128 \
   --sizes 256 --sizes 512 --sizes 1024 --out icon.icns
 ```
 
@@ -776,8 +776,7 @@ image-tools safety feedback <job-id> --label uncertain
 image-tools safety feedback <job-id> --ref out/a.png --label legitimate
 image-tools safety unmark <job-id>
 
-image-tools safety feedback-list [--label legitimate|confirmed|uncertain] \
-    [--reason sexual_unassessable] [--model <id>] [--operation <op>] [--job <id>]
+image-tools safety feedback-list --label legitimate --reason sexual_unassessable
 image-tools safety feedback-stats [--since 2026-11-01T00:00:00Z]
 image-tools safety corpus [--out corpus.jsonl] [--since <rfc3339>] [--label <label>]
 image-tools safety quarantine [--limit N] [--offset N]
@@ -890,3 +889,258 @@ ZIP to `--out`. Retry the same operation id after an uncertain outcome; differen
 inputs are rejected. `jobs get`, `jobs wait`, `jobs cancel` and `jobs download`
 operate on that same durable job. See [Layered photography](layered-photography.md)
 for preparation, camera limits, missing-coverage checks and scope.
+
+### Photo collections, tags, and people/pets
+
+The `library` domain operates on the same owner-scoped photo collection API as
+the browser. It supports collection/folder setup, asset search, saved searches,
+static albums, import repair queue reads, user-tag maintenance, and manual
+person/pet groups and assignments. Photo IDs can be assigned to a named group
+without model recognition; face and pet-region detection remain separate
+per-library opt-in commands that create reviewable regions. Automatic
+cross-photo identity matching is not implemented.
+
+```bash
+image-tools library list
+image-tools library audit <library-id> --limit 100
+image-tools library assets <library-id> --q "garden" --state active --favorite true --review-state keep --min-rating 4 --limit 50
+image-tools library assets <library-id> --min-width 1920 --max-height 1600 --format jpeg --media-type image/jpeg --orientation-state known
+image-tools library assets <library-id> --state trash --limit 50
+image-tools library trash-batch <library-id> --asset-ids <id-1>,<id-2>
+image-tools library restore-batch <library-id> --asset-ids <id-1>,<id-2>
+image-tools library export <library-id> --asset-ids <id-1>,<id-2> --out selected-photos.zip
+image-tools library data-export-snapshot <library-id>
+image-tools library data-export-snapshots <library-id> --limit 100
+image-tools library data-export-show <library-id> <snapshot-id>
+image-tools library data-export-items <library-id> <snapshot-id> --limit 100
+image-tools library data-export-download <library-id> <snapshot-id> --out photo-export
+# Resume an interrupted download into its matching incomplete directory:
+image-tools library data-export-download <library-id> <snapshot-id> --out photo-export --resume true
+image-tools library data-export-delete <library-id> <snapshot-id>
+image-tools library configuration-export <library-id> --out collection-config.json
+image-tools library configuration-import <library-id> --config collection-config.json
+# Apply exported face/pet opt-in states only with this explicit choice:
+image-tools library configuration-import <library-id> --config collection-config.json --apply-detection-policies true
+image-tools library folders <library-id>
+image-tools library folder-archive <library-id> <folder-id>
+image-tools library folder-restore <library-id> <folder-id>
+image-tools library folder-locations <library-id> <folder-id> --limit 100
+image-tools library folder-import <library-id> <folder-id> /path/to/photos
+image-tools library folder-import <library-id> <folder-id> /path/to/photos --resume-run <run-id>
+image-tools library folder-reconcile <library-id> <folder-id> /path/to/photos
+image-tools library folder-reconciliations <library-id> <folder-id> --limit 100
+image-tools library folder-reconciliation-items <library-id> <folder-id> <reconciliation-run-id> --limit 100
+image-tools library folder-relink <library-id> <folder-id> /path/to/photos <from-relative-path> <to-relative-path>
+image-tools library update <library-id> --name "Family archive" --timezone America/New_York --default-metadata-policy descriptive
+image-tools library orientation-reindex <library-id> --limit 100
+image-tools library metadata-reindex <library-id> --policy basic --limit 100
+image-tools library metadata-reindex <library-id> --policy descriptive --limit 100
+image-tools library metadata-reindex <library-id> --run-id <run-id> --limit 100
+image-tools library metadata-reindexes <library-id> --limit 100
+image-tools library metadata-reindex-show <library-id> <run-id>
+image-tools library metadata-reindex-items <library-id> <run-id> --limit 100
+image-tools library metadata-reindex-items <library-id> <run-id> --cursor <opaque-cursor> --limit 100
+image-tools library metadata-reindex-items <library-id> <run-id> --state failed --limit 100
+image-tools library metadata-reindex-retry <library-id> <run-id>
+image-tools library metadata-reindex-cancel <library-id> <run-id>
+image-tools library thumbnail-index <library-id>
+image-tools library thumbnail-indexes <library-id> --limit 100
+image-tools library thumbnail-index-show <library-id> <run-id>
+image-tools library thumbnail-index-items <library-id> <run-id> --state failed --limit 100
+image-tools library thumbnail-index-pause <library-id> <run-id>
+image-tools library thumbnail-index-resume <library-id> <run-id>
+image-tools library thumbnail-index-retry <library-id> <run-id>
+image-tools library thumbnail-index-cancel <library-id> <run-id>
+image-tools library thumbnail-cache-status <library-id>
+image-tools library searches <library-id>
+image-tools library search-create <library-id> --label "Large JPEGs" --query "garden" --sort newest --review-filters '{"favorite":true}' --structural-filters '{"min_width":1920,"format":"jpeg","media_type":"image/jpeg","orientation_state":"known"}'
+image-tools library search-delete <library-id> <search-id>
+image-tools library albums <library-id>
+image-tools library album-create <library-id> --label "Summer 2026"
+image-tools library album-add <library-id> <album-id> --asset-ids <id-1>,<id-2>
+image-tools library album-assets <library-id> <album-id> --sort oldest --limit 50
+image-tools library album-remove <library-id> <album-id> --asset-ids <id-1>
+image-tools library album-delete <library-id> <album-id>
+image-tools library tags <library-id> <asset-id>
+image-tools library tag-catalog <library-id> --q "family" --limit 50
+image-tools library tags-add <library-id> --asset-ids <id-1>,<id-2> --label "family"
+image-tools library tags-remove-all <library-id> --label "old-event"
+image-tools library tags-restore-all <library-id> --label "old-event"
+image-tools library tags-rename <library-id> --old-label "family" --new-label "relatives"
+image-tools library subjects <library-id>
+image-tools library subject-create <library-id> --kind person --label "Alex"
+image-tools library subject-merge <library-id> <source-subject-id> --target-subject-id <target-subject-id>
+image-tools library subject-split <library-id> <source-subject-id> --label "Alex at the beach" --asset-ids <id-1>,<id-2>
+image-tools library subject-assign <library-id> <asset-id> <subject-id>
+image-tools library subject-assets <library-id> <subject-id> --limit 50
+image-tools library categories <library-id> <asset-id>
+image-tools library review <library-id> <asset-id>
+image-tools library review-save <library-id> <asset-id> --rating 5 --favorite true --state keep --note "print candidate"
+image-tools library review-batch <library-id> --asset-ids <id-1>,<id-2> --rating 5 --favorite true --state keep --note "print candidate"
+image-tools library category-suggest <library-id> <asset-id> [--operation-id <uuid>]
+image-tools library category-review <library-id> <asset-id> <suggestion-id> --state accepted
+image-tools library category-override <library-id> <asset-id>
+image-tools library category-override-set <library-id> <asset-id> --categories documents,nature
+image-tools library category-override-set <library-id> <asset-id> --categories ""  # intentionally suppress effective categories
+image-tools library category-override-clear <library-id> <asset-id>  # restore model suggestions
+image-tools library category-override-batch-set <library-id> --asset-ids <id-1>,<id-2> --categories people,nature
+image-tools library category-override-batch-clear <library-id> --asset-ids <id-1>,<id-2>
+image-tools library face-policy <library-id>
+image-tools library face-policy-set <library-id> --enabled true
+image-tools library face-detect <library-id> <asset-id>
+image-tools library faces <library-id> <asset-id>
+image-tools library face-assign <library-id> <asset-id> <face-id> <subject-id>
+image-tools library face-unassign <library-id> <asset-id> <face-id>
+image-tools library pet-policy <library-id>
+image-tools library pet-policy-set <library-id> --enabled true
+image-tools library pet-detect <library-id> <asset-id>
+image-tools library pets <library-id> <asset-id>
+image-tools library pet-assign <library-id> <asset-id> <detection-id> <subject-id>
+image-tools library pet-unassign <library-id> <asset-id> <detection-id>
+```
+
+`data-export-snapshot` records a durable cursor-paged inventory of every
+retained asset, including trash, with its original digest and basic catalog
+facts. `data-export-download` writes originals, per-asset basic metadata,
+collection configuration, and a machine-readable manifest to a new local
+directory, verifying each original's byte count and SHA-256. It keeps a marked
+partial directory that can be resumed with the same library and snapshot IDs.
+The manifest identifies that tag/review/category/subject/region/album
+relationships are not included yet, so this is not a complete migration or
+point-in-time backup. `data-export-delete` removes only server inventory
+metadata; it does not delete local packages, catalog assets, or original blobs.
+The selected-photo `export` command remains the bounded ZIP path for selected
+photos.
+
+`library data-import-apply` resumes a durable package import using its saved
+run ID and the same package, preview receipt, and folder mapping. Inspect saved
+runs with `data-import-runs` or `data-import-status`; the run list uses an
+opaque `--cursor`. Use `data-import-assets` and `data-import-records` with
+`--after-sequence` to page checkpoint outcomes. Relationship pages expose
+outcome metadata only, never the source record payload. `data-import-cancel`
+marks a running package apply cancelled and retains committed checkpoints.
+Cancellation is terminal for that run; a fresh apply run is required to continue.
+
+Batch tag and subject operations accept 1–200 comma-separated asset IDs. Subject
+merge and split use the library's same-kind and collection ownership checks;
+split moves photo and linked face/pet region assignments atomically. The API
+validates collection ownership and retains the existing reversible tag
+removal and manual-assignment semantics. `tags-remove-all` soft-removes user
+assignments for one exact normalized label across a collection; `tags-restore-all`
+restores those assignments. Both are audited, and model-derived assignments
+are left intact. `tag-catalog` pages collection labels with separate active,
+recoverable, and model-review counts, and supports a label substring filter.
+Category suggestions can be generated
+with the shared local-only tagging job path, queried, and accepted or rejected.
+The API resolves the stored photo reference from the owned asset; callers do
+not supply a blob reference. An optional operation ID makes a retry refer to
+the same durable job.
+Folder archive/restore retains library path metadata; it does not grant the
+scenario access to a host folder. `folder-import` scans a directory selected on
+the CLI host, applies the configured recursion/depth, include/exclude, and
+hierarchy rules, hashes files, then uploads through a durable import run. The
+absolute local path is not sent to the API. Import candidates include regular
+files only; reconciliation aborts on a symlink and records other non-regular
+entries as unsupported. `--resume-run <run-id>` opts into resuming an incomplete run: the CLI
+uses that run's saved folder settings, verifies the complete reselected
+manifest in bounded batches before reacquiring its lease, then uploads only
+pending or failed paths. Successfully imported and skipped paths are retained.
+If automatic category suggestions are enabled in the saved folder settings,
+the CLI runs the existing local category job after each successful non-duplicate
+upload and saves verified suggestions. Category failures leave the photo import
+successful and are recorded for retry. Resuming an incomplete run also retries
+pending or failed category tasks for paths already imported; resuming a
+completed run can retry its pending category tasks without reuploading photos.
+Before a new folder import or an incomplete import resume, the CLI also records
+a separate owner-scoped folder reconciliation report. It enumerates the full
+explicit local root before creating the report, records regular files rejected
+by recursion/depth, include/exclude, or accepted-format settings, and classifies
+unrecognized file formats as unsupported. A symlink aborts enumeration before
+a report starts; other non-regular entries are recorded as unsupported. The
+report sends relative paths, modification times, sizes, and bounded-file
+SHA-256 fingerprints only; it never sends the
+absolute source path or photo bytes. It completes only after all observed rows
+are saved, so missing paths are calculated only from a complete scan. An
+explicit empty directory can produce a completed zero-item report. If the
+explicit root is missing, denied, or inaccessible before enumeration, the CLI
+records a path-free unavailable history outcome with a fixed reason code and
+no scan items. It never marks catalog paths missing in that case. User
+cancellation and unrelated scan failures do not create an unavailable report.
+A completed import retry used only for category suggestions skips this automatic reconciliation; run
+`folder-reconcile` to request a fresh scan explicitly.
+`folder-reconcile` performs the same metadata-only scan without importing.
+`folder-reconciliations` and `folder-reconciliation-items` page through the
+durable history and path outcomes with `--limit` and the returned opaque
+`--cursor`. Folder `--settings` JSON accepts `metadata_policy` values `none`,
+`basic`, or `descriptive`: `basic` extracts the EXIF camera allowlist, while
+`descriptive` also extracts allowlisted IPTC-IIM/XMP titles, captions,
+headlines, and keywords. Defaults and legacy snapshots continue to mean
+`none`; changing settings does not reprocess already imported photos. Catalog
+metadata retains schema, policy, parser version, and field source provenance.
+The descriptive policy excludes GPS, creator/contact fields, person/location
+fields, serials, unknown tags, and raw metadata packets; authored title,
+caption, headline, or keyword text may still contain personal details.
+`folder-relink` is an explicit owner confirmation for one previously identified
+move or rename candidate. It reads only the selected destination file beneath
+the supplied local source directory, computes its SHA-256, size, and
+modification time, then sends those values and the two relative paths to the
+library API. The API relinks metadata only: it does not verify that the old
+path disappeared, and it does not move or delete photo bytes.
+`orientation-reindex` walks unknown-orientation assets in bounded API pages
+(default 50, maximum 200) until the cursor is exhausted. It prints aggregate
+processed, updated, and failed counts; Ctrl-C cancels the active request, and a
+completed run with failed assets exits with an error after reporting the counts.
+`metadata-reindex` starts an owner-triggered, library-wide metadata backfill and
+requires an explicit `--policy basic|descriptive`; it applies the selected
+policy to the deduplicated retained catalog assets, including trashed assets,
+regardless of the settings saved on linked source folders. It snapshots the
+policy and processing versions for that run. The command prints the durable run
+ID before processing, pages the API with bounded requests, prints aggregate run
+counts, the policy/timezone/parser/extractor snapshot, and stable failure-code
+counts; it exits with an error if the run ends with failed items. If interrupted
+or if a request fails, resume the same run with
+`metadata-reindex <library-id> --run-id <run-id>`; the CLI restarts from page
+one and polls while another worker's item leases remain active, so completed
+items are skipped and expired processing leases can be reclaimed. The run ID
+printed before processing is the recovery handle. `--policy` must be omitted
+when resuming. `metadata-reindexes` and `metadata-reindex-show` inspect durable
+run history and aggregate counts. `metadata-reindex-items` returns one bounded
+item page, including every state by default; use `--state failed` to filter that
+page to failure items, and use the returned opaque cursor to continue paging.
+`metadata-reindex-retry`
+returns failed items to pending under the original immutable policy snapshot;
+run `metadata-reindex --run-id <run-id>` to process them. `metadata-reindex-cancel`
+stops future claims while preserving completed work and item history. These
+operations send no source paths, blob references, or image bytes through the
+CLI API boundary.
+`library update` edits an existing collection's name and IANA capture time
+zone. A timezone change affects future imports and backfills; existing
+metadata stays unchanged until the owner explicitly starts a backfill.
+`--default-metadata-policy none|basic|descriptive` sets the policy inherited by
+new source-folder configurations that omit their own metadata policy. Existing
+folders retain their saved policy. Omit the flag to leave the current default
+unchanged.
+Collection names remain unique per owner, and updates are recorded in the
+collection audit history.
+`thumbnail-index` starts or returns the active durable thumbnail indexing run.
+The returned run ID is the handle for `thumbnail-index-show` and the
+cursor-paged `thumbnail-index-items` command. Use `thumbnail-index-pause` to
+stop new claims while preserving completed work, then `thumbnail-index-resume`
+to continue pending items with a new idempotent jobs-manager attempt. A
+thumbnail already being processed may finish its checkpoint during a pause.
+`thumbnail-index-retry` requeues failed items under the same run; cancellation
+preserves completed work and item history. `thumbnail-cache-status` reports the
+latest measurement from the storage owner's retention cycle, which may lag
+until its next scheduled cycle. Thumbnail operations send no source paths,
+blob references, or image bytes through the CLI API boundary.
+The `assets`, `album-assets`, and `subject-assets` commands accept `--min-width`,
+`--max-width`, `--min-height`, and `--max-height` in oriented display pixels,
+exact `--format` and `--media-type` values, and `--orientation-state known|unknown`.
+Use the value `unknown` for a blank format or MIME type. These filters are part
+of the page cursor contract; restarting with changed filters requires a fresh
+cursor.
+Face
+detection and face/pet region review use the same per-collection settings and
+owner-checked API routes as the browser. Disabling a detection setting clears
+the collection's stored regions and manual region assignments. Region names are
+manual assignments; they do not imply automatic identity matching.

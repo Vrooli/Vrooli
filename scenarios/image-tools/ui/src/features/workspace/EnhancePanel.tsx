@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -169,7 +172,7 @@ export function EnhancePanel({
               const Icon = meta?.Icon ?? familyIcon(undefined);
               const selected = op.name === operation;
               return (
-                <button
+                <RclButton
                   key={op.name}
                   type="button"
                   role="radio"
@@ -183,7 +186,7 @@ export function EnhancePanel({
                       : "flex items-start gap-3 rounded-control border border-app-border bg-app-surface p-3 text-left hover:border-app-primary disabled:opacity-60"
                   }
                 >
-                  <Icon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-app-brand" />
+                  <Icon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-app-brand"  />
                   <span className="flex flex-col">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium text-app-foreground">
@@ -199,7 +202,7 @@ export function EnhancePanel({
                       <span className="text-xs text-app-muted-foreground">{capabilitySummary(op.name)}</span>
                     ) : null}
                   </span>
-                </button>
+                </RclButton>
               );
             })}
           </div>
@@ -241,8 +244,8 @@ export function EnhancePanel({
                     {Math.round(realism * 100)}%
                   </span>
                 </span>
-                <input
-                  type="range"
+                <RclSlider
+                  
                   min={0}
                   max={1}
                   step={0.05}
@@ -250,7 +253,7 @@ export function EnhancePanel({
                   disabled={busy}
                   data-testid={selectors.workspace.enhance.realism}
                   aria-label={t(strings.workspace.enhance.naturalize.realismLabel)}
-                  onChange={(e) => setRealism(Number(e.target.value))}
+                  onChange={setRealism}
                   className="w-full accent-app-primary"
                 />
                 <span className="flex justify-between text-[0.7rem] text-app-muted-foreground">
@@ -262,8 +265,7 @@ export function EnhancePanel({
                 </span>
               </label>
               <label className="flex items-center gap-2 text-sm text-app-foreground">
-                <input
-                  type="checkbox"
+                <RclCheckbox
                   checked={faceAware}
                   disabled={busy}
                   data-testid={selectors.workspace.enhance.faceAware}

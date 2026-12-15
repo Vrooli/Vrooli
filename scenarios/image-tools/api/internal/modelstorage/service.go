@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -86,7 +85,9 @@ type Deps struct {
 	// Rights is the shared current-context rights owner.
 	Rights    models.RightsEvaluator
 	DiskAvail fetch.DiskSpaceFunc
-	Store     *Store
+	// Floors reads the host disk floor the shared ledger applies.
+	Floors diskpolicy.FloorReader
+	Store  *Store
 	// Measure returns allocated bytes for a model path (MeasureAllocated).
 	Measure func(path string) (int64, error)
 	// AcquireNeedBytes is the full disk peak an acquisition reserves.
@@ -130,8 +131,8 @@ type Service struct {
 
 // New validates deps.
 func New(deps Deps, cfg Config) (*Service, error) {
-	if deps.Installer == nil || deps.Seed == nil || deps.InstallRecords == nil || deps.DiskAvail == nil || deps.Store == nil {
-		return nil, errors.New("modelstorage: Installer, Seed, InstallRecords, DiskAvail and Store are required")
+	if deps.Installer == nil || deps.Seed == nil || deps.InstallRecords == nil || deps.DiskAvail == nil || deps.Floors == nil || deps.Store == nil {
+		return nil, errors.New("modelstorage: Installer, Seed, InstallRecords, DiskAvail, Floors and Store are required")
 	}
 	if strings.TrimSpace(deps.Root) == "" {
 		return nil, errors.New("modelstorage: models root is required")
@@ -157,6 +158,18 @@ func New(deps Deps, cfg Config) (*Service, error) {
 // Config returns the effective configuration.
 func (s *Service) Config() Config { return s.cfg }
 
+// livePolicy is the configured policy with the host disk floor read now, so
+// planning follows an operator change to the ledger's disk_floor lever.
+func (s *Service) livePolicy(ctx context.Context) (Policy, error) {
+	floor, err := diskpolicy.Floor(ctx, s.deps.Floors)
+	if err != nil {
+		return Policy{}, fmt.Errorf("modelstorage: %w", err)
+	}
+	policy := s.cfg.Policy
+	policy.FloorBytes = floor
+	return policy, nil
+}
+
 // Report is one evaluation of the policy against current facts.
 type Report struct {
 	ObservedAt  time.Time `json:"observed_at"`
@@ -178,16 +191,20 @@ func (s *Service) Plan(ctx context.Context, trigger string, needBytes int64, req
 	if err != nil {
 		return Report{}, fmt.Errorf("modelstorage: observe free disk at %s: %w", s.deps.Root, err)
 	}
+	policy, err := s.livePolicy(ctx)
+	if err != nil {
+		return Report{}, err
+	}
 	candidates, err := s.candidates(ctx)
 	if err != nil {
 		return Report{}, err
 	}
 	// The threshold reflects the headroom left once a pending acquisition
 	// lands; the reported headroom stays the observed value.
-	pressure := s.cfg.Policy.Evaluate(free - max(needBytes, 0))
-	pressure.FreeBytes, pressure.HeadroomBytes = free, free-s.cfg.Policy.FloorBytes
-	selection := s.cfg.Policy.Select(candidates, pressure, needBytes, requested)
-	report := Report{ObservedAt: s.deps.Now().UTC(), Trigger: trigger, Policy: s.cfg.Policy, AutoAcquire: s.cfg.AutoAcquire, AutoOffload: s.cfg.AutoOffload, Selection: selection}
+	pressure := policy.Evaluate(free - max(needBytes, 0))
+	pressure.FreeBytes, pressure.HeadroomBytes = free, free-policy.FloorBytes
+	selection := policy.Select(candidates, pressure, needBytes, requested)
+	report := Report{ObservedAt: s.deps.Now().UTC(), Trigger: trigger, Policy: policy, AutoAcquire: s.cfg.AutoAcquire, AutoOffload: s.cfg.AutoOffload, Selection: selection}
 	for _, c := range candidates {
 		report.InstalledBytes += c.Bytes
 	}
@@ -605,22 +622,18 @@ func (s *Service) EnsureInstalled(ctx context.Context, id, jobID string, emit fu
 			need = planned
 		}
 	}
-	policy := s.cfg.Policy
-	// A small acquisition (a classifier, a LoRA) must not be held to the same
-	// free-space promise as a multi-gigabyte checkpoint. Size the floor to the
-	// write, keeping any operator-raised floor and the install floor for large
-	// downloads.
-	floor := diskpolicy.Resolve(os.Getenv)
-	if policy.FloorBytes > floor.Bytes {
-		floor.Bytes = policy.FloorBytes
+	// The acquisition is held to the same host floor its ledger reservation
+	// will be, so this check never promises room the ledger then refuses.
+	policy, err := s.livePolicy(ctx)
+	if err != nil {
+		return err
 	}
-	floor = floor.ForAcquisition(need)
 	free, err := s.deps.DiskAvail(s.deps.Root)
 	if err != nil {
 		return fmt.Errorf("modelstorage: observe free disk before acquiring %q: %w", id, err)
 	}
 	offloaded := 0
-	if free-floor.Bytes < policy.ReserveBytes+need && s.cfg.AutoOffload {
+	if free-policy.FloorBytes < policy.ReserveBytes+need && s.cfg.AutoOffload {
 		// Abandoned staging is pure waste: reclaim it before evicting weights.
 		if _, err := s.SweepStaging(ctx, TriggerAcquire+":"+id, false); err != nil {
 			s.deps.Logger.Printf("modelstorage: pre-acquire staging sweep for %s: %v", id, err)
@@ -629,7 +642,7 @@ func (s *Service) EnsureInstalled(ctx context.Context, id, jobID string, emit fu
 			return fmt.Errorf("modelstorage: observe free disk before acquiring %q: %w", id, err)
 		}
 	}
-	if free-floor.Bytes < policy.ReserveBytes+need && s.cfg.AutoOffload {
+	if free-policy.FloorBytes < policy.ReserveBytes+need && s.cfg.AutoOffload {
 		emit(0, fmt.Sprintf("making room to acquire %s: offloading idle model weights", id))
 		_, receipts, err := s.Offload(ctx, TriggerAcquire+":"+id, need, nil, false)
 		if err != nil {
@@ -644,9 +657,9 @@ func (s *Service) EnsureInstalled(ctx context.Context, id, jobID string, emit fu
 			return fmt.Errorf("modelstorage: observe free disk before acquiring %q: %w", id, err)
 		}
 	}
-	if headroom := free - floor.Bytes; headroom < need {
+	if headroom := free - policy.FloorBytes; headroom < need {
 		return fmt.Errorf("%w: %q needs about %s above the %s shared disk floor but only %s is free above it after offloading %d idle model(s); free disk space, unkeep pinned models (`image-tools models unkeep <id>`), or review `image-tools models storage`",
-			ErrAcquireInsufficientDisk, id, humanBytes(need), humanBytes(floor.Bytes), humanBytes(max(headroom, 0)), offloaded)
+			ErrAcquireInsufficientDisk, id, humanBytes(need), humanBytes(policy.FloorBytes), humanBytes(max(headroom, 0)), offloaded)
 	}
 	started := s.deps.Now()
 	emit(0, fmt.Sprintf("acquiring weights for %s (~%d MB)", id, m.SizeMBApprox))

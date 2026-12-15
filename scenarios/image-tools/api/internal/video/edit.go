@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 const (
@@ -232,7 +233,7 @@ func (t Tools) Render(ctx context.Context, input, output string, edit Edit, sour
 			return Info{}, err
 		}
 		if stabilize.directory != "" {
-			defer os.RemoveAll(stabilize.directory)
+			defer corestorage.RemoveTree(stabilize.directory)
 			t.ffmpegDir = stabilize.directory
 		}
 		filters = append(filters, stabilize.filter)

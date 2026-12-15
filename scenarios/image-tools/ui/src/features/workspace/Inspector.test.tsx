@@ -11,8 +11,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createFormStore } from "@vrooli/react-component-library/FormStore/1";
 
-import { renderWithProviders } from "../../test-utils";
+import { renderWithProviders, requireElement } from "../../test-utils";
 import { selectors } from "../../consts/selectors";
 import { setLocale } from "../../i18n";
 import { makeOperationInfo } from "./mocks/factories";
@@ -20,6 +21,7 @@ import { opSpec, type OpField, type OpSpec } from "./opSpecs";
 import { defaultParamsFor } from "./opParams";
 import { strings } from "../../consts/strings";
 import { Inspector, type InspectorProps } from "./Inspector";
+import type { WorkspaceFormValues } from "./useWorkspace";
 
 const OPERATIONS = [
   makeOperationInfo({ name: "resize" }),
@@ -46,6 +48,7 @@ const baseProps: InspectorProps = {
   hasBase: true,
   hasSteps: false,
   previewUrl: "blob:preview",
+  formStore: createFormStore<WorkspaceFormValues>({ initialValues: { params: defaultParamsFor("resize"), overlay: null } }),
   onSelectOperation: vi.fn(),
   onParam: vi.fn(),
   onApply: vi.fn(),
@@ -55,16 +58,20 @@ const renderInspector = (overrides: Partial<InspectorProps> = {}) =>
   renderWithProviders(<Inspector {...baseProps} {...overrides} />);
 
 /** Render the inspector for an op with its real spec + default params. */
-const renderForOp = (operation: string, overrides: Partial<InspectorProps> = {}) =>
-  renderInspector({
+const renderForOp = (operation: string, overrides: Partial<InspectorProps> = {}) => {
+  const params = defaultParamsFor(operation);
+  baseProps.formStore.reset({ params, overlay: null });
+  return renderInspector({
     operation,
     spec: opSpec(operation),
-    params: defaultParamsFor(operation),
+    params,
     ...overrides,
   });
+};
 
 describe("Inspector", () => {
   beforeEach(async () => {
+    baseProps.formStore.reset({ params: defaultParamsFor("resize"), overlay: null });
     await setLocale("en");
   });
   afterEach(() => {
@@ -107,7 +114,7 @@ describe("Inspector", () => {
       const vertical = within(axis)
         .getAllByRole("radio")
         .find((el) => el.getAttribute("aria-checked") === "false");
-      await user.click(vertical as Element);
+      await user.click(requireElement(vertical ?? null, HTMLElement));
       expect(onParam).toHaveBeenCalledWith("axis", "vertical");
     });
 
@@ -133,8 +140,8 @@ describe("Inspector", () => {
       const onParam = vi.fn();
       renderForOp("resize", { onParam });
       const gravity = screen.getByTestId(selectors.workspace.fieldInput({ name: "gravity" }));
-      const cell = within(gravity).getAllByRole("radio")[0];
-      await user.click(cell as Element);
+      const cell = requireElement(within(gravity).getAllByRole("radio")[0] ?? null, HTMLElement);
+      await user.click(cell);
       expect(onParam).toHaveBeenCalledWith("gravity", expect.any(String));
     });
 
@@ -144,8 +151,8 @@ describe("Inspector", () => {
       renderForOp("convert", { onParam });
       const format = screen.getByTestId(selectors.workspace.fieldInput({ name: "format" }));
       // ENCODE_FORMATS order is [png, jpeg, …]; the pill text is uppercased.
-      const jpeg = within(format).getAllByRole("radio").find((el) => el.textContent === "JPEG");
-      await user.click(jpeg as Element);
+      const jpeg = within(format).getAllByRole("radio").find((el) => el.textContent?.includes("JPEG"));
+      await user.click(requireElement(jpeg ?? null, HTMLElement));
       expect(onParam).toHaveBeenCalledWith("format", "jpeg");
     });
 
@@ -166,7 +173,7 @@ describe("Inspector", () => {
       // Options follow the spec order [grayscale, sepia, invert, blur, sharpen];
       // index 1 is sepia regardless of the localized label text.
       const sepia = within(grid).getAllByRole("radio")[1];
-      await user.click(sepia as Element);
+      await user.click(requireElement(sepia ?? null, HTMLElement));
       expect(onParam).toHaveBeenCalledWith("filter", "sepia");
     });
 
@@ -219,7 +226,7 @@ describe("Inspector", () => {
 
       await user.click(screen.getByTestId(selectors.workspace.applyButton));
       // overlay op accepts an overlay → the picked file is forwarded.
-      expect(onApply).toHaveBeenCalledWith(file);
+      expect(onApply).toHaveBeenCalledWith(file, defaultParamsFor("overlay"));
     });
 
     it("submits undefined overlay when none was picked", async () => {
@@ -227,7 +234,7 @@ describe("Inspector", () => {
       const onApply = vi.fn();
       renderForOp("overlay", { onApply });
       await user.click(screen.getByTestId(selectors.workspace.applyButton));
-      expect(onApply).toHaveBeenCalledWith(undefined);
+      expect(onApply).toHaveBeenCalledWith(undefined, defaultParamsFor("overlay"));
     });
   });
 
@@ -260,7 +267,7 @@ describe("Inspector", () => {
       renderForOp("resize", { onApply });
       await user.click(screen.getByTestId(selectors.workspace.applyButton));
       // resize does not accept an overlay → undefined is passed.
-      expect(onApply).toHaveBeenCalledWith(undefined);
+      expect(onApply).toHaveBeenCalledWith(undefined, defaultParamsFor("resize"));
     });
 
     it("surfaces a run error", () => {

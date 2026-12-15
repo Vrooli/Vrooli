@@ -52,7 +52,9 @@ describe("ImportModelWizard", () => {
     await waitFor(() => {
       expect(modelsClient.importModel).toHaveBeenCalledTimes(1);
     });
-    const arg = vi.mocked(modelsClient.importModel).mock.calls[0]![0];
+    const call = vi.mocked(modelsClient.importModel).mock.calls[0];
+    if (!call) throw new Error("Expected a model import request.");
+    const [arg] = call;
     expect(arg.source).toBe("stabilityai/stable-diffusion-xl-base-1.0");
     expect(arg.architecture).toBe("sdxl");
     expect(arg.id).toBe("imported-stable-diffusion-xl-base-1-0");
@@ -91,7 +93,9 @@ describe("ImportModelWizard", () => {
     await user.click(screen.getByTestId(selectors.models.import.attest));
     await user.click(screen.getByTestId(selectors.models.import.submit));
     await waitFor(() => expect(modelsClient.importModel).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(modelsClient.importModel).mock.calls[0]![0].attestCommercialRights).toBe(true);
+    const call = vi.mocked(modelsClient.importModel).mock.calls[0];
+    if (!call) throw new Error("Expected a model import request.");
+    expect(call[0].attestCommercialRights).toBe(true);
   });
 
   it("shows the adapter it found and what is still needed in plain words", async () => {

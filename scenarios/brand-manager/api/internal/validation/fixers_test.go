@@ -310,3 +310,46 @@ func TestManifestCompletenessFixerRoundTrip(t *testing.T) {
 }`)
 	assertRoundTrip(t, root, "manifest-completeness")
 }
+
+func TestHomeScreenRepairs(t *testing.T) {
+	root := fullyBrandedScenario(t)
+	html := injectBeforeHeadCloseRaw(compliantIndexHTML, `<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />`)
+	html = replaceFirst(html, "width=device-width", "width=device-width, viewport-fit=cover")
+	writeFile(t, root, "ui/src/edge.css", "body { padding-top: env(safe-area-inset-top); }")
+	writeFile(t, root, indexHTMLRel, html)
+	assertRoundTrip(t, root, "ios-statusbar-safe-area")
+	got, _ := loadIndexHTML(root)
+	if got != replaceFirst(html, "black-translucent", "default") {
+		t.Fatal("only status bar style should change")
+	}
+	writeFile(t, root, indexHTMLRel, replaceFirst(compliantIndexHTML, `apple-mobile-web-app-capable" content="yes`, `apple-mobile-web-app-capable" content="no`))
+	assertRoundTrip(t, root, "standalone-capable")
+	for _, mode := range []string{"browser", "minimal-ui"} {
+		writeFile(t, root, "ui/public/public/site.webmanifest", replaceFirst(compliantManifest, `"standalone"`, `"`+mode+`"`))
+		assertRoundTrip(t, root, "manifest-completeness")
+	}
+}
+
+func TestStandaloneProtectedManifestRoundTrip(t *testing.T) {
+	for _, attr := range []string{"", ` crossorigin="anonymous"`} {
+		root := fullyBrandedScenario(t)
+		writeFile(t, root, "ui/index.html", strings.Replace(compliantIndexHTML, ` crossorigin="use-credentials"`, attr, 1))
+		assertRoundTrip(t, root, "standalone-capable")
+		data, _ := loadIndexHTML(root)
+		if strings.Count(data, `crossorigin="use-credentials"`) != 1 {
+			t.Fatal("expected one credentialed manifest")
+		}
+	}
+}
+
+func TestRepairToolbarOverrideKeepsDesktopOptions(t *testing.T) {
+	root := fullyBrandedScenario(t)
+	rel := "ui/public/public/site.webmanifest"
+	writeFile(t, root, rel, strings.Replace(compliantManifest, "{", `{"display_override":["window-controls-overlay","minimal-ui","browser","standalone"],`, 1))
+	assertRoundTrip(t, root, "manifest-completeness")
+	_, obj, _ := loadManifestForFix(root)
+	kept, _ := obj["display_override"].([]any)
+	if len(kept) != 2 || kept[0] != "window-controls-overlay" || kept[1] != "standalone" {
+		t.Fatalf("unexpected display modes %v", kept)
+	}
+}

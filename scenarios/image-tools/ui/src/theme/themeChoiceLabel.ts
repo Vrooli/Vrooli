@@ -7,6 +7,10 @@ import type { ThemeChoice } from "./ThemeProvider";
  */
 export const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 
+export function isThemeChoice(value: string): value is ThemeChoice {
+  return THEME_CHOICES.some((choice) => choice === value);
+}
+
 /**
  * Literal label map for the theme switcher. Written with explicit
  * `strings.theme.choice.<key>` accessors (not `strings.theme.choice[choice]`)

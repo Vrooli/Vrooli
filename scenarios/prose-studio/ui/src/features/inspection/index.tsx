@@ -3,6 +3,7 @@ import { strings } from "../../consts/strings";
 import { JobComparison, useJobComparison } from "./jobComparison";
 import { useContext, useState, useMemo } from "react";
 import { recipientText } from "../formats/visual";
+import { SocialOpeningReview } from "./socialOpeningReview";
 import {
   inspectionApi,
   readerText,
@@ -192,6 +193,7 @@ function ReviewSnapshot({
       <p className="text-xs text-muted-foreground">
         {t(strings.workspace.formattingAndPageLayoutMayDifferIn)}{" "}
       </p>
+      {situation === "social-post" && text.trim() && <SocialOpeningReview text={text} />}
       {result?.providers?.length ? (
         <fieldset
           className="grid gap-2 rounded-lg border border-app-border p-3 text-sm"

@@ -36,6 +36,10 @@ func (f *fakeDiskAdmission) ReserveDiskJob(_ context.Context, request sharedcapa
 	return l, nil
 }
 
+func (*fakeDiskAdmission) DiskFloor(context.Context) (int64, error) {
+	return sharedcapacity.DiskJobFloorBytes, nil
+}
+
 type fakeDiskLease struct {
 	reservation sharedcapacity.DiskJobReceipt
 	released    int

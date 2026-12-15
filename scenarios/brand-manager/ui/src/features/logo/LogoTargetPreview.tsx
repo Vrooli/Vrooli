@@ -69,24 +69,27 @@ export function LogoTargetPreview({ brandId, markAssetId, style }: LogoTargetPre
                   data-testid={selectors.logo.previewTile}
                   className="relative grid place-items-center"
                   style={{
-                    width: size,
-                    height: size,
+                    width: String(size) + "px",
+                    height: String(size) + "px",
                     background: ground.background,
-                    borderRadius: Math.round(cornerRatio * size),
+                    borderRadius: String(Math.round(cornerRatio * size)) + "px",
                   }}
                 >
                   <img
                     src={markUrl}
                     alt=""
-                    style={{ width: `${(style?.markScale || 0.86) * 100}%`, height: `${(style?.markScale || 0.86) * 100}%` }}
+                    style={{
+                      width: `${(style?.markScale || 0.86) * 100}%`,
+                      height: `${(style?.markScale || 0.86) * 100}%`,
+                    }}
                     className="object-contain"
                   />
                   {size === 512 && ground.key === "dark" && (
                     <span
                       data-testid={selectors.logo.previewMaskable}
                       aria-label={t(strings.logo.maskableLabel)}
-                      className="pointer-events-none absolute rounded-full border border-cyan-300/60"
-                      style={{ width: "80%", height: "80%" }}
+                      className="pointer-events-none absolute rounded-full border border-cyan-300/60 w-4/5 h-4/5"
+                      
                     />
                   )}
                 </div>

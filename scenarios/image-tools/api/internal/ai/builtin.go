@@ -13,6 +13,7 @@ import (
 	"image-tools/internal/models"
 	"image-tools/internal/opparams"
 	"image-tools/internal/technique"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // normalMapParams controls gradient strength. Larger values produce stronger
@@ -106,7 +107,7 @@ func runBuiltin(ctx context.Context, req backends.Request) error {
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(req.Output.LocalPath, append(doc, '\n'), 0o644)
+		return corestorage.WriteFileAtomic(req.Output.LocalPath, append(doc, '\n'), 0o644)
 	case "naturalize":
 		out = Naturalize(src, parseNaturalizeParams(req.Params))
 	case "normal_map":
@@ -189,7 +190,7 @@ func runBuiltin(ctx context.Context, req backends.Request) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(req.Output.LocalPath, data, 0o644)
+	return corestorage.WriteFileAtomic(req.Output.LocalPath, data, 0o644)
 }
 
 func readBuiltinImage(path string) (image.Image, error) {

@@ -87,7 +87,7 @@ func Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error) {
 	if parsed && wantsMetric(budgetMetricNames(manifest), MetricLPIPS) {
 		ramBytes, cpuMilli = 2<<30, 2000
 	}
-	scope, err := sharedcapacity.AcquireScoped(ctx, sharedcapacity.Request{OwnerID: "image-tools:" + job.ID + ":quality", RAMBytes: ramBytes, CPUMilli: cpuMilli, Priority: string(job.Priority), NoReclaim: true})
+	scope, err := sharedcapacity.AcquireScoped(ctx, sharedcapacity.Work{OwnerID: "image-tools:" + job.ID + ":quality", Tier: job.Priority.Tier(), Demand: sharedcapacity.Demand{RAMBytes: ramBytes, CPUMilli: cpuMilli}, NoReclaim: true})
 	if err != nil {
 		var unavailable *sharedcapacity.UnavailableError
 		if errors.As(err, &unavailable) {

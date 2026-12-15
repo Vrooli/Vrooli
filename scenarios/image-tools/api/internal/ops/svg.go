@@ -17,6 +17,7 @@ import (
 
 	"github.com/srwiley/oksvg"
 	"github.com/srwiley/rasterx"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // MaxSVGRasterDimension caps either side of an SVG rasterization so a tiny SVG
@@ -254,14 +255,14 @@ svg{display:block;width:%dpx;height:%dpx}
 const chromeViewportPad = 240
 
 func rasterizeSVGChrome(data []byte, w, h int) (image.Image, error) {
-	dir, err := os.MkdirTemp("", "image-tools-svg-")
+	dir, err := corestorage.CreateTempDir("", "image-tools-svg-")
 	if err != nil {
 		return nil, fmt.Errorf("%w: svg workspace: %v", ErrDecode, err)
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
+	defer func() { _ = corestorage.RemoveTree(dir) }()
 
 	page := filepath.Join(dir, "page.html")
-	if err := os.WriteFile(page, []byte(fmt.Sprintf(svgHost, w, h, w, h, data)), 0o600); err != nil {
+	if err := corestorage.WriteFileAtomic(page, []byte(fmt.Sprintf(svgHost, w, h, w, h, data)), corestorage.SecretFilePerm); err != nil {
 		return nil, fmt.Errorf("%w: svg page: %v", ErrDecode, err)
 	}
 	shot := filepath.Join(dir, "out.png")

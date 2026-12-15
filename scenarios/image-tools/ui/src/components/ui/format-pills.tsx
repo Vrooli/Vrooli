@@ -1,4 +1,5 @@
 import { cn } from "../../lib/utils";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export interface FormatPillsProps {
   /** Already-translated group label. */
@@ -25,7 +26,7 @@ export function FormatPills({ label, value, options, onChange, ...rest }: Format
       {options.map((format) => {
         const active = format === value;
         return (
-          <button
+          <RclButton
             key={format}
             type="button"
             role="radio"
@@ -39,7 +40,7 @@ export function FormatPills({ label, value, options, onChange, ...rest }: Format
             )}
           >
             {format.toUpperCase()}
-          </button>
+          </RclButton>
         );
       })}
     </div>

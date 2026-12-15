@@ -218,6 +218,7 @@ describe("CreatePanel", () => {
   it("has no detectable accessibility violations", async () => {
     const { container } = renderPanel(fakeCreate());
     await screen.findByTestId(selectors.workspace.create.prompt);
+    await screen.findByTestId(selectors.workspace.create.modelBadge);
     await expectNoA11yViolations(container);
   });
 
@@ -529,7 +530,7 @@ describe("CreatePanel", () => {
       await user.upload(screen.getByTestId(selectors.workspace.create.reference), face);
       const paramsOfLastRun = () => {
         const call = vi.mocked(createHook.start).mock.calls.at(-1);
-        return (call?.[1] as { opParams?: unknown } | undefined)?.opParams;
+        return call?.[1]?.opParams;
       };
 
       // The default is the plain swap.
@@ -572,7 +573,7 @@ describe("CreatePanel", () => {
       await user.click(direction.getByRole("radio", { name: "The target's body" }));
       await user.click(screen.getByTestId(selectors.workspace.create.run));
       const call = vi.mocked(createHook.start).mock.calls.at(-1);
-      expect((call?.[1] as { opParams?: unknown }).opParams).toEqual({ extent: "face_skin", skin_target: "body" });
+      expect(call?.[1]?.opParams).toEqual({ extent: "face_skin", skin_target: "body" });
     });
 
     it("sends the face strength when it is below a full swap", async () => {
@@ -589,7 +590,7 @@ describe("CreatePanel", () => {
       fireEvent.change(screen.getByTestId(selectors.workspace.create.extentStrength), { target: { value: "0.6" } });
       await user.click(screen.getByTestId(selectors.workspace.create.run));
       const call = vi.mocked(createHook.start).mock.calls.at(-1);
-      expect((call?.[1] as { opParams?: unknown }).opParams).toEqual({ extent: "face", face_strength: 0.6 });
+      expect(call?.[1]?.opParams).toEqual({ extent: "face", face_strength: 0.6 });
     });
 
     it("does not ask for a reference on other operations", async () => {

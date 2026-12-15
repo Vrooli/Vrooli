@@ -30,5 +30,4 @@ const VIEW: Record<VerdictGrade, GradeView> = {
 
 /** gradeView returns the label key and classes for a grade. */
 export const gradeView = (grade: VerdictGrade | undefined): GradeView =>
-  // A grade a newer server adds is not in the table: it reads as untested too.
-  (VIEW as Partial<Record<VerdictGrade, GradeView>>)[grade ?? VerdictGrade.UNSPECIFIED] ?? VIEW[VerdictGrade.UNSPECIFIED];
+  VIEW[grade ?? VerdictGrade.UNSPECIFIED];

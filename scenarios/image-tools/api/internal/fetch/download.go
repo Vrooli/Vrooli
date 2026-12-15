@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // Downloader fetches a remote artifact to a local path. It is a seam so a catalog
@@ -67,7 +69,7 @@ func (d HTTPDownloader) downloadWithDigest(ctx context.Context, rawURL, destPath
 		return "", 0, fmt.Errorf("download %s: unexpected status %s", rawURL, resp.Status)
 	}
 
-	f, err := os.Create(destPath) //nolint:gosec // destPath is engine-constructed under Root
+	f, err := corestorage.OpenFile(destPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return "", 0, err
 	}

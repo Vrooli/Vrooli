@@ -4,7 +4,7 @@ import { Sparkles, Wand } from "lucide-react";
 
 import { blobUrl } from "../../api/client";
 import { LookKind, looksClient, type Look } from "../../api/looks";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EmptyState } from "../../components/ui/empty-state";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";

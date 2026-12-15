@@ -1,6 +1,6 @@
 // Package capability owns the declarative capability manifest set: one record
-// per operation in the vocabulary SSOT (internal/operations), plus the loader,
-// validator, and accessors.
+// per operation, plus the loader, validator, and accessors. The manifests are
+// the source for runtime engine membership and generated CLI/UI surfaces.
 //
 // A manifest answers, as data: what family the operation belongs to, which
 // mechanism runs it (compute / infer / fetch), its I/O ports, its environment
@@ -10,8 +10,8 @@
 //
 // The consent weight is load-bearing today: internal/safety reads it from here,
 // so the manifest set is the single source for that table. The remaining fields
-// are consumed by the Phase-1 conformance tests and the upcoming CLI/UI codegen.
-// See docs/internal/CAPABILITY-MANIFEST.md.
+// are consumed by runtime projections and conformance checks. CLI and UI
+// catalogs are generated from the manifests. See docs/internal/CAPABILITY-MANIFEST.md.
 package capability
 
 import (
@@ -552,10 +552,8 @@ func validateUIFields(m Manifest) error {
 	return nil
 }
 
-// Vocabulary returns the non-compute operations (the model-backed, analysed, and
-// forward-declared vocabulary) in seed order. It replaces internal/operations:
-// the manifest set is the declaration of record, and this is the view consumers
-// that used to iterate that table now read.
+// Vocabulary returns the non-compute operations in seed order. It is a view of
+// the manifest set for consumers that need this subset.
 func (r *Registry) Vocabulary() []Manifest {
 	out := make([]Manifest, 0, len(r.manifests))
 	for _, m := range r.manifests {
@@ -657,8 +655,8 @@ func (r *Registry) SortedNames() []string {
 }
 
 // registry is the process-wide validated set. A bad seed fails at package init
-// (the same failure model as internal/operations), so a malformed manifest cannot
-// reach a running server.
+// (the same failure model as the manifest loader), so a malformed manifest
+// cannot reach a running server.
 var registry = func() *Registry {
 	r, err := Load()
 	if err != nil {

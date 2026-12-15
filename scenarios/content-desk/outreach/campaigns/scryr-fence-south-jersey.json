@@ -1,0 +1,640 @@
+{
+  "schema": "vrooli.outreach.campaign/v1",
+  "id": "scryr-fence-south-jersey",
+  "line": "O6",
+  "project": "scryr-campaigns",
+  "title": "SCRYR — South Jersey fence contractor outreach pack",
+  "offer": {
+    "name": "SCRYR neighbourhood campaign pilot",
+    "summary": "One service, one small area, a postcard, a tracked page and an inquiry handoff; testing and no promised leads.",
+    "price_state": "proposed; operator approval required"
+  },
+  "audience": {
+    "who": "South Jersey residential fence contractors in Camden, Burlington and Gloucester counties",
+    "source": "SC3 beachhead; wave-one default three counties"
+  },
+  "status": "prepared_not_approved",
+  "approval": {
+    "gate": "vrooli-mail exact draft revision + Notification Hub operator approval; separate send grant; agent never sends",
+    "send_credential": "none",
+    "approved_count": 0,
+    "submitted_to_mail_count": 0,
+    "mail_account_status": "no agent account grant; request files staged only"
+  },
+  "sequence_ids": [
+    "scryr-a-diagnostic",
+    "scryr-b-neighbourhood",
+    "scryr-c-capacity-season",
+    "scryr-d-bounded-pilot",
+    "scryr-e-partner-referral"
+  ],
+  "sequence_index": "scenarios/content-desk/data/outreach/sequences/scryr/sequence-index.json",
+  "leads": [
+    {
+      "lead_id": "SJ-CAM-004",
+      "county": "Camden",
+      "towns": [
+        "Cherry Hill",
+        "Voorhees",
+        "Deptford",
+        "Medford",
+        "Marlton"
+      ],
+      "tier": "A",
+      "score": 84,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 10,
+        "reachability": 14,
+        "size_capacity": 10,
+        "marketing_sophistication": 7,
+        "attribution_gap": 3
+      },
+      "score_basis": "published email and phone on company site",
+      "strategy": "A",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-CAM-004",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-GLO-002",
+      "county": "Gloucester",
+      "towns": [
+        "Deptford",
+        "Washington Township",
+        "Cherry Hill",
+        "Mount Laurel",
+        "Voorhees"
+      ],
+      "tier": "D",
+      "score": 84,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 10,
+        "reachability": 14,
+        "size_capacity": 10,
+        "marketing_sophistication": 7,
+        "attribution_gap": 3
+      },
+      "score_basis": "published email on company site; broad service-area page",
+      "strategy": "D",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-GLO-002",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-BUR-003",
+      "county": "Burlington",
+      "towns": [
+        "Mount Laurel",
+        "Medford",
+        "Cherry Hill"
+      ],
+      "tier": "A",
+      "score": 81,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 10,
+        "reachability": 14,
+        "size_capacity": 10,
+        "marketing_sophistication": 7,
+        "attribution_gap": 3
+      },
+      "score_basis": "published email and phone on company site",
+      "strategy": "A",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-BUR-003",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-CAM-001",
+      "county": "Camden",
+      "towns": [
+        "Camden",
+        "Burlington",
+        "Gloucester",
+        "Cherry Hill",
+        "Washington Township",
+        "Turnersville",
+        "Voorhees"
+      ],
+      "tier": "B",
+      "score": 78,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 10,
+        "reachability": 8,
+        "size_capacity": 10,
+        "marketing_sophistication": 7,
+        "attribution_gap": 3
+      },
+      "score_basis": "contact form and phone on company site",
+      "strategy": "B",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-CAM-001",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-CAM-002",
+      "county": "Camden",
+      "towns": [
+        "Camden",
+        "Cherry Hill",
+        "Mount Laurel",
+        "Voorhees",
+        "Deptford",
+        "Medford",
+        "Marlton",
+        "Sewell"
+      ],
+      "tier": "B",
+      "score": 78,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 10,
+        "reachability": 8,
+        "size_capacity": 10,
+        "marketing_sophistication": 7,
+        "attribution_gap": 3
+      },
+      "score_basis": "contact form and toll-free phone on company site",
+      "strategy": "B",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-CAM-002",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-CAM-005",
+      "county": "Camden",
+      "towns": [
+        "Runnemede",
+        "Camden",
+        "Gloucester",
+        "Salem",
+        "Mount Holly",
+        "Deptford",
+        "Cherry Hill"
+      ],
+      "tier": "A",
+      "score": 78,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 10,
+        "reachability": 8,
+        "size_capacity": 10,
+        "marketing_sophistication": 7,
+        "attribution_gap": 3
+      },
+      "score_basis": "contact form on company site; published service-area pages",
+      "strategy": "A",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-CAM-005",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-BUR-002",
+      "county": "Burlington",
+      "towns": [
+        "Delran",
+        "Mount Laurel",
+        "Moorestown",
+        "Burlington"
+      ],
+      "tier": "B",
+      "score": 78,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 10,
+        "reachability": 8,
+        "size_capacity": 10,
+        "marketing_sophistication": 7,
+        "attribution_gap": 3
+      },
+      "score_basis": "phone and site contact route; Burlington County focus",
+      "strategy": "B",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-BUR-002",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-GLO-004",
+      "county": "Gloucester",
+      "towns": [
+        "Camden",
+        "Burlington",
+        "Gloucester",
+        "South Jersey"
+      ],
+      "tier": "D",
+      "score": 78,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 10,
+        "reachability": 8,
+        "size_capacity": 10,
+        "marketing_sophistication": 7,
+        "attribution_gap": 3
+      },
+      "score_basis": "contact form and phone on company site",
+      "strategy": "D",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-GLO-004",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-GLO-001",
+      "county": "Gloucester",
+      "towns": [
+        "Sewell",
+        "Gloucester"
+      ],
+      "tier": "D",
+      "score": 75,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 6,
+        "reachability": 14,
+        "size_capacity": 10,
+        "marketing_sophistication": 3,
+        "attribution_gap": 2
+      },
+      "score_basis": "published email on company site",
+      "strategy": "D",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-GLO-001",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-CAM-003",
+      "county": "Camden",
+      "towns": [
+        "Camden"
+      ],
+      "tier": "C",
+      "score": 73,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 6,
+        "reachability": 14,
+        "size_capacity": 6,
+        "marketing_sophistication": 4,
+        "attribution_gap": 3
+      },
+      "score_basis": "published email and phone; explicit Camden service page; based outside core wave-one counties",
+      "strategy": "B",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-CAM-003",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-GLO-006",
+      "county": "Gloucester",
+      "towns": [
+        "Marlton",
+        "Turnersville",
+        "South Jersey"
+      ],
+      "tier": "B",
+      "score": 70,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 6,
+        "reachability": 8,
+        "size_capacity": 6,
+        "marketing_sophistication": 7,
+        "attribution_gap": 3
+      },
+      "score_basis": "contact form on company site",
+      "strategy": "C",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-GLO-006",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-CAM-006",
+      "county": "Camden",
+      "towns": [
+        "Cherry Hill"
+      ],
+      "tier": "B",
+      "score": 67,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 6,
+        "reachability": 8,
+        "size_capacity": 6,
+        "marketing_sophistication": 4,
+        "attribution_gap": 3
+      },
+      "score_basis": "contact form on company site",
+      "strategy": "D",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-CAM-006",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-GLO-005",
+      "county": "Gloucester",
+      "towns": [
+        "Washington Township"
+      ],
+      "tier": "C",
+      "score": 62,
+      "score_components": {
+        "fence_first": 30,
+        "residential_focus": 10,
+        "service_area": 6,
+        "reachability": 4,
+        "size_capacity": 6,
+        "marketing_sophistication": 3,
+        "attribution_gap": 3
+      },
+      "score_basis": "company website; public contact route needs re-check",
+      "strategy": "C",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "hold",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "unknown"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-GLO-005",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    },
+    {
+      "lead_id": "SJ-GLO-003",
+      "county": "Gloucester",
+      "towns": [
+        "Mount Laurel",
+        "Moorestown",
+        "South Jersey"
+      ],
+      "tier": "C",
+      "score": 55,
+      "score_components": {
+        "fence_first": 20,
+        "residential_focus": 10,
+        "service_area": 6,
+        "reachability": 14,
+        "size_capacity": 6,
+        "marketing_sophistication": 4,
+        "attribution_gap": 2
+      },
+      "score_basis": "published email and phone; national/franchise brand exclusion hold",
+      "strategy": "E",
+      "gates": {
+        "fence_first": "pass",
+        "service_area": "pass",
+        "reachability": "pass",
+        "real_business": "pass",
+        "registration": "unknown",
+        "exclusions": "hold"
+      },
+      "source_family": "company website + web-search",
+      "source_date": "2026-12-15",
+      "status": "prepared_unqualified",
+      "private_record": "~/private/scryr/prospects/outreach-pack-20261215.json#SJ-GLO-003",
+      "notes": "Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.",
+      "origin": "public_business"
+    }
+  ],
+  "lead_count": 14,
+  "privacy": {
+    "repo_contains_lead_ids_only": true,
+    "private_store": "~/private/scryr/prospects/outreach-pack-20261215.json",
+    "note": "Business names, URLs, emails, phones and exact source captures stay in the private store; gate statuses are conservative and no lead is qualified for send."
+  },
+  "source_log": [
+    {
+      "tool": "web-search",
+      "level": "L0/L1",
+      "date": "2026-12-15",
+      "query": "residential fence contractors Camden County NJ fence installation",
+      "result": "5 public business results retained under lead IDs SJ-CAM-001..005 in the private store"
+    },
+    {
+      "tool": "web-search",
+      "level": "L1",
+      "date": "2026-12-15",
+      "query": "fence installation company Burlington County NJ",
+      "result": "5 public business/directory results; mapped to lead IDs in the private store"
+    },
+    {
+      "tool": "web-search",
+      "level": "L1",
+      "date": "2026-12-15",
+      "query": "fence company Gloucester County NJ vinyl wood fence",
+      "result": "4 public business results; mapped to lead IDs in the private store"
+    },
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "fence company Cherry Hill NJ fence installation",
+      "result": "3 public business results; mapped to lead IDs in the private store"
+    },
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "fence company Mount Laurel NJ",
+      "result": "3 public business results; mapped to lead IDs in the private store"
+    },
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "fence company Deptford NJ",
+      "result": "2 public business results; mapped to lead IDs in the private store"
+    },
+    {
+      "tool": "direct public-page retrieval",
+      "date": "2026-12-15",
+      "result": "Homepages/contact pages fetched for service-area, public business email/phone/contact-form confirmation; content hashes recorded in evidence."
+    }
+  ],
+  "evidence_refs": [
+    "docs/marketing/evidence/outreach/2026-12-15/scryr-fence-south-jersey.md",
+    "docs/marketing/evidence/outreach/2026-12-15/source-receipts.json"
+  ],
+  "proof_assets": [
+    {
+      "name": "SCRYR sample neighbourhood campaign preview (fictional)",
+      "path": "scenarios/content-desk/outreach/proof/scryr-campaign-preview/index.html",
+      "status": "prepared_sample_proof"
+    },
+    {
+      "name": "SCRYR proof notes",
+      "path": "scenarios/content-desk/outreach/proof/scryr-campaign-preview/README.md",
+      "status": "prepared_sample_proof"
+    }
+  ],
+  "rules_register": "scenarios/content-desk/outreach/rules/register.json",
+  "operator_setup": {
+    "example": "scenarios/content-desk/outreach/operator-setup.example.json",
+    "private_path": "~/private/marketing/operator-setup.json",
+    "status": "operator_action_required"
+  },
+  "origin_policy": "public_business_only",
+  "qualification": {
+    "required_gates": [
+      "fence_first",
+      "nj_registration",
+      "service_area",
+      "reachability",
+      "real_business",
+      "exclusions"
+    ],
+    "note": "SC3 frozen gate. Registration and exclusions require an official identity-matched route; unknown fails closed.",
+    "evidence_store": "outreach.db lead_gate_evidence (DB authoritative; evidence refs required)"
+  }
+}

@@ -741,8 +741,8 @@ func TestParseValid(t *testing.T) {
 	if !r.IsOperation("upscale") || r.IsOperation("teleport") {
 		t.Fatalf("operation membership mismatch")
 	}
-	// The vocabulary is the SSOT (internal/operations), not declared in the seed;
-	// Operations() exposes it verbatim regardless of which ops the seed's models use.
+	// The capability manifests own operation membership; Operations() exposes
+	// that set verbatim regardless of which operations the model seed uses.
 	if got := r.Operations(); !reflect.DeepEqual(got, capability.VocabularyNames()) {
 		t.Fatalf("operations = %v, want manifest vocabulary %v", got, capability.VocabularyNames())
 	}

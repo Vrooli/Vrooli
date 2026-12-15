@@ -29,20 +29,24 @@ import (
 	diffH "image-tools/handlers/diff"
 	healthH "image-tools/handlers/health"
 	jobsH "image-tools/handlers/jobs"
+	libraryH "image-tools/handlers/api/library"
 	looksH "image-tools/handlers/looks"
-	measuresH "image-tools/handlers/measures"
+	measuresH "image-tools/handlers/api/measures"
 	modelsH "image-tools/handlers/models"
 	opsH "image-tools/handlers/ops"
 	preparationH "image-tools/handlers/preparation"
 	qualityH "image-tools/handlers/quality"
+	recipesH "image-tools/handlers/api/recipes"
 	safetyH "image-tools/handlers/safety"
 	selectionH "image-tools/handlers/selection"
-	straysH "image-tools/handlers/strays"
+	straysH "image-tools/handlers/api/strays"
 	internalcleanup "image-tools/internal/cleanup"
 	localdb "image-tools/internal/database"
+	internallibrary "image-tools/internal/library"
 	internalmeasures "image-tools/internal/measures"
 	internalmodelstorage "image-tools/internal/modelstorage"
 	internalquarantine "image-tools/internal/quarantine"
+	internalrecipes "image-tools/internal/recipes"
 	internalverdicts "image-tools/internal/verdicts"
 
 	adaptersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/adapters"
@@ -74,11 +78,13 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, internalcleanup.Endpoints...)
 	out = append(out, diffH.Endpoints...)
 	out = append(out, jobsH.Endpoints...)
+	out = append(out, libraryH.Endpoints...)
 	out = append(out, looksH.Endpoints...)
 	out = append(out, modelsH.Endpoints...)
 	out = append(out, measuresH.Endpoints...)
 	out = append(out, opsH.Endpoints...)
 	out = append(out, preparationH.Endpoints...)
+	out = append(out, recipesH.Endpoints...)
 	out = append(out, qualityH.Endpoints...)
 	out = append(out, safetyH.Endpoints...)
 	out = append(out, selectionH.Endpoints...)
@@ -129,7 +135,7 @@ func AllProtoFiles() []ProtoFileEntry {
 // schema (always first; cross-cutting infrastructure runs before any
 // domain table). Consumed by main.go's database.EnsureSchemas call.
 //
-// Order matters: system → health → jobs → models → … (domains alphabetical).
+// Order matters: system → health → jobs → library → looks → models → … (domains alphabetical).
 // Postgres scenarios that put `CREATE EXTENSION ...` in system.sql rely
 // on system running before any domain that references the extension.
 func AllSchemas() []apidb.SchemaProvider {
@@ -140,6 +146,7 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(aiH.Schema),
 		apidb.SchemaProviderFunc(analysisH.Schema),
 		apidb.SchemaProviderFunc(jobsH.Schema),
+		apidb.SchemaProviderFunc(internallibrary.Schema),
 		apidb.SchemaProviderFunc(looksH.Schema),
 		apidb.SchemaProviderFunc(internalmeasures.Schema),
 		apidb.SchemaProviderFunc(modelsH.Schema),
@@ -148,6 +155,7 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(internalquarantine.Schema),
 		apidb.SchemaProviderFunc(opsH.Schema),
 		apidb.SchemaProviderFunc(preparationH.Schema),
+		apidb.SchemaProviderFunc(internalrecipes.Schema),
 		apidb.SchemaProviderFunc(safetyH.Schema),
 	}
 }

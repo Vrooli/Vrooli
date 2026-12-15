@@ -341,5 +341,9 @@ func Analyze(text, situation string) Analysis {
 		findings = append(findings, Finding{ID: "recipient-context", Label: "Hiring review", Detail: "A recruiter may skim for role fit, specific evidence, dates, and readable structure.", Severity: "info"})
 	}
 	findings = append(findings, reviewLines(text)...)
-	return Analysis{ReaderText: strings.TrimSpace(text), WordCount: len(ws), Readability: "Plain text reader view; formatting, links, and document layout are not represented.", Findings: findings, Detectors: []DetectorResult{{Name: "local-signals", Status: "complete", Summary: "Heuristic review only", Detail: "No authorship verdict. Patterns can occur in human or AI-assisted writing."}}, Limitations: []string{"AI detectors can produce false positives and false negatives; do not use results as proof of authorship.", "Reader view contains extracted plain text only; it does not reproduce PDF or Word layout.", "Resume checks are structural and keyword based, not an employer ATS simulation."}}
+	findings = append(findings, openingContextFinding(text)...)
+	if situation == "social-post" {
+		findings = append(findings, personalClaimFindings(text)...)
+	}
+	return Analysis{ReaderText: strings.TrimSpace(text), WordCount: len(ws), Readability: "Plain text reader view; formatting, links, and document layout are not represented.", Findings: findings, Detectors: []DetectorResult{{Name: "local-signals", Status: "complete", Summary: "Heuristic review only", Detail: "No authorship verdict. Patterns can occur in human or AI-assisted writing."}}, Limitations: []string{"This review does not verify facts, sources or catch every unfinished detail; check the draft against its evidence before sharing.", "AI detectors can produce false positives and false negatives; do not use results as proof of authorship.", "Reader view contains extracted plain text only; it does not reproduce PDF or Word layout.", "Resume checks are structural and keyword based, not an employer ATS simulation."}}
 }

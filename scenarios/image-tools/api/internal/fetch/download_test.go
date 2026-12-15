@@ -34,6 +34,10 @@ func TestHTTPDownloaderStreamsAndReportsProgress(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read downloaded file: %v", err)
 	}
+	info, err := os.Stat(dest)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("downloaded file mode = %v, %v; want 0600", info, err)
+	}
 	if !bytes.Equal(got, body) {
 		t.Fatalf("downloaded body = %q, want %q", got, body)
 	}

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"syscall"
 
-	vroolicli "github.com/vrooli/vrooli-cli-go"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 // ResidentOwnerPrefix starts the ledger owner id of every claim a warm worker
@@ -51,28 +51,6 @@ func processToken(pid int) string {
 		return fmt.Sprintf("p%d-%d", pid, start)
 	}
 	return fmt.Sprintf("p%d", pid)
-}
-
-// processStartTicks reads field 22 (starttime) of /proc/<pid>/stat. The command
-// name is parenthesised and may hold spaces, so fields are counted after the
-// last closing parenthesis.
-func processStartTicks(pid int) (uint64, bool) {
-	raw, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		return 0, false
-	}
-	text := string(raw)
-	end := strings.LastIndex(text, ")")
-	if end < 0 {
-		return 0, false
-	}
-	fields := strings.Fields(text[end+1:])
-	// fields[0] is field 3 (state); starttime is field 22.
-	if len(fields) < 20 {
-		return 0, false
-	}
-	start, err := strconv.ParseUint(fields[19], 10, 64)
-	return start, err == nil
 }
 
 // residentTokenOf extracts the process token from a resident owner id. A claim
@@ -129,32 +107,35 @@ func tokenAlive(tok string) bool {
 	return proc.Signal(syscall.Signal(0)) == nil
 }
 
-// ledger is the part of the shared client that reconciliation needs.
+// residentLedger is the part of the broker that reconciliation needs.
 type residentLedger interface {
-	ListActiveCapacityClaims(ctx context.Context, owns func(ownerID string) bool) ([]vroolicli.CapacityClaimInfo, error)
-	ReleaseCapacityClaim(ctx context.Context, claimID string) error
+	ActiveClaims(ctx context.Context, ownerID string) ([]sharedcapacity.ClaimInfo, error)
+	ReleaseClaim(ctx context.Context, claimID string) error
 }
 
 // ReleaseOrphanedResidents gives back every active resident claim whose holder
 // is gone and returns how many it released. A claim that cannot be released is
 // reported but does not stop the rest; the heartbeat expiry still bounds it.
-func (b *CLIBroker) ReleaseOrphanedResidents(ctx context.Context) (int, error) {
-	client := b.Client
-	if client == nil {
-		client = vroolicli.New()
+func (b *LedgerBroker) ReleaseOrphanedResidents(ctx context.Context) (int, error) {
+	broker, err := b.ledger(ctx)
+	if err != nil {
+		return 0, err
 	}
-	return releaseOrphanedResidents(ctx, client)
+	return releaseOrphanedResidents(ctx, broker)
 }
 
 func releaseOrphanedResidents(ctx context.Context, ledger residentLedger) (int, error) {
-	orphans, err := ledger.ListActiveCapacityClaims(ctx, IsOrphanedResident)
+	active, err := ledger.ActiveClaims(ctx, "")
 	if err != nil {
 		return 0, err
 	}
 	released := 0
 	var errs []error
-	for _, claim := range orphans {
-		if err := ledger.ReleaseCapacityClaim(ctx, claim.ClaimID); err != nil {
+	for _, claim := range active {
+		if !IsOrphanedResident(claim.OwnerID) {
+			continue
+		}
+		if err := ledger.ReleaseClaim(ctx, claim.ClaimID); err != nil {
 			errs = append(errs, err)
 			continue
 		}

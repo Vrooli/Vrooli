@@ -6,34 +6,22 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 )
 
-// TestRunCommandsMatchGeneratedSpecs asserts the command surface is exactly the
-// generated table plus the two layered views. The per-operation command list is
-// no longer restated here: it is rendered from OpParams, so a hand-written copy
-// could only drift.
-func TestRunCommandsMatchGeneratedSpecs(t *testing.T) {
-	h := newHandlers(nil) // runCommands only captures h in closures; not invoked here
-	seen := make(map[string]struct{})
-	for _, c := range h.runCommands() {
-		if c.RunCtx == nil {
-			t.Errorf("command %q has no RunCtx handler", c.Name)
-		}
-		if _, dup := seen[c.Name]; dup {
-			t.Errorf("command %q is registered twice", c.Name)
-		}
-		seen[c.Name] = struct{}{}
-	}
+// TestRunFamilyHandlesGeneratedSpecs checks the production manifest dispatcher
+// resolves every generated operation; the manifest owns the command names.
+func TestRunFamilyHandlesGeneratedSpecs(t *testing.T) {
+	h := newHandlers(nil)
 	for _, spec := range generatedRunSpecs {
-		if _, ok := seen[spec.Op]; !ok {
-			t.Errorf("generated operation %q has no CLI command", spec.Op)
+		if handler, ok := h.runFamily(spec.Op); !ok || handler == nil {
+			t.Errorf("generated operation %q has no CLI handler", spec.Op)
 		}
 	}
-	for _, layered := range []string{"composite", "parallax"} {
-		if _, ok := seen[layered]; !ok {
-			t.Errorf("layered operation %q has no CLI command", layered)
-		}
+	if handler, ok := h.runFamily("not-an-operation"); ok || handler != nil {
+		t.Error("unknown operation unexpectedly resolved to a CLI handler")
 	}
-	if want := len(generatedRunSpecs) + 2; len(seen) != want {
-		t.Errorf("command count = %d, want %d (generated + 2 layered)", len(seen), want)
+
+	layered := h.layeredCommands()
+	if len(layered) != 2 || layered[0].Name != "composite" || layered[1].Name != "parallax" {
+		t.Errorf("layered command surface = %+v, want composite and parallax", layered)
 	}
 }
 

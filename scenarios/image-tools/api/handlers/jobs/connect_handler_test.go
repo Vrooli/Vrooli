@@ -38,6 +38,10 @@ func (f *fakeManager) List(context.Context, int) ([]internaljobs.Job, error) {
 	return f.list, nil
 }
 
+func (f *fakeManager) ListPage(_ context.Context, _ int, _ string) ([]internaljobs.Job, string, error) {
+	return f.list, "next-page", nil
+}
+
 func (f *fakeManager) Cancel(id string) error {
 	f.canceled = id
 	return f.cancelErr
@@ -116,6 +120,9 @@ func TestListJobs(t *testing.T) {
 	}
 	if len(resp.Msg.Jobs) != 2 {
 		t.Fatalf("got %d jobs, want 2", len(resp.Msg.Jobs))
+	}
+	if resp.Msg.NextCursor != "next-page" {
+		t.Fatalf("next_cursor = %q, want cursor passthrough", resp.Msg.NextCursor)
 	}
 }
 

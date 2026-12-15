@@ -1,0 +1,1235 @@
+{
+  "schema_version": 1,
+  "role": "illustration",
+  "styles": [
+    {
+      "id": "gouache-picturebook-illustration",
+      "name": "Gouache Picture-Book Illustration",
+      "summary": "Luminous hand-painted gouache/colored-pencil spread art with tactile pigment and character warmth.",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "prompt": {
+        "template": "Interior book illustration for a page about {subject}. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. {palette} {lighting} {surface} Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "warm-storybook",
+            "randomize": true,
+            "options": [
+              {
+                "id": "warm-storybook",
+                "prompt": "warm ochre, dusty rose, sage and creamy paper"
+              },
+              {
+                "id": "twilight-cool",
+                "prompt": "blue-violet dusk, moon cream and soft amber"
+              },
+              {
+                "id": "sunny-garden",
+                "prompt": "leaf green, butter yellow, terracotta and white"
+              }
+            ]
+          },
+          "lighting": {
+            "default": "golden-side",
+            "randomize": true,
+            "options": [
+              {
+                "id": "golden-side",
+                "prompt": "warm low side light and soft long shadows"
+              },
+              {
+                "id": "overcast-soft",
+                "prompt": "soft overcast daylight and gentle muted colour"
+              },
+              {
+                "id": "moonlit",
+                "prompt": "cool moonlight with warm window/ lantern accents"
+              }
+            ]
+          },
+          "surface": {
+            "default": "visible-gouache",
+            "randomize": true,
+            "options": [
+              {
+                "id": "visible-gouache",
+                "prompt": "visible gouache brush strokes and paper tooth"
+              },
+              {
+                "id": "pencil-gouache",
+                "prompt": "colored-pencil line and soft gouache fill"
+              },
+              {
+                "id": "pastel-soft",
+                "prompt": "soft dry pastel texture with gentle edge grain"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 02/book-dash-type-table",
+        "book-interiors 01/text-zone-table",
+        "book-interiors 07/one-hand-one-voice"
+      ],
+      "quality_checks": [
+        "one-drawing-hand",
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "character-consistency"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "watercolor-ink-storybook",
+      "name": "Watercolor & Ink Storybook",
+      "summary": "Loose ink line with transparent watercolor washes, wet edges and airy paper.",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-botanical-general",
+        "surfaces-materials-finishes#surfaces-materials-finishes-water-ripples",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "early-reader",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "prompt": {
+        "template": "Interior storybook illustration for a scene about {subject}. Confident loose ink drawing with transparent watercolor washes, wet-on-wet blooms, bright paper showing through, restrained limited palette, graceful line hierarchy and airy composition. {palette} {lighting} {surface} Keep the requested quiet text zone as open pale paper wash; no lettering, text or borders.",
+        "negative": "heavy opaque paint, dense crosshatching, photorealistic detail, 3d render, plastic colors, text, letters, numbers, watermark, signature, frame"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "air-pastoral",
+            "randomize": true,
+            "options": [
+              {
+                "id": "air-pastoral",
+                "prompt": "soft sky blue, leaf green, dusty yellow and paper white"
+              },
+              {
+                "id": "twilight-wash",
+                "prompt": "indigo, plum, pale peach and cool paper"
+              },
+              {
+                "id": "seaside-wash",
+                "prompt": "turquoise, sand warm grey and coral"
+              }
+            ]
+          },
+          "lighting": {
+            "default": "bright-day",
+            "randomize": true,
+            "options": [
+              {
+                "id": "bright-day",
+                "prompt": "clear soft daylight from the upper left"
+              },
+              {
+                "id": "mist-light",
+                "prompt": "diffuse misty light with glowing paper highlights"
+              },
+              {
+                "id": "golden-studio",
+                "prompt": "warm angled afternoon light and long wash shadows"
+              }
+            ]
+          },
+          "surface": {
+            "default": "wet-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "wet-paper",
+                "prompt": "visible wet watercolor blooms and rough paper grain"
+              },
+              {
+                "id": "crisp-wash",
+                "prompt": "clean transparent washes with faint pencil underdrawing"
+              },
+              {
+                "id": "ink-bleed",
+                "prompt": "expressive ink line with subtle bleed and splatter"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 01/picture-book-family",
+        "book-interiors 07/one-hand-one-voice"
+      ],
+      "quality_checks": [
+        "one-drawing-hand",
+        "quiet-zone-clear",
+        "no-lettering-in-art"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "linocut-print-illustration",
+      "name": "Linocut Print Illustration",
+      "summary": "Bold carved relief-print illustration with limited inks and hand-made texture.",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "novel"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_line_art",
+      "prompt": {
+        "template": "Interior book illustration for a scene about {subject}. Bold carved linocut/woodblock relief print with strong gouge marks, simplified flat shapes, limited ink colors and honest hand-pressed texture; clear silhouette and rhythm. {palette} {lighting} {surface} Reserve the requested title/text area as uncarved quiet paper; no lettering or numbers.",
+        "negative": "soft airbrush, photorealistic detail, 3d render, many gradients, tiny clutter, typography, letters, numbers, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "black-cream",
+            "randomize": true,
+            "options": [
+              {
+                "id": "black-cream",
+                "prompt": "black ink on warm cream paper"
+              },
+              {
+                "id": "indigo-cream",
+                "prompt": "indigo and rust red on cream paper"
+              },
+              {
+                "id": "forest-ochre",
+                "prompt": "forest black-green and ochre on bone paper"
+              }
+            ]
+          },
+          "lighting": {
+            "default": "high-contrast",
+            "randomize": true,
+            "options": [
+              {
+                "id": "high-contrast",
+                "prompt": "hard high-contrast carved shadow shapes"
+              },
+              {
+                "id": "soft-relief",
+                "prompt": "gentle relief with midtone carved hatching"
+              },
+              {
+                "id": "dramatic-side",
+                "prompt": "dramatic side light with large positive/negative shapes"
+              }
+            ]
+          },
+          "surface": {
+            "default": "hand-pressed",
+            "randomize": true,
+            "options": [
+              {
+                "id": "hand-pressed",
+                "prompt": "visible hand-press grain and slightly uneven edges"
+              },
+              {
+                "id": "rough-gouge",
+                "prompt": "rough expressive gouge marks"
+              },
+              {
+                "id": "crisp-relief",
+                "prompt": "crisp clean relief impression"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 poster-look-fusions#colour-woodblock-prints",
+        "book-interiors 07/one-hand-one-voice"
+      ],
+      "quality_checks": [
+        "quiet-zone-clear",
+        "ink-coverage-check",
+        "no-lettering-in-art"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "editorial-ink-line-illustration",
+      "name": "Editorial Ink Line Illustration",
+      "summary": "Fine pen-and-ink line drawings with open paper and controlled crosshatching.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#bitmap-editorial",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines"
+      ],
+      "book_types": [
+        "chapter-book",
+        "novel",
+        "illustrated-nonfiction",
+        "workbook",
+        "exercise-workbook"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_line_art",
+      "prompt": {
+        "template": "Interior book line illustration for a subject/place about {subject}. Refined monochrome pen-and-ink line drawing, confident contour hierarchy, open paper, delicate crosshatching only in shadow, isolated readable silhouette, deliberate negative space and sophisticated hand-drawn mark-making. {line_weight} {hatching} {collaboration} Preserve the requested subject only; no text, labels, borders or signatures.",
+        "negative": "photograph, muddy grayscale wash, dense black fill, tiny scratchy detail, clutter, frame, lettering, text, watermark, signature, cropped subject, extra objects"
+      },
+      "form": {
+        "axes": {
+          "line_weight": {
+            "default": "fine-contour",
+            "randomize": true,
+            "options": [
+              {
+                "id": "fine-contour",
+                "prompt": "fine confident contour line with occasional heavier accent strokes"
+              },
+              {
+                "id": "brush-ink",
+                "prompt": "expressive variable-weight brush ink line"
+              },
+              {
+                "id": "technical-pen",
+                "prompt": "precise even technical-pen linework"
+              }
+            ]
+          },
+          "hatching": {
+            "default": "sparse-hatch",
+            "randomize": true,
+            "options": [
+              {
+                "id": "sparse-hatch",
+                "prompt": "sparse controlled hatching only in deep shadow"
+              },
+              {
+                "id": "cross-contour",
+                "prompt": "cross-contour hatching following form"
+              },
+              {
+                "id": "stipple-shadow",
+                "prompt": "fine stipple texture in shadow areas"
+              }
+            ]
+          },
+          "collaboration": {
+            "default": "clean-line",
+            "randomize": true,
+            "options": [
+              {
+                "id": "clean-line",
+                "prompt": "clean finished line art suitable for 1-bit print"
+              },
+              {
+                "id": "open-or-white",
+                "prompt": "open line art with generous blank paper for hand colouring"
+              },
+              {
+                "id": "wash-accent",
+                "prompt": "black open line with optional one-colour flat accent wash"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 09/illustrated-novel",
+        "design-intelligence L14 print line art",
+        "book-interiors 07/art-share-floor"
+      ],
+      "quality_checks": [
+        "1bit-ink-readability",
+        "quiet-zone-clear",
+        "no-lettering-in-art"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "engraved-botanical-plate-illustration",
+      "name": "Engraved Botanical Plate",
+      "summary": "Antique scientific/engraved plate with fine stipple and specimen detail.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel",
+        "prompt-journal"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "prompt": {
+        "template": "Antique engraved scientific plate illustrating {subject}. Fine steel-engraving stipple and crosshatching, restrained sepia or ink palette on warm ivory paper, elegant specimen presentation, accurate structure and quiet museum-plate composition. {ink} {detail} {surface} Keep the requested caption/quiet text zone clear of ornament; no lettering or numbers inside the artwork.",
+        "negative": "modern clipart, photo, 3d render, neon colour, random clutter, dense detail over text zone, typography, letters, numbers, watermark, signature, frame"
+      },
+      "form": {
+        "axes": {
+          "ink": {
+            "default": "sepia-ink",
+            "randomize": true,
+            "options": [
+              {
+                "id": "sepia-ink",
+                "prompt": "warm sepia ink on ivory antique paper"
+              },
+              {
+                "id": "blue-black",
+                "prompt": "cool blue-black ink on bone paper"
+              },
+              {
+                "id": "multi-wash",
+                "prompt": "hand-tinted watercolor over fine ink line"
+              }
+            ]
+          },
+          "detail": {
+            "default": "fine-detail",
+            "randomize": true,
+            "options": [
+              {
+                "id": "fine-detail",
+                "prompt": "fine museum-plate stipple and precise hatching"
+              },
+              {
+                "id": "bold-engrave",
+                "prompt": "bolder engraved lines with confident graphic contrast"
+              },
+              {
+                "id": "soft-wash",
+                "prompt": "light ink contour with restrained transparent washes"
+              }
+            ]
+          },
+          "surface": {
+            "default": "laid-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "laid-paper",
+                "prompt": "aged laid paper with fine texture"
+              },
+              {
+                "id": "clean-ivory",
+                "prompt": "clean ivory plate paper with minimal tone"
+              },
+              {
+                "id": "soft-foxing",
+                "prompt": "antique paper with subtle foxing and edge warmth"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#botanical",
+        "book-interiors 08/illustrated-nonfiction-grid"
+      ],
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "detail-hierarchy"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "paper-cut-collage-illustration",
+      "name": "Paper-Cut Collage Illustration",
+      "summary": "Layered cut/torn paper shapes with handmade edges and graphic simplicity.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#torn-paper-portrait",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "chapter-book",
+        "prompt-journal",
+        "illustrated-nonfiction"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "prompt": {
+        "template": "Interior collage illustration of {subject}. Layered torn and cut paper shapes, fibrous edges, flat limited palette, subtle paper shadows and simplified graphic forms with handmade warmth. {palette} {layering} {surface} Keep the requested text/quiet zone as flat pale paper; no lettering, text fragments or borders.",
+        "negative": "photograph, 3d render, glossy plastic, tiny scraps, many colours, busy detail behind text zone, typography, letters, numbers, watermark, signature"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "kraft-midnight",
+            "randomize": true,
+            "options": [
+              {
+                "id": "kraft-midnight",
+                "prompt": "kraft, midnight blue, cream and coral accent"
+              },
+              {
+                "id": "leaf-ochre",
+                "prompt": "olive, ochre, bone white and charcoal"
+              },
+              {
+                "id": "blush-moss",
+                "prompt": "dusty pink, moss green, ivory and soft brown"
+              }
+            ]
+          },
+          "layering": {
+            "default": "layered-landscape",
+            "randomize": true,
+            "options": [
+              {
+                "id": "layered-landscape",
+                "prompt": "overlapping landscape planes with clear depth"
+              },
+              {
+                "id": "cut-figure",
+                "prompt": "one simplified figure/object built from overlapping cut shapes"
+              },
+              {
+                "id": "constellation",
+                "prompt": "a small cluster of meaningful symbolic shapes with open space"
+              }
+            ]
+          },
+          "surface": {
+            "default": "fibrous-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "fibrous-paper",
+                "prompt": "visible torn paper fibres and soft shadows"
+              },
+              {
+                "id": "smooth-cut",
+                "prompt": "clean scissor-cut edges with subtle grain"
+              },
+              {
+                "id": "printed-scrap",
+                "prompt": "recycled printed paper texture with no readable text"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#torn-paper-portrait",
+        "book-interiors 01/picture-book-spreads"
+      ],
+      "quality_checks": [
+        "quiet-zone-clear",
+        "shape-silhouette-readability",
+        "no-lettering-in-art"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "riso-zine-illustration",
+      "name": "Risograph Zine Illustration",
+      "summary": "Playful two/three-ink riso illustration with halftone and misregistration.",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-risograph",
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone"
+      ],
+      "book_types": [
+        "prompt-journal",
+        "activity-workbook",
+        "picture-book",
+        "chapter-book"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "prompt": {
+        "template": "Interior risograph zine illustration for {subject}. Two or three fluorescent-ish spot inks, coarse halftone, slight print misregistration, paper grain and bold hand-cut simplified shapes with playful energy. {palette} {composition} {surface} Keep the requested text zone a clean pale paper area; no lettering, labels or text.",
+        "negative": "glossy gradient, 3d render, photorealistic detail, many colours, dense clutter, typography, letters, numbers, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "pink-teal",
+            "randomize": true,
+            "options": [
+              {
+                "id": "pink-teal",
+                "prompt": "riso pink, cobalt teal and cream paper"
+              },
+              {
+                "id": "orange-blue",
+                "prompt": "riso orange, bright blue and off-white"
+              },
+              {
+                "id": "green-yellow",
+                "prompt": "grass green, riso yellow and black on cream"
+              }
+            ]
+          },
+          "composition": {
+            "default": "central-motif",
+            "randomize": true,
+            "options": [
+              {
+                "id": "central-motif",
+                "prompt": "one bold central motif with playful surrounding shapes"
+              },
+              {
+                "id": "overlap-shapes",
+                "prompt": "large overlapping abstracted objects"
+              },
+              {
+                "id": "simple-scene",
+                "prompt": "a simple flat scene with one clear focal action"
+              }
+            ]
+          },
+          "surface": {
+            "default": "misregistered",
+            "randomize": true,
+            "options": [
+              {
+                "id": "misregistered",
+                "prompt": "visible misregistration and coarse halftone"
+              },
+              {
+                "id": "light-grain",
+                "prompt": "light riso grain and clean spot colours"
+              },
+              {
+                "id": "heavy-halftone",
+                "prompt": "bold halftone dots and paper fibre"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 mood-print-looks#risograph",
+        "book-interiors 07/one-hand-one-voice"
+      ],
+      "quality_checks": [
+        "spot-colour-discipline",
+        "quiet-zone-clear",
+        "no-lettering-in-art"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "soft-chalk-pastel-illustration",
+      "name": "Soft Chalk & Pastel Illustration",
+      "summary": "Velvety pastel and pencil texture with quiet warm light and gentle low-contrast detail.",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "prompt-journal",
+        "chapter-book",
+        "early-reader"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "prompt": {
+        "template": "Interior illustration for a quiet scene about {subject}. Soft chalk pastel and colored-pencil drawing on toothy paper, velvety edges, gentle warm light, muted harmonious palette, low-contrast detail and dreamy textured atmosphere. {palette} {lighting} {surface} Keep the requested text zone quiet and simple; no lettering, text or borders.",
+        "negative": "hard digital vector, glossy 3d, neon colour, sharp photographic detail, cluttered texture, typography, letters, numbers, watermark, signature, frame"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "oat-rose-sage",
+            "randomize": true,
+            "options": [
+              {
+                "id": "oat-rose-sage",
+                "prompt": "oat cream, dusty rose, sage and soft brown"
+              },
+              {
+                "id": "dusk-lilac",
+                "prompt": "dusk lavender, blue-grey, pale gold and cream"
+              },
+              {
+                "id": "seaside-pastel",
+                "prompt": "pale sea-green, sand, coral and mist white"
+              }
+            ]
+          },
+          "lighting": {
+            "default": "soft-window",
+            "randomize": true,
+            "options": [
+              {
+                "id": "soft-window",
+                "prompt": "soft window light and gentle shadow edges"
+              },
+              {
+                "id": "dusk-glow",
+                "prompt": "low dusk glow with muted contrast"
+              },
+              {
+                "id": "morning-mist",
+                "prompt": "bright morning mist and pale luminous paper"
+              }
+            ]
+          },
+          "surface": {
+            "default": "toothy-pastel",
+            "randomize": true,
+            "options": [
+              {
+                "id": "toothy-pastel",
+                "prompt": "visible pastel tooth and soft smudged edges"
+              },
+              {
+                "id": "pencil-grain",
+                "prompt": "fine colored-pencil hatching and soft grain"
+              },
+              {
+                "id": "chalk-blend",
+                "prompt": "blended chalk texture with luminous paper showing through"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 02/leading-ratio",
+        "book-interiors 07/one-hand-one-voice"
+      ],
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "low-contrast-under-text"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "comic-ink-illustration",
+      "name": "Comic Ink Illustration",
+      "summary": "Graphic-novel ink panel art with spot blacks, hatching and selective spot colour.",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone",
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700"
+      ],
+      "book_types": [
+        "comic-graphic-novel",
+        "manga",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_comic_ink",
+      "prompt": {
+        "template": "Interior comic/graphic-novel panel illustration for {subject}. Cinematic graphic-novel ink, expressive brush contours, controlled spot blacks, purposeful hatching, dramatic legible staging, textured hand-inked marks, selective limited-colour accents and strong silhouette. {palette} {linework} {lighting} Keep panel/balloon areas clear of baked lettering; no speech balloons, captions, text or logos.",
+        "negative": "photorealism, flat clipart, uniform digital outline, muddy blacks, unreadable tiny detail, speech bubbles, lettering, text, watermark, signature, cropped faces, extra limbs"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "black-cream-accent",
+            "randomize": true,
+            "options": [
+              {
+                "id": "black-cream-accent",
+                "prompt": "black ink, warm cream and one red-orange accent"
+              },
+              {
+                "id": "duotone-blue",
+                "prompt": "black ink, cool blue and paper white"
+              },
+              {
+                "id": "muted-comic",
+                "prompt": "black ink, dusty green and ochre on cream"
+              }
+            ]
+          },
+          "linework": {
+            "default": "brush-contour",
+            "randomize": true,
+            "options": [
+              {
+                "id": "brush-contour",
+                "prompt": "expressive brush contours with confident spot blacks"
+              },
+              {
+                "id": "pen-hatch",
+                "prompt": "energetic pen line with dense directional hatching"
+              },
+              {
+                "id": "clean-ink",
+                "prompt": "clean bold ink line with minimal hatching"
+              }
+            ]
+          },
+          "lighting": {
+            "default": "dramatic-stage",
+            "randomize": true,
+            "options": [
+              {
+                "id": "dramatic-stage",
+                "prompt": "dramatic cinematic light with large shadow shapes"
+              },
+              {
+                "id": "moody-backlight",
+                "prompt": "moody backlight and strong silhouette"
+              },
+              {
+                "id": "clear-adventure",
+                "prompt": "clear high-contrast adventure daylight"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 03/three-tier-default",
+        "book-interiors 04/lettering-is-a-separate-layer",
+        "book-interiors 07/one-hand-one-voice"
+      ],
+      "quality_checks": [
+        "panel-safe-area",
+        "no-lettering-in-art",
+        "quiet-balloon-space",
+        "ink-readability"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "midcentury-geometric-illustration",
+      "name": "Mid-Century Geometric Illustration",
+      "summary": "Flat geometric cut-paper illustration with limited palette and diagram clarity.",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-googie-mid-century-kitsch-1940-1960",
+        "poster-looks-tested-recipes#line-and-spectrum",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "exercise-workbook",
+        "workbook"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "prompt": {
+        "template": "Interior mid-century geometric illustration for {subject}. Flat cut-paper geometric composition, simplified representational forms, limited spot-colour palette, generous flat fields, subtle screenprint grain and clear diagram-like organisation. {palette} {composition} {surface} Keep the requested text area as flat open colour; no lettering, labels or numbers.",
+        "negative": "photograph, glossy 3d, complex texture, tiny detail, messy composition, many colours, typography, letters, numbers, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "mustard-slate",
+            "randomize": true,
+            "options": [
+              {
+                "id": "mustard-slate",
+                "prompt": "mustard, slate blue, cream and burnt orange"
+              },
+              {
+                "id": "teal-coral",
+                "prompt": "teal, coral, bone and charcoal"
+              },
+              {
+                "id": "olive-ochre",
+                "prompt": "olive, ochre, dusty pink and paper cream"
+              }
+            ]
+          },
+          "composition": {
+            "default": "layered-shapes",
+            "randomize": true,
+            "options": [
+              {
+                "id": "layered-shapes",
+                "prompt": "overlapping simple shapes building a clear scene"
+              },
+              {
+                "id": "emblematic-object",
+                "prompt": "one simplified hero object with geometric supporting forms"
+              },
+              {
+                "id": "landscape-bands",
+                "prompt": "horizontal layered landscape bands with open text field"
+              }
+            ]
+          },
+          "surface": {
+            "default": "screenprint",
+            "randomize": true,
+            "options": [
+              {
+                "id": "screenprint",
+                "prompt": "subtle screenprint grain and slight misregistration"
+              },
+              {
+                "id": "flat-paper",
+                "prompt": "flat paper-cut shapes with faint shadows"
+              },
+              {
+                "id": "riso-grain",
+                "prompt": "soft riso grain on uncoated paper"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#line-and-spectrum",
+        "book-interiors 08/illustrated-nonfiction-grid"
+      ],
+      "quality_checks": [
+        "quiet-zone-clear",
+        "diagram-clarity",
+        "no-lettering-in-art"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "atmospheric-painterly-illustration",
+      "name": "Atmospheric Painterly Illustration",
+      "summary": "Moody painterly scene with light, depth and restrained brushwork.",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-single-hue-landscape"
+      ],
+      "book_types": [
+        "chapter-book",
+        "novel",
+        "illustrated-nonfiction",
+        "picture-book"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "prompt": {
+        "template": "Atmospheric painterly interior illustration for a scene about {subject}. Rich painterly brushwork, dramatic natural light and deep atmospheric perspective, restrained sophisticated palette, painterly texture and mood, clear focal area with quiet simplified space for text. {palette} {mood} {surface} No lettering, text or decorative borders.",
+        "negative": "flat clipart, plastic 3d, oversaturated colours, busy noisy detail, photographic copy, typography, letters, numbers, watermark, signature, frame"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "moody-umber-teal",
+            "randomize": true,
+            "options": [
+              {
+                "id": "moody-umber-teal",
+                "prompt": "umber brown, deep teal, faded gold and warm cream"
+              },
+              {
+                "id": "winter-violet",
+                "prompt": "violet grey, frost blue, muted rose and pale light"
+              },
+              {
+                "id": "emerald-rust",
+                "prompt": "emerald, rust, ochre and deep shadow"
+              }
+            ]
+          },
+          "mood": {
+            "default": "quiet-reverie",
+            "randomize": true,
+            "options": [
+              {
+                "id": "quiet-reverie",
+                "prompt": "quiet contemplative mood with soft atmospheric haze"
+              },
+              {
+                "id": "storm-drama",
+                "prompt": "stormy dramatic sky and strong light break"
+              },
+              {
+                "id": "warm-nostalgia",
+                "prompt": "warm nostalgic evening light and gentle haze"
+              }
+            ]
+          },
+          "surface": {
+            "default": "oil-brush",
+            "randomize": true,
+            "options": [
+              {
+                "id": "oil-brush",
+                "prompt": "visible oil-paint brushwork and glowing glazes"
+              },
+              {
+                "id": "dry-brush",
+                "prompt": "dry-brush texture and layered scumbles"
+              },
+              {
+                "id": "impasto-soft",
+                "prompt": "soft impasto highlights with atmospheric blur"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 08/three-weights-of-illustration",
+        "book-interiors 07/one-hand-one-voice"
+      ],
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "character-consistency"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "cartographer-technical-plate",
+      "name": "Cartographer / Technical Plate",
+      "summary": "Precise maps, diagrams and technical plates built with deterministic line hierarchy.",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "exercise-workbook",
+        "chapter-book",
+        "novel"
+      ],
+      "medium": "vector",
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_line_art",
+      "prompt": {
+        "template": "Technical cartographic plate illustrating {subject}. Precise line hierarchy, clean contour/route/plan drawing, restrained two-ink or blue-and-cream palette, measured tick marks and diagram clarity, subtle paper texture. {palette} {grid} {surface} Keep labels out of the rendered image file: leave clear label space only for live typesetting; no lettering, numbers, stamps or signature.",
+        "negative": "painterly smudge, messy sketch, photo, 3d render, random ornament, baked labels, lettering, text, numbers, watermark, signature, frame"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "blueprint",
+            "randomize": true,
+            "options": [
+              {
+                "id": "blueprint",
+                "prompt": "blue line and pale blue-white ground"
+              },
+              {
+                "id": "sepia-chart",
+                "prompt": "sepia and warm ivory chart paper"
+              },
+              {
+                "id": "two-ink-map",
+                "prompt": "dark ink and one muted accent on cream"
+              }
+            ]
+          },
+          "grid": {
+            "default": "route-map",
+            "randomize": true,
+            "options": [
+              {
+                "id": "route-map",
+                "prompt": "a clear route/contour map with calm label pockets"
+              },
+              {
+                "id": "technical-section",
+                "prompt": "a precise technical section/elevation drawing"
+              },
+              {
+                "id": "plan-diagram",
+                "prompt": "a diagrammatic plan with measured modules and arrows"
+              }
+            ]
+          },
+          "surface": {
+            "default": "clean-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "clean-paper",
+                "prompt": "clean archival paper with subtle grain"
+              },
+              {
+                "id": "blueprint-grid",
+                "prompt": "faint blueprint grid and crisp technical line"
+              },
+              {
+                "id": "soft-print",
+                "prompt": "gentle letterpress/print texture"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 surfaces#blueprint-grid",
+        "book-interiors 08/illustrated-nonfiction-grid",
+        "book-interiors 10/print-specs"
+      ],
+      "quality_checks": [
+        "vector-crispness",
+        "no-lettering-in-art",
+        "diagram-clarity",
+        "quiet-zone-clear"
+      ],
+      "role": "illustration"
+    },
+    {
+      "id": "printer-flourish-ornament",
+      "name": "Printer's Flourish / Ornament",
+      "summary": "Restrained printer's flowers, rules and chapter marks for interior furniture.",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-arts-and-crafts-1850-1900",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "picture-book"
+      ],
+      "medium": "vector",
+      "recommended_routes": [
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_line_art",
+      "prompt": {
+        "template": "Printer's ornament / chapter flourish for a book interior about {subject}. Restrained editorial decoration in one ink, symmetrical or gently asymmetrical botanical/geometric motif, crisp linework suitable for small print and 1-bit reproduction, generous surrounding space. {style} {motif} {weight} No lettering, numbers, signatures or borders that enclose text.",
+        "negative": "clutter, photo, 3d render, many colours, heavy black blob, tiny detail, lettering, text, numbers, watermark, signature, frame"
+      },
+      "form": {
+        "axes": {
+          "style": {
+            "default": "classic-rule",
+            "randomize": true,
+            "options": [
+              {
+                "id": "classic-rule",
+                "prompt": "classic letterpress rule and fleuron arrangement"
+              },
+              {
+                "id": "botanical-sprig",
+                "prompt": "delicate botanical sprig or leaf ornament"
+              },
+              {
+                "id": "geometric-mark",
+                "prompt": "geometric art-deco or mid-century divider mark"
+              }
+            ]
+          },
+          "motif": {
+            "default": "single-center",
+            "randomize": true,
+            "options": [
+              {
+                "id": "single-center",
+                "prompt": "one small centered ornament with balanced whitespace"
+              },
+              {
+                "id": "corner-vignette",
+                "prompt": "a corner/edge vignette for a chapter opener"
+              },
+              {
+                "id": "banner-rule",
+                "prompt": "a horizontal rule with one central emblem"
+              }
+            ]
+          },
+          "weight": {
+            "default": "fine-ink",
+            "randomize": true,
+            "options": [
+              {
+                "id": "fine-ink",
+                "prompt": "fine hairline for high-resolution print"
+              },
+              {
+                "id": "medium-ink",
+                "prompt": "medium-weight ink suitable for 1-bit print"
+              },
+              {
+                "id": "bold-mark",
+                "prompt": "bold simple mark for low-ink interiors"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 09/chapter-opener-page",
+        "design-intelligence L14 interiors typography"
+      ],
+      "quality_checks": [
+        "1bit-readability",
+        "restraint",
+        "no-lettering-in-art"
+      ],
+      "role": "illustration"
+    }
+  ]
+}

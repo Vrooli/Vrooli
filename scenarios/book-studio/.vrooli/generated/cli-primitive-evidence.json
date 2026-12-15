@@ -32,6 +32,11 @@
       "command": "download"
     },
     {
+      "path": "editions intake-pdf",
+      "group": "editions",
+      "command": "intake-pdf"
+    },
+    {
       "path": "editions list",
       "group": "editions",
       "command": "list"
@@ -89,6 +94,11 @@
       "binding": "vrooli.book_studio.v1.notes.NotesService.ListNotes",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "preflight run",
+      "group": "preflight",
+      "command": "run"
     }
   ]
 }

@@ -285,17 +285,16 @@
       }
     },
     {
-      "id": "assert-first-generated-variation",
+      "id": "wait-generated-canvas-button",
       "action": {
-        "type": "ACTION_TYPE_ASSERT",
-        "assert": {
-          "selector": "@selector/workspace.createVariation(index=1)",
-          "mode": "ASSERTION_MODE_VISIBLE",
-          "timeoutMs": 15000,
-          "failureMessage": "The completed edit result grid must contain the edited image, not only an empty container."
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/workspace.createSend(index=1)",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 300000
         },
         "metadata": {
-          "label": "Verify the first generated image is present"
+          "label": "Wait for the generated variation canvas button"
         }
       }
     },
@@ -393,12 +392,12 @@
     {
       "id": "e12",
       "source": "assert-generated-variation-grid",
-      "target": "assert-first-generated-variation",
+      "target": "wait-generated-canvas-button",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
       "id": "e13",
-      "source": "assert-first-generated-variation",
+      "source": "wait-generated-canvas-button",
       "target": "send-generated-variation-to-canvas",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },

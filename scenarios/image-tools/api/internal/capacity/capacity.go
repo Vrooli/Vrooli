@@ -18,15 +18,8 @@ import (
 	"image-tools/internal/capabilities"
 	"image-tools/internal/jobs"
 
-	vroolicli "github.com/vrooli/vrooli-cli-go"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 )
-
-// ClaimTTL bounds an op claim's liveness without a heartbeat. A
-// generation is bounded (seconds–minutes) and run() releases the claim in a
-// defer; the TTL is the crash-safety net so an abandoned claim is swept by the
-// broker rather than leaking a VRAM reservation forever.
-const ClaimTTL = 10 * time.Minute
 
 // GPUFor binds accounting and execution to the same freshly observed
 // physical device. Backends without device selection retain their qualified
@@ -71,17 +64,14 @@ func GPUCandidates(host capabilities.Host, bytes int64, bindable func(capabiliti
 	return candidates
 }
 
-// Lease retains the shared owner's exact lease along with diagnostics.
-// Only an explicit valid denial permits a CPU fallback; protocol/cleanup failures
-// are errors and must never start unadmitted GPU work.
+// Lease retains the admitted ledger lease along with diagnostics.
+// Only an explicit valid denial permits a CPU fallback; ledger and cleanup
+// failures are errors and must never start unadmitted GPU work.
 type Lease struct {
 	ClaimID      string
-	Generation   int64
 	DegradeToCPU bool
 	Warnings     []string
-	ReclaimBytes int64
-	Enforce      string
-	native       *vroolicli.GPUCapacityLease
+	native       sharedcapacity.RenewableLease
 }
 
 type ClaimOptions struct {
@@ -90,8 +80,8 @@ type ClaimOptions struct {
 	GPUUUID      string
 }
 
-// Broker is the engine seam; the shared typed client owns CLI policy,
-// fresh UUID/index validation, claim renewal and cancellation-safe cleanup.
+// Broker is the engine seam. LedgerBroker admits through the host ledger in
+// process; the shared package owns device validation and the claim's holder.
 type Broker interface {
 	Claim(context.Context, string, int64, ClaimOptions) (Lease, error)
 	Release(context.Context, Lease) error
@@ -157,37 +147,65 @@ func (l *localMemoryLease) ReportActivity(ctx context.Context, active bool) erro
 	return nil
 }
 
-type CLIBroker struct{ Client *vroolicli.Client }
+// LedgerBroker admits this scenario's GPU, disk and adoption work through one
+// lazily opened connection to the host ledger. Close it at shutdown.
+type LedgerBroker struct{ Host *sharedcapacity.HostBroker }
 
-// Activity reports the exact claim active or idle through the shared client,
-// which adopts the generation the broker advances on every report.
-func (b *CLIBroker) Activity(ctx context.Context, lease Lease, active bool) error {
-	if lease.native == nil {
+// NewLedgerBroker shares host's ledger connection.
+func NewLedgerBroker(host *sharedcapacity.HostBroker) *LedgerBroker {
+	return &LedgerBroker{Host: host}
+}
+
+func (b *LedgerBroker) ledger(ctx context.Context) (*sharedcapacity.Broker, error) {
+	if b == nil || b.Host == nil {
+		return nil, errors.New("capacity: no host ledger connection")
+	}
+	return b.Host.Broker(ctx)
+}
+
+// Close releases the ledger connection.
+func (b *LedgerBroker) Close() error {
+	if b == nil || b.Host == nil {
+		return nil
+	}
+	return b.Host.Close()
+}
+
+// Activity reports the exact claim active or idle.
+func (b *LedgerBroker) Activity(ctx context.Context, lease Lease, active bool) error {
+	reporter, ok := lease.native.(ActivityLease)
+	if !ok {
 		return fmt.Errorf("capacity activity %s: no owned GPU lease", lease.ClaimID)
 	}
-	return lease.native.ReportActivity(ctx, active)
+	return reporter.ReportActivity(ctx, active)
 }
 
-func (b *CLIBroker) Claim(ctx context.Context, ownerID string, preferredBytes int64, opts ClaimOptions) (Lease, error) {
-	client := b.Client
-	if client == nil {
-		client = vroolicli.New()
-	}
-	native, err := client.AcquireGPUCapacity(ctx, vroolicli.GPUCapacityRequest{
-		OwnerID: ownerID, GPUUUID: opts.GPUUUID, VRAMBytes: preferredBytes,
-		Priority: normalizeCapacityPriority(opts.Priority), AllowReclaim: opts.AllowReclaim, TTL: ClaimTTL,
-	})
+// Claim admits VRAM on the device named by opts.GPUUUID. A refusal returns a
+// CPU-degrade lease carrying the verdict's reason; an admission error returns
+// the error.
+func (b *LedgerBroker) Claim(ctx context.Context, ownerID string, preferredBytes int64, opts ClaimOptions) (Lease, error) {
+	broker, err := b.ledger(ctx)
 	if err != nil {
-		var denied *vroolicli.GPUCapacityDenied
-		if errors.As(err, &denied) {
-			return Lease{DegradeToCPU: true, Warnings: append(append([]string{}, denied.Warnings...), denied.Reason), ReclaimBytes: denied.ReclaimBytes, Enforce: denied.Enforce}, nil
-		}
 		return Lease{}, err
 	}
-	return Lease{ClaimID: native.ClaimID(), Generation: native.Generation(), Warnings: native.Warnings(), ReclaimBytes: native.ReclaimBytes(), Enforce: native.Enforce(), native: native}, nil
+	lease, verdict, err := broker.Admit(ctx, sharedcapacity.Work{
+		OwnerID: ownerID, Tier: normalizeCapacityPriority(opts.Priority), NoReclaim: !opts.AllowReclaim,
+		Demand: sharedcapacity.Demand{VRAMBytes: preferredBytes, GPUUUID: opts.GPUUUID},
+	})
+	if err != nil {
+		return Lease{}, err
+	}
+	if lease == nil {
+		return Lease{DegradeToCPU: true, Warnings: []string{verdict.Reason}}, nil
+	}
+	claimed, ok := lease.(sharedcapacity.ClaimedLease)
+	if !ok || len(claimed.Claims()) != 1 {
+		return Lease{}, errors.Join(fmt.Errorf("capacity: GPU admission for %s did not return exactly one claim", ownerID), lease.Release(context.WithoutCancel(ctx)))
+	}
+	return Lease{ClaimID: claimed.Claims()[0].ID, native: lease}, nil
 }
 
-func (b *CLIBroker) Heartbeat(ctx context.Context, lease Lease) (Lease, error) {
+func (b *LedgerBroker) Heartbeat(ctx context.Context, lease Lease) (Lease, error) {
 	if lease.native == nil {
 		return lease, fmt.Errorf("capacity heartbeat: no owned GPU lease")
 	}
@@ -197,7 +215,7 @@ func (b *CLIBroker) Heartbeat(ctx context.Context, lease Lease) (Lease, error) {
 	return lease, nil
 }
 
-func (b *CLIBroker) Release(ctx context.Context, lease Lease) error {
+func (b *LedgerBroker) Release(ctx context.Context, lease Lease) error {
 	if lease.native == nil {
 		if lease.ClaimID == "" {
 			return nil
@@ -245,20 +263,27 @@ type MemoryAdmission func(context.Context, string, int64) (MemoryLease, error)
 
 // DiskAdmission reserves the full estimated peak for one destination path.
 // Owners heartbeat throughout work and release every returned lease on all exits.
+// DiskFloor reads the host floor the ledger applied, to explain a denial.
 type DiskAdmission interface {
 	ReserveDiskJob(context.Context, sharedcapacity.DiskJobRequest) (sharedcapacity.DiskJobLease, error)
+	DiskFloor(context.Context) (int64, error)
 }
 
-func (b *CLIBroker) ReserveDiskJob(ctx context.Context, request sharedcapacity.DiskJobRequest) (sharedcapacity.DiskJobLease, error) {
-	broker, err := sharedcapacity.NewBroker(ctx, "")
+// DiskFloor reads the host disk floor from the shared ledger.
+func (b *LedgerBroker) DiskFloor(ctx context.Context) (int64, error) {
+	broker, err := b.ledger(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("open shared disk capacity broker: %w", err)
+	}
+	return broker.DiskFloor(ctx)
+}
+
+func (b *LedgerBroker) ReserveDiskJob(ctx context.Context, request sharedcapacity.DiskJobRequest) (sharedcapacity.DiskJobLease, error) {
+	broker, err := b.ledger(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("open shared disk capacity broker: %w", err)
 	}
-	lease, err := broker.ReserveDiskJob(ctx, request)
-	if err != nil {
-		return nil, errors.Join(err, broker.Close())
-	}
-	return &diskJobLeaseWithBroker{DiskJobLease: lease, broker: broker}, nil
+	return broker.ReserveDiskJob(ctx, request)
 }
 
 // SupersedeDiskJobs closes every active lease of the owner whose job key
@@ -266,16 +291,15 @@ func (b *CLIBroker) ReserveDiskJob(ctx context.Context, request sharedcapacity.D
 // process (the ledger refuses while the recorded producer still runs) and then
 // completed, so the reservation moves to the new attempt instead of being
 // counted twice until the heartbeat lapses. It returns how many it closed.
-func (b *CLIBroker) SupersedeDiskJobs(ctx context.Context, ownerID string, ownsKey func(string) bool) (int, error) {
+func (b *LedgerBroker) SupersedeDiskJobs(ctx context.Context, ownerID string, ownsKey func(string) bool) (int, error) {
 	if ownsKey == nil {
 		return 0, errors.New("supersede disk jobs requires a job key matcher")
 	}
-	broker, err := sharedcapacity.NewBroker(ctx, "")
+	broker, err := b.ledger(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("open shared disk capacity broker: %w", err)
 	}
-	closed, supersedeErr := supersedeDiskJobs(ctx, broker, ownerID, ownsKey)
-	return closed, errors.Join(supersedeErr, broker.Close())
+	return supersedeDiskJobs(ctx, broker, ownerID, ownsKey)
 }
 
 // diskJobLedger is the part of the shared broker that superseding needs.
@@ -308,26 +332,6 @@ func supersedeDiskJobs(ctx context.Context, ledger diskJobLedger, ownerID string
 		closed++
 	}
 	return closed, errors.Join(errs...)
-}
-
-type diskJobLeaseWithBroker struct {
-	sharedcapacity.DiskJobLease
-	broker *sharedcapacity.Broker
-}
-
-func (l *diskJobLeaseWithBroker) Complete(ctx context.Context) (sharedcapacity.DiskJobReceipt, error) {
-	receipt, err := l.DiskJobLease.Complete(ctx)
-	if err != nil {
-		return receipt, err
-	}
-	return receipt, l.broker.Close()
-}
-
-func (l *diskJobLeaseWithBroker) Release(ctx context.Context) error {
-	if _, err := l.Complete(ctx); err != nil {
-		return err
-	}
-	return nil
 }
 
 type localMemoryLease struct {
@@ -367,27 +371,15 @@ func acquireLocalResources(ctx context.Context, owner string, bytes, cpuMilli in
 	if err != nil {
 		return nil, fmt.Errorf("open RAM capacity broker: %w", err)
 	}
-	lease, verdict, err := broker.AcquireResources(ctx, sharedcapacity.Request{OwnerID: owner, RAMBytes: bytes, CPUMilli: cpuMilli, Priority: capacityPriority(ctx), NoReclaim: true})
-	if err != nil || verdict.Kind != "grant" || lease == nil {
-		var releaseErr error
-		if lease != nil {
-			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-			releaseErr = lease.Release(cleanup)
-			cancel()
-		}
+	lease, verdict, err := broker.Admit(ctx, sharedcapacity.Work{OwnerID: owner, Tier: capacityPriority(ctx), Demand: sharedcapacity.Demand{RAMBytes: bytes, CPUMilli: cpuMilli}, NoReclaim: true})
+	if err != nil || lease == nil {
 		closeErr := broker.Close()
-		if err == nil && releaseErr == nil && closeErr == nil && verdict.Kind != "grant" {
+		if err == nil && closeErr == nil && verdict.Kind != "grant" {
 			return nil, fmt.Errorf("%w: %s capacity admission: %s", jobs.ErrCapacityBusy, verdict.Kind, verdict.Reason)
 		}
-		return nil, errors.Join(fmt.Errorf("local capacity admission %s: %s", verdict.Kind, verdict.Reason), err, releaseErr, closeErr)
+		return nil, errors.Join(fmt.Errorf("local capacity admission %s: %s", verdict.Kind, verdict.Reason), err, closeErr)
 	}
-	renewable, ok := lease.(sharedcapacity.RenewableLease)
-	if !ok {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		defer cancel()
-		return nil, errors.Join(errors.New("RAM lease cannot be renewed"), lease.Release(cleanup), broker.Close())
-	}
-	return &localMemoryLease{RenewableLease: renewable, broker: broker}, nil
+	return &localMemoryLease{RenewableLease: lease, broker: broker}, nil
 }
 
 // NewMemoryLease adapts a broker lease into the renewal surface the engine's

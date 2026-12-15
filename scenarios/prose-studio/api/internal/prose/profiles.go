@@ -186,8 +186,6 @@ func (s *Service) ResolveProfile(ctx context.Context, key string) (ResolvedProfi
 			fmt.Fprintf(&instruction, "at most %d words", profile.Constraints.MaxWords)
 		}
 		instruction.WriteString(".\n")
-	} else {
-		fmt.Fprintf(&instruction, "Length target: approximately %d words; do not answer with a short summary.\n", effectiveOutputCap(profile))
 	}
 	if profile.Constraints.MaxCodePoints > 0 {
 		fmt.Fprintf(&instruction, "Output ceiling: at most %d Unicode code points. The platform may count text differently.\n", profile.Constraints.MaxCodePoints)

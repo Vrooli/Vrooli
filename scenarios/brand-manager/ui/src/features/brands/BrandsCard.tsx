@@ -3,7 +3,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { CreateBrandRequestSchema } from "@vrooli/proto-types/brand-manager/v1/brands/brands_pb";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";
@@ -78,7 +78,9 @@ export function BrandsCard() {
                   <span
                     aria-hidden="true"
                     className="inline-block h-3 w-3 rounded-full border border-white/20"
-                    style={{ backgroundColor: brand.colors.primary }}
+                    style={{
+                      backgroundColor: brand.colors.primary,
+                    }}
                   />
                   <span>{brand.colors.primary}</span>
                 </div>

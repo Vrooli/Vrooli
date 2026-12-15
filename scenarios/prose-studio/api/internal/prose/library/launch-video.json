@@ -3,7 +3,7 @@
   "id": "launch-video",
   "title": "Launch video",
   "description": "Write a short product launch video, treatment, visual proof sequence or narrated product film.",
-  "instructions": "Write a shootable product film for one audience, one evidenced promise and one next action. Establish the observable problem or result immediately, introduce the product early, and show the real action and resulting state before the close. Use only supplied current product evidence; never invent footage, performance, availability, customer results or a destination. Specify contiguous timed beats with picture/action, exact narration, concise on-screen text and a clear CTA; leave time to see the proof and read the script aloud at the intended pace. Make the change legible on mute, keep captions and key text clear of platform controls, and plan sound deliberately. List existing evidence and footage separately from shots to capture, missing facts and unresolved dependencies. If evidence is absent, mark the shot and claim as unverified rather than implying a capture exists. For two requested treatments, test result-first against problem-first while keeping audience, proof, duration and CTA fixed. Hand the selected treatment and capture needs to launch-video production; writing does not render or publish.",
+  "instructions": "Write a shootable product film for one audience, one evidenced promise and one next action. Establish the observable problem or result immediately, introduce the product early, and show the real action and resulting state before the close. Use only supplied current product evidence; never invent footage, performance, availability, customer results or a destination. Specify contiguous timed beats with picture/action, exact narration, concise on-screen text and a clear CTA; leave time to see the proof and read the script aloud at the intended pace. Make the change legible on mute, keep captions and key text clear of platform controls, and plan sound deliberately. List existing evidence and footage separately from shots to capture, missing facts and unresolved dependencies. If evidence is absent, mark the shot and claim as unverified rather than implying a capture exists. For two requested treatments, test result-first against problem-first while keeping audience, proof, duration and CTA fixed. Hand the selected treatment and capture needs to launch-video production; writing does not render or publish. When asked for a testing plan, specify the audience, one creative variable, the action to measure and what would change the next version; treat performance as a hypothesis until measured. Fit the creative to the intended placement and its available assets rather than assuming a generic viral formula.",
   "skills": [
     "prose-studio",
     "launch-video"
@@ -15,6 +15,8 @@
   "sources": [
     "https://ads.tiktok.com/business/en-AU/blog/tiktok-short-video-best-practice",
     "https://ads.tiktok.com/business/en/guides/video-advertising-guide",
-    "scenarios/prompt-manager/store/skills/packs/core/launch-video/SKILL.md"
+    "scenarios/prompt-manager/store/skills/packs/core/launch-video/SKILL.md",
+    "https://ads.tiktok.com/business/en/guides/what-is-ad-creative-guide",
+    "https://www.thinkwithgoogle.com/next/v2/article/search-and-video/short-form-video-advertising-tips/"
   ]
 }

@@ -9,6 +9,19 @@ import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import "./styles.css";
 
+// A deployment can replace lazy chunks while an old tab is still open. Reload
+// once per 30-second window; a still-stale deployment falls through to the
+// app-level ErrorBoundary instead of trapping the operator in a reload loop.
+const chunkReloadKey = "image-tools:chunk-reload-at";
+window.addEventListener("vite:preloadError", (event) => {
+  event.preventDefault();
+  const lastReload = Number(sessionStorage.getItem(chunkReloadKey) ?? "0");
+  if (!Number.isFinite(lastReload) || lastReload === 0 || Date.now() - lastReload > 30_000) {
+    sessionStorage.setItem(chunkReloadKey, String(Date.now()));
+    window.location.reload();
+  }
+});
+
 // INTEROP-CRITICAL: Embedded mounts identify themselves before React renders so
 // the parent shell can route iframe bridge events to this scenario.
 if (window.parent !== window) {
@@ -31,7 +44,7 @@ const queryClient = new QueryClient();
 async function bootstrap() {
   const [{ default: App }, { ErrorBoundary }, { onProfilerRender }] = await Promise.all([
     import("./App"),
-    import("./components/ErrorBoundary"),
+    import("./components/AppErrorBoundary"),
     import("./lib/profiler"),
     import("./i18n"),
   ]);

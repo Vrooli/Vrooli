@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { selectors } from "../../consts/selectors";
@@ -158,10 +159,10 @@ export function CropOverlay({ natural, client, rect, onChange }: CropOverlayProp
 
   return (
     <>
-      {/* The box body is a real <button> (interactive: keyboard + focus) so the
+      {/* The box body is a real <RclButton> (interactive: keyboard + focus) so the
           resize handles can sit beside it without nesting interactive elements
           (invalid HTML + jsx-a11y violation). They overlay the box's corners. */}
-      <button
+      <RclButton
         ref={boxRef}
         type="button"
         data-testid={selectors.workspace.crop.box}
@@ -175,12 +176,13 @@ export function CropOverlay({ natural, client, rect, onChange }: CropOverlayProp
           width: `${display.width}px`,
           height: `${display.height}px`,
         }}
+        children={null}
       />
       {CORNERS.map((corner) => {
         const atLeft = corner === "nw" || corner === "sw";
         const atTop = corner === "nw" || corner === "ne";
         return (
-          <button
+          <RclButton
             key={corner}
             type="button"
             data-testid={selectors.workspace.crop.handle({ corner })}
@@ -192,6 +194,7 @@ export function CropOverlay({ natural, client, rect, onChange }: CropOverlayProp
               top: `${atTop ? display.y : display.y + display.height}px`,
               cursor: corner === "nw" || corner === "se" ? "nwse-resize" : "nesw-resize",
             }}
+            children={null}
           />
         );
       })}

@@ -34,13 +34,22 @@ const (
 	migrationTable = "schema_migrations"
 )
 
+// MigrationDB is the small database surface migrations need. *sql.DB remains
+// useful in tests, while production passes *database.RoutedDB so startup and
+// in-place test runs share the same routing boundary.
+type MigrationDB interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
+}
+
 // MigrationNames returns the embedded migration filenames in apply order.
 func MigrationNames() ([]string, error) { return migrationNames(migrationFS, migrationsDir) }
 
 // Migrate applies every embedded migration that is not yet recorded as applied.
 // It is safe to call on every boot and on a database that has none of the
 // affected tables.
-func Migrate(ctx context.Context, db *sql.DB) error {
+func Migrate(ctx context.Context, db MigrationDB) error {
 	if db == nil {
 		return fmt.Errorf("database: migrate: nil db")
 	}
@@ -48,7 +57,7 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 }
 
 // MigrateFS applies migrations from an explicit filesystem (the test seam).
-func MigrateFS(ctx context.Context, db *sql.DB, fsys fs.FS, dir string) error {
+func MigrateFS(ctx context.Context, db MigrationDB, fsys fs.FS, dir string) error {
 	names, err := migrationNames(fsys, dir)
 	if err != nil {
 		return err
@@ -93,7 +102,7 @@ func migrationNames(fsys fs.FS, dir string) ([]string, error) {
 	return names, nil
 }
 
-func migrationApplied(ctx context.Context, db *sql.DB, name string) (bool, error) {
+func migrationApplied(ctx context.Context, db MigrationDB, name string) (bool, error) {
 	var n int
 	if err := db.QueryRowContext(ctx,
 		`SELECT COUNT(1) FROM `+migrationTable+` WHERE version = ?`, name,
@@ -105,7 +114,7 @@ func migrationApplied(ctx context.Context, db *sql.DB, name string) (bool, error
 
 // applyMigration runs one migration and records it in the same transaction, so a
 // failure leaves neither partial schema changes nor a version claim.
-func applyMigration(ctx context.Context, db *sql.DB, name, body string) error {
+func applyMigration(ctx context.Context, db MigrationDB, name, body string) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("database: begin migration %s: %w", name, err)

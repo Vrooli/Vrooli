@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { Cloud, Cpu, Layers, ListOrdered } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EmptyState } from "../../components/ui/empty-state";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -177,22 +177,10 @@ function JobRow({ job, index, onCancel, onOpen, cancelPending }: JobRowProps) {
   );
 }
 
-// Rows written before scheduling_queue carry only the deprecated lane. Read it
-// through its structural shape so the compatibility path is explicit rather than
-// a lint suppression.
-interface LegacyLaneJob extends Omit<Job, "lane"> {
-  lane?: JobLane;
-}
-
-function legacyLane(job: Job): JobLane {
-  return (job as LegacyLaneJob).lane ?? JobLane.UNSPECIFIED;
-}
-
 function schedulingQueueForJob(job: Job): JobQueue {
   if (job.schedulingQueue !== JobQueue.UNSPECIFIED) return job.schedulingQueue;
-  switch (legacyLane(job)) {
-    // Legacy JOB_LANE_GPU described the serialized local queue. It never
-    // established which device the selected backend used.
+  const lane: unknown = Reflect.get(job, "lane");
+  switch (lane) {
     case JobLane.GPU:
       return JobQueue.LOCAL_SERIAL;
     case JobLane.CPU:

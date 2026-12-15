@@ -24,6 +24,7 @@ type JobManager interface {
 	Get(ctx context.Context, id string) (internaljobs.Job, error)
 	Wait(ctx context.Context, id string) (internaljobs.Job, error)
 	List(ctx context.Context, limit int) ([]internaljobs.Job, error)
+	ListPage(ctx context.Context, limit int, cursor string) ([]internaljobs.Job, string, error)
 	Cancel(id string) error
 	Subscribe(id string) (<-chan internaljobs.ProgressEvent, func(), error)
 }
@@ -76,11 +77,14 @@ func (h *connectHandler) WaitJob(ctx context.Context, req *connect.Request[jobsv
 }
 
 func (h *connectHandler) ListJobs(ctx context.Context, req *connect.Request[jobsv1.ListJobsRequest]) (*connect.Response[jobsv1.ListJobsResponse], error) {
-	list, err := h.deps.Manager.List(ctx, int(req.Msg.GetLimit()))
+	list, nextCursor, err := h.deps.Manager.ListPage(ctx, int(req.Msg.GetLimit()), req.Msg.GetCursor())
 	if err != nil {
+		if errors.Is(err, internaljobs.ErrInvalidListCursor) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
 		return nil, jobError(err, h.deps.Logger, "ListJobs")
 	}
-	resp := &jobsv1.ListJobsResponse{Jobs: make([]*jobsv1.Job, 0, len(list))}
+	resp := &jobsv1.ListJobsResponse{Jobs: make([]*jobsv1.Job, 0, len(list)), NextCursor: nextCursor}
 	for _, j := range list {
 		resp.Jobs = append(resp.Jobs, domainToProto(j))
 	}

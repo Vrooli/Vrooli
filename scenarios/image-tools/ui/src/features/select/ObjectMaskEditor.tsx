@@ -1,4 +1,7 @@
 import { useState, type MouseEvent } from "react";
+import { SelectControl } from "../../components/ui/select-control";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Link } from "react-router-dom";
 
 import { strings } from "../../consts/strings";
@@ -46,7 +49,7 @@ export function ObjectMaskEditor({ image, imageUrl, client }: {
     <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
       <div className="flex min-w-0 flex-col gap-3">
         <p className="text-sm text-app-muted-foreground">{t(k.hint)}</p>
-        <button
+        <RclButton
           type="button"
           onClick={clickImage}
           aria-label={t(k.imageAction)}
@@ -58,7 +61,7 @@ export function ObjectMaskEditor({ image, imageUrl, client }: {
             }
           }}
         >
-          <img src={imageUrl} alt={t(strings.select.imageAlt)} className="block max-h-[60vh] max-w-full" draggable={false} />
+          <img src={imageUrl} alt={t(strings.select.imageAlt)} className="block max-h-[60vh] max-w-full" draggable={false}  />
           {s.maskUrl ? (
             <img src={s.maskUrl} alt={t(strings.select.maskAlt)} className="pointer-events-none absolute inset-0 h-full w-full opacity-50 mix-blend-screen" />
           ) : null}
@@ -72,50 +75,50 @@ export function ObjectMaskEditor({ image, imageUrl, client }: {
               {point.negative ? "−" : "+"}
             </span>
           ))}
-        </button>
+        </RclButton>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col text-sm">
             {t(k.pointKind)}
-            <select value={negative ? "exclude" : "include"} onChange={(event) => setNegative(event.target.value === "exclude")} className={fieldClass}>
+            <SelectControl value={negative ? "exclude" : "include"} onChange={(event) => setNegative(event.target.value === "exclude")} className={fieldClass}>
               <option value="include">{t(k.include)}</option>
               <option value="exclude">{t(k.exclude)}</option>
-            </select>
+            </SelectControl>
           </label>
           <label className="flex flex-col text-sm">
             {t(strings.select.pointX)}
-            <input type="number" min={0} max={100} value={x} onChange={(event) => setX(event.target.value)} className={`w-20 ${fieldClass}`} />
+            <RclInput type="number" min={0} max={100} value={x} onChange={(event) => setX(event.target.value)} className={`w-20 ${fieldClass}`} />
           </label>
           <label className="flex flex-col text-sm">
             {t(strings.select.pointY)}
-            <input type="number" min={0} max={100} value={y} onChange={(event) => setY(event.target.value)} className={`w-20 ${fieldClass}`} />
+            <RclInput type="number" min={0} max={100} value={y} onChange={(event) => setY(event.target.value)} className={`w-20 ${fieldClass}`} />
           </label>
-          <button type="button" onClick={addCoordinate} className={buttonClass}>{t(k.addPoint)}</button>
-          <button type="button" disabled={!s.points.length} onClick={s.undo} className={buttonClass}>{t(k.undo)}</button>
-          <button type="button" disabled={!s.points.length} onClick={s.clear} className={buttonClass}>{t(k.clear)}</button>
+          <RclButton type="button" onClick={addCoordinate} className={buttonClass}>{t(k.addPoint)}</RclButton>
+          <RclButton type="button" disabled={!s.points.length} onClick={s.undo} className={buttonClass}>{t(k.undo)}</RclButton>
+          <RclButton type="button" disabled={!s.points.length} onClick={s.clear} className={buttonClass}>{t(k.clear)}</RclButton>
         </div>
       </div>
       <div className="flex flex-col items-start gap-4">
         <label className="flex w-full flex-col gap-1 text-sm">
           {t(k.model)}
-          <select value={s.model} onChange={(event) => s.chooseModel(event.target.value)} className={fieldClass}>
+          <SelectControl value={s.model} onChange={(event) => s.chooseModel(event.target.value)} className={fieldClass}>
             <option value="">{t(k.automatic)}</option>
             <option value="mobilesam">{t(k.mobileSam)}</option>
             <option value="sam-2.1-tiny">{t(k.sam2Tiny)}</option>
-          </select>
+          </SelectControl>
         </label>
         <p className="text-sm text-app-muted-foreground">{t(k.disclosure)}</p>
-        <button
+        <RclButton
           type="button"
           disabled={s.busy || !s.points.some((point) => !point.negative)}
           onClick={() => void s.run()}
           className="rounded-control bg-app-primary px-4 py-2 font-medium text-app-primary-foreground disabled:opacity-50"
         >
           {t(k.run)}
-        </button>
+        </RclButton>
         {s.busy ? (
           <>
             <p role="status">{t(k.running, { percent: progress?.jobId === s.jobId ? progress.progress : 0 })}</p>
-            <button type="button" onClick={s.cancel} className={buttonClass}>{t(k.cancel)}</button>
+            <RclButton type="button" onClick={s.cancel} className={buttonClass}>{t(k.cancel)}</RclButton>
           </>
         ) : null}
         {s.error ? (

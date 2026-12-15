@@ -1,4 +1,7 @@
 import { useId, useRef, useState, type ChangeEvent, type MouseEvent } from "react";
+import { Slider as RclSlider } from "@vrooli/react-component-library/Slider/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -77,7 +80,7 @@ export function SmartSelectView({ client }: SmartSelectViewProps = {}) {
         <p className="text-app-muted-foreground">{t(strings.select.description)}</p>
       </div>
 
-      <input
+      <RclInput
         ref={fileInputRef}
         data-testid={selectors.select.fileInput}
         type="file"
@@ -87,25 +90,25 @@ export function SmartSelectView({ client }: SmartSelectViewProps = {}) {
         onChange={onFile}
       />
       {s.image ? <div className="flex flex-wrap gap-2" role="group" aria-label={t(strings.select.objectMask.tool)}>
-        <button type="button" onClick={() => fileInputRef.current?.click()} className="rounded-control border border-app-border px-3 py-2">{t(strings.select.chooseImage)}</button>
-        <button type="button" aria-pressed={!modelMode} onClick={()=>setModelMode(false)} className="rounded-control border border-app-border px-3 py-2">{t(strings.select.objectMask.colorTool)}</button>
-        <button type="button" aria-pressed={modelMode} onClick={()=>setModelMode(true)} className="rounded-control border border-app-border px-3 py-2">{t(strings.select.objectMask.title)}</button>
+        <RclButton type="button" onClick={() => fileInputRef.current?.click()} className="rounded-control border border-app-border px-3 py-2">{t(strings.select.chooseImage)}</RclButton>
+        <RclButton type="button" aria-pressed={!modelMode} onClick={()=>setModelMode(false)} className="rounded-control border border-app-border px-3 py-2">{t(strings.select.objectMask.colorTool)}</RclButton>
+        <RclButton type="button" aria-pressed={modelMode} onClick={()=>setModelMode(true)} className="rounded-control border border-app-border px-3 py-2">{t(strings.select.objectMask.title)}</RclButton>
       </div> : null}
       {!s.image ? (
         <div
           data-testid={selectors.select.dropzone}
           className="flex flex-col items-center gap-3 rounded-card border border-dashed border-app-border bg-app-surface-muted p-10"
         >
-          <button
+          <RclButton
             type="button"
             onClick={() => fileInputRef.current?.click()}
             className="rounded-control bg-app-primary px-4 py-2 text-sm font-medium text-app-primary-foreground"
           >
             {t(strings.select.chooseImage)}
-          </button>
+          </RclButton>
 
         </div>
-      ) : modelMode && s.imageUrl ? <ObjectMaskEditor key={s.imageUrl} image={s.image} imageUrl={s.imageUrl}/> : (
+      ) : modelMode && s.imageUrl ? <ObjectMaskEditor key={s.imageUrl} image={s.image} imageUrl={s.imageUrl} /> : (
         <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
           {/* Work surface: image + mask overlay + the pointer + fallback controls. */}
           <div className="flex flex-col gap-3">
@@ -137,17 +140,17 @@ export function SmartSelectView({ client }: SmartSelectViewProps = {}) {
             </div>
 
             <div className="flex flex-wrap items-end gap-3">
-              <button
+              <RclButton
                 type="button"
                 data-testid={selectors.select.autoButton}
                 onClick={s.selectAuto}
                 className="rounded-control border border-app-border px-3 py-1.5 text-sm font-medium hover:bg-app-surface-muted"
               >
                 {t(strings.select.autoSelect)}
-              </button>
+              </RclButton>
               <label className="flex flex-col text-xs text-app-muted-foreground">
                 {t(strings.select.pointX)}
-                <input
+                <RclInput
                   data-testid={selectors.select.pointXInput}
                   type="number"
                   min={0}
@@ -155,11 +158,11 @@ export function SmartSelectView({ client }: SmartSelectViewProps = {}) {
                   value={px}
                   onChange={(e) => setPx(e.target.value)}
                   className="mt-1 w-20 rounded-control border border-app-border bg-app-surface px-2 py-1 text-sm text-app-foreground"
-                />
+                 />
               </label>
               <label className="flex flex-col text-xs text-app-muted-foreground">
                 {t(strings.select.pointY)}
-                <input
+                <RclInput
                   data-testid={selectors.select.pointYInput}
                   type="number"
                   min={0}
@@ -169,34 +172,33 @@ export function SmartSelectView({ client }: SmartSelectViewProps = {}) {
                   className="mt-1 w-20 rounded-control border border-app-border bg-app-surface px-2 py-1 text-sm text-app-foreground"
                 />
               </label>
-              <button
+              <RclButton
                 type="button"
                 data-testid={selectors.select.selectPointButton}
                 onClick={onSelectPointButton}
                 className="rounded-control border border-app-border px-3 py-1.5 text-sm font-medium hover:bg-app-surface-muted"
               >
                 {t(strings.select.selectPoint)}
-              </button>
+              </RclButton>
               <label className="flex flex-col text-xs text-app-muted-foreground">
                 {t(strings.select.tolerance)}
-                <input
+                <RclSlider
                   data-testid={selectors.select.toleranceInput}
-                  type="range"
                   min={2}
                   max={60}
                   value={Math.round((s.tolerance || 0.14) * 100)}
-                  onChange={(e) => s.setTolerance(Number(e.target.value) / 100)}
+                  onChange={(value) => s.setTolerance(value / 100)}
                   className="mt-1 w-28"
-                />
+                 />
               </label>
-              <button
+              <RclButton
                 type="button"
                 data-testid={selectors.select.reset}
                 onClick={s.reset}
                 className="rounded-control px-3 py-1.5 text-sm text-app-muted-foreground hover:text-app-foreground"
               >
                 {t(strings.select.reset)}
-              </button>
+              </RclButton>
             </div>
           </div>
 
@@ -220,7 +222,7 @@ export function SmartSelectView({ client }: SmartSelectViewProps = {}) {
                 edits={s.result.suggestedEdits}
                 applying={s.phase === "applying"}
                 onApply={s.applyEdit}
-              />
+               />
             ) : null}
             {s.outcome ? <Outcome outcome={s.outcome} /> : null}
           </div>
@@ -261,7 +263,7 @@ function SelectionMenu({ regionLabel, confidence, edits, applying, onApply }: Se
           {edits.map((edit) => (
             <li key={edit.id} className="flex flex-col gap-1">
               {edit.requiresPrompt ? (
-                <input
+                <RclInput
                   data-testid={selectors.select.promptInput}
                   type="text"
                   value={prompts[edit.id] ?? ""}
@@ -270,7 +272,7 @@ function SelectionMenu({ regionLabel, confidence, edits, applying, onApply }: Se
                   className="rounded-control border border-app-border bg-app-surface px-2 py-1 text-sm text-app-foreground"
                 />
               ) : null}
-              <button
+              <RclButton
                 type="button"
                 data-testid={selectors.select.editButton({ id: edit.id })}
                 disabled={applying}
@@ -279,7 +281,7 @@ function SelectionMenu({ regionLabel, confidence, edits, applying, onApply }: Se
               >
                 <span className="font-medium">{edit.label}</span>
                 <span className="block text-xs text-app-muted-foreground">{edit.description}</span>
-              </button>
+              </RclButton>
             </li>
           ))}
         </ul>

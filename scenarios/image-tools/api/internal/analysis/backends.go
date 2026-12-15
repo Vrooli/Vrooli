@@ -12,6 +12,7 @@ import (
 
 	"image-tools/internal/backends"
 	"image-tools/internal/models"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 type tesseractProvider struct {
@@ -270,7 +271,7 @@ func writeJSONFile(path string, v any) error {
 		return fmt.Errorf("analysis: encode structured output: %w", err)
 	}
 	data = append(data, '\n')
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	if err := corestorage.WriteFileAtomic(path, data, 0o644); err != nil {
 		return fmt.Errorf("analysis: write structured output: %w", err)
 	}
 	return nil

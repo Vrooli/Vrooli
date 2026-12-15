@@ -12,6 +12,15 @@
 // function takes as its first argument.
 
 export const strings = {
+  contextReview: {
+    title: "contextReview.title",
+    limitation: "contextReview.limitation",
+    opening: "contextReview.opening",
+    prompt: "contextReview.prompt",
+    subject: "contextReview.subject",
+    references: "contextReview.references",
+    payoff: "contextReview.payoff",
+  },
   app: {
     description: "app.description",
     eyebrow: "app.eyebrow",

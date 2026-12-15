@@ -13,6 +13,7 @@ vi.mock("@connectrpc/connect", () => ({
 import { fetchAICaptionResult, fetchAIResult, listAIOperations, submitAI } from "./ai";
 import { ApiError } from "./client";
 import { isSensitiveFile, isSensitiveUrl } from "../lib/sensitiveMedia";
+import { requireFormData, requireString } from "./testSupport";
 
 /**
  * Controllable fake `Image`. The most recently constructed instance is captured
@@ -38,14 +39,7 @@ class FakeImage {
 }
 
 const makeResponse = (init: { ok?: boolean; status?: number; json?: unknown }): Response =>
-  ({
-    ok: init.ok ?? true,
-    status: init.status ?? 200,
-    headers: new Headers(),
-    json: vi.fn(() => Promise.resolve(init.json ?? {})),
-    text: vi.fn(() => Promise.resolve("")),
-    blob: vi.fn(() => Promise.resolve(new Blob([]))),
-  }) as unknown as Response;
+  new Response(JSON.stringify(init.json ?? {}), { status: init.status ?? (init.ok === false ? 500 : 200) });
 
 const PNG = new File(["bytes"], "in.png", { type: "image/png" });
 
@@ -84,7 +78,7 @@ describe("api/ai", () => {
 
     const [url, init] = vi.mocked(fetch).mock.calls[0] ?? [];
     expect(typeof url === "string" ? url : "").toContain("/ai/background_removal");
-    const body = init?.body as FormData;
+    const body = requireFormData(init?.body);
     expect(body.get("file")).toBeInstanceOf(File);
     expect(typeof body.get("params")).toBe("string");
   });
@@ -96,7 +90,7 @@ describe("api/ai", () => {
 
     await submitAI("upscale", { scale: 4 }, { image: PNG });
 
-    const body = vi.mocked(fetch).mock.calls[0]?.[1]?.body as FormData;
+    const body = requireFormData(vi.mocked(fetch).mock.calls[0]?.[1]?.body);
     const params = body.get("params");
     const paramsText = typeof params === "string" ? params : "";
     expect(paramsText).toContain("\"scale\"");
@@ -122,7 +116,7 @@ describe("api/ai", () => {
       { image: PNG },
     );
 
-    const body = vi.mocked(fetch).mock.calls[0]?.[1]?.body as FormData;
+    const body = requireFormData(vi.mocked(fetch).mock.calls[0]?.[1]?.body);
     expect(body.get("file")).toBe(PNG);
     const params = body.get("params");
     if (typeof params !== "string") {
@@ -173,15 +167,7 @@ describe("api/ai.fetchAIResult", () => {
     vi.clearAllMocks();
   });
 
-  const blobResponse = (blob: Blob): Response =>
-    ({
-      ok: true,
-      status: 200,
-      headers: new Headers(),
-      json: vi.fn(() => Promise.resolve({})),
-      text: vi.fn(() => Promise.resolve("")),
-      blob: vi.fn(() => Promise.resolve(blob)),
-    }) as unknown as Response;
+  const blobResponse = (blob: Blob): Response => new Response(blob);
 
   // Flush microtasks until fetchAIResult has constructed the (fake) Image whose
   // onload/onerror the test drives, so we never fire the handler before src is set.
@@ -220,7 +206,7 @@ describe("api/ai.fetchAIResult", () => {
   it("marks the url and the file sensitive only when the job flagged the output", async () => {
     for (const flagged of [true, false]) {
       vi.mocked(fetch).mockResolvedValueOnce(blobResponse(new Blob(["x"], { type: "image/png" })));
-      vi.mocked(URL.createObjectURL).mockReturnValueOnce(`blob:flag-${flagged}`);
+      vi.mocked(URL).createObjectURL.mockReturnValueOnce(`blob:flag-${flagged}`);
       FakeImage.last = null;
       const promise = fetchAIResult("out/f.png", flagged);
       const img = await waitForImage();
@@ -276,14 +262,14 @@ describe("api/ai.fetchAICaptionResult", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
   it("parses the structured caption blob and trims model output", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, blob: () => Promise.resolve({ text: () => Promise.resolve(JSON.stringify({ caption: "  A red square.  ", backend: "llama.cpp", model: "smolvlm-256m" })) } as Blob) } as Response);
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ caption: "  A red square.  ", backend: "llama.cpp", model: "smolvlm-256m" })));
     await expect(fetchAICaptionResult("out/caption.json")).resolves.toEqual({ caption: "A red square.", backend: "llama.cpp", model: "smolvlm-256m" });
   });
 
   it("rejects malformed or empty caption data", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, blob: () => Promise.resolve({ text: () => Promise.resolve("not-json") } as Blob) } as Response);
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("not-json"));
     await expect(fetchAICaptionResult("out/broken.json")).rejects.toThrow("invalid JSON");
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, blob: () => Promise.resolve({ text: () => Promise.resolve("{}") } as Blob) } as Response);
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("{}"));
     await expect(fetchAICaptionResult("out/empty.json")).rejects.toThrow("no text");
   });
 });
@@ -294,7 +280,7 @@ it("submits typed mask prompts with a durable operation identity", async () => {
   await submitAI("segment",{opParams:{segmentation:{points:[{x:.5,y:.4},{x:.1,y:.2,negative:true}]}}},{image:PNG,operationId:"d1f3ca53-451f-4c42-a8cd-01ae479346bb"});
   const init=vi.mocked(fetch).mock.calls[0]?.[1];
   expect(init?.headers).toEqual({"Idempotency-Key":"d1f3ca53-451f-4c42-a8cd-01ae479346bb"});
-  const params=JSON.parse((init?.body as FormData).get("params") as string);
+  const params=JSON.parse(requireString(requireFormData(init?.body).get("params")));
   expect(params.opParams.segmentation.points[1]).toEqual({x:.1,y:.2,negative:true});
  } finally {vi.unstubAllGlobals();}
 });

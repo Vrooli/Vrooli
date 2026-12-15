@@ -40,7 +40,7 @@ const compliantIndexHTML = `<!doctype html>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="public/favicon.svg" />
     <link rel="apple-touch-icon" href="public/apple-icon-180.png" />
-    <link rel="manifest" href="public/site.webmanifest" />
+    <link rel="manifest" href="public/site.webmanifest" crossorigin="use-credentials" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Buy widgets fast." />
     <meta name="theme-color" content="#1d4ed8" />
@@ -109,11 +109,11 @@ func findingByRule(res *ScanResult, ruleID string) (Finding, bool) {
 	return Finding{}, false
 }
 
-func TestReactViteTemplateHasSafeAreaForTranslucentStatusBar(t *testing.T) {
+func TestReactViteTemplateAvoidsTranslucentStatusBar(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", "..", "..", "..", "templates", "scenarios", "react-vite"))
 	ctx := newScanContext("react-vite-template", root)
 	if _, ok := ruleIOSStatusBarSafeArea(ctx); ok {
-		t.Fatalf("react-vite template should pair black-translucent status bar metadata with viewport-fit and safe-area CSS")
+		t.Fatalf("react-vite template should avoid the translucent iOS status bar")
 	}
 }
 
@@ -589,4 +589,44 @@ func rewriteManifestID(t *testing.T, root, id string) {
 		t.Fatal(err)
 	}
 	writeFile(t, root, "ui/public/public/site.webmanifest", string(out))
+}
+
+// Exercise the linked manifests, including scenarios that use manifest.json
+// instead of site.webmanifest. A source scan alone can read a different file.
+func TestHomeScreenLaunchContracts(t *testing.T) {
+	repo := filepath.Join("..", "..", "..", "..", "..")
+	pages, err := filepath.Glob(filepath.Join(repo, "scenarios", "*", "ui", "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages = append(pages, filepath.Join(repo, "templates", "scenarios", "react-vite", "ui", "index.html"))
+	for _, page := range pages {
+		root := filepath.Dir(filepath.Dir(page))
+		name := filepath.Base(root)
+		if name[0] == '.' {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := newScanContext(name, root)
+			if f, bad := ruleIOSStatusBarSafeArea(ctx); bad {
+				t.Error(f.Title)
+			}
+			link, linked := ctx.head().linkByRel("manifest")
+			if !linked {
+				return
+			}
+			if f, bad := ruleStandaloneCapable(ctx); bad {
+				t.Error(f.Title)
+			}
+			rel := filepath.Join("ui", "public", link.href)
+			raw, ok := readFile(root, rel)
+			var obj map[string]any
+			if !ok || json.Unmarshal([]byte(raw), &obj) != nil {
+				t.Fatalf("cannot read linked manifest %s", rel)
+			}
+			if !manifestHasKey(obj, "display") || obj["start_url"] != "../" || obj["scope"] != "../" {
+				t.Errorf("check display, start_url and scope in %s", rel)
+			}
+		})
+	}
 }

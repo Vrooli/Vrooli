@@ -25,8 +25,11 @@ func (f *fakeModelStorage) Config() modelstorage.Config {
 	return modelstorage.Config{Policy: modelstorage.DefaultPolicy(), AutoAcquire: true, AutoOffload: true, Interval: 30 * time.Minute}
 }
 
+// report is evaluated with the host floor the ledger reported (50 GiB); the
+// configuration carries none, so the handler must show the report's floor.
 func (f *fakeModelStorage) report() modelstorage.Report {
 	p := modelstorage.DefaultPolicy()
+	p.FloorBytes = 50 << 30
 	return modelstorage.Report{Policy: p, Selection: p.Select([]modelstorage.Candidate{{ModelID: "sd-1.5", Bytes: 4 << 30, Idle: 400 * time.Hour, LastUseBasis: modelstorage.UseBasisInstall}}, p.Evaluate(p.FloorBytes+(50<<30)), 0, f.requested)}
 }
 

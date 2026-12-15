@@ -97,7 +97,8 @@ describe("CompareView", () => {
     await userEvent.click(screen.getByTestId(selectors.compare.runButton));
 
     await waitFor(() => expect(client.compare).toHaveBeenCalled());
-    const call = (client.compare as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+    const call = vi.mocked(client.compare).mock.calls[0]?.[0];
+    if (!call) throw new Error("Expected a comparison request.");
     expect(call.mode).toBe(DiffMode.PERCEPTUAL);
   });
 

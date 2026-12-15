@@ -69,6 +69,46 @@ func TestConnect_GetTokensProjectsBrandColors(t *testing.T) {
 	require.Equal(t, []string{"#112233", "#445566", "#778899", "#000000", "#ffffff", "#fefefe", "#ff0000"}, tokenValues(got.Msg.Tokens))
 }
 
+func TestConnect_GetTokensReturnsCompleteBrandKit(t *testing.T) {
+	client, _ := newClient(t)
+	created, err := client.CreateBrand(context.Background(), connect.NewRequest(&brandsv1.CreateBrandRequest{
+		Name: "Acme", Colors: &brandsv1.Colors{Primary: "#112233", Secondary: "#223344", Accent: "#334455", Background: "#445566", Surface: "#556677", Text: "#667788", Error: "#778899"},
+		Typography:  &brandsv1.Typography{HeadingFont: "font-heading", BodyFont: "font-body", MonoFont: "font-mono"},
+		MarkAssetId: "mark-1", SmallMarkAssetId: "small-mark-1", ContainerStyleId: "roundel",
+	}))
+	require.NoError(t, err)
+
+	got, err := client.GetTokens(context.Background(), connect.NewRequest(&brandsv1.GetTokensRequest{BrandId: created.Msg.Brand.Id}))
+	require.NoError(t, err)
+	require.Equal(t, "font-heading", got.Msg.GetHeadingFontId())
+	require.Equal(t, "font-body", got.Msg.GetBodyFontId())
+	require.Equal(t, "font-mono", got.Msg.GetMonoFontId())
+	require.Equal(t, "brand-manager://assets/mark-1", got.Msg.GetMarkUri())
+	require.Equal(t, "brand-manager://assets/small-mark-1", got.Msg.GetSmallMarkUri())
+	require.Equal(t, "roundel", got.Msg.GetContainerStyleId())
+	require.True(t, got.Msg.GetComplete())
+	require.Empty(t, got.Msg.GetMissingFields())
+	require.Equal(t, "complete", got.Msg.GetCompletenessNote())
+	require.Len(t, got.Msg.GetTokens(), 7)
+}
+
+func TestConnect_GetTokensReportsAquilaMissingFonts(t *testing.T) {
+	client, repo := newClient(t)
+	repo.Seed(internalbrands.Brand{
+		ID: "aquila", Name: "Aquila", MarkAssetID: "aquila-mark",
+		Colors: internalbrands.Colors{Primary: "#111111", Secondary: "#222222", Accent: "#333333", Background: "#444444", Surface: "#555555", Text: "#666666", Error: "#777777"},
+	})
+
+	got, err := client.GetTokens(context.Background(), connect.NewRequest(&brandsv1.GetTokensRequest{BrandId: "aquila"}))
+	require.NoError(t, err)
+	require.Equal(t, "brand-manager://assets/aquila-mark", got.Msg.GetMarkUri())
+	require.False(t, got.Msg.GetComplete())
+	require.Equal(t, []string{"heading font", "body font", "mono font", "container style"}, got.Msg.GetMissingFields())
+	require.Contains(t, got.Msg.GetCompletenessNote(), "heading font")
+	require.Contains(t, got.Msg.GetCompletenessNote(), "body font")
+	require.Contains(t, got.Msg.GetCompletenessNote(), "mono font")
+}
+
 func tokenNames(tokens []*brandsv1.Token) []string {
 	values := make([]string, 0, len(tokens))
 	for _, token := range tokens {

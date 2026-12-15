@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
+	corestorage "github.com/vrooli/api-core/storage"
 	"github.com/vrooli/vrooli/packages/capacity"
 	"image-tools/internal/catalogstate"
 	"image-tools/internal/fetch"
@@ -309,7 +310,7 @@ func (in *Installer) Remove(ctx context.Context, id string) error {
 		return err
 	}
 	if a.Source.LocalPath == "" {
-		if rmErr := os.RemoveAll(in.adapterDir(id)); rmErr != nil {
+		if rmErr := corestorage.RemoveTree(in.adapterDir(id)); rmErr != nil {
 			return fmt.Errorf("adapters: remove weights %q: %w", id, rmErr)
 		}
 	}

@@ -270,7 +270,7 @@ func TestHalftoneRulingIsAlreadyResolutionIndependent(t *testing.T) {
 // 5.9px and the rendered density lands 29.6% below the same ruling on a 2304px
 // frame. The ruling is still resolution-independent by construction; the
 // *rendering* is not, below the floor. Callers pick rulings that clear it —
-// see backdrop-studio's seeded styles — rather than discovering it in delivery.
+// see graphics-studio's seeded styles — rather than discovering it in delivery.
 func TestHalftoneCellBelowTheQuantisationFloorLosesDensity(t *testing.T) {
 	const lpi = 130
 	smallP, largeP := Params{LPI: lpi}, Params{LPI: lpi}

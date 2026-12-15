@@ -3,9 +3,10 @@ package fetch
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"os"
 	"path/filepath"
 	"strings"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // The lock file is outside the removable staging tree and deliberately remains
@@ -17,7 +18,7 @@ func stageLockPath(stage string, create bool) (string, error) {
 		return "", err
 	}
 	if create {
-		if err := os.MkdirAll(parent, 0755); err != nil {
+		if err := corestorage.EnsureDirectory(parent, 0755); err != nil {
 			return "", err
 		}
 	}
@@ -27,7 +28,7 @@ func stageLockPath(stage string, create bool) (string, error) {
 	}
 	dir := filepath.Join(parent, ".stage-locks")
 	if create {
-		if err := os.MkdirAll(dir, 0700); err != nil {
+		if err := corestorage.EnsureDirectory(dir, 0700); err != nil {
 			return "", err
 		}
 	}

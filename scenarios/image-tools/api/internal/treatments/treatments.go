@@ -4,7 +4,7 @@
 // layers. Every function is a pure image transform whose output is determined
 // solely by the input pixels and the supplied parameters. This makes the
 // treatments safe to use from the image-tools operation registry and from
-// higher-level scenarios such as backdrop-studio.
+// higher-level scenarios such as graphics-studio.
 package treatments
 
 import (

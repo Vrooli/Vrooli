@@ -3,12 +3,12 @@ import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
 import userEvent from "@testing-library/user-event";
 
-import { Slider } from "./slider";
+import { ResettableSlider } from "./ResettableSlider";
 
 describe("Slider", () => {
   it("hides the reset button when the value equals the default", () => {
     render(
-      <Slider
+      <ResettableSlider
         label="Brightness"
         value={0}
         min={-100}
@@ -26,7 +26,7 @@ describe("Slider", () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(
-      <Slider
+      <ResettableSlider
         label="Brightness"
         value={25}
         min={-100}
@@ -45,7 +45,7 @@ describe("Slider", () => {
   it("emits the numeric value on range change", () => {
     const onChange = vi.fn();
     render(
-      <Slider
+      <ResettableSlider
         label="Brightness"
         value={0}
         min={-100}

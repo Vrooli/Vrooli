@@ -72,7 +72,7 @@ func NewWithRoutedRoots(paths corestorage.Paths, routes *filerouting.RoutedRoots
 	} else if !os.IsNotExist(err) {
 		return nil, fmt.Errorf("storage: inspect legacy output placement: %w", err)
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(root, 0o755); err != nil {
 		return nil, fmt.Errorf("storage: create blob root: %w", err)
 	}
 	return &Store{blobs: blobstore.NewFilesystemBlobStore(root), root: root, cacheRoot: filepath.Join(paths.CacheDir, "blobs"), roots: routes}, nil
@@ -95,7 +95,7 @@ func (s *Store) ReservationRoot(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(root, 0o755); err != nil {
 		return "", fmt.Errorf("storage: prepare output reservation root: %w", err)
 	}
 	return root, nil
@@ -108,7 +108,7 @@ func (s *Store) ImportReservationRoot(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(root, 0o755); err != nil {
 		return "", fmt.Errorf("storage: prepare input reservation root: %w", err)
 	}
 	return root, nil
@@ -160,7 +160,7 @@ func (s *Store) blobStore(ctx context.Context, key string) (blobstore.BlobStore,
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(root, 0o755); err != nil {
 		return nil, fmt.Errorf("storage: create blob root: %w", err)
 	}
 	return blobstore.NewFilesystemBlobStore(root), nil
@@ -278,30 +278,6 @@ func validateKey(key string) error {
 }
 
 func writeFileAtomic(path string, r io.Reader) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("create parent directory: %w", err)
-	}
-	tmp, err := os.CreateTemp(dir, ".imgtmp-*")
-	if err != nil {
-		return fmt.Errorf("create temp file: %w", err)
-	}
-	tmpPath := tmp.Name()
-	cleanup := func() {
-		_ = tmp.Close()
-		_ = os.Remove(tmpPath)
-	}
-	if _, err := io.Copy(tmp, r); err != nil {
-		cleanup()
-		return fmt.Errorf("copy: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmpPath)
-		return fmt.Errorf("close: %w", err)
-	}
-	if err := os.Rename(tmpPath, path); err != nil {
-		_ = os.Remove(tmpPath)
-		return fmt.Errorf("commit: %w", err)
-	}
-	return nil
+	_, err := corestorage.WriteReaderAtomic(path, r, corestorage.SecretFilePerm)
+	return err
 }

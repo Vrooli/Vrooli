@@ -12,16 +12,10 @@ vi.mock("@connectrpc/connect", () => ({
 
 import { analyze, listAnalysisOperations } from "./analysis";
 import { ApiError } from "./client";
+import { requireFormData } from "./testSupport";
 
 const makeResponse = (init: { ok?: boolean; status?: number; json?: unknown }): Response =>
-  ({
-    ok: init.ok ?? true,
-    status: init.status ?? 200,
-    headers: new Headers(),
-    json: vi.fn(() => Promise.resolve(init.json ?? {})),
-    text: vi.fn(() => Promise.resolve("")),
-    blob: vi.fn(() => Promise.resolve(new Blob([]))),
-  }) as unknown as Response;
+  new Response(JSON.stringify(init.json ?? {}), { status: init.status ?? (init.ok === false ? 500 : 200) });
 
 const PNG = new File(["bytes"], "in.png", { type: "image/png" });
 
@@ -66,7 +60,7 @@ describe("api/analysis", () => {
 
     const [url, init] = vi.mocked(fetch).mock.calls[0] ?? [];
     expect(typeof url === "string" ? url : "").toContain("/analysis/probe");
-    const body = init?.body as FormData;
+    const body = requireFormData(init?.body);
     expect(body.get("file")).toBeInstanceOf(File);
   });
 

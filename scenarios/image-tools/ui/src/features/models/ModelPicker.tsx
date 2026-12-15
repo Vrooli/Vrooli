@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Check, Loader2 } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Sheet } from "../../components/ui/sheet";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -231,7 +232,7 @@ function ModelRow({
             enable={() => picker.enable(id)}
           />
           {alsoNeedsBackend(candidate) ? (
-            <button
+            <RclButton
               type="button"
               data-testid={selectors.models.pickerInstallBackend({ id })}
               disabled={busy}
@@ -239,7 +240,7 @@ function ModelRow({
               className="text-[11px] text-app-info hover:underline disabled:opacity-60"
             >
               {t(strings.models.picker.action.installBackend)}
-            </button>
+            </RclButton>
           ) : null}
         </div>
       </div>
@@ -297,7 +298,7 @@ function RowAction({
   if (busy) {
     return (
       <span className="inline-flex items-center gap-1 text-[11px] text-app-muted-foreground">
-        <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-app-brand" />
+        <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-app-brand"  />
         {t(strings.models.picker.action.installing)}
       </span>
     );

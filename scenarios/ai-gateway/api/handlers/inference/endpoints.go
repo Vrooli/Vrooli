@@ -37,7 +37,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Description: "Resolves the requested embedding role locally and returns one vector per input text in request order. Embeddings run only under the local-only profile: every request must send profile=PROFILE_LOCAL_ONLY, privacy_class and privacy_provenance, and a request missing any of them is rejected with INVALID_REQUEST naming each missing field.",
 		Category:    "inference",
 		Request:     &module.Schema{Type: "EmbedRequest", Properties: map[string]string{"texts": "string[]", "role": "string", "sampling": "SamplingControls", "profile": "Profile", "privacy_class": "PrivacyClass", "privacy_provenance": "string"}},
-		Response:    &module.Schema{Type: "EmbedResponse", Properties: map[string]string{"vectors": "EmbeddingVector[]", "provider": "string", "model": "string", "dimension": "int32", "usage": "Usage", "error": "InferenceError"}},
+		Response:    &module.Schema{Type: "EmbedResponse", Properties: map[string]string{"vectors": "EmbeddingVector[]", "provider": "string", "model": "string", "dimension": "int32", "normalization": "string", "artifact_sha256": "string", "usage": "Usage", "error": "InferenceError"}},
 		Errors:      []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "The role, texts, sampling controls, or embedding privacy contract are invalid"}},
 	},
 	{

@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { motion } from "framer-motion";
 import useExperienceStore from "../state/store.js";
 import { resetLongTaskHistory } from "../performance/longTaskCache.js";
-import { Dialog } from "@vrooli/react-component-library/Dialog/1.3.10";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 
 const PANEL_VARIANTS = {
   hidden: { opacity: 0, y: 20 },
@@ -546,7 +546,7 @@ const PerformanceDashboard = ({ experience, isOpen, onToggle }) => {
         closeLabel="Close"
         className="performance-dialog"
         testId="performance.toggles"
-        footer={<button type="button" className="ghost-action" onClick={() => setTogglesOpen(false)}>Close</button>}
+        actions={[{ id: "close", primary: true, label: "Close", onSelect: () => setTogglesOpen(false) }]}
       >
         <ul className="feature-toggle-list">
           {[

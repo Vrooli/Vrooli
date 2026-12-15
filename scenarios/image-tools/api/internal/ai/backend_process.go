@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -18,6 +17,7 @@ import (
 	"image-tools/internal/backends"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/technique"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // commandRunner executes a resolved command. Injected so tests assert argument
@@ -447,11 +447,11 @@ func scanStableDiffusionProgress(line string) (frac float64, message string, ok 
 func probeStableDiffusionGPU(ctx context.Context, program string) bool {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	dir, err := os.MkdirTemp("", "imgtools-gpu-probe-")
+	dir, err := corestorage.CreateTempDir("", "imgtools-gpu-probe-")
 	if err != nil {
 		return false
 	}
-	defer os.RemoveAll(dir)
+	defer corestorage.RemoveTree(dir)
 	missing := filepath.Join(dir, "missing.safetensors")
 	out := filepath.Join(dir, "probe.png")
 	for _, dev := range []string{"cuda0", "vulkan0"} {

@@ -5,17 +5,20 @@
  * transport.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { create } from "@bufbuild/protobuf";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { JobRatingSchema } from "@vrooli/proto-types/image-tools/v1/jobs/jobs_pb";
 
 import { renderWithProviders } from "../../test-utils";
 import { selectors } from "../../consts/selectors";
 import { setLocale } from "../../i18n";
+import { RATING_ACTOR } from "../../api/jobs";
 import type { JobRating } from "../../api/jobs";
 import { JobRatingControl } from "./JobRatingControl";
 import type { RatingClient } from "./ratingClient";
 
-const rating = (score: number, note = ""): JobRating => ({ jobId: "job-1", score, note }) as JobRating;
+const rating = (score: number, note = ""): JobRating => create(JobRatingSchema, { jobId: "job-1", score, note, ratedBy: RATING_ACTOR });
 
 const fakeClient = (overrides: Partial<RatingClient> = {}): RatingClient => ({
   load: vi.fn().mockResolvedValue(undefined),

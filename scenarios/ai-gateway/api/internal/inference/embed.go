@@ -94,7 +94,11 @@ func (r *ResourceRepository) embedWithCandidate(ctx context.Context, request Emb
 		log.Printf("embedding candidate failed provider=%s role=%s texts=%d: %s", candidate.Provider, candidate.ResourceRole, len(request.Texts), providers.FailureDetail(err))
 		return EmbeddingResult{}, err.Error(), false
 	}
-	result := EmbeddingResult{Provider: prepared.resolved.Provider, Model: prepared.resolved.Model, Normalization: definition.Embedding.Normalization}
+	result := EmbeddingResult{
+		Provider: prepared.resolved.Provider, Model: prepared.resolved.Model,
+		Normalization:  definition.Embedding.Normalization,
+		ArtifactSHA256: strings.ToLower(prepared.digest),
+	}
 	for _, item := range items {
 		if result.Dimension != 0 && result.Dimension != len(item.vector) {
 			return EmbeddingResult{}, "embedding_dimension_mismatch", false

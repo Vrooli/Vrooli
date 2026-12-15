@@ -1,0 +1,1572 @@
+{
+  "schema_version": 1,
+  "generated_by": "packages/asset-generation/bin/generation.mjs",
+  "digest": "6fa158b0869c23a57f409688701e2eb034564fbd92d03c1713e8e7e7b011e7f1",
+  "count": 25,
+  "styles": [
+    {
+      "id": "botanical-herbarium-cover",
+      "role": "cover",
+      "name": "Botanical Herbarium Cover",
+      "summary": "Antique botanical plate / pressed specimens with fine engraved linework and restrained washes.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "mood-print-looks#mood-print-looks-botanical-general",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel",
+        "prompt-journal"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "warm-herbarium",
+          "randomize": true,
+          "options": [
+            "warm-herbarium",
+            "cool-apothecary",
+            "dark-herbarium"
+          ]
+        },
+        "composition": {
+          "default": "single-specimen",
+          "randomize": true,
+          "options": [
+            "single-specimen",
+            "specimen-arc",
+            "field-cluster"
+          ]
+        },
+        "surface": {
+          "default": "aged-paper",
+          "randomize": true,
+          "options": [
+            "aged-paper",
+            "clean-plate",
+            "letterpress"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "title-contrast-on-art",
+        "no-lettering-in-art",
+        "single-focal-point"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#botanical",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover calm-zone/thumbnail"
+      ]
+    },
+    {
+      "id": "cut-paper-collage-cover",
+      "role": "cover",
+      "name": "Cut-Paper Collage Cover",
+      "summary": "Tactile layered torn/cut paper shapes with handmade edges and limited palette.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#torn-paper-portrait",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "surfaces-materials-finishes#surfaces-materials-finishes-single-hue-landscape"
+      ],
+      "book_types": [
+        "picture-book",
+        "chapter-book",
+        "prompt-journal",
+        "illustrated-nonfiction"
+      ],
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "kraft-midnight",
+          "randomize": true,
+          "options": [
+            "kraft-midnight",
+            "paper-citrus",
+            "ink-blush"
+          ]
+        },
+        "composition": {
+          "default": "layered-landscape",
+          "randomize": true,
+          "options": [
+            "layered-landscape",
+            "collage-figure",
+            "floating-shapes"
+          ]
+        },
+        "surface": {
+          "default": "fibrous-paper",
+          "randomize": true,
+          "options": [
+            "fibrous-paper",
+            "smooth-cut",
+            "printed-scrap"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "no-lettering-in-art",
+        "shape-silhouette-readability"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#torn-paper-portrait",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 thumbnail legibility"
+      ]
+    },
+    {
+      "id": "dark-deco-cover",
+      "role": "cover",
+      "name": "Dark Deco Cover",
+      "summary": "Jewel-toned Art Deco geometry, symmetry and restrained metallic glamour.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "reference-seeds#reference-seeds-dark-deco",
+        "historic-movements#historic-movements-art-deco-1925-1940-dark-deco",
+        "surfaces-materials-finishes#surfaces-materials-finishes-fluted-reeded-glass"
+      ],
+      "book_types": [
+        "novel",
+        "illustrated-nonfiction",
+        "chapter-book"
+      ],
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "emerald-brass",
+          "randomize": true,
+          "options": [
+            "emerald-brass",
+            "sapphire-silver",
+            "oxblood-gold"
+          ]
+        },
+        "composition": {
+          "default": "stepped-arch",
+          "randomize": true,
+          "options": [
+            "stepped-arch",
+            "radiant-sunburst",
+            "tower-symmetry"
+          ]
+        },
+        "surface": {
+          "default": "lacquer-foil",
+          "randomize": true,
+          "options": [
+            "lacquer-foil",
+            "reeded-glass",
+            "matte-deco"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "title-contrast-on-art",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 reference-seeds#dark-deco",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover hierarchy"
+      ]
+    },
+    {
+      "id": "engraved-classic-cover",
+      "role": "cover",
+      "name": "Engraved Classic Cover",
+      "summary": "Fine steel-engraving / etching precision with restrained antique palette.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "novel",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "prompt-journal"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "sepia-ink",
+          "randomize": true,
+          "options": [
+            "sepia-ink",
+            "blue-black",
+            "oxblood-gold"
+          ]
+        },
+        "composition": {
+          "default": "central-vignette",
+          "randomize": true,
+          "options": [
+            "central-vignette",
+            "architectural-frame",
+            "emblem-medallion"
+          ]
+        },
+        "surface": {
+          "default": "antique-paper",
+          "randomize": true,
+          "options": [
+            "antique-paper",
+            "clean-engraving",
+            "deep-ink"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "engraving-detail-discipline",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 surfaces#contour-lines",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover contrast"
+      ]
+    },
+    {
+      "id": "gouache-storybook-cover",
+      "role": "cover",
+      "name": "Gouache Storybook Cover",
+      "summary": "Luminous painted children's book cover with tactile pigment and one clear character/object.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "chapter-book"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "warm-sunset",
+          "randomize": true,
+          "options": [
+            "warm-sunset",
+            "twilight-blue",
+            "fresh-garden"
+          ]
+        },
+        "composition": {
+          "default": "close-character",
+          "randomize": true,
+          "options": [
+            "close-character",
+            "wide-landscape",
+            "interior-window"
+          ]
+        },
+        "surface": {
+          "default": "tactile-gouache",
+          "randomize": true,
+          "options": [
+            "tactile-gouache",
+            "soft-pastel",
+            "print-textured"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "title-contrast-on-art",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "book-interiors 01/text-zone-table",
+        "book-interiors 02/book-dash-type-table",
+        "design-intelligence L14 cover title legibility"
+      ]
+    },
+    {
+      "id": "midcentury-modern-cover",
+      "role": "cover",
+      "name": "Mid-Century Modern Cover",
+      "summary": "Cut-paper geometric shapes, flat spot colours and confident negative space.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-googie-mid-century-kitsch-1940-1960",
+        "poster-looks-tested-recipes#line-and-spectrum",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "novel",
+        "workbook"
+      ],
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "mustard-slate",
+          "randomize": true,
+          "options": [
+            "mustard-slate",
+            "teal-ochre",
+            "olive-coral"
+          ]
+        },
+        "composition": {
+          "default": "diagonal-motif",
+          "randomize": true,
+          "options": [
+            "diagonal-motif",
+            "stacked-shapes",
+            "emblem"
+          ]
+        },
+        "surface": {
+          "default": "screenprint",
+          "randomize": true,
+          "options": [
+            "screenprint",
+            "flat-print",
+            "risograph-paper"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "shape-silhouette-readability",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#line-and-spectrum",
+        "book-interiors 01/book-form-families",
+        "design-intelligence L14 cover hierarchy"
+      ]
+    },
+    {
+      "id": "paper-cut-childrens-cover",
+      "role": "cover",
+      "name": "Paper-Cut Children's Cover",
+      "summary": "Friendly uncluttered picture-book cover with one charming character and soft handmade shapes.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-cottagecore-named-2018-surged-2020",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "surfaces-materials-finishes#surfaces-materials-finishes-grass-cloud-sky"
+      ],
+      "book_types": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "meadow-warm",
+          "randomize": true,
+          "options": [
+            "meadow-warm",
+            "night-lullaby",
+            "seaside-soft"
+          ]
+        },
+        "composition": {
+          "default": "hero-character",
+          "randomize": true,
+          "options": [
+            "hero-character",
+            "small-world",
+            "object-story"
+          ]
+        },
+        "surface": {
+          "default": "soft-handmade",
+          "randomize": true,
+          "options": [
+            "soft-handmade",
+            "clean-storybook",
+            "felt-paper"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "age-appropriate-simplicity"
+      ],
+      "evidence": [
+        "book-interiors 01/twelve-spread-recipe",
+        "book-interiors 02/words-per-spread-age-2-5",
+        "design-intelligence L14 cover title legibility"
+      ]
+    },
+    {
+      "id": "photographic-literary-cover",
+      "role": "cover",
+      "name": "Photographic Literary Cover",
+      "summary": "Art-directed evocative photograph/painterly realism with cinematic quiet space.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "reference-seeds#reference-seeds-1950s-fortune-covers",
+        "poster-look-fusions#poster-look-fusions-sports-photographs",
+        "surfaces-materials-finishes#surfaces-materials-finishes-blurred-photo"
+      ],
+      "book_types": [
+        "novel",
+        "illustrated-nonfiction",
+        "chapter-book"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "muted-film",
+          "randomize": true,
+          "options": [
+            "muted-film",
+            "cool-noir",
+            "sun-bleached"
+          ]
+        },
+        "composition": {
+          "default": "single-object",
+          "randomize": true,
+          "options": [
+            "single-object",
+            "landscape-place",
+            "interior-frame"
+          ]
+        },
+        "surface": {
+          "default": "fine-film",
+          "randomize": true,
+          "options": [
+            "fine-film",
+            "matte-paper",
+            "painterly-photo"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "title-contrast-on-art",
+        "no-lettering-in-art",
+        "no-recognizable-real-person"
+      ],
+      "evidence": [
+        "design-intelligence L12 reference-seeds#1950s-Fortune-covers",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover calm-zone"
+      ]
+    },
+    {
+      "id": "pulp-adventure-cover",
+      "role": "cover",
+      "name": "Pulp Adventure Cover",
+      "summary": "Vintage pulpy poster energy: bold diagonal action, 3-colour print and halftone.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "reference-seeds#reference-seeds-1950s-fortune-covers",
+        "poster-look-fusions#poster-look-fusions-19th-century-display-type-c-1810-1890",
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "teal-orange-pulp",
+          "randomize": true,
+          "options": [
+            "teal-orange-pulp",
+            "crimson-ochre",
+            "violet-lime"
+          ]
+        },
+        "composition": {
+          "default": "diagonal-action",
+          "randomize": true,
+          "options": [
+            "diagonal-action",
+            "towering-landscape",
+            "mystery-figure"
+          ]
+        },
+        "surface": {
+          "default": "newsprint-pulp",
+          "randomize": true,
+          "options": [
+            "newsprint-pulp",
+            "halftone-poster",
+            "painted-pulp"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "title-contrast-on-art",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 reference-seeds#1950s-Fortune-covers",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover contrast"
+      ]
+    },
+    {
+      "id": "risograph-zine-cover",
+      "role": "cover",
+      "name": "Risograph Zine Cover",
+      "summary": "Fluorescent-ish spot inks, halftone grain and joyful graphic clarity.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-risograph",
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "prompt-journal",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "fluorescent-pink-teal",
+          "randomize": true,
+          "options": [
+            "fluorescent-pink-teal",
+            "orange-blue",
+            "green-black-yellow"
+          ]
+        },
+        "composition": {
+          "default": "central-motif",
+          "randomize": true,
+          "options": [
+            "central-motif",
+            "overlap-cutout",
+            "borderless-scene"
+          ]
+        },
+        "surface": {
+          "default": "misregistered-riso",
+          "randomize": true,
+          "options": [
+            "misregistered-riso",
+            "clean-riso",
+            "heavy-grain"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "no-lettering-in-art",
+        "spot-colour-discipline"
+      ],
+      "evidence": [
+        "design-intelligence L12 mood-print-looks#risograph",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 thumbnail legibility"
+      ]
+    },
+    {
+      "id": "swiss-editorial-cover",
+      "role": "cover",
+      "name": "Swiss Editorial Cover",
+      "summary": "Type-led grid discipline, restrained colour and one precise image or mark.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-swiss-international-typographic-style-1945-1985",
+        "poster-looks-tested-recipes#neo-swiss",
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid"
+      ],
+      "book_types": [
+        "novel",
+        "illustrated-nonfiction",
+        "workbook",
+        "chapter-book"
+      ],
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "red-black-cream",
+          "randomize": true,
+          "options": [
+            "red-black-cream",
+            "blue-cream-black",
+            "green-white-black"
+          ]
+        },
+        "composition": {
+          "default": "single-motif",
+          "randomize": true,
+          "options": [
+            "single-motif",
+            "horizon-band",
+            "grid-poster"
+          ]
+        },
+        "surface": {
+          "default": "offset-paper",
+          "randomize": true,
+          "options": [
+            "offset-paper",
+            "clean-vector",
+            "halftone-print"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#neo-swiss",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover calm-zone"
+      ]
+    },
+    {
+      "id": "woodcut-folk-cover",
+      "role": "cover",
+      "name": "Woodcut & Folk Print Cover",
+      "summary": "Bold carved linocut/woodblock shapes and hand-printed texture.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "novel"
+      ],
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "form_axes": {
+        "palette": {
+          "default": "black-vermilion",
+          "randomize": true,
+          "options": [
+            "black-vermilion",
+            "indigo-ochre",
+            "forest-rust"
+          ]
+        },
+        "composition": {
+          "default": "folk-scene",
+          "randomize": true,
+          "options": [
+            "folk-scene",
+            "emblem-creature",
+            "layered-hills"
+          ]
+        },
+        "surface": {
+          "default": "hand-pressed",
+          "randomize": true,
+          "options": [
+            "hand-pressed",
+            "rough-gouge",
+            "clean-carve"
+          ]
+        }
+      },
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "shape-silhouette-readability",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-look-fusions#colour-woodblock-prints",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 thumbnail legibility"
+      ]
+    },
+    {
+      "id": "atmospheric-painterly-illustration",
+      "role": "illustration",
+      "name": "Atmospheric Painterly Illustration",
+      "summary": "Moody painterly scene with light, depth and restrained brushwork.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-single-hue-landscape"
+      ],
+      "book_types": [
+        "chapter-book",
+        "novel",
+        "illustrated-nonfiction",
+        "picture-book"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "form_axes": {
+        "palette": {
+          "default": "moody-umber-teal",
+          "randomize": true,
+          "options": [
+            "moody-umber-teal",
+            "winter-violet",
+            "emerald-rust"
+          ]
+        },
+        "mood": {
+          "default": "quiet-reverie",
+          "randomize": true,
+          "options": [
+            "quiet-reverie",
+            "storm-drama",
+            "warm-nostalgia"
+          ]
+        },
+        "surface": {
+          "default": "oil-brush",
+          "randomize": true,
+          "options": [
+            "oil-brush",
+            "dry-brush",
+            "impasto-soft"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "character-consistency"
+      ],
+      "evidence": [
+        "book-interiors 08/three-weights-of-illustration",
+        "book-interiors 07/one-hand-one-voice"
+      ]
+    },
+    {
+      "id": "cartographer-technical-plate",
+      "role": "illustration",
+      "name": "Cartographer / Technical Plate",
+      "summary": "Precise maps, diagrams and technical plates built with deterministic line hierarchy.",
+      "medium": "vector",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "exercise-workbook",
+        "chapter-book",
+        "novel"
+      ],
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_line_art",
+      "form_axes": {
+        "palette": {
+          "default": "blueprint",
+          "randomize": true,
+          "options": [
+            "blueprint",
+            "sepia-chart",
+            "two-ink-map"
+          ]
+        },
+        "grid": {
+          "default": "route-map",
+          "randomize": true,
+          "options": [
+            "route-map",
+            "technical-section",
+            "plan-diagram"
+          ]
+        },
+        "surface": {
+          "default": "clean-paper",
+          "randomize": true,
+          "options": [
+            "clean-paper",
+            "blueprint-grid",
+            "soft-print"
+          ]
+        }
+      },
+      "quality_checks": [
+        "vector-crispness",
+        "no-lettering-in-art",
+        "diagram-clarity",
+        "quiet-zone-clear"
+      ],
+      "evidence": [
+        "design-intelligence L12 surfaces#blueprint-grid",
+        "book-interiors 08/illustrated-nonfiction-grid",
+        "book-interiors 10/print-specs"
+      ]
+    },
+    {
+      "id": "comic-ink-illustration",
+      "role": "illustration",
+      "name": "Comic Ink Illustration",
+      "summary": "Graphic-novel ink panel art with spot blacks, hatching and selective spot colour.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone",
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700"
+      ],
+      "book_types": [
+        "comic-graphic-novel",
+        "manga",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_comic_ink",
+      "form_axes": {
+        "palette": {
+          "default": "black-cream-accent",
+          "randomize": true,
+          "options": [
+            "black-cream-accent",
+            "duotone-blue",
+            "muted-comic"
+          ]
+        },
+        "linework": {
+          "default": "brush-contour",
+          "randomize": true,
+          "options": [
+            "brush-contour",
+            "pen-hatch",
+            "clean-ink"
+          ]
+        },
+        "lighting": {
+          "default": "dramatic-stage",
+          "randomize": true,
+          "options": [
+            "dramatic-stage",
+            "moody-backlight",
+            "clear-adventure"
+          ]
+        }
+      },
+      "quality_checks": [
+        "panel-safe-area",
+        "no-lettering-in-art",
+        "quiet-balloon-space",
+        "ink-readability"
+      ],
+      "evidence": [
+        "book-interiors 03/three-tier-default",
+        "book-interiors 04/lettering-is-a-separate-layer",
+        "book-interiors 07/one-hand-one-voice"
+      ]
+    },
+    {
+      "id": "editorial-ink-line-illustration",
+      "role": "illustration",
+      "name": "Editorial Ink Line Illustration",
+      "summary": "Fine pen-and-ink line drawings with open paper and controlled crosshatching.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#bitmap-editorial",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines"
+      ],
+      "book_types": [
+        "chapter-book",
+        "novel",
+        "illustrated-nonfiction",
+        "workbook",
+        "exercise-workbook"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_line_art",
+      "form_axes": {
+        "line_weight": {
+          "default": "fine-contour",
+          "randomize": true,
+          "options": [
+            "fine-contour",
+            "brush-ink",
+            "technical-pen"
+          ]
+        },
+        "hatching": {
+          "default": "sparse-hatch",
+          "randomize": true,
+          "options": [
+            "sparse-hatch",
+            "cross-contour",
+            "stipple-shadow"
+          ]
+        },
+        "collaboration": {
+          "default": "clean-line",
+          "randomize": true,
+          "options": [
+            "clean-line",
+            "open-or-white",
+            "wash-accent"
+          ]
+        }
+      },
+      "quality_checks": [
+        "1bit-ink-readability",
+        "quiet-zone-clear",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "book-interiors 09/illustrated-novel",
+        "design-intelligence L14 print line art",
+        "book-interiors 07/art-share-floor"
+      ]
+    },
+    {
+      "id": "engraved-botanical-plate-illustration",
+      "role": "illustration",
+      "name": "Engraved Botanical Plate",
+      "summary": "Antique scientific/engraved plate with fine stipple and specimen detail.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel",
+        "prompt-journal"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "form_axes": {
+        "ink": {
+          "default": "sepia-ink",
+          "randomize": true,
+          "options": [
+            "sepia-ink",
+            "blue-black",
+            "multi-wash"
+          ]
+        },
+        "detail": {
+          "default": "fine-detail",
+          "randomize": true,
+          "options": [
+            "fine-detail",
+            "bold-engrave",
+            "soft-wash"
+          ]
+        },
+        "surface": {
+          "default": "laid-paper",
+          "randomize": true,
+          "options": [
+            "laid-paper",
+            "clean-ivory",
+            "soft-foxing"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "detail-hierarchy"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#botanical",
+        "book-interiors 08/illustrated-nonfiction-grid"
+      ]
+    },
+    {
+      "id": "gouache-picturebook-illustration",
+      "role": "illustration",
+      "name": "Gouache Picture-Book Illustration",
+      "summary": "Luminous hand-painted gouache/colored-pencil spread art with tactile pigment and character warmth.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "form_axes": {
+        "palette": {
+          "default": "warm-storybook",
+          "randomize": true,
+          "options": [
+            "warm-storybook",
+            "twilight-cool",
+            "sunny-garden"
+          ]
+        },
+        "lighting": {
+          "default": "golden-side",
+          "randomize": true,
+          "options": [
+            "golden-side",
+            "overcast-soft",
+            "moonlit"
+          ]
+        },
+        "surface": {
+          "default": "visible-gouache",
+          "randomize": true,
+          "options": [
+            "visible-gouache",
+            "pencil-gouache",
+            "pastel-soft"
+          ]
+        }
+      },
+      "quality_checks": [
+        "one-drawing-hand",
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "character-consistency"
+      ],
+      "evidence": [
+        "book-interiors 02/book-dash-type-table",
+        "book-interiors 01/text-zone-table",
+        "book-interiors 07/one-hand-one-voice"
+      ]
+    },
+    {
+      "id": "linocut-print-illustration",
+      "role": "illustration",
+      "name": "Linocut Print Illustration",
+      "summary": "Bold carved relief-print illustration with limited inks and hand-made texture.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "novel"
+      ],
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_line_art",
+      "form_axes": {
+        "palette": {
+          "default": "black-cream",
+          "randomize": true,
+          "options": [
+            "black-cream",
+            "indigo-cream",
+            "forest-ochre"
+          ]
+        },
+        "lighting": {
+          "default": "high-contrast",
+          "randomize": true,
+          "options": [
+            "high-contrast",
+            "soft-relief",
+            "dramatic-side"
+          ]
+        },
+        "surface": {
+          "default": "hand-pressed",
+          "randomize": true,
+          "options": [
+            "hand-pressed",
+            "rough-gouge",
+            "crisp-relief"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "ink-coverage-check",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-look-fusions#colour-woodblock-prints",
+        "book-interiors 07/one-hand-one-voice"
+      ]
+    },
+    {
+      "id": "midcentury-geometric-illustration",
+      "role": "illustration",
+      "name": "Mid-Century Geometric Illustration",
+      "summary": "Flat geometric cut-paper illustration with limited palette and diagram clarity.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-googie-mid-century-kitsch-1940-1960",
+        "poster-looks-tested-recipes#line-and-spectrum",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "exercise-workbook",
+        "workbook"
+      ],
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "form_axes": {
+        "palette": {
+          "default": "mustard-slate",
+          "randomize": true,
+          "options": [
+            "mustard-slate",
+            "teal-coral",
+            "olive-ochre"
+          ]
+        },
+        "composition": {
+          "default": "layered-shapes",
+          "randomize": true,
+          "options": [
+            "layered-shapes",
+            "emblematic-object",
+            "landscape-bands"
+          ]
+        },
+        "surface": {
+          "default": "screenprint",
+          "randomize": true,
+          "options": [
+            "screenprint",
+            "flat-paper",
+            "riso-grain"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "diagram-clarity",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#line-and-spectrum",
+        "book-interiors 08/illustrated-nonfiction-grid"
+      ]
+    },
+    {
+      "id": "paper-cut-collage-illustration",
+      "role": "illustration",
+      "name": "Paper-Cut Collage Illustration",
+      "summary": "Layered cut/torn paper shapes with handmade edges and graphic simplicity.",
+      "medium": "either",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#torn-paper-portrait",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "chapter-book",
+        "prompt-journal",
+        "illustrated-nonfiction"
+      ],
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "form_axes": {
+        "palette": {
+          "default": "kraft-midnight",
+          "randomize": true,
+          "options": [
+            "kraft-midnight",
+            "leaf-ochre",
+            "blush-moss"
+          ]
+        },
+        "layering": {
+          "default": "layered-landscape",
+          "randomize": true,
+          "options": [
+            "layered-landscape",
+            "cut-figure",
+            "constellation"
+          ]
+        },
+        "surface": {
+          "default": "fibrous-paper",
+          "randomize": true,
+          "options": [
+            "fibrous-paper",
+            "smooth-cut",
+            "printed-scrap"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "shape-silhouette-readability",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#torn-paper-portrait",
+        "book-interiors 01/picture-book-spreads"
+      ]
+    },
+    {
+      "id": "printer-flourish-ornament",
+      "role": "illustration",
+      "name": "Printer's Flourish / Ornament",
+      "summary": "Restrained printer's flowers, rules and chapter marks for interior furniture.",
+      "medium": "vector",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-arts-and-crafts-1850-1900",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "picture-book"
+      ],
+      "recommended_routes": [
+        "programmatic-vector",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_line_art",
+      "form_axes": {
+        "style": {
+          "default": "classic-rule",
+          "randomize": true,
+          "options": [
+            "classic-rule",
+            "botanical-sprig",
+            "geometric-mark"
+          ]
+        },
+        "motif": {
+          "default": "single-center",
+          "randomize": true,
+          "options": [
+            "single-center",
+            "corner-vignette",
+            "banner-rule"
+          ]
+        },
+        "weight": {
+          "default": "fine-ink",
+          "randomize": true,
+          "options": [
+            "fine-ink",
+            "medium-ink",
+            "bold-mark"
+          ]
+        }
+      },
+      "quality_checks": [
+        "1bit-readability",
+        "restraint",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "book-interiors 09/chapter-opener-page",
+        "design-intelligence L14 interiors typography"
+      ]
+    },
+    {
+      "id": "riso-zine-illustration",
+      "role": "illustration",
+      "name": "Risograph Zine Illustration",
+      "summary": "Playful two/three-ink riso illustration with halftone and misregistration.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-risograph",
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone"
+      ],
+      "book_types": [
+        "prompt-journal",
+        "activity-workbook",
+        "picture-book",
+        "chapter-book"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "form_axes": {
+        "palette": {
+          "default": "pink-teal",
+          "randomize": true,
+          "options": [
+            "pink-teal",
+            "orange-blue",
+            "green-yellow"
+          ]
+        },
+        "composition": {
+          "default": "central-motif",
+          "randomize": true,
+          "options": [
+            "central-motif",
+            "overlap-shapes",
+            "simple-scene"
+          ]
+        },
+        "surface": {
+          "default": "misregistered",
+          "randomize": true,
+          "options": [
+            "misregistered",
+            "light-grain",
+            "heavy-halftone"
+          ]
+        }
+      },
+      "quality_checks": [
+        "spot-colour-discipline",
+        "quiet-zone-clear",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "design-intelligence L12 mood-print-looks#risograph",
+        "book-interiors 07/one-hand-one-voice"
+      ]
+    },
+    {
+      "id": "soft-chalk-pastel-illustration",
+      "role": "illustration",
+      "name": "Soft Chalk & Pastel Illustration",
+      "summary": "Velvety pastel and pencil texture with quiet warm light and gentle low-contrast detail.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "prompt-journal",
+        "chapter-book",
+        "early-reader"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "form_axes": {
+        "palette": {
+          "default": "oat-rose-sage",
+          "randomize": true,
+          "options": [
+            "oat-rose-sage",
+            "dusk-lilac",
+            "seaside-pastel"
+          ]
+        },
+        "lighting": {
+          "default": "soft-window",
+          "randomize": true,
+          "options": [
+            "soft-window",
+            "dusk-glow",
+            "morning-mist"
+          ]
+        },
+        "surface": {
+          "default": "toothy-pastel",
+          "randomize": true,
+          "options": [
+            "toothy-pastel",
+            "pencil-grain",
+            "chalk-blend"
+          ]
+        }
+      },
+      "quality_checks": [
+        "quiet-zone-clear",
+        "no-lettering-in-art",
+        "low-contrast-under-text"
+      ],
+      "evidence": [
+        "book-interiors 02/leading-ratio",
+        "book-interiors 07/one-hand-one-voice"
+      ]
+    },
+    {
+      "id": "watercolor-ink-storybook",
+      "role": "illustration",
+      "name": "Watercolor & Ink Storybook",
+      "summary": "Loose ink line with transparent watercolor washes, wet edges and airy paper.",
+      "medium": "raster",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-botanical-general",
+        "surfaces-materials-finishes#surfaces-materials-finishes-water-ripples",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "early-reader",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "recommended_routes": [
+        "image-tools-ai",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_illustration",
+      "form_axes": {
+        "palette": {
+          "default": "air-pastoral",
+          "randomize": true,
+          "options": [
+            "air-pastoral",
+            "twilight-wash",
+            "seaside-wash"
+          ]
+        },
+        "lighting": {
+          "default": "bright-day",
+          "randomize": true,
+          "options": [
+            "bright-day",
+            "mist-light",
+            "golden-studio"
+          ]
+        },
+        "surface": {
+          "default": "wet-paper",
+          "randomize": true,
+          "options": [
+            "wet-paper",
+            "crisp-wash",
+            "ink-bleed"
+          ]
+        }
+      },
+      "quality_checks": [
+        "one-drawing-hand",
+        "quiet-zone-clear",
+        "no-lettering-in-art"
+      ],
+      "evidence": [
+        "book-interiors 01/picture-book-family",
+        "book-interiors 07/one-hand-one-voice"
+      ]
+    }
+  ]
+}

@@ -18,10 +18,12 @@ import (
 	"github.com/disintegration/imaging"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/discovery"
+	corestorage "github.com/vrooli/api-core/storage"
 	aigatewayclient "github.com/vrooli/vrooli/packages/ai-gateway-client-go"
 
 	"image-tools/internal/backends"
 	"image-tools/internal/models"
+	"image-tools/internal/photocategories"
 	"image-tools/internal/technique"
 
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/routing"
@@ -45,7 +47,7 @@ const visionMaxImageEdge = 1536
 // visionPrompts is the question asked for each vision operation.
 var visionPrompts = map[string]string{
 	"caption":          "Describe this image in one or two sentences. Name the main subject, its colours, the setting and any readable text. Output only the description.",
-	"tagging":          `List 15 short descriptive tags for this image: subject, colours, setting, objects, mood. Output only a JSON array of strings.`,
+	"tagging":          `List 15 short descriptive tags for this image: subject, colours, setting, objects, mood. Also include every clearly applicable broad photo-library category from the supported labels. Include a category label only when the image supports it. Keep the descriptive tags and category labels together in one JSON array of strings. Output only the JSON array.`,
 	"object_detection": `Detect every distinct object you can see. Output only a JSON array of {"label": "<object>", "bbox_2d": [x1, y1, x2, y2]} with one entry per object and coordinates on a 0 to 1000 grid measured from the top-left corner of the image.`,
 }
 
@@ -83,17 +85,21 @@ type VisionRequest struct {
 
 // VisionAnswer is the model's reply and what the gateway recorded about the call.
 type VisionAnswer struct {
-	Text        string
-	Model       string
-	Provider    string
-	EventID     string
-	Status      string
-	LatencyMS   int64
-	CostUSD     float64
-	CostKnown   bool
-	InputTokens int64
-	OutputToken int64
-	Capacity    string
+	Text               string
+	Model              string
+	Provider           string
+	ArtifactID         string
+	ArtifactRevision   string
+	ArtifactDigestKind string
+	ArtifactDigest     string
+	EventID            string
+	Status             string
+	LatencyMS          int64
+	CostUSD            float64
+	CostKnown          bool
+	InputTokens        int64
+	OutputToken        int64
+	Capacity           string
 }
 
 type visionClient struct {
@@ -174,15 +180,19 @@ func (c *visionClient) Ask(ctx context.Context, req VisionRequest) (VisionAnswer
 	msg := resp.Msg
 	evidence := msg.GetEvidence()
 	answer = VisionAnswer{
-		Text:        msg.GetOutputText(),
-		Model:       evidence.GetSelectedModel(),
-		Provider:    evidence.GetSelectedProvider(),
-		EventID:     evidence.GetEventId(),
-		Status:      evidence.GetStatus(),
-		LatencyMS:   evidence.GetLatencyMs(),
-		InputTokens: evidence.GetInputTokens(),
-		OutputToken: evidence.GetOutputTokens(),
-		Capacity:    evidence.GetCapacityVerdict(),
+		Text:               msg.GetOutputText(),
+		Model:              evidence.GetSelectedModel(),
+		Provider:           evidence.GetSelectedProvider(),
+		ArtifactID:         evidence.GetSelectedArtifactId(),
+		ArtifactRevision:   evidence.GetSelectedArtifactRevision(),
+		ArtifactDigestKind: evidence.GetSelectedArtifactDigestKind(),
+		ArtifactDigest:     evidence.GetSelectedArtifactDigest(),
+		EventID:            evidence.GetEventId(),
+		Status:             evidence.GetStatus(),
+		LatencyMS:          evidence.GetLatencyMs(),
+		InputTokens:        evidence.GetInputTokens(),
+		OutputToken:        evidence.GetOutputTokens(),
+		Capacity:           evidence.GetCapacityVerdict(),
 	}
 	if cost := evidence.GetCostEstimate(); cost > 0 && !req.Local {
 		answer.CostUSD, answer.CostKnown = cost, true
@@ -230,6 +240,9 @@ func executeVision(ctx context.Context, gateway VisionGateway, backend string, l
 	if !ok {
 		return backends.Result{}, fmt.Errorf("ai: backend %q does not serve %q", backend, req.Operation)
 	}
+	if req.Operation == "tagging" {
+		prompt += " Supported category labels: " + strings.Join(photocategories.Keys(), ", ") + "."
+	}
 	role := strings.TrimSpace(req.Model.Runtime.GatewayRole)
 	if role == "" {
 		return backends.Result{}, fmt.Errorf("ai: model %q has no runtime.gateway_role", req.Model.ID)
@@ -258,7 +271,7 @@ func executeVision(ctx context.Context, gateway VisionGateway, backend string, l
 	if err != nil {
 		return backends.Result{Meta: attempt}, fmt.Errorf("ai: %s answer from role %q is unusable: %w", req.Operation, role, err)
 	}
-	if err := os.WriteFile(req.Output.LocalPath, payload, 0o644); err != nil {
+	if err := corestorage.WriteFileAtomic(req.Output.LocalPath, payload, 0o644); err != nil {
 		return backends.Result{Meta: attempt}, fmt.Errorf("ai: write %s output: %w", req.Operation, err)
 	}
 	meta := map[string]string{
@@ -270,6 +283,12 @@ func executeVision(ctx context.Context, gateway VisionGateway, backend string, l
 	}
 	if answer.Model != "" {
 		meta["model"] = answer.Model
+	}
+	if answer.ArtifactID != "" && answer.ArtifactRevision != "" && answer.ArtifactDigestKind != "" && answer.ArtifactDigest != "" {
+		meta["gateway_artifact_id"] = answer.ArtifactID
+		meta["gateway_artifact_revision"] = answer.ArtifactRevision
+		meta["gateway_artifact_digest_kind"] = answer.ArtifactDigestKind
+		meta["gateway_artifact_digest"] = answer.ArtifactDigest
 	}
 	if answer.Capacity != "" {
 		meta["gateway_capacity_verdict"] = answer.Capacity

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"path"
 	"regexp"
 	"strings"
@@ -319,12 +320,23 @@ func buildIconBlock(brandSlug string, version int) string {
 }
 
 // rewriteMetaImage updates a property/name meta tag's content in place.
-func rewriteMetaImage(html, key, value string) string {
-	return metaPattern.ReplaceAllStringFunc(html, func(m string) string {
+func rewriteMetaImage(document, key, value string) string {
+	updated := false
+	result := metaPattern.ReplaceAllStringFunc(document, func(m string) string {
 		parts := metaPattern.FindStringSubmatch(m)
 		if len(parts) != 6 || !strings.EqualFold(parts[2], key) {
 			return m
 		}
-		return parts[1] + parts[2] + parts[3] + value + parts[5]
+		updated = true
+		return parts[1] + parts[2] + parts[3] + html.EscapeString(value) + parts[5]
 	})
+	if updated || !headClose.MatchString(result) {
+		return result
+	}
+	attribute := "name"
+	if strings.HasPrefix(strings.ToLower(key), "og:") {
+		attribute = "property"
+	}
+	tag := fmt.Sprintf(`<meta %s="%s" content="%s" />`, attribute, html.EscapeString(key), html.EscapeString(value))
+	return headClose.ReplaceAllString(result, tag+"\n</head>")
 }

@@ -25,7 +25,18 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		}
 		return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{Summary: []string{resp.Msg.EvaluatorVersion}, Results: lines})
 	}
-	group, err := cliapp.LoadFromManifest(manifest, "quality", map[string]func(cliapp.RunContext) error{"QualityService.ListQualityProfiles": profiles})
+	report := func(ctx cliapp.RunContext) error {
+		hc, base := cliapp.NewConnectHTTPClient(core)
+		resp, err := qualityconnect.NewQualityServiceClient(hc, base).GetEvaluationReport(context.Background(), connect.NewRequest(&qualityv1.GetEvaluationReportRequest{JobId: ctx.Positional("job_id")}))
+		if err != nil {
+			return err
+		}
+		return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{Summary: []string{fmt.Sprintf("Quality report for %s; passed=%t", resp.Msg.JobId, resp.Msg.Passed)}})
+	}
+	group, err := cliapp.LoadFromManifest(manifest, "quality", map[string]func(cliapp.RunContext) error{
+		"QualityService.ListQualityProfiles": profiles,
+		"QualityService.GetEvaluationReport": report,
+	})
 	if err != nil {
 		return group, fmt.Errorf("quality: %w", err)
 	}

@@ -1,0 +1,35 @@
+{
+  "schema": "vrooli.outreach.proof-sources/v1",
+  "proof_asset": "o14-market-scan-sample",
+  "campaign": "o14-market-scan-buyers",
+  "retrieved_at": "2026-12-15",
+  "decision_context": "Illustrative: a 3-person marketing agency selecting a scheduling tool",
+  "sources": [
+    {
+      "url": "https://calendly.com/pricing",
+      "http_status": 200,
+      "title": "Pricing | Calendly",
+      "retrieved_at": "2026-12-15",
+      "facts_used": [
+        "Free plan listed as Always free with one event type, one calendar connection, one-on-one scheduling, customizable booking page and browser extension",
+        "Standard listed at $10/seat/month with Save 17% prompt; Teams listed at $16/seat/month with Save 20%",
+        "Enterprise listed from $15k/yr, starts at 50 seats"
+      ],
+      "caution": "Pricing page copy is dynamic and may change; annual-billing prompt must be read at purchase."
+    },
+    {
+      "url": "https://cal.com/pricing",
+      "http_status": 200,
+      "title": "Pricing | Cal.com",
+      "retrieved_at": "2026-12-15",
+      "facts_used": [
+        "Free plan listed as Free forever; comparison lists unlimited links, unlimited calendar connections and unlimited meetings",
+        "Teams listed at $12 per user/month (Yearly, Save 25%); Organizations listed at $28 per user/month (Yearly, Save 25%)",
+        "Teams feature list includes shared availability, round-robin scheduling, managed/collective links, routing forms and booking analytics"
+      ],
+      "caution": "Pricing page copy is dynamic and may change; yearly plan label must be read at purchase."
+    }
+  ],
+  "external_effects": "none",
+  "note": "Sample proof asset. No affiliate relationship, no checkout, no client claim and no performance guarantee."
+}

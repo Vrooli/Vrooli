@@ -107,6 +107,22 @@ func runStudioCommand(core *cliapp.ScenarioApp, args []string) error {
 		*localOnly = true
 	}
 	positionals := fs.Args()
+	if *requestJSON != "" && (verb == "write" || verb == "preview" || verb == "save") {
+		if len(positionals) != 0 {
+			return errors.New("put the message inside --request-json; positional text would be ignored")
+		}
+		var conflicting string
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "request-json", "json", "wait", "timeout", "preview":
+			default:
+				conflicting = f.Name
+			}
+		})
+		if conflicting != "" {
+			return fmt.Errorf("--%s cannot be combined with --request-json; put request fields inside the JSON", conflicting)
+		}
+	}
 	if *summary && verb != "history" {
 		return errors.New("--summary is only for history")
 	}
@@ -507,7 +523,9 @@ Commands:
 Wait for a draft, recovery, preview or status with --wait and an optional --timeout 10m. A timeout leaves the run active.
 Common flags: --json, --request-json, --message, --situation, --draft,
 --context, --voice, --fact (repeatable), --opening, --model, --local-only, --research, --research-query, --source-url, --browser-source, --count (1 or 2), --mode.
+With --request-json, put all writing fields in the JSON; --wait and --json remain available.
 --browser-source takes JSON with url, retrievedAt (RFC3339), excerpt and optional title. Works with --local-only.
 The --model value is a governed gateway role: write.default, write.human,
-write.diverse or write.cadence (local, noncommercial only). Local-only and research cannot be combined.`)
+write.diverse or write.cadence (local, noncommercial only). Local-only and research cannot be combined.
+Standalone social posts receive a model review; explicitly local social runs also receive a blind cold-read. These calls add latency, and hosted reviews may cost more.`)
 }

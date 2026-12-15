@@ -117,6 +117,19 @@
       }
     },
     {
+      "id": "capture-source-image",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "evaluate": {
+          "expression": "document.querySelector('[data-testid=\"workspace-canvas-image\"]')?.getAttribute('src') ?? (() => { throw new Error('The source canvas image is missing'); })()",
+          "store_result": "naturalizeSourceSrc"
+        },
+        "metadata": {
+          "label": "Record the source canvas image"
+        }
+      }
+    },
+    {
       "id": "select-naturalize",
       "action": {
         "type": "ACTION_TYPE_CLICK",
@@ -169,6 +182,18 @@
           "label": "Naturalize completes and composes into the canvas (no install gate)"
         }
       }
+    },
+    {
+      "id": "assert-result-image-composed",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "evaluate": {
+          "expression": "(() => { const img = document.querySelector('[data-testid=\"workspace-canvas-image\"]'); const source = '${@store/naturalizeSourceSrc}'; if (!img || img.getAttribute('src') === source) throw new Error('Naturalize did not replace the source canvas image'); return img.decode().then(() => { if (!img.complete || img.naturalWidth < 1 || img.naturalHeight < 1 || img.getAttribute('src') === source) throw new Error('Naturalize result is not decoded on the canvas'); return { src: img.getAttribute('src'), width: img.naturalWidth, height: img.naturalHeight }; }); })()"
+        },
+        "metadata": {
+          "label": "Verify the decoded Naturalize result is the canvas image"
+        }
+      }
     }
   ],
   "edges": [
@@ -211,6 +236,12 @@
     {
       "id": "e7",
       "source": "wait-canvas-image",
+      "target": "capture-source-image",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e7a",
+      "source": "capture-source-image",
       "target": "select-naturalize",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
@@ -230,6 +261,12 @@
       "id": "e10",
       "source": "run-naturalize",
       "target": "assert-succeeded",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e11",
+      "source": "assert-succeeded",
+      "target": "assert-result-image-composed",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]

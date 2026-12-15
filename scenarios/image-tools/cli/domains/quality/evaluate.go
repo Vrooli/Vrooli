@@ -20,6 +20,7 @@ import (
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	qualityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality"
+	qualityconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality/quality_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -99,27 +100,11 @@ func evaluate(ctx context.Context, core *cliapp.ScenarioApp, manifestPath, basel
 	if job.GetState() != jobsv1.JobState_JOB_STATE_SUCCEEDED {
 		return nil, fmt.Errorf("quality job %s: %s", sub.JobId, job.GetError())
 	}
-	req, err = http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/v1/blobs/"+job.GetResultRef(), nil)
+	report, err := qualityconnect.NewQualityServiceClient(hc, base).GetEvaluationReport(ctx, connect.NewRequest(&qualityv1.GetEvaluationReportRequest{JobId: job.GetId()}))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read quality report: %w", err)
 	}
-	resp, err = hc.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("read quality report: HTTP %d", resp.StatusCode)
-	}
-	raw, err = io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	if err != nil {
-		return nil, err
-	}
-	report := &qualityv1.EvaluationReport{}
-	if err = protojson.Unmarshal(raw, report); err != nil {
-		return nil, err
-	}
-	return report, nil
+	return report.Msg, nil
 }
 
 func jobState(job *jobsv1.Job) string {

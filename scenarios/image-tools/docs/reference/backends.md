@@ -107,7 +107,7 @@ regenerate. A test (`TestBackendsDocHostToolMatrixUpToDate`) fails the build if
 it drifts. Host tools are declared as data in `internal/tools/<name>/tool.json`
 and surfaced (never auto-fetched) via `image-tools` `service.json` `hostTools`.
 
-<!-- BEGIN GENERATED HOST TOOL MATRIX source=api/internal/ai source_sha256=69977cf55f7da4c6041ced483c154f8e570bacc9f65da34c4f282c334a498233 block_sha256=fef2621b954207a7f19de4b76b195e1359f7f5f31c19fd61207d431149a08e9a -->
+<!-- BEGIN GENERATED HOST TOOL MATRIX source=api/internal/ai source_sha256=af03a0c946ad8f7d6e083fbc04135a26e6b5d3a329018fd914189dbe86b52921 block_sha256=fef2621b954207a7f19de4b76b195e1359f7f5f31c19fd61207d431149a08e9a -->
 | Backend (provider) | Host tool | Operations | Install / remediation |
 |---|---|---|---|
 | `diffusers` | `uv` | `text_to_image`, `image_to_image`, `inpaint`, `outpaint`, `background_replace`, `edit_instruct`, `face_swap`, `garment_replace` | `vrooli host install uv` |
@@ -156,7 +156,7 @@ or backend reassignment.
 | `mask_composite` | `mask-composite-lab-v1` | `builtin` | `default` | In-process Go; lays a second image (resampled to the first's size) into the first through a mask, with a grown, feathered seam. The hair-style stage of a face swap runs on it. |
 | `normal_map` | `normals-from-depth` | `computed` | `default` | In-process Go math; no weights or host provisioning. |
 | `nsfw_classify` | `falconsai-nsfw` + `adamcodd-vit-nsfw` | `onnxruntime` | `default` | Embedded ONNX sidecar; the shared review profile supplies both classifiers and their bars. CPU-capable. |
-| `object_detection` | `florence-2` | `florence-transformers` | `quality` | Same worker and checkpoint as `caption`. `yolox-tiny` is a fast fixed-vocabulary alternative (verdict `works`, 80 COCO labels, 0.2-0.3 s on the CPU; fixed 2026-11-23 by decoding the raw head in the sidecar). |
+| `object_detection` | `florence-2` | `florence-transformers` | `quality` | Same worker and checkpoint as `caption`. The dated sample comparison boxes a guinea pig at 0.70 IoU but labels it “hamster”; no confidence is emitted. `yolox-tiny` is a fast fixed-vocabulary alternative (80 COCO labels, 0.2-0.3 s on CPU; its sidecar raw-head decode was fixed 2026-11-23); on that sample it labels the guinea pig “dog” at about 0.64 IoU. Neither result establishes pet identity. Both models' current rights records are `unknown`, so runtime rights checks can refuse local execution pending exact artifact review. |
 | `object_removal` | `big-lama` | `onnxruntime` | `quality` | Embedded ONNX sidecar; CPU-capable. `mi-gan` (`iopaint` CLI) is disabled: the IOPaint backend needs a manual pip/pipx install. |
 | `ocr` | `paddleocr` | `onnxruntime` | `quality` | Embedded ONNX sidecar (`ocr.py`, PP-OCRv5 detector + recogniser, no OpenCV); CPU-capable (about 15-40 s on a large photo). Tesseract (`library-cgo`) stays selectable. |
 | `old_photo_restore` | `ms-bringing-old-photos` (disabled) | `python-sidecar` | `default` | **Not promoted** — needs a scratch-repair + colour + face pipeline; `face_restore` covers the face stage alone. |
@@ -385,8 +385,11 @@ private, lock-pinned uv venv that image-tools builds on start (see
 to provision is `uv` itself:
 
 ```bash
-vrooli host install uv   # then (re)start image-tools; it builds the venv from the lock
+vrooli host install uv
 ```
+
+Restart Image Tools after provisioning; startup builds the private venv from
+the committed lock.
 
 The exact, fully-pinned + hashed dependency set lives in
 `api/internal/pydeps/requirements.lock` (governed in SDA, regenerated with the

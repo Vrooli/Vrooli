@@ -49,24 +49,49 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 ## Entries
 
+### 2026-12-15 — Book-art presets are live; recipe/upscale gaps remain
+
+**Symptom:** The API build/restart blocker from deleted `video_*.go` handlers was repaired on 2026-12-15 (restored the tracked video handler files, restored the legacy `video_experiment_retention.go` owner loop into `internal/cleanup`, and adapted `video_jobs.go` to the current `diskpolicy.Request` API); `vrooli scenario restart image-tools` and `vrooli scenario wait image-tools` now succeed and live `image-tools models explain book_art_cover` / `book_art_illustration` select installed `flux-2-klein-4b` on local GPU.
+
+**Root cause / remaining gap:** Preset metadata declares generate → upscale(2×) → print_prep, but direct CLI `image-tools ai generate` still returns the raw generated pixel size; the durable recipe API advances the stages, while proof pipelines that call `ai generate` must follow with explicit `upscale`/`print_prep` and record that they did so.
+
+**Workaround:** Use the preset/recipe path (`image-tools ai book-art-cover|book-art-illustration --width-in ... --height-in ...` or `/api/v1/recipes`) for print-ready output, or run deterministic `image-tools ops print-prep` after a raw generation and record the effective pixel size/source detail honestly.
+
+**Real fix:** Make the CLI preset verbs advance the declared recipe stages (or clearly report the recipe handle) so proof callers cannot accidentally bypass upscale/print_prep.
+
+**Owner:** Image Tools recipes/CLI owner.
+
+**Refs:** `api/handlers/ops/video_*.go`, `api/internal/cleanup/video_experiment_retention.go`, `api/handlers/ops/video_jobs.go`, `docs/guides/book-art.md`.
+
 ### 2026-11-24 — Book-art presets do not auto-chain their declared post-steps
 
 **Symptom:** A `book_art_*` submit creates only a text-to-image job. It does not
-automatically upscale and print-prepare the retained result.
+automatically upscale and print-prepare the retained result. `print_prep` can
+now be submitted as its own retained CPU job from a stored image reference, but
+the preset still does not advance between stages.
 
 **Root cause:** Preset metadata can declare ordered `post_steps`, and the
 deterministic op runner executes `print_prep`, but the durable job contract owns
 one operation per job. The saved-look compiler does not execute cross-lane AI
 and compute graphs as one retained recipe.
 
-**Workaround:** A consumer runs the preset, retrieves the output blob, submits
-`upscale` if needed, then submits `print_prep` with the book trim dimensions and
-carries each returned blob reference forward. See
+**Workaround:** A consumer runs the preset, submits `upscale` if needed, then
+queues `print_prep` from the retained result reference and carries each job
+result reference forward. See
 [`../guides/book-art.md`](../guides/book-art.md).
 
 **Real fix:** Implement one replayable image-tools recipe/job orchestration
 contract that runs the declared steps in order, pins inputs and outputs, and
-surfaces final print-prep metrics without bypassing normal admission.
+surfaces final print-prep metrics without bypassing normal admission. The
+stored print-prep child job is an implementation slice, not the coordinator.
+
+**Status (2026-12-10):** The durable recipe coordinator now advances the
+declared stages, and the `ai book-art-*` CLI uses that route to wait for the
+final PNG and return a stage receipt with resolved print metrics. Live CLI
+acceptance remains unverified: the supported scenario restart currently fails
+because the UI runtime cannot resolve `compression` from `@vrooli/api-base`.
+Evidence is in `.vrooli/work/design-capability-maturation/evidence/BK-29.md`;
+the lifecycle repair candidate is in that effort's `INBOX.md`.
 
 **Owner:** Image Tools.
 
@@ -1025,6 +1050,14 @@ CLI/UI/params surfaces. Design, schema, and gates:
 `api/internal/ai/provider_catalog.go`, `cli/domains/{ai,ops}/register.go`,
 `ui/src/features/workspace/*Catalog.ts`.
 
+**Resolution (2026-07-06; confirmed by D1/D13 in `MATURATION-PLAN.md`):** The
+capability manifests now declare the operation set and generate the UI catalog,
+CLI tables, typed parameter views, and wire binding. The separate
+`internal/operations` package was deleted; the manifest's `engine` and `family`
+replace its former registry/category split. The CLI manifest still lacks a
+generated-handler family binding; that narrower discovery gap is tracked in the
+2026-11-19 entry above and remains open.
+
 ### 2026-07-05 — Requirements ledger still cites retired packages
 
 **Symptom:** The requirements registry marks 50 validations `failing` while every
@@ -1046,6 +1079,11 @@ re-derive `failing` flags from actual runs. Tracked as D2 in
 **Owner:** unassigned.
 
 **Refs:** `requirements/*/module.json`, `requirements/index.json`.
+
+**Resolution (2026-07-05; confirmed by D2 in `MATURATION-PLAN.md`):** Dead
+validation paths were removed or remapped, and statuses were re-derived from
+real runs. This entry records the earlier state; it is not a current
+requirements-ledger defect.
 
 ### 2026-07-05 — Orphan tables `attachments` and `notes` — RESOLVED 2026-07-05
 
@@ -1152,7 +1190,7 @@ tables. Tests cover application, idempotence, ordering, and rollback-on-failure.
 
 **Root cause:** ONNX Runtime's arena failure text in the reproduced case does not identify the allocator's device. The same arena mechanism can also serve host allocations, so the text alone is insufficient to distinguish GPU exhaustion from host memory pressure.
 
-**Workaround:** Allow more admitted GPU headroom or select CPU explicitly for a CPU-capable model. The controlled synthetic reproduction is at `/media/matthalloran8/Elements/.vrooli-video-benchmarks/recorded-runs/onnx-arena-fallback-20261201/`.
+**Workaround:** Allow more admitted GPU headroom or select CPU explicitly for a CPU-capable model. The controlled synthetic reproduction is at `/media/matthalloran8/Elements/vrooli-research/image-tools-foundation/video-model-experiments/recorded-runs/onnx-arena-fallback-20261201/`.
 
 **Real fix:** Obtain trustworthy allocator/device attribution across the ONNX boundary, then test GPU exhaustion, host exhaustion, lease release, and CPU readmission end to end. Do not infer GPU attribution merely from the arena function name.
 

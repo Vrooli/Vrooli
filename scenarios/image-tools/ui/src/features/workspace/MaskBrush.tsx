@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from "react";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
-import { Slider } from "../../components/ui/slider";
+import { ResettableSlider } from "../../components/ui/ResettableSlider";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -228,19 +230,19 @@ export function MaskBrush({ imageUrl, onMask, image = null, selectionClient }: M
         <span className="text-xs font-medium text-app-foreground">
           {t(strings.workspace.mask.title)}
         </span>
-        <button
+        <RclButton
           type="button"
           data-testid={selectors.workspace.mask.clear}
           onClick={clear}
           className="text-xs text-app-primary underline"
         >
           {t(strings.workspace.mask.clear)}
-        </button>
+        </RclButton>
       </div>
       <p className="text-xs text-app-muted-foreground">{t(strings.workspace.mask.hint)}</p>
 
       {!uploadedName && (
-        <MaskSelectByName image={image} client={selectionClient} onSelected={(selected, phrase) => void applySelection(selected, phrase)} />
+        <MaskSelectByName image={image} client={selectionClient} onSelected={(selected, phrase) => void applySelection(selected, phrase)}  />
       )}
 
       {/* The box hugs the picture so the paint layer (inset-0) covers exactly the pixels
@@ -269,7 +271,7 @@ export function MaskBrush({ imageUrl, onMask, image = null, selectionClient }: M
       )}
 
       {!uploadedName && (
-        <Slider
+        <ResettableSlider
           label={t(strings.workspace.mask.brushSize)}
           value={brush}
           min={MIN_BRUSH}
@@ -284,7 +286,7 @@ export function MaskBrush({ imageUrl, onMask, image = null, selectionClient }: M
 
       <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
         <span>{t(strings.workspace.mask.uploadLabel)}</span>
-        <input
+        <RclInput
           data-testid={selectors.workspace.mask.upload}
           type="file"
           accept="image/*"

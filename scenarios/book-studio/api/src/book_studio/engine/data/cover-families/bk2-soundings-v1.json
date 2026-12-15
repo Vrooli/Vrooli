@@ -1,0 +1,39 @@
+{
+  "family_id": "bk2-soundings-v1",
+  "book_id": "BK2",
+  "composition": "soundings",
+  "palette": {
+    "paper": "#F3EEE2",
+    "ink": "#233C3B",
+    "accent": "#A85E46",
+    "rule": "#A85E46"
+  },
+  "type_pairing": {
+    "display": "Georgia, serif",
+    "body": "Arial, sans-serif",
+    "audit": "CSS system font stacks only; no font files bundled. Licensing and glyph coverage are not audited."
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      48,
+      205,
+      220,
+      350
+    ],
+    "artSlot": [
+      275,
+      390,
+      325,
+      440
+    ],
+    "artScale": 1.08,
+    "displaySize": 46,
+    "titleAlign": "left"
+  },
+  "art_asset": "assets/covers/nb7/BK2/bk2-soundings-v1.svg",
+  "source_family": "families/BK2/soundings/family.json",
+  "art_sha256": "deb9bc8c1824348f3aa388deff11c2fcd653c456cfe4730d01e2f1efb39ff076",
+  "rights": "Original SVG geometry created for this family; no external assets."
+}

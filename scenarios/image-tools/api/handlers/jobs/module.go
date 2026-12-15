@@ -132,18 +132,18 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        jobsconnect.JobsServiceListJobsProcedure,
 		Method:      "POST",
 		Summary:     "List recent jobs",
-		Description: "Returns recent durable jobs, newest first.",
+		Description: "Returns recent durable jobs, newest first. Pass the returned next_cursor to continue through older jobs.",
 		Category:    "jobs",
 		Request: &module.Schema{
 			Type:       "object",
-			Properties: map[string]string{"limit": "int32 (0 = server default)"},
+			Properties: map[string]string{"limit": "int32 (0 = server default)", "cursor": "opaque cursor from the previous page"},
 		},
 		Response: &module.Schema{
 			Type:       "object",
-			Properties: map[string]string{"jobs": "array<Job>"},
+			Properties: map[string]string{"jobs": "array<Job>", "next_cursor": "opaque cursor; empty when complete"},
 		},
 		Examples: []module.Example{
-			{Name: "List jobs", Curl: "curl http://localhost:${API_PORT}/vrooli.image_tools.v1.jobs.JobsService/ListJobs -H 'Content-Type: application/json' -d '{\"limit\":20}'"},
+			{Name: "List jobs", Curl: "curl http://localhost:${API_PORT}/vrooli.image_tools.v1.jobs.JobsService/ListJobs -H 'Content-Type: application/json' -d '{\"limit\":20,\"cursor\":\"<previous next_cursor>\"}'"},
 		},
 	},
 	{

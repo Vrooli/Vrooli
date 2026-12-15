@@ -11,7 +11,21 @@ import {
 
 export const API_BASE = resolveApiBase();
 const REST_API_BASE = resolveApiBase({ appendSuffix: true });
-const PROTO_READ_OPTIONS = { ignoreUnknownFields: true } as const;
+const PROTO_READ_OPTIONS = Object.freeze({ ignoreUnknownFields: true });
+
+/** Check the JSON value subset accepted by protobuf's protojson decoder. */
+export function toJsonValue(value: unknown): JsonValue {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") {
+    if (Number.isFinite(value)) return value;
+    throw new TypeError("Expected finite JSON number");
+  }
+  if (Array.isArray(value)) return value.map(toJsonValue);
+  if (typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, toJsonValue(item)]));
+  }
+  throw new TypeError("Expected JSON value");
+}
 
 export const transport = createScenarioConnectTransport({ baseUrl: API_BASE });
 
@@ -40,7 +54,7 @@ export function makeApiError(code: string, message: string, status = 500): ApiEr
 export async function decodeApiError(res: Response): Promise<ApiError> {
   let envelope: ErrorEnvelope;
   try {
-    const json = (await res.json()) as JsonValue;
+    const json = toJsonValue(await res.json());
     envelope = fromJson(ErrorEnvelopeSchema, json, PROTO_READ_OPTIONS);
   } catch {
     envelope = create(ErrorEnvelopeSchema, {

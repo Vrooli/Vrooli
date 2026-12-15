@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Form } from "@vrooli/react-component-library/Form/1";
+import { FormActions } from "@vrooli/react-component-library/FormActions/1";
+import { FormSection } from "@vrooli/react-component-library/FormSection/1";
+import { createFormStore, useFormStore } from "@vrooli/react-component-library/FormStore/1";
 import { useQuery } from "@tanstack/react-query";
 import { NavLink } from "react-router-dom";
 import { Camera, ImageUp, Link2, ScanText, Sparkles, Upload } from "lucide-react";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EmptyState } from "../../components/ui/empty-state";
 import { LumeMark } from "../../components/ui/lume-mark";
 import { selectors } from "../../consts/selectors";
@@ -57,14 +63,14 @@ interface IntentTileProps {
 function IntentTile({ name, label, Icon, needsModel, onClick }: IntentTileProps) {
   const { t } = useTranslation();
   return (
-    <button
+    <RclButton
       type="button"
       data-testid={selectors.home.tile({ name })}
       onClick={onClick}
       className="group flex min-h-touch items-center gap-3 rounded-panel border border-app-border bg-app-surface px-3 py-3 text-left transition-colors hover:border-app-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/50"
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-app-surface-muted text-app-brand">
-        <Icon aria-hidden="true" className="h-5 w-5" />
+        <Icon aria-hidden="true" className="h-5 w-5"  />
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-medium text-app-foreground">{label}</span>
@@ -72,7 +78,7 @@ function IntentTile({ name, label, Icon, needsModel, onClick }: IntentTileProps)
           <span className="text-[11px] text-app-muted-foreground">{t(strings.home.needsModel)}</span>
         ) : null}
       </span>
-    </button>
+    </RclButton>
   );
 }
 
@@ -104,7 +110,8 @@ export function HomeLaunchpad() {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
   const [firstRun, setFirstRun] = useState(readFirstRun);
-  const [imageURL, setImageURL] = useState("");
+  const [linkForm] = useState(() => createFormStore({ initialValues: { url: "" } }));
+  const imageURL = useFormStore(linkForm, "url");
   const [importingLink, setImportingLink] = useState(false);
   const [linkError, setLinkError] = useState("");
   const [sampleError, setSampleError] = useState(false);
@@ -161,14 +168,13 @@ export function HomeLaunchpad() {
     openFile(event.dataTransfer.files[0] ?? null);
   };
 
-  const submitImageLink = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!imageURL.trim() || importingLink) return;
+  const submitImageLink = async (url: string) => {
+    if (!url.trim() || importingLink) return;
     setImportingLink(true);
     setLinkError("");
     try {
-      const file = await importImageLink(imageURL.trim());
-      setImageURL("");
+      const file = await importImageLink(url.trim());
+      linkForm.reset();
       openFile(file);
     } catch (error) {
       setLinkError(error instanceof Error ? error.message : String(error));
@@ -200,7 +206,7 @@ export function HomeLaunchpad() {
           keyboard open the file picker); the explicit actions are siblings so
           there are no nested interactive elements. */}
       <div className="flex flex-col gap-3">
-        <button
+        <RclButton
           type="button"
           data-testid={selectors.home.dropzone}
           aria-label={t(strings.home.entry.title)}
@@ -219,7 +225,7 @@ export function HomeLaunchpad() {
           ].join(" ")}
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-app-surface-muted text-app-brand">
-            <ImageUp aria-hidden="true" className="h-6 w-6" />
+            <ImageUp aria-hidden="true" className="h-6 w-6"  />
           </span>
           <span className="flex flex-col gap-1">
             <span className="text-base font-medium text-app-foreground">
@@ -227,7 +233,7 @@ export function HomeLaunchpad() {
             </span>
             <span className="text-xs text-app-muted-foreground">{t(strings.home.entry.hint)}</span>
           </span>
-        </button>
+        </RclButton>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <Button data-testid={selectors.home.chooseButton} onClick={() => fileInputRef.current?.click()}
             shape="square">
@@ -255,36 +261,37 @@ export function HomeLaunchpad() {
             {t(strings.home.entry.sample)}
           </Button>
         </div>
-        <form
-          onSubmit={(event) => {
-            void submitImageLink(event);
-          }}
-          className="mx-auto flex w-full max-w-2xl flex-col gap-2 rounded-panel border border-app-border bg-app-surface p-3 sm:flex-row">
-          <label className="sr-only" htmlFor="home-image-url">{t(strings.home.entry.linkLabel)}</label>
-          <input
-            id="home-image-url"
-            type="url"
-            inputMode="url"
-            autoComplete="url"
-            placeholder={t(strings.home.entry.linkPlaceholder)}
-            value={imageURL}
-            onChange={(event) => setImageURL(event.target.value)}
-            disabled={importingLink}
-            className="min-h-touch min-w-0 flex-1 rounded-control border border-app-border bg-app-background px-3 text-sm text-app-foreground placeholder:text-app-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/50"
-          />
-          <Button type="submit" disabled={!imageURL.trim() || importingLink}
-            shape="square">
-            <Link2 aria-hidden="true" className="me-2 h-4 w-4" />
-            {importingLink ? t(strings.home.entry.importingLink) : t(strings.home.entry.importLink)}
-          </Button>
-        </form>
+        <Form
+          store={linkForm}
+          onSubmit={(values: { url: string }) => submitImageLink(values.url)}
+          className="mx-auto w-full max-w-2xl">
+          <FormSection title={<label htmlFor="home-image-url">{t(strings.home.entry.linkLabel)}</label>}>
+            <RclInput
+              id="home-image-url"
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              placeholder={t(strings.home.entry.linkPlaceholder)}
+              value={imageURL.value}
+              onChange={(event) => imageURL.setValue(event.target.value)}
+              disabled={importingLink}
+            />
+          </FormSection>
+          <FormActions align="start">
+            <Button type="submit" disabled={!imageURL.value.trim() || importingLink}
+              shape="square">
+              <Link2 aria-hidden="true" className="me-2 h-4 w-4" />
+              {importingLink ? t(strings.home.entry.importingLink) : t(strings.home.entry.importLink)}
+            </Button>
+          </FormActions>
+        </Form>
         {linkError ? <p role="alert" className="text-center text-sm text-app-danger">{linkError}</p> : null}
         {showFirstRun ? (
           <p data-testid={selectors.home.firstRun} className="text-center text-xs text-app-brand-strong">
             {t(strings.home.firstRun)}
           </p>
         ) : null}
-        <input
+        <RclInput
           ref={fileInputRef}
           data-testid={selectors.home.fileInput}
           type="file"
@@ -293,7 +300,7 @@ export function HomeLaunchpad() {
           onChange={(e) => openFile(e.target.files?.[0] ?? null)}
           className="sr-only"
         />
-        <input
+        <RclInput
           ref={cameraInputRef}
           data-testid={selectors.home.cameraInput}
           type="file"
@@ -378,7 +385,7 @@ export function HomeLaunchpad() {
         ) : null}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {SAMPLES.map((sample) => (
-            <button
+            <RclButton
               key={sample.key}
               type="button"
               data-testid={selectors.home.sample({ key: sample.key })}
@@ -390,11 +397,11 @@ export function HomeLaunchpad() {
                 alt=""
                 loading="lazy"
                 className="h-20 w-full rounded-control object-cover"
-              />
+               />
               <span className="truncate text-xs font-medium text-app-foreground">
                 {t(sample.labelKey)}
               </span>
-            </button>
+            </RclButton>
           ))}
         </div>
       </section>
@@ -433,7 +440,7 @@ export function HomeLaunchpad() {
           <ul data-testid={selectors.home.recentList} className="grid grid-cols-4 gap-2 sm:grid-cols-8">
             {recent.map((item, index) => (
               <li key={item.jobId}>
-                <button
+                <RclButton
                   type="button"
                   data-testid={selectors.home.recentItem({ index: index + 1 })}
                   onClick={() => void reopen(item)}
@@ -449,8 +456,8 @@ export function HomeLaunchpad() {
                     onError={(e) => {
                       e.currentTarget.closest("li")?.setAttribute("hidden", "true");
                     }}
-                  />
-                </button>
+                   />
+                </RclButton>
               </li>
             ))}
           </ul>

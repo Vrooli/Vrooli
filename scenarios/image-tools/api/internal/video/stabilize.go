@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 type stabilization struct {
@@ -22,7 +22,7 @@ func (t Tools) stabilization(ctx context.Context, input, output string, start, d
 	if !bytes.Contains(filters.Bytes(), []byte(" vidstabdetect ")) || !bytes.Contains(filters.Bytes(), []byte(" vidstabtransform ")) {
 		return stabilization{filter: "deshake=edge=mirror", method: "deshake"}, nil
 	}
-	directory, err := os.MkdirTemp(filepath.Dir(output), ".stabilize-")
+	directory, err := corestorage.CreateTempDir(filepath.Dir(output), ".stabilize-")
 	if err != nil {
 		return stabilization{}, err
 	}
@@ -31,7 +31,7 @@ func (t Tools) stabilization(ctx context.Context, input, output string, start, d
 		",vidstabdetect=shakiness=6:accuracy=12:result=transforms.trf", "-an", "-f", "null", "-")
 	t.ffmpegDir = directory
 	if err := runCommand(ctx, t.ffmpegCommand(ctx, args...), nil); err != nil {
-		_ = os.RemoveAll(directory)
+		_ = corestorage.RemoveTree(directory)
 		return stabilization{}, fmt.Errorf("analyze camera motion: %w", err)
 	}
 	maxShift := max(8, min(source.Width, source.Height)/24)

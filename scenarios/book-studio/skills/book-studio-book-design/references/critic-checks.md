@@ -1,0 +1,499 @@
+# Critic checks by severity
+
+Generated from `packages/book-interiors/critic-checks.jsonl`. Run `node packages/book-interiors/bin/rules.mjs checks list --applies <type>` for a filtered list.
+
+## blocker (17)
+
+- **`small-picture-text-band`** — No page is a small picture box with a text band under it.
+  - Pass: fail when, on a non-vignette page, image height is under 40 % of page height AND a centred text block sits below it; the book fails when 3 or more pages fail (the weak form is any 3 of the 8 weak-form-check-list tests)
+  - Applies: picture-book, board-book, early-reader, activity-workbook, chapter-book
+  - Measure: PDF geometry (image and text boxes per page, as in checks/pdf_image_bounds.py); fix: choose a page type from the template (full bleed with quiet zone, art page plus paper page, white spot) instead of the inline-figure-plus-caption chassis
+- **`art-share-spread-floor`** — Picture-led spreads carry enough art: white-ground spot spreads at least 25 % ink, every other spread a full or near-full painting.
+  - Pass: every spread at 25 % or more; at least half the spreads at 85 % or more (home family FB or HP is 6 to 9 of 12); weak form is 13 to 30 % of a single page
+  - Applies: picture-book, board-book, early-reader
+  - Measure: colour stats (non-white pixel share per spread) plus PDF geometry; fix: enlarge the art to the template page type; spot art feathered on white keeps 25 to 60 %
+- **`footprint-repeat-3`** — The art footprint changes: it is never identical on three consecutive spreads.
+  - Pass: no run of 3 or more consecutive spreads with the same quantised footprint
+  - Applies: picture-book, board-book, early-reader, activity-workbook, exercise-workbook
+  - Measure: PDF geometry; fix: rotate through the template page types; spend the 2 to 4 event spreads where the story changes
+- **`text-on-face-or-detail`** — Text never covers a face or busy detail.
+  - Pass: overlap area is 0 for balloons, captions and text blocks over faces; no text over the busiest 20 % of the art
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga
+  - Measure: OCR boxes plus a face detector; fix: move the block or regenerate the art with the zone reserved; re-letter after inks
+- **`longform-illustration-rate`** — An illustrated chapter book carries art at the rate of its age band.
+  - Pass: ages 6 to 9: an illustration about every other page, mostly spots; ages 9 to 12: a handful, about one per chapter; plates every 6 to 14 pages in the classic form; no art-free run over 30 pages
+  - Applies: chapter-book
+  - Measure: PDF geometry (images per page) plus source data; fix: schedule spots and plates from the template; add openers with a picture
+- **`nonfiction-hero-share`** — Each nonfiction spread has a hero picture at 40 to 100 % of the spread with a text plate flush to an art edge.
+  - Pass: hero 40 to 100 % of the spread; one text plate flush to an art edge; picture-share rises as age falls (about 80 % for the youngest)
+  - Applies: illustrated-nonfiction
+  - Measure: PDF geometry; fix: rebuild the spread from the hero zone plus modules grid
+- **`comic-art-share`** — Art covers 85 to 97 % of the page.
+  - Pass: 85 to 97 % (manga 88 to 97 %); the fake page with a small image and caption is far below
+  - Applies: comic-graphic-novel, manga
+  - Measure: colour stats plus PDF geometry; fix: rebuild the page on the three-tier grid
+- **`comic-balloon-over-face`** — No balloon overlaps a face.
+  - Pass: overlap 0
+  - Applies: comic-graphic-novel, manga
+  - Measure: OCR boxes plus a face detector; fix: reposition the balloon; reserve the text zone first
+- **`manga-rtl-order`** — Manga is right to left throughout.
+  - Pass: RTL page order; binding on the right; page 1 on the right; RTL cover layout and metadata; no mirrored-art-with-text flip
+  - Applies: manga
+  - Measure: file metadata (PDF /ViewerPreferences Direction R2L, epub page-progression-direction); fix: set RTL and re-letter if the art was mirrored
+- **`webtoon-canvas-spec`** — The canvas and slices meet the upload spec.
+  - Pass: width 800 px (690 and 700 observed); slices at most 1280 px tall; JPEG under 2 MB each and 20 MB per episode
+  - Applies: webtoon
+  - Measure: file metadata; fix: resize and recompress with one setting for the episode
+- **`webtoon-cut-in-white`** — Slices are cut only inside white pads.
+  - Pass: the cut row is background in every column (no panel, balloon or SFX crossed)
+  - Applies: webtoon
+  - Measure: colour stats (row at each slice boundary); fix: move the cut into a pad
+- **`workbook-print-ink-and-margins`** — KDP bleed trigger and margins hold for image pages.
+  - Pass: any edge-touching image means bleed for the whole file; art scaled to the bleed; inside margin 0.375 to 0.875 in by page count; outside, top, bottom at least 0.25 in (0.375 with bleed)
+  - Applies: activity-workbook, exercise-workbook, prompt-journal
+  - Measure: file metadata (TrimBox, BleedBox) plus PDF geometry; fix: enable bleed for the file or pull art inside the margins
+- **`print-trim-bleed-box`** — Trim and bleed boxes match the declared trim and bleed.
+  - Pass: page size is trim plus 0.125 in wide and trim plus 0.25 in tall when bleed is used, or exactly trim when it is not; the whole file is one or the other
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: file metadata (as checks pdf.trim_geometry); fix: regenerate the PDF at the template trim
+- **`print-safe-margins`** — Text and non-bleed art stay inside the safety margin.
+  - Pass: at least 0.5 in from trim (safety margin) with the inside margin by page count 0.375 to 0.875 in; outside, top, bottom at least 0.25 in (0.375 with bleed)
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: PDF geometry (as checks pdf.text_geometry); fix: pull the box inward
+- **`print-min-type-embedded`** — Type is at least 7 pt and every font is embedded.
+  - Pass: every span at least 7 pt (including text in images and on the cover); all fonts embedded without subset traps
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: file metadata; fix: embed the fonts and raise small text
+- **`print-image-dpi`** — Images are at least 300 dpi at placed size (600 for 1-bit).
+  - Pass: 300 dpi or more; 600 for line art; Book Studio gate rejects 139 dpi
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: file metadata (as checks pdf.image_bounds and the dpi gate); fix: regenerate or upscale line art first
+- **`print-single-pages`** — The interior is single pages, not spreads.
+  - Pass: every page is one trim-size page; spreads are two facing pages
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: file metadata; fix: split spreads into single pages
+
+## high (32)
+
+- **`art-height-on-plate-page`** — Where a plate-and-caption page is used the plate is large and flexes with the caption.
+  - Pass: plate 65 to 85 % of page height with a 15 to 20 % caption strip; 2 caption lines: 70 to 75 %; 4 to 5 lines: 55 to 60 %; 6 to 8 lines: 38 to 45 %
+  - Applies: picture-book, board-book, early-reader, chapter-book
+  - Measure: PDF geometry; fix: flex art height inversely with caption length; below 65 % with a short caption is the weak form
+- **`workbook-inline-figure-only`** — Workbook and nonfiction pages are not an inline figure with a caption below.
+  - Pass: under 40 % of figures are inline or half with a caption below; the rest are scene, spot-on-colour, labelled-drawing or full-art placements
+  - Applies: activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction
+  - Measure: source data (figure placement and caption position per section); fix: add page types and placements from the template; stop defaulting to `inline`
+- **`page-type-variety`** — The book uses the page types its template names, in their stated proportions.
+  - Pass: a 12-spread picture book uses at least 3 types (a home family plus event and wordless spreads); a comic uses three-tier, splash and wordless-run pages; a workbook uses colouring, activity, scene, puzzle and review pages; a nonfiction book uses hero, modular, map or timeline and activity spreads
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, webtoon, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: source data (page-type tags from the page plan) cross-checked by vision model for books without tags; fix: generate the page plan from templates/<type>.json and keep its sequence_rules; never one chassis for every page
+- **`same-chassis-every-page`** — Pages do not all share one text frame, one heading style and one colour.
+  - Pass: at least 3 distinct tuples per 12 pages in a picture book or workbook; page ground colour changes at least once every 4 pages in a workbook; machine layout is exactly one tuple
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, webtoon, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: colour stats plus PDF geometry; fix: give each page type its own frame; vary ground colour by beat
+- **`book-feels-designed`** — A reviewer who flips the book sees the form of its type, not a generic document.
+  - Judgment: Compare the 12 pages with the named type. Would a person who owns real books of this type recognise it? Fail on: the same box and the same text position on most pages, no variation of ground or scale, no cast or device, headings in one style throughout. Pass needs a visible home layout plus at least two clearly different event pages.
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, webtoon, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: vision model with 12 sampled page images plus the template id; fix: revisit the page plan and the five levers (cast, colour system, art or scene pages, rewards, voice)
+- **`text-centred-under-picture`** — Text is not centred under the picture on every page.
+  - Pass: fewer than 3 consecutive spreads (and under 50 % of all) with a centred block under the art
+  - Applies: picture-book, board-book, early-reader
+  - Measure: PDF geometry; fix: place the block in the quiet zone the art leaves, or on its own paper page with the template anchor
+- **`text-zone-quiet`** — Each text block sits in a quiet zone of the art.
+  - Pass: text bbox area has at most 40 % of the page median edge density; a quiet zone of 35 to 45 % of page width by 10 to 25 % of page height (or at least 28 % of the spread) exists where the block is
+  - Applies: picture-book, board-book, early-reader
+  - Measure: colour stats (Sobel edge density and luminance variance under the text bbox); fix: ask the art step for the quiet zone (image-tools book_art_recipe); or move the block; or paint a flat wash at about 60 % opacity
+- **`text-contrast-on-art`** — Text keeps contrast on its ground.
+  - Pass: at least 4.5:1 (WCAG AA, not a corpus value: the corpus gives no target, see its open question); type colour follows the ground and size and weight hold when it flips
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga
+  - Measure: colour stats (contrast of text pixels against ground); fix: flip text colour with the ground; add a flat wash at about 60 % opacity; replan the zone
+- **`text-placement-judgment`** — The text looks placed: it follows the gaze, the speaker and the beat.
+  - Judgment: Does the eye reach the text after the focal figure and in the order of the story? Text must sit in negative space, near the speaker or the gaze direction, not over the subject, with line breaks that follow the beat. Fail on: text in the same band on every page, text across a face or pattern, one-word lines, a block that fights the focal figure.
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga
+  - Measure: vision model with the spread image and the beat tag; fix: regenerate the text zone and block per spread; reserve the zone before the art
+- **`workbook-cast-on-openers`** — A named recurring character appears on every section opener, and as a spot elsewhere.
+  - Pass: on every section opener at 12 to 20 % of page height; spot at about 6 % at the foot of exercises; cast size 1 to 3 (more only when units own a character)
+  - Applies: activity-workbook
+  - Measure: vision model (detect repeated figure) plus source data (cast list and placements); fix: add a cast with jobs to the template and place it at the point of use
+- **`workbook-colour-system`** — A colour or icon system encodes meaning and repeats in at least three places.
+  - Pass: at least one system (difficulty, subject, task type) repeated in 3 or more places, e.g. contents, legend and every title band; accent cycle of 5 with no neighbour repeat
+  - Applies: activity-workbook, exercise-workbook
+  - Measure: source data (system definition and usage count) plus colour stats; fix: define the difficulty or subject system in the template and apply it to contents, legend and bands
+- **`workbook-no-bare-draw-box`** — No answer space is a bare white rectangle.
+  - Pass: 0 bare blanks; every blank is a prop (scroll, frame, chest, magnifier, cut-out oval), a labelled box or a ghosted example
+  - Applies: activity-workbook, exercise-workbook, prompt-journal
+  - Measure: colour stats (empty rectangle detection) plus source data; fix: make the answer space a prop that takes 40 to 60 % of the page
+- **`workbook-response-types`** — The book uses many response types and does not repeat a type on consecutive pages.
+  - Pass: at least 6 distinct types per book (12 to 15 in a 24-page lesson set); never the same type on consecutive pages unless it is the anchor type
+  - Applies: activity-workbook, exercise-workbook, prompt-journal
+  - Measure: source data (exercise section kinds); fix: draw from the response-type bank; apply the no-neighbour rule
+- **`workbook-page-fill-floor`** — No page is under 25 % full by overflow.
+  - Pass: every page at 25 % or more unless it is a deliberate section break; no page with 1 to 2 lines and 90 % blank
+  - Applies: activity-workbook, exercise-workbook, prompt-journal
+  - Measure: colour stats (non-white fraction per page); fix: rebalance the flow; merge or fill the page with the answer-space prop
+- **`workbook-art-share-floor`** — Art, scene, puzzle graphic or answer-space prop takes at least 30 % of an exercise page.
+  - Pass: 30 % or more on exercise pages; 45 to 60 % on colour spreads; 70 % or more on scene and lesson pages; under 5 % is the weak form
+  - Applies: activity-workbook, exercise-workbook, activity-workbook
+  - Measure: colour stats plus PDF geometry; fix: enlarge the art or the prop; use scene pages at unit openers
+- **`longform-chapter-opener-picture`** — Each chapter opens with a picture and one opener component.
+  - Pass: picture 18 to 28 % of page height (or 22 to 35 % in the corpus ranges) with the title in a notch or below; the same component on contents, list of illustrations and dedication
+  - Applies: chapter-book
+  - Measure: PDF geometry; fix: add the opener component with a picture to every chapter
+- **`nonfiction-text-block-share`** — No text block takes over 40 % of the page, and none sits on raw paint.
+  - Pass: at most 40 %; text on an opaque plate or a quiet area, never on raw paint
+  - Applies: illustrated-nonfiction
+  - Measure: PDF geometry plus colour stats; fix: cut the text or split it into modules and move the picture up
+- **`spread-class-run`** — No spread class repeats more than 3 times in a row.
+  - Pass: run length of one class at most 3
+  - Applies: picture-book, board-book, early-reader
+  - Measure: source data (page-type tags); fix: insert an event spread
+- **`words-per-spread-band`** — Words per spread fit the age band.
+  - Pass: board 3 to 5 per spread and under 300 in the book; picture book mean 10 to 30 (5 to 30), 85 to 370 over 12 spreads, ceiling about 500 and 1000; read-aloud 35 to 60 per spread, 450 to 800 in the book; early reader 1000 to 2500, balloon-led 170 to 275
+  - Applies: picture-book, board-book, early-reader
+  - Measure: OCR boxes; fix: cut words before shrinking the art or the type
+- **`gutter-faces`** — No face or key word sits in the gutter band.
+  - Pass: zero overlap with the centre band (8 % of spread width for picture books, the fold area for comics)
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga
+  - Measure: OCR boxes plus a face detector; fix: move the subject onto one page
+- **`text-margins-from-trim`** — Text keeps its distance from the trim and the gutter.
+  - Pass: at least 8 % of spread width from trim (range 4 to 10) and 15 % from the gutter; and at least 0.5 in inside the KDP safety margin
+  - Applies: picture-book, board-book, early-reader
+  - Measure: PDF geometry; fix: shift the block inward
+- **`imprint-type-size-print`** — Imprint and credit type still meets the 7 pt print floor.
+  - Pass: at least 7 pt on every text span (the imprint is 5 to 7 pt in the corpus, so on KDP files the floor wins)
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: file metadata; fix: raise to 7 pt
+- **`comic-panels-per-page`** — Panels per page stay in budget.
+  - Pass: default 5 to 7, range 4 to 9, hard cap 9 outside a teaching comic; peak pages 1 to 3; tiers three (up to four)
+  - Applies: comic-graphic-novel, manga
+  - Measure: source data or colour stats (connected-component panel detection); fix: merge panels or reduce beats
+- **`comic-anchor-panel`** — Each page has one anchor panel of 40 to 65 % of the page.
+  - Pass: largest panel 40 to 65 % on a non-splash page; exactly one dominant panel
+  - Applies: comic-graphic-novel, manga
+  - Measure: colour stats (panel detection); fix: enlarge the anchor and shrink the rest
+- **`comic-bleed-rule`** — Bleed is all or nothing per page and never toward the fold.
+  - Pass: a bleeding panel bleeds on its outside edges only; at most 1 to 2 edges per page and up to 3 panels; none to the fold except a designed spread; text inside the live area
+  - Applies: comic-graphic-novel, manga
+  - Measure: PDF geometry; fix: pull panels in from the fold or extend the bleed
+- **`comic-balloon-order`** — Balloons read in order (top-left to bottom-right, Z per tier; right to left for manga).
+  - Judgment: Trace one line through the balloons in the script order. Pass: the line moves forward without crossing back, speakers alternate in a staircase, and the first balloon is in the top third. Fail: balloons scattered in every corner, a tail pointing at the wrong head, or two close balloons whose speaker is unclear.
+  - Applies: comic-graphic-novel, manga
+  - Measure: OCR boxes plus vision model; fix: reorder or restage balloons
+- **`comic-lettering-size`** — Lettering is one face at one body size, scaled by a ladder, and never below the print floor.
+  - Pass: body about 1.83 % of page width (print 7 to 8 pt on a 5.5 to 7 in trim, 0.8 to 1.3 % of page height); tiers whisper <0.85, body 0.85 to 1.15 (79 % of text), emphasis 1.15 to 1.5, shout 1.5 to 2, peak 2 or more; one dialogue face; at least 7 pt
+  - Applies: comic-graphic-novel, manga
+  - Measure: file metadata plus OCR boxes; fix: set the lettering from the template
+- **`comic-fake-page`** — The page is not a re-layout with wrong hierarchy, odd gutter holes or overlapping rows.
+  - Judgment: Does the first panel read first, are gutters even with no white hole, are bottom-row panels aligned? Fail on: wrong hierarchy (a bottom-right panel enlarged so the eye lands there first), an odd white hole near the centre, bottom-row panels misaligned or overlapping, two balloons too close.
+  - Applies: comic-graphic-novel, manga
+  - Measure: vision model with the page image; fix: rebuild the layout from the template
+- **`manga-tone-moire`** — Screentone is print-safe and shows no moire.
+  - Pass: at most 60 lpi; source 600 dpi (1-bit); no moire after rescale
+  - Applies: manga
+  - Measure: colour stats (FFT of tone regions); fix: re-render the tone at 600 dpi
+- **`webtoon-text-size`** — Dialogue text is readable at phone width.
+  - Pass: dialogue cap height 20 to 28 px (2.5 to 3.5 % of width), text height 30 to 60 px; SFX 8 to 20 % of width ambient, 25 to 80 % loud
+  - Applies: webtoon
+  - Measure: OCR boxes; fix: scale the lettering
+- **`novel-type-chassis`** — Body face, size, leading and measure sit in the band.
+  - Pass: old-style serif 10.5 to 11 pt on 13.5 to 14 pt (125 to 130 %, check band 120 to 145 %); 48 to 60 characters per line (target 50 to 62, warn outside 45 to 75); 29 to 38 lines per page; at least 7 pt
+  - Applies: chapter-book, novel
+  - Measure: file metadata plus OCR boxes; fix: set the chassis from the template
+- **`print-page-count-and-blanks`** — Page count is valid and blank runs are within limits.
+  - Pass: at least 24 pages (hardcover 75), even count, multiple of 4 or 8; at most 4 blank pages in a row at the start or middle and 10 at the end
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: file metadata (as checks pdf.blank_pages); fix: pad or trim the signature
+
+## medium (43)
+
+- **`colour-by-beat`** — Ground colour changes with the beat and is not held constant.
+  - Pass: at least one clear change of dominant ground per beat or scene; the emotion-to-ground table is fixed per book; the same page colour held for 12 pages fails
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga
+  - Measure: colour stats (dominant hue per page); fix: author one emotion-to-ground table per book and apply it to the beat tags
+- **`text-position-varies`** — The text block position moves with the picture, or follows a declared fixed anchor.
+  - Pass: never the same side 3 spreads in a row; position follows the focal figure or speaker unless the template fixes an anchor (paper-page template: fixed 34 to 66 % height)
+  - Applies: picture-book, board-book, early-reader
+  - Measure: PDF geometry; fix: alternate the text side every 1 to 2 spreads; place by gaze and speaker
+- **`text-block-size-and-count`** — Blocks per spread, lines per block and share of the spread follow the template.
+  - Pass: at most 3 blocks per spread (4 for a staggered conversation); 2 to 6 lines per block on art; block width 20 to 35 % of the spread on art, 45 to 65 % of the page on paper; text 2 to 6 % of the spread area; at most about 22 words per block
+  - Applies: picture-book, board-book, early-reader
+  - Measure: PDF geometry plus OCR boxes; fix: split the text by beat; cut words before shrinking type
+- **`line-break-single-word`** — No line break leaves a single word alone, and breaks follow the beat.
+  - Pass: no block ends with a one-word line unless the word is a deliberate beat; rhyme words end lines; ellipsis or punctuation closes every turn
+  - Applies: picture-book, board-book, early-reader
+  - Measure: OCR boxes (line boxes and tokens) plus vision model for beat quality; fix: re-break by clause or rhyme; stop breaking by box width
+- **`text-ends-high-with-empty-paper`** — Text does not end high on the page with empty paper below.
+  - Pass: text bottom under 65 % of page height with the rest empty fails on a text-and-art page; weak form is 44 to 62 % with 38 to 80 % of the page empty
+  - Applies: picture-book, board-book, early-reader
+  - Measure: PDF geometry plus colour stats; fix: move the block, or fill the page with art
+- **`type-voice-ladder`** — Size and weight carry voice: a loudness ladder exists and is used.
+  - Pass: at least one emphasis or call size (1.3 to 4 x body) in the book where the story has a shout; at most one emphasised word per block; sound words at most 3 per book; body size constant
+  - Applies: picture-book, board-book, early-reader
+  - Measure: file metadata (font sizes per span) plus OCR boxes; fix: apply the loudness ladder from the template
+- **`workbook-physical-payoff`** — The book ends on a physical or collectible payoff.
+  - Pass: at least one closing reward object; the weak form has none
+  - Applies: activity-workbook
+  - Measure: source data (reward object section) plus vision model; fix: add the closing reward object from the template
+- **`workbook-one-sentence-instruction`** — Child-facing instructions are one imperative sentence; adult text sits apart.
+  - Pass: one sentence (4 to 9 words typical), 8 to 10 pt, 40 to 55 % of page width; a 3 to 4 line intro is the ceiling for readers; adult-facing text in a separate labelled place
+  - Applies: activity-workbook, exercise-workbook
+  - Measure: OCR boxes plus source data; fix: cut the instruction to one imperative sentence; move adult guidance to a parent note
+- **`workbook-one-drawing-hand`** — All art in the set is in one drawing hand.
+  - Judgment: Are line weight, colour treatment and character design shared across the sampled pages? Fail when two or more unrelated styles (flat vector, cartoon, photo-like, colour squares) share a page or a section.
+  - Applies: activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction
+  - Measure: vision model with 8 sampled art pages; fix: fix one style per book and regenerate the outliers
+- **`workbook-answer-key-mirror`** — The answer key mirrors the exercises in order, headings and page numbers.
+  - Pass: same order and headings; each answer cites the exercise page; each exercise cites the key page
+  - Applies: activity-workbook, exercise-workbook
+  - Measure: source data; fix: generate the key from the same exercise list
+- **`longform-three-weights`** — Pictures come in three weights: plates, tinted-ground pages and marginal vignettes.
+  - Pass: all three present in a book of 100 pages or more; about one spread in three with a full-page or full-spread painting is the upper end (Half-Blood Prince), about one in two with some art
+  - Applies: chapter-book
+  - Measure: PDF geometry plus colour stats; fix: plan the three weights per chapter; cluster dark or tinted spreads by scene
+- **`nonfiction-labelled-drawing`** — Explanations are labels on the picture, with hairline leaders and numbered dots, not separate text blocks.
+  - Pass: leader lines 0.3 pt hairlines, each no longer than about 25 % of the spread; labels within 6 mm of their dot; 8 to 12 callouts on a species spread, 5 to 15 labels on a cutaway; no stacked callouts
+  - Applies: illustrated-nonfiction
+  - Measure: PDF geometry (vector line widths and lengths); fix: attach callouts to the drawing; use numbered dots on the drawing
+- **`nonfiction-landmark-rate`** — Landmark openers occur at the budgeted rate and the grid never changes.
+  - Pass: about 1 per 5 to 8 spreads in children reference; 1 per 10 articles in adult reference; dense, sparse and hero spreads alternate
+  - Applies: illustrated-nonfiction
+  - Measure: source data (page-type tags) plus colour stats; fix: schedule landmarks from the template
+- **`novel-visual-richness`** — Illustrated novels use plates on a recto with a blank verso, at the plate rate.
+  - Pass: about 78 % of page width by 82 % of height; blank unnumbered verso counted in the pagination; plates every 6 to 14 pages; caption in tracked small caps about 7 pt, 2 lines max
+  - Applies: novel
+  - Measure: PDF geometry plus file metadata; fix: place plates from the template; keep the blank verso in the page count
+- **`home-family-share`** — One home page family covers 6 to 9 of 12 spreads, with 2 to 4 event spreads.
+  - Pass: home family 6 to 9 of 12; event spreads 2 to 4; pure-family books only when camera and scale change every spread
+  - Applies: picture-book
+  - Measure: source data; fix: set the home family and event count from the template
+- **`wordless-spread-present`** — There is a wordless spread, placed after the heaviest text.
+  - Pass: at least one wordless spread of 12 (up to 3 in a wordless-peak book); it follows the spread with the most words; a spread of about 40 words or more is followed by a text-light one
+  - Applies: picture-book
+  - Measure: OCR boxes (word count per spread); fix: cut the text of the spread after the heaviest
+- **`word-curve`** — Words per spread follow a curve: heaviest at setup, least at the emotional peak, lightest at the end.
+  - Pass: last spread is the lightest or among the 3 lightest; the peak spread has fewer words than the median; the series is not flat (range over mean at least 0.5)
+  - Applies: picture-book
+  - Measure: OCR boxes; fix: rewrite the text by beat
+- **`page-turn-hook`** — Page turns are designed: a hook at the foot of the left page, the payoff after the turn.
+  - Pass: at most 1 of 12 turns lands on a finished sentence with nothing pending; sentences, rhymes or questions end at the turn; an ellipsis handshake is used where a sentence crosses it
+  - Applies: picture-book, board-book, early-reader
+  - Measure: OCR boxes plus vision model for hook quality; fix: move the sentence break to the turn; make the next picture the answer
+- **`type-size-picture-book`** — Body size is one constant, large enough for the age.
+  - Pass: 14 to 30 pt (estimate, about 20 pt typical) on 200 mm; first readers about 30 to 40 pt; never below 7 pt
+  - Applies: picture-book
+  - Measure: file metadata (font sizes); fix: set the size from the template and scale to the trim
+- **`one-face-one-size`** — One body face and one body size per book.
+  - Pass: one family (a second for one named role only); one body size; a light geometric or rounded sans or an old-style serif
+  - Applies: picture-book, board-book, early-reader
+  - Measure: file metadata; fix: remove stray faces
+- **`ragged-right-never-justified`** — Text is ragged right and not justified in picture books.
+  - Pass: no justified block; no hyphenation in short blocks; curly quotes and the ellipsis character
+  - Applies: picture-book, board-book, early-reader
+  - Measure: file metadata plus OCR boxes; fix: set text-align left; turn off hyphenation
+- **`cover-title-in-art`** — The cover title is lettered into the art, not a band over a picture.
+  - Judgment: Is the title part of the picture, sized by importance, and does the cover image recur inside? Fail on a title in a plain band, a level badge, or the cover as the first art box with a logo.
+  - Applies: picture-book, board-book, early-reader
+  - Measure: vision model plus PDF geometry; fix: letter the title into the art
+- **`envelope-present`** — The book has a designed envelope: belongs-to page, endpapers, imprint spread, exit page.
+  - Pass: imprint spread present; back matter at most 1 page in 14; exit page one spot with no text at about 15 to 20 % of the page; licence pages not 12 to 53 % of the book
+  - Applies: picture-book
+  - Measure: source data plus vision model; fix: add the envelope pages from the template
+- **`early-reader-sentence-per-spread`** — The first-reader form has one short sentence per spread in large type.
+  - Pass: 1 sentence of 4 to 10 words; about 30 to 40 pt on a 200 mm page; left aligned; leading about 1.15; block about 50 % of page width
+  - Applies: early-reader
+  - Measure: OCR boxes plus file metadata; fix: cut to one sentence
+- **`balloon-page-staging`** — Balloon-led pages are staged: balloons in the upper half, figures grounded below, one tint per speaker.
+  - Pass: balloons in the top quarter to upper half; figures on one baseline in the lower half; one soft tint per speaker, constant; balloon size is volume; staircase order by height
+  - Applies: early-reader
+  - Measure: colour stats plus OCR boxes; fix: restage the page
+- **`board-book-word-budget-check`** — A board book stays inside its word budget with one object per spread.
+  - Pass: 3 to 5 words per spread, 1 to 7 per line, under 300 in the book; one focal object per spread; question on one page and the answer on the turn
+  - Applies: board-book
+  - Measure: OCR boxes; fix: cut words
+- **`comic-gutter-and-frame`** — Gutters and frames follow the table.
+  - Pass: gutter 1.5 to 2.5 % of page width (heavy ink 2.5 to 3.5 %); horizontal gutters thicker than vertical; frame 0.3 to 1 pt; same value on every page of the book
+  - Applies: comic-graphic-novel, manga
+  - Measure: colour stats plus PDF geometry; fix: set one gutter and frame per book
+- **`comic-splash-cadence`** — Splash pages come at the budgeted interval.
+  - Pass: one per 12 to 15 pages (action up to one per 8 to 10; manga one per 8 to 12); no two within the interval; breaks and splashes about 1 in 7
+  - Applies: comic-graphic-novel, manga
+  - Measure: source data or colour stats; fix: insert or remove splash pages
+- **`comic-lettering-layer`** — Lettering is a separate vector layer, after inks and before colour.
+  - Pass: lettering extractable as text objects; not baked into the art raster
+  - Applies: comic-graphic-novel, manga
+  - Measure: file metadata (text objects over image XObjects); fix: keep lettering in its own layer
+- **`webtoon-beat-and-white`** — White space times the beats.
+  - Pass: beat 700 to 1500 px; simple panels 500 to 700 px (reveals taller); no white void without a reason
+  - Applies: webtoon
+  - Measure: colour stats; fix: tighten or lengthen the pad
+- **`webtoon-balloon-in-white`** — Balloons sit in the white above the panel and dip into the art.
+  - Pass: balloon in the pad; tail overlaps the art by a quarter to a third; no balloon over a face
+  - Applies: webtoon
+  - Measure: OCR boxes; fix: move the balloon into the pad
+- **`workbook-answer-space-size`** — Answer spaces are sized to the hand.
+  - Pass: writing lines 12 to 14 mm apart; table rows 9 to 10 mm; drawing boxes 60 x 55 to 110 x 80 mm; the answer prop 40 to 60 % of the page
+  - Applies: activity-workbook, exercise-workbook, prompt-journal
+  - Measure: PDF geometry; fix: resize the space
+- **`workbook-unit-module`** — Units are modules in a fixed order with a review every 3rd or 4th unit.
+  - Pass: every unit has the same block order; a review after every 3 to 4 units, built from earlier content; a puzzle every 3 to 5 pages; 3 colouring to 2 activity pages in a colouring-led book
+  - Applies: activity-workbook, exercise-workbook
+  - Measure: source data; fix: regenerate the unit from the module
+- **`journal-prompt-block`** — A prompt has verb, object and one to three lines at the top outer edge, leaving 85 to 90 % open.
+  - Pass: three parts; top outer edge; reader area 85 to 90 % of the spread; about seven prompt kinds interleaved, not grouped
+  - Applies: prompt-journal
+  - Measure: OCR boxes plus vision model; fix: rebuild the prompt block
+- **`nonfiction-grid`** — Everything snaps to one grid.
+  - Pass: a 3-column grid (about 55 mm columns, 4 mm gutter, 12 mm margins on a 195 x 233 mm page) or the 3 x 3 modular grid; all boxes snap to 1, 2 or 3 columns
+  - Applies: illustrated-nonfiction
+  - Measure: PDF geometry; fix: snap boxes to the grid
+- **`nonfiction-body-type`** — Body type stays in the measured band and above the print floor.
+  - Pass: about 8.5 pt on 11.5 pt, 30 to 33 characters per line, left aligned (stored as a share of page height: body about 1.3 %, title about 7.6 %); never below 7 pt on KDP; title to body jump about 7:1
+  - Applies: illustrated-nonfiction
+  - Measure: file metadata plus OCR boxes; fix: set the chassis from the template
+- **`nonfiction-one-idea-spread`** — Each spread carries one idea and its payoff.
+  - Judgment: Can you state the spread's one idea from its title and picture in a sentence? Pass: a claim or question title, a hero picture that shows the idea, three reading speeds (heading, picture and labels, body), a closing payoff. Fail: two unrelated topics, a title that names a topic only, text before picture.
+  - Applies: illustrated-nonfiction
+  - Measure: vision model with the spread image and the topic label; fix: split or merge the content
+- **`novel-trim-and-block`** — Trim and text block fit a novel.
+  - Pass: trim 5 x 8, 5.25 x 8, 5.5 x 8.5 or 6 x 9; text block 77 to 84 % wide by 80 to 85 % high; margins 8 to 12 %; under 70 % wide needs a reason (art or a short block)
+  - Applies: chapter-book, novel
+  - Measure: file metadata plus PDF geometry; fix: set the block from the template
+- **`novel-paragraph-style`** — Paragraphs are indented and justified; the first paragraph is flush.
+  - Pass: 1 em indent with no paragraph space (indent xor space); justified and hyphenated for adult text; first paragraph flush with a small-caps run-in; drop caps off by default; no more than 2 hyphens in a row
+  - Applies: chapter-book, novel
+  - Measure: OCR boxes plus file metadata; fix: apply the paragraph style
+- **`novel-chapter-opener`** — Chapters open on a recto with a sunk head and no running head.
+  - Pass: recto; head sunk 12 to 25 % of page height; no running head on the opener; folio at the foot
+  - Applies: chapter-book, novel
+  - Measure: file metadata plus OCR boxes; fix: insert a blank verso and sink the head
+- **`print-colour-ink`** — Colour files obey the ink limits where the printer states them.
+  - Pass: IngramSpark: CMYK, 175 lpi, total ink at most 240 %, rich black 60/40/40/100, text 24 pt and below in 100 % K only; KDP: no stated cap
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: file metadata plus colour stats; fix: convert and limit ink
+- **`print-spine-text-page-count`** — Spine text only at 80 pages or more.
+  - Pass: spine text only when the book has at least 80 pages (KDP); width = pages x paper rate
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: file metadata (as checks cover.wrap_geometry); fix: remove spine text
+- **`print-picture-book-32`** — A 32-page picture book is a softcover on a KDP large trim.
+  - Pass: 32 pages softcover; trim 8.25 x 8.25 or 8.5 x 8.5 (no square regular trim on KDP)
+  - Applies: picture-book
+  - Measure: file metadata; fix: choose a listed trim
+
+## low (29)
+
+- **`rhyme-lands-after-turn`** — A rhyme word lands after the turn, not before it.
+  - Pass: where a couplet crosses a turn the second rhyme word is on the next spread
+  - Applies: picture-book
+  - Measure: OCR boxes; fix: reflow the couplet
+- **`leading-and-measure-picture-book`** — Leading and measure fit short blocks.
+  - Pass: leading 1.35 to 1.45 (to 1.6 for centred blocks); 25 to 45 characters per line
+  - Applies: picture-book, board-book, early-reader
+  - Measure: OCR boxes plus file metadata; fix: adjust the line box
+- **`colour-per-speaker-stays`** — A speaker keeps one colour for the whole book.
+  - Pass: one hue family per speaker, constant; balloons by exception only
+  - Applies: picture-book, board-book, early-reader
+  - Measure: colour stats plus vision model; fix: fix the voice registry
+- **`comic-wordless-runs`** — An action book has wordless runs and talk alternates with silence.
+  - Pass: at least one wordless or near-wordless run; text volume is not constant across pages (20 to 60 words per page with silence; 16 % of pages without speech in the webcomic benchmark)
+  - Applies: comic-graphic-novel, manga
+  - Measure: OCR boxes; fix: cut balloons on action pages
+- **`comic-balloon-size-and-fill`** — Balloon fill, padding and size scale with the text.
+  - Pass: white fill, no stroke or a thin outline (one choice per book); 1 em padding above and below; 1 to 4 line balloons 12.7 to 21.2 % of page width; text centred; fits the text like a glove
+  - Applies: comic-graphic-novel, manga
+  - Measure: colour stats plus OCR boxes; fix: fit balloon shapes to the text
+- **`comic-tail`** — Tails aim at the mouth and are one letter wide.
+  - Pass: tail aims at the mouth, ends 50 to 60 % of the way, width about one letter
+  - Applies: comic-graphic-novel, manga
+  - Measure: vision model plus OCR boxes; fix: redraw the tail
+- **`comic-sfx-budget`** — Sound effects are few and treated as art.
+  - Pass: at most 0 to 4 per page, 0 to 2 for a calm book; two tiers (quiet and loud)
+  - Applies: comic-graphic-novel, manga
+  - Measure: vision model; fix: cut SFX
+- **`comic-lettering-typography`** — Lettering typography rules hold.
+  - Pass: crossbar I only for the speaker I; three-period ellipsis; double hyphen not em dash; ?! order; numbers spelled out
+  - Applies: comic-graphic-novel, manga
+  - Measure: OCR boxes; fix: run the lettering QA pass
+- **`comic-chapter-opener`** — Chapters open with an opener from the table, not a bold line.
+  - Pass: splash with title in the art, title band in the first panel, chapter card as a panel, or one to four colour pages (manga); no blank verso plus a headline sheet
+  - Applies: comic-graphic-novel, manga
+  - Measure: vision model plus source data; fix: pick an opener type from the table
+- **`comic-folio`** — Folios follow the comic table and are suppressed on splash and opener pages.
+  - Pass: outer foot corner, small (about 0.8 % of height); none on splash, opener and bleed pages; no running head by default
+  - Applies: comic-graphic-novel, manga
+  - Measure: OCR boxes; fix: apply the folio table
+- **`comic-black-ground-mode`** — Black-ground pages are rare and keep their text rules.
+  - Pass: about once per 20 to 30 pages; white type with no balloon in the loudest beats or white balloons with black text
+  - Applies: comic-graphic-novel
+  - Measure: colour stats; fix: limit the mode
+- **`manga-colour-page-economy`** — Colour is spent on the first two to four pages and the title only.
+  - Pass: 1 to 4 colour opening pages; the rest black and white with screentone
+  - Applies: manga
+  - Measure: colour stats; fix: convert story pages to line and tone
+- **`webtoon-cold-open`** — A cold open runs before the title.
+  - Pass: title card after 25 to 40 % of the episode (or declared absent)
+  - Applies: webtoon
+  - Measure: source data; fix: move the title card
+- **`webtoon-width-tiers`** — Panels use the three width tiers.
+  - Pass: tiers 100 %, 65 to 90 %, 25 to 40 %; all three used in an episode; frame breaks for climax only
+  - Applies: webtoon
+  - Measure: colour stats; fix: vary panel widths
+- **`workbook-mascot-at-point-of-use`** — The mascot sits at the point of use, posed for the instruction.
+  - Pass: mascot beside or leaning on the answer space; two sizes (lead 12 to 20 % of page height, spot about 6 % or 12 to 25 mm in the margin)
+  - Applies: activity-workbook
+  - Measure: vision model; fix: move and re-pose the mascot
+- **`workbook-ghost-example`** — A new exercise type opens with item 1 done in grey.
+  - Pass: item 1 filled at about 15 % grey with a pencil glyph and a short arrow; the three-state scaffold on story problems
+  - Applies: activity-workbook, exercise-workbook
+  - Measure: vision model plus source data; fix: add the worked example
+- **`workbook-topic-opener-left`** — Topic openers fall on a left page.
+  - Pass: at least 85 % of topic openers on a left (verso) page (20 of 23 in the corpus example)
+  - Applies: activity-workbook, exercise-workbook
+  - Measure: source data plus file metadata; fix: insert a blank or reorder
+- **`workbook-colour-no-neighbour-repeat`** — No accent hue repeats on consecutive items or facing pages.
+  - Pass: cycle of 5, no consecutive repeat; one hazard colour reserved
+  - Applies: activity-workbook, exercise-workbook, illustrated-nonfiction
+  - Measure: colour stats; fix: rotate the accent cycle
+- **`workbook-physical-device-spacing`** — Physical devices come every 5 to 20 pages and are mixed with plain pages.
+  - Pass: one device every fifth to twentieth page; never grouped; printed dotted guides on cut or fold pages; cut pages printed back to back
+  - Applies: prompt-journal, activity-workbook
+  - Measure: source data; fix: respace the devices
+- **`nonfiction-box-roles`** — Box colour roles are fixed and one colour is reserved for hazard.
+  - Pass: one colour per role for the whole book; hazard colour used only for hazard; chapter colour repeats in contents, opener and footer
+  - Applies: illustrated-nonfiction
+  - Measure: colour stats; fix: fix the role table
+- **`nonfiction-map-and-timeline`** — Maps and timelines use the right form.
+  - Pass: locator inset and scale bar in the same corner; map layers before countries; timeline form by event count (8 to 16 straight, 5 vertical, 1 footer bar); busy-map limit respected
+  - Applies: illustrated-nonfiction
+  - Measure: vision model; fix: select the timeline form
+- **`nonfiction-back-matter`** — Back matter is complete and usable.
+  - Pass: index with visible letter heads; catalogue page; answers mirror the exercises; contents as a poster of claims
+  - Applies: illustrated-nonfiction
+  - Measure: source data; fix: add the missing back matter
+- **`novel-widows-orphans`** — No widows or orphans, and word spacing stays even.
+  - Pass: no single-line widow or orphan; hyphenation control on
+  - Applies: chapter-book, novel
+  - Measure: OCR boxes; fix: adjust the paragraph or turn on widow control
+- **`novel-running-head-folio`** — Running heads and folios follow the recipe.
+  - Pass: title on verso, chapter on recto (or per one of the three recipes); folio at the outer corner; same baseline; none on the opener
+  - Applies: chapter-book, novel
+  - Measure: OCR boxes; fix: apply a recipe
+- **`novel-scene-break`** — Scene breaks use the escalating signals.
+  - Pass: a blank line or spaced dots in print (a 25 % hairline in the ebook); three escalating signals scene, section, chapter
+  - Applies: chapter-book, novel
+  - Measure: OCR boxes; fix: choose the scene-break form
+- **`novel-front-matter-order`** — Front matter follows the order.
+  - Pass: half-title, series list on verso, title page, copyright, dedication, epigraph, then contents; cover is type
+  - Applies: chapter-book, novel
+  - Measure: source data; fix: reorder the front matter
+- **`novel-typography-marks`** — Quotes, dashes and ellipses are typographic.
+  - Pass: curly quotes and apostrophes; American quote punctuation; proper dash forms; ellipsis glyph; italic for emphasis; no typewriter habits
+  - Applies: chapter-book, novel
+  - Measure: OCR boxes; fix: run the typography clean-up
+- **`novel-genre-skin`** — Genre books wear the neutral book skin (the corpus carries no genre conventions).
+  - Pass: no genre-specific ornament without a source; epistolary devices only for epistolary works
+  - Applies: novel
+  - Measure: source data; fix: use the neutral skin
+- **`print-locator-folios`** — Folios and locators match the page parity rule.
+  - Pass: even left, odd right (reversed for RTL); folio at the outer corner
+  - Applies: picture-book, board-book, early-reader, comic-graphic-novel, manga, activity-workbook, exercise-workbook, prompt-journal, illustrated-nonfiction, chapter-book, novel
+  - Measure: OCR boxes (as checks print.locator_folios); fix: fix the parity

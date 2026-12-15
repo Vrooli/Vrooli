@@ -46,6 +46,7 @@
  * non-overridden export of `./api/health` via `importOriginal()`.
  */
 export { renderWithProviders } from "./renderWithProviders";
+export { requireElement } from "./requireElement";
 export type { ProviderRenderOptions, ProviderRenderResult } from "./renderWithProviders";
 export { interp } from "./interp";
 export { expectNoA11yViolations } from "@vrooli/api-base/testing";

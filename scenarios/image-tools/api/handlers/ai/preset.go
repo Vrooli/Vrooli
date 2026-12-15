@@ -26,7 +26,7 @@ func presetRequest(op string, params *aiv1.AIParams, inputKey, referenceKey stri
 	if preset.Prompt != "" && strings.TrimSpace(out.GetPrompt()) != "" {
 		out.Prompt = strings.ReplaceAll(preset.Prompt, capability.PromptPlaceholder, strings.TrimSpace(out.GetPrompt()))
 	}
-	if out.GetModelOverride() == "" {
+	if out.GetModelOverride() == "" && preset.Model != "" && preset.Model != "auto" {
 		out.ModelOverride = preset.Model
 	}
 	if out.GetNegativePrompt() == "" {
@@ -60,4 +60,11 @@ func presetRequest(op string, params *aiv1.AIParams, inputKey, referenceKey stri
 		out.Adapters = append(out.Adapters, &aiv1.AdapterRef{AdapterId: a.ID, Scale: scale, ConditioningImageKey: key})
 	}
 	return preset.Runs, out
+}
+
+// ExpandPresetRequest exposes the same canonical expansion used by AI admission
+// so durable workflow owners can snapshot the effective request without
+// reimplementing preset defaults or prompt wrapping.
+func ExpandPresetRequest(op string, params *aiv1.AIParams, inputKey, referenceKey string) (string, *aiv1.AIParams) {
+	return presetRequest(op, params, inputKey, referenceKey)
 }

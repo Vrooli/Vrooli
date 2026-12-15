@@ -20,6 +20,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 //go:embed pins.json
@@ -274,7 +276,7 @@ func Apply(cmdEnv []string, mode Mode) []string {
 // to exist does not fall back to creating a different one.
 func EnsureDirs() {
 	for _, dir := range MustLoad().Pins(Root()) {
-		_ = os.MkdirAll(dir, 0o755)
+		_ = corestorage.EnsureDirectory(dir, 0o755)
 	}
 }
 

@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -65,21 +66,21 @@ export function VariationGrid({
                     className="aspect-square w-full rounded-control border border-app-border object-cover"
                   />
                   <div className="flex flex-wrap gap-1">
-                    <button
+                    <RclButton
                       type="button"
                       data-testid={selectors.workspace.createSend({ index })}
                       onClick={() => onSendToCanvas(variation)}
                       className="rounded-control bg-app-primary px-2 py-1 text-xs font-medium text-app-primary-foreground hover:brightness-95"
                     >
                       {t(strings.workspace.create.result.sendToCanvas)}
-                    </button>
-                    <button
+                    </RclButton>
+                    <RclButton
                       type="button"
                       onClick={() => onSendToEnhance(variation)}
                       className="rounded-control border border-app-border px-2 py-1 text-xs text-app-foreground hover:border-app-primary"
                     >
                       {t(strings.workspace.create.result.sendToEnhance)}
-                    </button>
+                    </RclButton>
                     <a
                       href={variation.result.url}
                       download={`variation-${index}.${variation.result.format || "png"}`}

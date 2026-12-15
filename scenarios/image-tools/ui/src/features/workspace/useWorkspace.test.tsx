@@ -86,7 +86,9 @@ describe("useWorkspace", () => {
 
     // First op ran against the base; second composed on the first output.
     expect(runner.mock.calls[0]?.[2]).toBe(PNG);
-    expect((runner.mock.calls[1]?.[2] as File).name).toBe("out-1.png");
+    const secondInput = runner.mock.calls[1]?.[2];
+    if (!secondInput) throw new Error("Expected the second operation input.");
+    expect(secondInput.name).toBe("out-1.png");
   });
 
   it("an edit of a sensitive image is sensitive, through every step and a later reopen", async () => {

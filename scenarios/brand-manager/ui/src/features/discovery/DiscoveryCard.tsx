@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { DiscoveryResult } from "@vrooli/proto-types/brand-manager/v1/discovery/discovery_pb";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -104,7 +104,9 @@ export function DiscoveryCard() {
                     <span
                       aria-hidden="true"
                       className="inline-block h-3 w-3 rounded-full border border-white/20"
-                      style={{ backgroundColor: result.draftBrand.colors.primary }}
+                      style={{
+                        backgroundColor: result.draftBrand.colors.primary,
+                      }}
                     />
                     {result.draftBrand.colors.primary}
                   </span>

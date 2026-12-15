@@ -7,7 +7,7 @@ import (
 
 // Geometry is the canvas a model can actually draw well.
 //
-// It exists because callers were guessing it. Backdrop Studio carried three
+// It exists because callers were guessing it. Graphics Studio carried three
 // constants named for Stable Diffusion 1.5 — a 512px native edge, a 64px latent
 // stride, a 768px cap — and applied them to whatever model image-tools happened
 // to select. On an SDXL or FLUX host that is simply wrong in both directions: it

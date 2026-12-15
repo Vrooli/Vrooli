@@ -22,7 +22,7 @@ export function useReopenOutput(): (item: OutputItem) => Promise<void> {
         markSensitive({ file });
       }
       setWorkspaceIntent({ file, mode: "edit" });
-      navigate("/workspace");
+      void navigate("/workspace");
     },
     [navigate],
   );

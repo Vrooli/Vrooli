@@ -13,7 +13,7 @@ export function useOpenInWorkspace(): (intent: WorkspaceIntent) => void {
   return useCallback(
     (intent: WorkspaceIntent) => {
       setWorkspaceIntent(intent);
-      navigate("/workspace");
+      void navigate("/workspace");
     },
     [navigate],
   );

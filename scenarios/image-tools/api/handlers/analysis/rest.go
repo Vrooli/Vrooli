@@ -174,6 +174,12 @@ func (h *Deps) analyze(ctx context.Context, op string, img []byte) (*analysisv1.
 			return nil, err
 		}
 		return &analysisv1.AnalyzeResponse{Result: &analysisv1.AnalyzeResponse_Quality{Quality: qualityToProto(res)}}, nil
+	case internalanalysis.OpFaceDetection:
+		res, err := h.Service.FaceDetection(ctx, img)
+		if err != nil {
+			return nil, err
+		}
+		return &analysisv1.AnalyzeResponse{Result: &analysisv1.AnalyzeResponse_FaceDetection{FaceDetection: faceDetectionToProto(res)}}, nil
 	default:
 		return nil, fmt.Errorf("unsupported analysis operation %q", op)
 	}

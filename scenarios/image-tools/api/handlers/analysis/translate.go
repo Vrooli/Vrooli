@@ -74,3 +74,18 @@ func qualityToProto(r internalanalysis.QualityResult) *analysisv1.QualityResult 
 		Notes:        r.Notes,
 	}
 }
+
+func faceDetectionToProto(r internalanalysis.FaceDetectionResult) *analysisv1.FaceDetectionResult {
+	out := &analysisv1.FaceDetectionResult{ImageWidth: int32(r.ImageWidth), ImageHeight: int32(r.ImageHeight)}
+	for _, face := range r.Faces {
+		row := &analysisv1.DetectedFace{
+			Box:   &analysisv1.FaceBoundingBox{X: face.Box.X, Y: face.Box.Y, Width: face.Box.Width, Height: face.Box.Height},
+			Score: face.Score,
+		}
+		for _, point := range face.Landmarks {
+			row.Landmarks = append(row.Landmarks, &analysisv1.FaceLandmark{X: point.X, Y: point.Y})
+		}
+		out.Faces = append(out.Faces, row)
+	}
+	return out
+}

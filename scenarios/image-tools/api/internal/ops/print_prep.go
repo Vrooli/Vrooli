@@ -21,34 +21,25 @@ const printPrepMaxPixels = 100_000_000
 // transparent alpha; PNG's storage channel depth remains an 8-bit RGBA carrier.
 func printPrepRun(in RunInput) (RunResult, error) {
 	p := in.Params
-	if p.WidthIn <= 0 || p.HeightIn <= 0 {
-		return RunResult{}, fmt.Errorf("print_prep: width_in and height_in must be greater than zero")
+	if err := ValidatePrintPrepParams(p); err != nil {
+		return RunResult{}, err
+	}
+	if p == nil {
+		p = &Params{}
 	}
 	dpi := p.DPI
 	if dpi == 0 {
 		dpi = 300
 	}
-	if dpi < 72 || dpi > 1200 {
-		return RunResult{}, fmt.Errorf("print_prep: dpi must be between 72 and 1200")
-	}
 	width := int(math.Round(p.WidthIn * float64(dpi)))
 	height := int(math.Round(p.HeightIn * float64(dpi)))
-	if width < 1 || height < 1 || int64(width)*int64(height) > printPrepMaxPixels {
-		return RunResult{}, fmt.Errorf("print_prep: output box %dx%d exceeds the %d-pixel safety limit", width, height, printPrepMaxPixels)
-	}
 	mode := strings.ToLower(strings.TrimSpace(p.InkMode))
 	if mode == "" {
 		mode = "1bit"
 	}
-	if mode != "1bit" && mode != "colour" && mode != "color" {
-		return RunResult{}, fmt.Errorf("print_prep: ink_mode must be 1bit or colour")
-	}
 	threshold := p.InkThreshold
 	if threshold == 0 {
 		threshold = 0.5
-	}
-	if threshold < 0 || threshold > 1 {
-		return RunResult{}, fmt.Errorf("print_prep: threshold must be in 0..1")
 	}
 	// Trim to the requested aspect ratio before resampling so print preparation
 	// never stretches artwork to fit a page box.
@@ -121,13 +112,50 @@ func printPrepRun(in RunInput) (RunResult, error) {
 	}, nil
 }
 
+// ValidatePrintPrepParams validates every input-independent print constraint
+// before an operation is admitted as a durable job.
+func ValidatePrintPrepParams(p *Params) error {
+	if p == nil {
+		p = &Params{}
+	}
+	if p.WidthIn <= 0 || p.HeightIn <= 0 {
+		return fmt.Errorf("print_prep: width_in and height_in must be greater than zero")
+	}
+	dpi := p.DPI
+	if dpi == 0 {
+		dpi = 300
+	}
+	if dpi < 72 || dpi > 1200 {
+		return fmt.Errorf("print_prep: dpi must be between 72 and 1200")
+	}
+	widthPx := math.Round(p.WidthIn * float64(dpi))
+	heightPx := math.Round(p.HeightIn * float64(dpi))
+	if math.IsNaN(widthPx) || math.IsInf(widthPx, 0) || math.IsNaN(heightPx) || math.IsInf(heightPx, 0) ||
+		widthPx < 1 || heightPx < 1 || widthPx > printPrepMaxPixels || heightPx > printPrepMaxPixels || widthPx > float64(printPrepMaxPixels)/heightPx {
+		return fmt.Errorf("print_prep: output box exceeds the %d-pixel safety limit", printPrepMaxPixels)
+	}
+	mode := strings.ToLower(strings.TrimSpace(p.InkMode))
+	if mode == "" {
+		mode = "1bit"
+	}
+	if mode != "1bit" && mode != "colour" && mode != "color" {
+		return fmt.Errorf("print_prep: ink_mode must be 1bit or colour")
+	}
+	if math.IsNaN(p.InkThreshold) || math.IsInf(p.InkThreshold, 0) || p.InkThreshold < 0 || p.InkThreshold > 1 {
+		return fmt.Errorf("print_prep: threshold must be in 0..1")
+	}
+	return nil
+}
+
 // withPNGResolution inserts the standard PNG pHYs chunk after IHDR. PNG stores
 // pixels per metre; conversion is rounded once so equivalent runs are stable.
 func withPNGResolution(src []byte, dpi int) ([]byte, error) {
 	if len(src) < 33 || string(src[:8]) != "\x89PNG\r\n\x1a\n" || string(src[12:16]) != "IHDR" {
 		return nil, fmt.Errorf("print_prep: encoder returned an invalid PNG")
 	}
-	ppm := uint32(math.Round(float64(dpi) / 0.0254))
+	// pHYs stores integer pixels per metre. Round upward so the advertised
+	// resolution never falls below the requested physical DPI.
+	ppm := uint32(math.Ceil(float64(dpi) / 0.0254))
 	payload := make([]byte, 9)
 	binary.BigEndian.PutUint32(payload[0:4], ppm)
 	binary.BigEndian.PutUint32(payload[4:8], ppm)

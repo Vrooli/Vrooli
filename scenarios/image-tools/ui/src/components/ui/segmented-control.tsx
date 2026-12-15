@@ -1,4 +1,5 @@
 import { cn } from "../../lib/utils";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -39,7 +40,7 @@ export function SegmentedControl<T extends string>({
       {options.map((option) => {
         const active = option.value === value;
         return (
-          <button
+          <RclButton
             key={option.value}
             type="button"
             role="radio"
@@ -54,7 +55,7 @@ export function SegmentedControl<T extends string>({
             )}
           >
             {option.label}
-          </button>
+          </RclButton>
         );
       })}
     </div>

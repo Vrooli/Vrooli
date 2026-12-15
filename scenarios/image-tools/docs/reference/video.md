@@ -80,16 +80,7 @@ image operation. Timeline edits, scaling and restoration run first. The image
 transforms then run on decoded pixels in order before the final MP4 encode.
 
 ```sh
-image-tools video edit input.mp4 --params '{
-  "start_ms": 500,
-  "end_ms": 4500,
-  "fps": 24,
-  "frame_operations": [
-    {"operation":"crop","params":{"width":640,"height":360,"gravity":"center"}},
-    {"operation":"duotone","params":{"dark":"#152331","light":"#f4e3b4"}},
-    {"operation":"overlay","start_ms":750,"end_ms":3200,"params":{"text":"Field notes","position":"bottom-left"}}
-  ]
-}'
+image-tools video edit input.mp4 --params '{"start_ms":500,"end_ms":4500,"fps":24,"frame_operations":[{"operation":"crop","params":{"width":640,"height":360,"gravity":"center"}},{"operation":"duotone","params":{"dark":"#152331","light":"#f4e3b4"}},{"operation":"overlay","start_ms":750,"end_ms":3200,"params":{"text":"Field notes","position":"bottom-left"}}]}'
 ```
 
 | Purpose | Image operations available on video |
@@ -116,11 +107,7 @@ reuse the same still. The attachment is private, and public deployments review
 it separately along with the source and output clips.
 
 ```sh
-image-tools video edit input.mp4 --overlay mark.png --params '{
-  "fps": 24,
-  "frame_operations": [{"operation":"overlay","use_overlay_image":true,
-    "start_ms":500,"end_ms":3500,"params":{"position":"top-right","opacity":0.8}}]
-}'
+image-tools video edit input.mp4 --overlay mark.png --params '{"fps":24,"frame_operations":[{"operation":"overlay","use_overlay_image":true,"start_ms":500,"end_ms":3500,"params":{"position":"top-right","opacity":0.8}}]}'
 ```
 
 For REST, send the still in the `overlay` part after `params` and `file`. The
@@ -141,6 +128,31 @@ under `runtime.video_artifacts` and each filename, format and SHA-256 under
 the directory checksum. An optional `source.checksum` pins the complete
 external directory. The runner opens the components at the declared location.
 Model removal clears the registration and leaves the external files in place.
+
+## Local video experiment retention
+
+`scripts/record-video-experiment.py` writes new experiments under the
+Image Tools cache at `vrooli/image-tools/video-experiments` (or under the
+cache root selected by `VROOLI_CACHE_ROOT` / `VROOLI_STORAGE_ROOT`). The owner
+retention loop enforces the `video_experiments` declaration in
+`.vrooli/service.json`: completed and failed runs are eligible after 30 days,
+with an 8 GiB ceiling. Running, unknown, malformed, and `--keep` runs are
+protected. Each run retains its receipt, input hashes, logs, and declared
+artifact hashes until retention removes the complete run directory.
+
+Use `--keep` while a result is under review, then promote its report, scripts,
+receipts, and any required outputs into the owning research topic. For
+example, Image Tools model and quality research belongs under
+`~/.vrooli/research/topics/image-tools-foundation/`; creator workflow and SEO
+research belongs with `ai-video-production-and-funnels`. The optional `--root`
+override bypasses Image Tools' owner retention loop and is only for a
+separately governed location.
+
+Large model acquisitions are not recorder outputs. Install reusable runtime
+models through the Image Tools model catalog and its managed model store. For
+one-off research acquisitions, keep source revision, license, checksum, and
+reacquisition instructions with the owning research record; remove payloads
+when the experiment no longer needs a local copy.
 
 ## Modeled video timing
 
@@ -428,12 +440,7 @@ admitted CUDA device. Source and result pass full clip review, and the caller
 must affirm consent for everyone depicted.
 
 ```sh
-image-tools video continue input.mp4 --params '{
-  "prompt": "The orange paper boat drifts rightward in the same fixed shot.",
-  "fps": 8,
-  "seed": 8221,
-  "consent_affirmed": true
-}'
+image-tools video continue input.mp4 --params '{"prompt":"The orange paper boat drifts rightward in the same fixed shot.","fps":8,"seed":8221,"consent_affirmed":true}'
 ```
 
 ## Animate an image
@@ -459,12 +466,7 @@ settings instead of ignoring them. This model remains experimental and is not
 an automatically selected default.
 
 ```sh
-image-tools video animate boat.png --params '{
-  "prompt": "The orange paper boat drifts rightward, with ripples behind it.",
-  "fps": 8,
-  "seed": 8221,
-  "consent_affirmed": true
-}'
+image-tools video animate boat.png --params '{"prompt":"The orange paper boat drifts rightward, with ripples behind it.","fps":8,"seed":8221,"consent_affirmed":true}'
 ```
 
 ## Model-based deblur candidate
@@ -504,12 +506,7 @@ Cutout and recolor retain source audio. All modes accept up to 96 frames at
 the selected rate and a canvas up to 720p by area.
 
 ```sh
-image-tools video segment boat.mp4 --params '{
-  "fps": 8,
-  "mode": "cutout",
-  "background": "#07111c",
-  "points": [{"x":0.32,"y":0.60},{"x":0.495,"y":0.69,"negative":true}]
-}'
+image-tools video segment boat.mp4 --params '{"fps":8,"mode":"cutout","background":"#07111c","points":[{"x":0.32,"y":0.60},{"x":0.495,"y":0.69,"negative":true}]}'
 ```
 
 To replace the background, set `use_background_image` with `mode: cutout`
@@ -520,12 +517,7 @@ the contour. Public deployments review the plate along with the source and
 result clips. The source audio stays with the composite.
 
 ```sh
-image-tools video segment take.mp4 --background studio.jpg --params '{
-  "fps": 12,
-  "mode": "cutout",
-  "use_background_image": true,
-  "points": [{"x":0.50,"y":0.45},{"x":0.08,"y":0.20,"negative":true}]
-}'
+image-tools video segment take.mp4 --background studio.jpg --params '{"fps":12,"mode":"cutout","use_background_image":true,"points":[{"x":0.50,"y":0.45},{"x":0.08,"y":0.20,"negative":true}]}'
 ```
 
 For REST, place `background` after `params` and `file` in the multipart

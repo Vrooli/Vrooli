@@ -4,6 +4,15 @@ export type ThemeChoice = "light" | "dark" | "system";
 
 const STORAGE_KEY = "vrooli.theme";
 
+function isMatchMedia(value: unknown): value is Window["matchMedia"] {
+  return typeof value === "function";
+}
+
+function getMatchMedia(): Window["matchMedia"] | undefined {
+  const candidate: unknown = Reflect.get(window, "matchMedia");
+  return isMatchMedia(candidate) ? candidate : undefined;
+}
+
 interface ThemeContextValue {
   /** The user's stated choice (light/dark/system). */
   choice: ThemeChoice;
@@ -28,7 +37,7 @@ const resolveChoice = (choice: ThemeChoice): "light" | "dark" => {
   // `matchMedia` is absent in some non-browser runtimes (jsdom without a stub,
   // very old engines). Read it through an optional-typed view of `window` so
   // the guard is genuinely necessary (TS otherwise treats it as always defined).
-  const matchMedia = (window as { matchMedia?: typeof window.matchMedia }).matchMedia;
+  const matchMedia = getMatchMedia();
   if (!matchMedia) return "light";
   return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 };
@@ -59,7 +68,7 @@ export function ThemeProvider({ children, initialChoice }: ThemeProviderProps) {
   }, [resolved, choice]);
 
   useEffect(() => {
-    const matchMedia = (window as { matchMedia?: typeof window.matchMedia }).matchMedia;
+    const matchMedia = getMatchMedia();
     if (!matchMedia) return undefined;
     if (choice !== "system") return undefined;
     const mq = matchMedia("(prefers-color-scheme: dark)");

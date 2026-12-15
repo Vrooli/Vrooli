@@ -16,6 +16,7 @@ import {
   restoreCandidate,
 } from "../../api/candidates";
 import { originLabel, statusLabelKey } from "./labels";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface LogoCandidateGalleryProps {
   brandId: string;
@@ -176,19 +177,19 @@ export function LogoCandidateGallery({
                         {candidate.concept}
                       </p>
                       {parent && (
-                        <button
+                        <RclButton
                           type="button"
                           className="w-fit text-xs text-cyan-300 underline"
                           onClick={() => onSelectForRefine(parent)}
                         >
                           {t(strings.logo.lineage)}: {parent.concept}
-                        </button>
+                        </RclButton>
                       )}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {status !== CandidateStatus.PICKED && (
-                      <button
+                      <RclButton
                         type="button"
                         data-testid={selectors.logo.cardPick}
                         disabled={busy}
@@ -196,10 +197,10 @@ export function LogoCandidateGallery({
                         onClick={() => pick.mutate(candidate.id)}
                       >
                         {pick.isPending ? t(strings.logo.picking) : t(strings.logo.pick)}
-                      </button>
+                      </RclButton>
                     )}
                     {status !== CandidateStatus.REJECTED ? (
-                      <button
+                      <RclButton
                         type="button"
                         data-testid={selectors.logo.cardReject}
                         disabled={busy}
@@ -207,9 +208,9 @@ export function LogoCandidateGallery({
                         onClick={() => reject.mutate(candidate.id)}
                       >
                         {t(strings.logo.reject)}
-                      </button>
+                      </RclButton>
                     ) : (
-                      <button
+                      <RclButton
                         type="button"
                         data-testid={selectors.logo.cardRestore}
                         disabled={busy}
@@ -217,9 +218,9 @@ export function LogoCandidateGallery({
                         onClick={() => restore.mutate(candidate.id)}
                       >
                         {t(strings.logo.restore)}
-                      </button>
+                      </RclButton>
                     )}
-                    <button
+                    <RclButton
                       type="button"
                       data-testid={selectors.logo.cardCompare}
                       aria-pressed={compareSelected}
@@ -227,14 +228,14 @@ export function LogoCandidateGallery({
                       onClick={() => onToggleCompare(candidate.id)}
                     >
                       {t(strings.logo.compare)}
-                    </button>
-                    <button
+                    </RclButton>
+                    <RclButton
                       type="button"
                       className="rounded-control border border-white/10 px-2 py-1 text-xs text-slate-300"
                       onClick={() => onSelectForRefine(candidate)}
                     >
                       {t(strings.logo.refineTitle)}
-                    </button>
+                    </RclButton>
                   </div>
                 </li>
               );

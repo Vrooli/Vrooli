@@ -1,12 +1,13 @@
 import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { SelectControl } from "../components/ui/select-control";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { LumeMark } from "../components/ui/lume-mark";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
-import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
-import { THEME_CHOICES, THEME_CHOICE_LABEL } from "../theme/themeChoiceLabel";
+import { useTheme } from "../theme/ThemeProvider";
+import { isThemeChoice, THEME_CHOICES, THEME_CHOICE_LABEL } from "../theme/themeChoiceLabel";
 import { NAV_ITEMS } from "./navItems";
 
 const PHONE_TAB_KEYS = new Set(["home", "workspace", "library", "select"]);
@@ -18,9 +19,12 @@ function ShellUtility() {
   return (
     <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
       <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
-      <select
+      <SelectControl
         value={choice}
-        onChange={(event) => setTheme(event.target.value as ThemeChoice)}
+        onChange={(event) => {
+          const value = event.currentTarget.value;
+          if (isThemeChoice(value)) setTheme(value);
+        }}
         data-testid={selectors.theme.select}
         aria-label={t(strings.theme.switcherLabel)}
         className="rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"
@@ -28,7 +32,7 @@ function ShellUtility() {
         {THEME_CHOICES.map((theme) => (
           <option key={theme} value={theme}>{t(THEME_CHOICE_LABEL[theme])}</option>
         ))}
-      </select>
+      </SelectControl>
     </label>
   );
 }
@@ -60,10 +64,7 @@ export function AppShell() {
         };
       })}
       utility={<ShellUtility />}
-      renderLink={(item, { href, children, ...props }) => (
-        <NavLink to={href} end={NAV_ITEMS.find((entry) => entry.key === item.id)?.end} {...props}>{children}</NavLink>
-      )}
-      onNavigate={(item) => navigate(item.href)}
+      onNavigate={(item) => { void navigate(item.href); }}
       navigationLabel={t(strings.layout.sidebarLabel)}
       mobileNavigationLabel={t(strings.layout.bottomNavLabel)}
       sidebarStorageKey="image-tools.sidebar-width"

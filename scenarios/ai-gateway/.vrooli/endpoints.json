@@ -322,9 +322,11 @@
       "response": {
         "type": "EmbedResponse",
         "properties": {
+          "artifact_sha256": "string",
           "dimension": "int32",
           "error": "InferenceError",
           "model": "string",
+          "normalization": "string",
           "provider": "string",
           "usage": "Usage",
           "vectors": "EmbeddingVector[]"

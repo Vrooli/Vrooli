@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	corestorage "github.com/vrooli/api-core/storage"
 	qualityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality"
 	"image-tools/internal/sidecar"
 )
@@ -49,16 +50,16 @@ func (s *SidecarLPIPS) Distance(ctx context.Context, reference, output []byte) (
 	if _, err := os.Stat(s.Backbone); err != nil {
 		return 0, fmt.Errorf("LPIPS backbone is not installed (%v): install the lpips-alexnet model first", err)
 	}
-	dir, err := os.MkdirTemp("", "image-tools-lpips-")
+	dir, err := corestorage.CreateTempDir("", "image-tools-lpips-")
 	if err != nil {
 		return 0, err
 	}
-	defer os.RemoveAll(dir)
+	defer corestorage.RemoveTree(dir)
 	refPath, outPath := filepath.Join(dir, "reference"), filepath.Join(dir, "candidate")
-	if err := os.WriteFile(refPath, reference, 0o600); err != nil {
+	if err := corestorage.WriteFileAtomic(refPath, reference, corestorage.SecretFilePerm); err != nil {
 		return 0, err
 	}
-	if err := os.WriteFile(outPath, output, 0o600); err != nil {
+	if err := corestorage.WriteFileAtomic(outPath, output, corestorage.SecretFilePerm); err != nil {
 		return 0, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, lpipsTimeout)

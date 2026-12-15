@@ -9,26 +9,20 @@ import (
 	"strings"
 	"testing"
 
-	vroolicli "github.com/vrooli/vrooli-cli-go"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 type fakeResidentLedger struct {
-	claims   []vroolicli.CapacityClaimInfo
+	claims   []sharedcapacity.ClaimInfo
 	released []string
 	failOn   string
 }
 
-func (f *fakeResidentLedger) ListActiveCapacityClaims(_ context.Context, owns func(string) bool) ([]vroolicli.CapacityClaimInfo, error) {
-	var out []vroolicli.CapacityClaimInfo
-	for _, c := range f.claims {
-		if owns(c.OwnerID) {
-			out = append(out, c)
-		}
-	}
-	return out, nil
+func (f *fakeResidentLedger) ActiveClaims(context.Context, string) ([]sharedcapacity.ClaimInfo, error) {
+	return f.claims, nil
 }
 
-func (f *fakeResidentLedger) ReleaseCapacityClaim(_ context.Context, id string) error {
+func (f *fakeResidentLedger) ReleaseClaim(_ context.Context, id string) error {
 	if id == f.failOn {
 		return errors.New("release timed out")
 	}
@@ -87,7 +81,7 @@ func TestBootReconciliationReleasesOnlyOrphanedResidentsAndKeepsGoingPastAFailur
 	dead := deadToken(t)
 	ledger := &fakeResidentLedger{
 		failOn: "stuck",
-		claims: []vroolicli.CapacityClaimInfo{
+		claims: []sharedcapacity.ClaimInfo{
 			{ClaimID: "ram", OwnerID: ResidentOwnerPrefix + "hyperswap-1c-256", ResourceKind: "ram"},
 			{ClaimID: "vram", OwnerID: ResidentOwnerPrefix + "hyperswap-1c-256@" + dead + ":GPU-1", ResourceKind: "vram"},
 			{ClaimID: "stuck", OwnerID: ResidentOwnerPrefix + "florence-2@" + dead, ResourceKind: "ram"},

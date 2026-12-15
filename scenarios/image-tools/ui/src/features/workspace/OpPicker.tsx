@@ -1,4 +1,5 @@
 import { selectors } from "../../consts/selectors";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { cn } from "../../lib/utils";
@@ -38,7 +39,7 @@ export function OpPicker({ operations, operation, onSelect }: OpPickerProps) {
           const labelKey = presentation?.labelKey;
           const active = op.name === operation;
           return (
-            <button
+            <RclButton
               key={op.name}
               type="button"
               role="radio"
@@ -52,9 +53,9 @@ export function OpPicker({ operations, operation, onSelect }: OpPickerProps) {
                   : "border-app-border text-app-muted-foreground hover:text-app-foreground",
               )}
             >
-              <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <Icon aria-hidden="true" className="h-4 w-4 shrink-0"  />
               <span className="truncate">{labelKey ? t(labelKey) : op.name}</span>
-            </button>
+            </RclButton>
           );
         })}
       </div>

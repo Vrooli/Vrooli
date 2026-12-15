@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { expectNoA11yViolations, renderWithProviders } from "../../test-utils";
+import { expectNoA11yViolations, renderWithProviders, requireElement } from "../../test-utils";
 import { JobState } from "../../api/jobs";
 import { makeJob, makeListJobsResponse } from "../jobs/mocks/factories";
 import { makeApiError } from "../../api/client";
@@ -206,12 +206,12 @@ describe("LibraryView", () => {
     const user = userEvent.setup();
     // jsdom doesn't implement object-URL APIs; define only those two methods on
     // the real URL constructor (don't replace `new URL`, which buildApiUrl needs).
-    const realCreate = (URL as { createObjectURL?: unknown }).createObjectURL;
-    const realRevoke = (URL as { revokeObjectURL?: unknown }).revokeObjectURL;
-    const createObjectURL = vi.fn().mockReturnValue("blob:mock");
-    const revokeObjectURL = vi.fn();
-    (URL as unknown as { createObjectURL: unknown }).createObjectURL = createObjectURL;
-    (URL as unknown as { revokeObjectURL: unknown }).revokeObjectURL = revokeObjectURL;
+    const realCreate = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
+    const realRevoke = Object.getOwnPropertyDescriptor(URL, "revokeObjectURL");
+    const createObjectURL = vi.fn<typeof URL.createObjectURL>().mockReturnValue("blob:mock");
+    const revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>();
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, writable: true, value: createObjectURL });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, writable: true, value: revokeObjectURL });
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     try {
@@ -238,8 +238,10 @@ describe("LibraryView", () => {
       expect(revokeObjectURL).toHaveBeenCalledTimes(2);
     } finally {
       clickSpy.mockRestore();
-      (URL as unknown as { createObjectURL: unknown }).createObjectURL = realCreate;
-      (URL as unknown as { revokeObjectURL: unknown }).revokeObjectURL = realRevoke;
+      if (realCreate) Object.defineProperty(URL, "createObjectURL", realCreate);
+      else Reflect.deleteProperty(URL, "createObjectURL");
+      if (realRevoke) Object.defineProperty(URL, "revokeObjectURL", realRevoke);
+      else Reflect.deleteProperty(URL, "revokeObjectURL");
     }
   });
 
@@ -259,16 +261,30 @@ describe("LibraryView", () => {
     });
   });
 
+  it("loads older library results from the returned cursor", async () => {
+    const user = userEvent.setup();
+    vi.mocked(jobsClient.listJobs)
+      .mockResolvedValueOnce(makeListJobsResponse({ jobs: [succeeded("new")], nextCursor: "older" }))
+      .mockResolvedValueOnce(makeListJobsResponse({ jobs: [succeeded("old")] }));
+    renderWithProviders(<LibraryView />);
+    await screen.findByTestId(selectors.library.grid);
+    await user.click(screen.getByRole("button", { name: strings.library.loadMore }));
+    await waitFor(() => {
+      expect(jobsClient.listJobs).toHaveBeenNthCalledWith(2, { limit: 100, cursor: "older" });
+      expect(screen.getByTestId(selectors.library.select({ index: 1 }))).toBeInTheDocument();
+      expect(screen.getByTestId(selectors.library.select({ index: 2 }))).toBeInTheDocument();
+    });
+  });
+
   it("hides a thumbnail whose image fails to load", async () => {
     vi.mocked(jobsClient.listJobs).mockResolvedValue(makeListJobsResponse({ jobs: [succeeded("j1")] }));
     renderWithProviders(<LibraryView />);
     await waitFor(() => {
       expect(screen.getByTestId(selectors.library.grid)).toBeInTheDocument();
     });
-    const img = screen.getByTestId(selectors.library.grid).querySelector("img");
-    expect(img).not.toBeNull();
-    fireEvent.error(img as HTMLImageElement);
-    expect((img as HTMLImageElement).closest("li")?.getAttribute("hidden")).toBe("true");
+    const img = requireElement(screen.getByTestId(selectors.library.grid).querySelector("img"), HTMLImageElement);
+    fireEvent.error(img);
+    expect(img.closest("li")?.getAttribute("hidden")).toBe("true");
   });
 
   it("has no accessibility violations", async () => {

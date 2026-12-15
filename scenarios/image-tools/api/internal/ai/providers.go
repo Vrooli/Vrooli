@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"sort"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 	"image-tools/internal/backends"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/technique"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // execProvider binds technique dispatch to an independent backend process.
@@ -285,7 +285,7 @@ func (p *llamaCppProvider) Execute(ctx context.Context, req backends.Request) (b
 		return backends.Result{}, fmt.Errorf("ai: encode caption output: %w", err)
 	}
 	data = append(data, '\n')
-	if err := os.WriteFile(req.Output.LocalPath, data, 0o644); err != nil {
+	if err := corestorage.WriteFileAtomic(req.Output.LocalPath, data, 0o644); err != nil {
 		return backends.Result{}, fmt.Errorf("ai: write caption output: %w", err)
 	}
 	meta := map[string]string{"backend": p.Name()}

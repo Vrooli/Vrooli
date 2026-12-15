@@ -76,10 +76,13 @@ describe("generated capability catalog", () => {
 });
 
 describe("generated presentation keys", () => {
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === "object" && !Array.isArray(value);
+
   const resolve = (root: unknown, path: string): unknown =>
     path.split(".").reduce<unknown>((acc, key) => {
-      if (acc && typeof acc === "object" && key in (acc as Record<string, unknown>)) {
-        return (acc as Record<string, unknown>)[key];
+      if (isRecord(acc) && key in acc) {
+        return acc[key];
       }
       return undefined;
     }, root);

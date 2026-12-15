@@ -1,4 +1,5 @@
 import { cn } from "../../lib/utils";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { SensitiveImage } from "../../features/sensitive/SensitiveImage";
 
 export interface FilterOption {
@@ -43,7 +44,7 @@ export function FilterThumbnailGrid({
       {options.map((option) => {
         const active = option.value === value;
         return (
-          <button
+          <RclButton
             key={option.value}
             type="button"
             role="radio"
@@ -63,7 +64,7 @@ export function FilterThumbnailGrid({
                 alt={option.label}
                 style={{ filter: option.css }}
                 className="h-12 w-full rounded-control object-cover"
-              />
+               />
             ) : (
               <span
                 aria-hidden="true"
@@ -74,7 +75,7 @@ export function FilterThumbnailGrid({
               </span>
             )}
             <span>{option.label}</span>
-          </button>
+          </RclButton>
         );
       })}
     </div>

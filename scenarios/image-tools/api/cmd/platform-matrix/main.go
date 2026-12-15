@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	corestorage "github.com/vrooli/api-core/storage"
+
 	"image-tools/internal/platformmatrix"
 )
 
@@ -58,10 +60,7 @@ func run(capabilitiesPath, targetsPath, fleetPath, receiptsDir, outPath string) 
 	if err != nil {
 		return fmt.Errorf("encode matrix: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return fmt.Errorf("create output directory: %w", err)
-	}
-	if err := os.WriteFile(outPath, append(encoded, '\n'), 0o644); err != nil {
+	if err := corestorage.WriteFileAtomic(outPath, append(encoded, '\n'), 0o644); err != nil {
 		return fmt.Errorf("write matrix: %w", err)
 	}
 	fmt.Printf("wrote %d platform rows × %d capabilities to %s\n", len(matrix.Platforms), len(capabilities), outPath)

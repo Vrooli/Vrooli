@@ -9,8 +9,6 @@ import (
 	"math"
 	"sort"
 	"time"
-
-	"image-tools/internal/diskpolicy"
 )
 
 // Pressure modes, from most to least relaxed.
@@ -55,8 +53,9 @@ const (
 // Policy turns free-disk headroom into an idle threshold and a reserve target.
 // All byte values are headroom above FloorBytes, except FloorBytes itself.
 type Policy struct {
-	// FloorBytes is the shared host disk floor every Image Tools disk admission
-	// requests (internal/diskpolicy). Headroom is free minus floor.
+	// FloorBytes is the host disk floor the shared ledger holds every ordinary
+	// disk job to. The service reads it from the broker for each evaluation; it
+	// is never configured here. Headroom is free minus floor.
 	FloorBytes int64
 	// ReserveBytes is the headroom the offloader restores when it falls short.
 	ReserveBytes int64
@@ -79,7 +78,6 @@ type Policy struct {
 // ("Model weights: auto-acquire and adaptive offload") for the rationale.
 func DefaultPolicy() Policy {
 	return Policy{
-		FloorBytes:               diskpolicy.HostMinimumFloorBytes,
 		ReserveBytes:             24 << 30,
 		AmpleBytes:               96 << 30,
 		MinIdle:                  24 * time.Hour,

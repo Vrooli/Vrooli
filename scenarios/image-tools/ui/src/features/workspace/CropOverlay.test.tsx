@@ -6,29 +6,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 
-import { renderWithProviders } from "../../test-utils";
+import { renderWithProviders, requireElement } from "../../test-utils";
 import { selectors } from "../../consts/selectors";
 import { setLocale } from "../../i18n";
 import { CropOverlay } from "./CropOverlay";
+import type { Rect } from "./cropMath";
 
 const natural = { width: 200, height: 100 };
 const client = { width: 200, height: 100 };
 
-// jsdom ships no PointerEvent constructor, so @testing-library's
-// fireEvent.pointer* falls back to a bare Event that drops clientX/pointerId.
-// Polyfill a minimal PointerEvent (extending MouseEvent, which carries
-// clientX/clientY) so the drag plumbing sees real coordinates + a pointer id.
-class PointerEventPolyfill extends MouseEvent {
-  pointerId: number;
-  constructor(type: string, init: PointerEventInit = {}) {
-    super(type, init);
-    this.pointerId = init.pointerId ?? 0;
-  }
-}
-if (typeof window.PointerEvent === "undefined") {
-  (window as unknown as { PointerEvent: typeof PointerEvent }).PointerEvent =
-    PointerEventPolyfill as unknown as typeof PointerEvent;
-}
+const pointerEventDescriptor = Object.getOwnPropertyDescriptor(window, "PointerEvent");
 
 /**
  * jsdom implements neither pointer capture nor layout. Stub both so the drag
@@ -50,18 +37,15 @@ const buildPointerStubs = () => {
   const released: number[] = [];
   // jsdom does not implement pointer capture at all (the methods are absent),
   // so vi.spyOn can't wrap them — assign directly and restore in teardown.
-  const proto = HTMLElement.prototype as unknown as {
-    setPointerCapture?: (id: number) => void;
-    releasePointerCapture?: (id: number) => void;
-  };
-  const priorSet = proto.setPointerCapture;
-  const priorRelease = proto.releasePointerCapture;
-  proto.setPointerCapture = (id: number) => {
+  const proto = HTMLElement.prototype;
+  const priorSet = Object.getOwnPropertyDescriptor(proto, "setPointerCapture");
+  const priorRelease = Object.getOwnPropertyDescriptor(proto, "releasePointerCapture");
+  Object.defineProperty(proto, "setPointerCapture", { configurable: true, writable: true, value: (id: number) => {
     captured.push(id);
-  };
-  proto.releasePointerCapture = (id: number) => {
+  } });
+  Object.defineProperty(proto, "releasePointerCapture", { configurable: true, writable: true, value: (id: number) => {
     released.push(id);
-  };
+  } });
   const rect = vi
     .spyOn(HTMLElement.prototype, "getBoundingClientRect")
     .mockReturnValue({
@@ -75,10 +59,12 @@ const buildPointerStubs = () => {
       height: 100,
       toJSON: () => ({}),
     });
-  const setCapture = { mockRestore: () => (proto.setPointerCapture = priorSet) };
-  const releaseCapture = {
-    mockRestore: () => (proto.releasePointerCapture = priorRelease),
+  const restore = (name: string, descriptor: PropertyDescriptor | undefined) => {
+    if (descriptor) Object.defineProperty(proto, name, descriptor);
+    else Reflect.deleteProperty(proto, name);
   };
+  const setCapture = { mockRestore: () => { restore("setPointerCapture", priorSet); } };
+  const releaseCapture = { mockRestore: () => { restore("releasePointerCapture", priorRelease); } };
   return { captured, released, setCapture, releaseCapture, rect };
 };
 
@@ -97,6 +83,9 @@ describe("CropOverlay", () => {
       stub.rect.mockRestore();
     });
     activeStubs.length = 0;
+    vi.unstubAllGlobals();
+    if (pointerEventDescriptor) Object.defineProperty(window, "PointerEvent", pointerEventDescriptor);
+    else Reflect.deleteProperty(window, "PointerEvent");
   });
 
   it("renders the box and four corner handles", () => {
@@ -117,7 +106,7 @@ describe("CropOverlay", () => {
   });
 
   it("nudges the box right with the ArrowRight key", () => {
-    const onChange = vi.fn();
+    const onChange = vi.fn<(rect: Rect) => void>();
     renderWithProviders(
       <CropOverlay
         natural={natural}
@@ -131,7 +120,7 @@ describe("CropOverlay", () => {
   });
 
   it("snaps to a 1:1 ratio when the square aspect preset is chosen", () => {
-    const onChange = vi.fn();
+    const onChange = vi.fn<(rect: Rect) => void>();
     const { container } = renderWithProviders(
       <CropOverlay
         natural={{ width: 400, height: 400 }}
@@ -145,16 +134,16 @@ describe("CropOverlay", () => {
     const squarePill = [...aspect.querySelectorAll('[role="radio"]')].find(
       (el) => el.textContent === "1:1",
     );
-    expect(squarePill).toBeDefined();
-    fireEvent.click(squarePill as Element);
+    fireEvent.click(requireElement(squarePill ?? null, HTMLElement));
     expect(onChange).toHaveBeenCalled();
-    const last = onChange.mock.calls.at(-1)?.[0] as { width: number; height: number };
+    const last = onChange.mock.calls.at(-1)?.[0];
+    if (!last) throw new Error("Expected a snapped crop rectangle.");
     expect(last.width).toBe(last.height);
     expect(container).toBeTruthy();
   });
 
   it("ignores arrow keys that are not directional nudges", () => {
-    const onChange = vi.fn();
+    const onChange = vi.fn<(rect: Rect) => void>();
     renderWithProviders(
       <CropOverlay
         natural={natural}
@@ -168,7 +157,7 @@ describe("CropOverlay", () => {
   });
 
   it("nudges down, left and up for the other arrow keys", () => {
-    const onChange = vi.fn();
+    const onChange = vi.fn<(rect: Rect) => void>();
     renderWithProviders(
       <CropOverlay
         natural={natural}
@@ -188,7 +177,7 @@ describe("CropOverlay", () => {
 
   it("drags the box body: capture, a window pointermove commits, pointerup releases", () => {
     const stubs = installPointerStubs();
-    const onChange = vi.fn();
+    const onChange = vi.fn<(rect: Rect) => void>();
     renderWithProviders(
       <CropOverlay
         natural={natural}
@@ -206,7 +195,8 @@ describe("CropOverlay", () => {
     // Move 10px right / 5px down (1:1 scale → same image delta).
     fireEvent.pointerMove(window, { pointerId: 7, clientX: 30, clientY: 25 });
     expect(onChange).toHaveBeenCalled();
-    const moved = onChange.mock.calls.at(-1)?.[0] as { x: number; y: number };
+    const moved = onChange.mock.calls.at(-1)?.[0];
+    if (!moved) throw new Error("Expected the crop rectangle to move.");
     expect(moved.x).toBe(30);
     expect(moved.y).toBe(25);
 
@@ -222,7 +212,7 @@ describe("CropOverlay", () => {
   it("resizes from each corner handle, mutating the matching edges", () => {
     const stubs = installPointerStubs();
     for (const corner of ["nw", "ne", "sw", "se"] as const) {
-      const onChange = vi.fn();
+      const onChange = vi.fn<(rect: Rect) => void>();
       const { unmount } = renderWithProviders(
         <CropOverlay
           natural={natural}
@@ -235,12 +225,8 @@ describe("CropOverlay", () => {
       fireEvent.pointerDown(handle, { pointerId: 3, clientX: 40, clientY: 30 });
       fireEvent.pointerMove(window, { pointerId: 3, clientX: 55, clientY: 45 });
       expect(onChange).toHaveBeenCalled();
-      const next = onChange.mock.calls.at(-1)?.[0] as {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-      };
+      const next = onChange.mock.calls.at(-1)?.[0];
+      if (!next) throw new Error("Expected a nudged crop rectangle.");
       // Every corner produces a valid (clamped, ≥1) rect inside the image.
       expect(next.width).toBeGreaterThanOrEqual(1);
       expect(next.height).toBeGreaterThanOrEqual(1);
@@ -254,7 +240,7 @@ describe("CropOverlay", () => {
 
   it("snaps using the image's own ratio for the 'original' aspect preset", () => {
     installPointerStubs();
-    const onChange = vi.fn();
+    const onChange = vi.fn<(rect: Rect) => void>();
     renderWithProviders(
       <CropOverlay
         natural={{ width: 400, height: 200 }}
@@ -265,9 +251,10 @@ describe("CropOverlay", () => {
     );
     const aspect = screen.getByTestId(selectors.workspace.crop.aspect);
     const original = [...aspect.querySelectorAll('[role="radio"]')].at(-1);
-    fireEvent.click(original as Element);
+    fireEvent.click(requireElement(original ?? null, HTMLElement));
     expect(onChange).toHaveBeenCalled();
-    const shaped = onChange.mock.calls.at(-1)?.[0] as { width: number; height: number };
+    const shaped = onChange.mock.calls.at(-1)?.[0];
+    if (!shaped) throw new Error("Expected the selected aspect ratio.");
     // 400:200 = 2:1 → snapped height is half the width.
     expect(shaped.width / shaped.height).toBeCloseTo(2, 1);
   });

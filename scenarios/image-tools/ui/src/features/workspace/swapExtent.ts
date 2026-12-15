@@ -18,8 +18,29 @@ export type ExtentDescKey =
   | ExtentStrings["skinTarget"][keyof ExtentStrings["skinTarget"]]["desc"];
 
 type ExtentItem = { readonly labelKey: string; readonly descKey: string };
-export const extentLabelKey = (item: ExtentItem): ExtentLabelKey => item.labelKey as ExtentLabelKey;
-export const extentDescKey = (item: ExtentItem): ExtentDescKey => item.descKey as ExtentDescKey;
+const extentGroups = [
+  ...Object.values(strings.workspace.extent.stage),
+  ...Object.values(strings.workspace.extent.preset),
+  ...Object.values(strings.workspace.extent.skinTarget),
+];
+
+function isExtentLabelKey(value: string): value is ExtentLabelKey {
+  return extentGroups.some((entry) => entry.label === value);
+}
+
+function isExtentDescKey(value: string): value is ExtentDescKey {
+  return extentGroups.some((entry) => entry.desc === value);
+}
+
+export function extentLabelKey(item: ExtentItem): ExtentLabelKey {
+  if (!isExtentLabelKey(item.labelKey)) throw new Error(`Unknown extent label key: ${item.labelKey}`);
+  return item.labelKey;
+}
+
+export function extentDescKey(item: ExtentItem): ExtentDescKey {
+  if (!isExtentDescKey(item.descKey)) throw new Error(`Unknown extent description key: ${item.descKey}`);
+  return item.descKey;
+}
 
 /**
  * The stages a face swap carries over, chosen on the Create panel. The set of

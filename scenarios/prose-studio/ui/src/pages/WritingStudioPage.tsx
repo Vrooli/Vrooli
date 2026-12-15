@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- Context entry copy is scoped to this page; the shared string registry is outside this change. */
 import { ApplicationLinks } from "../features/material/ApplicationLinks";
 import { SavedMaterial } from "../features/material/SavedMaterial";
 import { RunReceipt } from "../features/models/RunReceipt";
@@ -8,7 +9,7 @@ import { SituationDialog, SituationLibrary } from "../features/situations";
 import { DraftEditor } from "../features/formats/DraftEditor";
 import { useTranslation } from "../i18n";
 import { strings } from "../consts/strings";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine,
   BookOpen,
@@ -39,6 +40,7 @@ import { selectors } from "../consts/selectors";
 import { Formats } from "../features/formats/index";
 import { BrowserSources } from "../features/research/BrowserSources";
 import { EvidencePanel, ResearchFields } from "../features/research";
+import { ClaimSourceComparison } from "../features/research/ClaimSourceComparison";
 import { WritingMaterials, ClaimNotes } from "../features/material";
 import { Models } from "../features/models/index";
 import {
@@ -46,6 +48,7 @@ import {
   useJobComparison,
 } from "../features/inspection/jobComparison";
 import { Inspection } from "../features/inspection/index";
+import { readerText } from "../features/inspection/client";
 
 const DEFAULT_MODEL = "write.default";
 type SidePanel = "situations" | "history" | "guidance" | "tools" | null;
@@ -85,6 +88,10 @@ export function WritingStudioPage({
   const [voice, setVoice] = useState("");
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [context, setContext] = useState("");
+  const [contextOpen, setContextOpen] = useState(false);
+  const [importingContext, setImportingContext] = useState(false);
+  const [contextImportStatus, setContextImportStatus] = useState("");
+  const contextImportVersion = useRef(0);
   const [drafts, setDrafts] = useState([application?.text ?? "", ""]);
   const [activeDraft, setActiveDraft] = useState(0);
   const [model, setModel] = useState<string>(DEFAULT_MODEL);
@@ -375,7 +382,11 @@ export function WritingStudioPage({
     setMessage(run.request.message);
     setVoice(run.request.voice ?? "");
     setVoiceOpen(false);
+    contextImportVersion.current++;
+    setImportingContext(false);
+    setContextImportStatus("");
     setContext(run.request.context ?? "");
+    setContextOpen(!!run.request.context);
     comparison.choose(run.material?.opening);
     setSelection({
       materialFrom: run.request.materialFrom,
@@ -577,6 +588,10 @@ export function WritingStudioPage({
                 setResearchQuery("");
                 setSourceURLs("");
                 setBrowserSources([]);
+                contextImportVersion.current++;
+                setImportingContext(false);
+                setContextImportStatus("");
+                setContextOpen(false);
                 setContext("");
                 setVoice("");
                 setVoiceOpen(false);
@@ -619,6 +634,7 @@ export function WritingStudioPage({
                   (e.metaKey || e.ctrlKey) &&
                   e.key === "Enter" &&
                   !busy &&
+                  !importingContext &&
                   message.trim()
                 ) {
                   e.preventDefault();
@@ -681,20 +697,70 @@ export function WritingStudioPage({
                 localOnly={localOnly}
               />
             )}
-            <div className="context-entry">
-              <details open={!!context || undefined}>
-                <summary>
-                  {t(strings.workspace.backgroundAndSourceMaterial)}
-                </summary>
+            <div className="context-entry context-material">
+              <details open={contextOpen} onToggle={(e) => setContextOpen(e.currentTarget.open)}>
+                <summary>{t(strings.workspace.backgroundAndSourceMaterial)} <span> · {context.trim() ? "added" : "optional"}</span></summary>
+                <p>Give the writer facts, source material, or constraints. Paste the relevant text from a link; a link alone is not source material. Use the prompts if they help, or write freely.</p>
+                <div className="context-prompts" aria-label="Optional context prompts">
+                  {[
+                    ["Audience", "Who is this for?"],
+                    ["Key facts", "What facts should the writer use?"],
+                    ["Constraints", "What should the writer include or avoid?"],
+                    ["Examples", "What example or source should guide the writing?"],
+                  ].map(([label, hint]) => (
+                    <button type="button" key={label} title={hint} onClick={() => {
+                      setContext((previous) => `${previous}${previous.trim() ? "\n\n" : ""}${label}: `);
+                      document.getElementById("writing-context-material")?.focus();
+                    }}>+ {label}</button>
+                  ))}
+                </div>
                 <textarea
+                  id="writing-context-material"
                   aria-label={t(strings.workspace.backgroundAndSourceMaterial)}
-                  placeholder={t(
-                    strings.workspace.factsLinksJobDescriptionOrASample,
-                  )}
+                  placeholder={t(strings.workspace.factsLinksJobDescriptionOrASample)}
                   rows={4}
                   value={context}
                   onChange={(e) => setContext(e.target.value)}
                 />
+                <div className="context-import">
+                  <label className="context-import-label">
+                    {importingContext ? "Reading file…" : "Add a file"}
+                    <input type="file" accept=".txt,.md,.pdf,.docx,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={importingContext} onChange={(e) => {
+                      const file = e.currentTarget.files?.[0];
+                      e.currentTarget.value = "";
+                      if (!file) return;
+                      void (async () => {
+                      const version = ++contextImportVersion.current;
+                      setImportingContext(true);
+                      setContextImportStatus("");
+                      try {
+                        const extension = file.name.split(".").pop()?.toLowerCase();
+                        let text: string;
+                        if (extension === "txt" || extension === "md") {
+                          text = await new Promise<string>((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+                            reader.onerror = () => reject(new Error("Could not read this file."));
+                            reader.readAsText(file);
+                          });
+                        } else if (extension === "pdf" || extension === "docx") {
+                          text = (await readerText(file)).text;
+                        } else throw new Error("Choose a .txt, .md, .pdf, or .docx file.");
+                        if (!text.trim()) throw new Error("No text found in this file.");
+                        if (version !== contextImportVersion.current) return;
+                        setContext((previous) => `${previous}${previous.trim() ? "\n\n" : ""}${text}`);
+                        setContextImportStatus(`Added ${file.name}. Review the text above.`);
+                      } catch (cause) {
+                        if (version === contextImportVersion.current) setContextImportStatus(cause instanceof Error ? cause.message : "Could not read this file.");
+                      } finally {
+                        if (version === contextImportVersion.current) setImportingContext(false);
+                      }
+                      })();
+                    }} />
+                  </label>
+                  <span>TXT, Markdown, PDF or Word. PDF and Word are read by the local studio.</span>
+                </div>
+                {contextImportStatus && <p role="status">{contextImportStatus}</p>}
               </details>
             </div>
             <BrowserSources
@@ -749,7 +815,7 @@ export function WritingStudioPage({
               <button
                 className="generate-button"
                 onClick={() => void generate()}
-                disabled={busy || !message.trim()}
+                disabled={busy || importingContext || !message.trim()}
                 title={
                   !message.trim()
                     ? "Write a brief to begin"
@@ -817,6 +883,12 @@ export function WritingStudioPage({
                 </button>
               </div>
             </div>
+            {(!situation || situation === "social-post") && (
+              <p className="section-caption" role="note">
+                {situation ? "Social posts get" : "If auto-select chooses a social post, it gets"} an additional model review after drafting to help make each post understandable on its own. This adds a model call and may take longer or cost more.
+                {localOnly && " Local-only social posts also get a separate local cold-read model call: it sees only the drafts and flags possible gaps before the review. This adds another call and may take longer."}
+              </p>
+            )}
           </section>
 
           <section
@@ -950,6 +1022,9 @@ export function WritingStudioPage({
                   <ApplicationLinks id={activeRun.id} run />
                 )}
               {activeRun && <RunReceipt run={activeRun} />}
+              {activeRun?.status === "done" && !!activeRun.drafts?.length && (
+                <ClaimSourceComparison draft={currentText} message={activeRun.request.message} context={activeRun.request.context} onViewSources={activeRun.evidence || activeRun.sources?.length ? () => { setGuidanceRun(activeRun); setPanel("guidance"); } : undefined} />
+              )}
               {activeRun?.material && (
                 <ClaimNotes
                   run={activeRun}

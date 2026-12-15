@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { createFormStore, useFormStore, type FormStore } from "@vrooli/react-component-library/FormStore/1";
 
 import {
   runOp,
@@ -71,6 +72,12 @@ export const liveRunner: WorkspaceRunner = async (operation, params, input, opts
 
 const EMPTY_PARAMS: OpParamValues = {};
 
+export interface WorkspaceFormValues {
+  [key: string]: unknown;
+  params: OpParamValues;
+  overlay: File | null;
+}
+
 export interface Workspace {
   base: BaseImage | null;
   entries: AppliedOp[];
@@ -94,7 +101,8 @@ export interface Workspace {
   /** Merge several params in one state change (e.g. a crop drag sets x/y/w/h). */
   setParams: (partial: OpParamValues) => void;
   /** Run the current operation+params against the latest output. */
-  apply: (overlay?: File) => Promise<void>;
+  apply: (overlay?: File, params?: OpParamValues) => Promise<void>;
+  formStore: FormStore<WorkspaceFormValues>;
   /**
    * Push an externally-produced image step onto the stack. Used by the async
    * AI (Enhance/Create) flows, whose job lifecycle lives outside the synchronous
@@ -129,7 +137,10 @@ export function useWorkspace(runner: WorkspaceRunner = liveRunner): Workspace {
   const [error, setError] = useState<unknown>(null);
   const [mode, setMode] = useState<WorkspaceMode>("edit");
   const [operation, setOperationState] = useState<string>("");
-  const [params, setParams] = useState<OpParamValues>(EMPTY_PARAMS);
+  const [formStore] = useState(() => createFormStore<WorkspaceFormValues>({
+    initialValues: { params: EMPTY_PARAMS, overlay: null },
+  }));
+  const params = useFormStore(formStore, "params").value;
   const [metadata, setMetadata] = useState<string | null>(null);
 
   // Revoke the base object URL when it is replaced or on unmount.
@@ -159,22 +170,24 @@ export function useWorkspace(runner: WorkspaceRunner = liveRunner): Workspace {
 
   const setOperation = useCallback((next: string) => {
     setOperationState(next);
-    setParams(defaultParamsFor(next));
-  }, []);
+    formStore.setValue("params", defaultParamsFor(next));
+  }, [formStore]);
 
   const setParam = useCallback(
-    (name: string, value: string | number | boolean) =>
-      setParams((prev) => ({ ...prev, [name]: value })),
-    [],
+    (name: string, value: string | number | boolean) => {
+      const current = formStore.getValues().params;
+      formStore.setValue("params", { ...current, [name]: value });
+    },
+    [formStore],
   );
 
   const mergeParams = useCallback(
-    (partial: OpParamValues) => setParams((prev) => ({ ...prev, ...partial })),
-    [],
+    (partial: OpParamValues) => formStore.setValue("params", { ...formStore.getValues().params, ...partial }),
+    [formStore],
   );
 
   const apply = useCallback(
-    async (overlay?: File) => {
+    async (overlay?: File, submittedParams: OpParamValues = formStore.getValues().params) => {
       const input = entries.length > 0 ? entries[entries.length - 1]?.outputFile : base?.file;
       if (!input || !operation) {
         return;
@@ -183,7 +196,7 @@ export function useWorkspace(runner: WorkspaceRunner = liveRunner): Workspace {
       setApplying(true);
       setError(null);
       try {
-        const run = await runner(operation, params, input, spec?.acceptsOverlay ? { overlay } : {});
+        const run = await runner(operation, submittedParams, input, spec?.acceptsOverlay ? { overlay } : {});
         if (run.kind === "metadata") {
           setMetadata(run.json);
         } else {
@@ -192,7 +205,7 @@ export function useWorkspace(runner: WorkspaceRunner = liveRunner): Workspace {
           inheritSensitivity(input, { url: run.result.url, file: run.outputFile });
           setEntries((prev) => [
             ...prev,
-            { operation, params, result: run.result, outputFile: run.outputFile },
+            { operation, params: submittedParams, result: run.result, outputFile: run.outputFile },
           ]);
           setRedoStack([]);
         }
@@ -202,7 +215,7 @@ export function useWorkspace(runner: WorkspaceRunner = liveRunner): Workspace {
         setApplying(false);
       }
     },
-    [base, entries, operation, params, runner],
+    [base, entries, operation, formStore, runner],
   );
 
   const applyImageResult = useCallback(
@@ -267,6 +280,7 @@ export function useWorkspace(runner: WorkspaceRunner = liveRunner): Workspace {
     mode,
     operation,
     params,
+    formStore,
     previewUrl,
     metadata,
     currentResult: currentEntry?.result ?? null,

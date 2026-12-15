@@ -67,6 +67,40 @@ func newJobsDB(t *testing.T) *sql.DB {
 	return d
 }
 
+func TestListPageStableCursorAndInvalidCursor(t *testing.T) {
+	db := newJobsDB(t)
+	st := newStore(db)
+	ctx := context.Background()
+	newest := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	for _, job := range []Job{
+		{ID: "a", Operation: "crop", Lane: LaneCPU, State: StateSucceeded, CreatedAt: newest},
+		{ID: "b", Operation: "crop", Lane: LaneCPU, State: StateSucceeded, CreatedAt: newest},
+		{ID: "c", Operation: "crop", Lane: LaneCPU, State: StateSucceeded, CreatedAt: newest.Add(-time.Second)},
+	} {
+		if err := st.insert(ctx, job); err != nil {
+			t.Fatalf("insert %s: %v", job.ID, err)
+		}
+	}
+
+	first, cursor, err := st.listPage(ctx, 2, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first) != 2 || first[0].ID != "b" || first[1].ID != "a" || cursor == "" {
+		t.Fatalf("first page = %#v, cursor %q", first, cursor)
+	}
+	second, next, err := st.listPage(ctx, 2, cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second) != 1 || second[0].ID != "c" || next != "" {
+		t.Fatalf("second page = %#v, next cursor %q", second, next)
+	}
+	if _, _, err := st.listPage(ctx, 2, "not-a-cursor"); !errors.Is(err, ErrInvalidListCursor) {
+		t.Fatalf("invalid cursor error = %v", err)
+	}
+}
+
 func startManager(t *testing.T, cfg Config) *Manager {
 	t.Helper()
 	m := New(newJobsDB(t), cfg)

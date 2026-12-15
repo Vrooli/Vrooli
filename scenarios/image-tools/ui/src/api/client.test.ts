@@ -42,7 +42,11 @@ describe("api/client REST helpers", () => {
 
     await uploadFile("/api/v1/ai/inpaint", formData);
 
-    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    const call = fetchSpy.mock.calls[0];
+    if (!call || typeof call[0] !== "string" || typeof call[1] !== "object" || call[1] === null) {
+      throw new Error("Expected fetch URL and request options");
+    }
+    const [url, init] = call;
     expect(url).toMatch(/\/api\/v1\/ai\/inpaint$/);
     expect(init).toMatchObject({ method: "POST", body: formData, cache: "no-store" });
     expect(init.headers).toBeUndefined();

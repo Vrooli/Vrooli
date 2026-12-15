@@ -23,11 +23,12 @@ import (
 
 // Operation names (match the registry operation vocabulary where model-backed).
 const (
-	OpOCR       = "ocr"
-	OpNSFW      = "nsfw_classify"
-	OpProbe     = "probe"
-	OpDuplicate = "duplicate_detect"
-	OpQuality   = "quality_assessment"
+	OpOCR           = "ocr"
+	OpNSFW          = "nsfw_classify"
+	OpProbe         = "probe"
+	OpDuplicate     = "duplicate_detect"
+	OpQuality       = "quality_assessment"
+	OpFaceDetection = "face_detection"
 )
 
 // ErrBackendUnavailable is returned when a model-backed op's program/model is
@@ -52,6 +53,7 @@ var catalog = []OpInfo{
 	{Name: OpProbe, Summary: "Report structured image info (dimensions, format, metadata, palette)", ModelBacked: false},
 	{Name: OpDuplicate, Summary: "Compute perceptual fingerprints (pHash/aHash) to find near-duplicate images", ModelBacked: false},
 	{Name: OpQuality, Summary: "Report image dimensions and no-reference quality heuristics (sharpness, exposure, contrast)", ModelBacked: false},
+	{Name: OpFaceDetection, Summary: "Detect anonymous face boxes and landmarks (no identity recognition)", ModelBacked: true, DefaultModelID: "yunet"},
 }
 
 // List returns the analysis catalog in stable (sorted) order.
@@ -152,6 +154,23 @@ type QualityResult struct {
 	Exposure     string
 	Notes        []string
 }
+
+// FaceDetectionResult contains anonymous face locations only. It has no
+// identity embeddings, names, or cross-image matching data.
+type FaceDetectionResult struct {
+	ImageWidth  int
+	ImageHeight int
+	Faces       []DetectedFace
+}
+
+type DetectedFace struct {
+	Box       FloatBox
+	Score     float64
+	Landmarks []Point
+}
+
+type FloatBox struct{ X, Y, Width, Height float64 }
+type Point struct{ X, Y float64 }
 
 // cmdOutput runs a program and returns its stdout. Injected so OCR/NSFW are
 // testable without the real backend binaries.

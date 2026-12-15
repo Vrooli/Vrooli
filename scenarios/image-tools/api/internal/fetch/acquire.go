@@ -9,6 +9,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 var (
@@ -98,7 +100,7 @@ func (a Acquirer) Acquire(ctx context.Context, source Source, destination, pinne
 			return out, fmt.Errorf("%w: need ~%d MiB free at %s, have %d MiB", ErrInsufficientDisk, required>>20, a.Root, available>>20)
 		}
 	}
-	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+	if err := corestorage.EnsureDirectory(filepath.Dir(destination), 0o755); err != nil {
 		return out, err
 	}
 	stage, resumed, err := claimStage(ctx, a.Root, destination, source)
@@ -159,12 +161,12 @@ func (a Acquirer) Acquire(ctx context.Context, source Source, destination, pinne
 	// A failed replacement cannot destroy an existing installation. Both renames
 	// stay on this filesystem; interrupted prior artifacts remain recoverable.
 	previous := stage + PreviousSuffix
-	if err := os.Rename(destination, previous); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := corestorage.RenameFile(destination, previous); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return out, err
 	}
-	if err := os.Rename(stage, destination); err != nil {
+	if err := corestorage.RenameFile(stage, destination); err != nil {
 		if _, statErr := os.Stat(previous); statErr == nil {
-			err = errors.Join(err, os.Rename(previous, destination))
+			err = errors.Join(err, corestorage.RenameFile(previous, destination))
 		}
 		return out, err
 	}
@@ -185,7 +187,7 @@ func (a Acquirer) removeOwnedTree(path string) error {
 	if a.removeAll != nil {
 		return a.removeAll(path)
 	}
-	return os.RemoveAll(path)
+	return corestorage.RemoveTree(path)
 }
 
 // ValidateInstalled rechecks an existing installation against the current
@@ -430,7 +432,7 @@ func (a Acquirer) assets(ctx context.Context, source Source, dir, pinned string,
 			return "", 0, fmt.Errorf("fetch: invalid artifact filename %q", asset.Filename)
 		}
 		dest := filepath.Join(dir, asset.Filename)
-		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		if err := corestorage.EnsureDirectory(filepath.Dir(dest), 0o755); err != nil {
 			return "", 0, err
 		}
 		base, span := 5+80*i/len(assets), 80/len(assets)

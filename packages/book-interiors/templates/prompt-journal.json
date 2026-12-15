@@ -1,0 +1,308 @@
+{
+ "schema": "book-interiors/template/v1",
+ "type": "prompt-journal",
+ "title": "Open-prompt journal and activity book (page as object)",
+ "audience": "teen and adult makers; creative prompt books",
+ "built": "2026-12-11",
+ "list": "11-book-type-templates",
+ "book_studio_reading_level": "workbook",
+ "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it",
+ "params": {
+  "trim and print": {
+   "page_count": {
+    "value": 230,
+    "unit": "pages",
+    "source": [
+     "06/page-count-and-trim-of-an-open-book"
+    ]
+   },
+   "trim": {
+    "value": "digest size, flexible paperback spine",
+    "source": [
+     "06/page-count-and-trim-of-an-open-book"
+    ],
+    "estimate": true
+   },
+   "paper": {
+    "value": "plain white uncoated so markers and gel pens show through",
+    "source": [
+     "06/page-count-and-trim-of-an-open-book"
+    ]
+   },
+   "ruled_page_recipe": {
+    "value": {
+     "lines": 25,
+     "weight_pt": 1,
+     "grey": true,
+     "more_space_at_top": true
+    },
+    "source": [
+     "06/kdp-ruled-page-recipe"
+    ]
+   },
+   "bleed_for_ruled_pages": {
+    "value": "lines edge to edge with bleed; bordered block without",
+    "source": [
+     "06/kdp-ruled-page-recipe"
+    ]
+   },
+   "print_cues_for_maker_effort": {
+    "value": "printed dotted guides for fold or cut",
+    "source": [
+     "07/printed-cues-for-maker-effort",
+     "06/physical-trick-frequency"
+    ]
+   }
+  },
+  "prompt and page": {
+   "prompt_block": {
+    "value": {
+     "parts": [
+      "verb",
+      "object",
+      "1-3 line instruction"
+     ],
+     "position": "top outer edge",
+     "reader_art_share_pct": [
+      85,
+      90
+     ]
+    },
+    "source": [
+     "06/prompt-block-three-parts"
+    ]
+   },
+   "prompt_treatments": {
+    "value": [
+     "bold caps verb ~12 pt with small-caps object",
+     "white pill over art",
+     "outlined cloud lettering",
+     "speech-bubble box",
+     "title with last word left blank"
+    ],
+    "source": [
+     "06/prompt-block-three-parts"
+    ]
+   },
+   "prompt_type_mix": {
+    "value": [
+     "subject",
+     "constraint",
+     "material",
+     "concept",
+     "collection",
+     "meta",
+     "physical trick"
+    ],
+    "source": [
+     "06/prompt-type-mix"
+    ],
+    "note": "about seven kinds interleaved at random, not grouped"
+   },
+   "printed_layer_and_reader_layer": {
+    "value": true,
+    "source": [
+     "06/printed-layer-and-reader-layer"
+    ]
+   },
+   "ground": {
+    "value": "printed grey photo ground or one-colour ground; reader marks on top",
+    "source": [
+     "06/printed-grey-photo-ground"
+    ]
+   },
+   "physical_trick_frequency": {
+    "value": {
+     "one_in_pages": [
+      5,
+      20
+     ]
+    },
+    "source": [
+     "06/physical-trick-frequency"
+    ],
+    "estimate": true
+   },
+   "refusal_and_permission": {
+    "value": "a page that refuses or dedicates",
+    "source": [
+     "06/refusal-and-permission",
+     "07/permission-and-refusal"
+    ]
+   },
+   "one_rule_whole_book": {
+    "value": true,
+    "source": [
+     "06/one-rule-whole-book"
+    ]
+   },
+   "start_date_page": {
+    "value": true,
+    "source": [
+     "06/start-date-page"
+    ]
+   },
+   "cut_cross_reference": {
+    "value": true,
+    "source": [
+     "06/cut-out-cross-reference"
+    ]
+   },
+   "sticker_and_collage_pages": {
+    "value": true,
+    "source": [
+     "06/sticker-and-collage-pages"
+    ]
+   },
+   "cut_pages_back_to_back": {
+    "value": "cut pages printed back to back",
+    "source": [
+     "06/cut-pages-back-to-back"
+    ]
+   }
+  },
+  "devices": {
+   "page_is_the_tool": {
+    "value": true,
+    "source": [
+     "06/page-is-the-tool",
+     "07/page-as-object"
+    ]
+   },
+   "device_density": {
+    "value": {
+     "every_n_pages": [
+      5,
+      20
+     ]
+    },
+    "source": [
+     "07/device-density"
+    ],
+    "note": "mixed with plain pages, never grouped"
+   },
+   "paper_for_device": {
+    "value": "check stock before specifying a flap or perforation",
+    "source": [
+     "07/paper-for-the-device"
+    ]
+   },
+   "print_route": {
+    "value": "perforation and die-cut routes unconfirmed",
+    "source": [
+     "07/where-sources-disagree",
+     "06/open-prompt-journals-and-page-as-object-books"
+    ],
+    "note": "07 open question"
+   }
+  }
+ },
+ "page_types": [
+  {
+   "id": "prompt",
+   "role": "prompt page",
+   "share": "most pages",
+   "text": "Prompt block top outer edge, 85-90 % open.",
+   "source": [
+    "06/prompt-block-three-parts"
+   ]
+  },
+  {
+   "id": "trick",
+   "role": "physical page",
+   "share": "1 in 5 to 1 in 20",
+   "text": "Fold-out, flap, pocket, stencil.",
+   "source": [
+    "06/physical-trick-frequency"
+   ]
+  },
+  {
+   "id": "refusal",
+   "role": "refusal or dedication page",
+   "share": "occasional",
+   "text": "Meta prompt.",
+   "source": [
+    "06/refusal-and-permission"
+   ]
+  }
+ ],
+ "sequence_rules": [
+  {
+   "id": "mix",
+   "rule": "Prompt kinds interleaved at random.",
+   "source": [
+    "06/prompt-type-mix"
+   ]
+  }
+ ],
+ "weak_form_replaced": [
+  {
+   "weak": "Ruled lines and a sentence",
+   "instead": "a prompt block of three parts and a page designed as an object",
+   "source": [
+    "06/prompt-block-three-parts",
+    "06/page-as-physical-object"
+   ]
+  }
+ ],
+ "randomise": {
+  "note": "A generator may vary only the parameters below, within the stated range or choices, and must keep every invariant. Same seed, same book.",
+  "parameters": [
+   {
+    "name": "prompt treatment",
+    "path": "prompt and page.prompt_treatments",
+    "kind": "choice",
+    "choices": [
+     "bold caps verb",
+     "white pill",
+     "outlined cloud",
+     "speech bubble",
+     "last word blank"
+    ],
+    "source": [
+     "06/prompt-block-three-parts"
+    ]
+   },
+   {
+    "name": "trick interval",
+    "path": "prompt and page.physical_trick_frequency.one_in_pages",
+    "kind": "int",
+    "range": [
+     5,
+     20
+    ],
+    "source": [
+     "06/physical-trick-frequency"
+    ]
+   },
+   {
+    "name": "prompt kinds in rotation",
+    "path": "prompt and page.prompt_type_mix",
+    "kind": "int",
+    "range": [
+     5,
+     7
+    ],
+    "source": [
+     "06/prompt-type-mix"
+    ]
+   }
+  ],
+  "invariants": [
+   {
+    "id": "no-grouping",
+    "rule": "devices are never grouped",
+    "source": [
+     "07/device-density"
+    ]
+   }
+  ]
+ },
+ "counts": {
+  "params": 22,
+  "page_types": 3,
+  "sequence_rules": 1,
+  "randomised": 3,
+  "invariants": 1
+ }
+}

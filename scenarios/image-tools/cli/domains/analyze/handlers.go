@@ -111,6 +111,15 @@ func render(ctx cliapp.RunContext, resp *analysisv1.AnalyzeResponse) error {
 		return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 			Summary: []string{fmt.Sprintf("Quality: %.2f", q.OverallScore)}, ResultsHeading: "Metrics", Results: results,
 		})
+	case *analysisv1.AnalyzeResponse_FaceDetection:
+		f := r.FaceDetection
+		results := []string{fmt.Sprintf("image: %dx%d", f.ImageWidth, f.ImageHeight)}
+		for i, face := range f.Faces {
+			results = append(results, fmt.Sprintf("face %d: box=(%.1f, %.1f, %.1f, %.1f), score=%.3f", i+1, face.Box.X, face.Box.Y, face.Box.Width, face.Box.Height, face.Score))
+		}
+		return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+			Summary: []string{fmt.Sprintf("Anonymous detections: %d (no identity recognition)", len(f.Faces))}, ResultsHeading: "Faces", Results: results,
+		})
 	default:
 		return fmt.Errorf("empty analysis result")
 	}

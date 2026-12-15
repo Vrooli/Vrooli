@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "owner": "scenarios/book-studio/api/src/book_studio/engine/checks",
+  "rules": [
+    {
+      "id": "pdf.trim_geometry",
+      "thresholds": {
+        "page_size_tolerance_pt": 0.5,
+        "minimum_pages": 1
+      },
+      "source": "package_book.py:inspect_pdf"
+    },
+    {
+      "id": "pdf.text_geometry",
+      "thresholds": {
+        "bounds_tolerance_pt": 0.75,
+        "minimum_checked_lines": 1
+      },
+      "source": "package_book.py:inspect_pdf"
+    },
+    {
+      "id": "pdf.text_content",
+      "thresholds": {
+        "minimum_substantive_characters": 100,
+        "required_title_matches": 1,
+        "required_final_chapter_matches": 1
+      },
+      "source": "package_book.py:inspect_pdf"
+    },
+    {
+      "id": "pdf.image_bounds",
+      "thresholds": {
+        "bounds_tolerance_pt": 0.75,
+        "maximum_form_depth": 16,
+        "minimum_image_dpi_default": 300
+      },
+      "source": "checks/image_bounds.py:inspect_pdf_images",
+      "availability": "active"
+    },
+    {
+      "id": "pdf.blank_pages",
+      "thresholds": {
+        "minimum_extractable_text_characters": 1,
+        "minimum_raster_images": 1
+      },
+      "source": "package_book.py:detect_blank_pages"
+    },
+    {
+      "id": "print.locator_folios",
+      "thresholds": {
+        "folio_search_bottom_region_pt": 37,
+        "minimum_bottom_clearance_pt": 18
+      },
+      "source": "package_book.py:verify_print_locators"
+    },
+    {
+      "id": "html.paged_contract",
+      "thresholds": {
+        "minimum_semantic_pages": 1,
+        "maximum_nested_semantic_pages": 0
+      },
+      "source": "build_interior.py:assert_paged_contract"
+    },
+    {
+      "id": "print.press_art",
+      "thresholds": {
+        "minimum_placement_dpi": 300,
+        "source_pixel_match": true
+      },
+      "source": "checks/press_art.py:inspect_press_art",
+      "availability": "active"
+    },
+    {
+      "id": "epub.keyboard_navigation",
+      "thresholds": {
+        "forward_page_transitions": 7,
+        "reverse_page_transitions": 1,
+        "transition_timeout_ms": 3000,
+        "viewport_px": [
+          390,
+          844
+        ],
+        "previous_button_name": "Previous page",
+        "next_button_name": "Next page"
+      },
+      "source": "checks/keyboard_navigation.py:inspect_epub_keyboard",
+      "availability": "active"
+    },
+    {
+      "id": "cover.wrap_geometry",
+      "profile": "kdp-paperback-us",
+      "thresholds": {
+        "page_size_tolerance_pt": 0.5,
+        "panel_dpi": 300
+      },
+      "source": "cover_composer.py + data/platforms.json",
+      "availability": "active"
+    },
+    {
+      "id": "cover.thumbnail_legibility",
+      "thresholds": {
+        "thumbnail_heights_px": [
+          100,
+          160
+        ],
+        "minimum_ocr_confidence": 0.8,
+        "minimum_x_height_px": 6,
+        "x_height_fraction_of_ocr_box": 0.5,
+        "blur_radii_px": [
+          8,
+          20
+        ],
+        "blur_reference_height_px": 900
+      },
+      "source": "checks/cover.py:inspect_cover_thumbnail",
+      "availability": "active"
+    },
+    {
+      "id": "composition.page_count_multiple",
+      "critic_check": "print-page-count-and-blanks",
+      "severity": "blocker",
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "chapter-book",
+        "novel",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "thresholds": {
+        "multiple": 4
+      },
+      "source": "checks/composition.py:inspect_composition_pdf",
+      "evidence": [
+        "10/page-count-min-and-even",
+        "01/page-count-multiples-of-8"
+      ],
+      "measure": "PDF metadata",
+      "availability": "active"
+    },
+    {
+      "id": "composition.small_picture_text_band",
+      "critic_check": "small-picture-text-band",
+      "severity": "blocker",
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "activity-workbook",
+        "chapter-book"
+      ],
+      "thresholds": {
+        "max_image_height_fraction": 0.4,
+        "center_tolerance_fraction": 0.1,
+        "max_failing_pages": 2
+      },
+      "source": "checks/composition.py:inspect_composition_pdf",
+      "evidence": [
+        "01/weak-form-check-list",
+        "01/what-the-weak-form-does",
+        "02/weak-one-box",
+        "02/weak-text-under"
+      ],
+      "measure": "PDF geometry",
+      "availability": "active"
+    },
+    {
+      "id": "composition.art_share_spread_floor",
+      "critic_check": "art-share-spread-floor",
+      "severity": "blocker",
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "thresholds": {
+        "minimum_spread_art_fraction": 0.25
+      },
+      "source": "checks/composition.py:inspect_composition_pdf",
+      "evidence": [
+        "01/default-twelve-spread-recipe",
+        "01/what-the-weak-form-does",
+        "01/book-form-families"
+      ],
+      "measure": "PDF geometry plus raster stats",
+      "availability": "active"
+    },
+    {
+      "id": "composition.footprint_repeat",
+      "critic_check": "footprint-repeat-3",
+      "severity": "blocker",
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "activity-workbook",
+        "exercise-workbook"
+      ],
+      "thresholds": {
+        "max_consecutive_identical": 2,
+        "quantize_fraction": 0.05
+      },
+      "source": "checks/composition.py:inspect_composition_pdf",
+      "evidence": [
+        "01/weak-form-check-list",
+        "01/spread-class-sequencing",
+        "02/weak-one-box"
+      ],
+      "measure": "PDF geometry",
+      "availability": "active"
+    },
+    {
+      "id": "composition.text_contrast_on_art",
+      "critic_check": "text-contrast-on-art",
+      "severity": "high",
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "thresholds": {
+        "minimum_worst_contrast": 4.5,
+        "mask_radius": 70,
+        "raster_dpi": 72
+      },
+      "source": "checks/composition.py:inspect_composition_pdf",
+      "evidence": [
+        "02/open-contrast-target",
+        "02/flip-colour-keep-ground",
+        "01/text-colour-follows-the-ground"
+      ],
+      "measure": "raster contrast",
+      "availability": "active"
+    },
+    {
+      "id": "composition.zone_plan",
+      "critic_check": "text-zone-quiet",
+      "severity": "blocker",
+      "applies": [
+        "picture-book",
+        "board-book",
+        "early-reader"
+      ],
+      "thresholds": {
+        "minimum_worst_contrast": 4.5,
+        "minimum_distinct_page_types": 2,
+        "min_wordless_spreads": 1
+      },
+      "source": "checks/composition.py:inspect_zone_plan",
+      "evidence": [
+        "01/zone-before-text",
+        "02/plan-the-zone-before-the-art",
+        "01/default-twelve-spread-recipe"
+      ],
+      "measure": "source/page-plan data",
+      "availability": "active"
+    }
+  ]
+}

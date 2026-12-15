@@ -644,7 +644,7 @@ func containsStr(ss []string, want string) bool {
 // be given the run's routing policy. Without it the preview answered with the
 // local default for a caller routing to the BYOK rung — and a caller that sizes
 // its request from the previewed model then sizes it from a model that was
-// never going to serve it. That is not hypothetical: a Backdrop Studio
+// never going to serve it. That is not hypothetical: a Graphics Studio
 // frontier-tier render reached OpenRouter having been sized against sd-1.5's
 // 768px cap, which OpenRouter does not have.
 func TestSelectModelHonoursTheCallersRoutingPolicy(t *testing.T) {

@@ -95,7 +95,9 @@ func (h *connectHandler) SetModelKeep(ctx context.Context, req *connect.Request[
 }
 
 func storageReportToProto(r modelstorage.Report, cfg modelstorage.Config) *modelsv1.ModelStorageReport {
-	p := cfg.Policy
+	// The report carries the policy it was evaluated with, including the host
+	// floor read from the ledger at that moment.
+	p := r.Policy
 	out := &modelsv1.ModelStorageReport{
 		ObservedAt: formatTime(r.ObservedAt),
 		Trigger:    r.Trigger,

@@ -8,6 +8,8 @@ import json
 
 from . import _common
 
+MAX_IMAGE_PIXELS = 128_999_999
+
 
 def _load_deps():
     try:
@@ -62,9 +64,13 @@ def main() -> None:
     args = p.parse_args()
 
     cv2 = _load_deps()
-    image = cv2.imread(args.image)
-    if image is None:
-        _common.fail(f"failed to open input image {args.image!r}", code=5)
+    import numpy as np
+
+    try:
+        image, _source = _common.load_oriented_image(args.image, MAX_IMAGE_PIXELS, mode="RGB")
+        image = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
+    except Exception as exc:  # noqa: BLE001
+        _common.fail(f"failed to open oriented input image {args.image!r}: {exc}", code=5)
     height, width = image.shape[:2]
 
     try:

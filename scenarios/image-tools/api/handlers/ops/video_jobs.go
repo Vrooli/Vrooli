@@ -144,7 +144,7 @@ func (h videoJobs) reserve(ctx context.Context, owner, id, root string, bytes in
 	if h.disk == nil {
 		return nil, fmt.Errorf("video disk admission is unavailable")
 	}
-	return h.disk.ReserveDiskJob(ctx, diskpolicy.Resolve(os.Getenv).Request(owner, id,
+	return h.disk.ReserveDiskJob(ctx, diskpolicy.Request(owner, id,
 		[]sharedcapacity.DiskJobPath{{Path: root, Role: "video-media", PeakBytes: bytes}}))
 }
 

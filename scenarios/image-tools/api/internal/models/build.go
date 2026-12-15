@@ -20,6 +20,7 @@ import (
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/packages/capacity"
 	"image-tools/internal/fetch"
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 const (
@@ -422,43 +423,25 @@ func (in *Installer) ensureBuild(ctx context.Context, m Model, dir, jobID string
 		}
 	}()
 	owner := "image-tools:model-build:" + m.ID
-	lease, verdict, err := broker.AcquireNoReclaim(buildCtx, owner, lamaBuildRAMBytes, lamaBuildCPUMillicores)
-	if err != nil || verdict.Kind != "grant" || lease == nil {
-		if lease != nil {
-			cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-			releaseErr := lease.Release(cleanupCtx)
-			cleanupCancel()
-			if releaseErr != nil {
-				err = errors.Join(err, fmt.Errorf("release partial RAM capacity lease: %w", releaseErr))
-			}
-		}
-		if err != nil {
-			return "", fmt.Errorf("models: reserve RAM for model build: %w", err)
-		}
+	lease, verdict, err := broker.Admit(buildCtx, capacity.Work{OwnerID: owner, Demand: capacity.Demand{RAMBytes: lamaBuildRAMBytes, CPUMilli: lamaBuildCPUMillicores}, NoReclaim: true})
+	if err != nil {
+		return "", fmt.Errorf("models: reserve RAM for model build: %w", err)
+	}
+	if lease == nil {
 		return "", fmt.Errorf("models: native RAM admission %s: %s", verdict.Kind, verdict.Reason)
 	}
-	renewable, ok := lease.(capacity.RenewableLease)
-	if !ok {
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		releaseErr := lease.Release(cleanupCtx)
-		cleanupCancel()
-		return "", errors.Join(fmt.Errorf("models: native RAM capacity lease cannot be renewed"), releaseErr)
-	}
-	buildCtx, stopHeartbeat := keepBuildCapacity(buildCtx, renewable)
+	claim := capacity.Maintain(buildCtx, lease)
+	buildCtx = claim.Context()
 	retainRAMClaim := false
 	defer func() {
-		heartbeatErr := stopHeartbeat()
-		releaseCtx, releaseCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		defer releaseCancel()
-		if !retainRAMClaim {
-			if releaseErr := lease.Release(releaseCtx); releaseErr != nil {
-				buildErr = errors.Join(buildErr, fmt.Errorf("models: release RAM capacity lease: %w", releaseErr))
-			}
-		} else {
+		claim.StopRenew()
+		if retainRAMClaim {
 			buildErr = errors.Join(buildErr, errors.New("models: native exporter outcome unknown; RAM claim will expire without early release"))
+		} else if releaseErr := claim.Release(context.WithoutCancel(ctx)); releaseErr != nil {
+			buildErr = errors.Join(buildErr, fmt.Errorf("models: release RAM capacity lease: %w", releaseErr))
 		}
-		if heartbeatErr != nil {
-			buildErr = errors.Join(buildErr, fmt.Errorf("models: RAM capacity lease renewal failed: %w", heartbeatErr))
+		if lost := claim.Lost(); lost != nil {
+			buildErr = errors.Join(buildErr, fmt.Errorf("models: RAM capacity lease renewal failed: %w", lost))
 		}
 	}()
 
@@ -466,11 +449,11 @@ func (in *Installer) ensureBuild(ctx context.Context, m Model, dir, jobID string
 	receiptStage := filepath.Join(dir, ".lama-export-in-progress.json")
 	failurePath := filepath.Join(dir, ".lama-export-failure.json")
 	stagePaths := []string{outputStage, receiptStage, failurePath}
-	if err := removeBuildTempPaths(stagePaths, os.RemoveAll); err != nil {
+	if err := removeBuildTempPaths(stagePaths, corestorage.RemoveTree); err != nil {
 		return "", fmt.Errorf("models: remove stale exporter temporary files: %w", err)
 	}
 	defer func() {
-		if err := removeBuildTempPaths(stagePaths, os.RemoveAll); err != nil {
+		if err := removeBuildTempPaths(stagePaths, corestorage.RemoveTree); err != nil {
 			buildErr = errors.Join(buildErr, fmt.Errorf("models: exporter temporary-file cleanup: %w", err))
 		}
 	}()
@@ -519,11 +502,11 @@ func (in *Installer) ensureBuild(ctx context.Context, m Model, dir, jobID string
 	if profile.OutputSHA256 != "" && profile.OutputSHA256 != sum {
 		return "", fmt.Errorf("models: built ONNX checksum mismatch: expected %s got %s", profile.OutputSHA256, sum)
 	}
-	if err := os.Rename(outputStage, outputPath); err != nil {
+	if err := corestorage.RenameFile(outputStage, outputPath); err != nil {
 		return "", fmt.Errorf("models: publish built ONNX: %w", err)
 	}
-	if err := os.Rename(receiptStage, receiptPath); err != nil {
-		cleanupErr := removeBuildTempPaths([]string{outputPath}, os.RemoveAll)
+	if err := corestorage.RenameFile(receiptStage, receiptPath); err != nil {
+		cleanupErr := removeBuildTempPaths([]string{outputPath}, corestorage.RemoveTree)
 		return "", errors.Join(fmt.Errorf("models: publish build receipt: %w", err), cleanupErr)
 	}
 	return sum, nil
@@ -531,7 +514,7 @@ func (in *Installer) ensureBuild(ctx context.Context, m Model, dir, jobID string
 
 func removeBuildTempPaths(paths []string, removeAll func(string) error) error {
 	if removeAll == nil {
-		removeAll = os.RemoveAll
+		removeAll = corestorage.RemoveTree
 	}
 	var errs []error
 	for _, path := range paths {
@@ -642,38 +625,4 @@ func requireSHA256(path, expected string) error {
 		return fmt.Errorf("SHA-256 mismatch: expected %s got %s", expected, got)
 	}
 	return nil
-}
-
-func keepBuildCapacity(ctx context.Context, lease capacity.RenewableLease) (context.Context, func() error) {
-	ctx, cancel := context.WithCancelCause(ctx)
-	stop := make(chan struct{})
-	done := make(chan error, 1)
-	go func() {
-		var heartbeatErr error
-		defer func() { done <- heartbeatErr }()
-		ticker := time.NewTicker(2 * time.Minute)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-stop:
-				return
-			case <-ticker.C:
-				heartbeatCtx, stopHeartbeat := context.WithTimeout(ctx, 5*time.Second)
-				err := lease.Heartbeat(heartbeatCtx)
-				stopHeartbeat()
-				if err != nil {
-					heartbeatErr = err
-					cancel(fmt.Errorf("RAM capacity claim renewal lost: %w", err))
-					return
-				}
-			}
-		}
-	}()
-	return ctx, func() error {
-		close(stop)
-		cancel(context.Canceled)
-		return <-done
-	}
 }
