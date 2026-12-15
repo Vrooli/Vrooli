@@ -1555,6 +1555,41 @@
       ],
       "name": "Corner count badge",
       "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "I checked the list; allow retry",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "secondary",
+        "wrapLabel": true,
+        "style": {
+          "inlineSize": "12rem"
+        }
+      },
+      "description": "A long recovery action keeps its full label by wrapping within a bounded width.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "I checked the list; allow retry",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-button-wrap-label",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": ""
+        }
+      ],
+      "id": "wrap-label",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Wrapped recovery action",
+      "role": "boundary"
     }
   ],
   "title": "Button"

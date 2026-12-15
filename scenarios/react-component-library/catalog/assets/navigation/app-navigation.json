@@ -52,14 +52,6 @@
     ],
     "suggests": [
       {
-        "asset": "navigation.navigation-rail",
-        "reason": "A rail suits icon-first workspaces but is redundant where a collapsible sidebar already exists."
-      },
-      {
-        "asset": "navigation.dock",
-        "reason": "A launcher dock fits command-display surfaces and is out of place in dense operational applications."
-      },
-      {
         "asset": "navigation.app-shell",
         "reason": "Host application header and utility controls belong to AppShell; this deprecated navigation asset does not require a separate TopBar."
       }

@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import type { DesignFrame } from "../design-types";
-import { emptyAudit, type FrameAuditMap } from "./checks";
+import { emptyAudit, type FrameAuditMap } from "./frameAudit";
+import { touchTargetMinimum } from "./ruleThresholds";
 import { rclPrimitive } from "./rcl";
 import type { TemplateNodeType } from "../templates/spec";
 
@@ -100,7 +101,7 @@ export function useFrameAudit(
           const height = button.getBoundingClientRect().height / (scale || 1);
           if (height < 1) continue;
           counted += 1;
-          if (height < 44) under += 1;
+          if (height < touchTargetMinimum()) under += 1;
         }
 
         // Painted area: only leaves, so a card and its text are not counted

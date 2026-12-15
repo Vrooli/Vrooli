@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 
 export function PreviewTextarea({
   label,

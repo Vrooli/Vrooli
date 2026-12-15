@@ -6,7 +6,8 @@ import { strings } from "../../consts/strings";
 import { renderWithProviders } from "../../test-utils";
 import { DEFAULT_TEMPLATE } from "../templates/library";
 import { node } from "../templates/spec";
-import { emptyAudit } from "./checks";
+import { emptyAudit } from "./frameAudit";
+import { FIXTURE_CHECK_THRESHOLDS } from "../component/fixtureCheckRules.generated";
 import { StudioInspector } from "./StudioInspector";
 import { seedFrames } from "./model";
 import { buildStudioInspectorCheckSummary } from "./studioInspectorCheckSummary";
@@ -55,6 +56,17 @@ function renderInspector(overrides: Partial<React.ComponentProps<typeof StudioIn
 describe("StudioInspector guided next steps", () => {
   beforeEach(async () => {
     await setLocale("en");
+  });
+  it("shows the touch minimum read from the generated rule registry", () => {
+    const profiles = FIXTURE_CHECK_THRESHOLDS.touch.profileMinimumPixels;
+    const descriptor = Object.getOwnPropertyDescriptor(profiles, "apple");
+    Object.defineProperty(profiles, "apple", { configurable: true, value: 53 });
+    try {
+      renderInspector({ tab: "checks" });
+      expect(screen.getByText("Touch targets ≥ 53")).toBeInTheDocument();
+    } finally {
+      if (descriptor) Object.defineProperty(profiles, "apple", descriptor);
+    }
   });
   it("offers the existing best-match replacement for a selected custom layer", () => {
     const frames = seedFrames(DEFAULT_TEMPLATE).slice(0, 1);

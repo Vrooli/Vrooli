@@ -34,7 +34,18 @@
     "tailwind-merge": "^2.6.1"
   },
   "description": "React + Vite front-end for React Component Library",
+  "generatedOutputs": {
+    "designTokens": {
+      "generator": "scripts/design-token-generate.mjs",
+      "outputs": [
+        "src/design-tokens.css",
+        "src/theme/tailwind.theme.json",
+        "src/theme/tailwind-v4.css"
+      ]
+    }
+  },
   "devDependencies": {
+    "@vrooli/string-registry": "file:../../../packages/string-registry",
     "@eslint/js": "^9.39.2",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
@@ -70,7 +81,7 @@
     "build": "pnpm experience:check && pnpm pins:check && pnpm tokens:check && pnpm selector:manifest && pnpm strings:catalog:check && pnpm strings:check && pnpm strings:gen && pnpm usage-contracts:types && pnpm build:preview-kits && vite build",
     "build:preview-kits": "node scripts/build-preview-kits.mjs",
     "build:profile": "pnpm experience:check && pnpm pins:check && pnpm tokens:check && pnpm selector:manifest && pnpm strings:catalog:check && pnpm strings:check && pnpm strings:gen && pnpm usage-contracts:types && pnpm build:preview-kits && vite build --mode profile",
-    "catalog:check": "pnpm tokens:check && pnpm run exports:check && pnpm run type-check:catalog && pnpm run lint:catalog",
+    "catalog:check": "pnpm tokens:check && pnpm run variants:check && pnpm run exports:check && pnpm run type-check:catalog && pnpm run lint:catalog",
     "dev": "vrooli lifecycle protect -- vite",
     "exports:check": "node ../../../packages/react-component-library/tooling/sync-exports.mjs --check",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",
@@ -94,10 +105,11 @@
     "selector:check": "node scripts/generate-selector-manifest.mjs --check",
     "design-token-generate": "node scripts/design-token-generate.mjs",
     "tokens:check": "node scripts/design-token-generate.mjs --check",
+    "variants:check": "node scripts/variant-contracts.mjs",
+    "variants:sync": "node scripts/variant-contracts.mjs --write",
     "pins:check": "node scripts/library-pins-check.mjs",
     "experience:check": "node scripts/experience-routes-check.mjs",
-    "usage-contracts:check": "node scripts/check-usage-contracts.mjs && node scripts/generate-usage-contract-types.mjs --check",
-    "usage-contracts:catalog-check": "node scripts/check-catalog-usage-contracts.mjs",
+    "usage-contracts:check": "node scripts/check-usage-contracts.test.mjs && node scripts/check-usage-contracts.mjs && node scripts/generate-usage-contract-types.mjs --check",
     "usage-contracts:types": "node scripts/generate-usage-contract-types.mjs",
     "usage-contracts:fleet": "node scripts/check-usage-contracts.mjs --all-react-uis --ratchet-file scenarios/react-component-library/ui/usage-contract-ratchet.json",
     "strings:catalog": "node scripts/sync-catalog.mjs",

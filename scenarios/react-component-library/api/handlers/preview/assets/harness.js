@@ -287,11 +287,12 @@ const widthProbeURL = (width) => {
   url.searchParams.set("viewportWidth", String(width));
   return url.toString();
 };
-// The frames that take those readings are whole visits of the story, each
-// waiting on the story's own timers, so they are opened now, while this visit
-// loads and runs, and collected last: their waits overlap this one's instead of
-// adding to it. A visit that never mounts closes them (showPreviewError).
-const widthReadings = readingWidths.length === 0 ? null : startWidthReadings(window, { widths: readingWidths, probeURL: widthProbeURL });
+// A width iframe can take focus from the story under test. Overlap visits
+// normally, but finish keyboard assertions before mounting competing frames.
+const measuresFocus = previewStory.expect?.some(item => item.selector?.includes(":focus"))
+  || previewStory.interactions?.some(item => item.target?.selector?.includes(":focus"));
+const openWidthProbes = () => startWidthReadings(window, { widths: readingWidths, probeURL: widthProbeURL });
+let widthReadings = readingWidths.length && !measuresFocus ? openWidthProbes() : null;
 if (captureSeed) {
   document.documentElement.dataset.rclCaptureSeed = captureSeed;
   window.__RCL_CAPTURE_SEED__ = captureSeed;
@@ -432,6 +433,7 @@ const measureStory = () => {
     // consumes probe (componentProbe.ts in the UI).
     probe,
     fixtureChecks: buildFixtureChecks(facts, previewStory, readEnvironment(document), "natural"),
+    pageChecks: buildPageChecks(facts),
   };
 };
 const measurePaintedContent = () => measureSubject().painted;
@@ -459,8 +461,8 @@ const settleLayout = async () => {
   await Promise.race([settled, new Promise((resolve) => setTimeout(resolve, SETTLE_CAP_MS))]);
 };
 
-const reportStoryResult = (passed, failures, skipped = [], axeEvidence = null, widthChecks = [], stressCheck = null, squeezeCheck = null, aliasChecks = []) => {
-  const { painted, probe, fixtureChecks } = measureStory();
+const reportStoryResult = (passed, failures, skipped = [], axeEvidence = null, widthChecks = [], stressCheck = null, squeezeCheck = null, aliasChecks = [], environmentChecks = []) => {
+  const { painted, probe, fixtureChecks, pageChecks } = measureStory();
   performanceEntries.push(...performance.getEntriesByType("measure").map((entry) => ({ name: entry.name, duration: entry.duration })));
   const result = {
     passed,
@@ -473,6 +475,7 @@ const reportStoryResult = (passed, failures, skipped = [], axeEvidence = null, w
     renderedY: painted.renderedY,
     probe,
     fixtureChecks,
+    pageChecks,
     performance: {
       mountMs: mountMs || Math.max(0, performance.now() - mountStartedAt),
       commitCount,
@@ -487,6 +490,7 @@ const reportStoryResult = (passed, failures, skipped = [], axeEvidence = null, w
   if (stressCheck) result.stressCheck = stressCheck;
   if (squeezeCheck) result.squeezeCheck = squeezeCheck;
   if (aliasChecks.length > 0) result.aliasChecks = aliasChecks;
+  if (environmentChecks.length > 0) result.environmentChecks = environmentChecks;
   if (harnessRoot) {
     harnessRoot.dataset.rclStoryStatus = passed ? "passed" : "failed";
     harnessRoot.dataset.rclStoryRole = previewStory.role || "";
@@ -510,7 +514,7 @@ const reportStoryResult = (passed, failures, skipped = [], axeEvidence = null, w
 // assertions, so they need a measurement-only update or the workbench keeps
 // showing the first paint forever.
 const reportMeasurements = () => {
-  const { painted, probe, fixtureChecks } = measureStory();
+  const { painted, probe, fixtureChecks, pageChecks } = measureStory();
   parent.postMessage({
     type: "rcl-story-measure",
     id: __PREVIEW_ID__,
@@ -523,6 +527,7 @@ const reportMeasurements = () => {
     renderedY: painted.renderedY,
     probe,
     fixtureChecks,
+    pageChecks,
   }, "*");
 };
 const scheduleMeasurement = () => {
@@ -779,6 +784,7 @@ try {
       // BAS freezes the DOM, so the numbers must already be settled.
       await settleLayout();
       const natural = readingWidths.length === 0 && !readingStress && !readingSqueeze && !readingAliases ? null : measurePaintedContent();
+      if (measuresFocus && readingWidths.length) widthReadings = openWidthProbes();
       const widthChecks = natural === null || !widthReadings ? [] : await widthReadings.readings(
         { width: natural.renderedWidth, height: natural.renderedHeight },
         readEnvironment(document),
@@ -809,7 +815,13 @@ try {
         environment: readEnvironment(document),
         natural: naturalChecks,
       });
-      const reported = reportStoryResult(storyResult.passed, storyResult.failures, storyResult.skipped, axeEvidence, widthChecks, stressCheck, squeezeCheck, aliasChecks);
+      const environmentChecks = await readEnvironmentChecks({
+        doc: document,
+        story: previewStory,
+        measure: measureSubject,
+        settle: settleLayout,
+      });
+      const reported = reportStoryResult(storyResult.passed, storyResult.failures, storyResult.skipped, axeEvidence, widthChecks, stressCheck, squeezeCheck, aliasChecks, environmentChecks);
       setHarnessState("ready");
       parent.postMessage({
         type: "preview-ready",

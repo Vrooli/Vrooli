@@ -76,6 +76,14 @@ func (r *PresenceReconciler) ReconcilePresence(ctx context.Context, componentID 
 func (r *PresenceReconciler) reconcilePresencePass(ctx context.Context, assets []components.Component, componentID string, apply bool) (int, []string, error) {
 	var deferred []string
 	evicted := 0
+	if apply {
+		mutationCtx, release, err := components.AcquireLibraryMutation(ctx, r.ledger.sourceRoot)
+		if err != nil {
+			return 0, nil, err
+		}
+		defer release()
+		ctx = mutationCtx
+	}
 	candidates, err := r.ledger.RetireCandidates(ctx, componentID)
 	if err != nil {
 		return 0, nil, fmt.Errorf("build presence reachability graph: %w", err)
@@ -111,11 +119,12 @@ func (r *PresenceReconciler) reconcilePresencePass(ctx context.Context, assets [
 				if !apply {
 					continue
 				}
-				_, planHash, err := r.ledger.PlanCleanup(ctx, CleanupScope{ComponentID: asset.ID})
+				plan, err := r.ledger.planCleanup(ctx, CleanupScope{ComponentID: asset.ID})
 				if err != nil {
 					return evicted, deferred, err
 				}
-				if _, err := r.ledger.Transition(ctx, asset.ID, row.Version, "archived", true, planHash); err != nil {
+				_, transitionErr := r.ledger.transitionWithCleanupPlan(ctx, asset.ID, row.Version, plan)
+				if transitionErr != nil {
 					// Moving a version to cold storage is an optimisation, not
 					// a correctness requirement, and its safety check can
 					// legitimately disagree with this reachability graph. A
@@ -124,7 +133,7 @@ func (r *PresenceReconciler) reconcilePresencePass(ctx context.Context, assets [
 					// discarded the walk's own error report, hiding every
 					// manifest that had failed to index behind one unrelated
 					// eviction. Record it and carry on.
-					deferred = append(deferred, fmt.Sprintf("evict %s@%s: %v", asset.LibraryID, row.Version, err))
+					deferred = append(deferred, fmt.Sprintf("evict %s@%s: %v", asset.LibraryID, row.Version, transitionErr))
 					continue
 				}
 				evicted++

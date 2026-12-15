@@ -204,7 +204,7 @@ export function CoveragePage({ embedded = false }: { embedded?: boolean } = {}) 
             />
             <PanelBody flush>
               {coverage.isLoading ? (
-                <div style={{ padding: 14 }}>
+                <div className="[padding:14px]">
                   <Skeleton height={180} />
                 </div>
               ) : matrix.length === 0 ? (
@@ -284,9 +284,9 @@ export function CoveragePage({ embedded = false }: { embedded?: boolean } = {}) 
                   {nextRows.map((row, index) => (
                     <div key={`${row.assetId}:${index}`} className="wb-nextwork-row">
                       <span className="wb-nextwork-rank">{String(index + 1).padStart(2, "0")}</span>
-                      <span style={{ minWidth: 0, flex: 1 }}>
+                      <span className="[min-width:0] [flex:1]">
                         <b>{row.name}</b>
-                        <small style={{ display: "block" }}>
+                        <small className="[display:block]">
                           {row.nearestBlockingGate || row.domain} · {row.achieved || "unmeasured"}
                         </small>
                       </span>
@@ -377,8 +377,8 @@ export function CoveragePage({ embedded = false }: { embedded?: boolean } = {}) 
                   </div>
                   <Link
                     to={appRoutes.review}
-                    className="wb-btn ghost sm wide"
-                    style={{ marginTop: 8 }}
+                    className="wb-btn ghost sm wide [margin-top:8px]"
+                    
                   >
                     {t("workbench.coverage.openReview", { defaultValue: "Open review" })}
                     <ArrowUpRight aria-hidden size={13} />

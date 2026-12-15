@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -677,6 +678,13 @@ func (s *service) UpdateContentAt(ctx context.Context, id, path string, in Write
 	if err != nil {
 		return Content{}, err
 	}
+	if path == c.Slug+".tsx" && filepath.Base(c.SourcePath) != path && s.source != nil {
+		if err := s.source.UpdateManifest(ctx, c, UpdateComponentManifestInput{
+			ComponentID: c.ID, VersionEntries: map[string]string{draft.Version: path}, PreserveVersionPointers: true,
+		}); err != nil {
+			return Content{}, fmt.Errorf("select canonical draft entry %s: %w", path, err)
+		}
+	}
 	if err := s.refreshDraft(ctx, c, draft.Version); err != nil {
 		return Content{}, err
 	}
@@ -771,6 +779,13 @@ func (s *service) UpdateVersionContentAt(ctx context.Context, componentID, versi
 	written, err := store.WritePath(ctx, c, path, in)
 	if err != nil {
 		return Content{}, fmt.Errorf("write version artifact %q from %q: %w", path, c.SourcePath, err)
+	}
+	if path == c.Slug+".tsx" && filepath.Base(c.SourcePath) != path {
+		if err := s.source.UpdateManifest(ctx, c, UpdateComponentManifestInput{
+			ComponentID: c.ID, VersionEntries: map[string]string{v.Version: path}, PreserveVersionPointers: true,
+		}); err != nil {
+			return Content{}, fmt.Errorf("select canonical draft entry %s: %w", path, err)
+		}
 	}
 	if err := s.deriveCatalog(c, false); err != nil {
 		return Content{}, err
@@ -911,6 +926,9 @@ func (s *service) CheckComponentVersion(ctx context.Context, componentID, versio
 		add("source", "failed", "version entry source is empty", "restore the entry source before publishing")
 	} else {
 		add("source", "passed", "version entry source is present", "")
+	}
+	if invalid := unsupportedLayoutGap(v.Content); invalid != "" {
+		add("layout-gap", "failed", invalid+" has no matching RCL spacing rule", "Use a named gap such as xs within groups and md between groups.")
 	}
 	if strings.Contains(v.Content, "data-rcl-library-id") {
 		if problem := runtimeIdentityProblem(v.Content, c.LibraryID, version); problem != "" {
@@ -1642,4 +1660,16 @@ func draftFallbackParity(libraryRoot, versionDir string) (verdict, message strin
 		messages = append(messages, fmt.Sprintf("%s: %s fallback %q disagrees with canonical %q", mismatch.File, mismatch.Property, mismatch.Value, mismatch.Canonical))
 	}
 	return "failed", strings.Join(messages, "; ")
+}
+
+// Stack and Inline emit data-gap selectors, so CSS lengths silently lose spacing.
+var literalLayoutGap = regexp.MustCompile(`<(Stack|Inline)\s[^>]*?\bgap\s*=\s*["']([0-9.]+(?:rem|em|px|%|vh|vw))["']`)
+
+func unsupportedLayoutGap(source string) string {
+	for _, m := range literalLayoutGap.FindAllStringSubmatch(source, -1) {
+		if strings.Contains(source, "@vrooli/react-component-library/"+m[1]+"/") {
+			return m[1] + " gap=" + strconv.Quote(m[2])
+		}
+	}
+	return ""
 }

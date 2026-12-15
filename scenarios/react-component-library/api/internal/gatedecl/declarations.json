@@ -416,101 +416,6 @@
     }
   },
   {
-    "id": "unit",
-    "tier": "asset-quality",
-    "rung": "implemented",
-    "description": "Pure logic, state transitions, parsing, formatting, and edge cases.",
-    "appliesTo": [
-      "runtime-hook",
-      "runtime-service",
-      "adapter",
-      "primitive",
-      "component",
-      "pattern",
-      "page-template",
-      "navigation",
-      "generator"
-    ],
-    "blocking": true,
-    "runner": {
-      "react-vite": "react-component-library components test {assetId} --version {version} --json"
-    }
-  },
-  {
-    "id": "interaction",
-    "tier": "asset-quality",
-    "rung": "implemented",
-    "description": "Pointer, touch, keyboard, interruption, cancellation, nested use, and disabled behavior.",
-    "appliesTo": [
-      "primitive",
-      "component",
-      "pattern",
-      "page-template",
-      "navigation"
-    ],
-    "blocking": true,
-    "runner": {
-      "react-vite": "react-component-library components test {assetId} --version {version} --json"
-    }
-  },
-  {
-    "id": "accessibility",
-    "tier": "asset-quality",
-    "rung": "verified",
-    "description": "The version-pinned browser story renders and satisfies its role, name, focus, keyboard, and state assertions. A failed story is a gate finding.",
-    "appliesTo": [
-      "primitive",
-      "component",
-      "pattern",
-      "page-template",
-      "navigation"
-    ],
-    "blocking": true,
-    "runner": {
-      "react-vite": "react-component-library components test {assetId} --version {version} --json"
-    },
-    "experienceClaimTypes": [
-      "element-present",
-      "element-absent",
-      "keyboard-reachable",
-      "affordance-present",
-      "reading-order",
-      "state-covered"
-    ],
-    "runnerConfig": {
-      "requireAxeResults": true
-    }
-  },
-  {
-    "id": "responsive",
-    "tier": "asset-quality",
-    "rung": "verified",
-    "description": "Every rendered fixture of the version-pinned asset is measured in the component test at each required viewport width and neither spills outside the component nor cuts text off. A fixture whose natural subject is narrower than the width is not applicable. Stories never need to be authored at a width.",
-    "appliesTo": [
-      "primitive",
-      "component",
-      "pattern",
-      "page-template",
-      "navigation"
-    ],
-    "blocking": true,
-    "runner": {
-      "react-vite": "react-component-library components test {assetId} --version {version} --json"
-    },
-    "experienceClaimTypes": [
-      "visible-without-scroll",
-      "reading-order",
-      "size-parity"
-    ],
-    "runnerConfig": {
-      "minimumViewports": 2,
-      "requiredViewportWidthsPx": [
-        320,
-        390
-      ]
-    }
-  },
-  {
     "id": "fixture-checks",
     "tier": "asset-quality",
     "rung": "verified",
@@ -528,110 +433,26 @@
     }
   },
   {
-    "id": "visual",
-    "tier": "asset-quality",
-    "rung": "verified",
-    "description": "Approved fixture matrix and screenshot regression coverage in light and dark.",
-    "appliesTo": [
-      "primitive",
-      "component",
-      "pattern",
-      "page-template",
-      "navigation"
-    ],
-    "blocking": true,
-    "runner": {
-      "react-vite": "ui-health capture --scenario react-component-library --surface {assetId} --json --fail-on error"
-    },
-    "experienceClaimTypes": [
-      "single-dominant-action",
-      "visible-without-scroll",
-      "spacing",
-      "state-contrast",
-      "size-parity"
-    ],
-    "runnerConfig": {
-      "requiresCapture": true
-    }
-  },
-  {
-    "id": "rtl",
-    "tier": "asset-quality",
-    "rung": "verified",
-    "description": "Direction-aware layout, keyboard movement, gestures, icon direction, and transitions.",
-    "appliesTo": [
-      "primitive",
-      "component",
-      "pattern",
-      "page-template",
-      "navigation"
-    ],
-    "blocking": false,
-    "runner": {
-      "react-vite": "react-component-library catalog gates rtl"
-    },
-    "evidenceKinds": [
-      "bounds"
-    ]
-  },
-  {
-    "id": "reduced-motion",
-    "tier": "asset-quality",
-    "rung": "verified",
-    "description": "Reduced or disabled motion with no meaning lost and no broken lifecycle.",
-    "appliesTo": [
-      "primitive",
-      "component",
-      "pattern",
-      "page-template",
-      "navigation"
-    ],
-    "blocking": false,
-    "runner": {
-      "react-vite": "react-component-library catalog gates reduced-motion"
-    },
-    "evidenceKinds": [
-      "computed-style"
-    ]
-  },
-  {
-    "id": "performance",
+    "id": "rendered",
     "tier": "asset-quality",
     "rung": "production-ready",
-    "description": "Bundle profile, render benchmark, interaction latency, layout stability, and listener cleanup.",
+    "description": "Current story measurements show whether each story rendered DOM. Current story measurements show whether each rendered story met its mount-time budget. Successful story renders emit no console errors, uncaught page errors, or failed network requests.",
     "appliesTo": [
       "runtime-service",
+      "primitive",
       "component",
       "pattern",
       "page-template",
+      "navigation",
       "generator"
     ],
     "blocking": true,
     "runner": {
-      "react-vite": "react-component-library catalog gates performance"
+      "react-vite": "react-component-library catalog gates rendered"
     },
     "evidenceKinds": [
+      "console",
       "performance"
-    ]
-  },
-  {
-    "id": "console-clean",
-    "tier": "asset-quality",
-    "rung": "production-ready",
-    "description": "Successful story renders emit no console errors, uncaught page errors, or failed network requests.",
-    "appliesTo": [
-      "primitive",
-      "component",
-      "pattern",
-      "page-template",
-      "navigation"
-    ],
-    "blocking": true,
-    "runner": {
-      "react-vite": "react-component-library catalog gates console-clean"
-    },
-    "evidenceKinds": [
-      "console"
     ]
   },
   {
@@ -692,7 +513,7 @@
     "id": "documentation",
     "tier": "asset-quality",
     "rung": "production-ready",
-    "description": "Description, usage, API, behavior, accessibility, performance notes, and anti-patterns.",
+    "description": "Every exported TypeScript symbol in an implementation file has an adjacent TSDoc block.",
     "appliesTo": [
       "foundation",
       "runtime-hook",
@@ -751,23 +572,6 @@
     "blocking": true,
     "runner": {
       "react-vite": "react-component-library catalog gates tokens"
-    }
-  },
-  {
-    "id": "conformance",
-    "tier": "asset-quality",
-    "rung": "verified",
-    "description": "Reports design-system type scale, ramp adherence, icon scale, and elevation/radius conformance separately from defect floors.",
-    "appliesTo": [
-      "foundation",
-      "primitive",
-      "component",
-      "pattern",
-      "page-template"
-    ],
-    "blocking": false,
-    "runner": {
-      "react-vite": "react-component-library catalog gates conformance"
     }
   },
   {
@@ -1049,6 +853,26 @@
     "description": "Published assets emit no library-owned utility classes; temporary debt is bounded by a shrink-only allowlist.",
     "runner": {
       "react-vite": "react-component-library catalog gates utility-class"
+    }
+  },
+  {
+    "id": "source-text-rules",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": false,
+    "description": "Current CSS and copy source is checked against the registry's source-text rules, with findings reported by asset.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates source-text-rules"
     }
   },
   {

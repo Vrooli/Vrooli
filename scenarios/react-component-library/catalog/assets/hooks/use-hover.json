@@ -19,12 +19,8 @@
     }
   },
   "dependencies": {
-    "requires": [
-      {
-        "asset": "foundations.capability-detection",
-        "reason": "Hover behavior must not engage on devices without hover."
-      }
-    ]
+    "requires": [],
+    "suggests": []
   },
   "requiredCapabilities": [
     "pointer-independence"

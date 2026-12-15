@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { DesignDocument } from "../design-types";
 import { DEFAULT_TEMPLATE } from "../templates/library";
 import { node } from "../templates/spec";
+import { workbenchColor } from "../color-data";
+
 import {
   PALETTE_KEYS,
   docSignature,
@@ -87,7 +89,7 @@ describe("studio model", () => {
       options: source.options,
     };
     expect(docSignature(doc)).toBe(docSignature({ ...doc, revision: 9, updatedAt: new Date().toISOString() }));
-    expect(docSignature(doc)).not.toBe(docSignature({ ...doc, theme: { ...doc.theme, accent: "#000000" } }));
+    expect(docSignature(doc)).not.toBe(docSignature({ ...doc, theme: { ...doc.theme, accent: workbenchColor("hex_000000") } }));
     expect(docSignature(doc)).not.toBe(
       docSignature({ ...doc, options: { ...doc.options, radius: DEFAULT_TEMPLATE.radius + 6 } }),
     );
@@ -157,6 +159,6 @@ describe("studio model", () => {
     const tokens = paletteTokens(DEFAULT_TEMPLATE.palette);
     expect(tokens.map((token) => token.key)).toEqual(PALETTE_KEYS);
     expect(tokens[0]?.value).toBe(DEFAULT_TEMPLATE.palette.bg);
-    expect(themePatch(DEFAULT_TEMPLATE.palette, "accent", "#123456").accent).toBe("#123456");
+    expect(themePatch(DEFAULT_TEMPLATE.palette, "accent", workbenchColor("hex_123456")).accent).toBe(workbenchColor("hex_123456"));
   });
 });

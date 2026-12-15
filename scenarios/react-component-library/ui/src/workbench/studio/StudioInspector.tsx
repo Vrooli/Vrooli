@@ -8,8 +8,8 @@ import {
   type TemplateNodeType,
   type TemplatePalette,
 } from "../templates/spec";
-import type { FrameAuditMap } from "./checks";
-import type { StateAudit } from "./checks";
+import type { FrameAuditMap } from "./frameAudit";
+import type { StateAudit } from "./stateRule";
 import { FRAME_SIZE, paletteTokens } from "./model";
 import { isRclLayer, layerCount, rclPrimitive, type Coverage } from "./rcl";
 import { Chip, Empty, Tabs } from "../primitives";
@@ -225,7 +225,7 @@ export function StudioInspector({
                 <div className="studio-token-strip">
                   {tokenPreview.map((token) => (
                     <span key={token.key} className="studio-token-chip">
-                      <span style={{ background: token.value }} aria-hidden />
+                      <span style={{ backgroundColor: token.value }} aria-hidden />
                       {token.key}
                     </span>
                   ))}

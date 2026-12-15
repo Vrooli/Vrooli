@@ -22,10 +22,10 @@ export function TargetOutlines({
           key={`${index}-${box.x}-${box.y}`}
           className="ic-mark is-amber"
           style={{
-            left: Math.round(origin.x + box.x),
-            top: Math.round(origin.y + box.y),
-            width: Math.max(1, Math.round(box.width)),
-            height: Math.max(1, Math.round(box.height)),
+            left: `${Math.round(origin.x + box.x)}px`,
+            top: `${Math.round(origin.y + box.y)}px`,
+            width: `${Math.max(1, Math.round(box.width))}px`,
+            height: `${Math.max(1, Math.round(box.height))}px`,
           }}
         />
       ))}

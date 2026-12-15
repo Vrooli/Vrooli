@@ -1,7 +1,7 @@
 /**
  * @libraryId react-component-library:Stack
  * @displayName Stack
- * @description The vertical layout primitive giving consistent spacing, alignment, optional separators, wrapping, responsive values, and a choice of semantic element.
+ * @description One token-spaced flex layout with a vertical or horizontal axis and optional wrapping.
  * @version 1.2.4-draft.1
  * @tags []
  * @warning Managed by React Component Library. Preserve this header when editing adopted copies.
@@ -19,9 +19,13 @@ import {
 import "./Stack.css";
 
 export type StackMeasure = "none" | "narrow" | "content" | "wide";
+export type StackGap = "4xs" | "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "4xl";
+export type StackAxis = "row" | "column";
 
 interface StackStyleProps {
-  gap?: string;
+  gap?: StackGap;
+  axis?: StackAxis;
+  wrap?: boolean;
   align?: CSSProperties["alignItems"];
   justify?: CSSProperties["justifyContent"];
   textAlign?: CSSProperties["textAlign"];
@@ -43,6 +47,8 @@ export const Stack = forwardRef<HTMLElement, StackProps | StackSectionProps>(
   (
     {
       gap = "md",
+      axis = "column",
+      wrap = false,
       align,
       justify,
       textAlign,
@@ -61,6 +67,8 @@ export const Stack = forwardRef<HTMLElement, StackProps | StackSectionProps>(
       className,
       "data-rcl-stack": true,
       "data-gap": gap,
+      "data-axis": axis,
+      "data-wrap": wrap || undefined,
       "data-align": align,
       "data-justify": justify,
       "data-text-align": textAlign,

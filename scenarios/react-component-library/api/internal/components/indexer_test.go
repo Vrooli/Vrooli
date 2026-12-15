@@ -141,6 +141,37 @@ export const FocusTrap = () => cycle();`)},
 	require.Equal(t, "focus.ts", version.Files[1].Path)
 }
 
+func TestIndexer_ResolvesLegacyAndVersionLocalEntries(t *testing.T) {
+	fs := fstest.MapFS{
+		"components/page-section/component.json":                                    {Data: []byte(`{"libraryId":"react-component-library:PageSection","displayName":"Page Section","slot":"ui-pattern","entry":"PageSectionDraftSource.tsx","latest":"0.1.1","draft":"0.1.2-draft.1","deprecatedVersions":[],"versionEntries":{"0.1.2-draft.1":"page-section.tsx"}}`)},
+		"components/page-section/versions/0.1.0/PageSectionDraftSource.tsx":         {Data: []byte("export const PageSection = () => '0.1.0';")},
+		"components/page-section/versions/0.1.1/PageSectionDraftSource.tsx":         {Data: []byte("export const PageSection = () => '0.1.1';")},
+		"components/page-section/versions/0.1.2-draft.1/PageSectionDraftSource.tsx": {Data: []byte("export const PageSection = () => 'legacy';")},
+		"components/page-section/versions/0.1.2-draft.1/page-section.tsx":           {Data: []byte("export const PageSection = () => 'canonical';")},
+	}
+	repo := mocks.NewFakeRepository()
+	component, err := components.NewIndexer(repo, ".", fs).IndexManifest(context.Background(), "components/page-section/component.json")
+	require.NoError(t, err)
+
+	for version, name := range map[string]string{
+		"0.1.0":         "PageSectionDraftSource.tsx",
+		"0.1.1":         "PageSectionDraftSource.tsx",
+		"0.1.2-draft.1": "page-section.tsx",
+	} {
+		got, getErr := repo.GetVersion(context.Background(), component.ID, version)
+		require.NoError(t, getErr)
+		require.Equal(t, "components/page-section/versions/"+version+"/"+name, got.SourcePath)
+		for _, file := range got.Files {
+			if file.Path == name {
+				require.True(t, file.IsEntry)
+			}
+			if file.Path == "PageSectionDraftSource.tsx" && version == "0.1.2-draft.1" {
+				require.False(t, file.IsEntry)
+			}
+		}
+	}
+}
+
 func TestIndexer_RunKeepsLegacyFoundationUnderComponentsResolvable(t *testing.T) {
 	fs := fstest.MapFS{
 		"components/GestureTokens/component.json": {Data: []byte(`{"assetKind":"foundation","libraryId":"react-component-library:GestureTokens","displayName":"Gesture Tokens","latest":"1.0.0","deprecatedVersions":[]}`)},

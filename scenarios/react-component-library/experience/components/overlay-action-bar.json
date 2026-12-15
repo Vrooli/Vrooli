@@ -6,7 +6,7 @@
     "id": "overlay-action-bar",
     "title": "OverlayActionBar",
     "purpose": "Keep the primary overlay action visible and related actions on one row, with keyboard access to overflow.",
-    "storyRef": "../../library/components/OverlayActionBar/versions/1.0.4/story.json"
+    "storyRef": "react-component-library:OverlayActionBar"
   },
   "states": [
     {

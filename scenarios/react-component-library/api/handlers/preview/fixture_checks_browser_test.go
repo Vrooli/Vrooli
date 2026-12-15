@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -96,11 +97,12 @@ func TestFixtureChecksMeasureARealBrowserLayout(t *testing.T) {
 	require.NotNil(t, match, "the cases page produced no result; the module script probably failed to run:\n%s", dom)
 	require.True(t, strings.HasPrefix(html.UnescapeString(match[1]), "["), "%s", html.UnescapeString(match[1]))
 	var results []struct {
-		Name     string   `json:"name"`
-		Failures []string `json:"failures"`
-		Payload  int      `json:"payload"`
-		Schema   string   `json:"schema"`
-		Reading  string   `json:"reading"`
+		Name         string                       `json:"name"`
+		Failures     []string                     `json:"failures"`
+		Payload      int                          `json:"payload"`
+		Schema       string                       `json:"schema"`
+		Reading      string                       `json:"reading"`
+		Calibrations map[string]map[string]string `json:"calibrations"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(html.UnescapeString(match[1])), &results), match[1])
 	require.GreaterOrEqual(t, len(results), 40, "every declared case must report")
@@ -116,4 +118,45 @@ func TestFixtureChecksMeasureARealBrowserLayout(t *testing.T) {
 		// The persisted payload stays small enough to store beside every story.
 		require.LessOrEqual(t, result.Payload, 1600, result.Name)
 	}
+	var calibrationSummary *struct {
+		Name         string                       `json:"name"`
+		Calibrations map[string]map[string]string `json:"calibrations"`
+	}
+	for index := range results {
+		if results[index].Name == "calibration summary" {
+			calibrationSummary = &struct {
+				Name         string                       `json:"name"`
+				Calibrations map[string]map[string]string `json:"calibrations"`
+			}{Name: results[index].Name, Calibrations: results[index].Calibrations}
+			break
+		}
+	}
+	require.NotNil(t, calibrationSummary, "all registry calibration pairs must execute in the browser")
+	expected := readFixtureCalibrationVerdicts(t)
+	require.Equal(t, expected, calibrationSummary.Calibrations, "browser outcomes must match the registry calibration records")
+}
+
+func readFixtureCalibrationVerdicts(t *testing.T) map[string]map[string]string {
+	t.Helper()
+	_, source, _, ok := runtime.Caller(0)
+	require.True(t, ok, "locate browser test source")
+	calibrationDir := filepath.Join(filepath.Dir(source), "..", "..", "..", "..", "..", "packages", "design-floors", "catalog", "calibration")
+	expected := make(map[string]map[string]string, 10)
+	for _, rule := range []string{"render", "size", "touch", "contrast", "clip", "contain", "words", "context", "alias", "mono-label-costume"} {
+		data, err := os.ReadFile(filepath.Join(calibrationDir, rule+".json"))
+		require.NoError(t, err, "load %s calibration", rule)
+		var calibration struct {
+			Rule   string `json:"rule"`
+			Broken struct {
+				Expected string `json:"expected"`
+			} `json:"broken"`
+			Clean struct {
+				Expected string `json:"expected"`
+			} `json:"clean"`
+		}
+		require.NoError(t, json.Unmarshal(data, &calibration), rule)
+		require.Equal(t, rule, calibration.Rule)
+		expected[rule] = map[string]string{"broken": calibration.Broken.Expected, "clean": calibration.Clean.Expected}
+	}
+	return expected
 }

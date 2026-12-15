@@ -6,19 +6,586 @@
 //
 // Keep names unique: this file shares one module scope with story-evaluator.js
 // and harness.js.
+import { relativeLuminance } from "./relative-luminance.js";
 
 export const FIXTURE_CHECKS_SCHEMA = "rcl-fixture-checks/v2";
 
-const TOUCH_TARGET_PX = 44;
-const CONTRAST_PASS = 4.5;
-const CONTRAST_WARN = 3;
+// BEGIN GENERATED fixture-rule registry
+// Generated from packages/design-floors/catalog/rules/*.json, design kits and catalog/readings.json.
+export const FIXTURE_CHECK_RULES = [
+  {
+    "id": "render",
+    "order": 0,
+    "detector": "buildFixtureChecks",
+    "severity": "error",
+    "threshold": {
+      "minimumPaintedNodes": 1,
+      "minimumVisibleOpacity": 0.01
+    },
+    "fixTemplate": "Render the component in the story fixture.",
+    "reportProfiles": [
+      "fixture-checks/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "size",
+    "order": 1,
+    "detector": "buildFixtureChecks",
+    "severity": "error",
+    "threshold": {
+      "minimumPixels": 1
+    },
+    "fixTemplate": "Give the component a usable rendered area.",
+    "reportProfiles": [
+      "fixture-checks/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "touch",
+    "order": 2,
+    "detector": "buildFixtureChecks",
+    "severity": "warning",
+    "threshold": {
+      "defaultProfile": "apple",
+      "profileMinimumPixels": {
+        "apple": 44,
+        "material": 48,
+        "desktop": 40,
+        "absolute": 28
+      },
+      "minimumSizeTolerancePx": 0.5
+    },
+    "fixTemplate": "Increase interactive target size or add adequate padding.",
+    "reportProfiles": [
+      "fixture-checks/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "contrast",
+    "order": 3,
+    "detector": "contrastCheck",
+    "severity": "error",
+    "threshold": {
+      "passRatio": 4.5,
+      "warnRatio": 3
+    },
+    "fixTemplate": "Increase text-to-background contrast.",
+    "reportProfiles": [
+      "fixture-checks/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "clip",
+    "order": 4,
+    "detector": "buildFixtureChecks",
+    "severity": "error",
+    "threshold": {
+      "slackPixels": 1,
+      "glyphOverhangEm": 0.25
+    },
+    "fixTemplate": "Allow text to fit or declare an intentional clamp.",
+    "reportProfiles": [
+      "fixture-checks/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "contain",
+    "order": 5,
+    "detector": "buildFixtureChecks",
+    "severity": "error",
+    "threshold": {
+      "slackPixels": 1
+    },
+    "fixTemplate": "Keep rendered content within the component bounds.",
+    "reportProfiles": [
+      "fixture-checks/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "words",
+    "order": 6,
+    "detector": "wordsCheck",
+    "severity": "error",
+    "threshold": {
+      "maximumSplitWords": 0
+    },
+    "fixTemplate": "Keep long words readable at narrow widths.",
+    "reportProfiles": [
+      "fixture-checks/v1"
+    ],
+    "display": "optional",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "context",
+    "order": 7,
+    "detector": "contextCheck",
+    "severity": "warning",
+    "threshold": {
+      "maximumOutsideTextElements": 0,
+      "maximumOutsideBoxElements": 0,
+      "outsideTextVerdict": "fail",
+      "outsideBoxVerdict": "warn"
+    },
+    "fixTemplate": "Render the component itself without unrelated page chrome.",
+    "reportProfiles": [
+      "fixture-checks/v1"
+    ],
+    "display": "optional",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "alias",
+    "order": 8,
+    "detector": "readAliasProbes",
+    "severity": "error",
+    "threshold": {
+      "sameDrawnHash": true
+    },
+    "fixTemplate": "Make the declared alias render the same visual result.",
+    "reportProfiles": [
+      "fixture-checks/v1"
+    ],
+    "display": "optional",
+    "appliesTo": "reading-specific",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "gradient-worst-stop",
+    "order": 9,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "minimumContrastRatio": 4.5
+    },
+    "fixTemplate": "Increase text contrast against the gradient's worst colour stop.",
+    "reportProfiles": [
+      "fixture-checks/v1",
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "unique-view-transition-name",
+    "order": 10,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0
+    },
+    "fixTemplate": "Give each view-transition-name one unique element in the page.",
+    "reportProfiles": [
+      "fixture-checks/v1",
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "near-miss-values",
+    "order": 11,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "nearMissRatio": 0.1,
+      "minimumGreyLightnessSeparation": 15
+    },
+    "fixTemplate": "Use the same value or make typography, neutral greys and spacing clearly distinct.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "focus-ring-radius",
+    "order": 12,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "radiusTolerancePx": 1
+    },
+    "fixTemplate": "Set the focus or selection ring radius to the host corner radius plus its gap.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "edge-corners-zero",
+    "order": 13,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "viewportEdgeTolerancePx": 1
+    },
+    "fixTemplate": "Set each corner touching the viewport edge to zero radius.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "single-line-full-radius",
+    "order": 14,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "minimumCornerCoverage": 0.5
+    },
+    "fixTemplate": "Use a full radius only for a one-line element.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "input-edge-contrast",
+    "order": 15,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "minimumContrastRatio": 3
+    },
+    "fixTemplate": "Make each visible form-field edge at least 3:1 against its field surface.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "icon-text-match",
+    "order": 16,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "maximumSizeDifferencePx": 1,
+      "maximumColorChannelDifference": 0
+    },
+    "fixTemplate": "Match the icon's rendered size and paint to its adjacent text.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "big-number-one-line",
+    "order": 17,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "minimumFontSizePx": 32
+    },
+    "fixTemplate": "Keep large numeric values on one line and reduce their size when space is tight.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "red-budget",
+    "order": 18,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "redHueDegrees": 12,
+      "minimumSaturation": 0.4
+    },
+    "fixTemplate": "Reserve red for destructive actions and error states.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "tooltip-width",
+    "order": 19,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "maximumWidthPx": 300,
+      "selector": "[data-rcl-tooltip-content], [role='tooltip']"
+    },
+    "fixTemplate": "Keep tooltip panels at or below 300 px wide.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "toast-stack-count",
+    "order": 20,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "maximumCount": 3,
+      "selector": "[data-rcl-toast]"
+    },
+    "fixTemplate": "Keep no more than three toasts open at once.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "tab-no-wrap",
+    "order": 21,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "maximumLines": 1,
+      "listSelector": "[role='tablist'], [data-rcl-tablist]",
+      "tabSelector": "[role='tab'], [data-rcl-tab]"
+    },
+    "fixTemplate": "Keep all tabs on one row or let the tab list scroll horizontally.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "popover-viewport",
+    "order": 22,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "tolerancePx": 0,
+      "selector": "[data-rcl-popover-content], [data-overlay='popover']"
+    },
+    "fixTemplate": "Keep the full popover inside the viewport.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "drawer-width",
+    "order": 23,
+    "detector": "pageRuleCheck",
+    "severity": "info",
+    "threshold": {
+      "maxViolations": 0,
+      "minimumWidthPx": 320,
+      "maximumViewportRatio": 0.4,
+      "selector": "[data-rcl-side-drawer], [data-overlay='drawer'][data-placement='right']"
+    },
+    "fixTemplate": "Keep desktop side drawers between 320 px and 40% of the viewport width.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  },
+  {
+    "id": "mono-label-costume",
+    "order": 25,
+    "detector": "pageRuleCheck",
+    "severity": "warning",
+    "threshold": {
+      "maxViolations": 0,
+      "maxViolationsBySurfaceProfile": {
+        "operational": 999,
+        "marketing": 0,
+        "editorial": 0
+      }
+    },
+    "fixTemplate": "Reserve monospace for code and data; use the kit's text face for ordinary labels.",
+    "reportProfiles": [
+      "page-detector/v1"
+    ],
+    "display": "core",
+    "appliesTo": "every-reading",
+    "surfaceProfiles": [
+      "operational",
+      "marketing",
+      "editorial"
+    ]
+  }
+];
+export const DESIGN_KIT_SURFACE_PROFILES = {
+  "switchboard-console": "operational",
+  "vrooli-command-display": "operational",
+  "vrooli-conversion-landing": "marketing",
+  "vrooli-default": "operational"
+};
+export const FIXTURE_CHECK_IDS = FIXTURE_CHECK_RULES.map((rule) => rule.id);
+export const FIXTURE_CHECK_REPORT_IDS = FIXTURE_CHECK_RULES.filter((rule) => rule.reportProfiles.includes("fixture-checks/v1") && rule.detector !== "pageRuleCheck" && rule.appliesTo !== "reading-specific").map((rule) => rule.id);
+export const FIXTURE_ALIAS_CHECK_IDS = FIXTURE_CHECK_RULES.filter((rule) => rule.reportProfiles.includes("fixture-checks/v1") && rule.appliesTo === "reading-specific").map((rule) => rule.id);
+export const PAGE_DETECTOR_RULE_IDS = FIXTURE_CHECK_RULES.filter((rule) => rule.reportProfiles.includes("page-detector/v1")).map((rule) => rule.id);
+export const FIXTURE_READING_WIDTHS = [320,390];
+// END GENERATED fixture-rule registry
+
+const rulesForProfile = (profile) => FIXTURE_CHECK_RULES.filter((rule) => rule.reportProfiles.includes(profile));
+const reportRules = rulesForProfile("fixture-checks/v1").filter((rule) => rule.detector !== "pageRuleCheck");
+const pageRules = rulesForProfile("page-detector/v1");
+const ruleThreshold = (id) => FIXTURE_CHECK_RULES.find((rule) => rule.id === id)?.threshold || {};
+const ruleLimit = (id, key) => ruleThreshold(id)[key];
+const ruleSeverity = (id) => FIXTURE_CHECK_RULES.find((rule) => rule.id === id)?.severity || "error";
+const severityVerdict = (id) => ruleSeverity(id) === "error" ? "fail" : "warn";
+const touchThresholds = () => {
+  const { defaultProfile, profileMinimumPixels = {} } = ruleThreshold("touch");
+  return { minimum: profileMinimumPixels[defaultProfile], tolerance: ruleLimit("touch", "minimumSizeTolerancePx") };
+};
+export const ALIAS_CHECK_IDS = reportRules.filter((rule) => rule.appliesTo === "reading-specific").map((rule) => rule.id);
 // Sub-pixel layout rounding is not a finding.
-const LAYOUT_SLACK_PX = 1;
-// A glyph box is taller than a tight line box (line-height: 1) by a fraction
-// of the font size; that overhang being clipped is not cut-off text.
-const GLYPH_OVERHANG_EM = 0.25;
-// Subtrees faded below this are not visible.
-const MIN_VISIBLE_OPACITY = 0.01;
+const geometrySlack = () => ruleLimit("contain", "slackPixels");
+const clippingSlack = () => ruleLimit("clip", "slackPixels");
 // Bounds the work (and the payload) for very large fixtures.
 const MAX_TEXT_ELEMENTS = 80;
 // Undersized targets reported with their boxes; `small` still counts them all.
@@ -27,8 +594,6 @@ const MAX_TEXT_ELEMENTS = 80;
 // composed stories the corpus could measure carry it). Painted boxes alone
 // only warn: a frame or backdrop can be a legitimate required host that the
 // story has not declared yet, and a false fail blocks publishing.
-const CONTEXT_TEXT_VERDICT = "fail";
-const CONTEXT_BOX_VERDICT = "warn";
 // How many offending texts the context check quotes back.
 const MAX_CONTEXT_SAMPLES = 3;
 // Slides in one carousel row differ in width by no more than this fraction.
@@ -164,14 +729,6 @@ export function resolvePixels(layers, textColour, parse) {
   return { text, background, through };
 }
 
-function relativeLuminance(colour) {
-  const channel = (value) => {
-    const unit = value / 255;
-    return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(colour.r) + 0.7152 * channel(colour.g) + 0.0722 * channel(colour.b);
-}
-
 // WCAG 2.x contrast ratio of a (possibly translucent) foreground over an
 // opaque background.
 export function contrastRatio(foreground, background) {
@@ -300,6 +857,24 @@ export function applyEnvironment(doc, change) {
   return readEnvironment(doc);
 }
 
+// Read the same mounted story under one additional page environment, then put
+// the page back exactly where the story left it.
+export async function readEnvironmentChecks({ doc, story, measure, settle }) {
+  const base = readEnvironment(doc);
+  const readings = [];
+  for (const [reading, change] of [["rtl", { dir: "rtl" }], ["reduce", { motion: "reduce" }]]) {
+    const environment = applyEnvironment(doc, change);
+    try {
+      await settle();
+      readings.push(buildFixtureChecks(measure(), story, environment, reading));
+    } finally {
+      applyEnvironment(doc, { dir: base.dir, motion: base.motion });
+    }
+  }
+  await settle();
+  return readings;
+}
+
 // A message is for this frame when the host's own window sent it and any
 // identity it carries (the host may target one story) names this story.
 function isForThisFrame(win, event, identity) {
@@ -344,8 +919,9 @@ const MAX_READING_WIDTHS = 4;
 export const WIDTH_CHECK_IDS = ["clip", "contain"];
 // The checks the squeezed reading answers.
 export const SQUEEZE_CHECK_IDS = ["words"];
-// Frames load in parallel; a story that cannot mount in one never answers.
-const WIDTH_PROBE_TIMEOUT_MS = 8000;
+// A probe runs the whole story in a separate viewport; bound it to BAS's
+// scenario-capture deadline instead of timing out before a slow story settles.
+const WIDTH_PROBE_TIMEOUT_MS = 45_000;
 
 // The widths a harness URL asks for (`widths=320,390`): integers within range,
 // without repeats, at most MAX_READING_WIDTHS, in the order given.
@@ -524,7 +1100,7 @@ export function readUnderStress({ containers, owned = false, doc, measure, story
   } finally {
     for (const target of targets) target.restore();
   }
-  const naturalVerdict = (id) => (natural.checks.find((check) => check.id === id) || {}).verdict;
+const naturalVerdict = (id) => (natural.checks.find((check) => check.id === id) || {}).verdict;
   const checks = WIDTH_CHECK_IDS.map((id) => {
     const reading = stressed.checks.find((check) => check.id === id) || { id, verdict: "unmeasured", reason: "not-reported" };
     return naturalVerdict(id) === "fail" && reading.verdict === "fail"
@@ -577,7 +1153,7 @@ function inlineRoomOf(element, view, isBoundary) {
 function concealedFromSight(element, view, isBoundary) {
   for (let current = element; current && !isBoundary(current); current = current.parentElement) {
     const style = view.getComputedStyle(current);
-    if (Number.parseFloat(style.opacity) < MIN_VISIBLE_OPACITY || hidesItself(current, style, current.getBoundingClientRect())) return true;
+    if (Number.parseFloat(style.opacity) < ruleLimit("render", "minimumVisibleOpacity") || hidesItself(current, style, current.getBoundingClientRect())) return true;
   }
   return false;
 }
@@ -678,7 +1254,7 @@ function readWords(runs, doc, isBoundary) {
         const split = lines.length > 1;
         if (split && excused === null) {
           const runWidth = rangeOf(run.index, run.index + run[0].length).reduce((sum, rect) => sum + rect.width, 0);
-          excused = runWidth > inlineRoomOf(owner, view, isBoundary) + LAYOUT_SLACK_PX;
+          excused = runWidth > inlineRoomOf(owner, view, isBoundary) + clippingSlack();
         }
         words.push({ key, word, split, overlong: split && excused });
       }
@@ -696,8 +1272,8 @@ function wordsFacts(words) {
 function wordsCheck(facts) {
   const { read, split, overlong } = facts.words;
   if (read === 0) return { id: "words", verdict: "na", reason: "no-text" };
-  if (split.length === 0) return { id: "words", verdict: "pass", value: { words: read, overlong } };
-  return { id: "words", verdict: "fail", reason: "split-word", value: { words: read, split: split.length, overlong, sample: cutLabel(split[0]) } };
+  if (split.length <= ruleLimit("words", "maximumSplitWords")) return { id: "words", verdict: "pass", value: { words: read, overlong } };
+  return { id: "words", verdict: severityVerdict("words"), reason: "split-word", value: { words: read, split: split.length, overlong, sample: cutLabel(split[0]) } };
 }
 
 // The rows the squeezed reading applies to: each parent of an outermost
@@ -793,7 +1369,6 @@ export function readUnderSqueeze({ containers, owned = false, doc, environment, 
 // drawings contradict reads `fail`; one that could not be tried (a render that
 // threw, a component that does not draw the same twice) reads `unmeasured`.
 // Each aliased option has a reading of its own, stating `environment.alias`.
-export const ALIAS_CHECK_IDS = ["alias"];
 // Aliased options tried per story; the rest are left unread, never passed.
 const ALIAS_PROBE_LIMIT = 24;
 
@@ -841,7 +1416,9 @@ export async function readAliasProbes({ aliases, render, settle, measure, curren
         if (target !== again) answer(option, { id: "alias", verdict: "unmeasured", reason: "unstable-render" });
         else {
           const same = drawn.get(option) === target;
-          answer(option, { id: "alias", verdict: same ? "pass" : "fail", ...(same ? {} : { reason: "draws-differently" }), value: { prop: alias.prop, option, sameAs: alias.sameAs, drawnHash: drawn.get(option), sameAsHash: target } });
+          const expectedSame = ruleLimit("alias", "sameDrawnHash");
+          const matches = same === expectedSame;
+          answer(option, { id: "alias", verdict: matches ? "pass" : severityVerdict("alias"), ...(matches ? {} : { reason: "draws-differently" }), value: { prop: alias.prop, option, sameAs: alias.sameAs, drawnHash: drawn.get(option), sameAsHash: target } });
         }
       }
     }
@@ -969,9 +1546,9 @@ function hidesItself(element, style, rect) {
   if (/^inset\((?:50|100)%\)$/.test(style.clipPath)) return true;
   if (!isOutOfFlow(style)) return false;
   const clip = CLIP_RECT.exec(style.clip);
-  if (clip && (Number(clip[2]) - Number(clip[4]) <= LAYOUT_SLACK_PX || Number(clip[3]) - Number(clip[1]) <= LAYOUT_SLACK_PX)) return true;
+  if (clip && (Number(clip[2]) - Number(clip[4]) <= clippingSlack() || Number(clip[3]) - Number(clip[1]) <= clippingSlack())) return true;
   return CLIPPING_OVERFLOW.test(style.overflowX) && CLIPPING_OVERFLOW.test(style.overflowY)
-    && rect.width <= LAYOUT_SLACK_PX && rect.height <= LAYOUT_SLACK_PX;
+    && rect.width <= clippingSlack() && rect.height <= clippingSlack();
 }
 
 // A fingerprint of what the subject rendered, for telling two stories that draw
@@ -1129,9 +1706,472 @@ const emptyFacts = () => ({
   context: null,
   domHash: "",
   drawnHash: "",
+  surfaceProfile: null,
   // The words of the subject's own text that a line split (see readWords).
   words: { read: 0, split: [], overlong: 0 },
+  pageRuleMetrics: {},
 });
+
+// Page rules share this verdict path; each detector measures its own facts and
+// the registry supplies the failure boundary.
+function pageRuleCheck(facts, rule) {
+  const measurement = facts.pageRuleMetrics?.[rule.id];
+  if (!facts.measured) return { id: rule.id, verdict: "unmeasured", reason: "no-stage" };
+  if (!facts.surfaceProfile) return { id: rule.id, verdict: "unmeasured", reason: "surface-profile-missing" };
+  if (!rule.surfaceProfiles.includes(facts.surfaceProfile)) return { id: rule.id, verdict: "na", reason: "surface-profile-not-applicable" };
+  if (!measurement || measurement.measured === false) return { id: rule.id, verdict: "na" };
+  const violations = Number.isFinite(measurement.violations) ? measurement.violations : 0;
+  const value = { surfaceProfile: facts.surfaceProfile, violations, ...Object.fromEntries(["minimumRatio", "fontPairs", "greyPairs", "gapPairs", "ringPairs", "lineCount", "sizeMismatches", "colorMismatches", "sample"].filter((key) => measurement[key] !== undefined).map((key) => [key, measurement[key]])) };
+  const detail = violations > 0 || measurement.minimumRatio !== undefined || measurement.ringPairs !== undefined || measurement.lineCount !== undefined;
+  const maximum = rule.threshold.maxViolationsBySurfaceProfile?.[facts.surfaceProfile] ?? rule.threshold.maxViolations;
+  return { id: rule.id, verdict: violations > maximum ? "fail" : "pass", ...(detail ? { value } : {}) };
+}
+
+export function buildPageChecks(facts) {
+  return { schema: "rcl-page-checks/v1", checks: pageRules.map((rule) => pageRuleCheck(facts, rule)) };
+}
+
+const gradientColourTokens = (image) => image.match(/#[\da-f]{3,8}\b|rgba?\([^)]*\)|\b(?:black|white|red|green|blue|yellow|orange|purple|gray|grey|transparent)\b/gi) || [];
+
+const cssPixels = (value) => /^-?(?:\d+\.?\d*|\.\d+)px$/.test(String(value).trim()) ? Number.parseFloat(value) : null;
+const radiusLength = (value, dimension) => {
+  const pixels = cssPixels(value);
+  if (pixels !== null) return pixels;
+  const percent = /^(?:\d+\.?\d*|\.\d+)%$/.exec(String(value).trim());
+  return percent ? dimension * Number.parseFloat(value) / 100 : null;
+};
+const cornerRadius = (style, name, rect) => {
+  const pair = String(style[name] || "").trim().split(/\s+/);
+  const x = radiusLength(pair[0], rect.width);
+  const y = radiusLength(pair[1] || pair[0], rect.height);
+  return x === null || y === null ? null : [x, y];
+};
+const relativeNearMisses = (values, ratio) => {
+  const unique = [...new Set(values.map((value) => Math.round(value * 100) / 100))].filter((value) => value > 0);
+  const pairs = [];
+  for (let i = 0; i < unique.length; i += 1) for (let j = i + 1; j < unique.length; j += 1) {
+    const difference = unique[j] - unique[i];
+    if (difference > 0 && difference / unique[j] < ratio) pairs.push([unique[i], unique[j]]);
+  }
+  return pairs;
+};
+const greyLightness = (colour) => {
+  if (!colour || colour.a === 0 || Math.max(colour.r, colour.g, colour.b) - Math.min(colour.r, colour.g, colour.b) > 1) return null;
+  const channel = colour.r / 255;
+  const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  return 116 * (linear > 0.008856 ? linear ** (1 / 3) : 7.787 * linear + 16 / 116) - 16;
+};
+
+function measureNearMissValues(elements, doc, parse) {
+  const fontSizes = [];
+  const greys = [];
+  const gaps = [];
+  for (const element of elements) {
+    if (!element.getClientRects().length) continue;
+    const style = doc.defaultView.getComputedStyle(element);
+    if (directText(element)) {
+      const font = cssPixels(style.fontSize);
+      if (font !== null) fontSizes.push(font);
+    }
+    for (const value of [style.color, style.backgroundColor, style.borderTopColor, style.borderRightColor, style.borderBottomColor, style.borderLeftColor]) {
+      const lightness = greyLightness(parse(value));
+      if (lightness !== null) greys.push(Math.round(lightness * 10) / 10);
+    }
+    for (const property of ["rowGap", "columnGap", "marginTop", "marginRight", "marginBottom", "marginLeft", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft"]) {
+      const pixels = cssPixels(style[property]);
+      if (pixels !== null) gaps.push(pixels);
+    }
+  }
+  const fontPairs = relativeNearMisses(fontSizes, 0.1);
+  const gapPairs = relativeNearMisses(gaps, 0.1);
+  const greyValues = [...new Set(greys)];
+  let greyPairs = 0;
+  for (let i = 0; i < greyValues.length; i += 1) for (let j = i + 1; j < greyValues.length; j += 1) {
+    if (greyValues[j] - greyValues[i] > 0 && greyValues[j] - greyValues[i] < 15) greyPairs += 1;
+  }
+  const sample = fontPairs[0] ? `font ${fontPairs[0][0]}px/${fontPairs[0][1]}px`
+    : gapPairs[0] ? `gap ${gapPairs[0][0]}px/${gapPairs[0][1]}px`
+      : greyPairs ? "neutral grey lightness separation under 15" : undefined;
+  const violations = fontPairs.length + greyPairs + gapPairs.length;
+  return violations === 0 ? { violations: 0 } : { violations, fontPairs: fontPairs.length, greyPairs, gapPairs: gapPairs.length, ...(sample ? { sample } : {}) };
+}
+
+function measureFocusRingRadius(elements, doc) {
+  const checked = new Set();
+  let violations = 0;
+  let ringPairs = 0;
+  let sample;
+  for (const element of elements) {
+    if (!element.getClientRects().length || !element.matches(":focus-visible, [aria-selected='true'], [aria-pressed='true'], :checked")) continue;
+    const hostStyle = doc.defaultView.getComputedStyle(element);
+    if (cssPixels(hostStyle.outlineWidth) > 0 && hostStyle.outlineStyle !== "none" || hostStyle.boxShadow !== "none") checked.add(element);
+    for (const pseudo of ["::before", "::after"]) {
+      const ring = doc.defaultView.getComputedStyle(element, pseudo);
+      const host = hostStyle;
+      if (ring.content === "none" || ring.content === "normal" || ring.position === "static") continue;
+      const drawn = ["Top", "Right", "Bottom", "Left"].some((side) => cssPixels(ring[`border${side}Width`]) > 0 && ring[`border${side}Style`] !== "none");
+      if (!drawn) continue;
+      const radiusNames = ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"];
+      const ringRadii = radiusNames.map((name) => cssPixels(ring[name]));
+      const hostRadii = radiusNames.map((name) => cssPixels(host[name]));
+      if (ringRadii.some((value) => value === null) || hostRadii.some((value) => value === null) || !ringRadii.every((value) => value === ringRadii[0]) || !hostRadii.every((value) => value === hostRadii[0])) continue;
+      const insets = [ring.top, ring.right, ring.bottom, ring.left].map(cssPixels);
+      if (insets.some((value) => value === null)) continue;
+      const gaps = insets.map((value) => Math.max(0, -value));
+      if (!gaps.every((value) => Math.abs(value - gaps[0]) <= 1)) continue;
+      const gap = gaps.reduce((sum, value) => sum + value, 0) / gaps.length;
+      const expected = hostRadii[0] + gap;
+      ringPairs += 1;
+      if (Math.abs(ringRadii[0] - expected) > 1) {
+        violations += 1;
+        sample ||= `${hostRadii[0]}px host, ${ringRadii[0]}px ring, ${gap}px gap`;
+      }
+      checked.add(element);
+    }
+  }
+  return checked.size === 0 ? { violations: 0 } : { violations, ...(ringPairs ? { ringPairs } : {}), ...(sample ? { sample } : {}) };
+}
+
+function measureEdgeCornersZero(elements, doc, edgeTolerance) {
+  const view = doc.defaultView;
+  const width = doc.documentElement.clientWidth || view.innerWidth;
+  const height = doc.documentElement.clientHeight || view.innerHeight;
+  const cornerEdges = [
+    ["top-left", "borderTopLeftRadius", (rect) => rect.left <= edgeTolerance && rect.top <= edgeTolerance],
+    ["top-right", "borderTopRightRadius", (rect) => rect.right >= width - edgeTolerance && rect.top <= edgeTolerance],
+    ["bottom-right", "borderBottomRightRadius", (rect) => rect.right >= width - edgeTolerance && rect.bottom >= height - edgeTolerance],
+    ["bottom-left", "borderBottomLeftRadius", (rect) => rect.left <= edgeTolerance && rect.bottom >= height - edgeTolerance],
+  ];
+  let checked = 0;
+  let violations = 0;
+  let sample;
+  for (const element of elements) {
+    const rect = element.getBoundingClientRect();
+    if (!element.getClientRects().length) continue;
+    const style = view.getComputedStyle(element);
+    for (const [corner, property, touches] of cornerEdges) {
+      if (!touches(rect)) continue;
+      const radius = cornerRadius(style, property, rect);
+      if (!radius) continue;
+      checked += 1;
+      if (radius.some((value) => value > 0.5)) {
+        violations += 1;
+        sample ||= `${corner} at viewport edge`;
+      }
+    }
+  }
+  return checked === 0 ? { measured: false, reason: "no-measured-edge-corner" } : { violations, ...(sample ? { sample } : {}) };
+}
+
+function measureSingleLineFullRadius(elements, doc, minimumCoverage) {
+  let checked = 0;
+  let violations = 0;
+  let sample;
+  let lineCount;
+  const view = doc.defaultView;
+  for (const element of elements) {
+    if (!element.getClientRects().length || !element.textContent.trim()) continue;
+    const rect = element.getBoundingClientRect();
+    const style = view.getComputedStyle(element);
+    const minimumDimension = Math.min(rect.width, rect.height);
+    if (minimumDimension <= 0) continue;
+    const hasFullRadius = [
+      ["borderTopLeftRadius", rect], ["borderTopRightRadius", rect],
+      ["borderBottomRightRadius", rect], ["borderBottomLeftRadius", rect],
+    ].some(([property, box]) => {
+      const radius = cornerRadius(style, property, box);
+      return radius && Math.min(...radius) >= minimumDimension * minimumCoverage;
+    });
+    if (!hasFullRadius) continue;
+    const range = doc.createRange();
+    range.selectNodeContents(element);
+    const tops = [];
+    for (const line of range.getClientRects()) {
+      if (line.width <= 0 || line.height <= 0 || tops.some((top) => Math.abs(top - line.top) <= 1)) continue;
+      tops.push(line.top);
+    }
+    if (tops.length === 0) continue;
+    checked += 1;
+    if (tops.length > 1) {
+      violations += 1;
+      lineCount = Math.max(lineCount || 0, tops.length);
+      sample ||= `${tops.length} text lines in a full-radius surface`;
+    }
+  }
+  return checked === 0 ? { measured: false, reason: "no-full-radius-text" } : { violations, ...(lineCount ? { lineCount, sample } : {}) };
+}
+
+function measureInputEdgeContrast(elements, doc, parse, backgroundLayers, minimumRatio) {
+  const inputs = elements.filter((element) => element.matches("input:not([type='hidden']), select, textarea, [role='textbox'], [role='combobox'], [role='searchbox']") && element.getClientRects().length);
+  if (inputs.length === 0) return { measured: false, reason: "no-input-edge" };
+  let violations = 0;
+  let minimum = Infinity;
+  let sample;
+  const sides = ["Top", "Right", "Bottom", "Left"];
+  for (const element of inputs) {
+    const style = doc.defaultView.getComputedStyle(element);
+    const visibleEdges = sides.filter((side) => Number.parseFloat(style[`border${side}Width`]) > 0 && style[`border${side}Style`] !== "none" && style[`border${side}Style`] !== "hidden");
+    const label = cutLabel(element.getAttribute("aria-label") || element.getAttribute("placeholder") || element.getAttribute("name") || element.tagName.toLowerCase());
+    if (visibleEdges.length === 0) {
+      violations += 1;
+      sample ||= label;
+      minimum = Math.min(minimum, 1);
+      continue;
+    }
+    let controlFails = false;
+    for (const side of visibleEdges) {
+      const edge = parse(style[`border${side}Color`]);
+      if (!edge) return { measured: false, reason: "input-edge-colour-unresolved" };
+      const resolved = resolvePixels(backgroundLayers(element), edge, parse);
+      if (!resolved.text || !resolved.background) return { measured: false, reason: resolved.reason || "input-edge-background-unresolved" };
+      const ratio = contrastRatio(resolved.text, resolved.background);
+      minimum = Math.min(minimum, ratio);
+      if (ratio < minimumRatio) controlFails = true;
+    }
+    if (controlFails) {
+      violations += 1;
+      sample ||= label;
+    }
+  }
+  return { violations, minimumRatio: Math.round(minimum * 100) / 100, ...(sample ? { sample } : {}) };
+}
+
+function nearbyTextForIcon(icon) {
+  for (let ancestor = icon.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    if (directText(ancestor)) return ancestor;
+    const siblingText = [...ancestor.querySelectorAll("*")].find((candidate) => !candidate.contains(icon) && directText(candidate));
+    if (siblingText) return siblingText;
+  }
+  return null;
+}
+
+function measureIconTextMatch(elements, doc, parse, thresholds) {
+  const icons = elements.filter((element) => element.matches("svg") && element.getClientRects().length);
+  if (icons.length === 0) return { measured: false, reason: "no-inline-icon" };
+  let pairs = 0;
+  let sizeMismatches = 0;
+  let colorMismatches = 0;
+  let sample;
+  for (const icon of icons) {
+    const textElement = nearbyTextForIcon(icon);
+    if (!textElement || !textElement.getClientRects().length) continue;
+    const text = doc.defaultView.getComputedStyle(textElement);
+    const fontSize = cssPixels(text.fontSize);
+    const box = icon.getBoundingClientRect();
+    const textColor = parse(text.color);
+    if (fontSize === null || !textColor) continue;
+    const shapes = [...icon.querySelectorAll("path, circle, ellipse, line, polyline, polygon, rect, use")];
+    if (shapes.length === 0) shapes.push(icon);
+    const paints = [];
+    for (const shape of shapes) {
+      const style = doc.defaultView.getComputedStyle(shape);
+      for (const property of ["fill", "stroke"]) {
+        if (!style[property] || style[property] === "none") continue;
+        const paint = parse(style[property]);
+        if (!paint || paint.a === 0) continue;
+        paints.push(paint);
+      }
+    }
+    if (paints.length === 0) continue;
+    pairs += 1;
+    const sizeTolerance = thresholds.maximumSizeDifferencePx;
+    const colorTolerance = thresholds.maximumColorChannelDifference;
+    const badSize = Math.abs(box.width - fontSize) > sizeTolerance || Math.abs(box.height - fontSize) > sizeTolerance;
+    const badColor = paints.some((paint) => Math.max(Math.abs(paint.r - textColor.r), Math.abs(paint.g - textColor.g), Math.abs(paint.b - textColor.b), Math.abs(paint.a - textColor.a) * 255) > colorTolerance);
+    if (badSize) sizeMismatches += 1;
+    if (badColor) colorMismatches += 1;
+    if (badSize || badColor) sample ||= cutLabel(directText(textElement) || textElement.getAttribute("aria-label") || "icon and text");
+  }
+  if (pairs === 0) return { measured: false, reason: "no-icon-text-pair" };
+  const violations = sizeMismatches + colorMismatches;
+  return { violations, sizeMismatches, colorMismatches, ...(sample ? { sample } : {}) };
+}
+
+function textLineCount(element, doc) {
+  const range = doc.createRange();
+  range.selectNodeContents(element);
+  const tops = [];
+  for (const line of range.getClientRects()) {
+    if (line.width <= 0 || line.height <= 0 || tops.some((top) => Math.abs(top - line.top) <= 1)) continue;
+    tops.push(line.top);
+  }
+  return tops.length;
+}
+
+function measureBigNumberOneLine(elements, doc, minimumFontSizePx) {
+  const number = /^[+-]?(?:[$€£]\s*)?\d[\d,\u00a0]*(?:\.\d+)?\s*(?:%|[kKmMbB])?$/;
+  let violations = 0;
+  let lineCount = 0;
+  let sample;
+  for (const element of elements) {
+    const text = directText(element);
+    if (!text || !number.test(text) || !element.getClientRects().length) continue;
+    if ((cssPixels(doc.defaultView.getComputedStyle(element).fontSize) || 0) < minimumFontSizePx) continue;
+    const lines = textLineCount(element, doc);
+    if (lines > 1) {
+      violations += 1;
+      lineCount = Math.max(lineCount, lines);
+      sample ||= cutLabel(text);
+    }
+  }
+  return { violations, ...(lineCount ? { lineCount, sample } : {}) };
+}
+
+function redHue(colour, threshold) {
+  const channels = [colour.r, colour.g, colour.b].map((channel) => channel / 255);
+  const high = Math.max(...channels);
+  const low = Math.min(...channels);
+  const saturation = high === 0 ? 0 : (high - low) / high;
+  if (saturation < threshold.minimumSaturation || high - low < 0.001) return false;
+  const [r, g, b] = channels;
+  const delta = high - low;
+  let hue = high === r ? 60 * (((g - b) / delta) % 6) : high === g ? 60 * ((b - r) / delta + 2) : 60 * ((r - g) / delta + 4);
+  if (hue < 0) hue += 360;
+  return Math.min(hue, 360 - hue) <= threshold.redHueDegrees;
+}
+
+function redHasErrorOrDestructiveMeaning(element) {
+  for (let current = element; current; current = current.parentElement) {
+    if (current.matches('[role="alert"], [aria-invalid="true"], [data-status="error"], [data-state="error"], [data-tone="danger"], [data-variant="destructive"]')) return true;
+    if (current.matches('button, a, [role="button"]') && /\b(delete|destroy|erase|revoke|discard|remove)\b/i.test(`${current.getAttribute("aria-label") || ""} ${directText(current)}`)) return true;
+  }
+  return false;
+}
+
+function measureRedBudget(elements, doc, parse, thresholds) {
+  let violations = 0;
+  let sample;
+  for (const element of elements) {
+    if (!element.getClientRects().length || redHasErrorOrDestructiveMeaning(element)) continue;
+    const style = doc.defaultView.getComputedStyle(element);
+    const paints = [style.color, style.backgroundColor, style.borderTopColor, style.borderRightColor, style.borderBottomColor, style.borderLeftColor];
+    if (element.matches("svg, path, circle, ellipse, line, polyline, polygon, rect, use")) paints.push(style.fill, style.stroke);
+    if (!paints.some((paint) => paint && paint !== "none" && redHue(parse(paint), thresholds))) continue;
+    violations += 1;
+    sample ||= cutLabel(directText(element) || element.getAttribute("aria-label") || element.tagName.toLowerCase());
+  }
+  return { violations, ...(sample ? { sample } : {}) };
+}
+
+function measureOverlayGeometry(elements, doc, thresholds) {
+  const targets = (selector) => elements.filter((element) => element.getClientRects().length && element.matches(selector));
+  const result = (violations, sample) => ({ violations, ...(sample ? { sample } : {}) });
+  const tooltipThresholds = thresholds("tooltip-width");
+  let tooltipViolations = 0;
+  let tooltipSample;
+  for (const tooltip of targets(tooltipThresholds.selector)) {
+    const width = tooltip.getBoundingClientRect().width;
+    if (width > tooltipThresholds.maximumWidthPx) {
+      tooltipViolations += 1;
+      tooltipSample ||= `${Math.round(width)}px tooltip`;
+    }
+  }
+
+  const toastThresholds = thresholds("toast-stack-count");
+  const toasts = targets(toastThresholds.selector);
+  const toastViolations = Math.max(0, toasts.length - toastThresholds.maximumCount);
+
+  const tabThresholds = thresholds("tab-no-wrap");
+  let tabViolations = 0;
+  let tabSample;
+  for (const list of targets(tabThresholds.listSelector)) {
+    const style = doc.defaultView.getComputedStyle(list);
+    if (style.flexDirection.startsWith("column")) continue;
+    const tabs = [...list.querySelectorAll(tabThresholds.tabSelector)].filter((tab) => tab.getClientRects().length);
+    const rows = [];
+    for (const tab of tabs) {
+      const top = tab.getBoundingClientRect().top;
+      if (!rows.some((value) => Math.abs(value - top) <= 1)) rows.push(top);
+    }
+    if (rows.length > tabThresholds.maximumLines) {
+      tabViolations += 1;
+      tabSample ||= `${rows.length} tab rows`;
+    }
+  }
+
+  const popoverThresholds = thresholds("popover-viewport");
+  const view = doc.defaultView;
+  const viewportWidth = doc.documentElement.clientWidth || view.innerWidth;
+  const viewportHeight = doc.documentElement.clientHeight || view.innerHeight;
+  let popoverViolations = 0;
+  let popoverSample;
+  for (const popover of targets(popoverThresholds.selector)) {
+    const rect = popover.getBoundingClientRect();
+    const clipped = rect.left < -popoverThresholds.tolerancePx || rect.top < -popoverThresholds.tolerancePx
+      || rect.right > viewportWidth + popoverThresholds.tolerancePx || rect.bottom > viewportHeight + popoverThresholds.tolerancePx;
+    if (clipped) {
+      popoverViolations += 1;
+      popoverSample ||= "popover crosses viewport edge";
+    }
+  }
+
+  const drawerThresholds = thresholds("drawer-width");
+  let drawerViolations = 0;
+  let drawerSample;
+  for (const drawer of targets(drawerThresholds.selector)) {
+    const width = drawer.getBoundingClientRect().width;
+    if (width < drawerThresholds.minimumWidthPx || width > viewportWidth * drawerThresholds.maximumViewportRatio) {
+      drawerViolations += 1;
+      drawerSample ||= `${Math.round(width)}px drawer`;
+    }
+  }
+  return {
+    "tooltip-width": result(tooltipViolations, tooltipSample),
+    "toast-stack-count": result(toastViolations, toastViolations ? `${toasts.length} toasts` : undefined),
+    "tab-no-wrap": result(tabViolations, tabSample),
+    "popover-viewport": result(popoverViolations, popoverSample),
+    "drawer-width": result(drawerViolations, drawerSample),
+  };
+}
+
+function measurePageRuleMetrics(elements, doc, parse, backgroundLayers) {
+  const thresholds = ruleThreshold;
+  const names = new Map();
+  for (const element of elements) {
+    if (!element.getClientRects().length) continue;
+    const style = doc.defaultView.getComputedStyle(element);
+    const name = style.viewTransitionName || style.getPropertyValue("view-transition-name");
+    if (name && name !== "none") names.set(name, [...(names.get(name) || []), element]);
+  }
+  const duplicateNames = [...names].filter(([, owners]) => owners.length > 1);
+  const monoLabels = elements.filter((element) => element.getClientRects().length
+    && element.matches("label, dt, [data-rcl-label]")
+    && directText(element)
+    && /mono|consolas|menlo|courier|source code/i.test(doc.defaultView.getComputedStyle(element).fontFamily));
+  const gradientSamples = [];
+  for (const element of elements) {
+    if (!element.getClientRects().length || !directText(element)) continue;
+    const foreground = parse(doc.defaultView.getComputedStyle(element).color);
+    if (!foreground || foreground.a === 0) continue;
+    for (let current = element; current; current = current.parentElement) {
+      const style = doc.defaultView.getComputedStyle(current);
+      if (!style.backgroundImage.includes("gradient(")) continue;
+      const stops = gradientColourTokens(style.backgroundImage).map(parse).filter((colour) => colour && colour.a > 0);
+      if (!stops.length) continue;
+      const ratio = Math.min(...stops.map((stop) => contrastRatio(foreground, stop)));
+      gradientSamples.push({ ratio, label: cutLabel(directText(element)) });
+      break;
+    }
+  }
+  const worst = gradientSamples.reduce((low, sample) => !low || sample.ratio < low.ratio ? sample : low, null);
+  const overlays = measureOverlayGeometry(elements, doc, thresholds);
+  return {
+    "unique-view-transition-name": { violations: duplicateNames.length, ...(duplicateNames[0] ? { sample: duplicateNames[0][0] } : {}) },
+    "gradient-worst-stop": gradientSamples.length === 0
+      ? { measured: false, reason: "no-gradient-text" }
+      : { violations: gradientSamples.filter((sample) => sample.ratio < 4.5).length, minimumRatio: Math.round(worst.ratio * 100) / 100, sample: worst.label },
+    "near-miss-values": measureNearMissValues(elements, doc, parse),
+    "focus-ring-radius": measureFocusRingRadius(elements, doc),
+    "edge-corners-zero": measureEdgeCornersZero(elements, doc, 1),
+    "single-line-full-radius": measureSingleLineFullRadius(elements, doc, 0.5),
+    "input-edge-contrast": measureInputEdgeContrast(elements, doc, parse, backgroundLayers, ruleThreshold("input-edge-contrast").minimumContrastRatio || 3),
+    "icon-text-match": measureIconTextMatch(elements, doc, parse, ruleThreshold("icon-text-match")),
+    "big-number-one-line": measureBigNumberOneLine(elements, doc, ruleThreshold("big-number-one-line").minimumFontSizePx || 32),
+    "red-budget": measureRedBudget(elements, doc, parse, ruleThreshold("red-budget")),
+    "mono-label-costume": { violations: monoLabels.length, ...(monoLabels[0] ? { sample: cutLabel(directText(monoLabels[0])) } : {}) },
+    ...overlays,
+  };
+}
 
 // Picks `limit` items spread across the whole list, so a long fixture is
 // judged by its tail as well as its head.
@@ -1215,6 +2255,7 @@ export function measureStage(stage, doc, layerRoot = null, context = null) {
   const facts = emptyFacts();
   if (!stage) return facts;
   facts.measured = true;
+  facts.surfaceProfile = DESIGN_KIT_SURFACE_PROFILES[doc.documentElement.dataset.rclKit || "vrooli-default"] || null;
   const view = doc.defaultView;
   const layer = layerRoot && layerRoot !== stage && !stage.contains(layerRoot) && !layerRoot.contains(stage) ? layerRoot : null;
   const isBoundary = (element) => element === stage || element === layer;
@@ -1257,7 +2298,7 @@ export function measureStage(stage, doc, layerRoot = null, context = null) {
     let box = null;
     if (!NON_RENDERING_TAGS.test(element.tagName) && !element.closest("[data-preview-readiness-marker]")) {
       const { style, rect, opacity, concealed } = entryOf(element);
-      if (!concealed && style.display !== "none" && style.visibility !== "hidden" && opacity >= MIN_VISIBLE_OPACITY
+      if (!concealed && style.display !== "none" && style.visibility !== "hidden" && opacity >= ruleLimit("render", "minimumVisibleOpacity")
         && rect.width >= 1 && rect.height >= 1) box = { style, rect, opacity };
     }
     boxes.set(element, box);
@@ -1305,6 +2346,8 @@ export function measureStage(stage, doc, layerRoot = null, context = null) {
     }
     return layers;
   };
+  const walked = [...stage.querySelectorAll("*"), ...(layer ? layer.querySelectorAll("*") : [])];
+  facts.pageRuleMetrics = measurePageRuleMetrics(walked, doc, parse, backgroundLayers);
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   // An out-of-flow layer that covers the viewport or the stage and has nothing
   // of its own to read is a backdrop scrim: it is painted, but it is part of
@@ -1313,7 +2356,7 @@ export function measureStage(stage, doc, layerRoot = null, context = null) {
   // size and the context measures.
   let scrim = null;
   const stageRect = stage.getBoundingClientRect();
-  const covers = (rect, width, height) => width > 0 && height > 0 && rect.width >= width - LAYOUT_SLACK_PX && rect.height >= height - LAYOUT_SLACK_PX;
+  const covers = (rect, width, height) => width > 0 && height > 0 && rect.width >= width - geometrySlack() && rect.height >= height - geometrySlack();
   const isScrim = (element, style, rect, text) => isOutOfFlow(style) && !text && !PAINTED_TAGS.test(element.tagName)
     && (covers(rect, view.innerWidth, view.innerHeight) || covers(rect, stageRect.width, stageRect.height));
   // Straddling the screen's edge, and not hidden there by an ancestor that clips
@@ -1323,7 +2366,7 @@ export function measureStage(stage, doc, layerRoot = null, context = null) {
   // viewport-covering overlay does not count as a clipper: a dialog wider than
   // the screen inside a scrolling scrim is still cut off.
   const cutByViewport = (element, style, rect) => {
-    if (!(rect.right > view.innerWidth + LAYOUT_SLACK_PX || rect.left < -LAYOUT_SLACK_PX)) return false;
+    if (!(rect.right > view.innerWidth + geometrySlack() || rect.left < -geometrySlack())) return false;
     if (rect.right <= 0 || rect.left >= view.innerWidth) return false;
     if (style.position === "fixed") return true;
     for (let ancestor = element.parentElement; ancestor && !isBoundary(ancestor); ancestor = ancestor.parentElement) {
@@ -1338,7 +2381,6 @@ export function measureStage(stage, doc, layerRoot = null, context = null) {
   const candidates = [];
   const drawn = [];
   const isInactive = inactiveControlTest(doc);
-  const walked = [...stage.querySelectorAll("*"), ...(layer ? layer.querySelectorAll("*") : [])];
   // Things that paint a backdrop of their own (images, canvases, any element
   // with a background), found once. A caption over a photo has the page for a
   // background layer but not for a backdrop.
@@ -1429,7 +2471,8 @@ export function measureStage(stage, doc, layerRoot = null, context = null) {
       const targetRect = labelled && renderedBox(labelled) ? renderedBox(labelled).rect : rect;
       const smallest = Math.min(targetRect.width, targetRect.height);
       facts.targets.total += 1;
-      if (targetRect.width < TOUCH_TARGET_PX - 0.5 || targetRect.height < TOUCH_TARGET_PX - 0.5) {
+      const { minimum, tolerance } = touchThresholds();
+      if (targetRect.width < minimum - tolerance || targetRect.height < minimum - tolerance) {
         facts.targets.small += 1;
         facts.targets.boxes.push({ x: targetRect.left, y: targetRect.top, width: targetRect.width, height: targetRect.height });
       }
@@ -1634,8 +2677,8 @@ function clippingAncestor(element, isBoundary, textRect, fontPx, renderedBox, vi
       bottom: box.top + current.clientTop + current.clientHeight,
     };
     const axes = [
-      { axis: "x", overflow: style.overflowX, intentional: style.textOverflow === "ellipsis", start: "left", end: "right", other: ["top", "bottom"], slack: LAYOUT_SLACK_PX },
-      { axis: "y", overflow: style.overflowY, intentional: hasLineClamp(style), start: "top", end: "bottom", other: ["left", "right"], slack: Math.max(LAYOUT_SLACK_PX, GLYPH_OVERHANG_EM * fontPx) },
+      { axis: "x", overflow: style.overflowX, intentional: style.textOverflow === "ellipsis", start: "left", end: "right", other: ["top", "bottom"], slack: clippingSlack() },
+      { axis: "y", overflow: style.overflowY, intentional: hasLineClamp(style), start: "top", end: "bottom", other: ["left", "right"], slack: Math.max(clippingSlack(), ruleLimit("clip", "glyphOverhangEm") * fontPx) },
     ];
     for (const { axis, overflow, intentional, start, end, other, slack } of axes) {
       if (stoppedAt[axis]) continue;
@@ -1673,14 +2716,14 @@ function contrastCheck(facts) {
     return facts.exemptDisabled > 0 ? { ...unmeasured, value: { exemptDisabled: facts.exemptDisabled } } : unmeasured;
   }
   const worst = readings.reduce((low, reading) => (reading.ratio < low.ratio ? reading : low));
-  const verdict = worst.ratio >= CONTRAST_PASS ? "pass" : worst.ratio >= CONTRAST_WARN ? "warn" : "fail";
+  const verdict = worst.ratio >= ruleLimit("contrast", "passRatio") ? "pass" : worst.ratio >= ruleLimit("contrast", "warnRatio") ? "warn" : severityVerdict("contrast");
   const value = {
     ratio: Math.round(worst.ratio * 100) / 100,
     label: worst.label,
     foreground: worst.foreground,
     background: worst.background,
-    pass: CONTRAST_PASS,
-    warn: CONTRAST_WARN,
+    pass: ruleLimit("contrast", "passRatio"),
+    warn: ruleLimit("contrast", "warnRatio"),
     sampled: facts.text.length,
     total: facts.textEligible,
   };
@@ -1706,8 +2749,11 @@ function contextCheck(facts) {
       : { id: "context", verdict: "na", reason: "nothing-rendered" };
   }
   const { outsideText, outsideBoxes, sample } = facts.context;
-  if (outsideText + outsideBoxes === 0) return { id: "context", verdict: "pass" };
-  return { id: "context", verdict: outsideText > 0 ? CONTEXT_TEXT_VERDICT : CONTEXT_BOX_VERDICT, reason: "outside-subject", value: { text: outsideText, boxes: outsideBoxes, sample } };
+  const threshold = ruleThreshold("context");
+  const excessText = Math.max(0, outsideText - threshold.maximumOutsideTextElements);
+  const excessBoxes = Math.max(0, outsideBoxes - threshold.maximumOutsideBoxElements);
+  if (excessText + excessBoxes === 0) return { id: "context", verdict: "pass" };
+  return { id: "context", verdict: excessText > 0 ? threshold.outsideTextVerdict : severityVerdict("context"), reason: "outside-subject", value: { text: outsideText, boxes: outsideBoxes, sample } };
 }
 
 // `environment` is what `readEnvironment` reported when the facts were read,
@@ -1719,20 +2765,23 @@ export function buildFixtureChecks(facts, story, environment, reading = "natural
   const checks = [];
   if (!facts.measured) {
     checks.push({ id: "render", verdict: "fail", reason: "empty" });
-    for (const id of ["size", "touch", "contrast", "clip", "contain", "words", "context"]) checks.push(unmeasured(id));
+    for (const rule of reportRules) if (rule.appliesTo !== "reading-specific" && rule.id !== "render") checks.push(unmeasured(rule.id));
   } else {
-    if (paintedNodes > 0) checks.push({ id: "render", verdict: "pass", reason: "rendered", ...(facts.domHash || facts.drawnHash ? { value: { domHash: facts.domHash, drawnHash: facts.drawnHash } } : {}) });
-    else checks.push(declaredEmpty ? { id: "render", verdict: "na", reason: "renders-nothing" } : { id: "render", verdict: "fail", reason: "empty" });
+    if (paintedNodes >= ruleLimit("render", "minimumPaintedNodes")) checks.push({ id: "render", verdict: "pass", ...(facts.domHash || facts.drawnHash ? { value: { domHash: facts.domHash, drawnHash: facts.drawnHash } } : {}) });
+    else checks.push(declaredEmpty ? { id: "render", verdict: "na", reason: "renders-nothing" } : { id: "render", verdict: severityVerdict("render"), reason: "empty" });
 
-    if (paintedNodes === 0 && declaredEmpty) checks.push({ id: "size", verdict: "na", reason: "renders-nothing" });
-    else checks.push({ id: "size", verdict: width >= 1 && height >= 1 ? "pass" : "fail", value: { width, height } });
+    if (paintedNodes === 0 && declaredEmpty) checks.push({ id: "size", verdict: "na" });
+    else {
+      const minimum = ruleLimit("size", "minimumPixels");
+      checks.push({ id: "size", verdict: width >= minimum && height >= minimum ? "pass" : severityVerdict("size"), value: { width, height } });
+    }
 
-    if (facts.targets.total === 0) checks.push({ id: "touch", verdict: "na", reason: "no-interactive" });
+    if (facts.targets.total === 0) checks.push({ id: "touch", verdict: "na" });
     else {
       checks.push({
         id: "touch",
-        verdict: facts.targets.small > 0 ? "warn" : "pass",
-        value: { small: facts.targets.small, total: facts.targets.total, min: Math.round(facts.targets.min), threshold: TOUCH_TARGET_PX, targets: facts.targets.boxes },
+        verdict: facts.targets.small > 0 ? (ruleSeverity("touch") === "warning" ? "warn" : severityVerdict("touch")) : "pass",
+        value: { small: facts.targets.small, total: facts.targets.total, min: Math.round(facts.targets.min), threshold: touchThresholds().minimum, targets: facts.targets.boxes.map(({ x, y, width, height }) => [x, y, width, height]) },
       });
     }
 
@@ -1742,23 +2791,23 @@ export function buildFixtureChecks(facts, story, environment, reading = "natural
     else {
       checks.push({
         id: "clip",
-        verdict: facts.clipped.length > 0 ? "fail" : "pass",
+        verdict: facts.clipped.length > 0 ? severityVerdict("clip") : "pass",
         value: { clipped: facts.clipped.length, sample: facts.clipped.length > 0 ? facts.clipped[0].sample : "" },
       });
     }
 
-    if (paintedNodes === 0 && declaredEmpty) checks.push({ id: "contain", verdict: "na", reason: "renders-nothing" });
+    if (paintedNodes === 0 && declaredEmpty) checks.push({ id: "contain", verdict: "na" });
     else {
-      const overflowX = facts.spillX > LAYOUT_SLACK_PX ? Math.round(facts.spillX) : 0;
+      const overflowX = facts.spillX > geometrySlack() ? Math.round(facts.spillX) : 0;
       const value = { overflowX };
       let viewportX = 0;
       if (facts.viewportSpillX !== null) {
-        viewportX = facts.viewportSpillX > LAYOUT_SLACK_PX ? Math.round(facts.viewportSpillX) : 0;
+        viewportX = facts.viewportSpillX > geometrySlack() ? Math.round(facts.viewportSpillX) : 0;
         value.viewportX = viewportX;
       }
       // Name the node that spills furthest so the author can act on it.
       if (overflowX > 0 || viewportX > 0) value.sample = viewportX > overflowX ? facts.viewportSample : facts.spillSample;
-      checks.push({ id: "contain", verdict: overflowX > 0 || viewportX > 0 ? "fail" : "pass", value });
+      checks.push({ id: "contain", verdict: overflowX > 0 || viewportX > 0 ? severityVerdict("contain") : "pass", value });
     }
 
     checks.push(wordsCheck(facts));
@@ -1766,9 +2815,11 @@ export function buildFixtureChecks(facts, story, environment, reading = "natural
     checks.push(paintedNodes === 0 && declaredEmpty ? { id: "context", verdict: "na", reason: "renders-nothing" } : contextCheck(facts));
   }
   const typography = facts.typography
-    ? { fontFamily: facts.typography.fontFamily, fontSize: facts.typography.fontSize, label: facts.typography.label }
+    ? { fontFamily: facts.typography.fontFamily, fontSize: facts.typography.fontSize }
     : null;
-  const result = { schema: FIXTURE_CHECKS_SCHEMA, reading, subject: { width, height }, typography, checks };
+  const checksById = new Map(checks.map((check) => [check.id, check]));
+  const orderedChecks = reportRules.filter((rule) => rule.appliesTo !== "reading-specific").map((rule) => checksById.get(rule.id) ?? unmeasured(rule.id));
+  const result = { schema: FIXTURE_CHECKS_SCHEMA, reading, subject: { width, height }, typography, checks: orderedChecks };
   if (environment) result.environment = environment;
   return result;
 }

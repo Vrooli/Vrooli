@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
   "assetKind": "component",
-  "catalogId": "react-component-library:mermaid-diagram",
+  "catalogId": "visualization.mermaid-diagram",
   "deprecatedVersions": [
     "0.3.1",
     "0.1.1",
@@ -21,7 +21,9 @@
     "0.3.1",
     "0.1.1",
     "0.3.2",
-    "0.3.4"
+    "0.3.4",
+    "0.3.5",
+    "0.3.3"
   ],
   "latest": "0.3.6",
   "libraryId": "react-component-library:mermaid-diagram",

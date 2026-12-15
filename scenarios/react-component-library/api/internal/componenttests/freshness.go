@@ -59,10 +59,10 @@ import (
 // Do NOT bump it for fixture_checks.go: its row mapping is fingerprinted by
 // fixtureRowMappingDigest, and the harness, axe and design CSS by their own
 // digests. Version history: 6 every executed story has a fixture_checks row;
-// 7 every story is also measured at each of MeasuredWidthsPx; 8 the story URL
+// 7 every story is also measured at each registered viewport width; 8 the story URL
 // also asks for the stress and squeezed readings; 9 it also asks for the
-// option-alias readings.
-const capturePolicyVersion = 9
+// option-alias readings; 10 isolates focus-sensitive review sheets.
+const capturePolicyVersion = 10
 
 // freshnessInputs are the executor-side inputs of a report's freshness key.
 // Every field is part of Key; a field that is not folded in there is a bug,
@@ -151,6 +151,7 @@ type rawReadings struct {
 	stress  json.RawMessage
 	squeeze json.RawMessage
 	aliases []json.RawMessage
+	environment []json.RawMessage
 }
 
 // rowMapper turns the raw harness reading(s) of one story into the
@@ -160,7 +161,7 @@ type rowMapper func(rawReadings) []Result
 // mapFixtureRows is the production mapping, composed exactly as the executor
 // (decode) and the runner (rows) do.
 func mapFixtureRows(raw rawReadings) []Result {
-	natural, widths, stress, squeeze, aliases := raw.natural, raw.widths, raw.stress, raw.squeeze, raw.aliases
+	natural, widths, stress, squeeze, aliases, environment := raw.natural, raw.widths, raw.stress, raw.squeeze, raw.aliases, raw.environment
 	asset := components.Component{LibraryID: "probe"}
 	version := components.ComponentVersion{Version: "0.0.0"}
 	definition := components.StoryDefinition{ID: "probe"}
@@ -178,6 +179,9 @@ func mapFixtureRows(raw rawReadings) []Result {
 	}
 	for _, reading := range decodeAliasChecks(aliases) {
 		rows = append(rows, aliasFixtureResult(asset, version, definition, reading))
+	}
+	for _, reading := range decodeEnvironmentChecks(environment) {
+		rows = append(rows, environmentFixtureResult(asset, version, definition, reading))
 	}
 	return rows
 }
@@ -203,19 +207,7 @@ func rowMappingDigestOf(mapRows rowMapper) string {
 
 type rowMappingProbe = rawReadings
 
-// probeCheckValues are the check values the row text reads, so each
-// describeFixtureCheck branch has something to describe.
-var probeCheckValues = map[string][]string{
-	"render":   {`{}`},
-	"size":     {`{"width":0,"height":0}`},
-	"touch":    {`{"small":1,"total":3,"threshold":44}`},
-	"contrast": {`{"ratio":2.5,"label":"Label"}`},
-	"clip":     {`{"clipped":2,"sample":"Sample"}`},
-	"contain":  {`{"overflowX":12}`, `{"overflowX":0,"viewportX":9}`},
-	"words":    {`{"words":4,"split":1,"sample":"Esc"}`},
-	"alias":    {`{"prop":"tone","option":"primary","sameAs":"default"}`},
-	"context":  {`{}`},
-}
+func fixtureCheckProbeValues(id string) []string { return fixtureCheckDescriptions[id].probes }
 
 var probeVerdicts = []FixtureCheckVerdict{FixtureCheckPass, FixtureCheckWarn, FixtureCheckFail, FixtureCheckNA, FixtureCheckUnmeasured}
 
@@ -235,7 +227,7 @@ func rowMappingProbes() []rowMappingProbe {
 		rowMappingProbe{natural: reading(0, map[string]probeCheck{"render": {verdict: FixtureCheckPass}})},
 	)
 	for _, id := range fixtureCheckIDs {
-		for _, value := range probeCheckValues[id] {
+		for _, value := range fixtureCheckProbeValues(id) {
 			for _, verdict := range probeVerdicts {
 				probes = append(probes, rowMappingProbe{natural: reading(0, allPassing(fixtureCheckIDs, map[string]probeCheck{id: {verdict: verdict, value: value}}))})
 			}
@@ -243,8 +235,8 @@ func rowMappingProbes() []rowMappingProbe {
 	}
 	probes = append(probes,
 		rowMappingProbe{natural: reading(0, allPassing(fixtureCheckIDs, map[string]probeCheck{
-			"contrast": {verdict: FixtureCheckFail, value: probeCheckValues["contrast"][0]},
-			"touch":    {verdict: FixtureCheckWarn, value: probeCheckValues["touch"][0]},
+			"contrast": {verdict: FixtureCheckFail, value: fixtureCheckProbeValues("contrast")[0]},
+			"touch":    {verdict: FixtureCheckWarn, value: fixtureCheckProbeValues("touch")[0]},
 			"clip":     {verdict: FixtureCheckUnmeasured},
 		}))},
 		rowMappingProbe{natural: reading(0, allVerdict(fixtureCheckIDs, FixtureCheckUnmeasured))},
@@ -256,7 +248,7 @@ func rowMappingProbes() []rowMappingProbe {
 	}
 	for _, id := range widthCheckIDs {
 		for _, verdict := range probeVerdicts {
-			width := reading(320, allPassing(widthCheckIDs, map[string]probeCheck{id: {verdict: verdict, value: probeCheckValues[id][0]}}))
+			width := reading(320, allPassing(widthCheckIDs, map[string]probeCheck{id: {verdict: verdict, value: fixtureCheckProbeValues(id)[0]}}))
 			probes = append(probes, rowMappingProbe{natural: nil, widths: []json.RawMessage{width}})
 		}
 	}
@@ -272,18 +264,18 @@ func rowMappingProbes() []rowMappingProbe {
 	// not state it is the stress reading, or that also states a width, is dropped.
 	for _, id := range widthCheckIDs {
 		for _, verdict := range probeVerdicts {
-			stress := stressReading(allPassing(widthCheckIDs, map[string]probeCheck{id: {verdict: verdict, value: probeCheckValues[id][0]}}))
+			stress := stressReading(allPassing(widthCheckIDs, map[string]probeCheck{id: {verdict: verdict, value: fixtureCheckProbeValues(id)[0]}}))
 			probes = append(probes, rowMappingProbe{natural: nil, stress: stress})
 		}
 	}
 	for _, verdict := range probeVerdicts {
-		squeeze := squeezeReading(map[string]probeCheck{"words": {verdict: verdict, value: probeCheckValues["words"][0]}})
+		squeeze := squeezeReading(map[string]probeCheck{"words": {verdict: verdict, value: fixtureCheckProbeValues("words")[0]}})
 		probes = append(probes, rowMappingProbe{squeeze: squeeze})
 	}
 	probes = append(probes,
 		rowMappingProbe{stress: reading(0, allPassing(widthCheckIDs, nil))},
 		rowMappingProbe{stress: reading(320, allPassing(widthCheckIDs, nil))},
-		rowMappingProbe{stress: stressReading(map[string]probeCheck{"clip": {verdict: FixtureCheckFail, value: probeCheckValues["clip"][0]}})},
+		rowMappingProbe{stress: stressReading(map[string]probeCheck{"clip": {verdict: FixtureCheckFail, value: fixtureCheckProbeValues("clip")[0]}})},
 		// The squeezed reading: the one check at every verdict, a reading that is
 		// not the squeezed one (or also states a width or stress) is dropped, and
 		// a subject with no row to squeeze answers with a gap row of its own.
@@ -378,7 +370,7 @@ func squeezeReading(checks map[string]probeCheck) json.RawMessage {
 // aliasReading encodes the harness's reading of one option alias: the one check
 // at the natural width, stating environment.alias.
 func aliasReading(prop, option, sameAs string, verdict FixtureCheckVerdict, reason string) json.RawMessage {
-	check := FixtureCheck{ID: "alias", Verdict: verdict, Reason: reason, Value: json.RawMessage(probeCheckValues["alias"][0])}
+	check := FixtureCheck{ID: "alias", Verdict: verdict, Reason: reason, Value: json.RawMessage(fixtureCheckProbeValues("alias")[0])}
 	raw, _ := json.Marshal(FixtureChecks{
 		Schema:      FixtureChecksSchema,
 		Reading:     FixtureReadingAlias,

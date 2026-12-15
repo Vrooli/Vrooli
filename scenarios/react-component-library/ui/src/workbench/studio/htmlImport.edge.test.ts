@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { parseHtml } from "./htmlImport";
 import { walk, type TemplateNode } from "../templates/spec";
 
+import { workbenchColor } from "../color-data";
+
 describe("HTML import edge behavior", () => {
   it("keeps local visual references while removing remote source-preview fetches", () => {
     const parsed = parseHtml(
@@ -29,12 +31,12 @@ describe("HTML import edge behavior", () => {
 
   it("ignores an unsupported stylesheet selector and still applies valid rules", () => {
     const parsed = parseHtml('<p class="copy">Selector recovery</p>', undefined, [
-      ":not( { color: #f00; } .copy { color: #123456; }",
+      `:not( { color: ${workbenchColor("hex_f00")}; } .copy { color: ${workbenchColor("hex_123456")}; }`,
     ]);
     const text = parsed.regionSpec(null).children?.[0];
 
     expect(text?.type).toBe("text");
-    expect(JSON.parse(String(text?.props.css))).toMatchObject({ color: "#123456" });
+    expect(JSON.parse(String(text?.props.css))).toMatchObject({ color: workbenchColor("hex_123456") });
     expect(text?.props.text).toBe("Selector recovery");
   });
 

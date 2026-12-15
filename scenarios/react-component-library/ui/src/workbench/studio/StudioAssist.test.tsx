@@ -14,6 +14,8 @@ import {
 } from "./proposal";
 import { StudioAssist, type AssistScope } from "./StudioAssist";
 
+import { workbenchColor } from "../color-data";
+
 const headline: TemplateNode = {
   id: "page.headline",
   type: "text",
@@ -65,7 +67,7 @@ function proposal(overrides: Partial<DesignProposal> = {}): DesignProposal {
       },
       { kind: "removeLayer", nodeId: headline.id },
       { kind: "moveLayer", nodeId: headline.id, parentId: "page" },
-      { kind: "setTheme", key: "bg", value: "#ffffff" },
+      { kind: "setTheme", key: "bg", value: workbenchColor("hex_ffffff") },
     ],
     revision: 3,
     operationId: "operation-1",

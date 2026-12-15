@@ -29,7 +29,7 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
       aria-label={t("workbench.command.label", { defaultValue: "Workbench search" })}
     >
       <div className="wb-command-panel">
-        <div className="wb-row-between" style={{ padding: "10px 12px 0" }}>
+        <div className="wb-row-between [padding:10px_12px_0]" >
           <span className="wb-caption">
             {t("workbench.command.title", { defaultValue: "Search and commands" })}
           </span>
@@ -42,7 +42,7 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
             <X aria-hidden size={15} />
           </button>
         </div>
-        <div style={{ padding: 12 }}>
+        <div className="[padding:12px]">
           <SearchSurface compact onNavigate={onClose} />
         </div>
         <div className="wb-command-foot">

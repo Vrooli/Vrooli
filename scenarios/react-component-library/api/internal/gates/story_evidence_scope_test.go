@@ -23,9 +23,12 @@ func TestStoryEvidenceScopeMatchesCatalogAliases(t *testing.T) {
 	if matched == 0 {
 		t.Fatalf("controls.button did not match any catalog/library identity")
 	}
-	for _, definition := range Definitions() {
-		if definition.ID == "console-clean" {
-			t.Logf("console-clean reads=%d", definition.Reads)
+	for _, removedID := range []string{"console-clean", "performance", "story_rendered"} {
+		if _, ok := Lookup(removedID); ok {
+			t.Errorf("retired gate %q remains registered", removedID)
 		}
+	}
+	if _, ok := Lookup("rendered"); !ok {
+		t.Fatal("merged rendered gate is not registered")
 	}
 }

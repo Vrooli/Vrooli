@@ -5,6 +5,7 @@
   "deprecatedVersions": [
     "1.0.0"
   ],
+  "description": "The wrapping group primitive for tags, actions, metadata, and controls whose items must keep useful spacing at any available width.",
   "designStyles": [
     {
       "affinity": "native",
@@ -12,11 +13,13 @@
       "styleId": "vrooli-default"
     }
   ],
-  "draft": "",
+  "displayName": "Cluster",
+  "draft": "1.0.3-draft.1",
   "evictedVersions": [
     "1.0.0",
     "1.0.1"
   ],
   "latest": "1.0.2",
-  "libraryId": "react-component-library:Cluster"
+  "libraryId": "react-component-library:Cluster",
+  "tags": []
 }

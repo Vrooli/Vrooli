@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import { workbenchColor } from "../color-data";
+
 /**
  * A template is a small, declarative page composition built from real RCL
  * assets. It is intentionally data (not JSX) so the Design studio can render
@@ -101,7 +103,6 @@ export interface TemplatePalette {
   line: string;
   accent: string;
   accentInk: string;
-  accentSoft: string;
   secondary: string;
 }
 
@@ -388,10 +389,8 @@ export function templateStyle(template: Template): CSSProperties {
     "--t-line": p.line,
     "--t-accent": p.accent,
     "--t-accent-ink": p.accentInk,
-    "--t-accent-soft": p.accentSoft,
     "--t-secondary": p.secondary,
     "--t-radius": `${template.radius}px`,
-    "--t-display": template.display === "serif" ? "var(--wb-serif)" : "var(--wb-sans)",
     "--color-background": p.bg,
     "--color-surface": p.surface,
     "--color-surface-muted": p.surfaceAlt,
@@ -405,9 +404,9 @@ export function templateStyle(template: Template): CSSProperties {
     "--color-primary-hover": p.accent,
     "--color-focus": p.accent,
     "--color-field": p.surfaceAlt,
-    "--color-danger": "#e05a5a",
-    "--color-success": "#3f9c6b",
-    "--color-warning": "#c98a2e",
+    "--color-danger": workbenchColor("hex_e05a5a"),
+    "--color-success": workbenchColor("hex_3f9c6b"),
+    "--color-warning": workbenchColor("hex_c98a2e"),
     color: p.ink,
     background: p.bg,
     fontFamily: "var(--wb-sans)",

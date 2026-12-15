@@ -60,24 +60,8 @@
     ],
     "suggests": [
       {
-        "asset": "forms.date-picker",
-        "reason": "Only schemas with date fields need it, and it brings a calendar and timezone policy with it."
-      },
-      {
         "asset": "forms.color-picker",
         "reason": "Only schemas with colour fields need it."
-      },
-      {
-        "asset": "forms.editor-field",
-        "reason": "Only schemas with rich text or code fields need it, and it is the largest optional dependency in the catalog."
-      },
-      {
-        "asset": "forms.token-input",
-        "reason": "Only schemas with structured multi-value fields need it."
-      },
-      {
-        "asset": "forms.dropzone",
-        "reason": "Only schemas with file fields need it, and it requires an upload adapter."
       }
     ]
   },
@@ -128,7 +112,7 @@
     ]
   },
   "qualityGates": [
-    "performance",
+    "rendered",
     "stress"
   ],
   "rationale": "The clearest demonstration of the requires-versus-suggests split. Its hard closure is nine shared form pieces; the eleven field types a given schema might use stay optional, so adopting a generated form does not drag a calendar, a colour spectrum, and a code editor into a scenario that needs none of them."

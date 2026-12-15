@@ -1,16 +1,16 @@
 import { Button } from "@vrooli/react-component-library/Button/2";
 import type { ButtonProps } from "@vrooli/react-component-library/Button/2";
-import { ButtonGroup as RclButtonGroup } from "@vrooli/react-component-library/ButtonGroup/1.2.1";
+import { ButtonGroup as RclButtonGroup } from "@vrooli/react-component-library/ButtonGroup/1";
 import {
   FormField as RclFormField,
   type FormFieldProps,
-} from "@vrooli/react-component-library/FormField/1.0.4";
+} from "@vrooli/react-component-library/FormField/1";
 import { Badge as RclBadge } from "@vrooli/react-component-library/Badge/1";
 import { Skeleton as RclSkeleton } from "@vrooli/react-component-library/Skeleton/1";
+import { Progress as RclProgress } from "@vrooli/react-component-library/Progress/1";
 import { Switch as RclSwitch } from "@vrooli/react-component-library/Switch/1";
-import { Tabs as RclTabs } from "@vrooli/react-component-library/Tabs/1.3.6";
+import { Tabs as RclTabs } from "@vrooli/react-component-library/Tabs/1";
 import {
-  type CSSProperties,
   type ReactElement,
   type ReactNode,
   cloneElement,
@@ -24,6 +24,7 @@ import {
 import { ChevronDown, Search } from "lucide-react";
 
 import { cx } from "./cx";
+
 
 /**
  * The workbench action control. RCL's Button owns the control contract; this
@@ -147,17 +148,7 @@ export function Chip({
 }
 
 export function Dot({ tone }: { tone?: "green" | "amber" | "red" | "ice" | "signal" }) {
-  const color =
-    tone === "green"
-      ? "var(--wb-green)"
-      : tone === "amber"
-        ? "var(--wb-amber)"
-        : tone === "red"
-          ? "var(--wb-red)"
-          : tone === "ice"
-            ? "var(--wb-ice)"
-            : "var(--wb-signal)";
-  return <span className="wb-dot" style={{ background: color }} aria-hidden />;
+  return <span className={cx("wb-dot", tone && `is-${tone}`)} aria-hidden />;
 }
 
 export function Ring({
@@ -171,30 +162,24 @@ export function Ring({
   tone?: "green" | "amber" | "red" | "signal" | "ice";
   label?: string;
 }) {
-  const color =
-    tone === "green"
-      ? "var(--wb-green)"
-      : tone === "amber"
-        ? "var(--wb-amber)"
-        : tone === "red"
-          ? "var(--wb-red)"
-          : tone === "ice"
-            ? "var(--wb-ice)"
-            : "var(--wb-signal)";
   const clamped = Math.max(0, Math.min(100, value));
   return (
     <span
-      className="wb-ring"
-      style={
-        {
-          "--wb-ring-size": `${size}px`,
-          "--wb-ring-color": color,
-          "--wb-ring-value": clamped,
-        } as CSSProperties
-      }
+      className={cx("wb-ring", `is-${tone}`)}
+      style={{ width: size, height: size }}
       role="img"
       aria-label={label ?? `${Math.round(clamped)}%`}
     >
+      <RclProgress
+        className="wb-ring-progress"
+        value={clamped}
+        max={100}
+        shape="circular"
+        tone={tone === "amber" ? "warning" : tone === "red" ? "danger" : tone === "green" ? "success" : "accent"}
+        aria-hidden="true"
+        label=""
+        showValue={false}
+      />
       <span>{Math.round(clamped)}%</span>
     </span>
   );
@@ -229,7 +214,7 @@ export function Skeleton({
     <RclSkeleton
       className="wb-skeleton"
       // A fixed width is a preference, never wider than the room there is.
-      style={{ display: "block", height, width, maxWidth: "100%" }}
+      style={{ height, width }}
       role="presentation"
       aria-hidden="true"
     />
@@ -312,21 +297,14 @@ export function Select({
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
   return (
-    <span className="wb-select-wrap" style={{ position: "relative", display: "block" }}>
+    <span className="wb-select-wrap [position:relative] [display:block]" >
       <select className={cx("wb-select", className)} {...props}>
         {children}
       </select>
       <ChevronDown
         aria-hidden
         size={14}
-        style={{
-          position: "absolute",
-          right: 10,
-          top: "50%",
-          transform: "translateY(-50%)",
-          pointerEvents: "none",
-          color: "var(--wb-muted-2)",
-        }}
+        className="[position:absolute] [right:10px] [top:50%] [transform:translateY(-50%)] [pointer-events:none] [color:var(--wb-muted-2)]"
       />
     </span>
   );
@@ -347,7 +325,7 @@ export function SearchBox({
 }) {
   return (
     <div className="wb-search">
-      <Search aria-hidden size={15} style={{ color: "var(--wb-muted-2)", flex: "none" }} />
+      <Search aria-hidden size={15} className="wb-search-icon" />
       <input
         type="search"
         value={value}
@@ -433,33 +411,16 @@ export function Meter({
   value: number;
   tone?: "signal" | "green" | "amber" | "red" | "ice";
 }) {
-  const color =
-    tone === "green"
-      ? "var(--wb-green)"
-      : tone === "amber"
-        ? "var(--wb-amber)"
-        : tone === "red"
-          ? "var(--wb-red)"
-          : tone === "ice"
-            ? "var(--wb-ice)"
-            : "var(--wb-signal)";
   const clamped = Math.max(0, Math.min(100, value));
   return (
-    <span
-      className="wb-meter"
-      style={{
-        display: "block",
-        height: 4,
-        borderRadius: 999,
-        background: "#241f27",
-        overflow: "hidden",
-      }}
-      aria-hidden
-    >
-      <span
-        className="wb-meter-fill"
-        style={{ display: "block", width: `${clamped}%`, height: "100%", background: color }}
-      />
-    </span>
+    <RclProgress
+      className={cx("wb-meter", `is-${tone}`)}
+      value={clamped}
+      max={100}
+      tone={tone === "green" ? "success" : tone === "amber" ? "warning" : tone === "red" ? "danger" : "accent"}
+      aria-hidden="true"
+      label=""
+      showValue={false}
+    />
   );
 }

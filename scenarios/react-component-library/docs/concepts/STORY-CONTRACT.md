@@ -1,6 +1,5 @@
 # Story Contract v5
 
-Behavioral claims are current only within the specific checks in the register. Other guidance and unverified descriptions below are **design intent**, not claims of current implementation. See the [behavior claim register](../internal/TESTING.md#behavior-claim-register).
 
 `story.json` is the single declarative preview and test contract for one
 catalog asset version. Version 5 is the authored contract: it carries public
@@ -361,6 +360,14 @@ give the story its own expectation. With no current measurement of both stories 
 unverified (`catalog.story_inert_unverified`): blocking on an open draft, informational on a
 released version, so declaring stories inert is never a way around a missing report.
 
+For an inert axis comparison, start with the reference story's records and
+change just the option under review. For example, a hosted list changes its
+accessibility roles. Keep the same status badges in both examples so that
+the test measures the effect of the roles. Before requesting browser evidence,
+run `react-component-library asset check <asset-id> --version <draft-version>`.
+The unverified finding names any other resolved inputs that differ. Review
+those differences before capture. Only measured drawings establish equivalence.
+
 The indexer runs this same analysis once and serves the result in each story entry of
 a projection's stories JSON: `renderKey` (equal keys mean equal renders) and
 `duplicateOf` (the id of the surviving story; absent when the story is its own
@@ -576,9 +583,39 @@ not infer a reading kind from environment flags.
 Every fixture is visually checked on every component test run, not only the one a
 reviewer selects. The preview harness computes the measurements and persists them as
 data contract `rcl-fixture-checks/v2`: an explicit reading kind, the rendered subject box and
-typography plus one verdict per check (`render`, `size`, `touch`, `contrast`, `clip`, `contain`). The
-harness owns the rules and thresholds; no other layer re-derives them. The same
+typography plus one verdict per registered check. The shared design-rule registry owns their
+metadata, and the harness owns rendered measurements. The same
 vocabulary applies to every check at every scope:
+
+<!-- BEGIN GENERATED fixture-rule table -->
+| Check | Severity | Threshold | Fix |
+|---|---|---|---|
+| `render` | error | {"minimumPaintedNodes":1,"minimumVisibleOpacity":0.01} | Render the component in the story fixture. |
+| `size` | error | {"minimumPixels":1} | Give the component a usable rendered area. |
+| `touch` | warning | {"defaultProfile":"apple","profileMinimumPixels":{"apple":44,"material":48,"desktop":40,"absolute":28},"minimumSizeTolerancePx":0.5} | Increase interactive target size or add adequate padding. |
+| `contrast` | error | {"passRatio":4.5,"warnRatio":3} | Increase text-to-background contrast. |
+| `clip` | error | {"slackPixels":1,"glyphOverhangEm":0.25} | Allow text to fit or declare an intentional clamp. |
+| `contain` | error | {"slackPixels":1} | Keep rendered content within the component bounds. |
+| `words` | error | {"maximumSplitWords":0} | Keep long words readable at narrow widths. |
+| `context` | warning | {"maximumOutsideTextElements":0,"maximumOutsideBoxElements":0,"outsideTextVerdict":"fail","outsideBoxVerdict":"warn"} | Render the component itself without unrelated page chrome. |
+| `alias` | error | {"sameDrawnHash":true} | Make the declared alias render the same visual result. |
+| `gradient-worst-stop` | info | {"maxViolations":0,"minimumContrastRatio":4.5} | Increase text contrast against the gradient's worst colour stop. |
+| `unique-view-transition-name` | info | {"maxViolations":0} | Give each view-transition-name one unique element in the page. |
+| `near-miss-values` | info | {"maxViolations":0,"nearMissRatio":0.1,"minimumGreyLightnessSeparation":15} | Use the same value or make typography, neutral greys and spacing clearly distinct. |
+| `focus-ring-radius` | info | {"maxViolations":0,"radiusTolerancePx":1} | Set the focus or selection ring radius to the host corner radius plus its gap. |
+| `edge-corners-zero` | info | {"maxViolations":0,"viewportEdgeTolerancePx":1} | Set each corner touching the viewport edge to zero radius. |
+| `single-line-full-radius` | info | {"maxViolations":0,"minimumCornerCoverage":0.5} | Use a full radius only for a one-line element. |
+| `input-edge-contrast` | info | {"maxViolations":0,"minimumContrastRatio":3} | Make each visible form-field edge at least 3:1 against its field surface. |
+| `icon-text-match` | info | {"maxViolations":0,"maximumSizeDifferencePx":1,"maximumColorChannelDifference":0} | Match the icon's rendered size and paint to its adjacent text. |
+| `big-number-one-line` | info | {"maxViolations":0,"minimumFontSizePx":32} | Keep large numeric values on one line and reduce their size when space is tight. |
+| `red-budget` | info | {"maxViolations":0,"redHueDegrees":12,"minimumSaturation":0.4} | Reserve red for destructive actions and error states. |
+| `tooltip-width` | info | {"maxViolations":0,"maximumWidthPx":300,"selector":"[data-rcl-tooltip-content], [role='tooltip']"} | Keep tooltip panels at or below 300 px wide. |
+| `toast-stack-count` | info | {"maxViolations":0,"maximumCount":3,"selector":"[data-rcl-toast]"} | Keep no more than three toasts open at once. |
+| `tab-no-wrap` | info | {"maxViolations":0,"maximumLines":1,"listSelector":"[role='tablist'], [data-rcl-tablist]","tabSelector":"[role='tab'], [data-rcl-tab]"} | Keep all tabs on one row or let the tab list scroll horizontally. |
+| `popover-viewport` | info | {"maxViolations":0,"tolerancePx":0,"selector":"[data-rcl-popover-content], [data-overlay='popover']"} | Keep the full popover inside the viewport. |
+| `drawer-width` | info | {"maxViolations":0,"minimumWidthPx":320,"maximumViewportRatio":0.4,"selector":"[data-rcl-side-drawer], [data-overlay='drawer'][data-placement='right']"} | Keep desktop side drawers between 320 px and 40% of the viewport width. |
+| `mono-label-costume` | warning | {"maxViolations":0,"maxViolationsBySurfaceProfile":{"operational":999,"marketing":0,"editorial":0}} | Reserve monospace for code and data; use the kit's text face for ordinary labels. |
+<!-- END GENERATED fixture-rule table -->
 
 | Verdict | Meaning |
 |---|---|

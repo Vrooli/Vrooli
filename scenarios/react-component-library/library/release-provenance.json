@@ -128,6 +128,12 @@
       "publishedAt": "2026-12-09T06:25:23Z"
     },
     {
+      "libraryId": "react-component-library:AlertDialog",
+      "version": "2.0.15",
+      "draftVersion": "2.0.15-draft.1",
+      "publishedAt": "2026-12-14T14:42:39Z"
+    },
+    {
       "libraryId": "react-component-library:AmbientCanvas",
       "version": "0.1.1",
       "draftVersion": "0.1.1-draft.1",
@@ -462,6 +468,12 @@
       "version": "1.2.5",
       "draftVersion": "1.2.5-draft.1",
       "publishedAt": "2026-11-27T07:16:09Z"
+    },
+    {
+      "libraryId": "react-component-library:ApprovalPrompt",
+      "version": "1.2.6",
+      "draftVersion": "1.2.6-draft.1",
+      "publishedAt": "2026-12-14T15:02:00Z"
     },
     {
       "libraryId": "react-component-library:ArrayField",
@@ -1106,6 +1118,18 @@
       "publishedAt": "2026-09-08T20:09:57Z"
     },
     {
+      "libraryId": "react-component-library:Badge",
+      "version": "1.0.4",
+      "draftVersion": "1.0.4-draft.1",
+      "publishedAt": "2026-12-11T19:16:02Z"
+    },
+    {
+      "libraryId": "react-component-library:Badge",
+      "version": "1.0.5",
+      "draftVersion": "1.0.5-draft.1",
+      "publishedAt": "2026-12-11T19:58:41Z"
+    },
+    {
       "libraryId": "react-component-library:Banner",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -1158,6 +1182,12 @@
       "version": "1.0.18",
       "draftVersion": "1.0.18-draft.1",
       "publishedAt": "2026-11-27T06:00:08Z"
+    },
+    {
+      "libraryId": "react-component-library:Banner",
+      "version": "1.0.19",
+      "draftVersion": "1.0.19-draft.1",
+      "publishedAt": "2026-12-11T19:51:15Z"
     },
     {
       "libraryId": "react-component-library:BaseStyles",
@@ -1248,6 +1278,24 @@
       "version": "1.3.5",
       "draftVersion": "1.3.5-draft.1",
       "publishedAt": "2026-12-08T16:09:39Z"
+    },
+    {
+      "libraryId": "react-component-library:BaseStyles",
+      "version": "1.3.6",
+      "draftVersion": "1.3.6-draft.1",
+      "publishedAt": "2026-12-11T19:52:52Z"
+    },
+    {
+      "libraryId": "react-component-library:BaseStyles",
+      "version": "1.3.7",
+      "draftVersion": "1.3.7-draft.1",
+      "publishedAt": "2026-12-12T18:34:30Z"
+    },
+    {
+      "libraryId": "react-component-library:BaseStyles",
+      "version": "1.3.8",
+      "draftVersion": "1.3.8-draft.1",
+      "publishedAt": "2026-12-12T18:43:35Z"
     },
     {
       "libraryId": "react-component-library:BottomNav",
@@ -1694,6 +1742,12 @@
       "publishedAt": "2026-11-27T06:55:44Z"
     },
     {
+      "libraryId": "react-component-library:BulkActionBar",
+      "version": "1.0.16",
+      "draftVersion": "1.0.16-draft.1",
+      "publishedAt": "2026-12-14T14:54:45Z"
+    },
+    {
       "libraryId": "react-component-library:Button",
       "version": "1.2.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -1880,6 +1934,12 @@
       "publishedAt": "2026-12-02T20:07:51Z"
     },
     {
+      "libraryId": "react-component-library:ButtonGroup",
+      "version": "1.2.3",
+      "draftVersion": "1.2.3-draft.1",
+      "publishedAt": "2026-12-14T15:06:43Z"
+    },
+    {
       "libraryId": "react-component-library:Calendar",
       "version": "1.0.4",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -2030,6 +2090,12 @@
       "publishedAt": "2026-12-09T02:19:34Z"
     },
     {
+      "libraryId": "react-component-library:Card",
+      "version": "1.4.2",
+      "draftVersion": "1.4.2-draft.1",
+      "publishedAt": "2026-12-14T15:04:18Z"
+    },
+    {
       "libraryId": "react-component-library:CardGrid",
       "version": "1.0.1",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -2154,6 +2220,12 @@
       "version": "1.1.1",
       "draftVersion": "1.1.1-draft.1",
       "publishedAt": "2026-11-27T07:10:01Z"
+    },
+    {
+      "libraryId": "react-component-library:CardShell",
+      "version": "1.1.2",
+      "draftVersion": "1.1.2-draft.1",
+      "publishedAt": "2026-12-14T14:52:44Z"
     },
     {
       "libraryId": "react-component-library:CartesianCharts",
@@ -2288,6 +2360,12 @@
       "publishedAt": "2026-11-27T09:01:59Z"
     },
     {
+      "libraryId": "react-component-library:Chart",
+      "version": "1.0.16",
+      "draftVersion": "1.0.16-draft.1",
+      "publishedAt": "2026-12-14T15:08:48Z"
+    },
+    {
       "libraryId": "react-component-library:Checkbox",
       "version": "1.0.5",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -2388,6 +2466,12 @@
       "version": "1.0.3",
       "draftVersion": "1.0.3-draft.1",
       "publishedAt": "2026-11-26T13:38:46Z"
+    },
+    {
+      "libraryId": "react-component-library:ChromeTheme",
+      "version": "1.0.4",
+      "draftVersion": "1.0.4-draft.1",
+      "publishedAt": "2026-12-14T15:20:48Z"
     },
     {
       "libraryId": "react-component-library:ClassMerge",
@@ -2570,6 +2654,18 @@
       "publishedAt": "2026-12-04T04:24:48Z"
     },
     {
+      "libraryId": "react-component-library:CollectionList",
+      "version": "1.3.12",
+      "draftVersion": "1.3.12-draft.1",
+      "publishedAt": "2026-12-11T19:27:12Z"
+    },
+    {
+      "libraryId": "react-component-library:CollectionList",
+      "version": "1.3.13",
+      "draftVersion": "1.3.13-draft.1",
+      "publishedAt": "2026-12-14T14:56:43Z"
+    },
+    {
       "libraryId": "react-component-library:CollectionPage",
       "version": "1.0.4",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -2700,6 +2796,12 @@
       "version": "1.7.9",
       "draftVersion": "1.7.9-draft.1",
       "publishedAt": "2026-12-04T04:28:05Z"
+    },
+    {
+      "libraryId": "react-component-library:CollectionPage",
+      "version": "1.7.10",
+      "draftVersion": "1.7.10-draft.1",
+      "publishedAt": "2026-12-14T14:51:38Z"
     },
     {
       "libraryId": "react-component-library:ColorPicker",
@@ -3122,6 +3224,12 @@
       "publishedAt": "2026-11-27T00:59:13Z"
     },
     {
+      "libraryId": "react-component-library:ConditionalField",
+      "version": "1.0.8",
+      "draftVersion": "1.0.8-draft.1",
+      "publishedAt": "2026-12-14T15:06:55Z"
+    },
+    {
       "libraryId": "react-component-library:ConflictResolutionFlow",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -3344,6 +3452,12 @@
       "publishedAt": "2026-11-27T08:42:48Z"
     },
     {
+      "libraryId": "react-component-library:ContextMenu",
+      "version": "1.3.10",
+      "draftVersion": "1.3.10-draft.1",
+      "publishedAt": "2026-12-14T15:12:51Z"
+    },
+    {
       "libraryId": "react-component-library:Contracts",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -3426,6 +3540,12 @@
       "version": "1.2.3",
       "draftVersion": "1.2.3-draft.1",
       "publishedAt": "2026-11-27T06:22:36Z"
+    },
+    {
+      "libraryId": "react-component-library:ControlBase",
+      "version": "1.2.4",
+      "draftVersion": "1.2.4-draft.1",
+      "publishedAt": "2026-12-14T14:52:27Z"
     },
     {
       "libraryId": "react-component-library:CopyIconButton",
@@ -3588,6 +3708,12 @@
       "version": "1.4.10",
       "draftVersion": "1.4.10-draft.1",
       "publishedAt": "2026-11-27T08:54:40Z"
+    },
+    {
+      "libraryId": "react-component-library:DataTable",
+      "version": "1.4.11",
+      "draftVersion": "1.4.11-draft.1",
+      "publishedAt": "2026-12-14T15:15:27Z"
     },
     {
       "libraryId": "react-component-library:DataToolbar",
@@ -3818,6 +3944,12 @@
       "publishedAt": "2026-11-27T02:55:38Z"
     },
     {
+      "libraryId": "react-component-library:Dialog",
+      "version": "1.3.13",
+      "draftVersion": "1.3.13-draft.1",
+      "publishedAt": "2026-12-14T14:50:48Z"
+    },
+    {
       "libraryId": "react-component-library:DiffViewer",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -3864,6 +3996,12 @@
       "version": "1.0.8",
       "draftVersion": "1.0.8-draft.1",
       "publishedAt": "2026-11-27T07:18:03Z"
+    },
+    {
+      "libraryId": "react-component-library:DiffViewer",
+      "version": "1.0.9",
+      "draftVersion": "1.0.9-draft.1",
+      "publishedAt": "2026-12-12T00:20:50Z"
     },
     {
       "libraryId": "react-component-library:DirtyStateGuard",
@@ -4130,6 +4268,12 @@
       "publishedAt": "2026-11-27T07:35:51Z"
     },
     {
+      "libraryId": "react-component-library:EditableResource",
+      "version": "1.0.15",
+      "draftVersion": "1.0.15-draft.1",
+      "publishedAt": "2026-12-14T15:12:21Z"
+    },
+    {
       "libraryId": "react-component-library:EmptyState",
       "version": "1.7.7",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -4260,6 +4404,12 @@
       "version": "1.0.10",
       "draftVersion": "1.0.10-draft.1",
       "publishedAt": "2026-11-13T21:28:41Z"
+    },
+    {
+      "libraryId": "react-component-library:ErrorBoundary",
+      "version": "1.0.11",
+      "draftVersion": "1.0.11-draft.1",
+      "publishedAt": "2026-12-14T14:58:25Z"
     },
     {
       "libraryId": "react-component-library:ErrorState",
@@ -4454,6 +4604,12 @@
       "publishedAt": "2026-11-27T07:21:01Z"
     },
     {
+      "libraryId": "react-component-library:FileUpload",
+      "version": "0.1.0",
+      "draftVersion": "0.1.0-draft.1",
+      "publishedAt": "2026-12-12T01:16:23Z"
+    },
+    {
       "libraryId": "react-component-library:FilterBar",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -4604,6 +4760,24 @@
       "publishedAt": "2026-11-27T06:11:20Z"
     },
     {
+      "libraryId": "react-component-library:Form",
+      "version": "1.0.8",
+      "draftVersion": "1.0.8-draft.1",
+      "publishedAt": "2026-12-11T23:39:19Z"
+    },
+    {
+      "libraryId": "react-component-library:Form",
+      "version": "1.0.9",
+      "draftVersion": "1.0.9-draft.1",
+      "publishedAt": "2026-12-12T01:51:06Z"
+    },
+    {
+      "libraryId": "react-component-library:Form",
+      "version": "1.0.10",
+      "draftVersion": "1.0.10-draft.1",
+      "publishedAt": "2026-12-14T14:42:17Z"
+    },
+    {
       "libraryId": "react-component-library:FormActions",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -4752,6 +4926,12 @@
       "version": "1.0.10",
       "draftVersion": "1.0.10-draft.1",
       "publishedAt": "2026-11-27T06:50:09Z"
+    },
+    {
+      "libraryId": "react-component-library:FormSection",
+      "version": "1.0.11",
+      "draftVersion": "1.0.11-draft.1",
+      "publishedAt": "2026-12-14T14:54:55Z"
     },
     {
       "libraryId": "react-component-library:FormStore",
@@ -5126,6 +5306,12 @@
       "publishedAt": "2026-11-14T06:48:01Z"
     },
     {
+      "libraryId": "react-component-library:FullPageDrawer",
+      "version": "1.5.4",
+      "draftVersion": "1.5.4-draft.1",
+      "publishedAt": "2026-12-14T15:41:22Z"
+    },
+    {
       "libraryId": "react-component-library:GeneratedForm",
       "version": "1.0.2",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -5438,6 +5624,36 @@
       "publishedAt": "2026-11-26T11:05:58Z"
     },
     {
+      "libraryId": "react-component-library:HomeScreenGuide",
+      "version": "1.0.0",
+      "draftVersion": "0.1.0-draft.1",
+      "publishedAt": "2026-12-14T17:04:54Z"
+    },
+    {
+      "libraryId": "react-component-library:HomeScreenGuide",
+      "version": "1.0.1",
+      "draftVersion": "1.0.1-draft.1",
+      "publishedAt": "2026-12-14T18:55:11Z"
+    },
+    {
+      "libraryId": "react-component-library:HomeScreenGuide",
+      "version": "1.0.2",
+      "draftVersion": "1.0.2-draft.1",
+      "publishedAt": "2026-12-14T19:15:25Z"
+    },
+    {
+      "libraryId": "react-component-library:HomeScreenGuide",
+      "version": "1.0.3",
+      "draftVersion": "1.0.3-draft.1",
+      "publishedAt": "2026-12-14T19:21:03Z"
+    },
+    {
+      "libraryId": "react-component-library:HomeScreenGuide",
+      "version": "1.0.4",
+      "draftVersion": "1.0.4-draft.1",
+      "publishedAt": "2026-12-14T19:32:58Z"
+    },
+    {
       "libraryId": "react-component-library:Icon",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -5660,6 +5876,12 @@
       "publishedAt": "2026-11-26T21:18:13Z"
     },
     {
+      "libraryId": "react-component-library:Input",
+      "version": "1.3.8",
+      "draftVersion": "1.3.8-draft.1",
+      "publishedAt": "2026-12-14T15:10:40Z"
+    },
+    {
       "libraryId": "react-component-library:InputGroup",
       "version": "1.2.1",
       "draftVersion": "1.2.1-draft.1",
@@ -5682,6 +5904,12 @@
       "version": "1.2.4",
       "draftVersion": "1.2.4-draft.1",
       "publishedAt": "2026-11-26T21:23:20Z"
+    },
+    {
+      "libraryId": "react-component-library:InputGroup",
+      "version": "1.2.5",
+      "draftVersion": "1.2.5-draft.1",
+      "publishedAt": "2026-12-14T14:45:49Z"
     },
     {
       "libraryId": "react-component-library:InspectorLayout",
@@ -5820,6 +6048,12 @@
       "version": "1.1.5",
       "draftVersion": "1.1.5-draft.1",
       "publishedAt": "2026-11-27T03:16:16Z"
+    },
+    {
+      "libraryId": "react-component-library:IntegrationsOverview",
+      "version": "1.1.6",
+      "draftVersion": "1.1.6-draft.1",
+      "publishedAt": "2026-12-14T15:10:08Z"
     },
     {
       "libraryId": "react-component-library:JsonViewer",
@@ -6134,6 +6368,12 @@
       "publishedAt": "2026-11-27T03:06:53Z"
     },
     {
+      "libraryId": "react-component-library:Menu",
+      "version": "2.0.5",
+      "draftVersion": "2.0.5-draft.1",
+      "publishedAt": "2026-12-14T15:13:57Z"
+    },
+    {
       "libraryId": "react-component-library:Message",
       "version": "1.0.4",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -6372,6 +6612,12 @@
       "version": "2.0.3",
       "draftVersion": "2.0.3-draft.1",
       "publishedAt": "2026-11-26T12:27:08Z"
+    },
+    {
+      "libraryId": "react-component-library:MonetizationAccount",
+      "version": "2.0.4",
+      "draftVersion": "2.0.4-draft.1",
+      "publishedAt": "2026-12-14T17:24:31Z"
     },
     {
       "libraryId": "react-component-library:MorphingIcon",
@@ -6686,6 +6932,12 @@
       "publishedAt": "2026-11-27T09:15:27Z"
     },
     {
+      "libraryId": "react-component-library:ObjectField",
+      "version": "1.0.13",
+      "draftVersion": "1.0.13-draft.1",
+      "publishedAt": "2026-12-14T14:58:01Z"
+    },
+    {
       "libraryId": "react-component-library:OfflineState",
       "version": "1.0.5",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -6852,6 +7104,12 @@
       "version": "2.0.4",
       "draftVersion": "2.0.4-draft.1",
       "publishedAt": "2026-12-09T01:41:39Z"
+    },
+    {
+      "libraryId": "react-component-library:PageHeader",
+      "version": "2.0.5",
+      "draftVersion": "2.0.5-draft.1",
+      "publishedAt": "2026-12-14T14:55:40Z"
     },
     {
       "libraryId": "react-component-library:PanelReadout",
@@ -7136,6 +7394,12 @@
       "publishedAt": "2026-11-27T03:13:08Z"
     },
     {
+      "libraryId": "react-component-library:Popover",
+      "version": "1.4.4",
+      "draftVersion": "1.4.4-draft.1",
+      "publishedAt": "2026-12-14T14:59:39Z"
+    },
+    {
       "libraryId": "react-component-library:Portal",
       "version": "1.1.1",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -7202,6 +7466,12 @@
       "publishedAt": "2026-11-26T11:06:28Z"
     },
     {
+      "libraryId": "react-component-library:Presence",
+      "version": "1.0.8",
+      "draftVersion": "1.0.8-draft.1",
+      "publishedAt": "2026-12-14T15:22:21Z"
+    },
+    {
       "libraryId": "react-component-library:Pressable",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -7254,6 +7524,12 @@
       "version": "1.0.8",
       "draftVersion": "1.0.8-draft.1",
       "publishedAt": "2026-11-27T01:51:18Z"
+    },
+    {
+      "libraryId": "react-component-library:Pressable",
+      "version": "1.0.9",
+      "draftVersion": "1.0.9-draft.1",
+      "publishedAt": "2026-12-14T15:04:59Z"
     },
     {
       "libraryId": "react-component-library:PreviewDock",
@@ -7332,6 +7608,12 @@
       "version": "1.0.8",
       "draftVersion": "1.0.8-draft.1",
       "publishedAt": "2026-11-26T13:16:02Z"
+    },
+    {
+      "libraryId": "react-component-library:Progress",
+      "version": "1.0.9",
+      "draftVersion": "1.0.9-draft.1",
+      "publishedAt": "2026-12-14T15:20:38Z"
     },
     {
       "libraryId": "react-component-library:ProgressLadder",
@@ -7472,6 +7754,12 @@
       "publishedAt": "2026-11-26T13:07:57Z"
     },
     {
+      "libraryId": "react-component-library:PromptComposer",
+      "version": "1.0.7",
+      "draftVersion": "1.0.7-draft.1",
+      "publishedAt": "2026-12-14T15:16:41Z"
+    },
+    {
       "libraryId": "react-component-library:ProvenanceInk",
       "version": "0.1.1",
       "draftVersion": "0.1.1-draft.1",
@@ -7596,6 +7884,12 @@
       "version": "1.2.4",
       "draftVersion": "1.2.4-draft.1",
       "publishedAt": "2026-11-26T21:12:06Z"
+    },
+    {
+      "libraryId": "react-component-library:RadioGroup",
+      "version": "1.2.5",
+      "draftVersion": "1.2.5-draft.1",
+      "publishedAt": "2026-12-14T15:14:48Z"
     },
     {
       "libraryId": "react-component-library:RelativeTime",
@@ -7902,6 +8196,12 @@
       "version": "1.0.11",
       "draftVersion": "1.0.11-draft.1",
       "publishedAt": "2026-11-27T01:00:41Z"
+    },
+    {
+      "libraryId": "react-component-library:ResourceDetail",
+      "version": "1.0.12",
+      "draftVersion": "1.0.12-draft.1",
+      "publishedAt": "2026-12-14T15:11:09Z"
     },
     {
       "libraryId": "react-component-library:ResponsiveDialog",
@@ -8444,6 +8744,12 @@
       "publishedAt": "2026-12-09T16:17:51Z"
     },
     {
+      "libraryId": "react-component-library:SearchInput",
+      "version": "1.2.5",
+      "draftVersion": "1.2.5-draft.1",
+      "publishedAt": "2026-12-14T14:47:22Z"
+    },
+    {
       "libraryId": "react-component-library:SearchResults",
       "version": "1.0.5",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -8700,6 +9006,12 @@
       "version": "2.0.3",
       "draftVersion": "2.0.3-draft.1",
       "publishedAt": "2026-12-09T06:12:18Z"
+    },
+    {
+      "libraryId": "react-component-library:Select",
+      "version": "2.0.4",
+      "draftVersion": "2.0.4-draft.1",
+      "publishedAt": "2026-12-14T15:16:56Z"
     },
     {
       "libraryId": "react-component-library:SelectionControl",
@@ -9242,6 +9554,18 @@
       "publishedAt": "2026-11-27T01:09:15Z"
     },
     {
+      "libraryId": "react-component-library:SidebarShell",
+      "version": "2.7.13",
+      "draftVersion": "2.7.13-draft.1",
+      "publishedAt": "2026-12-14T15:18:31Z"
+    },
+    {
+      "libraryId": "react-component-library:SidebarShell",
+      "version": "2.7.14",
+      "draftVersion": "2.7.14-draft.1",
+      "publishedAt": "2026-12-14T17:57:41Z"
+    },
+    {
       "libraryId": "react-component-library:Skeleton",
       "version": "1.0.4",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -9432,6 +9756,12 @@
       "version": "1.1.4",
       "draftVersion": "1.1.4-draft.1",
       "publishedAt": "2026-11-27T07:00:14Z"
+    },
+    {
+      "libraryId": "react-component-library:Sortable",
+      "version": "1.1.5",
+      "draftVersion": "1.1.5-draft.1",
+      "publishedAt": "2026-12-14T15:00:01Z"
     },
     {
       "libraryId": "react-component-library:Spinner",
@@ -10058,6 +10388,12 @@
       "publishedAt": "2026-11-27T08:22:39Z"
     },
     {
+      "libraryId": "react-component-library:Table",
+      "version": "1.0.10",
+      "draftVersion": "1.0.10-draft.1",
+      "publishedAt": "2026-12-12T01:34:05Z"
+    },
+    {
       "libraryId": "react-component-library:Tabs",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -10158,6 +10494,12 @@
       "version": "1.3.9",
       "draftVersion": "1.3.9-draft.1",
       "publishedAt": "2026-12-02T20:05:18Z"
+    },
+    {
+      "libraryId": "react-component-library:Tabs",
+      "version": "1.3.10",
+      "draftVersion": "1.3.10-draft.1",
+      "publishedAt": "2026-12-14T15:08:23Z"
     },
     {
       "libraryId": "react-component-library:TargetSwitcher",
@@ -10466,6 +10808,12 @@
       "publishedAt": "2026-11-27T01:35:20Z"
     },
     {
+      "libraryId": "react-component-library:Toast",
+      "version": "1.0.20",
+      "draftVersion": "1.0.20-draft.1",
+      "publishedAt": "2026-12-14T15:02:45Z"
+    },
+    {
       "libraryId": "react-component-library:ToastManager",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -10596,6 +10944,18 @@
       "version": "1.1.2",
       "draftVersion": "1.1.2-draft.1",
       "publishedAt": "2026-11-26T19:56:08Z"
+    },
+    {
+      "libraryId": "react-component-library:Tokens",
+      "version": "1.1.3",
+      "draftVersion": "1.1.3-draft.1",
+      "publishedAt": "2026-12-12T18:36:38Z"
+    },
+    {
+      "libraryId": "react-component-library:Tokens",
+      "version": "1.1.4",
+      "draftVersion": "1.1.4-draft.1",
+      "publishedAt": "2026-12-12T18:44:33Z"
     },
     {
       "libraryId": "react-component-library:Toolbar",
@@ -10932,6 +11292,12 @@
       "version": "1.0.11",
       "draftVersion": "1.0.11-draft.1",
       "publishedAt": "2026-11-27T02:19:12Z"
+    },
+    {
+      "libraryId": "react-component-library:UndoBanner",
+      "version": "1.0.12",
+      "draftVersion": "1.0.12-draft.1",
+      "publishedAt": "2026-12-14T15:18:45Z"
     },
     {
       "libraryId": "react-component-library:UndoManager",
@@ -11510,6 +11876,12 @@
       "publishedAt": "2026-11-27T09:28:13Z"
     },
     {
+      "libraryId": "react-component-library:code-block",
+      "version": "0.3.8",
+      "draftVersion": "0.3.8-draft.1",
+      "publishedAt": "2026-12-14T14:50:15Z"
+    },
+    {
       "libraryId": "react-component-library:controlled-state",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -11664,6 +12036,12 @@
       "version": "0.5.6",
       "draftVersion": "0.5.6-draft.1",
       "publishedAt": "2026-11-27T02:34:21Z"
+    },
+    {
+      "libraryId": "react-component-library:markdown-renderer",
+      "version": "0.5.7",
+      "draftVersion": "0.5.7-draft.1",
+      "publishedAt": "2026-12-12T02:55:13Z"
     },
     {
       "libraryId": "react-component-library:mermaid-diagram",
@@ -12150,6 +12528,12 @@
       "version": "1.1.2",
       "draftVersion": "1.1.2-draft.1",
       "publishedAt": "2026-09-08T20:15:29Z"
+    },
+    {
+      "libraryId": "react-component-library:useLocale",
+      "version": "1.1.3",
+      "draftVersion": "1.1.3-draft.1",
+      "publishedAt": "2026-12-14T14:41:46Z"
     },
     {
       "libraryId": "react-component-library:useLongPress",

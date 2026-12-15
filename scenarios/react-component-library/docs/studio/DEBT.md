@@ -1,11 +1,10 @@
 # React Component Library debt
 
-Re-baselined 2026-11-22 against the active rehabilitation contract in
-[goal/TARGETS.md](../internal/goal/TARGETS.md), the implementation status in
-[WORKBENCH-PROGRAM.md](../internal/WORKBENCH-PROGRAM.md), and current gaps in
-[PROBLEMS.md](../internal/PROBLEMS.md). This file tracks verified open debt;
-older findings are preserved in [DEBT-HISTORY-2026-11-19.md](DEBT-HISTORY-2026-11-19.md)
-and are not current claims.
+This is the maintained RCL delivery-debt ledger. It carries the unresolved
+obligations retained from the retired workbench status logs and studio handoffs.
+Historical implementation details and verification outcomes are recorded in
+the `RCL-50` and `RCV-54` work-record journal entries; they are not current
+claims unless repeated in an open row below.
 
 ## Open delivery debt
 
@@ -19,6 +18,28 @@ and are not current claims.
 | P1 | Eight-screen visual acceptance is not operator-reviewed. | Seed v46 has fresh served 390×844 Present captures for all eight screens on build `sha256:d661c054856d97bcf0798b2ee53a74f2679248ea977cd8ffeeaef62b4f92a049`; all returned HTTP 200 with no page errors or horizontal overflow. Run-before pace/navigation align with the supplied JPEG. Plant-day’s editable Monstera leaf is now lobed; the same fixed comparison reports descriptive MAE 84.211 on v45 and 83.312 on v46. Captures and comparison are in the experience-engineering experiment under `data/served-current-v46/` and `captures/eight-screens-reference-vs-local-v46.*`. Visible differences remain, especially Wind-down, Plant-day, and Phrase-practice; MAE is not an acceptance score. No operator acceptance or authenticated BAS evidence exists. | Continue source-backed fidelity work, then obtain authenticated capture/drift evidence tied to immutable source and state identities and operator review. |
 | P2 | Old browser template drafts still need the bounded bookmark reader. | `readLegacyTemplateForMigration` reads unsynced `rcl.workbench.templates.v1` drafts. Legacy component-context URLs now show an explicit import choice; the server copy is created only after the operator confirms, and the local source remains intact. No privacy-safe usage signal or closed published compatibility window exists. | Close the documented compatibility window, obtain privacy-safe counts, then remove the bridge and migration tests. |
 | P2 | The production build retains a large lazy CodeEditor chunk. | UI lint and typecheck pass. Production build emits CodeEditor at 2.57 MB (667 KB gzip) and the TypeScript worker at 6.04 MB. The editor is already lazy loaded at the explicit edit boundary. | Keep the existing lazy boundary and document an owner-approved budget or reduce emitted editor payload without making draft work eager. |
+| P1 | Portable workspace delivery is not a complete source-to-receiver update contract. | The package can import a new editable workspace and carries content-addressed assets and rights records, but does not preserve durable source-to-receiver lineage, merge receiver edits, or prove a safe second update. Assets with unspecified rights cannot be treated as cleared for scenario delivery. | Add owner-approved source/revision mapping, safe update/recovery semantics, and explicit rights clearance; prove exact replay, unrelated receiver edits, conflicts, and rollback through the supported owner path. |
+| P2 | New authors still lack a validated choice of what to create first. | The 2026-12-08 source review found Start and Design expose overlapping choices for blank workspaces, briefs, templates, imported sources, existing work, and library assets; the reusable-section proposal remains unratified. The review was not a user study or served journey. | Test the first-use path with new authors, decide whether to ratify section authoring, then make one clear entry flow for page, reusable section, component, and imported-source intents and retain served evidence. |
+| P2 | Cross-tab studio updates have no production integration. | `ui/src/workbench/studio/useStudioSync.ts` is referenced only by its own unit tests; the current Workspace Studio uses the server conflict path but does not mount this hook. The old handoff explicitly left it inert. | Either remove the unused hook and its tests or integrate it with the Workspace Studio owner and prove multi-tab update, conflict, and cleanup behavior. |
+| P2 | One hook still has duplicate test files for the same media-query behavior. | `ui/src/hooks/useMediaQuery.test.ts` and `useMediaQueryTablet.test.tsx` both cover the shared media-query hook; the retired lint handoff identifies them as a safe merge after the basename collision was resolved. | Merge equivalent cases into one suite and preserve the viewport behavior assertions. |
+
+## Retired handoff dispositions (2026-12-10)
+
+- The 11 old studio handoffs were read before retirement. Current unresolved
+  capture, workspace-parity, asset-rights, authoring-entry, and certification
+  obligations are rows above. The handoff-only sync hook and duplicate media
+  query suites remain the two small carry-forward items above.
+- Region-capture fidelity forwarding is present in `WorkspaceStudioLeftPane`
+  and `useWorkspaceAssets`; HTML-import coordinator wiring is present in the
+  current workspace route. Their old “pending” labels are stale.
+- The AI one-shot limit and the HTML importer’s refusal to fetch remote assets
+  are deliberate boundaries. They are not open implementation promises.
+- The old four-renderer note predates the shared `ui/src/workbench/verdicts.ts`
+  vocabulary. Per-surface layout remains local; the phase requirement is one
+  verdict shape, which the shared module owns.
+- The 2026-11-19 history, owner audit, and source-line ledger are historical.
+  Current compatibility, composition-parity, and strict source-reduction gaps
+  remain open in the rows above; no historical line total is current evidence.
 
 ## Recently closed
 
@@ -110,9 +131,8 @@ and are not current claims.
 - **Unused UI clients and workbench component cleanup (2026-11-22):** removed
   the unconsumed dependency/version clients, their stale coverage exclusions
   and one obsolete version-service mock; extracted the placement panel and
-  measurement/contrast probes. The latest stage tests pass (28 tests), as do
-  lint and whitespace checks. See current-source records in
-  [WORKBENCH-PROGRAM.md](../internal/WORKBENCH-PROGRAM.md).
+  measurement/contrast probes. The dated tests and cleanup status are not
+  current certification evidence; the current open status is in the rows above.
 
 - **UI branch and function coverage floors (2026-11-21):** recovered above the
   unchanged 85% thresholds. The latest full run reports 91.51% statements,
@@ -125,8 +145,8 @@ and are not current claims.
 The design/template server stores and CRUD, browser template shelf writes, browser
 findings/activity reconstruction, duplicate Home route, legacy design studio,
 private catalog-search adapter, and SketchService RPC surface have been removed
-or migrated as recorded in
-[WORKBENCH-LEGACY-OWNERS-AUDIT.md](../internal/WORKBENCH-LEGACY-OWNERS-AUDIT.md).
+or migrated. The dated owner audit was retired after its remaining compatibility
+and composition boundaries were carried into the open rows above.
 The workspace aggregate owns new durable composition; experience pages own
 intent. However, three existing scenario pages still store sketch composition
 in experience JSON. Dashboard and conversations can be explicitly adopted into

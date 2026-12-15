@@ -1,6 +1,5 @@
 # Asset update flow
 
-Behavioral claims are current only within the specific checks in the register. Other guidance and unverified descriptions below are **design intent**, not claims of current implementation. See the [behavior claim register](../internal/TESTING.md#behavior-claim-register).
 
 > The D · Nocturne workbench redesign changes the workbench UI, not this authored-source loop. The governed draft → validate → publish → compile → inspect sequence remains the implementation procedure. See [WORKBENCH-REDESIGN.md](../concepts/WORKBENCH-REDESIGN.md).
 
@@ -9,6 +8,14 @@ Use one governed draft for an asset change, then rebuild the consumer and inspec
 ## Run the scenario
 
 From `scenarios/react-component-library`, run `make start`. Lifecycle owns compilation prerequisites, ports, health and installed CLI freshness. Use `make logs` for startup errors. Dependency installation goes through Scenario Dependency Analyzer.
+
+For source-current browser evidence while a shared token draft blocks the package
+build, use `make start-authoring-preview` and stop it with
+`make stop-authoring-preview`. This lifecycle-managed Vite preview proxies API,
+health, Connect RPC and `/preview` requests to its paired authoring API. It
+installs UI dependencies and checks the Vite runner but does not run the package
+production build or `tokens:check`; its screenshots and tests are development
+evidence, not production certification.
 
 ## 1. Declare intent
 

@@ -51,10 +51,5 @@
     "focus-order",
     "reduced-motion",
     "mobile-capability-parity"
-  ],
-  "beauty": {
-    "avoid": [
-      "icon-without-accessible-name"
-    ]
-  }
+  ]
 }

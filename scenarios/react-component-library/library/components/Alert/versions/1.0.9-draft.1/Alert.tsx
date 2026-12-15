@@ -14,8 +14,11 @@ import { type CSSProperties, type ReactNode } from "react";
 import { Icon, type IconName } from "@vrooli/react-component-library/Icon/1";
 import { Stack } from "@vrooli/react-component-library/Stack/1";
 import { Text } from "@vrooli/react-component-library/Text/1";
+import alertAsset from "./asset.json";
 
+export const ALERT_TONES = alertAsset.axes.tone.values;
 export type AlertTone = "info" | "success" | "warning" | "danger";
+const defaultTone = alertAsset.axes.tone.default as AlertTone;
 
 export interface AlertProps {
   tone?: AlertTone;
@@ -62,7 +65,7 @@ const styles = `
 `;
 
 export const Alert = withClassName(function Alert({
-  tone = "info",
+  tone = defaultTone,
   announce,
   title,
   description,
@@ -80,7 +83,7 @@ export const Alert = withClassName(function Alert({
   return (
     <div
       data-rcl-alert
-      data-tone={tone}
+      {...{ [alertAsset.axes.tone.attribute]: tone }}
       data-rcl-alert-role={role}
       role={role}
       aria-live={announce}

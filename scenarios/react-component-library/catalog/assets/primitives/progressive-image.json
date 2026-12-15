@@ -30,12 +30,7 @@
         "reason": "User-facing copy resolves through the adopting host locale bridge."
       }
     ],
-    "suggests": [
-      {
-        "asset": "hooks.use-intersection-observer",
-        "reason": "Lazy loading is worthwhile below the fold and wasteful above it."
-      }
-    ]
+    "suggests": []
   },
   "requiredCapabilities": [
     "accessible-naming",

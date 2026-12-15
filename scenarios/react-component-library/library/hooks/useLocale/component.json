@@ -6,6 +6,7 @@
     "1.0.1",
     "1.1.0"
   ],
+  "description": "A locale primitive exposing formatting, collation, segmentation, calendar behavior, and localized accessibility labels through the localization adapter.",
   "designStyles": [
     {
       "affinity": "native",
@@ -13,13 +14,15 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "useLocale",
   "draft": "",
   "evictedVersions": [
     "1.0.2",
     "1.1.0",
-    "1.0.1",
-    "1.1.1"
+    "1.0.1"
   ],
-  "latest": "1.1.2",
-  "libraryId": "react-component-library:useLocale"
+  "latest": "1.1.3",
+  "libraryId": "react-component-library:useLocale",
+  "tags": [],
+  "versionEntries": {}
 }

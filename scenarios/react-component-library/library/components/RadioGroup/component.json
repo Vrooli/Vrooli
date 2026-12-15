@@ -18,7 +18,7 @@
     }
   ],
   "displayName": "RadioGroup",
-  "draft": "1.2.5-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.0.4",
     "1.0.2",
@@ -27,9 +27,11 @@
     "1.1.0",
     "1.0.6",
     "1.2.0",
-    "1.2.1"
+    "1.2.1",
+    "1.2.3"
   ],
-  "latest": "1.2.4",
+  "latest": "1.2.5",
   "libraryId": "react-component-library:RadioGroup",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

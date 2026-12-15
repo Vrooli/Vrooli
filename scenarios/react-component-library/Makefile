@@ -14,11 +14,13 @@
 # This Makefile is a thin wrapper. All user-facing output (status, banners,
 # colors) is owned by the `vrooli scenario` CLI itself.
 
-.PHONY: help start stop restart test logs status clean fmt fmt-go fmt-ui lint lint-go lint-ui check setup endpoints test-fleet-contract ask-latency test-ask-latency
+.PHONY: help start stop restart start-api-only restart-api-only stop-api-only start-authoring-preview stop-authoring-preview test logs status clean fmt fmt-go fmt-ui lint lint-go lint-ui check setup endpoints test-fleet-contract ask-latency test-ask-latency
 
 .DEFAULT_GOAL := help
 
 SCENARIO_NAME := $(notdir $(CURDIR))
+API_ONLY_INSTANCE := authoring-api
+AUTHORING_PREVIEW_INSTANCE := authoring-preview
 
 SCENARIO_CUSTOM_TARGETS += fmt-ui
 # Shared toolchain floor (mk/toolchain.mk) and build targets (mk/scenario.mk); a custom body for one of them is declared in SCENARIO_CUSTOM_TARGETS.
@@ -29,6 +31,11 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make setup                      Run scenario setup lifecycle\n"
 	@printf "  make start                      Start the scenario\n"
 	@printf "  make restart                    Restart the scenario\n"
+	@printf "  make start-api-only             Start the lifecycle-managed API-only authoring instance\n"
+	@printf "  make restart-api-only           Restart that API-only instance\n"
+	@printf "  make stop-api-only              Stop that API-only instance\n"
+	@printf "  make start-authoring-preview    Start source-current UI/API preview (not production certification)\n"
+	@printf "  make stop-authoring-preview     Stop the source-current UI/API preview\n"
 	@printf "  make stop                       Stop the scenario\n"
 	@printf "  make restart                    Restart the scenario\n"
 	@printf "  make status                     Show scenario runtime status\n"
@@ -43,6 +50,21 @@ start: ## Start the scenario
 
 restart: ## Restart the scenario
 	@vrooli scenario restart "$(SCENARIO_NAME)"
+
+start-api-only: ## Start the lifecycle-managed API-only authoring instance
+	@vrooli scenario start "$(SCENARIO_NAME)" --instance "$(API_ONLY_INSTANCE)"
+
+restart-api-only: ## Restart the lifecycle-managed API-only authoring instance
+	@vrooli scenario restart "$(SCENARIO_NAME)" --instance "$(API_ONLY_INSTANCE)"
+
+stop-api-only: ## Stop the lifecycle-managed API-only authoring instance
+	@vrooli scenario stop "$(SCENARIO_NAME)" --instance "$(API_ONLY_INSTANCE)"
+
+start-authoring-preview: ## Start lifecycle-managed Vite UI and matching API without the production package build
+	@vrooli scenario start "$(SCENARIO_NAME)" --instance "$(AUTHORING_PREVIEW_INSTANCE)"
+
+stop-authoring-preview: ## Stop the lifecycle-managed source-current authoring preview
+	@vrooli scenario stop "$(SCENARIO_NAME)" --instance "$(AUTHORING_PREVIEW_INSTANCE)"
 
 stop: ## Stop the scenario
 	@vrooli scenario stop "$(SCENARIO_NAME)"

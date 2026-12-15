@@ -10,6 +10,8 @@ import {
   type Workspace,
 } from "../../api/workspaces";
 import { findSlot, node, slotNode, slotsOf, type Template, type TemplateNode } from "../templates/spec";
+import { workbenchColor } from "../color-data";
+
 import {
   bindComponentToSlot,
   createComponentWorkspace,
@@ -260,16 +262,16 @@ describe("component workspace context", () => {
       display: "sans",
       radius: 14,
       palette: {
-        bg: "#111111",
-        surface: "#222222",
-        surfaceAlt: "#333333",
-        ink: "#ffffff",
-        muted: "#aaaaaa",
-        line: "#444444",
-        accent: "#88aaff",
-        accentInk: "#111111",
-        accentSoft: "rgba(136,170,255,.1)",
-        secondary: "#88ddcc",
+        bg: workbenchColor("hex_111111"),
+        surface: workbenchColor("hex_222222"),
+        surfaceAlt: workbenchColor("hex_333333"),
+        ink: workbenchColor("hex_ffffff"),
+        muted: workbenchColor("hex_aaaaaa"),
+        line: workbenchColor("hex_444444"),
+        accent: workbenchColor("hex_88aaff"),
+        accentInk: workbenchColor("hex_111111"),
+        accentSoft: workbenchColor("rgba_136_170_255_1"),
+        secondary: workbenchColor("hex_88ddcc"),
       },
       spec: node("legacy-page", "page", {}, [node("legacy-title", "text", { text: "Keep me" })]),
     };

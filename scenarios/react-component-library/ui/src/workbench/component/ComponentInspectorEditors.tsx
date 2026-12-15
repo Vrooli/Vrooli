@@ -255,7 +255,7 @@ export function PropsEditor({
         </div>
       ) : null}
       {error ? (
-        <span className="wb-small" style={{ color: "var(--wb-red)" }}>
+        <span className="wb-small [color:var(--wb-red)]" >
           {error}
         </span>
       ) : null}

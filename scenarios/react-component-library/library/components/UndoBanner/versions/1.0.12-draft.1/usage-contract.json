@@ -1,9 +1,0 @@
-{
-  "children": {
-    "allowedChildComponents": [],
-    "maximumCount": 0,
-    "typicalCount": 0
-  },
-  "componentId": "react-component-library:UndoBanner",
-  "version": "1.0.12-draft.1"
-}

@@ -1,12 +1,20 @@
 [data-rcl-stack] { display: flex; flex-direction: column; box-sizing: border-box; min-inline-size: 0; }
+[data-rcl-stack][data-axis="row"] { flex-direction: row; }
+[data-rcl-stack][data-wrap="true"] { flex-wrap: wrap; }
+[data-rcl-stack][data-gap="4xs"] { gap: var(--space-4xs); }
+[data-rcl-stack][data-gap="3xs"] { gap: var(--space-3xs); }
+[data-rcl-stack][data-gap="2xs"] { gap: var(--space-2xs); }
 [data-rcl-stack][data-gap="xs"] { gap: var(--space-xs); }
 [data-rcl-stack][data-gap="sm"] { gap: var(--space-sm); }
 [data-rcl-stack][data-gap="md"] { gap: var(--space-md); }
 [data-rcl-stack][data-gap="lg"] { gap: var(--space-lg); }
 [data-rcl-stack][data-gap="xl"] { gap: var(--space-xl); }
+[data-rcl-stack][data-gap="2xl"] { gap: var(--space-2xl); }
+[data-rcl-stack][data-gap="4xl"] { gap: var(--space-4xl); }
 [data-rcl-stack][data-align="start"] { align-items: flex-start; }
 [data-rcl-stack][data-align="center"] { align-items: center; }
 [data-rcl-stack][data-align="end"] { align-items: flex-end; }
+[data-rcl-stack][data-align="baseline"] { align-items: baseline; }
 [data-rcl-stack][data-justify="start"] { justify-content: flex-start; }
 [data-rcl-stack][data-justify="center"] { justify-content: center; }
 [data-rcl-stack][data-justify="end"] { justify-content: flex-end; }

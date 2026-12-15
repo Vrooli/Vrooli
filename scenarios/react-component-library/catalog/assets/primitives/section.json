@@ -35,10 +35,5 @@
     "reading-order-honest",
     "heading-hierarchy",
     "semantic-structure"
-  ],
-  "beauty": {
-    "avoid": [
-      "card-wrapping-page-sections"
-    ]
-  }
+  ]
 }

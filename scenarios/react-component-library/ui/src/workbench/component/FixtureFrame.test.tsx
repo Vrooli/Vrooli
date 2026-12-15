@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "../../i18n";
 import { FIXTURE_TIMEOUT_MS, FixtureFrame } from "./FixtureFrame";
 
+import { workbenchColor } from "../color-data";
+
 function renderFrame(onStatus = vi.fn(), onRetry?: () => void) {
   const view = renderWithProviders(
     <FixtureFrame
@@ -113,7 +115,7 @@ describe("FixtureFrame failure path", () => {
     });
 
     expect(onStatus).toHaveBeenCalledWith("ready", undefined);
-    expect(frame.style.visibility).toBe("visible");
+    expect(frame).toHaveClass("is-active");
     expect(screen.queryByRole("status")).toBeNull();
   });
 
@@ -127,7 +129,7 @@ describe("FixtureFrame failure path", () => {
         title="Specimen"
         theme={{
           id: "template:page",
-          tokens: { "--color-background": "#101010" },
+          tokens: { "--color-background": workbenchColor("hex_101010") },
           resolved: "dark",
         }}
         onStatus={vi.fn()}
@@ -200,7 +202,7 @@ describe("FixtureFrame failure path", () => {
         }),
       );
     });
-    expect(frame.style.visibility).toBe("visible");
+    expect(frame).toHaveClass("is-active");
 
     act(() => {
       window.dispatchEvent(
@@ -216,7 +218,7 @@ describe("FixtureFrame failure path", () => {
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("label: Must be text.");
-    expect(frame.style.visibility).toBe("visible");
+    expect(frame).toHaveClass("is-active");
     expect(frame.closest("[data-fixture-frame]")).toHaveAttribute("data-fixture-status", "error");
     expect(onStatus).toHaveBeenCalledWith("error", "label: Must be text.");
   });
@@ -322,21 +324,21 @@ describe("FixtureFrame failure path", () => {
         }),
       );
     });
-    await waitFor(() => expect(initial).toHaveStyle({ visibility: "visible" }));
+    await waitFor(() => expect(initial).toHaveClass("is-active"));
 
     fireEvent.click(screen.getByRole("button", { name: /Trigger failed reload/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("HTTP 404");
     const preserved = screen.getByTestId<HTMLIFrameElement>("fixture-active-iframe");
     expect(preserved.src).toBe(initialURL);
-    expect(preserved).toHaveStyle({ visibility: "visible" });
+    expect(preserved).toHaveClass("is-active");
     expect(screen.queryByTestId("fixture-iframe")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Recover reload/ }));
     const candidate = await screen.findByTestId<HTMLIFrameElement>("fixture-iframe");
     const recoveredSource = candidate.contentWindow;
     expect(new URL(candidate.src).searchParams.get("v")).toContain("sha-recovered");
-    expect(screen.getByTestId("fixture-active-iframe")).toHaveStyle({ visibility: "visible" });
-    expect(candidate).toHaveStyle({ visibility: "hidden" });
+    expect(screen.getByTestId("fixture-active-iframe")).toHaveClass("is-active");
+    expect(candidate).not.toHaveClass("is-active");
 
     act(() => {
       window.dispatchEvent(
@@ -347,7 +349,7 @@ describe("FixtureFrame failure path", () => {
       );
     });
 
-    await waitFor(() => expect(candidate).toHaveStyle({ visibility: "visible" }));
+    await waitFor(() => expect(candidate).toHaveClass("is-active"));
     expect(screen.queryByTestId("fixture-active-iframe")).not.toBeInTheDocument();
   });
 });
@@ -407,7 +409,9 @@ describe("FixtureFrame measurement", () => {
     const frame = await screen.findByTestId<HTMLIFrameElement>("fixture-iframe");
     expect(frame.style.width).toBe("360px");
     expect(frame.style.height).toBe("1200px");
-    expect(frame.closest("[data-fixture-frame]")).toHaveStyle({ width: "360px", height: "1200px" });
+    const frameWrapper = frame.closest<HTMLElement>("[data-fixture-frame]");
+    expect(frameWrapper?.style.width).toBe("360px");
+    expect(frameWrapper?.style.height).toBe("1200px");
   });
 });
 
@@ -601,7 +605,7 @@ describe("FixtureFrame harness environment", () => {
         }),
       );
     });
-    await waitFor(() => expect(frame).toHaveStyle({ visibility: "visible" }));
+    await waitFor(() => expect(frame).toHaveClass("is-active"));
     posted.mockClear();
 
     fireEvent.click(screen.getByRole("button", { name: /Go RTL/ }));

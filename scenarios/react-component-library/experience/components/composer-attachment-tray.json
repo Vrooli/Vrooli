@@ -6,7 +6,7 @@
     "id": "composer-attachment-tray",
     "title": "Composer Attachment Tray",
     "purpose": "Keep attachments understandable and recoverable without losing healthy items.",
-    "storyRef": "../../library/components/ComposerAttachmentTray/versions/1.0.2/story.json"
+    "storyRef": "react-component-library:ComposerAttachmentTray"
   },
   "states": [
     {

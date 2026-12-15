@@ -36,7 +36,8 @@
     "1.0.0",
     "2.0.9"
   ],
-  "latest": "2.0.14",
+  "latest": "2.0.15",
   "libraryId": "react-component-library:AlertDialog",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

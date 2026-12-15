@@ -1,0 +1,742 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "form-submit",
+      "reason": "Needed a form element and an output node around the field to observe submission; that page-level wiring belongs to the In Context tab.",
+      "replacedBy": "keyboard-selection"
+    },
+    {
+      "id": "appearances",
+      "reason": "Rendered form and toolbar side by side in a wrapper; each appearance is now its own single-instance story.",
+      "replacedBy": "appearance-toolbar"
+    },
+    {
+      "id": "sizes",
+      "reason": "Rendered three sizes in one wrapper grid; replaced by single-instance size axis stories.",
+      "replacedBy": "size-sm"
+    },
+    {
+      "id": "shapes",
+      "reason": "Rendered two shapes in one wrapper grid; replaced by the shape axis story.",
+      "replacedBy": "shape-pill"
+    },
+    {
+      "id": "label-visibility",
+      "reason": "Rendered visible and hidden labels together; replaced by the label-hidden axis story.",
+      "replacedBy": "label-hidden"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "appearance": "form",
+        "clearable": true,
+        "defaultValue": "release",
+        "disabled": false,
+        "label": "Search",
+        "labelVisibility": "visible",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "md"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Search",
+          "role": "searchbox"
+        },
+        {
+          "attribute": "data-appearance",
+          "kind": "attribute",
+          "selector": "[data-rcl-search-input]",
+          "value": "form"
+        },
+        {
+          "attribute": "value",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.search-input']",
+          "value": "release"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Labelled form field with a query",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "appearance": "toolbar",
+        "clearable": true,
+        "disabled": false,
+        "label": "Search the library",
+        "labelVisibility": "visible",
+        "loading": false,
+        "placeholder": "Search the library…",
+        "shape": "rounded",
+        "shortcut": "⌘K",
+        "size": "md"
+      },
+      "axis": "appearance",
+      "covers": {
+        "appearance": [
+          "toolbar"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-appearance",
+          "kind": "attribute",
+          "selector": "[data-rcl-search-input]",
+          "value": "toolbar"
+        },
+        {
+          "kind": "text",
+          "value": "⌘K"
+        }
+      ],
+      "id": "appearance-toolbar",
+      "name": "Toolbar strip with shortcut hint",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "appearance": "form",
+        "clearable": true,
+        "disabled": false,
+        "label": "Search",
+        "labelVisibility": "visible",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "sm"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.search-input-group']",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "name": "Small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "appearance": "form",
+        "clearable": true,
+        "disabled": false,
+        "label": "Search",
+        "labelVisibility": "visible",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "lg"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.search-input-group']",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "name": "Large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "appearance": "form",
+        "clearable": true,
+        "disabled": false,
+        "label": "Search",
+        "labelVisibility": "visible",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "pill",
+        "size": "md"
+      },
+      "axis": "shape",
+      "covers": {
+        "shape": [
+          "pill"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-shape",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.search-input-group']",
+          "value": "pill"
+        }
+      ],
+      "id": "shape-pill",
+      "name": "Pill",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "appearance": "form",
+        "clearable": true,
+        "disabled": false,
+        "label": "Hidden label",
+        "labelVisibility": "hidden",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "md"
+      },
+      "axis": "labelVisibility",
+      "covers": {
+        "labelVisibility": [
+          "hidden"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-label-visibility",
+          "kind": "attribute",
+          "selector": "[data-rcl-search-input]",
+          "value": "hidden"
+        },
+        {
+          "kind": "role",
+          "name": "Hidden label",
+          "role": "searchbox"
+        }
+      ],
+      "id": "label-hidden",
+      "name": "Hidden label still names the field",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "appearance": "toolbar",
+        "clearable": true,
+        "defaultOpen": true,
+        "disabled": false,
+        "label": "Search the library",
+        "labelVisibility": "hidden",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "md",
+        "suggestions": [
+          {
+            "description": "Fields that collect a query.",
+            "value": "Search inputs"
+          },
+          {
+            "description": "The collection that answers it.",
+            "value": "Search results"
+          },
+          {
+            "description": "Scopes, limits and defaults.",
+            "value": "Search settings"
+          },
+          {
+            "description": "Saved findings from the workbench.",
+            "value": "Research notes"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "value",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.search-input']",
+          "value": "Search results"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-search-input-list]",
+          "value": "0"
+        }
+      ],
+      "id": "keyboard-selection",
+      "interactions": [
+        {
+          "kind": "focus",
+          "target": {
+            "selector": "[data-testid='forms.search-input']"
+          }
+        },
+        {
+          "kind": "type",
+          "target": {
+            "selector": "[data-testid='forms.search-input']"
+          },
+          "text": "res"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-testid='forms.search-input']"
+          },
+          "text": "Enter"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Enter selects the active suggestion",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "toolbar",
+        "clearable": true,
+        "defaultOpen": true,
+        "disabled": false,
+        "label": "Search the library",
+        "labelVisibility": "hidden",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "md",
+        "suggestions": [
+          {
+            "description": "Fields that collect a query.",
+            "value": "Search inputs"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-search-input-option]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Fields that collect a query."
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "A single suggestion",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "form",
+        "clearable": true,
+        "defaultValue": "release notes",
+        "disabled": false,
+        "label": "Search",
+        "labelVisibility": "visible",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "md"
+      },
+      "expect": [
+        {
+          "attribute": "value",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.search-input']",
+          "value": ""
+        }
+      ],
+      "id": "clear",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-testid='forms.search-input-clear']"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Clear empties the query",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "appearance": "toolbar",
+        "clearable": true,
+        "defaultOpen": true,
+        "disabled": false,
+        "label": "Search the library",
+        "labelVisibility": "hidden",
+        "loading": false,
+        "placeholder": "Search pages",
+        "recentQueries": [
+          "deployments",
+          "continuity catalog",
+          "voice capture"
+        ],
+        "shape": "rounded",
+        "size": "md"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Search suggestions",
+          "role": "listbox"
+        },
+        {
+          "kind": "role",
+          "name": "deployments",
+          "role": "option"
+        },
+        {
+          "kind": "text",
+          "value": "Recent searches"
+        }
+      ],
+      "id": "recent",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Recent queries before anything is typed",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "appearance": "toolbar",
+        "clearable": true,
+        "defaultOpen": true,
+        "disabled": false,
+        "label": "Search the library",
+        "labelVisibility": "hidden",
+        "loading": true,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "md",
+        "suggestions": [
+          {
+            "description": "Fields that collect a query.",
+            "value": "Search inputs"
+          },
+          {
+            "description": "The collection that answers it.",
+            "value": "Search results"
+          },
+          {
+            "description": "Scopes, limits and defaults.",
+            "value": "Search settings"
+          },
+          {
+            "description": "Saved findings from the workbench.",
+            "value": "Research notes"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Searching",
+          "role": "status"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.search-input']",
+          "value": "true"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Host-owned loading keeps the panel labelled",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "form",
+        "clearable": true,
+        "description": "Searches titles, descriptions and saved states.",
+        "disabled": false,
+        "error": "Enter a query before searching.",
+        "label": "Search",
+        "labelVisibility": "visible",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "md"
+      },
+      "expect": [
+        {
+          "attribute": "aria-invalid",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.search-input']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "Searches titles, descriptions and saved states."
+        },
+        {
+          "kind": "text",
+          "value": "Enter a query before searching."
+        }
+      ],
+      "id": "description-error",
+      "name": "Validation message under the field",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "toolbar",
+        "clearable": true,
+        "defaultOpen": true,
+        "disabled": false,
+        "label": "Search the library",
+        "labelVisibility": "hidden",
+        "loading": false,
+        "placeholder": "Search pages",
+        "searchError": "The index is unavailable. Try again in a moment.",
+        "shape": "rounded",
+        "size": "md"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "A failed search offers one retry",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "toolbar",
+        "clearable": true,
+        "defaultOpen": true,
+        "defaultValue": "zzzz",
+        "disabled": false,
+        "label": "Search the library",
+        "labelVisibility": "hidden",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "md",
+        "suggestions": [
+          {
+            "description": "Fields that collect a query.",
+            "value": "Search inputs"
+          },
+          {
+            "description": "The collection that answers it.",
+            "value": "Search results"
+          },
+          {
+            "description": "Scopes, limits and defaults.",
+            "value": "Search settings"
+          },
+          {
+            "description": "Saved findings from the workbench.",
+            "value": "Research notes"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No results for"
+        },
+        {
+          "kind": "text",
+          "value": "zzzz"
+        }
+      ],
+      "id": "no-results",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "A query with no match says so",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "appearance": "toolbar",
+        "clearable": true,
+        "defaultOpen": true,
+        "disabled": false,
+        "label": "Search the library",
+        "labelVisibility": "hidden",
+        "loading": false,
+        "placeholder": "Search pages",
+        "recentQueries": [],
+        "shape": "rounded",
+        "size": "md",
+        "suggestions": []
+      },
+      "expect": [
+        {
+          "attribute": "type",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.search-input']",
+          "value": "search"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-search-input-option]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No suggestions and no recent queries",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "form",
+        "clearable": true,
+        "defaultValue": "locked query",
+        "disabled": true,
+        "label": "Search",
+        "labelVisibility": "visible",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "md"
+      },
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.search-input']",
+          "value": ""
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.search-input-clear']",
+          "value": "0"
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled blocks query, clear and panel",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "toolbar",
+        "clearable": true,
+        "defaultOpen": true,
+        "defaultValue": "workflow",
+        "disabled": false,
+        "label": "Search the library",
+        "labelVisibility": "hidden",
+        "loading": false,
+        "placeholder": "Search pages",
+        "shape": "rounded",
+        "size": "md",
+        "suggestions": [
+          {
+            "description": "https://workbench.internal.example.com/continuity/projections/workflow-capture-continuity-projection-eu-central-1-production-fleet-2026",
+            "value": "Workflow capture and the continuity projection of every deployment across the production fleet, including archived regions"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-search-input-option]",
+          "value": "1"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-search-input]"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long suggestion wraps inside the panel",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "SearchInput"
+}

@@ -5,7 +5,7 @@
   "deprecatedVersions": [
     "1.2.1"
   ],
-  "description": "The vertical layout primitive giving consistent spacing, alignment, optional separators, wrapping, responsive values, and a choice of semantic element.",
+  "description": "One token-spaced flex layout with a vertical or horizontal axis and optional wrapping.",
   "designStyles": [
     {
       "affinity": "native",

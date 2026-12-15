@@ -456,7 +456,7 @@ func (h *handlers) versionBeginCall(ctx cliapp.OperationContext) (*componentsv1.
 func (h *handlers) versionBeginReport(_ cliapp.OperationContext, msg *componentsv1.BeginComponentVersionResponse) cliapp.MutationReport {
 	results := append([]string(nil), msg.ArtifactPaths...)
 	results = append(results, "Preview: "+msg.PreviewPath)
-	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Began %s draft %s.", msg.Component.LibraryId, msg.Version.Version)}, Changes: results, NextCommand: []string{fmt.Sprintf("`components check %s --version %s` — run the focused preflight", msg.Component.LibraryId, msg.Version.Version)}}
+	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Began %s draft %s. Running scenarios still use published versions.", msg.Component.LibraryId, msg.Version.Version)}, Changes: results, NextCommand: []string{fmt.Sprintf("`react-component-library components check %s --version %s` — run the focused preflight", msg.Component.LibraryId, msg.Version.Version)}}
 }
 
 func (h *handlers) versionCheckCall(ctx cliapp.OperationContext) (*componentsv1.CheckComponentVersionResponse, error) {
@@ -484,6 +484,9 @@ func (h *handlers) versionCheckReport(_ cliapp.OperationContext, msg *components
 	}
 	results = append(results, "Preview: "+msg.PreviewPath)
 	summary := "Component preflight passed."
+	if msg.Passed && publishDraftVersion.MatchString(msg.Version) {
+		summary += fmt.Sprintf(" Draft only. For an authorized release run react-component-library components draft-publish-batch %s@%s", msg.Component.LibraryId, msg.Version)
+	}
 	if !msg.Passed {
 		summary = "Component preflight failed."
 	}
@@ -525,12 +528,13 @@ func (h *handlers) publishVersion(request *componentsv1.PublishComponentVersionR
 }
 
 func (h *handlers) versionPublishReport(_ cliapp.OperationContext, msg *componentsv1.PublishComponentVersionResponse) cliapp.MutationReport {
+	next := []string{fmt.Sprintf("Refresh the consuming UI's RCL install and verify with node packages/react-component-library/tooling/check-consumer.mjs SCENARIO %s@%s. Rebuild the UI and check the served journey.", msg.Component.LibraryId, msg.Version.Version)}
 	if msg.AlreadyPublished {
-		return cliapp.MutationReport{Result: []string{fmt.Sprintf("Already published %s@%s; nothing changed.", msg.Component.LibraryId, msg.Version.Version)}}
+		return cliapp.MutationReport{NextCommand: next, Result: []string{fmt.Sprintf("Already published %s@%s; nothing changed.", msg.Component.LibraryId, msg.Version.Version)}}
 	}
 	results := append([]string(nil), msg.ArtifactPaths...)
 	results = append(results, "Preview: "+msg.PreviewPath)
-	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Published %s@%s.", msg.Component.LibraryId, msg.Version.Version)}, Changes: results}
+	return cliapp.MutationReport{NextCommand: next, Result: []string{fmt.Sprintf("Published %s@%s.", msg.Component.LibraryId, msg.Version.Version)}, Changes: results}
 }
 
 func patchVersion(version string) string {
@@ -682,6 +686,26 @@ func (h *handlers) stories(ctx cliapp.RunContext) error {
 		results = append(results, resp.Msg.Warnings...)
 	}
 	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{Summary: summary, ResultsHeading: "Stories", Results: results})
+}
+
+func (h *handlers) storyGenerateCall(ctx cliapp.OperationContext) (*componentsv1.GenerateComponentStoriesResponse, error) {
+	id := ctx.Positional("component-id")
+	resp, err := h.authoringClient.GenerateComponentStories(context.Background(), connect.NewRequest(&componentsv1.GenerateComponentStoriesRequest{ComponentId: id}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError(fmt.Sprintf("generate stories for component %q", id), err, nil)
+	}
+	if resp == nil || resp.Msg == nil {
+		return nil, fmt.Errorf("server returned no story generation response")
+	}
+	return resp.Msg, nil
+}
+
+func (h *handlers) storyGenerateReport(_ cliapp.OperationContext, msg *componentsv1.GenerateComponentStoriesResponse) cliapp.MutationReport {
+	return cliapp.MutationReport{
+		Result:      []string{fmt.Sprintf("Generated %d stories for %s@%s.", msg.StoryCount, msg.ComponentId, msg.Version)},
+		Changes:     []string{msg.SourcePath},
+		NextCommand: []string{"`components test " + msg.ComponentId + " --version " + msg.Version + "` — render the generated story contract"},
+	}
 }
 
 // contentSet reads <file> from disk (or "-" for stdin) and calls

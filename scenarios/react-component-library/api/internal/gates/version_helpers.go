@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 
 	"react-component-library/internal/librarywalk"
@@ -63,24 +62,6 @@ func isRetiredLibraryPath(path string) bool {
 	return strings.Contains(filepath.ToSlash(filepath.Clean(path)), "/library/.retired/")
 }
 
-func semverLikeLess(left, right string) bool {
-	parse := func(value string) [3]int {
-		parts := strings.Split(value, ".")
-		var out [3]int
-		for i := 0; i < len(parts) && i < 3; i++ {
-			out[i], _ = strconv.Atoi(parts[i])
-		}
-		return out
-	}
-	l, r := parse(left), parse(right)
-	for i := range l {
-		if l[i] != r[i] {
-			return l[i] < r[i]
-		}
-	}
-	return left < right
-}
-
 func versionSources(versionDir string) []string {
 	var matches []string
 	for _, extension := range []string{"*.tsx", "*.ts"} {
@@ -100,7 +81,7 @@ var (
 	// not exist. Sizing belongs to the Icon primitive's size scale instead.
 	literalSpacing = regexp.MustCompile(`\b(?:p|px|py|pt|pr|pb|pl|m|mx|my|mt|mr|mb|ml|gap)-[0-9]+(?:\.[0-9]+)?\b`)
 	literalSizing  = regexp.MustCompile(`\b[wh]-[0-9]+(?:\.[0-9]+)?\b`)
-	arbitraryPx    = regexp.MustCompile(`\[[0-9.]+px\]`)
+	arbitraryPx    = regexp.MustCompile(`\b[wh]-\[[0-9.]+px\]`)
 )
 
 // literalDimensionFindings classifies a raw dimension by the fix it needs.

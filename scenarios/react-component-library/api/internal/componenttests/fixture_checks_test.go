@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -23,7 +24,22 @@ const harnessChecks = `{"schema":"rcl-fixture-checks/v2","reading":"natural","su
 	`{"id":"clip","verdict":"pass","value":{"clipped":0,"sample":""}},` +
 	`{"id":"contain","verdict":"pass","value":{"overflowX":0}},` +
 	`{"id":"words","verdict":"pass","value":{"words":2,"overlong":0}},` +
-	`{"id":"context","verdict":"pass"}],` +
+	`{"id":"context","verdict":"pass"},` +
+	`{"id":"gradient-worst-stop","verdict":"pass","value":{"violations":0,"minimumRatio":7.2}},` +
+	`{"id":"unique-view-transition-name","verdict":"pass","value":{"violations":0}},` +
+	`{"id":"near-miss-values","verdict":"pass","value":{"violations":0}},` +
+	`{"id":"focus-ring-radius","verdict":"pass","value":{"violations":0,"ringPairs":1}},` +
+	`{"id":"edge-corners-zero","verdict":"pass","value":{"violations":0}},` +
+	`{"id":"single-line-full-radius","verdict":"pass","value":{"violations":0}},` +
+	`{"id":"input-edge-contrast","verdict":"pass","value":{"violations":0,"minimumRatio":4.54}},` +
+	`{"id":"icon-text-match","verdict":"pass","value":{"violations":0,"sizeMismatches":0,"colorMismatches":0}},` +
+	`{"id":"big-number-one-line","verdict":"pass","value":{"violations":0}},` +
+	`{"id":"red-budget","verdict":"pass","value":{"violations":0}},` +
+	`{"id":"tooltip-width","verdict":"pass","value":{"violations":0}},` +
+	`{"id":"toast-stack-count","verdict":"pass","value":{"violations":0}},` +
+	`{"id":"tab-no-wrap","verdict":"pass","value":{"violations":0}},` +
+	`{"id":"popover-viewport","verdict":"pass","value":{"violations":0}},` +
+	`{"id":"drawer-width","verdict":"pass","value":{"violations":0}}],` +
 	`"environment":{"theme":"dark","dir":"rtl","motion":"reduce","textScale":1.5}}`
 
 // cleanFixtureChecks decodes the harness payload so fakes exercise the same
@@ -59,6 +75,81 @@ func fixtureOutcome(t *testing.T, checks *FixtureChecks, note string) Result {
 	return fixtureResult(asset, version, components.StoryDefinition{ID: "empty"}, StoryExecution{FixtureChecks: checks, FixtureChecksNote: note})
 }
 
+func TestEnvironmentReadingsRemainStoryRows(t *testing.T) {
+	checks := allVerdict(fixtureCheckIDs, FixtureCheckPass)
+	natural := reading(0, checks)
+	environment := []json.RawMessage{
+		environmentReading(FixtureReadingRTL, "rtl", "normal", checks),
+		environmentReading(FixtureReadingReduce, "ltr", "reduce", checks),
+	}
+	rows := mapFixtureRows(rawReadings{natural: natural, environment: environment})
+	require.Len(t, rows, 3)
+	require.Equal(t, FixtureReadingRTL, rows[1].FixtureEnvironmentReading())
+	require.Equal(t, FixtureReadingReduce, rows[2].FixtureEnvironmentReading())
+	for _, row := range rows[1:] {
+		require.Equal(t, VerdictPassed, row.Verdict)
+		require.Len(t, row.Evidence, 1)
+		require.Equal(t, row.FixtureEnvironmentReading(), row.Evidence[0].FixtureChecks.Reading)
+	}
+}
+
+func TestEnvironmentReadingsShareStoryReport(t *testing.T) {
+	raw, err := os.ReadFile("testdata/environment-readings/story.json")
+	require.NoError(t, err)
+	var story components.StoryContract
+	require.NoError(t, json.Unmarshal(raw, &story))
+	rtl, note := decodeFixtureChecks(environmentReading(FixtureReadingRTL, "rtl", "normal", allVerdict(fixtureCheckIDs, FixtureCheckPass)))
+	require.Empty(t, note)
+	reduce, note := decodeFixtureChecks(environmentReading(FixtureReadingReduce, "ltr", "reduce", allVerdict(fixtureCheckIDs, FixtureCheckPass)))
+	require.Empty(t, note)
+
+	root := components.Component{ID: "root", LibraryID: "rcl:root", Slug: "root", AssetKind: components.AssetKindComponent}
+	runner := Runner{
+		Assets:  assets{root: root, versions: map[string]components.ComponentVersion{"root@1.0.0": {ComponentID: root.ID, Version: "1.0.0", Content: "export const Root = () => null", ContentSHA256: "root"}}},
+		Stories: stories{"root@1.0.0": story},
+		Executor: executor{results: map[string]StoryExecution{
+			"rcl:root@1.0.0:default": {
+				Passed:            true,
+				Duration:          time.Millisecond,
+				AccessibilityJSON: `{"contract":"bas-accessibility-snapshot/v1"}`,
+				Artifacts:         []Artifact{{Reference: "test://capture"}},
+				FixtureChecks:     cleanFixtureChecks(),
+				EnvironmentChecks: []*FixtureChecks{rtl, reduce},
+			},
+		}},
+	}
+	report, err := runner.Run(context.Background(), Request{ComponentID: root.ID, Version: "1.0.0"})
+	require.NoError(t, err)
+	serialized, err := json.Marshal(report)
+	require.NoError(t, err)
+	var persisted Report
+	require.NoError(t, json.Unmarshal(serialized, &persisted))
+
+	readings := map[FixtureReadingKind]*FixtureEnvironment{}
+	for _, result := range persisted.Results {
+		if result.Stage != StageFixture || result.Subject != "default" {
+			continue
+		}
+		require.Len(t, result.Evidence, 1)
+		checks := result.Evidence[0].FixtureChecks
+		require.NotNil(t, checks)
+		if checks.Reading == FixtureReadingRTL || checks.Reading == FixtureReadingReduce {
+			readings[checks.Reading] = checks.Environment
+		}
+	}
+	require.Equal(t, &FixtureEnvironment{Theme: "system", Dir: "rtl", Motion: "normal", TextScale: 1}, readings[FixtureReadingRTL])
+	require.Equal(t, &FixtureEnvironment{Theme: "system", Dir: "ltr", Motion: "reduce", TextScale: 1}, readings[FixtureReadingReduce])
+}
+
+func environmentReading(kind FixtureReadingKind, dir, motion string, checks map[string]probeCheck) json.RawMessage {
+	var decoded FixtureChecks
+	_ = json.Unmarshal(reading(0, checks), &decoded)
+	decoded.Reading = kind
+	decoded.Environment = &FixtureEnvironment{Theme: "system", Dir: dir, Motion: motion, TextScale: 1}
+	raw, _ := json.Marshal(decoded)
+	return raw
+}
+
 func TestDecodeFixtureChecksKeepsTheHarnessMeasurementVerbatim(t *testing.T) {
 	checks, note := decodeFixtureChecks(json.RawMessage(harnessChecks))
 	require.Empty(t, note)
@@ -67,7 +158,7 @@ func TestDecodeFixtureChecksKeepsTheHarnessMeasurementVerbatim(t *testing.T) {
 	require.Equal(t, FixtureReadingNatural, checks.Reading)
 	require.Equal(t, "natural", checks.Row())
 	require.Equal(t, &FixtureTypography{FontFamily: "Inter, sans-serif", FontSize: "15px", Label: "Adoption health"}, checks.Typography)
-	require.Len(t, checks.Checks, 8)
+	require.Len(t, checks.Checks, 23)
 	require.Equal(t, &FixtureEnvironment{Theme: "dark", Dir: "rtl", Motion: "reduce", TextScale: 1.5}, checks.Environment)
 	require.JSONEq(t, `{"ratio":16.4,"label":"Adoption health","foreground":"rgb(17, 24, 39)","background":"rgb(255, 255, 255)","pass":4.5,"warn":3,"sampled":1,"total":1}`, string(checks.Checks[3].Value))
 

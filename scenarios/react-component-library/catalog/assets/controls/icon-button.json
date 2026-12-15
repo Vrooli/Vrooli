@@ -69,10 +69,5 @@
     "request-error",
     "retry"
   ],
-  "beauty": {
-    "avoid": [
-      "icon-without-accessible-name"
-    ]
-  },
   "rationale": "The asset most likely to fail the tap-target floor, because its visual size and its touch target are legitimately different and the expansion has to be deliberate."
 }

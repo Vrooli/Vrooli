@@ -11,12 +11,14 @@ import (
 	"react-component-library/internal/components"
 )
 
-func TestLoadDesignStylesSkipsReservedSharedDirectories(t *testing.T) {
+func TestLoadDesignStylesSkipsReservedAndNonKitDirectories(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "_base"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "aesthetics"), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "demo"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "_base", "tokens.css"), []byte(":root {}"), 0o644))
-	require.NoError(t, os.WriteFile(filepath.Join(root, "demo", "metadata.json"), []byte(`{"id":"demo","name":"Demo","adapters":{}}`), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "aesthetics", "looks.json"), []byte(`{"records":[]}`), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "demo", "kit.json"), []byte(`{"id":"demo","name":"Demo","adapters":{}}`), 0o644))
 
 	styles, err := components.LoadDesignStyles(context.Background(), root)
 	require.NoError(t, err)
@@ -24,14 +26,58 @@ func TestLoadDesignStylesSkipsReservedSharedDirectories(t *testing.T) {
 	require.Equal(t, "demo", styles[0].ID)
 }
 
-func TestLoadDesignStylesRejectsMalformedMetadata(t *testing.T) {
+func TestLoadDesignStylesRejectsMalformedKitWithNamedError(t *testing.T) {
 	root := t.TempDir()
 	designDirectory := filepath.Join(root, "broken")
 	require.NoError(t, os.MkdirAll(designDirectory, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(designDirectory, "metadata.json"), []byte("{"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(designDirectory, "kit.json"), []byte("{"), 0o644))
 
 	_, err := components.LoadDesignStyles(context.Background(), root)
-	require.ErrorContains(t, err, `parse design metadata "broken"`)
+	require.ErrorContains(t, err, `parse design kit "broken"`)
+}
+
+func TestLoadDesignStylesAcceptsCanonicalKitFields(t *testing.T) {
+	root := t.TempDir()
+	designDirectory := filepath.Join(root, "demo")
+	require.NoError(t, os.MkdirAll(designDirectory, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(designDirectory, "kit.json"), []byte(`{
+		"$schema":"design-kit/v1",
+		"id":"demo",
+		"name":"Demo",
+		"version":"1.0.0",
+		"extends":"_base",
+		"default":false,
+		"feel":["confident"],
+		"aesthetics":[],
+		"density":"balanced",
+		"modes":["light","dark"],
+		"type":"ui",
+		"radius":"subtle",
+		"motion":"standard",
+		"imagery":"none",
+		"avoid":[],
+		"surfaceProfile":"operational",
+		"adapters":{"react-vite-tailwind":{"path":"adapters/react-vite-tailwind","supports":["templates/scenarios/react-vite"]}}
+	}`), 0o644))
+
+	styles, err := components.LoadDesignStyles(context.Background(), root)
+	require.NoError(t, err)
+	require.Equal(t, []components.DesignStyle{{
+		ID:       "demo",
+		Name:     "Demo",
+		Tags:     []string{"confident"},
+		Supports: []string{"templates/scenarios/react-vite"},
+	}}, styles)
+}
+
+func TestLoadDesignStylesRejectsUnknownKitFields(t *testing.T) {
+	root := t.TempDir()
+	designDirectory := filepath.Join(root, "broken")
+	require.NoError(t, os.MkdirAll(designDirectory, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(designDirectory, "kit.json"), []byte(`{"id":"broken","name":"Broken","unknown":true,"adapters":{}}`), 0o644))
+
+	_, err := components.LoadDesignStyles(context.Background(), root)
+	require.ErrorContains(t, err, `unknown field "unknown"`)
 }
 
 func TestLoadDesignStylesLoadsCanonicalTemplates(t *testing.T) {

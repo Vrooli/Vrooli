@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cx } from "../../cx";
-import { gapStyle, paddingStyle, type NodeRenderState } from "./shared";
+import { paddingStyle, type NodeRenderState } from "./shared";
 export function renderLayoutNode(state: NodeRenderState): ReactNode {
   const { node, context: ctx, children, attrs, sourceStyle } = state;
   const props = node.props;
@@ -43,8 +43,8 @@ export function renderLayoutNode(state: NodeRenderState): ReactNode {
           {...attrs}
           className={cx("tpl-stack", attrs.className)}
           style={{
-            ...gapStyle(props.gap),
-            ...paddingStyle(props.pad),
+            gap: typeof props.gap === "number" ? props.gap : 12,
+            padding: typeof props.pad === "number" ? props.pad : typeof props.pad === "string" ? props.pad : undefined,
             alignItems: typeof props.align === "string" ? props.align : undefined,
             justifyItems: typeof props.justify === "string" ? props.justify : undefined,
             flexGrow: props.grow === true ? 1 : undefined,
@@ -66,8 +66,8 @@ export function renderLayoutNode(state: NodeRenderState): ReactNode {
             attrs.className,
           )}
           style={{
-            ...gapStyle(props.gap, 10),
-            ...paddingStyle(props.pad),
+            gap: typeof props.gap === "number" ? props.gap : 10,
+            padding: typeof props.pad === "number" ? props.pad : typeof props.pad === "string" ? props.pad : undefined,
             alignItems: typeof props.align === "string" ? props.align : "center",
             justifyContent: typeof props.justify === "string" ? props.justify : undefined,
             minHeight: typeof props.h === "number" ? props.h : undefined,
@@ -83,15 +83,13 @@ export function renderLayoutNode(state: NodeRenderState): ReactNode {
           key={node.id}
           {...attrs}
           className={cx("tpl-grid", attrs.className)}
-          style={
-            {
-              ...gapStyle(props.gap),
-              ...paddingStyle(props.pad),
-              "--tpl-cols": typeof props.cols === "number" ? props.cols : 2,
-              alignItems: typeof props.align === "string" ? props.align : undefined,
-              ...sourceStyle,
-            } as CSSProperties
-          }
+          style={{
+            gap: typeof props.gap === "number" ? props.gap : 12,
+            padding: typeof props.pad === "number" ? props.pad : typeof props.pad === "string" ? props.pad : undefined,
+            gridTemplateColumns: `repeat(${typeof props.cols === "number" ? props.cols : 2}, minmax(0, 1fr))`,
+            alignItems: typeof props.align === "string" ? props.align : undefined,
+            ...sourceStyle,
+          }}
         >
           {children}
         </div>
@@ -110,16 +108,11 @@ export function renderLayoutNode(state: NodeRenderState): ReactNode {
           {...attrs}
           className={cx("tpl-surface", attrs.className)}
           style={{
-            ...paddingStyle(props.pad),
+            padding: typeof props.pad === "number" ? props.pad : typeof props.pad === "string" ? props.pad : undefined,
             background: bg,
             color: ink,
             borderRadius: typeof props.radius === "number" ? props.radius : "var(--t-radius)",
             minHeight: typeof props.h === "number" ? props.h : undefined,
-            position: "relative",
-            overflow: "hidden",
-            backgroundImage: "none",
-            border: "none",
-            boxShadow: "none",
             ...sourceStyle,
           }}
         >

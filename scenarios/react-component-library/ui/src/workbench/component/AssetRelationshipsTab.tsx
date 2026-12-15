@@ -74,7 +74,7 @@ export function AssetRelationshipsTab({ bundle }: { bundle: ComponentBundle }) {
           data.directDependents.map((node) => (
             <div key={node.assetId} className="wb-row-between">
               <span className="wb-small">{node.name}</span>
-              <GitBranch aria-hidden size={12} style={{ color: "var(--wb-muted-2)" }} />
+              <GitBranch aria-hidden size={12} className="[color:var(--wb-muted-2)]" />
             </div>
           ))
         )}

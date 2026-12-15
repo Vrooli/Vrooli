@@ -1,5 +1,6 @@
 import { useTranslation } from "../../i18n";
-import { TOUCH_TARGET_MIN, type StateAudit } from "./checks";
+import type { StateAudit } from "./stateRule";
+import { touchTargetMinimum } from "./ruleThresholds";
 import { cx } from "../cx";
 import { useTranslate } from "../translate";
 import { VERDICT_ICON, verdictLabel, type Verdict } from "../verdicts";
@@ -62,6 +63,7 @@ export function StudioInspectorChecks({
     steps,
     bestReplacement,
   } = summary;
+  const touchMinimum = touchTargetMinimum();
   return (
     <>
       <div
@@ -154,7 +156,7 @@ export function StudioInspectorChecks({
           verdict={targetVerdict}
           label={t("workbench.studio.checkTargets", {
             defaultValue: "Touch targets ≥ {{min}}",
-            min: TOUCH_TARGET_MIN,
+            min: touchMinimum,
           })}
           detail={
             targetTotal === 0
@@ -165,7 +167,7 @@ export function StudioInspectorChecks({
                   defaultValue: "{{under}} of {{total}} buttons under {{min}}",
                   under: targetUnder,
                   total: targetTotal,
-                  min: TOUCH_TARGET_MIN,
+                  min: touchMinimum,
                 })
           }
         />

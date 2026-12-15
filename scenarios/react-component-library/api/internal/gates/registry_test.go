@@ -73,6 +73,36 @@ func TestEveryDeclaredGateIsRegisteredExactlyOnce(t *testing.T) {
 	}
 }
 
+func TestDifferentialGateIsAbsent(t *testing.T) {
+	for _, id := range []string{"rtl", "reduced-motion"} {
+		if _, ok := Lookup(id); ok {
+			t.Errorf("retired differential gate %q remains registered", id)
+		}
+	}
+	declarations, err := gatedecl.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, declaration := range declarations {
+		if declaration.ID == "rtl" || declaration.ID == "reduced-motion" {
+			t.Errorf("retired differential gate %q remains declared", declaration.ID)
+		}
+	}
+	root, err := filepath.Abs("../../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{
+		"scenarios/react-component-library/api/internal/gates/differential.go",
+		"scenarios/react-component-library/catalog/calibration/rtl/fixture.json",
+		"scenarios/react-component-library/catalog/calibration/reduced-motion/fixture.json",
+	} {
+		if _, err := os.Stat(filepath.Join(root, path)); !os.IsNotExist(err) {
+			t.Errorf("retired differential path %s still exists (stat error: %v)", path, err)
+		}
+	}
+}
+
 func TestFilterToScopeScopesTheAdvisoryFindingsToo(t *testing.T) {
 	result := Result{
 		Findings:              []Finding{{AssetID: "components.card", Code: "a"}, {AssetID: "components.other", Code: "b"}},

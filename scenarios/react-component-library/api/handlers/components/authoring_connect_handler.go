@@ -363,6 +363,43 @@ func (h *authoringConnectHandler) DeleteComponentContent(ctx context.Context, re
 	}), nil
 }
 
+func (h *authoringConnectHandler) GenerateComponentStories(ctx context.Context, req *connect.Request[componentsv1.GenerateComponentStoriesRequest]) (*connect.Response[componentsv1.GenerateComponentStoriesResponse], error) {
+	if h.deps.Service == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("component service is unavailable"))
+	}
+	component, err := h.deps.Service.Get(ctx, strings.TrimSpace(req.Msg.ComponentId))
+	if err != nil {
+		return nil, components.ToConnectError(err)
+	}
+	if component.DraftVersion == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s has no open draft; begin a draft before generating stories", component.LibraryID))
+	}
+	if h.deps.SourceRoot == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("story generation requires the canonical library source root"))
+	}
+	assetDir := filepath.Dir(filepath.FromSlash(component.ManifestPath))
+	versionDir := filepath.Join(h.deps.SourceRoot, assetDir, "versions", component.DraftVersion)
+	generated, err := components.GenerateStoryContract(ctx, h.deps.SourceRoot, versionDir, component.DisplayName)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	content, err := h.deps.Service.UpdateContentAt(ctx, component.ID, "story.json", components.WriteContentInput{Body: string(generated)})
+	if err != nil {
+		return nil, components.ToConnectError(err)
+	}
+	contract, diagnostics := components.ParseStoryContract([]byte(content.Body))
+	if contract == nil || len(components.StoryContractErrors(diagnostics)) > 0 {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("generated story contract failed validation: %v", components.StoryContractErrors(diagnostics)))
+	}
+	return connect.NewResponse(&componentsv1.GenerateComponentStoriesResponse{
+		ComponentId: component.LibraryID,
+		Version:     component.DraftVersion,
+		StoryJson:   content.Body,
+		SourcePath:  content.SourcePath,
+		StoryCount:  int32(len(contract.Stories)),
+	}), nil
+}
+
 func (h *authoringConnectHandler) UpdateComponentContent(ctx context.Context, req *connect.Request[componentsv1.UpdateComponentContentRequest]) (*connect.Response[componentsv1.UpdateComponentContentResponse], error) {
 	content, err := h.deps.Service.UpdateContentAt(ctx, req.Msg.Id, req.Msg.Path, components.WriteContentInput{
 		Body:           req.Msg.Content,

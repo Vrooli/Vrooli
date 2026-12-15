@@ -19,7 +19,8 @@
     "1.0.4",
     "1.1.1"
   ],
-  "latest": "1.1.2",
+  "latest": "1.1.4",
   "libraryId": "react-component-library:Tokens",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

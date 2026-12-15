@@ -88,8 +88,7 @@ export function StatsPage() {
         aria-label={t("workbench.stats.panel", {
           defaultValue: "{{view}} stats",
           view: activeTab?.label ?? view,
-        })}
-        style={{ marginTop: 18 }}
+        })} className="[margin-top:18px]"
       >
         {view === "overview" ? (
           <StatsOverview />
@@ -295,7 +294,7 @@ function StatsOverview() {
               </p>
             ) : (
               <div className="wb-stack tight">
-                <div className="wb-row" style={{ flexWrap: "wrap" }}>
+                <div className="wb-row [flex-wrap:wrap]" >
                   <Chip tone="green">{available}</Chip>
                   <Chip tone="amber">{degraded}</Chip>
                   <Chip tone="red">{unavailable}</Chip>

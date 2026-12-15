@@ -3,6 +3,8 @@ import { applyCaptureOutlinePatch, CaptureOutlinePatchError, validateCaptureOutl
 import type { DesignDocument } from "./design-types";
 import type { DesignPatchOperation } from "./studio/proposal";
 
+import { workbenchColor } from "./color-data";
+
 const digest = (value: string) => value.repeat(64);
 
 function patch(): CaptureOutlinePatch {
@@ -95,7 +97,7 @@ describe("capture outline patch", () => {
     const candidate = patch();
     candidate.composition.operations = [{ kind: "setText", nodeId: "unrelated", text: "Replace" }];
     expect(() => validateCaptureOutlinePatch(candidate)).toThrow(/escapes the selected region/);
-    candidate.composition.operations = [{ kind: "setTheme", key: "accent", value: "#000000" }];
+    candidate.composition.operations = [{ kind: "setTheme", key: "accent", value: workbenchColor("hex_000000") }];
     expect(() => validateCaptureOutlinePatch(candidate)).toThrow(/not a region-scoped edit/);
   });
 
@@ -116,7 +118,7 @@ describe("capture outline patch", () => {
       frames: [{ id: "frame-phone", name: "Phone", device: "phone", spec: {
         id: "page-root", type: "page", props: {}, children: [{ id: "node-24", type: "button", props: { text: "Next" }, children: [{ id: "node-24.label", type: "text", props: { text: "Next" } }] }],
       } }],
-      theme: { bg: "#ffffff", surface: "#ffffff", surfaceAlt: "#eeeeee", ink: "#111111", muted: "#666666", line: "#dddddd", accent: "#334455", accentInk: "#ffffff", accentSoft: "#ddeeff", secondary: "#667788" },
+      theme: { bg: workbenchColor("hex_ffffff"), surface: workbenchColor("hex_ffffff"), surfaceAlt: workbenchColor("hex_eeeeee"), ink: workbenchColor("hex_111111"), muted: workbenchColor("hex_666666"), line: workbenchColor("hex_dddddd"), accent: workbenchColor("hex_334455"), accentInk: workbenchColor("hex_ffffff"), accentSoft: workbenchColor("hex_ddeeff"), secondary: workbenchColor("hex_667788") },
     };
     const result = applyCaptureOutlinePatch(doc, candidate);
 
@@ -133,7 +135,7 @@ describe("capture outline patch", () => {
       frames: [{ id: "frame-phone", name: "Phone", device: "phone", spec: {
         id: "page-root", type: "page", props: {}, children: [{ id: "node-24", type: "button", props: { text: "Next" } }],
       } }],
-      theme: { bg: "#ffffff", surface: "#ffffff", surfaceAlt: "#eeeeee", ink: "#111111", muted: "#666666", line: "#dddddd", accent: "#334455", accentInk: "#ffffff", accentSoft: "#ddeeff", secondary: "#667788" },
+      theme: { bg: workbenchColor("hex_ffffff"), surface: workbenchColor("hex_ffffff"), surfaceAlt: workbenchColor("hex_eeeeee"), ink: workbenchColor("hex_111111"), muted: workbenchColor("hex_666666"), line: workbenchColor("hex_dddddd"), accent: workbenchColor("hex_334455"), accentInk: workbenchColor("hex_ffffff"), accentSoft: workbenchColor("hex_ddeeff"), secondary: workbenchColor("hex_667788") },
     };
     expect(() => applyCaptureOutlinePatch(doc, candidate)).toThrow(/target design frame/);
     candidate.target.design_frame_id = "frame-phone";
@@ -148,7 +150,7 @@ describe("capture outline patch", () => {
     const doc: DesignDocument = {
       id: "design-17", name: "Settings", updatedAt: "2026-11-22T00:00:00Z", revision: 5,
       frames: [{ id: "frame-phone", name: "Phone", device: "phone", spec: { id: "node-24", type: "button", props: { text: "Next" } } }],
-      theme: { bg: "#ffffff", surface: "#ffffff", surfaceAlt: "#eeeeee", ink: "#111111", muted: "#666666", line: "#dddddd", accent: "#334455", accentInk: "#ffffff", accentSoft: "#ddeeff", secondary: "#667788" },
+      theme: { bg: workbenchColor("hex_ffffff"), surface: workbenchColor("hex_ffffff"), surfaceAlt: workbenchColor("hex_eeeeee"), ink: workbenchColor("hex_111111"), muted: workbenchColor("hex_666666"), line: workbenchColor("hex_dddddd"), accent: workbenchColor("hex_334455"), accentInk: workbenchColor("hex_ffffff"), accentSoft: workbenchColor("hex_ddeeff"), secondary: workbenchColor("hex_667788") },
     };
     expect(() => applyCaptureOutlinePatch(doc, candidate)).toThrow(/composition changed/);
   });

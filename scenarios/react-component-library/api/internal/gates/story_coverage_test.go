@@ -46,7 +46,17 @@ func TestStoryGrammarAssetScopeUsesCatalogIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := ValidateStoryGrammar(Scope{Root: root, Assets: []string{"react-component-library:Badge"}})
+	// Older previewable releases also receive raw-node checks. Pin the active
+	// release for this identity assertion, independently of retained history.
+	raw, err := os.ReadFile(filepath.Join(root, "scenarios", "react-component-library", "library", "primitives", "Badge", "component.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var badge releasePointers
+	if err := json.Unmarshal(raw, &badge); err != nil || badge.Latest == "" {
+		t.Fatalf("missing Badge release pointer: %v", err)
+	}
+	result, err := ValidateStoryGrammar(Scope{Root: root, Assets: []string{"react-component-library:Badge"}, Version: badge.Latest})
 	if err != nil {
 		t.Fatal(err)
 	}

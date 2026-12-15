@@ -47,34 +47,34 @@
   justify-content: center;
   min-height: 38px;
   border-radius: 6px;
-  background: #1a1f2b;
+  background: var(--wb-role-coverage-wb-matrix-cell-background);
   color: var(--wb-muted);
   font: 10px/1 var(--wb-mono);
 }
 
 .wb-matrix-cell.is-0 {
-  background: #141821;
+  background: var(--wb-role-coverage-wb-matrix-cell-is-0-background);
   color: var(--wb-muted-2);
 }
 
 .wb-matrix-cell.is-1 {
-  background: #2b2027;
-  color: #ffb8b8;
+  background: var(--wb-role-coverage-wb-matrix-cell-is-1-background);
+  color: var(--wb-role-coverage-wb-matrix-cell-is-1-color);
 }
 
 .wb-matrix-cell.is-2 {
-  background: #1c2230;
-  color: #aebbd2;
+  background: var(--wb-role-coverage-wb-matrix-cell-is-2-background);
+  color: var(--wb-role-coverage-wb-matrix-cell-is-2-color);
 }
 
 .wb-matrix-cell.is-3 {
-  background: #2a2b4a;
-  color: #c9c4ff;
+  background: var(--wb-role-coverage-wb-matrix-cell-is-3-background);
+  color: var(--wb-role-coverage-wb-matrix-cell-is-3-color);
 }
 
 .wb-matrix-cell.is-4 {
-  background: #4b3f86;
-  color: #efeaff;
+  background: var(--wb-role-coverage-wb-matrix-cell-is-4-background);
+  color: var(--wb-role-coverage-wb-matrix-cell-is-4-color);
 }
 
 .wb-matrix-cell.is-5 {
@@ -103,7 +103,7 @@
   flex: none;
   place-items: center;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--wb-role-coverage-wb-readiness-row-b-background);
   color: var(--wb-muted-2);
   font: 9px/1 var(--wb-mono);
 }

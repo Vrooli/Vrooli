@@ -25,6 +25,67 @@ function check(source: string, draftContracts = false) {
 }
 
 describe("RCL usage-contract ESLint rule", () => {
+  it("accepts single-field forms and keeps submit controls in the footer", () => {
+    const form = (child: string) => check(`
+      import { Form } from "@vrooli/react-component-library/Form/1";
+      import { FormField } from "@vrooli/react-component-library/FormField/1";
+      import { PasswordInput } from "@vrooli/react-component-library/PasswordInput/2";
+      import { Button } from "@vrooli/react-component-library/Button/2";
+      const view = <Form footer={<Button type="submit">Connect</Button>}>${child}</Form>;
+    `, true);
+    expect(form('<FormField label="Workspace" control={<input />} />')).toEqual([]);
+    expect(form('<PasswordInput label="Owner token" />')).toEqual([]);
+    expect(form('<Button type="submit">Connect</Button>')).toContain("disallowedChild");
+  });
+
+  it("allows secondary-only row actions and rejects competing primary actions", () => {
+    const table = (first: boolean, second: boolean) => check(`
+      import { DataTable } from "@vrooli/react-component-library/DataTable/1";
+      const view = <DataTable rowActions={[
+        { id: "inspect", label: "Inspect", primary: ${first} },
+        { id: "cancel", label: "Cancel", primary: ${second} }
+      ]} />;
+    `);
+    expect(table(false, false)).toEqual([]);
+    expect(table(true, false)).toEqual([]);
+    expect(table(true, true)).toEqual(["primaryCount"]);
+  });
+
+  it("matches CollectionList field mappings, independent callbacks and visible characters", () => {
+    const view = (props: string, item: string) => check(`
+      import { CollectionList as List } from "@vrooli/react-component-library/CollectionList/1";
+      const fields = { key: "run.id", title: "scenario" };
+      const view = <List items={[${item}]} ${props} />;
+    `, true);
+    expect(view("fields={fields}", '{"run.id":0,scenario:42}')).toEqual([]);
+    expect(view("fields={fields}", '{id:"1",title:"Ignored"}')).toContain("missingField");
+    expect(view("fields={{title:dynamicTitle}}", '{id:1,scenario:"Ready"}')).toEqual([]);
+    expect(view("fields={{title:dynamicTitle}}", '{scenario:"Ready"}')).toContain("missingField");
+    expect(view("fields={compact ? {title:'short'} : {title:'full'}}", '{id:1,short:"A",full:"Archive"}')).toEqual([]);
+    expect(view("getKey={undefined}", '{title:"Ready"}')).toContain("missingField");
+    expect(view("getKey={row => row.key}", '{key:1,title:"Ready"}')).toEqual([]);
+    expect(view("renderItem={row => row.body}", '{id:1,body:"Ready"}')).toEqual([]);
+    expect(view("renderItem={row => row.body}", '{body:"Ready"}')).toContain("missingField");
+    expect(view("getKey={row => row.key}", '{key:1}')).toContain("missingField");
+    const label = "👩🏽‍💻".repeat(80);
+    expect(view("", `{id:1,title:"${label}"}`)).toEqual([]);
+    expect(view("", `{id:1,title:"${label}!"}`)).toContain("longLabel");
+  });
+
+  it("checks the rendered row limit unless the collection enables virtualization", () => {
+    const rows = Array.from({length: 101}, (_, id) => `{id:"${id}",title:"Saved"}`);
+    const view = (attrs: string) => `
+      import { CollectionList } from "@vrooli/react-component-library/CollectionList/1";
+      const view = <CollectionList items={[${rows}]} ${attrs} />;
+    `;
+    for (const props of ["", "virtualize={false}", "virtualize {...overrides}"])
+      expect(check(view(props), true)).toContain("tooMany");
+    for (const props of ["virtualize", "virtualize={true}", "virtualize={{overscan:4}}"])
+      expect(check(view(props), true)).toEqual([]);
+    rows[100] = '{id:"100"}';
+    expect(check(view("virtualize"), true)).toContain("missingField");
+  });
+
   it("checks the BottomNav count on consumer JSX using the selected contract", () => {
     const view = (items: string) => `
       import { BottomNav } from "@vrooli/react-component-library/BottomNav/1";
@@ -298,6 +359,40 @@ describe("RCL usage-contract ESLint rule", () => {
       const view = <CollectionList items={records} />;
     `),
     ).toEqual([]);
+  });
+
+  it("checks label alternatives, excluding tests and formatter inputs", () => {
+    const labels = (label: string) => check(`
+      const view = <Select options={[{ value: "in_progress", label: ${label} }]} />;
+    `);
+    expect(labels('value === "" ? "Any" : value.replace(/_/g, " ")')).toEqual([]);
+    expect(labels('busy ? " " : "Ready"')).toContain("emptyLabel");
+  });
+
+  it("checks inherited action fields, overrides and each possible primary", () => {
+    const view = (primary: string) => check(`
+      const base = { id: "save", label: "Save", onSelect: save };
+      const saveAction = { ...base, primary: true };
+      const cancel = { id: "cancel", label: "Cancel", onSelect: close };
+      const actions = editing ? [saveAction, cancel] : [${primary}];
+      const view = <OverlayActionBar actions={actions} />;
+    `);
+    expect(view("{ ...cancel, primary: true }")).toEqual([]);
+    expect(view("{ ...saveAction, primary: false }")).toContain("primaryCount");
+    expect(view('{ ...saveAction, label: " " }')).toContain("emptyLabel");
+    expect(view('{ ...{ id: "save" }, primary: true }')).toContain("missingField");
+  });
+
+  it("tracks fields through mapped object spreads and respects overrides", () => {
+    const options = (row: string, body: string) => check(`
+      const source = [${row}];
+      const view = <Select options={source.map(item => (${body}))} />;
+    `);
+    const row = '{ value: "all", label: "All" }';
+    expect(options(row, 'item.value ? { ...item, label: "New" } : item')).toEqual([]);
+    expect(options(row, "{ value: dynamic(), ...item }")).toEqual([]);
+    expect(options(row, "{ ...item, value: dynamic() }")).toContain("unstableID");
+    expect(options('{ label: "None" }', "{ ...item }")).toContain("missingField");
   });
 
   it("accepts a blank Select sentinel as a stable value identity", () => {

@@ -11,25 +11,26 @@ import (
 	"react-component-library/internal/librarywalk"
 )
 
-// Evidence kinds loadStoryEvidence can judge.
+// Evidence kinds the rendered gate judges from the current story report.
 const (
 	evidenceConsole     = "console"
 	evidencePerformance = "performance"
 )
 
-// loadStoryEvidence judges what the current component-test report of each live
-// version measured of its stories' declared behavior: console errors and mount
-// performance. The report comes through Scope.StoryMeasurements, so "current" is
+var renderedEvidenceKinds = []string{evidenceConsole, evidencePerformance}
+
+// loadStoryEvidence judges the rendered gate's rules from the current component-
+// test report of each live version. The report comes through Scope.StoryMeasurements, so "current" is
 // the one rule the component-test service applies everywhere (its identity folds
 // the source revision, the story and the harness), never a second reading of the
 // report store, and a version with no current report is simply unmeasured.
-func loadStoryEvidence(scope Scope, kinds ...string) (Result, error) {
+func loadStoryEvidence(scope Scope) (Result, error) {
 	root := scope.Root
 	if scope.StoryMeasurements == nil {
 		return Result{}, nil
 	}
 	judged := map[string]bool{}
-	for _, kind := range kinds {
+	for _, kind := range renderedEvidenceKinds {
 		judged[kind] = true
 	}
 	assetIDs, err := libraryAssetIDs(root)
@@ -140,22 +141,6 @@ func mountFindings(root, assetID, subject, storyPath string, mount MountReading,
 		return []Finding{{Code: "catalog.performance_budget", AssetID: assetID, File: repoRel(root, storyPath), Message: fmt.Sprintf("story %q mountMs %.2f exceeds budget %.2f", subject, mount.MountMS, budget), Remediation: "Reduce mount work or raise the explicit budget with evidence."}}
 	}
 	return nil
-}
-
-func unmeasuredStoryGate(scope Scope) Result {
-	result, _ := UnmeasuredGate(scope.Root)
-	if len(scope.Assets) > 0 {
-		assets, err := loadLibraryAssets(scope)
-		if err == nil {
-			result.Inspected = 0
-			for _, asset := range assets {
-				if scopeReportsAsset(scope, asset.Asset.ID) {
-					result.Inspected++
-				}
-			}
-		}
-	}
-	return result
 }
 
 // isAggregateSubject reports whether a story subject is a roll-up rather than one

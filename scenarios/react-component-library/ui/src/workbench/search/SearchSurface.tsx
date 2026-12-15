@@ -12,8 +12,8 @@ import {
   Smartphone,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { SearchInput } from "@vrooli/react-component-library/SearchInput/1.1.1";
-import { SearchResults } from "@vrooli/react-component-library/SearchResults/1.0.10";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
+import { SearchResults } from "@vrooli/react-component-library/SearchResults/1";
 
 import { SearchKind, SemanticLegState, type SearchResult } from "../../api/search";
 import { useTranslation } from "../../i18n";
@@ -378,7 +378,7 @@ export function SearchSurface({
                     <span className="wb-command-icon" aria-hidden>
                       <Icon size={14} />
                     </span>
-                    <span style={{ minWidth: 0, flex: 1 }}>
+                    <span className="[min-width:0] [flex:1]">
                       <b>{result.title}</b>
                       <small>{result.subtitle || result.snippet}</small>
                     </span>

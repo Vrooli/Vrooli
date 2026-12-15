@@ -2,7 +2,6 @@ import type { TFunction } from "i18next";
 
 import type { SlotPlacement, TemplateNode } from "../templates/spec";
 import { walk } from "../templates/spec";
-import { captureEvidenceVerdict, primaryActionVerdict } from "./checks";
 import type { StudioClaim } from "./StudioInspector";
 
 export interface ClaimContext {
@@ -51,7 +50,7 @@ export function claimsFor(spec: TemplateNode, t: TFunction, context: ClaimContex
     {
       id: "primary",
       label: t("workbench.studio.checkPrimary", { defaultValue: "A primary action is declared" }),
-      verdict: primaryActionVerdict(primary),
+      verdict: primary > 0 ? "pass" : "warn",
       detail: t("workbench.studio.primaryCount", {
         defaultValue: "{{buttons}} primary buttons · {{slots}} component slots",
         buttons: primary,
@@ -76,7 +75,7 @@ export function claimsFor(spec: TemplateNode, t: TFunction, context: ClaimContex
       label: t("workbench.studio.checkEvidence", {
         defaultValue: "Capture evidence is attached",
       }),
-      verdict: captureEvidenceVerdict(false),
+      verdict: "unmeasured",
       detail: context.componentId
         ? t("workbench.studio.evidenceLiveOnly", {
             defaultValue: "Live component attached · no capture for this revision",

@@ -55,8 +55,8 @@ describe("DeviceFrame", () => {
     );
     const viewport = container.querySelector<HTMLElement>(".df-viewport");
     const content = container.querySelector<HTMLElement>(".df-content");
-    expect(viewport?.style.width).toBe("195px");
-    expect(viewport?.style.height).toBe("422px");
+    expect((viewport as HTMLElement).style.width).toBe("195px");
+    expect((viewport as HTMLElement).style.height).toBe("422px");
     expect(content?.style.width).toBe("390px");
     expect(content?.style.transform).toBe("scale(0.5)");
   });

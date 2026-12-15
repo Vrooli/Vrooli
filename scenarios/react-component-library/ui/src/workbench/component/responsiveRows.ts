@@ -1,6 +1,6 @@
 import type { Translate } from "../translate";
 import type { ContextCheckRow } from "./contextChecks";
-import { copyFor } from "./fixtureCheckCopy";
+import { copyFor } from "./fixtureChecks";
 import type { FixtureRollup, ResponsiveReading } from "./fixtureEvidence";
 
 /**

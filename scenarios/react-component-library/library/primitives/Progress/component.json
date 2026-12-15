@@ -18,7 +18,7 @@
     }
   ],
   "displayName": "Progress",
-  "draft": "1.0.9-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.0.3",
     "1.0.1",
@@ -27,7 +27,8 @@
     "1.0.0",
     "1.0.6"
   ],
-  "latest": "1.0.8",
+  "latest": "1.0.9",
   "libraryId": "react-component-library:Progress",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

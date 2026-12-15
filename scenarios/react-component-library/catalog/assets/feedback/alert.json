@@ -70,9 +70,10 @@
       "close"
     ]
   },
-  "beauty": {
-    "avoid": [
-      "color-without-semantic-purpose"
-    ]
-  }
+  "requiredStates": [
+    "default",
+    "dismissible",
+    "polite-announcement",
+    "assertive-announcement"
+  ]
 }

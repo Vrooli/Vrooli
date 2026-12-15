@@ -16,7 +16,8 @@
   "displayName": "PasswordInput",
   "draft": "",
   "evictedVersions": [
-    "2.0.0"
+    "2.0.0",
+    "2.0.3"
   ],
   "latest": "2.0.4",
   "libraryId": "react-component-library:PasswordInput",

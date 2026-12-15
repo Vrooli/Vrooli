@@ -14,6 +14,8 @@ import type { LoadedWorkspaceStudio } from "./workspaceStudioPageTypes";
 import type { WorkspaceStudioPageActionSet } from "./workspaceStudioPageActions";
 import { WorkspaceStudioLeftPane } from "./WorkspaceStudioLeftPane";
 
+import { workbenchColor } from "../color-data";
+
 vi.mock("../../api/workspaces", () => ({ listAllWorkspaceAssets: vi.fn() }));
 interface LayerProbeProps {
   onSelect: (id: string) => void;
@@ -120,7 +122,7 @@ vi.mock("../studio/StudioSystem", () => ({
     onOptionsChange,
   }: SystemProbeProps) => (
     <section>
-      <button onClick={() => onTokenChange("bg", "#123456")}>Change background</button>
+      <button onClick={() => onTokenChange("bg", workbenchColor("hex_123456"))}>Change background</button>
       <button onClick={() => onSelectNode("layer-1")}>Select system layer</button>
       <button onClick={() => onSelectFrame("desktop-frame")}>Select desktop</button>
       <button onClick={() => onOptionsChange({ radius: 12 }, "Change radius")}>
@@ -160,16 +162,16 @@ const design: DesignDocument = {
   revision: 1,
   frames: [frame],
   theme: {
-    bg: "#fff",
-    surface: "#eee",
-    surfaceAlt: "#ddd",
-    ink: "#111",
-    muted: "#666",
-    line: "#ccc",
-    accent: "#06c",
-    accentInk: "#fff",
-    accentSoft: "#def",
-    secondary: "#456",
+    bg: workbenchColor("hex_fff"),
+    surface: workbenchColor("hex_eee"),
+    surfaceAlt: workbenchColor("hex_ddd"),
+    ink: workbenchColor("hex_111"),
+    muted: workbenchColor("hex_666"),
+    line: workbenchColor("hex_ccc"),
+    accent: workbenchColor("hex_06c"),
+    accentInk: workbenchColor("hex_fff"),
+    accentSoft: workbenchColor("hex_def"),
+    secondary: workbenchColor("hex_456"),
   },
 };
 const asset = {
@@ -292,7 +294,7 @@ describe("WorkspaceStudioLeftPane", () => {
     const { props } = renderPane("system");
     fireEvent.click(screen.getByRole("button", { name: "Change background" }));
     expect(props.studio.updateTheme).toHaveBeenCalledWith(
-      { bg: "#123456" },
+      { bg: workbenchColor("hex_123456") },
       "workbench.studio.editTokenAction",
       "theme:bg",
     );

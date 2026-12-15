@@ -19,7 +19,7 @@
     }
   ],
   "displayName": "Sortable",
-  "draft": "1.1.5-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.0.5",
     "1.0.3",
@@ -29,9 +29,12 @@
     "1.0.8",
     "1.0.9",
     "1.1.0",
-    "1.1.1"
+    "1.1.1",
+    "1.1.3",
+    "1.1.2"
   ],
-  "latest": "1.1.4",
+  "latest": "1.1.5",
   "libraryId": "react-component-library:Sortable",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

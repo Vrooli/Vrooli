@@ -12,9 +12,9 @@
   "description": "The focused metric with value, label, comparison, trend, confidence, loading treatment, locale-aware formatting, and accessible context for what the number means.",
   "designStyles": [
     {
-      "styleId": "vrooli-command-display",
       "affinity": "compatible",
-      "reason": "Its wall scale and provenance treatment fit the immersive figure contract."
+      "reason": "Its wall scale and provenance treatment fit the immersive figure contract.",
+      "styleId": "vrooli-command-display"
     }
   ],
   "displayName": "Stat",
@@ -26,7 +26,8 @@
     "1.0.4",
     "1.0.5",
     "1.0.6",
-    "1.0.7"
+    "1.0.7",
+    "1.0.8"
   ],
   "latest": "1.0.9",
   "libraryId": "react-component-library:Stat",

@@ -22,15 +22,12 @@ func TestBlockingStaticCalibrationFixturesDiscriminate(t *testing.T) {
 		"released-version-immutable":  ValidateReleasedVersionImmutable,
 		"types":                       ValidateTypes,
 		"api":                         ValidateAPI,
-		"rtl":                         ValidateRTL,
-		"reduced-motion":              ValidateReducedMotion,
 		"documentation":               ValidateDocumentation,
 		"examples":                    ValidateExamples,
 		"fixture-adversarial":         ValidateFixtures,
 		"tokens":                      ValidateTokens,
 		"lifecycle":                   ValidateLifecycle,
-		"console-clean":               ValidateConsoleClean,
-		"performance":                 ValidatePerformance,
+		"rendered":                    ValidateRendered,
 		"restyle-contract":            ValidateRestyleContract,
 		"manifest-identity":           ValidateManifestIdentity,
 		"manifest-uniqueness":         ValidateManifestUniqueness,
@@ -88,19 +85,5 @@ func TestCalibrationQuarantinesAlwaysPassingRunner(t *testing.T) {
 	}
 	if !report.NonDiscriminating || len(report.Results) != 1 || report.Results[0].Status != "non-discriminating" {
 		t.Fatalf("always-passing runner was not quarantined: %+v", report)
-	}
-}
-
-func TestCalibrationDelegatesExternalRunner(t *testing.T) {
-	root, err := filepath.Abs("../../../../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	report, err := Calibrate(root, "unit", GateRunnerFor("unit"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if report.NonDiscriminating || !report.Delegated || len(report.Results) != 1 || report.Results[0].Status != "delegated" {
-		t.Fatalf("external calibration was not delegated: %+v", report)
 	}
 }

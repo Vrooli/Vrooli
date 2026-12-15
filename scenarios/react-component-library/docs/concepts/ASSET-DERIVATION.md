@@ -1,6 +1,5 @@
 # Asset derivation
 
-Behavioral claims are current only within the specific checks in the register. Other guidance and unverified descriptions below are **design intent**, not claims of current implementation. See the [behavior claim register](../internal/TESTING.md#behavior-claim-register).
 
 The catalog records desired capabilities. Versioned library source records implementations. `component.json` holds stable library identity and lifecycle pointers; authoring operations maintain it. A source stamp identifies the library asset and does not replace its manifest or its catalog declaration.
 

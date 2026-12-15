@@ -21,7 +21,7 @@
     }
   ],
   "displayName": "Chart",
-  "draft": "1.0.16-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.0.5",
     "1.0.3",
@@ -30,9 +30,12 @@
     "1.0.7",
     "1.0.8",
     "1.0.1",
-    "1.0.10"
+    "1.0.10",
+    "1.0.13",
+    "1.0.12"
   ],
-  "latest": "1.0.15",
+  "latest": "1.0.16",
   "libraryId": "react-component-library:Chart",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

@@ -24,8 +24,8 @@ func TestResolveRuleSetIncludesKindAndAssetDeclarations(t *testing.T) {
 	for _, binding := range bindings {
 		seen[binding.GateID] = binding
 	}
-	if got, ok := seen["performance"]; !ok || got.Source != RuleSourceAsset || got.DeclaredIn == "" {
-		t.Fatalf("performance binding = %+v, want asset provenance", got)
+	if got, ok := seen["rendered"]; !ok || got.Source != RuleSourceAsset || got.DeclaredIn == "" {
+		t.Fatalf("rendered binding = %+v, want asset provenance", got)
 	}
 	if got, ok := seen["composition"]; !ok || got.Source != RuleSourceKind {
 		t.Fatalf("composition binding = %+v, want kind provenance", got)
@@ -42,7 +42,7 @@ func TestResolveRuleSetRequiresCountableValidOptOutReasons(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(assetDir, "button.json")
-	definitions := []GateDefinition{{ID: "responsive", Tier: "asset-quality", Rung: RungVerified, Blocking: true, AppliesTo: []string{"component"}}}
+	definitions := []GateDefinition{{ID: "fixture-checks", Tier: "asset-quality", Rung: RungVerified, Blocking: true, AppliesTo: []string{"component"}}}
 	asset := Asset{ID: "controls.button", Kind: "component", Maturity: "implemented"}
 	write := func(optOuts string) {
 		t.Helper()
@@ -52,24 +52,24 @@ func TestResolveRuleSetRequiresCountableValidOptOutReasons(t *testing.T) {
 		}
 	}
 	t.Run("valid opt-out resolves out of active checks", func(t *testing.T) {
-		write(`[{"gate":"responsive","reason":"This source-only asset has no rendered surface."}]`)
+		write(`[{"gate":"fixture-checks","reason":"This source-only asset has no rendered surface."}]`)
 		bindings, err := ResolveRuleSetFor(catalogRoot, asset, definitions)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, binding := range bindings {
-			if binding.GateID == "responsive" {
+			if binding.GateID == "fixture-checks" {
 				t.Fatal("opted-out gate remained active")
 			}
 		}
 	})
 	for name, value := range map[string]string{
-		"missing reason":    `[{"gate":"responsive"}]`,
-		"short reason":      `[{"gate":"responsive","reason":"not applicable"}]`,
+		"missing reason":    `[{"gate":"fixture-checks"}]`,
+		"short reason":      `[{"gate":"fixture-checks","reason":"not applicable"}]`,
 		"unknown gate":      `[{"gate":"missing","reason":"This gate does not exist in this catalog."}]`,
 		"not a default":     `[{"gate":"other","reason":"This source-only asset has no rendered surface."}]`,
-		"duplicate":         `[{"gate":"responsive","reason":"This source-only asset has no rendered surface."},{"gate":"responsive","reason":"The second declaration is a duplicate."}]`,
-		"blocking maturity": `[{"gate":"responsive","reason":"This source-only asset has no rendered surface."}]`,
+		"duplicate":         `[{"gate":"fixture-checks","reason":"This source-only asset has no rendered surface."},{"gate":"fixture-checks","reason":"The second declaration is a duplicate."}]`,
+		"blocking maturity": `[{"gate":"fixture-checks","reason":"This source-only asset has no rendered surface."}]`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			current := definitions

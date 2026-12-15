@@ -105,7 +105,7 @@ export function CatalogToolbar({
         ]}
       />
 
-      <div style={{ height: 12 }} />
+      <div className="[height:12px]" />
 
       <div className="wb-filterbar">
         <SearchBox
@@ -117,7 +117,7 @@ export function CatalogToolbar({
           })}
           shortcut={t("workbench.components.searchKey", { defaultValue: "/" })}
         />
-        <div className="wb-row" style={{ flexWrap: "wrap" }}>
+        <div className="wb-row [flex-wrap:wrap]" >
           <button
             type="button"
             onClick={() => setStatus("all")}

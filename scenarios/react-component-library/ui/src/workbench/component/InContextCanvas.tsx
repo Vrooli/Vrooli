@@ -217,10 +217,10 @@ export function InContextCanvas({
                     key={`${index}-${Math.round(mark.x)}-${Math.round(mark.y)}`}
                     className="ic-mark"
                     style={{
-                      left: Math.round(mark.x),
-                      top: Math.round(mark.y),
-                      width: Math.max(1, Math.round(mark.w)),
-                      height: Math.max(1, Math.round(mark.h)),
+                      left: `${Math.round(mark.x)}px`,
+                      top: `${Math.round(mark.y)}px`,
+                      width: `${Math.max(1, Math.round(mark.w))}px`,
+                      height: `${Math.max(1, Math.round(mark.h))}px`,
                     }}
                   />
                 ))}
@@ -300,9 +300,8 @@ export function InContextCanvas({
         {REFERENCE_WIDTHS.map((width) => (
           <div
             key={width}
-            className="ic-probe-frame"
             dir={environment.direction}
-            style={{ width }}
+            className={`ic-probe-frame is-${width}`}
             data-ic-probe={width}
           >
             <TemplateRenderer template={template} spec={renderSpec} mode="preview" />

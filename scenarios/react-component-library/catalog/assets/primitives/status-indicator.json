@@ -62,10 +62,5 @@
       ]
     }
   },
-  "beauty": {
-    "avoid": [
-      "color-without-semantic-purpose"
-    ]
-  },
   "rationale": "Certainty and urgency are orthogonal, and for a system full of agent and async work the distinction is load-bearing: an agent predicting a failure must not render identically to a failure that happened."
 }

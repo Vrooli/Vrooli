@@ -98,7 +98,7 @@
     ]
   },
   "qualityGates": [
-    "performance"
+    "rendered"
   ],
   "rationale": "The framework carries the parts that are wrong in most chart usage: the accessible textual equivalent, the empty and partial states, and colour that survives high-contrast mode. The engine underneath is replaceable and deliberately not in the base bundle."
 }

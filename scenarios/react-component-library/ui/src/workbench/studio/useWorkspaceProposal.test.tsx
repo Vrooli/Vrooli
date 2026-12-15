@@ -8,6 +8,8 @@ import { node } from "../templates/spec";
 import type { StudioProposal } from "./proposal";
 import { useWorkspaceProposal } from "./useWorkspaceProposal";
 
+import { workbenchColor } from "../color-data";
+
 type Apply = Parameters<typeof useWorkspaceProposal>[0]["apply"];
 
 function fixture() {
@@ -140,7 +142,7 @@ describe("useWorkspaceProposal", () => {
     const current = fixture();
     const { result, apply } = setup(current.workspace);
     const themed = proposal(current.signature, {
-      operations: [{ kind: "setTheme", key: "accent", value: "#123abc" }],
+      operations: [{ kind: "setTheme", key: "accent", value: workbenchColor("hex_123abc") }],
     });
 
     expect(result.current(themed)).toEqual({ ok: true });
@@ -148,7 +150,7 @@ describe("useWorkspaceProposal", () => {
     if (!change) throw new Error("theme change was not provided");
     const draft = structuredClone(current.workspace);
     change(draft);
-    expect(JSON.parse(draft.themeJson).accent).toBe("#123abc");
+    expect(JSON.parse(draft.themeJson).accent).toBe(workbenchColor("hex_123abc"));
   });
 
   it("returns actionable invalid results for rejected patches and malformed operations", () => {

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
   "assetKind": "component",
-  "catalogId": "react-component-library:VoiceInputButton",
+  "catalogId": "controls.voice-input-button",
   "deprecatedVersions": [
     "4.1.0",
     "4.2.0",
@@ -28,7 +28,8 @@
     "4.1.0",
     "4.3.2",
     "4.3.3",
-    "4.3.1"
+    "4.3.1",
+    "4.3.4"
   ],
   "latest": "4.3.5",
   "libraryId": "react-component-library:VoiceInputButton",

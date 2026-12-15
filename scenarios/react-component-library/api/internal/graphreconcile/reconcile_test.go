@@ -60,6 +60,46 @@ func TestCompareUnpinnedImport(t *testing.T) {
 	}
 }
 
+func TestLoadImplementationsIncludesLatestAndDraftDependencyLocks(t *testing.T) {
+	libraryDir := t.TempDir()
+	assetDir := filepath.Join(libraryDir, "components", "CollapsibleRegion")
+	for _, version := range []string{"1.0.4", "1.0.5-draft.1"} {
+		if err := os.MkdirAll(filepath.Join(assetDir, "versions", version), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	manifest := `{"catalogId":"motion.collapsible-region","libraryId":"react-component-library:CollapsibleRegion","latest":"1.0.4","draft":"1.0.5-draft.1"}`
+	if err := os.WriteFile(filepath.Join(assetDir, "component.json"), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	locks := map[string]string{
+		"1.0.4":         `{"dependencies":[{"libraryId":"react-component-library:ClassMerge"}]}`,
+		"1.0.5-draft.1": `{"dependencies":[{"libraryId":"react-component-library:ClassMerge"},{"libraryId":"react-component-library:Presence"}]}`,
+	}
+	for version, body := range locks {
+		if err := os.WriteFile(filepath.Join(assetDir, "versions", version, "dependencies.json"), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	implementations, err := loadImplementations(libraryDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(implementations) != 1 {
+		t.Fatalf("implementation count = %d, want 1", len(implementations))
+	}
+	got := map[string]bool{}
+	for _, dependency := range implementations[0].Dependencies {
+		got[dependency] = true
+	}
+	for _, dependency := range []string{"react-component-library:ClassMerge", "react-component-library:Presence"} {
+		if !got[dependency] {
+			t.Errorf("dependency %q missing from release+draft pins: %#v", dependency, implementations[0].Dependencies)
+		}
+	}
+}
+
 func TestImportEdgesByAssetUsesSharedGraphProjection(t *testing.T) {
 	report := &facts.CodeFactsReport{
 		Target: &facts.TargetContext{RootPath: "/repo/ui/.graph-project"},

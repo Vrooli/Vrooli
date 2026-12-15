@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
   "assetKind": "component",
-  "catalogId": "react-component-library:ExperienceSurface",
+  "catalogId": "templates.experience-surface",
   "deprecatedVersions": [
     "1.0.0",
     "1.0.1",

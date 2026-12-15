@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { readLegacyTemplateForMigration } from "./readLegacyTemplate";
 
+import { workbenchColor } from "../color-data";
+
 describe("readLegacyTemplateForMigration", () => {
   beforeEach(() => window.localStorage.clear());
 
@@ -10,7 +12,7 @@ describe("readLegacyTemplateForMigration", () => {
       id: "custom-old",
       name: "Custom old",
       spec: { id: "page", type: "page", props: {} },
-      palette: { ink: "#111" },
+      palette: { ink: workbenchColor("hex_111") },
     };
     window.localStorage.setItem("rcl.workbench.templates.v1", JSON.stringify([cached]));
 

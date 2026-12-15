@@ -15,17 +15,18 @@ const GroupName = "components"
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
 	bindings := map[string]cliapp.PrimitiveHandler{
-		"ComponentAuthoringService.RetireComponent":         cliapp.ProtoMutationOutcome(h.retireCall, h.retireReport, retireOutcome),
-		"ComponentsService.ListComponents":                  cliapp.ProtoList(h.listCall, h.listReport),
-		"ComponentsService.GetComponent":                    cliapp.ProtoList(h.getCall, h.getReport),
-		"ComponentAuthoringService.IngestComponent":         cliapp.ProtoMutation(h.ingestCall, h.ingestReport),
-		"ComponentAuthoringService.BeginComponentVersion":   cliapp.ProtoMutation(h.versionBeginCall, h.versionBeginReport),
-		"VersionLifecycleService.CleanupDraft":              cliapp.ProtoMutationOutcome(h.discardCall, h.discardReport, discardOutcome),
-		"ComponentAuthoringService.CheckComponentVersion":   cliapp.ProtoListOutcome(h.versionCheckCall, h.versionCheckReport, versionCheckOutcome),
-		"ComponentAuthoringService.PublishComponentVersion": cliapp.ProtoMutation(h.versionPublishCall, h.versionPublishReport),
-		"ComponentAuthoringService.UpdateComponentContent":  cliapp.ProtoMutation(h.contentSetCall, h.contentSetReport),
-		"ComponentAuthoringService.DeleteComponentContent":  cliapp.ProtoMutation(h.contentDeleteCall, h.contentDeleteReport),
-		"ComponentAuthoringService.UpdateComponentManifest": cliapp.ProtoMutation(h.manifestUpdateCall, h.manifestUpdateReport),
+		"ComponentAuthoringService.RetireComponent":          cliapp.ProtoMutationOutcome(h.retireCall, h.retireReport, retireOutcome),
+		"ComponentsService.ListComponents":                   cliapp.ProtoList(h.listCall, h.listReport),
+		"ComponentsService.GetComponent":                     cliapp.ProtoList(h.getCall, h.getReport),
+		"ComponentAuthoringService.IngestComponent":          cliapp.ProtoMutation(h.ingestCall, h.ingestReport),
+		"ComponentAuthoringService.BeginComponentVersion":    cliapp.ProtoMutation(h.versionBeginCall, h.versionBeginReport),
+		"VersionLifecycleService.CleanupDraft":               cliapp.ProtoMutationOutcome(h.discardCall, h.discardReport, discardOutcome),
+		"ComponentAuthoringService.CheckComponentVersion":    cliapp.ProtoListOutcome(h.versionCheckCall, h.versionCheckReport, versionCheckOutcome),
+		"ComponentAuthoringService.PublishComponentVersion":  cliapp.ProtoMutation(h.versionPublishCall, h.versionPublishReport),
+		"ComponentAuthoringService.UpdateComponentContent":   cliapp.ProtoMutation(h.contentSetCall, h.contentSetReport),
+		"ComponentAuthoringService.DeleteComponentContent":   cliapp.ProtoMutation(h.contentDeleteCall, h.contentDeleteReport),
+		"ComponentAuthoringService.GenerateComponentStories": cliapp.ProtoMutation(h.storyGenerateCall, h.storyGenerateReport),
+		"ComponentAuthoringService.UpdateComponentManifest":  cliapp.ProtoMutation(h.manifestUpdateCall, h.manifestUpdateReport),
 		"ComponentTestsService.RunComponentTest": cliapp.ProtoMutationOutcome(h.testCall, h.testReport, func(_ cliapp.OperationContext, resp *componenttestsv1.RunComponentTestResponse) error {
 			return testOutcome(resp)
 		}),

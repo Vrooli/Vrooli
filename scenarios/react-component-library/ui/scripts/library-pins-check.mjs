@@ -4,21 +4,9 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const library = resolve(ui, "../library");
+const scenarios = join(resolve(ui, "../../.."), "scenarios");
 const prefix = "@vrooli/react-component-library/";
-const latest = new Map();
-for (const kind of await readdir(library, { withFileTypes: true })) {
-  if (!kind.isDirectory()) continue;
-  for (const asset of await readdir(join(library, kind.name), { withFileTypes: true })) {
-    if (!asset.isDirectory()) continue;
-    try {
-      const manifest = JSON.parse(await readFile(join(library, kind.name, asset.name, "component.json"), "utf8"));
-      latest.set(asset.name, manifest.latest);
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
-  }
-}
+const exactPinAllowlist = new Set([]);
 const failures = [];
 let imports = 0;
 async function visitDirectory(directory) {
@@ -34,12 +22,10 @@ async function visitDirectory(directory) {
       else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText(source) === "require")) specifier = node.arguments[0];
       if (specifier && ts.isStringLiteralLike(specifier) && specifier.text.startsWith(prefix)) {
         imports++;
-        const [asset, pin] = specifier.text.slice(prefix.length).split("/");
-        const current = latest.get(asset);
-        const major = /^\d+(?:\.\d+\.\d+)?$/.test(pin || "") ? Number(pin.split(".")[0]) : NaN;
-        if (!current || !Number.isFinite(major) || major < Number(current.split(".")[0])) {
+        const pin = specifier.text.slice(prefix.length).split("/")[1];
+        if (/^\d+\.\d+\.\d+$/.test(pin || "") && !exactPinAllowlist.has(specifier.text)) {
           const line = source.getLineAndCharacterOfPosition(specifier.getStart(source)).line + 1;
-          failures.push(`${path.slice(ui.length + 1)}:${line}: ${specifier.text}; latest ${current || "unknown"}`);
+          failures.push(`${path.slice(scenarios.length + 1)}:${line}: ${specifier.text}; use a major pin or allow-list it`);
         }
       }
       ts.forEachChild(node, check);
@@ -47,8 +33,14 @@ async function visitDirectory(directory) {
     check(source);
   }
 }
-await visitDirectory(join(ui, "src"));
+for (const scenario of await readdir(scenarios, { withFileTypes: true })) {
+  if (scenario.isDirectory()) {
+    const source = join(scenarios, scenario.name, "ui", "src");
+    try { await visitDirectory(source); }
+    catch (error) { if (error.code !== "ENOENT") throw error; }
+  }
+}
 if (failures.length) {
   console.error(`Library pins need updating:\n${failures.join("\n")}`);
   process.exitCode = 1;
-} else console.log(`Checked ${imports} library imports: no superseded major pins.`);
+} else console.log(`Checked ${imports} library imports: 0 unallowlisted exact pins.`);

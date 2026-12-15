@@ -54,10 +54,9 @@ type EvidenceStore struct {
 }
 
 // ExperienceCapture is the small, durable portion of an Experience Manager
-// reconciliation record needed by catalog coverage. It deliberately keeps
-// the claim type and capture metadata: a passing accessibility claim must not
-// be mistaken for a visual capture, and one viewport must not be mistaken for
-// responsive coverage.
+// reconciliation record needed by catalog coverage. It keeps the claim type
+// and capture metadata so claim evidence and captured render evidence stay
+// distinct.
 type ExperienceCapture struct {
 	AssetID        string
 	Target         string

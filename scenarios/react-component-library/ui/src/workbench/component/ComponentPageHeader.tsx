@@ -109,12 +109,12 @@ export function ComponentPageHeader({
   return (
     <>
       <header className="wb-comp-head">
-        <div className="wb-row" style={{ flexWrap: "wrap", gap: 6 }}>
+        <div className="wb-row [flex-wrap:wrap] [gap:6px]" >
           <Link to={appRoutes.components} className="wb-muted wb-small">
             {t("workbench.component.breadcrumbComponents", { defaultValue: "Components" })}
           </Link>
           {breadcrumb.map((part) => (
-            <span key={part} className="wb-row" style={{ gap: 6 }}>
+            <span key={part} className="wb-row [gap:6px]" >
               <span className="wb-muted-2">/</span>
               <span className="wb-muted wb-small">{part}</span>
             </span>
@@ -122,7 +122,7 @@ export function ComponentPageHeader({
         </div>
 
         <div className="wb-comp-title-row">
-          <div style={{ minWidth: 0 }}>
+          <div className="[min-width:0]">
             <h1 className="wb-comp-title">{asset.displayName}</h1>
             <p className="wb-comp-desc">{asset.description}</p>
           </div>
@@ -198,7 +198,7 @@ export function ComponentPageHeader({
       </header>
 
       <div className="wb-modebar">
-        <div className="wb-row" style={{ flexWrap: "wrap" }}>
+        <div className="wb-row [flex-wrap:wrap]" >
           <Segmented
             label={t("workbench.component.mode", { defaultValue: "Component mode" })}
             value={mode}
@@ -220,8 +220,7 @@ export function ComponentPageHeader({
             onChange={(event) => {
               const story = stories.find((entry) => entry.id === event.target.value);
               if (story) onChooseStory(story);
-            }}
-            style={{ width: "auto", minWidth: 170 }}
+            }} className="[width:auto] [min-width:170px]"
           >
             {stories.length === 0 ? (
               <option value="">
@@ -239,7 +238,7 @@ export function ComponentPageHeader({
             {t("workbench.component.reloadPreview", { defaultValue: "Reload preview" })}
           </button>
         </div>
-        <div className="wb-row" style={{ flexWrap: "wrap" }}>
+        <div className="wb-row [flex-wrap:wrap]" >
           <FitSummary summary={fitSummary} />
           {measuredUnderNote ? (
             <span className="wb-measured-under" data-testid="fit-measured-under">

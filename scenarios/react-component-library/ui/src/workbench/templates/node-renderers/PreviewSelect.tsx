@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Select, type SelectOption } from "@vrooli/react-component-library/Select/1.3.25";
+import { Select, type SelectOption } from "@vrooli/react-component-library/Select/2";
 
 export function PreviewSelect({
   label,

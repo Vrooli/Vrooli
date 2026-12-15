@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { parseHtml } from "./htmlImport";
 import { walk, type TemplateNode } from "../templates/spec";
 
+import { workbenchColor } from "../color-data";
+
 function collect(spec: TemplateNode, type: string): TemplateNode[] {
   const found: TemplateNode[] = [];
   walk(spec, (layer) => {
@@ -70,37 +72,37 @@ describe("HTML import boundary behavior", () => {
 
   it("supports attribute generated pseudo copy and ignores unsupported pseudo content", () => {
     const parsed = parseHtml('<p data-label="New" class="copy">Announcement</p>', undefined, [
-      ".copy::before { content: attr(data-label); color: #123; } .copy::after { content: counter(step); }",
+      `.copy::before { content: attr(data-label); color: ${workbenchColor("hex_123")}; } .copy::after { content: counter(step); }`,
     ]);
     const spec = parsed.regionSpec(null);
     const text = collect(spec, "text");
 
     expect(text.map((layer) => layer.props.text)).toEqual(["Announcement", "New"]);
-    expect(text[1]?.props.css).toContain('"color":"#123"');
+    expect(text[1]?.props.css).toContain(`"color":"${workbenchColor("hex_123")}"`);
   });
 
   it("uses visual-only pseudo layers for empty quoted content and skips none content", () => {
     const parsed = parseHtml("<div class='mark'></div>", undefined, [
-      '.mark::before { content: ""; width: 8px; background: #abc; } .mark::after { content: none; }',
+      `.mark::before { content: ""; width: 8px; background: ${workbenchColor("hex_abc")}; } .mark::after { content: none; }`,
     ]);
     const spec = parsed.regionSpec(null);
     const surfaces = collect(spec, "surface");
 
     expect(surfaces).toHaveLength(1);
     expect(surfaces[0]?.props.label).toBe("::before");
-    expect(surfaces[0]?.props.css).toContain('"background":"#abc"');
+    expect(surfaces[0]?.props.css).toContain(`"background":"${workbenchColor("hex_abc")}"`);
   });
 
   it("preserves explicit CSS cascade order and lets safe inline declarations win", () => {
     const parsed = parseHtml(
-      '<p id="title" class="copy" style="color: #789; font-weight: 700">Copy</p>',
+      `<p id="title" class="copy" style="color: ${workbenchColor("hex_789")}; font-weight: 700">Copy</p>`,
       undefined,
       ["p { color: red } .copy { color: green } #title { color: blue }"],
     );
     const text = collect(parsed.regionSpec(null), "text")[0];
 
     expect(JSON.parse(String(text?.props.css))).toMatchObject({
-      color: "#789",
+      color: workbenchColor("hex_789"),
       "font-weight": "700",
     });
   });
@@ -131,13 +133,13 @@ describe("HTML import boundary behavior", () => {
       '<svg viewBox="0 0 10 10"><defs><linearGradient id="paint"><stop offset="0"/></linearGradient></defs><path class="shape" d="M0 0h5v5z"/></svg>',
       undefined,
       [
-        '.shape { fill: var(--missing, #abc); stroke: url("#paint"); width: url(#paint); filter: url(https://remote.invalid/filter.svg#blur); }',
+        `.shape { fill: var(--missing, ${workbenchColor("hex_abc")}); stroke: url("#paint"); width: url(#paint); filter: url(https://remote.invalid/filter.svg#blur); }`,
       ],
     );
     const image = collect(parsed.regionSpec(null), "image")[0];
     const previewSvg = atob(String(image?.props.src).split(",")[1] || "");
 
-    expect(previewSvg).toContain('fill="#abc"');
+    expect(previewSvg).toContain(`fill="${workbenchColor("hex_abc")}"`);
     expect(previewSvg).toContain('stroke="url(&quot;#paint&quot;)"');
     expect(previewSvg).not.toContain('width="url(#paint)"');
     expect(previewSvg).not.toContain("remote.invalid");

@@ -10,9 +10,9 @@
   "description": "A concise live status for pending account synchronization.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "PendingSyncBadge",
@@ -20,7 +20,9 @@
   "evictedVersions": [
     "1.0.2",
     "1.0.3",
-    "1.0.4"
+    "1.0.4",
+    "1.0.6",
+    "1.0.5"
   ],
   "latest": "1.0.7",
   "libraryId": "react-component-library:PendingSyncBadge",

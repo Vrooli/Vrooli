@@ -31,7 +31,7 @@
   padding: 10px;
   border: 1px solid var(--wb-line);
   border-radius: var(--wb-r);
-  background: #100d13;
+  background: var(--wb-role-review-wb-board-col-background);
 }
 
 .wb-board-head {
@@ -52,7 +52,7 @@
   padding: 11px;
   border: 1px solid var(--wb-line);
   border-radius: 10px;
-  background: var(--wb-surface);
+  background: var(--wb-panel);
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -134,7 +134,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(4, 3, 7, 0.72);
+  background: var(--wb-role-review-wb-help-layer-background);
   backdrop-filter: blur(6px);
 }
 
@@ -307,7 +307,7 @@
   padding: 8px 10px;
   border: 1px solid var(--wb-line);
   border-radius: 8px;
-  background: #0d1018;
+  background: var(--wb-role-review-wb-evidence-row-background);
   font-size: 11px;
 }
 

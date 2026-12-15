@@ -1,6 +1,5 @@
 # Asset authoring and Preview composition
 
-Behavioral claims are current only within the specific checks in the register. Other guidance and unverified descriptions below are **design intent**, not claims of current implementation. See the [behavior claim register](../internal/TESTING.md#behavior-claim-register).
 
 This guide defines the production standard for catalog assets and their
 stories. It is the operational companion to

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
   "assetKind": "component",
-  "catalogId": "react-component-library:CommandCenterShell",
+  "catalogId": "ai.command-center-shell",
   "deprecatedVersions": [
     "1.0.0",
     "1.0.1",
@@ -11,9 +11,9 @@
   "description": "Reusable command center shell component implementation for the React component library.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "Command Center Shell",
@@ -21,7 +21,9 @@
   "evictedVersions": [
     "1.0.0",
     "1.0.3",
-    "1.0.2"
+    "1.0.2",
+    "1.0.5",
+    "1.0.4"
   ],
   "latest": "1.0.6",
   "libraryId": "react-component-library:CommandCenterShell",

@@ -39,12 +39,7 @@
         "reason": "User-facing copy resolves through the adopting host locale bridge."
       }
     ],
-    "suggests": [
-      {
-        "asset": "visualization.sparkline",
-        "reason": "A trend line helps where history matters and is clutter where it does not."
-      }
-    ]
+    "suggests": []
   },
   "requiredCapabilities": [
     "accessible-naming",
@@ -60,10 +55,5 @@
     "stale",
     "request-error"
   ],
-  "beauty": {
-    "avoid": [
-      "uniform-card-grid"
-    ]
-  },
   "rationale": "One of the few legitimate uses of Card: a metric tile is a genuinely framed object. The avoid constraint guards the failure mode of twelve identical tiles in a grid, which is the default shape of a mediocre dashboard."
 }

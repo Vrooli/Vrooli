@@ -116,10 +116,6 @@ func ModuleFromRepositoryWithCaptureAndComparer(repository domain.Repository, lo
 	return moduleFromHandler(handler)
 }
 
-func moduleFromRepository(repository domain.Repository) module.Module {
-	return moduleFromHandler(NewHandler(repository, nil))
-}
-
 func moduleFromHandler(handler *Handler) module.Module {
 	connectPath, connectHandler := workspaceconnect.NewWorkspaceServiceHandler(handler)
 	visualPath, visualHandler := visualconnect.NewWorkspaceVisualComparisonServiceHandler(handler)

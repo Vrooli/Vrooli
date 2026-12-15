@@ -291,13 +291,15 @@ func loadImplementations(dir string) ([]implementation, error) {
 			// `component.json.dependencies[]` was retired in favour of the
 			// per-version lock, so reading it here reported every asset as
 			// "manifest-empty" and made this blocking gate vacuous across the
-			// whole corpus. The lock beside the latest version is the record
-			// that actually exists.
-			deps, err := latestVersionLockDependencies(filepath.Dir(path), raw.Latest)
-			if err != nil {
-				return nil, err
+			// whole corpus. Per-version locks are the dependency record that
+			// actually exists.
+			for _, version := range []string{raw.Latest, raw.Draft} {
+				deps, err := versionLockDependencies(filepath.Dir(path), version)
+				if err != nil {
+					return nil, err
+				}
+				impl.Dependencies = append(impl.Dependencies, deps...)
 			}
-			impl.Dependencies = deps
 			if len(impl.Dependencies) == 0 {
 				// A manifest with no lock is the legacy shape; fall back so a
 				// tree mid-migration still reports what it can.
@@ -509,15 +511,15 @@ func extractionCause(err error, stderr string) string {
 	return "code-facts could not provide an import graph: " + detail
 }
 
-// latestVersionLockDependencies reads the generated per-version lock beside an
-// asset's latest release and returns the library ids it pins. A missing lock
-// yields no dependencies rather than an error: preview harnesses and fixtures
-// legitimately carry none.
-func latestVersionLockDependencies(assetDir, latest string) ([]string, error) {
-	if strings.TrimSpace(latest) == "" {
+// versionLockDependencies reads the generated dependency lock for one version.
+// Reconciliation includes both the latest release and open draft because the
+// source-import view covers both; omitting the draft lock makes a correct draft
+// import look unpinned. A missing lock means that version has no dependencies.
+func versionLockDependencies(assetDir, version string) ([]string, error) {
+	if strings.TrimSpace(version) == "" {
 		return nil, nil
 	}
-	lockPath := filepath.Join(assetDir, "versions", latest, "dependencies.json")
+	lockPath := filepath.Join(assetDir, "versions", version, "dependencies.json")
 	data, err := rootedReadFile(filepath.Dir(assetDir), lockPath)
 	if err != nil {
 		if os.IsNotExist(err) {

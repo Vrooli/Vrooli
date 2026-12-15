@@ -9,6 +9,8 @@ description: Design intent for the library workbench; runtime values are owned b
 
 This document records **design intent**, not current behavior or another authored token palette. Runtime token values come from BaseStyles and its generated consumers; app-local geometry lives in `ui/src/app-tokens.css`. See the [token contract](docs/reference/token-contract.md) and [checked behavior register](docs/internal/TESTING.md#behavior-claim-register). Recommendations below require focused checks and visual review before being claimed as delivered.
 
+Avoid rules and human design judgments live in the [rule registry](../../packages/design-floors/catalog/source-rules) and [judgment records](../../packages/design-floors/catalog/judgments).
+
 ## 2026-11-18 — Workbench redesign direction: D · Nocturne
 
 The operator selected **D · Nocturne** for the workbench. Nocturne is a warm, dark editorial chrome: deep charcoal/plum surfaces, amber signal and selection, ice-blue secondary emphasis, serif display headings, sans working UI and mono metadata. Its current product map is five destinations — Start, Library, Design, Review and Stats — plus the Component, Preview, New and Settings object routes. The historical eleven-page map (Home, Components, Component, Design, Review, Coverage, Capabilities, Activity, Settings, Create and Preview) is recorded in [WORKBENCH-REDESIGN.md](docs/concepts/WORKBENCH-REDESIGN.md); the superseding IA is [WORKBENCH-MATURATION.md](docs/concepts/WORKBENCH-MATURATION.md). The Component page has **Fixtures** and **In context** modes plus an **Asset data** drawer; evidence is ambient rather than a seven-tab maze. The shell, pages, studio and eight page templates are implemented in `ui/src/workbench/`. The full page map, data contracts and migration plan are in [WORKBENCH-REDESIGN.md](docs/concepts/WORKBENCH-REDESIGN.md).
@@ -31,7 +33,7 @@ Desktop layouts should maximize screen space. Sidebars and inspector panels sit 
 
 Mobile layouts are not shrunken desktop layouts. Sidebars become full-width drawers or route-level panels. Main route navigation may become bottom navigation when it replaces desktop sidebar or header navigation. Complex dialogs become full-screen panels or bottom sheets, especially when they contain forms, review steps, filters, file actions, or multi-step decisions. Mobile primary actions should live near the bottom edge, respect safe-area insets, and support optional left-handed or right-handed placement when the action is frequent.
 
-Use cards only for repeated records, focused tools, modals, and intentionally framed objects. Do not wrap whole page sections in floating cards. Keep page-level structure unframed unless the content is a true object or tool.
+Use cards only for repeated records, focused tools, modals, and intentionally framed objects.
 
 ## Color
 
@@ -39,7 +41,7 @@ Default presentation is light mode with a neutral work surface and optional dark
 
 Use neutral slate surfaces as the dominant base. Use blue for primary commands and selected navigation, cyan for technical emphasis, green for success or completed work, amber for warnings or pending attention, and red for destructive, failed, or blocked states. Do not rely on color alone for status; pair it with labels, icons, position, or shape.
 
-Avoid one-note palettes dominated by a single hue family. Avoid decorative gradient blobs, bokeh, and atmospheric backgrounds. Gradients may be used sparingly for product-specific hero metrics or specialized visualizations, but not as the default application background.
+Avoid one-note palettes dominated by a single hue family.
 
 ## Typography
 
@@ -81,7 +83,7 @@ Breakpoints should be treated as behavior changes, not only width changes. Commo
 - Desktop split panes -> mobile stepwise panels or tabs with preserved context.
 - Desktop hover affordance -> mobile visible affordance or long-press-safe alternative.
 
-Use safe-area padding for mobile bottom and top chrome. Primary touch targets should be at least 44px. Avoid hiding essential actions behind hover-only UI.
+Use safe-area padding for mobile bottom and top chrome. Primary touch targets should be at least 44px.
 
 ## Customization
 
@@ -103,7 +105,7 @@ Every user-triggered operation needs visible state. Loading, submitting, saving,
 
 Buttons that start asynchronous work should acknowledge the click immediately, show a busy state, prevent duplicate submission when duplicate work would be harmful, and restore a usable state when the operation finishes. Forms should preserve user input on failure, place field-level validation near the affected control, and show a form-level summary when the submit action fails. Lists, tables, panels, and dashboards should have purposeful loading, empty, partial, and error states instead of blank space.
 
-Use inline feedback near the action when the user needs to continue working in context. Use toasts only for transient confirmation or background results. Use alert panels for failures that need reading, retry, or escalation. Error messages should explain what happened, what is still safe, and the next available action without exposing stack traces, secrets, raw tokens, or irrelevant internals.
+Use inline feedback near the action when the user needs to continue working in context. Use alert panels for failures that need reading, retry, or escalation. Error messages should explain what happened, what is still safe, and the next available action without exposing stack traces, secrets, raw tokens, or irrelevant internals.
 
 ## Request Lifecycle
 
@@ -134,12 +136,10 @@ Respect reduced-motion preferences. Animations should clarify spatial change, su
 
 - Create a marketing-style landing page as the first screen of a scenario application.
 - Make mobile a cramped version of desktop.
-- Hide important mobile actions behind hover-only affordances.
-- Use decorative gradients, orbs, or background effects as the default visual identity.
 - Duplicate BaseStyles values in application-owned token files.
 - Claim an intended theme is implemented without regenerating and checking its runtime tokens.
 - Leave users without visible feedback after they submit, save, generate, refresh, or delete something.
-- Use silent failure, blank panels, disabled controls without explanation, or toasts as the only record of a blocking error.
+- Use silent failure, blank panels, or disabled controls without explanation.
 
 ## Approved rehabilitation destination — 2026-09-30
 

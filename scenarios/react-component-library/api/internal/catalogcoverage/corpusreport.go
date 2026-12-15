@@ -400,7 +400,7 @@ func liveBuildFailures(root string) (int, bool) {
 }
 
 func blockingGateCounts(declarations []gatedecl.Declaration) (runnerless, blocking int) {
-	declarationOnly := map[string]bool{"unit": true, "interaction": true, "accessibility": true, "responsive": true, "visual": true}
+	declarationOnly := map[string]bool{"visual": true}
 	for _, gate := range declarations {
 		if !gate.Blocking {
 			continue

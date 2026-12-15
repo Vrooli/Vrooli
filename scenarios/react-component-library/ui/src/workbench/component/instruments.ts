@@ -1,3 +1,6 @@
+import { relativeLuminance } from "../../../../api/handlers/preview/assets/relative-luminance.js";
+export { relativeLuminance };
+
 /**
  * Instrument maths for the in-context page.
  *
@@ -84,15 +87,6 @@ export function parseCssColor(value: string | undefined | null): Rgb | null {
     b: parseChannel(blue),
     a: parseAlpha(alpha),
   };
-}
-
-/** WCAG 2.1 relative luminance. */
-export function relativeLuminance(color: Rgb): number {
-  const channel = (value: number) => {
-    const srgb = value / 255;
-    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
 }
 
 /**

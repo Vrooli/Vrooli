@@ -46,10 +46,5 @@
         "danger"
       ]
     }
-  },
-  "beauty": {
-    "avoid": [
-      "color-without-semantic-purpose"
-    ]
   }
 }

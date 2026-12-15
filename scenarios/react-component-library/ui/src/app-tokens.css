@@ -15,7 +15,6 @@
   --layout-field-wide: 11rem;
   --layout-inline-overlay: calc(100% - var(--space-sm));
   --layout-overlay-label: 45%;
-  --layout-panel: 20rem;
   --layout-panel-compact: 16rem;
   --layout-separator: 0.25rem;
   --layout-stage-empty: 18rem;
@@ -24,5 +23,4 @@
   --layout-surface-short: 6rem;
   --layout-surface-tall: 10rem;
   --layout-surface-tiny: 5rem;
-  --wc-kb-height: 0px;
 }

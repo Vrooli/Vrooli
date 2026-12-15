@@ -4,6 +4,7 @@ import {
   applyEnvironment,
   buildFixtureChecks,
   contrastRatio,
+  FIXTURE_READING_WIDTHS,
   cutLabel,
   mirrorJSON,
   parseReadingWidths,
@@ -174,7 +175,10 @@ describe("buildFixtureChecks", () => {
       {},
     );
     expect(check(result, "contrast")?.value).toMatchObject({ ratio: 5, pass: 4.5, warn: 3, sampled: 2, total: 100, unresolved: 1 });
-    expect(check(result, "touch")?.value).toMatchObject({ threshold: 44 });
+    expect(check(result, "touch")?.value).toMatchObject({
+      threshold: 44,
+      profileThresholds: { apple: 44, material: 48, desktop: 40, absolute: 28 },
+    });
   });
 
   it("warns, never fails, when a target is below 44 px", () => {
@@ -433,6 +437,7 @@ describe("readings at viewport widths", () => {
   const environment: FixtureEnvironment = { theme: "system", dir: "ltr", motion: "reduce", textScale: 1 };
 
   it("asks only for in-range whole widths, once each, at most four", () => {
+    expect(FIXTURE_READING_WIDTHS).toEqual([320, 390]);
     expect(parseReadingWidths("320,390")).toEqual([320, 390]);
     expect(parseReadingWidths(" 320 , 390,390, 50, abc, 9999, 1.5, 768, 1024, 1280")).toEqual([320, 390, 768, 1024]);
     expect(parseReadingWidths("")).toEqual([]);

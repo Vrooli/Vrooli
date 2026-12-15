@@ -27,6 +27,7 @@ import { applyWorkbenchPreferences, readWorkbenchPreferences } from "./preferenc
 import { useBrand } from "./useBrand";
 import { selectors } from "../consts/selectors";
 import { useGlobalKeydown } from "../hooks/useGlobalKeydown";
+import { workbenchMaterialStyle } from "./workbenchMaterialStyle";
 import "./brand.css";
 
 function isCurrent(pathname: string, href: string): boolean {
@@ -231,7 +232,7 @@ export function WorkbenchShell({ children }: { children?: ReactNode }) {
     location.pathname === appRoutes.design && new URLSearchParams(location.search).has("workspace");
 
   return (
-    <div className="wb-root" data-workbench="nocturne">
+    <div className="wb-root" data-workbench="nocturne" style={workbenchMaterialStyle}>
       <LibraryAppShell
         brand={
           <span className="wb-brand-text">

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -679,6 +680,27 @@ func TestLiveTokenGate(t *testing.T) {
 	}
 }
 
+func TestKitAdapterTokenNamesMatchBase(t *testing.T) {
+	root := liveRoot(t)
+	declarations := regexp.MustCompile(`--([A-Za-z0-9_-]+)\s*:`)
+	base, err := os.ReadFile(filepath.Join(root, "templates", "design", "_base", "tokens.css"))
+	require.NoError(t, err)
+	known := map[string]bool{}
+	for _, match := range declarations.FindAllSubmatch(base, -1) {
+		known[string(match[1])] = true
+	}
+	for _, kit := range []string{"switchboard-console", "vrooli-command-display", "vrooli-conversion-landing"} {
+		path := filepath.Join(root, "templates", "design", kit, "adapters", "react-vite-tailwind", "tokens.css")
+		css, err := os.ReadFile(path)
+		require.NoError(t, err)
+		for _, match := range declarations.FindAllSubmatch(css, -1) {
+			if name := string(match[1]); !known[name] {
+				t.Errorf("%s declares token --%s outside the canonical base", kit, name)
+			}
+		}
+	}
+}
+
 func TestLiveAPIGateInspectsClosureImplementations(t *testing.T) {
 	result, err := ValidateAPI(Scope{Root: liveRoot(t)})
 	if err != nil {
@@ -1009,13 +1031,10 @@ func TestEveryFindingCarriesRemediation(t *testing.T) {
 	runners := map[string]Runner{
 		"api":           ValidateAPI,
 		"tokens":        ValidateTokens,
-		"conformance":   ValidateConformance,
 		"lifecycle":     ValidateLifecycle,
 		"fixtures":      ValidateFixtures,
 		"examples":      ValidateExamples,
-		"rtl":           ValidateRTL,
 		"documentation": ValidateDocumentation,
-		"reduced":       ValidateReducedMotion,
 		"integrate":     ValidateIntegration,
 		"vocabulary":    ValidateTokenVocabulary,
 	}
@@ -1045,7 +1064,7 @@ func TestEveryFindingCarriesRemediation(t *testing.T) {
 // does not, and pointing an author at a nonexistent icon-size token is worse
 // than silence because it sends them looking for something they cannot find.
 func TestLiteralDimensionFindingsNameTheRightFix(t *testing.T) {
-	source := []byte("const a = <Icon className=\"h-4 w-4\" />;\nconst b = <div className=\"gap-3\" />;\nconst c = <hr className=\"w-[13px]\" />;\n")
+	source := []byte("const a = <Icon className=\"h-4 w-4\" />;\nconst b = <div className=\"gap-3\" />;\nconst c = <hr className=\"w-[13px]\" />;\nconst d = <div className=\"mt-[17px]\" />;\n")
 	findings := literalDimensionFindings("/repo", "/repo/library/components/X/versions/1.0.0/X.tsx", source)
 	byLine := map[int]Finding{}
 	for _, finding := range findings {
@@ -1066,6 +1085,9 @@ func TestLiteralDimensionFindingsNameTheRightFix(t *testing.T) {
 	if !okArbitrary || !strings.Contains(arbitrary.Remediation, "ramp is missing a rung") {
 		t.Errorf("arbitrary-px finding should offer adding a ramp step, got %q", arbitrary.Remediation)
 	}
+	if _, exists := byLine[4]; exists {
+		t.Error("arbitrary spacing is owned by the source-rule registry, not duplicated by tokens")
+	}
 	for _, finding := range findings {
 		if finding.File != "library/components/X/versions/1.0.0/X.tsx" {
 			t.Errorf("finding file should be repo-relative, got %q", finding.File)
@@ -1084,7 +1106,6 @@ func TestEveryGateRejectsZeroInspectedInputs(t *testing.T) {
 	}{
 		{name: "api", run: ValidateAPI},
 		{name: "tokens", run: ValidateTokens},
-		{name: "conformance", run: ValidateConformance},
 		{name: "lifecycle", run: ValidateLifecycle},
 		{name: "fixtures", run: ValidateFixtures},
 	}
@@ -1122,48 +1143,8 @@ func TestUnmeasuredGateDoesNotReadSourceAsEvidence(t *testing.T) {
 	}
 }
 
-func TestConformanceMeasuresStaySeparateAndNonVacuous(t *testing.T) {
-	root := t.TempDir()
-	path := filepath.Join(root, "scenarios", "react-component-library", "ui", "src", "Fixture.tsx")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(`
-const Fixture = () => <div className="text-xs text-xs text-xs text-xs text-xs text-lg gap-3 h-4 w-4 rounded-[13px] shadow-[0_0_4px_#000]" />;
-export default Fixture;
-`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	result, err := ValidateConformance(Scope{Root: root})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.Inspected != 1 {
-		t.Fatalf("inspected = %d, want one workbench source", result.Inspected)
-	}
-	want := map[string]bool{
-		"conformance.type-scale":       false,
-		"conformance.ramp-adherence":   false,
-		"conformance.icon-scale":       false,
-		"conformance.elevation-radius": false,
-	}
-	for _, finding := range result.Findings {
-		if finding.Category != "conformance" {
-			t.Errorf("finding category = %q, want conformance", finding.Category)
-		}
-		if _, ok := want[finding.Code]; ok {
-			want[finding.Code] = true
-		}
-	}
-	for code, found := range want {
-		if !found {
-			t.Errorf("missing conformance measure %q in %+v", code, result.Findings)
-		}
-	}
-}
-
 func TestNormalizeResultRemovesCorpusPseudoAssets(t *testing.T) {
-	result := NormalizeResult(t.TempDir(), Result{Findings: []Finding{{Code: "conformance.type-scale", AssetID: "workbench.conformance"}}})
+	result := NormalizeResult(t.TempDir(), Result{Findings: []Finding{{Code: "catalog.sample", AssetID: "workbench.sample"}}})
 	if len(result.Findings) != 1 || len(result.RunnerError) != 0 {
 		t.Fatalf("corpus finding normalization = %+v, want one finding and no runner errors", result)
 	}

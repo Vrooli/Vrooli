@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
   "assetKind": "component",
-  "catalogId": "react-component-library:Meter",
+  "catalogId": "primitives.meter",
   "deprecatedVersions": [
     "1.0.0"
   ],

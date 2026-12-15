@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// BaseStyles owns values. token-map owns consumer names, never duplicate values.
+// templates/design/_base/tokens.css owns values. token-map owns consumer names,
+// never duplicate values. BaseStyles is migrating to a generated token block.
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'node:path';
+import { readFile, realpath, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postcss from 'postcss';
 import ts from 'typescript';
@@ -10,7 +11,7 @@ import { format } from 'prettier';
 import { resolveLibrarySpecifier } from '../../../../packages/react-component-library/tooling/resolve-specifier.mjs';
 const uiRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const libraryRoot = resolve(uiRoot, '../library');
-const argument = (name) => { const index = process.argv.indexOf(name); return index < 0 ? undefined : process.argv[index + 1]; };
+const argument = (name, args = process.argv) => { const index = args.indexOf(name); return index < 0 ? undefined : args[index + 1]; };
 const reference = (name) => `var(${name})`;
 export function readTokenCSS(source) {
   const ast = ts.createSourceFile('BaseStyles.ts', source, ts.ScriptTarget.Latest, true);
@@ -56,23 +57,49 @@ export function readBaseTokenDictionary(source) {
   if (new Set(tokens.map(({ name }) => name)).size !== tokens.length) throw new Error('Base token source declares duplicate root token names');
   return tokens.sort((a, b) => a.name.localeCompare(b.name));
 }
-// BaseStyles is the authority for token values; templates/design/_base/tokens.css
-// mirrors them for the preview harness and the dictionary. Every key both files
-// declare must agree: the mirror is rewritten from BaseStyles (keeping its own
-// keys, order, comments and tiers) and each difference is named.
-export function syncBaseTokens(baseSource, authority) {
-  const css = postcss.parse(baseSource);
-  const drift = [];
-  css.walkRules((rule) => {
-    if (rule.selector.trim() !== ':root') return;
-    for (const declaration of rule.nodes.filter((node) => node.type === 'decl' && node.prop.startsWith('--'))) {
-      const wanted = authority[declaration.prop];
-      if (wanted === undefined || wanted === declaration.value) continue;
-      drift.push({ name: declaration.prop, base: declaration.value, authority: wanted });
-      declaration.value = wanted;
+const BASE_STYLES_TOKEN_START = '/* rcl:canonical-tokens:begin */';
+const BASE_STYLES_TOKEN_END = '/* rcl:canonical-tokens:end */';
+export function renderBaseStylesTokenBlock(source, sourcePath = 'templates/design/_base/tokens.css') {
+  const tokens = readBaseTokenDictionary(source);
+  const declarations = tokens.map(({ name, value }) => `    ${name}: ${value};`).join('\n');
+  const dark = postcss.parse(source).nodes.find((node) => node.type === 'rule' && node.selector.replace(/\s+/g, ' ') === ':root[data-resolved-theme="dark"], .dark');
+  const darkDeclarations = dark?.nodes.filter((node) => node.type === 'decl' && (node.prop.startsWith('--') || node.prop === 'color-scheme')) ?? [];
+  const darkValues = darkDeclarations.map(({ prop, value }) => `    ${prop}: ${value};`).join('\n');
+  const darkBlock = darkValues
+    ? `\n  ${dark.selector} {\n${darkValues}\n  }\n  @media (prefers-color-scheme: dark) {\n    :root:not([data-resolved-theme="light"]) {\n${darkValues.replace(/^/gm, '  ')}\n    }\n  }`
+    : '';
+  const sourceHash = createHash('sha256').update(source).digest('hex');
+  return `${BASE_STYLES_TOKEN_START}\n/* Generated from ${sourcePath}; sha256=${sourceHash}. DO NOT EDIT. */\n@layer rcl.tokens {\n  :root {\n${declarations}\n    color-scheme: light;\n  }${darkBlock}\n}\n${BASE_STYLES_TOKEN_END}`;
+}
+export function replaceBaseStylesTokenBlock(baseStylesSource, tokenSource, sourcePath) {
+  const ast = ts.createSourceFile('BaseStyles.ts', baseStylesSource, ts.ScriptTarget.Latest, true);
+  let literal;
+  let initializer;
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'baseStyles') {
+      initializer = node.initializer;
+      if (!initializer || !ts.isNoSubstitutionTemplateLiteral(initializer)) throw new Error('BaseStyles must declare a static CSS template');
+      literal = initializer.text;
     }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  if (!literal || !initializer) throw new Error('BaseStyles CSS template is missing');
+  const start = literal.indexOf(BASE_STYLES_TOKEN_START);
+  const end = literal.indexOf(BASE_STYLES_TOKEN_END);
+  if (start < 0 || end < start) throw new Error('BaseStyles must contain one ordered generated-token block before generation');
+  if (literal.indexOf(BASE_STYLES_TOKEN_START, start + 1) >= 0 || literal.indexOf(BASE_STYLES_TOKEN_END, end + 1) >= 0) throw new Error('BaseStyles has duplicate generated-token markers');
+  const outside = literal.slice(0, start) + literal.slice(end + BASE_STYLES_TOKEN_END.length);
+  postcss.parse(outside).walkRules((rule) => {
+    if (!rule.selectors.some((selector) => selector.startsWith(':root') || selector === '.dark')) return;
+    const override = rule.nodes.find((node) => node.type === 'decl' && node.prop.startsWith('--'));
+    if (override) throw new Error(`BaseStyles declares ${override.prop} outside the generated block. Move shared defaults to ${sourcePath ?? 'the token source'}.`);
   });
-  return { source: css.toString(), drift };
+  const generated = renderBaseStylesTokenBlock(tokenSource, sourcePath);
+  const replacement = `${literal.slice(0, start)}${generated}${literal.slice(end + BASE_STYLES_TOKEN_END.length)}`;
+  const replacementLiteral = ts.factory.createNoSubstitutionTemplateLiteral(replacement, replacement);
+  const printer = ts.createPrinter();
+  return `${baseStylesSource.slice(0, initializer.getStart(ast))}${printer.printNode(ts.EmitHint.Unspecified, replacementLiteral, ast)}${baseStylesSource.slice(initializer.end)}`;
 }
 export function renderBaseTokenDictionary(source, existingDocument, sourcePath) {
   const tokens = readBaseTokenDictionary(source);
@@ -235,78 +262,145 @@ export function buildTokenModule(header, values, source) {
   });
   return `${header}\n// Code generated by node ui/scripts/design-token-generate.mjs; DO NOT EDIT.\n// Source: ${source}\n${declarations.join('\n\n')}\n\nexport type TextStyle = keyof typeof TEXT_STYLES;\nexport const TOKEN_VALUES = ${JSON.stringify(values, null, 2)} as const;\nexport const tokens = { ramps: TOKEN_RAMPS, semantic: SEMANTIC_TOKENS, component: COMPONENT_TOKENS, text: TEXT_STYLES } as const;\n`;
 }
-// Two kinds of file derive from BaseStyles. The consumers inside this repo
-// (design-tokens.css, the Tailwind theme, the _base mirror, the dictionary) are
-// regenerated by this script, so being out of date is a fault: the build must not
-// ship them. The Tokens library asset is different: it is a published release,
-// so after BaseStyles publishes it lags until someone releases Tokens through
-// the draft ladder. That lag is a true state with a next action, not a build
-// fault, and failing the build on it would couple every restart to a second
-// asset's publish. It is reported as a finding; `--strict-tokens` (what a Tokens
-// release is proven with) makes it fatal.
+// Consumer outputs and the BaseStyles token block derive from _base/tokens.css.
+// The Tokens library asset is a published release, so it may lag until someone
+// releases it through the draft ladder. That lag is a finding by default;
+// `--strict-tokens` (used to prove a Tokens release) makes it fatal.
 export function classifyTokenDrift(driftedPaths, tokensPath, { strict = false } = {}) {
   const faults = [];
   const findings = [];
   for (const path of driftedPaths) {
     if (path !== tokensPath) faults.push(path);
     else if (strict) faults.push(path);
-    else findings.push(`${path} lags BaseStyles; release Tokens through the draft ladder (node ui/scripts/design-token-generate.mjs --tokens-out <file>, then content-set and draft-publish).`);
+    else findings.push(`${path} lags templates/design/_base/tokens.css; release Tokens through the draft ladder (node ui/scripts/design-token-generate.mjs --tokens-out <file>, then content-set and draft-publish).`);
   }
   return { faults, findings };
 }
-const TOKEN_SOURCE_SPECIFIER = '@vrooli/react-component-library/BaseStyles/1';
 
-async function main() {
-  const base = await resolveLibrarySpecifier(TOKEN_SOURCE_SPECIFIER, { libraryRoot });
-  const currentTokens = await resolveLibrarySpecifier('@vrooli/react-component-library/Tokens/1', { libraryRoot });
-  const { css, values } = readTokenCSS(await readFile(base.sourcePath, 'utf8'));
-  const appCSS = postcss.parse(await readFile(join(uiRoot, 'src/app-tokens.css'), 'utf8'));
+export function renderTailwindV4Theme(theme) {
+  const colors = theme?.colors;
+  if (!colors || typeof colors !== 'object' || Array.isArray(colors)) {
+    throw new TypeError('Tailwind theme must define semantic app colors');
+  }
+  const entries = Object.entries(colors);
+  if (!entries.length || entries.some(([name, value]) => !/^app-[\w-]+$/.test(name) || typeof value !== 'string' || !value.trim())) {
+    throw new TypeError('Tailwind app colors must be non-empty app-* color roles');
+  }
+  return `/* Generated by node ui/scripts/design-token-generate.mjs. DO NOT EDIT. */\n@theme {\n${entries.map(([name, value]) => `  --color-${name}: ${value};`).join('\n')}\n}\n`;
+}
+const TOKEN_SOURCE_SPECIFIER = '@vrooli/react-component-library/BaseStyles/1';
+const TOKEN_SOURCE_PATH = 'templates/design/_base/tokens.css';
+
+async function realPathForOutput(path) {
+  let candidate = resolve(path);
+  const missing = [];
+  while (true) {
+    try {
+      return resolve(await realpath(candidate), ...missing);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      const parent = dirname(candidate);
+      if (parent === candidate) throw error;
+      missing.unshift(basename(candidate));
+      candidate = parent;
+    }
+  }
+}
+
+async function isWithin(root, path) {
+  const fromRoot = relative(await realpath(root), await realPathForOutput(path));
+  return fromRoot === '' || (fromRoot !== '..' && !fromRoot.startsWith(`..${sep}`));
+}
+
+async function assertNoOpenTokenDrafts(root) {
+  for (const [asset, label] of [['BaseStyles', 'BaseStyles'], ['Tokens', 'the token source']]) {
+    try {
+      const manifest = JSON.parse(await readFile(join(root, 'foundations', asset, 'component.json'), 'utf8'));
+      if (manifest.draft) throw new Error(`Token generation is blocked while an open draft touches ${label}; finish or close that draft first.`);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+}
+
+export async function main({
+  args = process.argv,
+  roots = {},
+  resolveAsset = resolveLibrarySpecifier,
+  read = readFile,
+  write = writeFile,
+  log = console.log,
+  warn = console.warn,
+} = {}) {
+  const commandUIRoot = roots.uiRoot ?? uiRoot;
+  const commandLibraryRoot = roots.libraryRoot ?? libraryRoot;
+  await assertNoOpenTokenDrafts(commandLibraryRoot);
+  const guardedWrite = async (path, content) => {
+    if (await isWithin(commandLibraryRoot, path)) throw new Error(`Token generator cannot write under library/: ${path}`);
+    return write(path, content);
+  };
+  const base = await resolveAsset(TOKEN_SOURCE_SPECIFIER, { libraryRoot: commandLibraryRoot });
+  const currentTokens = await resolveAsset('@vrooli/react-component-library/Tokens/1', { libraryRoot: commandLibraryRoot });
+  const baseTokenPath = resolve(commandUIRoot, '../../../templates/design/_base/tokens.css');
+  const baseTokenSource = await read(baseTokenPath, 'utf8');
+  const tokenValues = Object.fromEntries(readBaseTokenDictionary(baseTokenSource).map(({ name, value }) => [name, value]));
+  const currentBaseStyles = await read(base.sourcePath, 'utf8');
+  const generatedBaseStyles = replaceBaseStylesTokenBlock(currentBaseStyles, baseTokenSource, TOKEN_SOURCE_PATH);
+  const { css, values } = readTokenCSS(generatedBaseStyles);
+  const sourceNames = Object.keys(tokenValues).sort();
+  const generatedNames = Object.keys(values).sort();
+  if (JSON.stringify(generatedNames) !== JSON.stringify(sourceNames)) {
+    const missing = sourceNames.filter((name) => !(name in values));
+    const extra = generatedNames.filter((name) => !(name in tokenValues));
+    throw new Error(`BaseStyles root token set differs from templates/design/_base/tokens.css; missing: ${missing.join(', ') || 'none'}; extra: ${extra.join(', ') || 'none'}. Reconcile the source vocabulary before generating consumers.`);
+  }
+  const appCSS = postcss.parse(await read(join(commandUIRoot, 'src/app-tokens.css'), 'utf8'));
   const appValues = {};
   appCSS.walkDecls(/^--/, (decl) => {
-    if (decl.prop in values) throw new Error(`App token duplicates library authority: ${decl.prop}`);
+    if (decl.prop in tokenValues) throw new Error(`App token duplicates shared authority: ${decl.prop}`);
     appValues[decl.prop] = decl.value;
   });
-  const mapping = JSON.parse(await readFile(join(uiRoot, 'token-map.json'), 'utf8'));
-  // Generated files name the source by its major specifier, not the resolved
-  // release folder: a BaseStyles patch that leaves every token value unchanged
-  // must not register as drift (it would force a Tokens release for a comment).
-  const source = TOKEN_SOURCE_SPECIFIER;
-  const theme = { _generated: `node ui/scripts/design-token-generate.mjs from ${source}`, ...buildTheme(mapping.tailwindAliases, values, appValues) };
+  const mapping = JSON.parse(await read(join(commandUIRoot, 'token-map.json'), 'utf8'));
+  const source = TOKEN_SOURCE_PATH;
+  const theme = { _generated: `Generated by node ui/scripts/design-token-generate.mjs from ${source}. DO NOT EDIT.`, ...buildTheme(mapping.tailwindAliases, tokenValues, appValues) };
   const outputs = new Map([
-    [join(uiRoot, 'src/design-tokens.css'), `/* Generated by node ui/scripts/design-token-generate.mjs from ${source}. DO NOT EDIT. */\n${css}`],
-    [join(uiRoot, 'src/theme/tailwind.theme.json'), JSON.stringify(theme, null, 2) + '\n'],
+    [join(commandUIRoot, 'src/design-tokens.css'), `/* Generated by node ui/scripts/design-token-generate.mjs from ${source}. DO NOT EDIT. */\n${css}`],
+    [join(commandUIRoot, 'src/theme/tailwind.theme.json'), JSON.stringify(theme, null, 2) + '\n'],
+    [join(commandUIRoot, 'src/theme/tailwind-v4.css'), renderTailwindV4Theme(theme)],
   ]);
-  const basePath = resolve(uiRoot, '../../../templates/design/_base/tokens.css');
-  const synced = syncBaseTokens(await readFile(basePath, 'utf8'), values);
-  if (process.argv.includes('--check') && synced.drift.length) {
-    throw new Error(`templates/design/_base/tokens.css differs from BaseStyles (the authority):\n${synced.drift.map(({ name, base, authority }) => `  ${name}: _base has ${base}, BaseStyles has ${authority}`).join('\n')}\nRun node ui/scripts/design-token-generate.mjs to regenerate the mirror.`);
+  const baseStylesOut = argument('--base-styles-out', args);
+  const check = args.includes('--check');
+  if (baseStylesOut && await isWithin(commandLibraryRoot, baseStylesOut)) throw new Error(`Token generator cannot write under library/: ${baseStylesOut}`);
+  if (check) outputs.set(base.sourcePath, generatedBaseStyles);
+  else if (generatedBaseStyles !== currentBaseStyles && !baseStylesOut) {
+    throw new Error(`BaseStyles needs the generated token block. Export it with --base-styles-out <file>, then use content-set and draft-publish.`);
   }
-  outputs.set(basePath, synced.source);
-  const baseTokenSource = synced.source;
-  const dictionaryPath = resolve(uiRoot, '../../../docs/design/TOKEN-DICTIONARY.md');
-  const existingDictionary = await readFile(dictionaryPath, 'utf8');
-  outputs.set(dictionaryPath, renderBaseTokenDictionary(baseTokenSource, existingDictionary, 'templates/design/_base/tokens.css'));
-  const prior = await readFile(currentTokens.sourcePath, 'utf8');
-  const version = argument('--tokens-version') ?? currentTokens.version;
+  const dictionaryPath = resolve(commandUIRoot, '../../../docs/design/TOKEN-DICTIONARY.md');
+  const existingDictionary = await read(dictionaryPath, 'utf8');
+  outputs.set(dictionaryPath, renderBaseTokenDictionary(baseTokenSource, existingDictionary, TOKEN_SOURCE_PATH));
+  const prior = await read(currentTokens.sourcePath, 'utf8');
+  const version = argument('--tokens-version', args) ?? currentTokens.version;
   const header = prior.slice(0, prior.indexOf('*/') + 2).replace(/@version\s+\S+/, `@version ${version}`) + '\n/** @vrooliComponentSource react-component-library:Tokens */';
-  const formatting = JSON.parse(await readFile(join(uiRoot, '.prettierrc.json'), 'utf8'));
-  const tokenModule = await format(buildTokenModule(header, values, source), { ...formatting, parser: 'typescript' });
-  const tokenOut = argument('--tokens-out');
+  const formatting = JSON.parse(await read(join(commandUIRoot, '.prettierrc.json'), 'utf8'));
+  const tokenModule = await format(buildTokenModule(header, values, `${source}; sha256=${createHash("sha256").update(baseTokenSource).digest("hex")}`), { ...formatting, parser: 'typescript' });
+  const tokenOut = argument('--tokens-out', args);
   if (tokenOut) {
-    if (resolve(tokenOut).startsWith(libraryRoot + '/')) throw new Error('Use content-set and draft-publish for catalog writes; tokens-out must be outside library/');
-    await writeFile(tokenOut, tokenModule);
+    if (await isWithin(commandLibraryRoot, tokenOut)) throw new Error(`Token generator cannot write under library/: ${tokenOut}`);
+    if (check) outputs.set(resolve(tokenOut), tokenModule);
+    else await guardedWrite(tokenOut, tokenModule);
   } else outputs.set(currentTokens.sourcePath, tokenModule);
-  const check = process.argv.includes('--check');
+  if (baseStylesOut && !check) await guardedWrite(baseStylesOut, generatedBaseStyles);
+  else if (baseStylesOut && check) outputs.set(resolve(baseStylesOut), generatedBaseStyles);
   const drifted = [];
   for (const [path, content] of outputs) {
-    const current = await readFile(path, 'utf8').catch((error) => { if (error.code === 'ENOENT') return ''; throw error; });
+    const current = await read(path, 'utf8').catch((error) => { if (error.code === 'ENOENT') return ''; throw error; });
     if (current === content) continue;
-    if (check || path === currentTokens.sourcePath) drifted.push(path);
-    else await writeFile(path, content);
+    if (check || path === currentTokens.sourcePath || path === base.sourcePath) drifted.push(path);
+    else await guardedWrite(path, content);
   }
-  const { faults, findings } = classifyTokenDrift(drifted.map((path) => relative(uiRoot, path)), relative(uiRoot, currentTokens.sourcePath), { strict: process.argv.includes('--strict-tokens') });
-  for (const finding of findings) console.warn(`Finding: ${finding}`);
+  const { faults, findings } = classifyTokenDrift(drifted.map((path) => relative(commandUIRoot, path)), relative(commandUIRoot, currentTokens.sourcePath), { strict: args.includes('--strict-tokens') });
+  for (const finding of findings) warn(`Finding: ${finding}`);
   if (faults.length) throw new Error(`Generated token drift: ${faults.join(', ')}. Regenerate consumers: node ui/scripts/design-token-generate.mjs.`);
-  console.log(`Token ${check ? 'check' : 'generation'} passed${findings.length ? ' with a finding' : ''}: ${Object.keys(values).length} library defaults, ${Object.keys(appValues).length} app-local tokens; source ${source} (${relative(resolve(uiRoot, '..'), base.sourcePath)}).`);
+  log(`Token ${check ? 'check' : 'generation'} passed${findings.length ? ' with a finding' : ''}: ${Object.keys(tokenValues).length} shared defaults, ${Object.keys(appValues).length} app-local tokens; source ${source}.`);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((error) => { console.error(error.message); process.exitCode = 1; });

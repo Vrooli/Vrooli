@@ -1,7 +1,6 @@
 import { asVerdict, type Verdict } from "../verdicts";
 import type { Translate } from "../translate";
 import type { ContextCheckRow } from "./contextChecks";
-import { copyFor } from "./fixtureCheckCopy";
 import type { PreviewEnvironment } from "./previewEnvironment";
 import { finite, record, text } from "./fixtureValue";
 import {
@@ -9,12 +8,20 @@ import {
   parseFixtureEnvironment,
   type FixtureEnvironmentReading,
 } from "./fixtureEnvironment";
+import {
+  FIXTURE_CHECK_COPY,
+  FIXTURE_CHECK_CORE_IDS,
+  FIXTURE_CHECK_IDS,
+  FIXTURE_CHECK_OPTIONAL_IDS,
+} from "./fixtureCheckRules.generated";
+import type { FixtureCheckId } from "./fixtureCheckRules.generated";
+export type { FixtureCheckId } from "./fixtureCheckRules.generated";
 
 /**
  * What the preview harness measured about one rendered fixture.
  *
- * `harness.js` owns every rule and threshold (touch size, contrast, clipping,
- * containment) and emits the result as `rcl-fixture-checks/v2`. The same
+ * The shared design-rule registry owns ids, order and threshold metadata; the
+ * harness measures the rendered facts and emits `rcl-fixture-checks/v2`. The same
  * payload arrives live over `postMessage` and, after a component test, inside
  * persisted report evidence, so this module is the one parser and the one place
  * the rows' copy lives. It decides nothing: a verdict is read, never computed.
@@ -32,42 +39,125 @@ export type ReadingKind = "natural" | "width" | "stress" | "squeeze" | "alias";
 
 const READING_KINDS: readonly ReadingKind[] = ["natural", "width", "stress", "squeeze", "alias"];
 
-/**
- * The harness owns the list of checks, so an id is just a string; the ones
- * named here have bespoke copy and a place in the display order, and any other
- * id is shown generically after them rather than dropped.
- */
-export type FixtureCheckId = string;
+/** Generated checks that every fixture report must answer. */
+const CORE_CHECKS: readonly FixtureCheckId[] = FIXTURE_CHECK_CORE_IDS;
 
-/**
- * Display order of the checks every harness reports. `render` only surfaces
- * when the fixture drew nothing. A check from this list that a payload left
- * out is shown unmeasured rather than skipped.
- */
-const CORE_CHECKS: readonly FixtureCheckId[] = [
-  "render",
-  "size",
-  "touch",
-  "contrast",
-  "clip",
-  "contain",
-];
-
-/** Newer than the core set: shown when reported, never invented for an older payload. */
-const OPTIONAL_CHECKS: readonly FixtureCheckId[] = ["words", "context"];
+/** Conditional checks appear only when the report includes them. */
+const OPTIONAL_CHECKS: readonly FixtureCheckId[] = FIXTURE_CHECK_OPTIONAL_IDS;
 
 export interface FixtureCheck {
-  id: FixtureCheckId;
+  id: string;
   verdict: Verdict;
   /** The harness's name for why a check did not run or apply (`no-text`, `no-stage`…). */
   reason: string;
   value: Record<string, unknown>;
 }
 
+interface Phrase {
+  key: string;
+  fallback: string;
+  values?: Record<string, unknown>;
+}
+
+interface Copy {
+  label: Phrase;
+  detail: Phrase;
+}
+
+type CopyCase = {
+  verdict: string | null;
+  reason?: string;
+  notVerdict?: string;
+  conditions?: Readonly<Record<string, unknown>>;
+  key: string;
+  fallback: string;
+  values?: Record<string, { field: string; format?: string }>;
+};
+
+type RuleCopy = {
+  labelKey: string;
+  label: string;
+  labelWhenPresent?: { field: string; key: string; fallback: string; valueName: string };
+  detailKey: string;
+  detail: string;
+  details?: readonly CopyCase[];
+};
+
+function copyCaseMatches(entry: CopyCase, check: FixtureCheck): boolean {
+  if (entry.verdict && entry.verdict !== check.verdict) return false;
+  if (entry.reason && entry.reason !== check.reason) return false;
+  if (entry.notVerdict && entry.notVerdict === check.verdict) return false;
+  for (const [field, condition] of Object.entries(entry.conditions ?? {})) {
+    const value = check.value[field];
+    if (condition && typeof condition === "object" && !Array.isArray(condition)) {
+      const rule = condition as Record<string, unknown>;
+      if (rule.exists === true && value === undefined) return false;
+      if (typeof rule.gt === "number") {
+        const number = finite(value);
+        if (number === undefined || number <= rule.gt) return false;
+      }
+    } else if (!Object.is(value, condition)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function copyValues(check: FixtureCheck, fields: CopyCase["values"]): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const [name, mapping] of Object.entries(fields ?? {})) {
+    const value = check.value[mapping.field];
+    switch (mapping.format) {
+      case "oneDecimal":
+        values[name] = (finite(value) ?? 0).toFixed(1);
+        break;
+      case "round":
+        values[name] = Math.round(finite(value) ?? 0);
+        break;
+      case "list":
+        values[name] = Array.isArray(value)
+          ? value.filter((item): item is string => typeof item === "string").join(" · ")
+          : "";
+        break;
+      default:
+        values[name] = typeof value === "string" || typeof value === "number" ? value : 0;
+    }
+  }
+  return values;
+}
+
+/** Rule records own the verdict and reason copy; the workbench only selects a matching case. */
+export function copyFor(check: FixtureCheck): Copy {
+  const knownId = FIXTURE_CHECK_IDS.find((id) => id === check.id);
+  const ruleCopy = knownId ? (FIXTURE_CHECK_COPY[knownId] as RuleCopy) : undefined;
+  if (!ruleCopy) {
+    const unreported = check.reason === "no-stage"
+      ? { key: "workbench.component.fitDetailNoStage", fallback: "Nothing was rendered to measure." }
+      : { key: "workbench.component.fitDetailUnreported", fallback: "The preview harness did not report this check." };
+    return {
+      label: { key: "workbench.component.fitLabelOther", fallback: "{{id}}", values: { id: check.id } },
+      detail: check.verdict === "pass" || check.verdict === "na"
+        ? { key: "workbench.component.fitDetailOtherOk", fallback: "Nothing to flag." }
+        : check.verdict === "unmeasured"
+          ? unreported
+          : { key: "workbench.component.fitDetailOtherFlag", fallback: "The harness flagged this check." },
+    };
+  }
+  const variant = ruleCopy.labelWhenPresent;
+  const labelValue = variant ? check.value[variant.field] : undefined;
+  const label = variant && labelValue !== undefined && labelValue !== null
+    ? { key: variant.key, fallback: variant.fallback, values: { [variant.valueName]: labelValue } }
+    : { key: ruleCopy.labelKey, fallback: ruleCopy.label };
+  const selected = ruleCopy.details?.find((entry) => copyCaseMatches(entry, check));
+  const detail = selected
+    ? { key: selected.key, fallback: selected.fallback, values: copyValues(check, selected.values) }
+    : { key: ruleCopy.detailKey, fallback: ruleCopy.detail };
+  return { label, detail };
+}
+
 export interface FixtureTypography {
   fontFamily: string;
   fontSize: string;
-  label: string;
 }
 
 export interface FixtureChecks {
@@ -138,7 +228,7 @@ export function parseFixtureChecks(value: unknown): FixtureChecks | null {
     reading,
     subject: width !== undefined && height !== undefined ? { width, height } : null,
     typography:
-      fontFamily && fontSize ? { fontFamily, fontSize, label: text(type?.label) ?? "" } : null,
+      fontFamily && fontSize ? { fontFamily, fontSize } : null,
     checks,
     environment,
     verdict: typeof root.verdict === "string" ? asVerdict(root.verdict) : null,
@@ -167,6 +257,13 @@ export function smallTargetsOf(reading: FixtureReading): SubjectBox[] {
   if (!Array.isArray(list)) return [];
   const boxes: SubjectBox[] = [];
   for (const entry of list.slice(0, MAX_TARGET_BOXES)) {
+    if (Array.isArray(entry)) {
+      const [x, y, width, height] = entry.map(finite);
+      if (x !== undefined && y !== undefined && width !== undefined && height !== undefined && width > 0 && height > 0) {
+        boxes.push({ x, y, width, height });
+      }
+      continue;
+    }
     const box = record(entry);
     const x = finite(box?.x);
     const y = finite(box?.y);
@@ -202,12 +299,13 @@ export function buildFitRows(
   const byId = new Map((reading?.checks ?? []).map((check) => [check.id, check]));
   const rows: ContextCheckRow[] = [];
 
-  const known = [...CORE_CHECKS, ...OPTIONAL_CHECKS];
+  const known = new Set<string>([...CORE_CHECKS, ...OPTIONAL_CHECKS]);
+  const core = new Set<string>(CORE_CHECKS);
   const unknown = (reading?.checks ?? [])
     .map((check) => check.id)
-    .filter((id) => !known.includes(id));
+    .filter((id) => !known.has(id));
   for (const id of [...CORE_CHECKS, ...OPTIONAL_CHECKS, ...unknown]) {
-    if (!byId.has(id) && !CORE_CHECKS.includes(id)) continue;
+    if (!byId.has(id) && !core.has(id)) continue;
     const check: FixtureCheck = byId.get(id) ?? {
       id,
       verdict: "unmeasured",

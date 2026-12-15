@@ -146,6 +146,14 @@ func TestWidthReadingsAreTakenInRealViewportsOfTheRequestedWidths(t *testing.T) 
 		require.Equal(t, map[string]string{"clip": "unmeasured:width-probe-timeout", "contain": "unmeasured:width-probe-timeout"}, reading.Checks)
 	}
 
+	// The default whole-story deadline must allow valid work longer than the old
+	// 8-second bound while retaining real clip and contain measurements.
+	slow := wide["slow"]
+	require.Equal(t, 2, slow.ProbeCalls)
+	for _, reading := range slow.Readings {
+		require.Equal(t, map[string]string{"clip": "pass", "contain": "pass"}, reading.Checks)
+	}
+
 	// A host narrower than the width is measured the same way.
 	require.Equal(t, 2, byViewport[300]["narrow"].ProbeCalls)
 }

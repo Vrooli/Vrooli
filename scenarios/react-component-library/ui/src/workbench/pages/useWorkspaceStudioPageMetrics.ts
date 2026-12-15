@@ -3,11 +3,11 @@ import type { TFunction } from "i18next";
 
 import type { DesignDocument, DesignFrame } from "../design-types";
 import { claimsFor } from "../studio/claims";
-import { stateAudit } from "../studio/checks";
+import { auditDeclaredStates } from "../studio/stateRule";
 import { visibleLayerRows } from "../studio/model";
 import { designCoverage, frameCoverage, type Coverage } from "../studio/rcl";
 import { findNode } from "../templates/spec";
-import type { FrameAuditMap } from "../studio/checks";
+import type { FrameAuditMap } from "../studio/frameAudit";
 
 const EMPTY_COVERAGE: Coverage = { rcl: 0, custom: 0, total: 0, ratio: 0 };
 
@@ -46,7 +46,7 @@ export function useWorkspaceStudioPageMetrics({
     [frame, selectedId],
   );
   const stateGap = useMemo(
-    () => (frame ? stateAudit(frame.spec) : { total: 0, covered: 0, missing: [] }),
+    () => (frame ? auditDeclaredStates(frame.spec) : { total: 0, covered: 0, missing: [] }),
     [frame],
   );
   const claims = useMemo(() => (frame ? claimsFor(frame.spec, translate) : []), [frame, translate]);

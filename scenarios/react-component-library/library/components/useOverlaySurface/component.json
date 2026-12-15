@@ -1,6 +1,6 @@
 {
   "assetKind": "component",
-  "catalogId": "react-component-library:useOverlaySurface",
+  "catalogId": "overlays.use-overlay-surface",
   "deprecatedVersions": [
     "1.0.0",
     "1.1.0",

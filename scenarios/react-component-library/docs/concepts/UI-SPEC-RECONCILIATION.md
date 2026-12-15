@@ -1,6 +1,5 @@
 # UI Spec Reconciliation
 
-Behavioral claims are current only within the specific checks in the register. Other guidance and unverified descriptions below are **design intent**, not claims of current implementation. See the [behavior claim register](../internal/TESTING.md#behavior-claim-register).
 
 A page document declares intent in `experience/pages/`. Source bindings identify implementations; adoption provenance identifies released library usage. Sketch placement, declared library ownership and observed source evidence are separate fields. Verification does not turn local code into an adoption.
 

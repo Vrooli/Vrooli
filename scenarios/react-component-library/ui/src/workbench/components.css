@@ -15,7 +15,7 @@
   min-width: 240px;
   flex: 1 1 320px;
   border-color: var(--wb-line);
-  background: #0d1018;
+  background: var(--wb-role-components-wb-filterbar-wb-search-background);
 }
 
 .wb-filterbar .wb-select {
@@ -45,7 +45,7 @@
   overflow: hidden;
   border: 1px solid var(--wb-line);
   border-radius: 12px;
-  background: linear-gradient(180deg, #17131b, #100d13);
+  background: var(--wb-role-components-wb-asset-card-background);
   transition:
     border-color 160ms ease,
     transform 160ms ease;
@@ -63,7 +63,7 @@
   place-items: center;
   overflow: hidden;
   border-bottom: 1px solid var(--wb-line);
-  background: radial-gradient(180px 90px at 50% 15%, #251e22, #100d12), #100d12;
+  background: var(--wb-role-components-wb-asset-thumb-background);
 }
 
 .wb-asset-thumb img {
@@ -71,7 +71,7 @@
   height: 100%;
   padding: 10px;
   border-radius: 7px;
-  background: #f7f4ef;
+  background: var(--wb-role-components-wb-asset-thumb-img-background);
   object-fit: contain;
 }
 
@@ -160,7 +160,7 @@
   height: 4px;
   overflow: hidden;
   border-radius: 999px;
-  background: #241f27;
+  background: var(--wb-role-components-wb-collection-bar-background);
 }
 
 .wb-collection-bar span {
@@ -193,7 +193,7 @@
 }
 
 .wb-list-row:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--wb-role-components-wb-list-row-hover-background);
 }
 
 .wb-list-row b {
@@ -224,7 +224,7 @@
 }
 
 .wb-tree-row:hover {
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--wb-role-components-wb-tree-row-hover-background);
 }
 
 .wb-tree-row.is-branch {
@@ -232,11 +232,6 @@
   font: 10px/1.4 var(--wb-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.wb-tree-depth {
-  width: calc(var(--depth, 0) * 14px);
-  flex: none;
 }
 
 @media (max-width: 1180px) {

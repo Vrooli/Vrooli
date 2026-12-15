@@ -24,7 +24,8 @@
     "1.0.4",
     "1.0.3"
   ],
-  "latest": "1.0.7",
+  "latest": "1.0.10",
   "libraryId": "react-component-library:Form",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

@@ -1,5 +1,5 @@
 {
-  "catalogId": "react-component-library:region-correction-provider",
+  "catalogId": "foundations.region-correction-provider",
   "category": "uncategorized",
   "deprecatedVersions": [],
   "description": "Root-mounted evidence-bound UX correction overlay usable with or without AppShell.",

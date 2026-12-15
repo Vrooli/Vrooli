@@ -66,7 +66,6 @@ export function DeviceFrame({
   const safeTop = SAFE_TOP[device];
 
   const style = {
-    "--df-scale": String(scale),
     "--df-safe-top": `${safeTop}px`,
   } as CSSProperties;
 
@@ -94,12 +93,12 @@ export function DeviceFrame({
         </div>
       ) : null}
 
-      <div className="df-bezel" style={{ width: displayWidth, height: displayHeight }}>
+      <div className="df-bezel" style={{ width: `${displayWidth}px`, height: `${displayHeight}px` }}>
         <div
           className="df-viewport"
           aria-label={label}
           role="group"
-          style={{ width: displayWidth, height: displayHeight }}
+          style={{ width: `${displayWidth}px`, height: `${displayHeight}px` }}
         >
           <div className="df-content" style={contentStyle}>
             {statusBar ? (

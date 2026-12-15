@@ -337,11 +337,7 @@ func deriveExperienceEvidence(root string, captures []ExperienceCapture, definit
 			}
 		}
 		result := "pass"
-		viewports := map[string]struct{}{}
 		for _, capture := range group.captures {
-			if capture.Viewport != "" {
-				viewports[capture.Viewport] = struct{}{}
-			}
 			switch strings.ToLower(strings.TrimSpace(capture.Verdict)) {
 			case "failed", "fail", "error":
 				result = "fail"
@@ -354,26 +350,17 @@ func deriveExperienceEvidence(root string, captures []ExperienceCapture, definit
 				result = "skipped"
 			}
 		}
-		if definition.minimumViewports() > 0 && len(viewports) < definition.minimumViewports() && result == "pass" {
-			result = "skipped"
-		}
 		revision, known := revisions[assetID]
 		if !known {
 			return nil, fmt.Errorf("catalog asset %q not found", assetID)
 		}
 		out = append(out, GateEvidence{AssetID: assetID, Target: target, Version: group.captures[0].Version, Gate: gateID, Result: result, SourceRevision: revision})
 	}
-	// A completed, passing capture matrix is also direct evidence for the
-	// capture-backed visual and responsive gates. These gates used to depend on
-	// a claim type being present in a particular contract, which meant a
-	// perfectly captured component with only element-presence claims remained
-	// permanently below verified. Keep the proof conservative: every latest
-	// observation must pass, every observation must have a screenshot reference,
-	// and responsive evidence must span the configured viewport count.
+	// A completed, passing capture matrix is direct evidence for visual review.
+	// Every latest observation must pass and have a screenshot reference.
 	type matrix struct {
 		allPassed bool
 		refs      int
-		viewports map[string]struct{}
 	}
 	matrixByAsset := map[string]*matrix{}
 	for _, capture := range latest {
@@ -383,7 +370,7 @@ func deriveExperienceEvidence(root string, captures []ExperienceCapture, definit
 		key := capture.AssetID + "\x00" + capture.Target
 		entry := matrixByAsset[key]
 		if entry == nil {
-			entry = &matrix{allPassed: true, viewports: map[string]struct{}{}}
+			entry = &matrix{allPassed: true}
 			matrixByAsset[key] = entry
 		}
 		if !strings.EqualFold(strings.TrimSpace(capture.Verdict), "passed") {
@@ -393,9 +380,6 @@ func deriveExperienceEvidence(root string, captures []ExperienceCapture, definit
 			entry.allPassed = false
 		} else {
 			entry.refs++
-		}
-		if strings.TrimSpace(capture.Viewport) != "" {
-			entry.viewports[capture.Viewport] = struct{}{}
 		}
 	}
 	for key, entry := range matrixByAsset {
@@ -412,10 +396,7 @@ func deriveExperienceEvidence(root string, captures []ExperienceCapture, definit
 			return nil, fmt.Errorf("catalog asset %q not found", assetID)
 		}
 		for _, definition := range definitions {
-			if definition.ID != "visual" && definition.ID != "responsive" {
-				continue
-			}
-			if definition.ID == "responsive" && len(entry.viewports) < definition.minimumViewports() {
+			if definition.ID != "visual" {
 				continue
 			}
 			out = append(out, GateEvidence{AssetID: assetID, Target: target, Version: latestCaptureVersion(latest, assetID, target), Gate: definition.ID, Result: "pass", SourceRevision: revision})

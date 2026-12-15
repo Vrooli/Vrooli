@@ -22,7 +22,7 @@ export function VisionFilterDefs() {
       focusable="false"
       width="0"
       height="0"
-      style={{ position: "absolute", pointerEvents: "none" }}
+      tyle={{ position: "absolute", pointerEvents: "none" }}
       data-testid="vision-filter-defs"
     >
       <defs>

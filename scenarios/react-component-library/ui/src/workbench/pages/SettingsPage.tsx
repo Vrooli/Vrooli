@@ -101,8 +101,7 @@ export function SettingsPage() {
             <Select
               aria-label={t("workbench.settings.theme", { defaultValue: "Preview theme" })}
               value={theme}
-              onChange={(event) => setTheme(event.target.value as Theme)}
-              style={{ width: "auto", minWidth: 120 }}
+              onChange={(event) => setTheme(event.target.value as Theme)} className="[width:auto] [min-width:120px]"
             >
               <option value="system">{t("theme.system", { defaultValue: "System" })}</option>
               <option value="dark">{t("theme.dark", { defaultValue: "Dark" })}</option>
@@ -121,8 +120,7 @@ export function SettingsPage() {
             <Select
               aria-label={t("workbench.settings.density", { defaultValue: "Density" })}
               value={preferences.density}
-              onChange={(event) => update("density", event.target.value as WorkbenchPreferences["density"])}
-              style={{ width: "auto", minWidth: 130 }}
+              onChange={(event) => update("density", event.target.value as WorkbenchPreferences["density"])} className="[width:auto] [min-width:130px]"
             >
               <option value="comfortable">{t("workbench.settings.comfortable", { defaultValue: "Comfortable" })}</option>
               <option value="compact">{t("workbench.settings.compact", { defaultValue: "Compact" })}</option>
@@ -140,8 +138,7 @@ export function SettingsPage() {
             <Select
               aria-label={t("workbench.settings.defaultDevice", { defaultValue: "Default device" })}
               value={preferences.defaultDevice}
-              onChange={(event) => update("defaultDevice", event.target.value as WorkbenchPreferences["defaultDevice"])}
-              style={{ width: "auto", minWidth: 130 }}
+              onChange={(event) => update("defaultDevice", event.target.value as WorkbenchPreferences["defaultDevice"])} className="[width:auto] [min-width:130px]"
             >
               <option value="desktop">{t("workbench.settings.desktop", { defaultValue: "Desktop" })}</option>
               <option value="tablet">{t("workbench.settings.tablet", { defaultValue: "Tablet" })}</option>
@@ -179,8 +176,7 @@ export function SettingsPage() {
             <Select
               aria-label={t("workbench.settings.interfaceLanguage", { defaultValue: "Interface language" })}
               value={locale}
-              onChange={(event) => void setLocale(event.target.value as (typeof SUPPORTED_LOCALES)[number])}
-              style={{ width: "auto", minWidth: 140 }}
+              onChange={(event) => void setLocale(event.target.value as (typeof SUPPORTED_LOCALES)[number])} className="[width:auto] [min-width:140px]"
             >
               {SUPPORTED_LOCALES.map((code) => (
                 <option key={code} value={code}>
@@ -217,8 +213,7 @@ export function SettingsPage() {
             <Select
               aria-label={t("workbench.settings.freshness", { defaultValue: "Freshness window" })}
               value={preferences.freshness}
-              onChange={(event) => update("freshness", event.target.value as WorkbenchPreferences["freshness"])}
-              style={{ width: "auto", minWidth: 120 }}
+              onChange={(event) => update("freshness", event.target.value as WorkbenchPreferences["freshness"])} className="[width:auto] [min-width:120px]"
             >
               <option value="24h">{t("workbench.settings.hours24", { defaultValue: "24 hours" })}</option>
               <option value="7d">{t("workbench.settings.days7", { defaultValue: "7 days" })}</option>
@@ -296,12 +291,12 @@ export function SettingsPage() {
                 })}
               </small>
             </div>
-            <ShieldCheck aria-hidden size={16} style={{ color: "var(--wb-green)" }} />
+            <ShieldCheck aria-hidden size={16} className="[color:var(--wb-green)]" />
           </div>
         </section>
       </div>
 
-      <div style={{ height: 14 }} />
+      <div className="[height:14px]" />
       <Banner tone="ice" icon={<Check aria-hidden size={15} />}>
         {t("workbench.settings.footer", {
           defaultValue:

@@ -99,10 +99,9 @@ export function WorkspaceStudioPageOverlays({
             </button>
           </div>
           <div
-            className="studio-present-frame"
+            className={`studio-present-frame${legacyPreviewArgs ? " h-[92dvh]" : ""}`}
             style={{
-              width: FRAME_SIZE[frame.device].width,
-              height: legacyPreviewArgs ? "92dvh" : undefined,
+              width: `${FRAME_SIZE[frame.device].width}px`,
               zoom: presentScale,
             }}
           >

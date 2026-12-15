@@ -26,7 +26,8 @@
     "1.1.5",
     "1.1.0",
     "1.1.8",
-    "1.1.7"
+    "1.1.7",
+    "1.1.11"
   ],
   "latest": "1.1.12",
   "libraryId": "react-component-library:ProgressiveImage",

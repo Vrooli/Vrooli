@@ -2,13 +2,13 @@
 
 .wb-preview-page {
   min-height: 100dvh;
-  background: #0b0a0f;
+  background: var(--wb-bg);
 }
 
 /* The sticky bar paints its own background; the inline title also carries it
    so contrast tooling does not fall back to the light document body. */
 .wb-preview-bar b {
-  background: #0b0a0f;
+  background: var(--wb-bg);
 }
 
 .wb-preview-bar {
@@ -24,7 +24,7 @@
   border-bottom: 1px solid var(--wb-line);
   /* Opaque: a translucent bar composites against the light document body and
      makes its light text fail contrast calculations in capture tooling. */
-  background: #0b0a0f;
+  background: var(--wb-bg);
   backdrop-filter: blur(14px);
 }
 

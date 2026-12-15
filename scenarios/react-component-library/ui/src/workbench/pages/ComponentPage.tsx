@@ -255,7 +255,7 @@ export function ComponentPage() {
         }}
         onToggleDrawer={drawer.toggle}
       />
-      <div style={{ padding: "0 26px" }}>
+      <div className="[padding:0_26px]">
         <RunTestsStatus error={tests.error} outcome={tests.outcome} queue={tests.queue} />
       </div>
 

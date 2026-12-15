@@ -1,12 +1,12 @@
-import { summarizeChecks, type StateAudit } from "./checks";
-import type { FrameAuditMap } from "./checks";
+import type { StateAudit } from "./stateRule";
+import type { FrameAuditMap } from "./frameAudit";
 import type { DesignFrame } from "../design-types";
 import type { TemplateNode } from "../templates/spec";
 import type { Coverage } from "./rcl";
 import type { StudioClaim } from "./StudioInspector";
 import type { Verdict } from "../verdicts";
 import { isRclLayer } from "./rcl";
-import { paintedShare } from "./checks";
+import { paintedShare } from "./frameAudit";
 import { hillClimbSteps } from "./hillClimb";
 import { rankReplacementCandidates } from "./nodeReplacement";
 
@@ -21,6 +21,17 @@ export interface StudioInspectorCheckSummary {
   checks: ReturnType<typeof summarizeChecks>;
   steps: ReturnType<typeof hillClimbSteps>;
   bestReplacement?: ReturnType<typeof rankReplacementCandidates>[number];
+}
+
+function summarizeChecks(verdicts: readonly Verdict[]) {
+  const applicable = verdicts.filter((verdict) => verdict !== "na");
+  const passed = applicable.filter((verdict) => verdict === "pass").length;
+  return {
+    total: applicable.length,
+    passed,
+    needsReview: applicable.length - passed,
+    unmeasured: applicable.filter((verdict) => verdict === "unmeasured").length,
+  };
 }
 
 export function buildStudioInspectorCheckSummary({

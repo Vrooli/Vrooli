@@ -1,6 +1,9 @@
 package componenttests
 
 import (
+	"bytes"
+	"encoding/json"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -9,6 +12,18 @@ import (
 	previewpkg "react-component-library/handlers/preview"
 	previewassets "react-component-library/handlers/preview/assets"
 )
+
+func TestFixedFixtureReportsRemainByteForByteUnchanged(t *testing.T) {
+	var reports [][]Result
+	for _, probe := range rowMappingProbes() {
+		reports = append(reports, mapFixtureRows(probe))
+	}
+	actual, err := json.Marshal(reports)
+	require.NoError(t, err)
+	want, err := os.ReadFile("testdata/rcv21-fixed-fixture-reports.json")
+	require.NoError(t, err)
+	require.True(t, bytes.Equal(want, actual), "fixed component-test report set changed")
+}
 
 // TestEveryFreshnessInputMovesTheKey changes one input at a time and requires
 // the key to move. A field that Key does not fold in would let a stored report

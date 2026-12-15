@@ -61,7 +61,7 @@
   width: 100%;
   height: 844px;
   border: 0;
-  background: #f2efe6;
+  background: var(--wb-material-templates-tpl-source-frame-background);
 }
 
 .tpl-page {
@@ -81,12 +81,14 @@
   align-content: start;
 }
 
+
 .tpl-row {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: clamp(7px, 0.9cqw, 12px);
 }
+
 
 .tpl-row.is-wrap {
   flex-wrap: wrap;
@@ -118,29 +120,34 @@
   min-width: 0;
 }
 
+
 .tpl-surface {
   display: grid;
   align-content: start;
   gap: clamp(6px, 0.8cqw, 10px);
   min-width: 0;
-  border: 1px solid color-mix(in oklab, var(--t-line) 86%, transparent);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 46%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  background-image: none;
+  box-shadow: none;
 }
+
 
 .tpl-card {
   display: grid;
   align-content: start;
   gap: clamp(8px, 1.05cqw, 13px);
   min-width: 0;
-  padding: var(--tpl-card-padding, clamp(12px, 1.65cqw, 21px));
+  padding: clamp(12px, 1.65cqw, 21px);
   border: 1px solid color-mix(in oklab, var(--t-line) 88%, transparent);
   border-radius: var(--t-radius);
   background: var(--t-surface);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 52%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  background-image: var(--wb-material-templates-tpl-card-background-image);
+  box-shadow: var(--wb-material-templates-tpl-card-box-shadow);
   color: var(--t-ink);
 }
+
 
 .tpl-card > * {
   min-width: 0;
@@ -158,7 +165,6 @@
 }
 
 .tpl-text.is-display {
-  font-family: var(--t-display);
   font-size: clamp(30px, 7.1cqw, 88px);
   font-weight: 600;
   letter-spacing: -0.045em;
@@ -167,7 +173,6 @@
 }
 
 .tpl-text.is-title {
-  font-family: var(--t-display);
   font-size: clamp(20px, 3.1cqw, 39px);
   font-weight: 600;
   letter-spacing: -0.032em;
@@ -218,12 +223,19 @@
 }
 
 .tpl-text.is-price {
-  font-family: var(--t-display);
   font-size: clamp(18px, 2.7cqw, 34px);
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+.tpl.is-serif .tpl-text:is(.is-display, .is-title, .is-price) {
+  font-family: var(--wb-serif);
+}
+
+.tpl.is-serif :is(.tpl-metric-value, .tpl-stat [data-rcl-stat-value]) {
+  font-family: var(--wb-serif);
 }
 
 .tpl-text.is-ink {
@@ -277,7 +289,6 @@
   align-items: baseline;
   gap: 0.06em;
   margin-top: 1px;
-  font-family: var(--t-display);
   font-size: clamp(30px, 5.2cqw, 66px);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.045em;
@@ -351,6 +362,7 @@
   color: var(--t-muted);
 }
 
+
 .tpl-icon.is-boxed {
   border: 1px solid color-mix(in srgb, var(--t-accent) 26%, transparent);
   border-radius: 10px;
@@ -403,7 +415,7 @@
   border-color: var(--t-line) !important;
   border-radius: var(--t-radius) !important;
   background: var(--t-surface) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  box-shadow: var(--wb-material-templates-tpl-stat-data-rcl-stat-box-shadow) !important;
 }
 
 .tpl-stat [data-rcl-stat-label] {
@@ -414,7 +426,6 @@
 }
 
 .tpl-stat [data-rcl-stat-value] {
-  font-family: var(--t-display);
   font-size: clamp(21px, 2.35cqw, 30px);
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
@@ -449,10 +460,12 @@
   background: var(--t-line);
 }
 
+
 .tpl-swatch {
   min-width: 0;
   flex: none;
 }
+
 
 .tpl-slot {
   display: grid;
@@ -467,6 +480,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
 
 .tpl-slot.is-empty {
   border: 1px dashed var(--t-accent);
@@ -548,7 +562,7 @@
   border-radius: 4px;
   line-height: 1;
   background: var(--wb-signal);
-  color: #1a1208;
+  color: var(--wb-material-templates-tpl-slot-grip-color);
   font-family: var(--wb-mono);
   font-size: 9px;
   font-weight: 700;
@@ -686,7 +700,7 @@
   }
 
   .tpl-card {
-    padding: var(--tpl-card-padding, 13px);
+    padding: 13px;
   }
 
   .tpl-text.is-display {
@@ -710,8 +724,7 @@
 
 .tpl-swatch[data-shape] {
   background-image:
-    radial-gradient(120% 80% at 30% 0%, rgba(255, 255, 255, 0.22), transparent 55%),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.12));
+    var(--wb-material-templates-tpl-swatch-data-shape-background-image);
   background-blend-mode: soft-light;
 }
 
@@ -732,14 +745,8 @@
   aspect-ratio: 1;
   border-radius: 50%;
   background:
-    radial-gradient(
-      circle at 34% 28%,
-      rgba(255, 255, 255, 0.9),
-      rgba(255, 255, 255, 0.18) 32%,
-      transparent 62%
-    ),
-    linear-gradient(150deg, var(--t-surface), var(--t-surface-alt));
-  box-shadow: 0 26px 50px rgba(0, 0, 0, 0.28);
+    var(--wb-material-templates-tpl-art-shape-is-orb-background);
+  box-shadow: var(--wb-material-templates-tpl-art-shape-is-orb-box-shadow);
 }
 
 .tpl-art-shape.is-vase {
@@ -747,11 +754,9 @@
   height: 58%;
   border-radius: 46% 46% 42% 42% / 34% 34% 58% 58%;
   background:
-    radial-gradient(circle at 34% 24%, rgba(255, 255, 255, 0.75), transparent 38%),
-    linear-gradient(155deg, var(--t-surface), var(--t-surface-alt));
+    var(--wb-material-templates-tpl-art-shape-is-vase-background);
   box-shadow:
-    inset -14px 0 26px rgba(0, 0, 0, 0.16),
-    0 26px 46px rgba(0, 0, 0, 0.26);
+    var(--wb-material-templates-tpl-art-shape-is-vase-box-shadow);
 }
 
 .tpl-art-shape.is-vase::before {
@@ -770,9 +775,8 @@
   height: 72%;
   border-radius: 999px 999px 0 0;
   background:
-    radial-gradient(90% 70% at 50% 100%, rgba(255, 255, 255, 0.55), transparent 62%),
-    linear-gradient(180deg, var(--t-surface-alt), var(--t-surface));
-  box-shadow: 0 26px 50px rgba(0, 0, 0, 0.22);
+    var(--wb-material-templates-tpl-art-shape-is-arch-background);
+  box-shadow: var(--wb-material-templates-tpl-art-shape-is-arch-box-shadow);
 }
 
 .tpl-art-shape.is-rings {
@@ -787,7 +791,7 @@
     var(--t-surface-alt) 59% 70%,
     transparent 71%
   );
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+  box-shadow: var(--wb-material-templates-tpl-art-shape-is-rings-box-shadow);
 }
 
 .tpl-art-shape.is-wave {
@@ -795,7 +799,7 @@
   height: 54%;
   border-radius: 48% 52% 40% 60% / 60% 44% 56% 40%;
   background: linear-gradient(150deg, var(--t-surface), var(--t-surface-alt));
-  box-shadow: 0 24px 44px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--wb-material-templates-tpl-art-shape-is-wave-box-shadow);
 }
 
 .tpl-art-shape.is-wave::before,
@@ -804,7 +808,7 @@
   position: absolute;
   border-radius: inherit;
   inset: 12% -10% -18% 18%;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.28), transparent 60%);
+  background: var(--wb-material-templates-tpl-art-shape-is-wave-before-tpl-art-shape-is-wave-after-backgro);
   z-index: -1;
 }
 
@@ -817,7 +821,7 @@
   background-size: 18% 22%;
   border: 1px solid var(--t-surface);
   border-radius: 4px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--wb-material-templates-tpl-art-shape-is-grid-box-shadow);
 }
 
 .tpl-art-shape.is-portrait {
@@ -827,7 +831,7 @@
   background:
     radial-gradient(circle at 50% 30%, var(--t-surface) 0 18%, transparent 19%),
     radial-gradient(60% 46% at 50% 100%, var(--t-surface-alt) 0 70%, transparent 71%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: var(--wb-material-templates-tpl-art-shape-is-portrait-border);
 }
 
 /* Unknown layer: visible on the canvas, harmless in a published build. */
@@ -856,6 +860,11 @@
   border-radius: calc(var(--t-radius) - 4px);
   background: var(--t-surface);
 }
+
+.tpl-image.has-imported-style { background: transparent; border-radius: 0; }
+.tpl-image.has-imported-height { flex-shrink: 0; }
+.tpl-image img.is-contain { object-fit: contain; }
+.tpl-image img.is-cover { object-fit: cover; }
 
 .tpl-image img {
   display: block;
@@ -887,6 +896,7 @@
   border-radius: inherit;
   background: var(--t-accent);
 }
+
 
 .tpl-meter-inline[data-tone="green"] > span {
   background: var(--color-success);

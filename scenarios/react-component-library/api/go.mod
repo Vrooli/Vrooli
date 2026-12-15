@@ -12,6 +12,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/vrooli/ai-go v0.0.0
 	github.com/vrooli/api-core v0.0.0
+	github.com/vrooli/design-fonts v0.0.0
 	github.com/vrooli/platform-go v0.0.0
 	github.com/vrooli/repo-contract-go v0.0.0
 	github.com/vrooli/searchregister-go v0.0.0-00010101000000-000000000000
@@ -68,6 +69,8 @@ replace github.com/vrooli/platform-go => ../../../packages/platform-go
 replace github.com/vrooli/envkit-go => ../../../packages/envkit-go
 
 replace github.com/vrooli/ai-go => ../../../packages/ai-go
+
+replace github.com/vrooli/design-fonts => ../../../packages/design-fonts
 
 replace github.com/vrooli/searchregister-go => ../../../packages/searchregister-go
 

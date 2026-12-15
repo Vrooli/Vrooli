@@ -40,7 +40,7 @@ func ValidateExamples(scope Scope) (Result, error) {
 					result.Findings = append(result.Findings, Finding{
 						Code: "catalog.examples_missing", AssetID: filepath.Base(filepath.Dir(manifestPath)), File: repoRel(root, storyPath),
 						Message:     fmt.Sprintf("released version %s has no story.json specimen", manifest.Latest),
-						Remediation: fmt.Sprintf("Author %s describing at least one rendering of this asset. The specimen is what the preview surface, the visual gate, and every adopting scenario's picker all read; a released renderable asset without one is invisible in the catalog UI and is skipped by every gate that needs something to render.", repoRel(root, storyPath)),
+						Remediation: fmt.Sprintf("Author %s describing at least one rendering of this asset. The specimen is what the preview surface and every adopting scenario's picker read; a released renderable asset without one is invisible in the catalog UI and is skipped by every gate that needs something to render.", repoRel(root, storyPath)),
 						DocsRef:     "docs/internal/TESTING.md",
 					})
 					continue

@@ -28,6 +28,7 @@ type CalibrationFixture struct {
 	CatalogAsset        string `json:"catalogAsset"`
 	Mutation            string `json:"mutation"`
 	Test                string `json:"test"`
+	dir                 string
 }
 
 type CalibrationResult struct {
@@ -87,7 +88,7 @@ func Calibrate(root, gate string, runner GateRunner) (CalibrationReport, error) 
 	for _, fixture := range fixtures {
 		result := CalibrationResult{
 			Gate:                gate,
-			Fixture:             filepath.ToSlash(filepath.Join("catalog", "calibration", gate, filepath.Base(fixturePath(root, gate, fixture)))),
+			Fixture:             filepath.ToSlash(strings.TrimPrefix(fixturePath(root, gate, fixture), root+string(filepath.Separator))),
 			RequiredFailureCode: fixture.RequiredFailureCode,
 		}
 		if fixture.Runner != "static" {
@@ -140,9 +141,13 @@ func Calibrate(root, gate string, runner GateRunner) (CalibrationReport, error) 
 
 func loadCalibrationFixtures(root, gate string) ([]CalibrationFixture, error) {
 	dir := filepath.Join(root, "scenarios", "react-component-library", "catalog", "calibration", gate)
-	paths, err := librarywalk.Glob(filepath.Join(dir, "fixture.json"))
-	if err != nil {
-		return nil, err
+	var paths []string
+	for _, pattern := range []string{filepath.Join(dir, "fixture.json"), filepath.Join(dir, "*", "fixture.json")} {
+		matches, err := librarywalk.Glob(pattern)
+		if err != nil {
+			return nil, err
+		}
+		paths = append(paths, matches...)
 	}
 	var fixtures []CalibrationFixture
 	for _, path := range paths {
@@ -163,6 +168,7 @@ func loadCalibrationFixtures(root, gate string) ([]CalibrationFixture, error) {
 		if fixture.RequiredFailureCode == "" {
 			return nil, fmt.Errorf("calibration fixture %s has no requiredFailureCode", path)
 		}
+		fixture.dir = filepath.Dir(path)
 		fixtures = append(fixtures, fixture)
 	}
 	return fixtures, nil

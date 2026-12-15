@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"react-component-library/internal/components"
@@ -27,15 +28,13 @@ const (
 	FixtureReadingStress  FixtureReadingKind = "stress"
 	FixtureReadingSqueeze FixtureReadingKind = "squeeze"
 	FixtureReadingAlias   FixtureReadingKind = "alias"
+	FixtureReadingRTL     FixtureReadingKind = "rtl"
+	FixtureReadingReduce  FixtureReadingKind = "reduce"
 )
 
 // maxFixtureChecksBytes bounds what one story may add to a persisted report.
 // The harness keeps its payload near 1 KiB; this is a ceiling, not a target.
 const maxFixtureChecksBytes = 4096
-
-// fixtureCheckIDs is the core vocabulary, in report order.
-// A report must answer every one of them.
-var fixtureCheckIDs = []string{"render", "size", "touch", "contrast", "clip", "contain", "words", "context"}
 
 // widthCheckIDs are the checks a re-measurement of a fixture answers: the two
 // that depend on the width (a reading at a viewport width) or on the text (the
@@ -47,16 +46,6 @@ var widthCheckIDs = []string{"clip", "contain"}
 // subject's words stay whole when its row gives its items less than they ask
 // for (see readUnderSqueeze in fixture-checks.js).
 var squeezeCheckIDs = []string{"words"}
-
-// aliasCheckIDs are the checks a reading of a declared option alias answers:
-// whether the aliased option draws what the option it claims to draw as does.
-var aliasCheckIDs = []string{"alias"}
-
-// MeasuredWidthsPx are the viewport widths every fixture is measured at, in
-// addition to its natural size. The responsive gate's required widths
-// (catalog/config.json) must each be one of them; the browser executor asks the
-// harness for exactly these in the same page visit as the natural reading.
-var MeasuredWidthsPx = []int{320, 390}
 
 type FixtureCheckVerdict string
 
@@ -228,7 +217,7 @@ func (c FixtureChecks) expectedCheckIDs() []string {
 		return aliasCheckIDs
 	case c.Squeeze():
 		return squeezeCheckIDs
-	case !c.natural():
+	case c.Reading == FixtureReadingWidth || c.Reading == FixtureReadingStress:
 		return widthCheckIDs
 	}
 	return fixtureCheckIDs
@@ -372,7 +361,7 @@ func unrenderedFixtureChecks(failed bool, reason string) *FixtureChecks {
 
 func (c FixtureChecks) validate() error {
 	switch c.Reading {
-	case FixtureReadingNatural, FixtureReadingWidth, FixtureReadingStress, FixtureReadingSqueeze, FixtureReadingAlias:
+	case FixtureReadingNatural, FixtureReadingWidth, FixtureReadingStress, FixtureReadingSqueeze, FixtureReadingAlias, FixtureReadingRTL, FixtureReadingReduce:
 	default:
 		return fmt.Errorf("unknown reading kind %q", c.Reading)
 	}
@@ -399,8 +388,14 @@ func (c FixtureChecks) validate() error {
 			return fmt.Errorf("environment text scale must be positive")
 		}
 	}
+	if c.Reading == FixtureReadingRTL && (c.Environment == nil || c.Environment.Dir != "rtl") {
+		return fmt.Errorf("rtl reading requires an RTL environment")
+	}
+	if c.Reading == FixtureReadingReduce && (c.Environment == nil || c.Environment.Motion != "reduce") {
+		return fmt.Errorf("reduce reading requires reduced motion")
+	}
 	switch c.Reading {
-	case FixtureReadingNatural, FixtureReadingStress, FixtureReadingSqueeze:
+	case FixtureReadingNatural, FixtureReadingStress, FixtureReadingSqueeze, FixtureReadingRTL, FixtureReadingReduce:
 		if c.Environment != nil && (c.Width() != 0 || c.Alias() != nil) {
 			return fmt.Errorf("%s reading cannot declare width or alias", c.Reading)
 		}
@@ -548,6 +543,20 @@ func decodeAliasChecks(raw []json.RawMessage) []*FixtureChecks {
 	return readings
 }
 
+func decodeEnvironmentChecks(raw []json.RawMessage) []*FixtureChecks {
+	readings := make([]*FixtureChecks, 0, 2)
+	seen := map[FixtureReadingKind]bool{}
+	for _, item := range raw {
+		reading, _ := decodeFixtureChecks(item)
+		if reading == nil || (reading.Reading != FixtureReadingRTL && reading.Reading != FixtureReadingReduce) || seen[reading.Reading] {
+			continue
+		}
+		seen[reading.Reading] = true
+		readings = append(readings, reading)
+	}
+	return readings
+}
+
 // fixtureRemediation is the next step for the first failing check that has a
 // specific one, else the general one for a fixture that does not fit.
 func fixtureRemediation(checks []FixtureCheck) string {
@@ -631,6 +640,10 @@ func aliasFixtureResult(asset components.Component, version components.Component
 	return result
 }
 
+func environmentFixtureResult(asset components.Component, version components.ComponentVersion, definition components.StoryDefinition, reading *FixtureChecks) Result {
+	return fixtureResult(asset, version, definition, StoryExecution{FixtureChecks: reading})
+}
+
 // StressNoTextReason is the reason every check of a stress reading carries when
 // the subject shows no text to lengthen. It is a row, not an absent reading, so
 // a reader sees the gap.
@@ -705,6 +718,17 @@ func (r Result) FixtureAlias() *FixtureAlias {
 	return nil
 }
 
+func (r Result) FixtureEnvironmentReading() FixtureReadingKind {
+	if r.Stage != StageFixture || len(r.Evidence) == 0 || r.Evidence[0].FixtureChecks == nil {
+		return ""
+	}
+	kind := r.Evidence[0].FixtureChecks.Reading
+	if kind != FixtureReadingRTL && kind != FixtureReadingReduce {
+		return ""
+	}
+	return kind
+}
+
 // Reasons a story has a fixture row without a render to measure: the story
 // failed to mount, or nothing could be run at all.
 const (
@@ -745,58 +769,103 @@ func (r Result) Unrendered() bool {
 func (c FixtureCheck) Describe() string { return describeFixtureCheck(c) }
 
 func describeFixtureCheck(check FixtureCheck) string {
-	var value struct {
-		Width     int     `json:"width"`
-		Height    int     `json:"height"`
-		Ratio     float64 `json:"ratio"`
-		Label     string  `json:"label"`
-		Small     int     `json:"small"`
-		Total     int     `json:"total"`
-		Threshold int     `json:"threshold"`
-		Clipped   int     `json:"clipped"`
-		Sample    string  `json:"sample"`
-		OverflowX int     `json:"overflowX"`
-		ViewportX int     `json:"viewportX"`
-		Split     int     `json:"split"`
-		Prop      string  `json:"prop"`
-		Option    string  `json:"option"`
-		SameAs    string  `json:"sameAs"`
+	description, known := fixtureCheckDescriptions[check.ID]
+	if !known {
+		return check.ID
 	}
+	var value map[string]json.RawMessage
 	_ = json.Unmarshal(check.Value, &value)
-	switch check.ID {
-	case "contrast":
-		return fmt.Sprintf("contrast %.2f:1 on %q", value.Ratio, value.Label)
-	case "touch":
-		return fmt.Sprintf("%d of %d interactive targets under %dpx", value.Small, value.Total, value.Threshold)
-	case "clip":
-		return fmt.Sprintf("%d text element(s) cut off, e.g. %q", value.Clipped, value.Sample)
-	case "contain":
-		if value.OverflowX == 0 && value.ViewportX > 0 {
-			return fmt.Sprintf("component extends %dpx past the viewport", value.ViewportX)
+	for _, candidate := range description.cases {
+		if candidate.verdict != "" && candidate.verdict != string(check.Verdict) || candidate.reason != "" && candidate.reason != check.Reason || !matchesDescriptionConditions(value, candidate.conditions) {
+			continue
 		}
-		return fmt.Sprintf("content spills %dpx outside the component", value.OverflowX)
-	case "alias":
-		return fmt.Sprintf("%s=%s draws differently from %s=%s", value.Prop, value.Option, value.Prop, value.SameAs)
-	case "words":
-		return fmt.Sprintf("%d word(s) split across lines, e.g. %q", value.Split, value.Sample)
-	case "size":
-		return fmt.Sprintf("subject has no usable size (%dx%dpx)", value.Width, value.Height)
-	case "context":
-		var context struct {
-			Text   int      `json:"text"`
-			Boxes  int      `json:"boxes"`
-			Sample []string `json:"sample"`
-		}
-		_ = json.Unmarshal(check.Value, &context)
-		if check.Reason == "no-owned-root" {
-			return "none of the painted content is the component's own element"
-		}
-		return fmt.Sprintf("%d text and %d box element(s) outside the component, e.g. %q", context.Text, context.Boxes, strings.Join(context.Sample, " / "))
+		return renderDescription(candidate.template, check.ID, check.Reason, value)
 	}
-	if check.Reason != "" {
+	if description.template == "{{id}}" && check.Reason != "" {
 		return check.ID + " (" + check.Reason + ")"
 	}
-	return check.ID
+	return renderDescription(description.template, check.ID, check.Reason, value)
+}
+
+func matchesDescriptionConditions(value map[string]json.RawMessage, conditions map[string]json.RawMessage) bool {
+	for field, condition := range conditions {
+		actual, ok := value[field]
+		if !ok {
+			return false
+		}
+		var expected map[string]float64
+		if json.Unmarshal(condition, &expected) == nil && strings.Contains(string(condition), `"gt"`) {
+			var number float64
+			if json.Unmarshal(actual, &number) != nil || number <= expected["gt"] {
+				return false
+			}
+			continue
+		}
+		if strings.TrimSpace(string(actual)) != strings.TrimSpace(string(condition)) {
+			return false
+		}
+	}
+	return true
+}
+
+func renderDescription(template, id, reason string, value map[string]json.RawMessage) string {
+	var out strings.Builder
+	for len(template) > 0 {
+		start := strings.Index(template, "{{")
+		if start < 0 {
+			out.WriteString(template)
+			break
+		}
+		out.WriteString(template[:start])
+		rest := template[start+2:]
+		end := strings.Index(rest, "}}")
+		if end < 0 {
+			out.WriteString(template[start:])
+			break
+		}
+		name, format, _ := strings.Cut(rest[:end], ":")
+		var replacement string
+		switch name {
+		case "id":
+			replacement = id
+		case "reason":
+			replacement = reason
+		default:
+			replacement = formatDescriptionValue(value[name], format)
+		}
+		out.WriteString(replacement)
+		template = rest[end+2:]
+	}
+	return out.String()
+}
+
+func formatDescriptionValue(raw json.RawMessage, format string) string {
+	if len(raw) == 0 {
+		if format == "q" || format == "join" {
+			return `""`
+		}
+		return "0"
+	}
+	switch format {
+	case "q":
+		var value string
+		_ = json.Unmarshal(raw, &value)
+		return strconv.Quote(value)
+	case "join":
+		var values []string
+		_ = json.Unmarshal(raw, &values)
+		return strconv.Quote(strings.Join(values, " / "))
+	case ".2f":
+		var number float64
+		_ = json.Unmarshal(raw, &number)
+		return fmt.Sprintf("%.2f", number)
+	default:
+		var text string
+		if json.Unmarshal(raw, &text) == nil {
+			return text
+		}
+		return string(raw)
+	}
 }
 
 func firstNonEmpty(values ...string) string {

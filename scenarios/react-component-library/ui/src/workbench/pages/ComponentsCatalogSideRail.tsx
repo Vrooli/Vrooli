@@ -50,7 +50,7 @@ export function CatalogSideRail({
                 className="wb-collection-row"
                 onClick={() => setDomain(entry.name)}
               >
-                <span className="wb-dot" style={{ background: "var(--wb-signal)" }} aria-hidden />
+                <span className="wb-dot [background:var(--wb-signal)]"  aria-hidden />
                 <span className="wb-name">{entry.name}</span>
                 <span className="wb-collection-bar">
                   <span style={{ width: `${(entry.count / maxCollection) * 100}%` }} />
@@ -102,8 +102,8 @@ export function CatalogSideRail({
           )}
           <Link
             to={statsPath("quality")}
-            className="wb-btn ghost sm wide"
-            style={{ marginTop: 12 }}
+            className="wb-btn ghost sm wide [margin-top:12px]"
+            
           >
             {t("workbench.components.openCoverage", { defaultValue: "Open coverage" })}
           </Link>

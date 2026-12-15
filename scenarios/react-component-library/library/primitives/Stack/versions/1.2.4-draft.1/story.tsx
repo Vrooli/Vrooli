@@ -15,3 +15,14 @@ export function NamedSection() {
     </Stack>
   );
 }
+
+// Fixed-height probes isolate the gap from font metrics. Two touching rows
+// measure 32px even when the correct data-gap attribute is present.
+export function CompactRows() {
+  return (
+    <Stack gap="2xs" data-testid="compact-stack">
+      <div style={{ height: 16, lineHeight: "16px" }}>Workspace</div>
+      <div style={{ height: 16, lineHeight: "16px" }}>Recent sessions</div>
+    </Stack>
+  );
+}

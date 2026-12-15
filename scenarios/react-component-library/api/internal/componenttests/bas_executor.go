@@ -40,6 +40,7 @@ var (
 // and performance artifacts from one browser session.
 type BASCaptureExecutor struct {
 	RCLUIBaseURL       string
+	RCLCaptureVariant  string
 	BASBaseURL         string
 	HTTPClient         *http.Client
 	PageSourceRoot     string
@@ -112,11 +113,12 @@ func NewBASCaptureExecutorWithOptions(options BASCaptureExecutorOptions) BASCapt
 			rclUIBase = localUIBaseFromPort(lookupEnv("UI_PORT"))
 		}
 	}
+	rclCaptureVariant := strings.TrimSpace(lookupEnv("RCL_CAPTURE_SCENARIO_VARIANT"))
 	client := options.HTTPClient
 	if client == nil {
 		client = &http.Client{Timeout: 2 * time.Minute}
 	}
-	return BASCaptureExecutor{RCLUIBaseURL: rclUIBase, BASBaseURL: basBase, HTTPClient: client, discoverBAS: discoverBAS, resolveScenarioURL: resolve}
+	return BASCaptureExecutor{RCLUIBaseURL: rclUIBase, RCLCaptureVariant: rclCaptureVariant, BASBaseURL: basBase, HTTPClient: client, discoverBAS: discoverBAS, resolveScenarioURL: resolve}
 }
 
 // localUIBaseFromPort is a last-resort route to this scenario's UI when shared
@@ -244,6 +246,7 @@ func (e BASCaptureExecutor) basBaseURL(ctx context.Context) (string, error) {
 
 type uxScenarioCaptureRequest struct {
 	Scenario        string `json:"scenario"`
+	ScenarioVariant string `json:"scenario_variant,omitempty"`
 	Route           string `json:"route"`
 	WaitSelector    string `json:"wait_selector"`
 	Width           int    `json:"width"`
@@ -599,7 +602,7 @@ func (e BASCaptureExecutor) postCapture(ctx context.Context, scenario, route, re
 		return uxCaptureResponse{}, fmt.Errorf("BAS UX capture base URL is required")
 	}
 	payload := uxScenarioCaptureRequest{
-		Scenario: scenario, Route: route, WaitSelector: readinessSelector,
+		Scenario: scenario, ScenarioVariant: e.RCLCaptureVariant, Route: route, WaitSelector: readinessSelector,
 		Width: dimensions.Width, Height: dimensions.Height,
 		EvidenceProfile: "componenttests", RegionSelector: regionSelector,
 	}
@@ -697,12 +700,12 @@ func (e BASCaptureExecutor) storyURL(ctx context.Context, libraryID, version, st
 	query.Set("version", version)
 	query.Set("story", storyID)
 	query.Set("runner", "1")
-	query.Set("motion", "reduce")
 	// The harness measures the story at each of these viewport widths in this
-	// same visit (see MeasuredWidthsPx); no separate page load per width. The
+	// same visit (see fixtureReadingWidths), and records RTL and reduced-motion
+	// readings by changing the mounted page environment. The
 	// stress reading (an unbroken word in every text node) and the squeezed
 	// reading (each row of the subject short of room) are taken there too.
-	query.Set("widths", joinWidths(MeasuredWidthsPx))
+	query.Set("widths", joinWidths(fixtureReadingWidths))
 	query.Set("stress", "1")
 	query.Set("squeeze", "1")
 	query.Set("aliases", "1")
@@ -751,11 +754,12 @@ func decodeBASStoryResult(dom string) (StoryExecution, error) {
 		Performance PerformanceEvidence `json:"performance"`
 		Axe         *StoryAxeResults    `json:"axe"`
 		// Decoded separately: a bad measurement must not fail the story.
-		FixtureChecks json.RawMessage   `json:"fixtureChecks"`
-		WidthChecks   []json.RawMessage `json:"widthChecks"`
-		StressCheck   json.RawMessage   `json:"stressCheck"`
-		SqueezeCheck  json.RawMessage   `json:"squeezeCheck"`
-		AliasChecks   []json.RawMessage `json:"aliasChecks"`
+		FixtureChecks     json.RawMessage   `json:"fixtureChecks"`
+		WidthChecks       []json.RawMessage `json:"widthChecks"`
+		StressCheck       json.RawMessage   `json:"stressCheck"`
+		SqueezeCheck      json.RawMessage   `json:"squeezeCheck"`
+		AliasChecks       []json.RawMessage `json:"aliasChecks"`
+		EnvironmentChecks []json.RawMessage `json:"environmentChecks"`
 	}
 	mirror := html.UnescapeString(match[1])
 	if err := json.Unmarshal([]byte(mirror), &result); err != nil {
@@ -790,6 +794,7 @@ func decodeBASStoryResult(dom string) (StoryExecution, error) {
 	execution.StressCheck = decodeStressCheck(result.StressCheck)
 	execution.SqueezeCheck = decodeSqueezeCheck(result.SqueezeCheck)
 	execution.AliasChecks = decodeAliasChecks(result.AliasChecks)
+	execution.EnvironmentChecks = decodeEnvironmentChecks(result.EnvironmentChecks)
 	return execution, nil
 }
 

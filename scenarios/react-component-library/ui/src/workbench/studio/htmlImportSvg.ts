@@ -1,5 +1,7 @@
 import { htmlStyle, staticCssRules, type HtmlCssRule } from "./htmlImportStyles";
 
+import { workbenchColor } from "../color-data";
+
 /** SVG-only CSS rule retained while sanitizing imported vector artwork. */
 export type SvgCssRule = { selector: string; declarations: Map<string, string> };
 
@@ -195,7 +197,7 @@ export function safeSvg(
         return resolveVariables(resolved, next);
       },
     );
-  let inheritedHtmlColor = "#000000";
+  let inheritedHtmlColor = workbenchColor("hex_000000");
   for (const element of ancestry) {
     const style = htmlStyle(element, htmlStylesheets);
     if (!style) continue;
@@ -216,7 +218,7 @@ export function safeSvg(
     }
     return declarations;
   };
-  const clone = (element: Element, inheritedColor = "#000000"): Element | null => {
+  const clone = (element: Element, inheritedColor = workbenchColor("hex_000000")): Element | null => {
     const tag = element.localName.toLowerCase();
     if (!SVG_ELEMENTS.has(tag)) {
       rejected = true;

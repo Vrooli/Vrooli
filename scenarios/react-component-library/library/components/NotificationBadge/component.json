@@ -1,5 +1,5 @@
 {
-  "catalogId": "react-component-library:NotificationBadge",
+  "catalogId": "feedback.notification-badge",
   "deprecatedVersions": [
     "0.1.0",
     "1.0.0",
@@ -9,9 +9,9 @@
   "description": "Reusable notification badge component implementation for the React component library.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "Notification Badge",
@@ -20,7 +20,8 @@
     "1.0.1",
     "1.0.0",
     "0.1.0",
-    "1.0.2"
+    "1.0.2",
+    "1.0.6"
   ],
   "latest": "1.0.7",
   "libraryId": "react-component-library:NotificationBadge",

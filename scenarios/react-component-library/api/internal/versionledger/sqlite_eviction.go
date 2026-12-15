@@ -229,19 +229,26 @@ func (r *Repository) evictVersion(ctx context.Context, c Candidate, version, man
 	// recomputing the confirmation hash. PlanCleanup includes the scope in its
 	// hash, so silently replacing a library id with the resolved UUID would
 	// reject a valid operator plan.
-	items, currentPlanHash, err := r.PlanCleanup(ctx, CleanupScope{ComponentID: scopeComponentID})
+	plan, err := r.planCleanup(ctx, CleanupScope{ComponentID: scopeComponentID})
 	if err != nil {
 		return err
+	}
+	return r.evictVersionWithPlan(ctx, c, version, manifestPath, suppliedPlanHash, scopeComponentID, plan)
+}
+
+func (r *Repository) evictVersionWithPlan(ctx context.Context, c Candidate, version, manifestPath, suppliedPlanHash, scopeComponentID string, plan cleanupPlan) error {
+	if plan.scope != (CleanupScope{ComponentID: scopeComponentID}) {
+		return fmt.Errorf("archive cleanup plan scope does not match %q", scopeComponentID)
 	}
 	// The RPC supplies its confirmation through the legacy Transition API. A
 	// direct archive call is intentionally rejected unless the caller uses the
 	// plan-aware helper below; this keeps old callers from accidentally gaining
 	// destructive behavior.
-	if suppliedPlanHash == "" || suppliedPlanHash != currentPlanHash {
+	if suppliedPlanHash == "" || suppliedPlanHash != plan.hash {
 		return fmt.Errorf("archive plan changed or --plan-hash is missing; regenerate with versions reap")
 	}
 	allowed := false
-	for _, item := range items {
+	for _, item := range plan.items {
 		if item.Candidate.Version == version && item.Eligible {
 			allowed = true
 			break

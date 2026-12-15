@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { SelectionControl } from "@vrooli/react-component-library/SelectionControl/1.0.15";
+import { SelectionControl } from "@vrooli/react-component-library/SelectionControl/1";
 
 export function PreviewCheckbox({
   label,

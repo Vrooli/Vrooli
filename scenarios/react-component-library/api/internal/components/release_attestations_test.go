@@ -122,3 +122,20 @@ func TestLibraryRegistriesCoverEveryPublishedRelease(t *testing.T) {
 			"%s must be attested by its published digest or a repair", relative)
 	}
 }
+
+func TestReleaseRepairForEvictedVersionCannotAttestMaterializedBytes(t *testing.T) {
+	const name = "components/A/versions/1.0.0/A.tsx"
+	fsys := fstest.MapFS{
+		"released-version-hashes.json": {Data: []byte(`{"entries":[]}`)},
+		"release-repairs.json":         {Data: []byte(`{"repairs":[{"path":"components/A/versions/1.0.0/A.tsx","publishedSha256":"old","repairedSha256":"new","reason":"reviewed"}]}`)},
+	}
+	_, err := loadReleaseAttestations(fsys)
+	require.Error(t, err)
+	fsys["components/A/component.json"] = &fstest.MapFile{Data: []byte(`{"evictedVersions":["1.0.0"]}`)}
+	got, err := loadReleaseAttestations(fsys)
+	require.NoError(t, err)
+	require.Empty(t, got)
+	fsys[name] = &fstest.MapFile{Data: []byte("restored")}
+	_, err = loadReleaseAttestations(fsys)
+	require.Error(t, err)
+}

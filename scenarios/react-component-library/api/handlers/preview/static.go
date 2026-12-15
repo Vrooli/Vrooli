@@ -21,7 +21,7 @@ import (
 var (
 	harnessJavaScript        = assets.Must("harness.js")
 	storyEvaluatorJavaScript = assets.Must("story-evaluator.js")
-	fixtureChecksJavaScript  = assets.Must("fixture-checks.js")
+	fixtureChecksJavaScript  = strings.Replace(assets.Must("fixture-checks.js"), `import { relativeLuminance } from "./relative-luminance.js";`, assets.Must("relative-luminance.js"), 1)
 	storySheetCSS            = assets.Must("story-sheet.css")
 	harnessCSS               = assets.Must("harness.css")
 	storySheetJavaScript     = assets.Must("story-sheet.js")
@@ -179,7 +179,7 @@ func (h *HarnessHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("runner") == "1" {
 		axeScript = h.axeCoreJavaScript
 	}
-	doc := renderHarnessHTML(id, bundle, story, css, strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("view")), "canvas"), direction, consumer, theme, contrastFloor, axeScript)
+	doc := renderHarnessHTML(id, bundle, story, css, strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("view")), "canvas"), direction, consumer, theme, contrastFloor, axeScript, kit)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	// Same-origin: the host iframe controls the `src`, and same-origin

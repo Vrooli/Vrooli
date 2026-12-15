@@ -25,7 +25,7 @@
 }
 
 .wb-home-row:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--wb-role-design-index-wb-home-row-hover-background);
 }
 
 .wb-home-row-copy {
@@ -59,7 +59,7 @@
   place-items: center;
   border: 1px solid var(--wb-line);
   border-radius: 9px;
-  background: linear-gradient(160deg, #1b1721, #100d13);
+  background: var(--wb-role-design-index-wb-home-thumb-background);
   color: var(--wb-muted);
 }
 
@@ -100,7 +100,7 @@
   flex: none;
   place-items: center;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--wb-role-design-index-wb-signal-icon-background);
   color: var(--wb-muted);
 }
 
@@ -132,7 +132,7 @@
   padding: 9px;
   border: 1px solid var(--wb-line);
   border-radius: 10px;
-  background: linear-gradient(180deg, #17131b, #100d13);
+  background: var(--wb-role-design-index-wb-new-card-background);
 }
 
 .wb-new-card:hover {
@@ -161,7 +161,7 @@
   place-items: center;
   margin-bottom: 4px;
   border-radius: 6px;
-  background: radial-gradient(120px 60px at 50% 20%, #251e22, #100d12);
+  background: var(--wb-material-design-index-wb-new-art-background);
 }
 
 .wb-new-art-bar {
@@ -185,7 +185,7 @@
   overflow: hidden;
   position: relative;
   border-radius: 6px;
-  background: radial-gradient(120px 60px at 50% 20%, #251e22, #100d12);
+  background: var(--wb-role-design-index-wb-template-thumb-background);
   container-type: inline-size;
 }
 
@@ -255,7 +255,7 @@
   min-width: 0;
   border: 1px solid var(--wb-line-2);
   border-radius: 7px;
-  background: var(--wb-surface-2);
+  background: var(--wb-panel-2);
   color: var(--wb-ink);
   padding: 8px 9px;
   font: 12px/1.4 var(--wb-sans);
@@ -271,7 +271,7 @@
   padding: 9px 10px;
   border: 1px solid var(--wb-line-2);
   border-radius: 7px;
-  background: var(--wb-surface-2);
+  background: var(--wb-panel-2);
   color: var(--wb-muted);
   font-size: 11px;
 }

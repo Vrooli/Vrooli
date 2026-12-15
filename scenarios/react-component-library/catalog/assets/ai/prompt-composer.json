@@ -39,16 +39,7 @@
         "reason": "Slash commands read the one registry shared with menus and the palette."
       }
     ],
-    "suggests": [
-      {
-        "asset": "ai.model-picker",
-        "reason": "Only surfaces that expose model choice need it."
-      },
-      {
-        "asset": "ai.tool-picker",
-        "reason": "Only surfaces that let the user scope tools need it."
-      }
-    ]
+    "suggests": []
   },
   "expects": [
     {

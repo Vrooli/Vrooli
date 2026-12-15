@@ -50,7 +50,7 @@ export default function CodeEditor({
         });
       }}
       loading={
-        <span className="wb-skeleton" style={{ display: "block", height: 340 }} aria-hidden />
+        <span className="wb-skeleton [display:block] [height:340px]"  aria-hidden />
       }
       options={{
         readOnly,

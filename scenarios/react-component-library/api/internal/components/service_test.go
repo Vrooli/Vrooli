@@ -2,6 +2,8 @@ package components_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -225,6 +227,67 @@ func TestService_UpdateContentTargetsActiveDraftAndPreservesRelease(t *testing.T
 	draftSource, err := os.ReadFile(filepath.Join(root, "components", "Button", "versions", draft.Version.Version, "Button.tsx"))
 	require.NoError(t, err)
 	require.Contains(t, string(draftSource), "draft")
+}
+
+func TestService_CanonicalDraftEntryCanReplaceAndRetireLegacySource(t *testing.T) {
+	repo := mocks.NewFakeRepository()
+	root := t.TempDir()
+	svc := components.NewServiceWithContent(repo, components.NewFSContentStore(root))
+	created, err := svc.InitializeComponent(context.Background(), components.InitializeComponentInput{
+		LibraryID: "react-component-library:PageSection", Slug: "page-section", DisplayName: "Page Section",
+		InitialVersion: "0.1.0", FileName: "PageSectionDraftSource.tsx",
+		InitialSource: "export const PageSection = () => 'released';", ScaffoldExamples: true,
+	})
+	require.NoError(t, err)
+	draft, err := svc.(components.AuthoringService).BeginComponentVersion(context.Background(), components.BeginComponentVersionInput{
+		Component: created.Component.LibraryID, Bump: "patch",
+	})
+	require.NoError(t, err)
+	writer := svc.(interface {
+		UpdateContentAt(context.Context, string, string, components.WriteContentInput) (components.Content, error)
+		DeleteContentAt(context.Context, string, string, string) (components.Content, error)
+	})
+
+	first, err := writer.UpdateContentAt(context.Background(), created.Component.LibraryID, "page-section.tsx", components.WriteContentInput{
+		Body: "export const PageSection = () => 'first';",
+	})
+	require.NoError(t, err)
+	require.Contains(t, first.SourcePath, draft.Version.Version+"/page-section.tsx")
+	second, err := writer.UpdateContentAt(context.Background(), created.Component.LibraryID, "page-section.tsx", components.WriteContentInput{
+		Body: "export const PageSection = () => 'replacement';", ExpectedSHA256: first.SHA256,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "export const PageSection = () => 'replacement';", second.Body)
+
+	legacyPath := filepath.Join(root, "components", "page-section", "versions", draft.Version.Version, "PageSectionDraftSource.tsx")
+	legacyBytes, err := os.ReadFile(legacyPath)
+	require.NoError(t, err)
+	legacyHash := sha256.Sum256(legacyBytes)
+	_, err = writer.DeleteContentAt(context.Background(), created.Component.LibraryID, "PageSectionDraftSource.tsx", hex.EncodeToString(legacyHash[:]))
+	require.NoError(t, err, "once the canonical file is selected, the inherited draft entry is an ordinary removable source")
+	_, err = os.Stat(legacyPath)
+	require.ErrorIs(t, err, os.ErrNotExist)
+	_, err = writer.DeleteContentAt(context.Background(), created.Component.LibraryID, "page-section.tsx", second.SHA256)
+	require.ErrorContains(t, err, "entry source is the component itself")
+
+	manifestPath := filepath.Join(root, "components", "page-section", "component.json")
+	manifestBytes, err := os.ReadFile(manifestPath)
+	require.NoError(t, err)
+	var manifest struct {
+		Entry          string            `json:"entry"`
+		VersionEntries map[string]string `json:"versionEntries"`
+	}
+	require.NoError(t, json.Unmarshal(manifestBytes, &manifest))
+	require.Equal(t, "PageSectionDraftSource.tsx", manifest.Entry, "legacy global identity remains unchanged")
+	require.Equal(t, "page-section.tsx", manifest.VersionEntries[draft.Version.Version])
+
+	releasedPath := filepath.Join(root, "components", "page-section", "versions", "0.1.0", "PageSectionDraftSource.tsx")
+	releasedBytes, err := os.ReadFile(releasedPath)
+	require.NoError(t, err)
+	require.Contains(t, string(releasedBytes), "released")
+	released, err := repo.GetVersion(context.Background(), created.Component.ID, "0.1.0")
+	require.NoError(t, err)
+	require.Equal(t, "PageSectionDraftSource.tsx", filepath.Base(released.SourcePath))
 }
 
 func TestService_UpdateContentAtReindexesActiveDraftStoryContract(t *testing.T) {
@@ -1091,7 +1154,8 @@ func TestService_IngestScaffoldsCatalogMetadataContract(t *testing.T) {
 	// A new asset is a draft only; the draft carries the story stub.
 	storyRaw, err := os.ReadFile(filepath.Join(root, "components", "panel", "versions", got.DraftVersion, "story.json"))
 	require.NoError(t, err, "story.json missing for version %s", got.DraftVersion)
-	require.Contains(t, string(storyRaw), `"id": "default"`)
+	require.Contains(t, string(storyRaw), `"role": "anatomy"`)
+	require.Contains(t, string(storyRaw), `"id": "anatomy"`)
 }
 
 // TestService_IngestNewComponentPublishesItsDraftAsTheFirstRelease is the

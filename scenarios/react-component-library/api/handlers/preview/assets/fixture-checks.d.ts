@@ -1,10 +1,14 @@
 export declare const FIXTURE_CHECKS_SCHEMA: "rcl-fixture-checks/v2";
-export type FixtureReadingKind = "natural" | "width" | "stress" | "squeeze" | "alias";
+export type FixtureReadingKind = "natural" | "width" | "stress" | "squeeze" | "alias" | "rtl" | "reduce";
 
 export type FixtureCheckVerdict = "pass" | "warn" | "fail" | "na" | "unmeasured";
 /** The mark the preview bundler puts on every host element the subject asset's own source creates. */
 export declare const OWNED_ATTRIBUTE: "data-rcl-owned";
-export type FixtureCheckId = "render" | "size" | "touch" | "contrast" | "clip" | "contain" | "words" | "alias" | "context";
+export type FixtureCheckId = "render" | "size" | "touch" | "contrast" | "clip" | "contain" | "words" | "context" | "alias" | "gradient-worst-stop" | "unique-view-transition-name" | "near-miss-values" | "focus-ring-radius" | "edge-corners-zero" | "single-line-full-radius" | "input-edge-contrast" | "icon-text-match" | "big-number-one-line" | "red-budget" | "tooltip-width" | "toast-stack-count" | "tab-no-wrap" | "popover-viewport" | "drawer-width" | "mono-label-costume";
+
+export type PageCheck = { id: FixtureCheckId; verdict: FixtureCheckVerdict; reason?: string; value?: Record<string, unknown> };
+export declare function buildPageChecks(facts: StageFacts): { schema: "rcl-page-checks/v1"; checks: PageCheck[] };
+export declare const DESIGN_KIT_SURFACE_PROFILES: Record<string, "operational" | "marketing" | "editorial">;
 
 export type FixtureCheck = {
   id: FixtureCheckId;
@@ -56,6 +60,7 @@ export type TextReading = {
 /** What `measureStage` reads from the rendered subject; no verdicts. */
 export type StageFacts = {
   measured: boolean;
+  surfaceProfile: "operational" | "marketing" | "editorial" | null;
   painted: { paintedNodes: number; renderedWidth: number; renderedHeight: number; renderedX: number; renderedY: number };
   /** `boxes` are the undersized targets relative to the painted origin (`max(0, left/top)` of the subject, the same origin as `renderedX/Y`), at most 12. */
   targets: { total: number; small: number; min: number | null; boxes: TargetBox[] };
@@ -95,6 +100,8 @@ export declare const TEXT_SCALES: readonly [1, 1.5, 2];
 export declare function readEnvironment(doc: Document): FixtureEnvironment;
 /** Applies dir, motion and textScale (ignoring invalid values) and returns the environment now in effect. */
 export declare function applyEnvironment(doc: Document, change: { dir?: string; motion?: string; textScale?: number; width?: number }): FixtureEnvironment;
+/** Measures the same mounted story once in RTL and once with reduced motion, restoring its page environment afterward. */
+export declare function readEnvironmentChecks(options: { doc: Document; story: { rendersNothing?: boolean }; measure: () => StageFacts; settle: () => Promise<void> }): Promise<FixtureChecks[]>;
 /** The one cut every quoted sample goes through: whitespace collapsed, cut on a word boundary when one falls in the back half, ended with "…" (counted in `length`). */
 export declare function cutLabel(text: string, length?: number): string;
 export declare function contrastRatio(foreground: Rgba, background: Rgba): number;

@@ -58,6 +58,7 @@ func (h *handler) GetReadiness(ctx context.Context, req *connect.Request[catalog
 		verdict = "NOT_READY"
 	}
 	configProjection := readinessConfigProjection(report, floor)
+	maturityGaps := readinessMaturityGaps(report.Rows)
 	h.quarantineMu.RLock()
 	configProjection.QuarantinedGates = int32(len(h.quarantined))
 	h.quarantineMu.RUnlock()
@@ -69,15 +70,29 @@ func (h *handler) GetReadiness(ctx context.Context, req *connect.Request[catalog
 		NextSteps:          readinessNextSteps(triage),
 		Verdict:            verdict,
 		TriageOmittedCount: int32(triageOmitted),
+		MaturityGaps:       maturityGaps,
 	}), nil
+}
+
+func readinessMaturityGaps(rows []catalogcoverage.Row) []*catalogv1.MaturityGap {
+	gaps := make([]*catalogv1.MaturityGap, 0)
+	for _, row := range rows {
+		gap, known := catalogcoverage.MaturityGap(row.Target, row.Achieved)
+		if known && gap >= 2 {
+			gaps = append(gaps, &catalogv1.MaturityGap{
+				AssetId: row.AssetID, Target: row.Target, Achieved: string(row.Achieved), RungGap: int32(gap),
+			})
+		}
+	}
+	return gaps
 }
 
 // readinessReport intentionally never triggers the full live gate suite. A
 // readiness query is an operational summary backed by the durable run below;
-// if the report cache is cold, a zero-evidence projection still tells the
+// if the report cache is cold or stale, a zero-evidence projection still tells the
 // caller the declared floor and that the catalog is not yet certified.
 func (h *handler) readinessReport() (*catalogcoverage.Report, error) {
-	if report := h.reports.peek(); report != nil {
+	if report := h.reports.peek(h.repoRoot); report != nil {
 		return report, nil
 	}
 	base := filepath.Join(h.repoRoot, "scenarios", "react-component-library")

@@ -139,6 +139,12 @@ func TestIsolatedStoryRunReadsTheRequestedWidthsInTheSameVisit(t *testing.T) {
 	require.Contains(t, harnessJavaScript, `captureMode === "isolated" ? parseReadingWidths(captureParams.get("widths")) : []`)
 	require.Contains(t, harnessJavaScript, `startWidthReadings(window, { widths: readingWidths, probeURL: widthProbeURL })`)
 	require.Contains(t, harnessJavaScript, `await widthReadings.readings(`)
+	require.Contains(t, harnessJavaScript, `readingWidths.length && !measuresFocus`)
+	run := strings.Index(harnessJavaScript, "runStory(previewStory,")
+	deferred := strings.Index(harnessJavaScript, "if (measuresFocus && readingWidths.length) widthReadings = openWidthProbes()")
+	require.Positive(t, run)
+	require.Greater(t, deferred, run)
+	require.Less(t, deferred, strings.Index(harnessJavaScript, "await widthReadings.readings("))
 	require.Contains(t, harnessJavaScript, `if (widthChecks.length > 0) result.widthChecks = widthChecks`)
 	// The stress reading is asked for the same way and mirrored beside them.
 	require.Contains(t, harnessJavaScript, `captureMode === "isolated" && captureParams.get("stress") === "1"`)
@@ -303,14 +309,14 @@ func TestRenderHarnessHTMLAppliesExplicitThemeToDocument(t *testing.T) {
 		SourcePath: "components/Demo.tsx",
 		SHA256:     "sha",
 	}, harnessStory{}, testPreviewCSS, false, "", "web-console", "dark")
-	require.Contains(t, darkHTML, `<html lang="en" data-resolved-theme="dark" class="dark">`)
+	require.Contains(t, darkHTML, `<html lang="en" data-resolved-theme="dark" class="dark" data-rcl-kit="vrooli-default">`)
 
 	lightHTML := renderHarnessHTML("cmp-1", internalpreview.Bundle{
 		JS:         "export default function Demo() { return null }",
 		SourcePath: "components/Demo.tsx",
 		SHA256:     "sha",
 	}, harnessStory{}, testPreviewCSS, false, "", "web-console", "light")
-	require.Contains(t, lightHTML, `<html lang="en" data-resolved-theme="light">`)
+	require.Contains(t, lightHTML, `<html lang="en" data-resolved-theme="light" data-rcl-kit="vrooli-default">`)
 	require.NotContains(t, lightHTML, `data-resolved-theme="light" class="dark"`)
 }
 
@@ -381,7 +387,7 @@ func TestRenderHarnessHTMLSupportsScopedTemporaryPropsOverrides(t *testing.T) {
 	require.Contains(t, html, `rcl-preview-props-error`)
 	require.Contains(t, html, `rcl-story-result`)
 	require.Contains(t, html, `id="rcl-story-result"`)
-	require.Contains(t, html, `const reportStoryResult = (passed, failures, skipped = [], axeEvidence = null, widthChecks = [], stressCheck = null, squeezeCheck = null, aliasChecks = []) =>`)
+	require.Contains(t, html, `const reportStoryResult = (passed, failures, skipped = [], axeEvidence = null, widthChecks = [], stressCheck = null, squeezeCheck = null, aliasChecks = [], environmentChecks = []) =>`)
 	require.Contains(t, html, `export async function runStory(previewStory, modules, env = browserEnv)`)
 	require.Contains(t, html, `void runStory(previewStory, { document, window }`)
 	require.Contains(t, html, `const initialTarget = previewStory.interactions?.[0]?.target || previewStory.expect?.[0]`)

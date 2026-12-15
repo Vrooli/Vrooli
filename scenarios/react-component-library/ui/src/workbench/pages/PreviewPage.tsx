@@ -11,6 +11,7 @@ import { DeviceFrame } from "../component/DeviceFrame";
 import { FixtureFrame } from "../component/FixtureFrame";
 import { presetFor, type DeviceKind } from "../component/viewports";
 import { Chip, Segmented, Select, Skeleton } from "../primitives";
+import { workbenchMaterialStyle } from "../workbenchMaterialStyle";
 
 type Device = DeviceKind;
 
@@ -67,14 +68,14 @@ export function PreviewPage() {
   };
 
   return (
-    <div className="wb-root" data-workbench="nocturne" data-testid="preview-popout">
+    <div className="wb-root" data-workbench="nocturne" data-testid="preview-popout" style={workbenchMaterialStyle}>
       <div className="wb-preview-page">
         <header className="wb-preview-bar">
           <h1 className="rcl-visually-hidden">
             {bundle.data?.asset.displayName ??
               t("workbench.preview.heading", { defaultValue: "Component preview" })}
           </h1>
-          <div className="wb-row" style={{ minWidth: 0 }}>
+          <div className="wb-row [min-width:0]" >
             <Link
               to={`/assets/${encodeURIComponent(id)}`}
               className="wb-iconbtn"
@@ -82,16 +83,8 @@ export function PreviewPage() {
             >
               <ArrowLeft aria-hidden size={15} />
             </Link>
-            <span style={{ minWidth: 0 }}>
-              <b
-                style={{
-                  display: "block",
-                  overflow: "hidden",
-                  fontSize: 13,
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
+            <span className="[min-width:0]">
+              <b className="[font-size:13px] [overflow:hidden] [text-overflow:ellipsis] [white-space:nowrap]">
                 {bundle.data?.asset.displayName ??
                   t("workbench.preview.loading", { defaultValue: "Loading…" })}
               </b>
@@ -102,7 +95,7 @@ export function PreviewPage() {
               </small>
             </span>
           </div>
-          <div className="wb-row" style={{ flexWrap: "wrap" }}>
+          <div className="wb-row [flex-wrap:wrap]" >
             <Select
               aria-label={t("workbench.preview.story", { defaultValue: "Story" })}
               value={selectedStoryId}
@@ -110,8 +103,7 @@ export function PreviewPage() {
                 const params = new URLSearchParams(searchParams);
                 params.set("story", event.target.value);
                 setSearchParams(params, { replace: true });
-              }}
-              style={{ width: "auto", minWidth: 160 }}
+              }} className="[width:auto] [min-width:160px]"
             >
               {stories.map((story) => (
                 <option key={story.id} value={story.id}>
@@ -181,7 +173,7 @@ export function PreviewPage() {
               })}
               url={`preview/${bundle.data.asset.libraryId}`}
             >
-              <div style={{ position: "absolute", inset: 0 }}>
+              <div className="[position:absolute] [inset:0]">
                 <FixtureFrame
                   assetId={id}
                   storyId={selectedStory.id}

@@ -39,12 +39,7 @@
         "reason": "Certainty and urgency treatment is shared rather than reinvented per surface."
       }
     ],
-    "suggests": [
-      {
-        "asset": "motion.animated-number",
-        "reason": "Value transitions suit dashboards and are noise in dense tables."
-      }
-    ]
+    "suggests": []
   },
   "requiredCapabilities": [
     "accessible-naming",

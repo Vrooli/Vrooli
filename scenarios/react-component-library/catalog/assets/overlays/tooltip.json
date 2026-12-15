@@ -60,10 +60,5 @@
     "responsive-transformation",
     "pointer-independence"
   ],
-  "beauty": {
-    "avoid": [
-      "hover-only-affordance"
-    ]
-  },
   "rationale": "Deliberately not built on Popover: a tooltip must never take focus, and inheriting Popover's focus management is how tooltips end up trapping keyboard users."
 }

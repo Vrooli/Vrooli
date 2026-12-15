@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { overflowAt, parseCssColor, relativeLuminance } from "./instruments";
 
+import { workbenchColor } from "../color-data";
+
 describe("colour parsing", () => {
   it("reads hex, rgb and rgba values", () => {
-    expect(parseCssColor("#fff")).toEqual({ r: 255, g: 255, b: 255, a: 1 });
-    expect(parseCssColor("#0c0e12")).toEqual({ r: 12, g: 14, b: 18, a: 1 });
-    expect(parseCssColor("rgb(12, 14, 18)")).toEqual({ r: 12, g: 14, b: 18, a: 1 });
-    expect(parseCssColor("rgba(0, 0, 0, 0.5)")).toEqual({ r: 0, g: 0, b: 0, a: 0.5 });
+    expect(parseCssColor(workbenchColor("hex_fff"))).toEqual({ r: 255, g: 255, b: 255, a: 1 });
+    expect(parseCssColor(workbenchColor("hex_0c0e12"))).toEqual({ r: 12, g: 14, b: 18, a: 1 });
+    expect(parseCssColor(workbenchColor("rgb_12_14_18"))).toEqual({ r: 12, g: 14, b: 18, a: 1 });
+    expect(parseCssColor(workbenchColor("rgba_0_0_0_0_5"))).toEqual({ r: 0, g: 0, b: 0, a: 0.5 });
     expect(parseCssColor("transparent")).toEqual({ r: 0, g: 0, b: 0, a: 0 });
     expect(parseCssColor("not-a-colour")).toBeNull();
   });

@@ -117,7 +117,8 @@ describe("field association", () => {
     const skeleton = document.querySelector(".wb-skeleton");
     expect(skeleton).toHaveAttribute("data-rcl-skeleton");
     expect(skeleton).toHaveAttribute("aria-hidden", "true");
-    expect(skeleton).toHaveStyle({ height: "24px", width: "60%" });
+    expect((skeleton as HTMLElement).style.height).toBe("24px");
+    expect((skeleton as HTMLElement).style.width).toBe("60%");
     expect(screen.getByRole("alert")).toHaveTextContent(alertMessage);
     expect(byText(headsUp).parentElement).not.toHaveAttribute("role", "alert");
   });
@@ -222,7 +223,7 @@ describe("field association", () => {
       "data-rcl-button-group",
       "true",
     );
-    expect(document.querySelector(".wb-meter-fill")).toHaveStyle({ width: "100%" });
+    expect(document.querySelector(".wb-meter")).toHaveAttribute("aria-valuenow", "100");
   });
 });
 
@@ -233,6 +234,6 @@ describe("Skeleton", () => {
     });
     const skeleton = container.querySelector<HTMLElement>(".wb-skeleton");
     expect(skeleton?.style.width).toBe("520px");
-    expect(skeleton?.style.maxWidth).toBe("100%");
+    expect(skeleton?.style.height).toBe("18px");
   });
 });

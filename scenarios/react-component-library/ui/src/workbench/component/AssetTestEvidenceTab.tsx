@@ -39,7 +39,7 @@ function CurrencyNote({ report }: { report: ComponentTestReport }) {
   const { currency, reason } = reportCurrency(report);
   if (currency === "current") return null;
   return (
-    <p className="wb-small" data-testid="report-currency" style={{ color: "var(--wb-amber)" }}>
+    <p className="wb-small [color:var(--wb-amber)]" data-testid="report-currency" >
       {currency === "unknown" ? unknownCurrencyLine(t) : staleLine(reason, t)}
     </p>
   );
@@ -47,7 +47,6 @@ function CurrencyNote({ report }: { report: ComponentTestReport }) {
 
 /** Verdict counts in a stage's own words, worst first. */
 const VERDICT_ORDER: readonly Verdict[] = ["fail", "warn", "unmeasured", "pass", "na"];
-
 /** The marker beside a stage: red for a failure, amber for anything unproven, green only when all of it passed. */
 function stageTone(counts: Partial<Record<Verdict, number>>): "red" | "amber" | "green" {
   if (counts.fail) return "red";
@@ -142,11 +141,11 @@ export function AssetTestEvidenceTab({
       ) : null}
       {selectedReport ? (
         <section
-          className="wb-panel"
+          className="wb-panel [padding:12px]"
           aria-label={t("workbench.component.selectedReport", {
             defaultValue: "Selected test report",
           })}
-          style={{ padding: 12 }}
+          
         >
           <div className="wb-row-between">
             <b className="wb-mono wb-small">{selectedReport.id}</b>
@@ -171,12 +170,12 @@ export function AssetTestEvidenceTab({
               ? t("workbench.component.rerunningReport", { defaultValue: "Rerunning report…" })
               : t("workbench.component.rerunReport", { defaultValue: "Rerun this report" })}
           </WbButton>
-          <div className="wb-stack tight" style={{ marginTop: 10 }}>
+          <div className="wb-stack tight [margin-top:10px]" >
             {selectedReport.results.map((result, index) => (
               <div
                 key={`${result.stage}:${result.subject}:${index}`}
-                className="wb-panel"
-                style={{ padding: 10 }}
+                className="wb-panel [padding:10px]"
+                
               >
                 <div className="wb-row-between">
                   <b>{resultLabel(result)}</b>
@@ -207,7 +206,7 @@ export function AssetTestEvidenceTab({
         </Empty>
       ) : bundle.testReports.length > 0 ? (
         bundle.testReports.map((report) => (
-          <div key={report.id} className="wb-panel" style={{ padding: 12 }}>
+          <div key={report.id} className="wb-panel [padding:12px]" >
             <div className="wb-row-between">
               <span className="wb-mono wb-small">{report.id.slice(0, 12)}</span>
               <VerdictChip verdict={asVerdict(report.verdict)} />
@@ -216,7 +215,7 @@ export function AssetTestEvidenceTab({
               </span>
             </div>
             <CurrencyNote report={report} />
-            <div className="wb-row" style={{ marginTop: 8 }}>
+            <div className="wb-row [margin-top:8px]" >
               <WbButton
                 variant="ghost"
                 size="sm"
@@ -235,10 +234,10 @@ export function AssetTestEvidenceTab({
                 {t("workbench.component.rerunReport", { defaultValue: "Rerun this report" })}
               </WbButton>
             </div>
-            <div className="wb-stack tight" style={{ marginTop: 8 }}>
+            <div className="wb-stack tight [margin-top:8px]" >
               {stageSummaries(report.results).map(({ stage, counts, tone }) => (
                 <div key={stage} className="wb-checkrow">
-                  <span style={{ color: `var(--wb-${tone})` }}>●</span>
+                  <span className={`wb-stage-marker is-${tone}`}>●</span>
                   <span>{stage}</span>
                   <b>
                     {counts.map(([verdict, count]) => verdictCount(verdict, count, tr)).join(" · ")}

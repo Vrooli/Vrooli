@@ -46,10 +46,5 @@
     "default",
     "success",
     "request-error"
-  ],
-  "beauty": {
-    "avoid": [
-      "hover-only-affordance"
-    ]
-  }
+  ]
 }

@@ -105,7 +105,7 @@ export function StudioSystem({
                 aria-pressed={current}
                 onClick={() => onSelectToken(current ? null : entry.key)}
               >
-                <span className="studio-token-swatch" style={{ background: entry.value }} aria-hidden />
+                <span className="studio-token-swatch" style={{ backgroundColor: entry.value }} aria-hidden />
                 <span className="studio-token-name">{t(label.key, { defaultValue: label.label })}</span>
                 <span className="studio-token-value">{entry.value}</span>
               </button>

@@ -20,7 +20,7 @@
     }
   ],
   "displayName": "ButtonGroup",
-  "draft": "1.2.3-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.1.4",
     "1.1.2",
@@ -31,7 +31,8 @@
     "1.1.6",
     "1.2.0"
   ],
-  "latest": "1.2.2",
+  "latest": "1.2.3",
   "libraryId": "react-component-library:ButtonGroup",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

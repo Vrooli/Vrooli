@@ -297,7 +297,7 @@
 }
 .studio-node-replacement {
   display: grid;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2xs);
 }
 
 .studio-node-catalog-matches {
@@ -312,10 +312,10 @@
   gap: 7px;
   min-width: 0;
   padding: 0 9px;
-  border: 1px solid var(--wb-line, #d8dce5);
+  border: var(--wb-role-studio-assistance-studio-node-replacement-search-border);
   border-radius: 9px;
-  color: var(--wb-muted, #737b8c);
-  background: var(--wb-surface, #fff);
+  color: var(--wb-role-studio-assistance-studio-node-replacement-search-color);
+  background: var(--wb-panel);
 }
 
 .studio-node-replacement-search .wb-input {
@@ -343,20 +343,20 @@
   padding: 7px 8px;
   border: 1px solid transparent;
   border-radius: 9px;
-  color: var(--wb-ink, #252b37);
-  background: var(--wb-surface, #fff);
+  color: var(--wb-role-studio-assistance-studio-node-replacement-option-color);
+  background: var(--wb-panel);
   text-align: left;
   cursor: pointer;
 }
 
 .studio-node-replacement-option:hover:not(:disabled),
 .studio-node-replacement-option:focus-visible {
-  border-color: var(--wb-line, #d8dce5);
-  background: var(--wb-surface-alt, #f6f7fa);
+  border-color: var(--wb-role-studio-assistance-studio-node-replacement-option-hover-not-disabled-studio);
+  background: var(--wb-panel-2);
 }
 
 .studio-node-replacement-option:disabled {
-  color: var(--wb-muted, #737b8c);
+  color: var(--wb-role-studio-assistance-studio-node-replacement-option-disabled-color);
   cursor: default;
 }
 
@@ -366,8 +366,8 @@
   height: 24px;
   place-items: center;
   border-radius: 7px;
-  color: var(--wb-accent, #5b62e8);
-  background: color-mix(in srgb, var(--wb-accent, #5b62e8) 10%, transparent);
+  color: var(--wb-signal);
+  background: var(--wb-signal-soft);
 }
 
 .studio-node-replacement-copy {
@@ -388,12 +388,12 @@
 }
 
 .studio-node-replacement-copy small {
-  color: var(--wb-muted, #737b8c);
+  color: var(--wb-role-studio-assistance-studio-node-replacement-copy-small-color);
   font-size: 10px;
 }
 
 .studio-node-replacement-kind {
-  color: var(--wb-muted, #737b8c);
+  color: var(--wb-role-studio-assistance-studio-node-replacement-kind-color);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.04em;

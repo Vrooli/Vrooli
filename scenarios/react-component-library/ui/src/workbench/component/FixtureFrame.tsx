@@ -338,11 +338,10 @@ export function FixtureFrame({
       : [];
   return (
     <span
+      className={`wb-fixture-frame${activeExists ? " is-active" : ""}`}
       style={{
-        display: "block",
-        width: resolvedFrameWidth,
-        height: resolvedFrameHeight,
-        position: activeExists ? "relative" : undefined,
+        width: typeof resolvedFrameWidth === "number" ? `${resolvedFrameWidth}px` : resolvedFrameWidth,
+        height: typeof resolvedFrameHeight === "number" ? `${resolvedFrameHeight}px` : resolvedFrameHeight,
       }}
       data-fixture-frame=""
       data-fixture-status={status}
@@ -367,15 +366,11 @@ export function FixtureFrame({
             }}
             title={title}
             src={frameURL}
+            className={`wb-fixture-frame-iframe${isActive ? " is-active" : ""}`}
             data-testid={isCandidate ? "fixture-iframe" : "fixture-active-iframe"}
             style={{
-              width: resolvedFrameWidth,
-              height: resolvedFrameHeight,
-              border: 0,
-              background: "transparent",
-              visibility: isActive ? "visible" : "hidden",
-              position: isActive ? "relative" : "absolute",
-              inset: 0,
+              width: typeof resolvedFrameWidth === "number" ? `${resolvedFrameWidth}px` : resolvedFrameWidth,
+              height: typeof resolvedFrameHeight === "number" ? `${resolvedFrameHeight}px` : resolvedFrameHeight,
             }}
             sandbox={HARNESS_SANDBOX}
           />

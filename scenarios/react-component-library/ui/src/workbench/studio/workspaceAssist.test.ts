@@ -9,6 +9,8 @@ import { workspacesClient } from "../../api/workspaces";
 import { DesignProposalError } from "./proposal";
 import { proposeWorkspacePatch, type WorkspaceProposeInput } from "./workspaceAssist";
 
+import { workbenchColor } from "../color-data";
+
 function input(overrides: Partial<WorkspaceProposeInput> = {}): WorkspaceProposeInput {
   return {
     pageId: "onboarding",
@@ -86,7 +88,7 @@ describe("proposeWorkspacePatch", () => {
     [{ kind: "design" }, { kind: "design", displayId: "", nodeId: "" }],
   ] as const)("normalizes absent target ids for %s scope", async (scope, expectedScope) => {
     vi.mocked(workspacesClient.assistWorkspace).mockResolvedValue(
-      response(JSON.stringify({ operations: [{ kind: "setTheme", key: "bg", value: "#fff" }] })),
+      response(JSON.stringify({ operations: [{ kind: "setTheme", key: "bg", value: workbenchColor("hex_fff") }] })),
     );
     await proposeWorkspacePatch("workspace-a", input({ scope }));
 

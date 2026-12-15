@@ -36,14 +36,6 @@ func classifySurface(staticApplied, captured, renderedMatches bool) SurfaceVerdi
 	return SurfaceBothMismatch
 }
 
-type capturedSurfaceNode struct {
-	DOM struct {
-		Attributes map[string]string `json:"attributes"`
-	} `json:"dom"`
-	ComputedStyle map[string]string     `json:"computedStyle"`
-	Children      []capturedSurfaceNode `json:"children"`
-}
-
 // ValidateSurfaceDiscipline reconciles the static ramp-use oracle with the
 // latest BAS computed-style capture. Missing capture is explicitly
 // unmeasured; it can never become a pass merely because source text mentions a
@@ -253,7 +245,7 @@ func loadSurfaceCaptures(root string) (map[string]string, error) {
 		if err := rows.Scan(&raw); err != nil {
 			return nil, err
 		}
-		var node capturedSurfaceNode
+		var node axObservation
 		if json.Unmarshal([]byte(raw), &node) != nil {
 			continue
 		}
@@ -262,7 +254,7 @@ func loadSurfaceCaptures(root string) (map[string]string, error) {
 	return result, rows.Err()
 }
 
-func collectSurfaceNodes(node capturedSurfaceNode, result map[string]string) {
+func collectSurfaceNodes(node axObservation, result map[string]string) {
 	assetID := catalogStamp(node.DOM.Attributes)
 	if assetID != "" {
 		if value := strings.TrimSpace(node.ComputedStyle["box-shadow"]); value != "" {

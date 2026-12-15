@@ -183,7 +183,7 @@ func (h *connectHandler) RenderPrepared(ctx context.Context, prepared preview.Pr
 	inputDigest := sha256.Sum256(identity)
 	story := harnessStory{Name: "composition", Version: input.Revision, Kind: components.StoryKindComponent, ArgsJSON: string(args), PropsJSON: string(args), Archetype: "page", Slot: "page-template"}
 	documentFor := func(id string) string {
-		document := renderHarnessHTML(id, bundle.Bundle, story, css, true, direction, "", theme)
+		document := renderHarnessHTML(id, bundle.Bundle, story, css, true, direction, "", theme, "", "", kit)
 		return strings.Replace(document, "<head>", `<head>`+preview.LocalSubmitPolicyMarker+`<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'">`, 1)
 	}
 	// Hash the actual generated harness with a fixed identity placeholder.

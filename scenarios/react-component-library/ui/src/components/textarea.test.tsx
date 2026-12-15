@@ -19,13 +19,27 @@ describe("Textarea", () => {
     renderWithProviders(<Textarea data-testid="t" />);
     const el = screen.getByTestId("t");
     expect(el).toHaveAttribute("data-rcl-textarea", "true");
+
+    const styles = [...document.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
+    expect(styles).toContain("border: var(--border-hairline) solid var(--color-border)");
+    expect(styles).toContain("background: var(--color-field)");
+    expect(styles).toContain("[data-rcl-textarea]:focus-visible");
+    expect(styles).toContain("var(--color-focus)");
   });
 
   it("merges a custom className with the base classes via cn()", () => {
-    renderWithProviders(<Textarea data-testid="t" className="custom-extra px-space-md" />);
+    renderWithProviders(<Textarea data-testid="t" className="image-tools-textarea custom-extra" />);
     const el = screen.getByTestId("t");
+    expect(el.className).toMatch(/image-tools-textarea/);
     expect(el.className).toMatch(/custom-extra/);
     expect(el).toHaveAttribute("data-rcl-textarea", "true");
+  });
+
+  it("passes through caller attributes", () => {
+    renderWithProviders(<Textarea data-testid="t" aria-label="Review rationale" disabled />);
+    const el = screen.getByTestId<HTMLTextAreaElement>("t");
+    expect(el).toHaveAttribute("aria-label", "Review rationale");
+    expect(el).toBeDisabled();
   });
 
   it("forwards ref to the underlying HTMLTextAreaElement", () => {

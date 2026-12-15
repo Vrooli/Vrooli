@@ -3,6 +3,7 @@
   "assetKind": "runtime-hook",
   "catalogId": "hooks.use-delayed-pending",
   "deprecatedVersions": [],
+  "description": "A loading-state primitive that suppresses indicators for operations fast enough not to need them, avoiding transient spinner flashes.",
   "designStyles": [
     {
       "affinity": "native",
@@ -10,10 +11,12 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "useDelayedPending",
   "draft": "",
   "evictedVersions": [
     "1.0.0"
   ],
   "latest": "1.0.1",
-  "libraryId": "react-component-library:useDelayedPending"
+  "libraryId": "react-component-library:useDelayedPending",
+  "tags": []
 }

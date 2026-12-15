@@ -53,10 +53,6 @@
         "reason": "Only collections with multi-item operations need it."
       },
       {
-        "asset": "data-display.column-picker",
-        "reason": "Column configuration matters for wide tables and is clutter for narrow ones."
-      },
-      {
         "asset": "data-display.virtual-list",
         "reason": "Windowing is needed only above measured row counts."
       }
@@ -97,10 +93,5 @@
     "offline",
     "retry"
   ],
-  "beauty": {
-    "avoid": [
-      "hover-only-affordance"
-    ]
-  },
   "rationale": "Already implemented in the catalog at 1.2.0. The avoid constraint is the common defect: row actions revealed only on hover are unreachable on touch, and DESIGN.md forbids hover-only affordances outright."
 }

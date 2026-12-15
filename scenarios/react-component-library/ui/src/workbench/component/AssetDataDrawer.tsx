@@ -113,7 +113,7 @@ export function AssetDataDrawer({
         ) : null}
         {tab === "relationships" ? <AssetRelationshipsTab bundle={bundle} /> : null}
         {bundle.partial.length > 0 ? (
-          <div style={{ marginTop: 14 }}>
+          <div className="[margin-top:14px]">
             <Banner tone="amber" icon={<CircleAlert aria-hidden size={15} />}>
               {t("workbench.component.partial", {
                 defaultValue:
@@ -152,11 +152,11 @@ function OverviewTab({ bundle }: { bundle: ComponentBundle }) {
     <div className="wb-drawer-grid">
       <div className="wb-stack tight">
         {rows.map(([label, value]) => (
-          <div key={label} className="wb-row-between" style={{ alignItems: "baseline", gap: 16 }}>
+          <div key={label} className="wb-row-between [align-items:baseline] [gap:16px]" >
             <span className="wb-caption">{label}</span>
             <span
-              className="wb-mono wb-small"
-              style={{ textAlign: "right", overflowWrap: "anywhere" }}
+              className="wb-mono wb-small [text-align:right] [overflow-wrap:anywhere]"
+              
             >
               {value}
             </span>
@@ -168,7 +168,7 @@ function OverviewTab({ bundle }: { bundle: ComponentBundle }) {
           <span className="wb-caption">
             {t("workbench.component.tags", { defaultValue: "Tags" })}
           </span>
-          <div className="wb-row" style={{ flexWrap: "wrap", marginTop: 6 }}>
+          <div className="wb-row [flex-wrap:wrap] [margin-top:6px]" >
             {asset.tags.length === 0 ? (
               <span className="wb-muted wb-small">
                 {t("workbench.component.noTags", { defaultValue: "No tags" })}
@@ -182,7 +182,7 @@ function OverviewTab({ bundle }: { bundle: ComponentBundle }) {
           <span className="wb-caption">
             {t("workbench.component.affinities", { defaultValue: "Design affinities" })}
           </span>
-          <div className="wb-row" style={{ flexWrap: "wrap", marginTop: 6 }}>
+          <div className="wb-row [flex-wrap:wrap] [margin-top:6px]" >
             {asset.designStyles.length === 0 ? (
               <span className="wb-muted wb-small">
                 {t("workbench.component.noAffinities", { defaultValue: "Not declared" })}
@@ -200,7 +200,7 @@ function OverviewTab({ bundle }: { bundle: ComponentBundle }) {
           <span className="wb-caption">
             {t("workbench.component.deps", { defaultValue: "Declared dependencies" })}
           </span>
-          <div className="wb-stack tight" style={{ marginTop: 6 }}>
+          <div className="wb-stack tight [margin-top:6px]" >
             {asset.dependencies.length === 0 ? (
               <span className="wb-muted wb-small">
                 {t("workbench.component.noDeps", { defaultValue: "None declared" })}
@@ -264,15 +264,15 @@ function VersionsTab({
         <button
           key={row.id}
           type="button"
-          className="wb-list-row"
-          style={{ width: "100%", border: 0, background: "none", textAlign: "left" }}
+          className="wb-list-row [width:100%] [border:0] [background:none] [text-align:left]"
+          
           aria-pressed={row.version === selected}
           onClick={() => onSelect(row.version)}
         >
-          <FileCode2 aria-hidden size={14} style={{ color: "var(--wb-muted-2)" }} />
-          <span style={{ minWidth: 0, flex: 1 }}>
+          <FileCode2 aria-hidden size={14} className="[color:var(--wb-muted-2)]" />
+          <span className="[min-width:0] [flex:1]">
             <b>{row.version}</b>
-            <small style={{ display: "block" }}>{row.sourcePath}</small>
+            <small className="[display:block]">{row.sourcePath}</small>
           </span>
           <Chip
             tone={
@@ -337,11 +337,11 @@ function ExperienceTab({ bundle }: { bundle: ComponentBundle }) {
   }, {});
   return (
     <div className="wb-stack">
-      <div className="wb-row" style={{ flexWrap: "wrap" }}>
+      <div className="wb-row [flex-wrap:wrap]" >
         <Chip tone={evidenceStatusTone(status)}>{evidenceStatusCopy(status, tr)}</Chip>
         <span className="wb-small wb-muted">{experience.evidenceMessage}</span>
       </div>
-      <div className="wb-row" style={{ flexWrap: "wrap" }}>
+      <div className="wb-row [flex-wrap:wrap]" >
         {(Object.entries(counts) as [Verdict, number][]).map(([verdict, count]) => (
           <Chip key={verdict} tone={verdictTone(verdict)}>
             {verdictLabel(verdict, tr)} · {count}
@@ -354,12 +354,12 @@ function ExperienceTab({ bundle }: { bundle: ComponentBundle }) {
           return (
             <div
               key={claim.id}
-              className="wb-row-between"
-              style={{ alignItems: "flex-start", gap: 12 }}
+              className="wb-row-between [align-items:flex-start] [gap:12px]"
+              
             >
-              <span style={{ minWidth: 0 }}>
+              <span className="[min-width:0]">
                 <b className="wb-small">{claim.statement}</b>
-                <small className="wb-muted-2 wb-small" style={{ display: "block" }}>
+                <small className="wb-muted-2 wb-small [display:block]" >
                   {claim.type} · {claim.tier} ·{" "}
                   {claim.states.join(", ") ||
                     t("workbench.component.claimNoStates", { defaultValue: "no states" })}

@@ -20,7 +20,7 @@
 .wb-day {
   padding: 8px 16px;
   border-bottom: 1px solid var(--wb-line);
-  background: rgba(255, 255, 255, 0.015);
+  background: var(--wb-role-activity-wb-day-background);
   color: var(--wb-muted-2);
   font: 9px/1.4 var(--wb-mono);
   letter-spacing: 0.1em;
@@ -47,7 +47,7 @@
   flex: none;
   place-items: center;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--wb-role-activity-wb-event-icon-background);
   color: var(--wb-muted);
 }
 
@@ -109,7 +109,7 @@
   padding: 11px;
   border: 1px solid var(--wb-line);
   border-radius: 9px;
-  background: #100d13;
+  background: var(--wb-role-activity-wb-week-cell-background);
 }
 
 .wb-week-cell b {

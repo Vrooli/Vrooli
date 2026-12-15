@@ -1,0 +1,199 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "content": "# Shared markdown\n\n| State | Value |\n| --- | --- |\n| Ready | yes |\n\n\u003e Keep operator context visible.\n\n[Release notes](https://example.com/notes)\n\n```ts\nconst stable = true;\n```"
+      },
+      "description": "GitHub-flavoured markdown renders headings, tables, quotes, links and fenced code in one block.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Shared markdown",
+          "role": "heading"
+        },
+        {
+          "kind": "role",
+          "role": "table"
+        },
+        {
+          "kind": "text",
+          "value": "Ready"
+        },
+        {
+          "kind": "text",
+          "value": "Keep operator context visible."
+        },
+        {
+          "kind": "role",
+          "name": "Release notes",
+          "role": "link"
+        },
+        {
+          "kind": "text",
+          "value": "const stable = true;"
+        }
+      ],
+      "id": "gfm-prose-and-code",
+      "interactions": [
+        {
+          "kind": "waitFor"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Prose, table, quote and code",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "content": "Keep the original **08:53:33 UTC** trial cutoff; the lease expires at 2026-10-29T03:02:00Z.\n\nI'll check back in 20 minutes. The config value `retry_at=08:53:33Z` stays as written.",
+        "timeAnchor": 1793237220000
+      },
+      "description": "Times and durations in prose become mentions; times inside code stay literal.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-time-mention]",
+          "value": "3"
+        },
+        {
+          "kind": "count",
+          "selector": "strong [data-rcl-time-mention]",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "code [data-rcl-time-mention]",
+          "value": "0"
+        },
+        {
+          "kind": "text",
+          "value": "retry_at=08:53:33Z"
+        }
+      ],
+      "id": "time-mentions",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Times in prose",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "content": "Keep the original **08:53:33 UTC** trial cutoff; the lease expires at 2026-10-29T03:02:00Z.\n\nI'll check back in 20 minutes. The config value `retry_at=08:53:33Z` stays as written.",
+        "timeAnchor": 1793237220000,
+        "timeMentions": false
+      },
+      "description": "With time mentions off, the same prose is rendered without mentions.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-time-mention]",
+          "value": "0"
+        },
+        {
+          "kind": "text",
+          "value": "08:53:33 UTC"
+        }
+      ],
+      "id": "time-mentions-off",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Times left as written",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "content": "Use `retry_at` for **retries**.",
+        "inline": true
+      },
+      "description": "Inline mode renders a span, so the markdown can sit inside a sentence.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "span.rcl-md__root",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "retries"
+        }
+      ],
+      "id": "inline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Inline",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "content": ""
+      },
+      "description": "Empty content renders nothing at all.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-markdown]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No content",
+      "reason": "Empty content returns null by design: there is no element to paint or measure.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "content": "# A deliberately long markdown heading that must wrap cleanly across several lines\n\nSee https://example.com/releases/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/bundle.tar.gz for the full bundle.\n\n| Column | Value |\n| --- | --- |\n| Artifact | https://example.com/releases/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/bundle.tar.gz |\n\n```sh\ncurl --fail --location --retry 5 --output bundle.tar.gz https://example.com/releases/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/bundle.tar.gz\n```"
+      },
+      "description": "A long heading, an unbroken URL, a wide table and a long code line stay inside the block instead of widening it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-markdown]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long unbroken text",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Markdown Renderer"
+}

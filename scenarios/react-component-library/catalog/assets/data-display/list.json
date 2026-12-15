@@ -68,10 +68,5 @@
     "empty",
     "partial",
     "request-error"
-  ],
-  "beauty": {
-    "avoid": [
-      "uniform-card-grid"
-    ]
-  }
+  ]
 }

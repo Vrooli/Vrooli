@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hillClimbSteps } from "./hillClimb";
-import { emptyAudit } from "./checks";
+import { emptyAudit } from "./frameAudit";
 import { node } from "../templates/spec";
 import { frameCoverage } from "./rcl";
 

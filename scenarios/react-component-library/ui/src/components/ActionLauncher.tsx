@@ -11,7 +11,7 @@ import { useTranslation } from "../i18n";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Dialog } from "@vrooli/react-component-library/Dialog/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { Select } from "@vrooli/react-component-library/Select/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 
 export type LauncherAction = "menu" | "extract" | "adopt" | "create" | null;

@@ -76,7 +76,7 @@ export function ComponentPageInspector({
       aria-label={t("workbench.component.inspector", { defaultValue: "Inspector" })}
     >
       <div className="wb-inspector-head">
-        <div style={{ minWidth: 0 }}>
+        <div className="[min-width:0]">
           <span className="wb-caption">
             {mode === "fixtures"
               ? t("workbench.component.selectedFixture", { defaultValue: "Selected fixture" })
@@ -156,8 +156,8 @@ export function ComponentPageInspector({
                   {t("workbench.component.source", { defaultValue: "Source" })}
                 </span>
                 <span
-                  className="wb-mono wb-small"
-                  style={{ textAlign: "right", overflowWrap: "anywhere" }}
+                  className="wb-mono wb-small [text-align:right] [overflow-wrap:anywhere]"
+                  
                 >
                   {asset.sourcePath}
                 </span>

@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { SelectionControl } from "@vrooli/react-component-library/SelectionControl/1.0.15";
+import { SelectionControl } from "@vrooli/react-component-library/SelectionControl/1";
 
 interface RadioPreviewState {
   selectedByGroup: Record<string, string>;

@@ -139,13 +139,11 @@ func TestMergedEvidenceTreatsStalePersistedRowsAsAbsent(t *testing.T) {
 	}
 }
 
-func TestDeriveExperienceEvidenceReducesHistoryAndRequiresResponsiveMatrix(t *testing.T) {
+func TestDeriveExperienceEvidenceReducesStoryExpectationHistory(t *testing.T) {
 	root := t.TempDir()
 	writeAsset(t, root, "button", "Button", "")
 	definitions := []GateDefinition{
-		{ID: "interaction", ExperienceClaimTypes: []string{"element-presence"}},
-		{ID: "visual"},
-		{ID: "responsive", ExperienceMinimumViewports: 2},
+		{ID: "story-coverage", ExperienceClaimTypes: []string{"element-presence"}},
 	}
 	captures := []ExperienceCapture{
 		{AssetID: "controls.button", Target: "react-vite", Version: "1.0.0", ClaimID: "primary", ClaimType: "element-presence", Verdict: "failed", Viewport: "320", CheckedAt: "2026-03-01T00:00:00Z", CaptureRef: "old.png"},
@@ -159,10 +157,8 @@ func TestDeriveExperienceEvidenceReducesHistoryAndRequiresResponsiveMatrix(t *te
 	for _, item := range evidence {
 		byGate[item.Gate] = item
 	}
-	require.Equal(t, "pass", byGate["interaction"].Result, "newest claim observation must supersede historical failure")
-	require.Equal(t, "pass", byGate["visual"].Result, "two captured viewports should prove visual coverage")
-	require.Equal(t, "pass", byGate["responsive"].Result, "two captured viewports should prove responsive coverage")
-	require.Len(t, evidence, 3, "non-catalog captures must not enter the evidence join")
+	require.Equal(t, "pass", byGate["story-coverage"].Result, "newest claim observation must supersede historical failure")
+	require.Len(t, evidence, 1, "non-catalog captures must not enter the evidence join")
 
 	evidence, err = deriveExperienceEvidence(root, captures[:2], definitions)
 	require.NoError(t, err)
@@ -170,9 +166,7 @@ func TestDeriveExperienceEvidenceReducesHistoryAndRequiresResponsiveMatrix(t *te
 	for _, item := range evidence {
 		byGate[item.Gate] = item
 	}
-	require.Equal(t, "pass", byGate["visual"].Result)
-	_, responsiveMeasured := byGate["responsive"]
-	require.False(t, responsiveMeasured, "one viewport must not produce responsive evidence")
+	require.Equal(t, "pass", byGate["story-coverage"].Result)
 }
 
 func TestCurrentRevisionAcceptsRepositoryAndLibraryRoots(t *testing.T) {
@@ -416,8 +410,8 @@ func TestDeriveExperienceEvidenceRequiresDeclaredCaptureQuality(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(componentDir, "component.json"), []byte(`{"catalogId":"controls.button","latest":"1.0.0"}`), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(versionDir, "Button.tsx"), []byte("export const Button = () => null;"), 0o644))
 	definitions := []GateDefinition{
-		{ID: "accessibility", ExperienceClaimTypes: []string{"element-present"}},
-		{ID: "responsive", ExperienceClaimTypes: []string{"visible-without-scroll"}, ExperienceMinimumViewports: 2},
+		{ID: "story-coverage", ExperienceClaimTypes: []string{"element-present"}},
+		{ID: "rendered-rule", ExperienceClaimTypes: []string{"visible-without-scroll"}},
 		{ID: "visual", ExperienceClaimTypes: []string{"spacing"}, ExperienceRequiresCapture: true},
 	}
 	evidence, err := deriveExperienceEvidence(root, []ExperienceCapture{
@@ -431,13 +425,13 @@ func TestDeriveExperienceEvidenceRequiresDeclaredCaptureQuality(t *testing.T) {
 	for _, item := range evidence {
 		results[item.Gate] = item.Result
 	}
-	require.Equal(t, "pass", results["accessibility"])
-	require.Equal(t, "skipped", results["responsive"])
+	require.Equal(t, "pass", results["story-coverage"])
+	require.Equal(t, "pass", results["rendered-rule"])
 	require.Equal(t, "skipped", results["visual"])
 
 	evidence, err = deriveExperienceEvidence(root, []ExperienceCapture{
+		{AssetID: "controls.button", Target: "react-vite", ClaimType: "element-present", Verdict: "passed"},
 		{AssetID: "controls.button", Target: "react-vite", ClaimType: "visible-without-scroll", Verdict: "passed", Viewport: "desktop"},
-		{AssetID: "controls.button", Target: "react-vite", ClaimType: "visible-without-scroll", Verdict: "passed", Viewport: "mobile"},
 		{AssetID: "controls.button", Target: "react-vite", ClaimType: "spacing", Verdict: "passed", CaptureRef: "capture-1"},
 	}, definitions)
 	require.NoError(t, err)
@@ -445,7 +439,8 @@ func TestDeriveExperienceEvidenceRequiresDeclaredCaptureQuality(t *testing.T) {
 	for _, item := range evidence {
 		results[item.Gate] = item.Result
 	}
-	require.Equal(t, "pass", results["responsive"])
+	require.Equal(t, "pass", results["story-coverage"])
+	require.Equal(t, "pass", results["rendered-rule"])
 	require.Equal(t, "pass", results["visual"])
 }
 

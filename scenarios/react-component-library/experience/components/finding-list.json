@@ -6,7 +6,7 @@
     "id": "finding-list",
     "title": "FindingList",
     "purpose": "Pair each actionable defect with identity, severity, and remediation.",
-    "storyRef": "../../library/components/FindingList/versions/1.0.11/story.json"
+    "storyRef": "react-component-library:FindingList"
   },
   "states": [
     {
@@ -28,15 +28,35 @@
     }
   ],
   "claims": [
-    { "id": "review-finding-priority", "type": "manual-review", "statement": "A reviewer confirms finding priority and remediation context are clear.", "tier": "manual", "states": ["default", "empty"] },
+    {
+      "id": "review-finding-priority",
+      "type": "manual-review",
+      "statement": "A reviewer confirms finding priority and remediation context are clear.",
+      "tier": "manual",
+      "states": [
+        "default",
+        "empty"
+      ]
+    },
     {
       "id": "surface-present",
       "type": "element-present",
       "statement": "The finding surface is present in every state.",
       "tier": "machine",
-      "elements": ["surface"],
-      "states": ["default", "empty"]
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default",
+        "empty"
+      ]
     }
   ],
-  "bindings": { "elements": { "surface": { "selector": "[data-rcl-asset]" } } }
+  "bindings": {
+    "elements": {
+      "surface": {
+        "selector": "[data-rcl-asset]"
+      }
+    }
+  }
 }

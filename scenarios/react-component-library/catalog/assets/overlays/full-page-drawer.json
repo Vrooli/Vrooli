@@ -22,7 +22,7 @@
   "dependencies": {
     "requires": [
       {
-        "asset": "overlays.drawer",
+        "asset": "overlays.drawer-shell",
         "reason": "Lifecycle, focus, and dismissal are shared."
       }
     ]

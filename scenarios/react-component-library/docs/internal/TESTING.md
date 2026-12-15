@@ -2,6 +2,8 @@
 
 ## Shared guidance
 
+Behavioral claims are current only within the specific checks in the register.
+
 Choose focused regressions and scoped Test Genie phases using [docs/TESTING.md](../../../../docs/TESTING.md). A failing advisory suite is retained with its finding disposition; it does not erase narrower evidence. A green build alone is not visual proof.
 
 ## Focused commands

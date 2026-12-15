@@ -17,7 +17,7 @@
     }
   ],
   "displayName": "Select",
-  "draft": "2.0.4-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.3.9",
     "1.3.8",
@@ -40,9 +40,14 @@
     "1.3.11",
     "1.3.10",
     "1.3.1",
-    "1.3.0"
+    "1.3.0",
+    "2.0.2",
+    "2.0.1",
+    "2.0.0",
+    "1.3.20"
   ],
-  "latest": "2.0.3",
+  "latest": "2.0.4",
   "libraryId": "react-component-library:Select",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

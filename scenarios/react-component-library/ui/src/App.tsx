@@ -73,11 +73,11 @@ function RouteSkeleton() {
       data-testid="route-skeleton"
       role="status"
       aria-live="polite"
-      className="wb-page"
-      style={{ color: "var(--wb-muted)" }}
+      className="wb-page [color:var(--wb-muted)]"
+      
     >
-      <span className="wb-skeleton" style={{ display: "block", width: 180, height: 14 }} />
-      <span style={{ display: "block", marginTop: 12 }}>
+      <span className="wb-skeleton [display:block] [width:180px] [height:14px]"  />
+      <span className="[display:block] [margin-top:12px]">
         {t("route.loading", { defaultValue: "Loading…" })}
       </span>
     </div>

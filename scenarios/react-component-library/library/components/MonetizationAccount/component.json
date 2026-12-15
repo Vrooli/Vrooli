@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
   "assetKind": "component",
-  "catalogId": "react-component-library:MonetizationAccount",
+  "catalogId": "patterns.monetization-account",
   "deprecatedVersions": [
     "1.0.2",
     "1.0.3",
@@ -13,9 +13,9 @@
   "description": "Reusable monetization account component implementation for the React component library.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "Monetization Account",
@@ -24,9 +24,12 @@
     "1.0.2",
     "1.0.5",
     "1.0.0",
-    "1.0.6"
+    "1.0.6",
+    "2.0.2",
+    "2.0.0"
   ],
-  "latest": "2.0.3",
+  "latest": "2.0.4",
   "libraryId": "react-component-library:MonetizationAccount",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

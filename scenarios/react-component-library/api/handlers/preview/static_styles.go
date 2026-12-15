@@ -73,6 +73,10 @@ func previewDesignSystemCSS(repoRoot, kit string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("compose token stylesheets: %w", err)
 	}
+	fontCSS, err := registryFontCSS(repoRoot, kit)
+	if err != nil {
+		return "", err
+	}
 	utilities, err := os.ReadFile(utilitiesPath)
 	if err != nil {
 		return "", fmt.Errorf("read compiled utility stylesheet: %w", err)
@@ -82,7 +86,7 @@ func previewDesignSystemCSS(repoRoot, kit string) (string, error) {
 	}
 	previewCSSCache.key = key
 	previewCSSCache.modified = modified
-	previewCSSCache.css = tokens + "\n" + string(utilities)
+	previewCSSCache.css = fontCSS + tokens + "\n" + string(utilities)
 	return previewCSSCache.css, nil
 }
 

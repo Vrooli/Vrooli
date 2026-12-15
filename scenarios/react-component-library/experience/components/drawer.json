@@ -6,10 +6,14 @@
     "id": "drawer",
     "title": "Drawer",
     "purpose": "A layered side surface with an explicit dialog boundary.",
-    "storyRef": "../../library/components/FullPageDrawer/versions/1.4.3/story.json"
+    "storyRef": "react-component-library:FullPageDrawer"
   },
   "states": [
-    { "id": "open", "example": "desktop-card", "description": "The drawer is open." }
+    {
+      "id": "open",
+      "example": "desktop-card",
+      "description": "The drawer is open."
+    }
   ],
   "elements": [
     {
@@ -24,16 +28,28 @@
       "type": "element-present",
       "statement": "The open drawer exposes a named dialog surface.",
       "tier": "machine",
-      "elements": ["surface"],
-      "states": ["open"]
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "open"
+      ]
     },
     {
       "id": "dismissal-contract",
       "type": "custom",
       "statement": "Drawer uses the shared layer coordinator and bounded dismissal.",
       "tier": "manual",
-      "states": ["open"]
+      "states": [
+        "open"
+      ]
     }
   ],
-  "bindings": { "elements": { "surface": { "selector": "[role='dialog']" } } }
+  "bindings": {
+    "elements": {
+      "surface": {
+        "selector": "[role='dialog']"
+      }
+    }
+  }
 }

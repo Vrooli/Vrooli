@@ -9,6 +9,8 @@ import { TemplateRenderer } from "./TemplateRenderer";
 import { DEFAULT_TEMPLATE } from "./library";
 import { node, type TemplateNode } from "./spec";
 
+import { workbenchColor } from "../color-data";
+
 const WORKSPACE_SEEDS_PATH = resolve(process.cwd(), "../library/workspace-seeds.json");
 
 function findNode(root: TemplateNode, id: string): TemplateNode | undefined {
@@ -43,7 +45,7 @@ describe("TemplateNodeRenderer authored content", () => {
     expect(svg).toContain('viewBox="0 0 220 260"');
     expect(svg).toContain('class="leaf"');
     expect(svg).toContain("C");
-    expect(svg).toContain('fill="#d7ef66"');
+    expect(svg).toContain(`fill="${workbenchColor("hex_d7ef66")}"`);
 
     const { container } = renderWithProviders(
       <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
@@ -82,7 +84,8 @@ describe("TemplateNodeRenderer authored content", () => {
     const trackFigure = container.querySelector<HTMLElement>(
       '[data-node-id="st_run-before_phone-html-224-image"]',
     );
-    expect(trackFigure).toHaveStyle({ height: "252px", flexShrink: "0" });
+    expect(trackFigure?.style.height).toBe("252px");
+    expect(trackFigure).toHaveClass("has-imported-height");
     expect(trackFigure?.querySelector("img")).toHaveAttribute("src", track?.props.src);
   });
 
@@ -135,7 +138,7 @@ describe("TemplateNodeRenderer authored content", () => {
     expect(meter).toHaveAttribute("aria-valuemax", "100");
     expect(meter).toHaveAttribute("aria-valuenow", "100");
     expect(meter).toHaveAttribute("tabindex", "0");
-    expect(meter.firstElementChild).toHaveStyle({ width: "100%" });
+    expect((meter.firstElementChild as HTMLElement).style.width).toBe("100%");
   });
 
   it("renders a legacy button placement fallback with the shared Button defaults", () => {
@@ -234,12 +237,10 @@ describe("TemplateNodeRenderer authored content", () => {
     );
     const swatch = container.querySelector<HTMLElement>('[data-node-id="circle-swatch"]');
     expect(swatch).toHaveAttribute("data-shape", "circle");
-    expect(swatch).toHaveStyle({
-      height: "28px",
-      width: "80px",
-      flexGrow: "1",
-      borderRadius: "14px",
-    });
+    expect(swatch?.style.height).toBe("28px");
+    expect(swatch?.style.width).toBe("80px");
+    expect(swatch?.style.flexGrow).toBe("1");
+    expect(swatch?.style.borderRadius).toBe("14px");
   });
 
   it("uses explicit defaults for sparse layers and non-default layout choices", () => {
@@ -280,35 +281,23 @@ describe("TemplateNodeRenderer authored content", () => {
       <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
     );
 
-    expect(container.querySelector('[data-node-id="stack-defaults"]')).toHaveStyle({ gap: "12px" });
-    expect(container.querySelector('[data-node-id="stack-defaults"]')).not.toHaveStyle({
-      padding: "0px",
-    });
+    expect(container.querySelector<HTMLElement>('[data-node-id="stack-defaults"]')?.style.gap).toBe("12px");
+    expect(container.querySelector<HTMLElement>('[data-node-id="stack-defaults"]')?.style.padding).toBe("");
     expect(container.querySelector('[data-node-id="row-options"]')).toHaveClass(
       "is-wrap",
       "is-bordered",
     );
-    expect(container.querySelector('[data-node-id="row-options"]')).toHaveStyle({
-      gap: "18px",
-      minHeight: "52px",
-      justifyContent: "space-between",
-    });
-    expect(container.querySelector('[data-node-id="grid-defaults"]')).toHaveStyle({
-      "--tpl-cols": "2",
-      gap: "12px",
-    });
-    expect(container.querySelector('[data-node-id="accent-surface"]')).toHaveStyle({
-      background: "var(--t-accent)",
-      borderRadius: "20px",
-      minHeight: "72px",
-    });
-    expect(container.querySelector('[data-node-id="raised-card"]')).toHaveStyle({
-      background: "var(--t-surface-alt)",
-      borderRadius: "16px",
-    });
-    expect(
-      container.querySelector('[data-node-id="raised-card"]')?.getAttribute("style"),
-    ).toContain("box-shadow");
+    expect(container.querySelector<HTMLElement>('[data-node-id="row-options"]')?.style.gap).toBe("18px");
+    expect(container.querySelector<HTMLElement>('[data-node-id="row-options"]')?.style.minHeight).toBe("52px");
+    expect(container.querySelector<HTMLElement>('[data-node-id="row-options"]')?.style.justifyContent).toBe("space-between");
+    expect(container.querySelector<HTMLElement>('[data-node-id="grid-defaults"]')?.style.gridTemplateColumns).toBe("repeat(2, minmax(0, 1fr))");
+    expect(container.querySelector<HTMLElement>('[data-node-id="grid-defaults"]')?.style.gap).toBe("12px");
+    expect(container.querySelector<HTMLElement>('[data-node-id="accent-surface"]')?.style.background).toBe("var(--t-accent)");
+    expect(container.querySelector<HTMLElement>('[data-node-id="accent-surface"]')?.style.borderRadius).toBe("20px");
+    expect(container.querySelector<HTMLElement>('[data-node-id="accent-surface"]')?.style.minHeight).toBe("72px");
+    expect(container.querySelector<HTMLElement>('[data-node-id="raised-card"]')?.style.background).toBe("var(--t-surface-alt)");
+    expect(container.querySelector<HTMLElement>('[data-node-id="raised-card"]')?.style.borderRadius).toBe("16px");
+    expect(container.querySelector<HTMLElement>('[data-node-id="raised-card"]')?.style.boxShadow).toContain("18px 50px");
 
     expect(
       container.querySelector('[data-node-id="default-stat"] [data-rcl-stat-value]'),
@@ -318,10 +307,8 @@ describe("TemplateNodeRenderer authored content", () => {
     ).toHaveAttribute("data-provenance", "sample");
     expect(container.querySelector('[data-node-id="partial-metric"]')).toHaveClass("is-md");
     expect(container.querySelector('[data-node-id="partial-metric"]')).toHaveTextContent("7");
-    expect(container.querySelector('[data-node-id="default-icon"]')).toHaveStyle({
-      width: "32px",
-      height: "32px",
-    });
+    expect(container.querySelector<HTMLElement>('[data-node-id="default-icon"]')?.style.width).toBe("32px");
+    expect(container.querySelector<HTMLElement>('[data-node-id="default-icon"]')?.style.height).toBe("32px");
     expect(
       container.querySelector('[data-node-id="small-avatar"] [data-rcl-avatar]'),
     ).toHaveAttribute("data-size", "xs");
@@ -338,20 +325,14 @@ describe("TemplateNodeRenderer authored content", () => {
     ).toHaveAttribute("data-tone", "neutral");
     expect(capacity).toHaveAttribute("value", "12");
 
-    expect(container.querySelector('[data-node-id="spaced-divider"]')).toHaveStyle({
-      marginBlock: "12px",
-    });
+    expect(container.querySelector<HTMLElement>('[data-node-id="spaced-divider"]')?.style.marginBlock).toBe("12px");
     expect(container.querySelector('[data-node-id="default-spacer"]')).toHaveAttribute(
       "aria-hidden",
       "true",
     );
-    expect(container.querySelector('[data-node-id="default-spacer"]')).toHaveStyle({
-      height: "16px",
-    });
-    expect(container.querySelector('[data-node-id="line-swatch"]')).toHaveStyle({
-      backgroundColor: "var(--t-line)",
-      height: "48px",
-    });
+    expect(container.querySelector<HTMLElement>('[data-node-id="default-spacer"]')?.style.height).toBe("16px");
+    expect(container.querySelector<HTMLElement>('[data-node-id="line-swatch"]')?.style.backgroundColor).toBe("var(--t-line)");
+    expect(container.querySelector<HTMLElement>('[data-node-id="line-swatch"]')?.style.height).toBe("48px");
     expect(
       container.querySelector('[data-node-id="secondary-swatch"] [class*="tpl-art-shape"]'),
     ).toHaveClass("is-square");
@@ -359,7 +340,7 @@ describe("TemplateNodeRenderer authored content", () => {
       '[data-node-id="remote-art"] img',
     );
     expect(remoteImage?.getAttribute("src")).toContain("/assets/reference.svg");
-    expect(remoteImage).toHaveStyle({ objectFit: "contain" });
+    expect(remoteImage).toHaveClass("is-contain");
   });
 
   it("keeps authored art direction when a layer uses the shared RCL Card", () => {
@@ -367,9 +348,9 @@ describe("TemplateNodeRenderer authored content", () => {
       node("art-directed-card", "card", {
         css: JSON.stringify({
           padding: "32px",
-          background: "#f3e8d8",
+          background: workbenchColor("hex_f3e8d8"),
           borderRadius: "28px",
-          boxShadow: "0 6px 12px rgba(30, 20, 10, 0.18)",
+          boxShadow: `0 6px 12px ${workbenchColor("rgba_30_20_10_0_18")}`,
         }),
       }),
     ]);
@@ -380,7 +361,7 @@ describe("TemplateNodeRenderer authored content", () => {
 
     const card = container.querySelector<HTMLElement>('[data-node-id="art-directed-card"]');
     expect(card).toHaveClass("tpl-card");
-    expect(card).toHaveStyle({ padding: "32px", background: "#f3e8d8" });
+    expect(card).toHaveStyle({ padding: "32px", background: workbenchColor("hex_f3e8d8") });
     expect(card?.style.borderRadius).toBe("28px");
     expect(card?.style.boxShadow).toContain("0 6px 12px");
   });
@@ -390,7 +371,7 @@ describe("TemplateNodeRenderer authored content", () => {
       node("styled-button", "button", {
         text: "Save",
         css: JSON.stringify({
-          "background-color": "#123456",
+          "background-color": workbenchColor("hex_123456"),
           height: "36px",
           "font-size": 14,
           "--imported-accent": "violet",
@@ -403,7 +384,7 @@ describe("TemplateNodeRenderer authored content", () => {
       }),
       node("styled-input", "input", {
         placeholder: "Search records",
-        css: JSON.stringify({ display: "inline-flex", gap: 8, color: "#222", zIndex: 9 }),
+        css: JSON.stringify({ display: "inline-flex", gap: 8, color: workbenchColor("hex_222"), zIndex: 9 }),
       }),
       node("malformed-style", "text", { text: "Safe", css: "{not-json" }),
       node("array-style", "text", { text: "Still safe", css: "[1,2,3]" }),
@@ -415,12 +396,12 @@ describe("TemplateNodeRenderer authored content", () => {
     );
 
     const button = container.querySelector<HTMLElement>('[data-node-id="styled-button"]');
-    expect(button).toHaveStyle({ backgroundColor: "rgb(18, 52, 86)" });
+    expect(button).toHaveStyle({ backgroundColor: workbenchColor("rgb_18_52_86") });
     expect(button).toHaveStyle({ position: "fixed" });
     expect(button?.style.backgroundImage).toBe("");
     const nativeButton = button?.querySelector("button");
     expect(nativeButton?.style.position).toBe("");
-    expect(nativeButton).toHaveStyle({ minHeight: "36px", backgroundColor: "rgb(18, 52, 86)" });
+    expect(nativeButton).toHaveStyle({ minHeight: "36px", backgroundColor: workbenchColor("rgb_18_52_86") });
 
     const input = screen.getByRole("textbox", { name: "Search records" });
     expect(input).toHaveStyle({ display: "inline-flex", gap: "8px" });
@@ -451,7 +432,7 @@ describe("TemplateNodeRenderer authored content", () => {
     expect(image).toHaveAttribute("src", "https://example.test/chart.png");
     expect(image).toHaveAttribute("alt", "Chart");
     expect(image).toHaveAttribute("loading", "lazy");
-    expect(image).toHaveStyle({ objectFit: "cover" });
+    expect(image).toHaveClass("is-cover");
     expect(container.querySelector('[data-node-id="empty-image"]')).toHaveTextContent(
       strings.workbench.template.imageEmpty,
     );

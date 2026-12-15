@@ -7,12 +7,18 @@
     "1.0.3",
     "1.0.0"
   ],
-  "draft": "",
-  "evictedVersions": [
-    "1.0.3",
-    "1.0.0",
-    "1.0.2"
+  "description": "Controlled content region that delegates interruptible entry, exit, and reduced-motion handling to shared Presence. Closed content stays mounted but hidden and inert.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
   ],
+  "displayName": "CollapsibleRegion",
+  "draft": "1.0.5-draft.1",
+  "evictedVersions": [],
   "latest": "1.0.4",
-  "libraryId": "react-component-library:CollapsibleRegion"
+  "libraryId": "react-component-library:CollapsibleRegion",
+  "tags": []
 }

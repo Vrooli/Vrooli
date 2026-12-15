@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
   "assetKind": "component",
-  "catalogId": "react-component-library:InspectorLayout",
+  "catalogId": "templates.inspector-layout",
   "deprecatedVersions": [
     "1.1.0",
     "1.1.1",
@@ -11,14 +11,16 @@
   "description": "Reusable inspector layout component implementation for the React component library.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "Inspector Layout",
   "draft": "",
-  "evictedVersions": [],
+  "evictedVersions": [
+    "1.1.5"
+  ],
   "latest": "1.1.6",
   "libraryId": "react-component-library:InspectorLayout",
   "tags": []

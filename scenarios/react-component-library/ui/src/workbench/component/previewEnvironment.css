@@ -54,9 +54,9 @@
   min-width: 220px;
   padding: 12px;
   border: 1px solid var(--wb-line-2);
-  border-radius: var(--wb-r-md, 8px);
+  border-radius: var(--wb-r-xs);
   background: var(--wb-panel);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--wb-material-previewenvironment-pe-panel-box-shadow);
 }
 
 .pe-field {

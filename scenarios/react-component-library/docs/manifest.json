@@ -634,9 +634,9 @@
             "page-map",
             "redesign-migration"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
-            "oriented"
+            "generated"
           ],
           "completion": "optional",
           "validation": {
@@ -690,11 +690,11 @@
             "workbench-ia",
             "workspace-model"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
-            "implemented"
+            "generated"
           ],
-          "completion": "required"
+          "completion": "optional"
         },
         {
           "path": "concepts/region-correction-provider.md",
@@ -1631,11 +1631,11 @@
           "canonicalFor": [
             "legacy-owner-retirement"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
-            "implemented"
+            "generated"
           ],
-          "completion": "required"
+          "completion": "optional"
         },
         {
           "path": "internal/WORKBENCH-LINE-LEDGER-2026-11-21.md",
@@ -1649,11 +1649,11 @@
           "canonicalFor": [
             "source-line-ledger"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
-            "implemented"
+            "generated"
           ],
-          "completion": "required"
+          "completion": "optional"
         },
         {
           "path": "internal/WORKBENCH-PROGRAM.md",
@@ -1668,11 +1668,11 @@
           "canonicalFor": [
             "workbench-delivery-program"
           ],
-          "maturity": "active",
+          "maturity": "retired",
           "requiredBy": [
-            "implemented"
+            "generated"
           ],
-          "completion": "required"
+          "completion": "optional"
         },
         {
           "path": "internal/goal/TARGETS.md",

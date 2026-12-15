@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "1.0.0",
+  "catalogId": "feedback.alert",
+  "axes": {
+    "tone": { "attribute": "data-tone", "export": "ALERT_TONES", "typeExport": "AlertTone", "defaultBinding": "defaultTone", "values": ["info", "success", "warning", "danger"], "default": "info" }
+  },
+  "requiredStates": ["default", "dismissible", "polite-announcement", "assertive-announcement"]
+}

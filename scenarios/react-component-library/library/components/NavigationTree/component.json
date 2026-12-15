@@ -12,9 +12,9 @@
   "description": "The hierarchical navigation collection with expansion, selection, keyboard traversal, lazily loaded children, filtering, virtualization, persisted open state, and accessible tree semantics.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "NavigationTree",
@@ -24,7 +24,8 @@
     "1.1.4",
     "1.1.5",
     "1.1.7",
-    "1.1.0"
+    "1.1.0",
+    "1.1.8"
   ],
   "latest": "1.1.9",
   "libraryId": "react-component-library:NavigationTree",

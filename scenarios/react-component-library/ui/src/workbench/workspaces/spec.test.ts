@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { DisplayDevice, StateStatus, WorkspaceProvenance } from "../../api/workspaces";
 import type { Workspace, WorkspaceDisplay, WorkspacePage, WorkspaceState } from "../../api/workspaces";
+import { workbenchColor } from "../color-data";
+
 import {
   deviceOf,
   displaySpec,
@@ -61,7 +63,7 @@ const workspace: Workspace = {
   tags: [],
   bindingScenario: "harbor",
   bindingPage: "welcome",
-  themeJson: '{"accent":"#f00"}',
+  themeJson: `{"accent":"${workbenchColor("hex_f00")}"}`,
   optionsJson: '{"radius":8,"display":"serif"}',
   revision: 4,
   createdAt: "2026-11-19T10:00:00Z",
@@ -110,7 +112,7 @@ describe("workspace spec envelope", () => {
     });
     expect(doc.frames).toHaveLength(1);
     expect(doc.frames[0]).toMatchObject({ id: "dp_phone", device: "phone", name: "Phone" });
-    expect(doc.theme.accent).toBe("#f00");
+    expect(doc.theme.accent).toBe(workbenchColor("hex_f00"));
   });
 
   it("falls back to the default palette and drops unusable options", () => {

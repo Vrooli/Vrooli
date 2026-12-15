@@ -2,12 +2,30 @@ package components
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
+
+func TestPropFieldStoryDefaultsKeepTheirJSONKinds(t *testing.T) {
+	for _, test := range []struct {
+		kind     StoryFieldKind
+		value    string
+		wantJSON string
+	}{
+		{kind: StoryFieldBoolean, value: "false", wantJSON: "false"},
+		{kind: StoryFieldNumber, value: "12", wantJSON: "12"},
+		{kind: StoryFieldText, value: "Example", wantJSON: `"Example"`},
+	} {
+		field := (PropField{Path: "value", Kind: test.kind, Default: test.value}).StoryField()
+		require.JSONEq(t, test.wantJSON, string(field.Default))
+		var decoded any
+		require.NoError(t, json.Unmarshal(field.Default, &decoded))
+	}
+}
 
 // writeSurfaceAsset lays out `<library>/components/<name>/versions/1.0.0/<name>.tsx`
 // with a manifest the library specifier resolver accepts, and returns the
@@ -278,4 +296,17 @@ func TestPropSurfaceCacheFollowsTheLibraryAssetsTheSurfaceResolvesThrough(t *tes
 	require.NoError(t, os.WriteFile(filepath.Join(base, "Base.tsx"), []byte(`export type BaseProps = { tone?: "quiet" | "loud" | "alert" }; export function Base(props: BaseProps) { return <p>{props.tone}</p>; }`), 0o600))
 	tone, _ = derive().Field("tone")
 	require.Equal(t, []string{"quiet", "loud", "alert"}, tone.Options, "editing the dependency invalidates the dependent's cached surface")
+}
+
+func TestPropSurfaceCacheFollowsDeriverChanges(t *testing.T) {
+	dir := t.TempDir()
+	tool := filepath.Join(t.TempDir(), "derive.mjs")
+	d := &PropSurfaceDeriver{tool: tool, libraryRoot: dir}
+	for _, status := range []string{"underived", "resolved"} {
+		source := `console.log(JSON.stringify([{dir:process.argv.at(-1), status:"` + status + `"}]))`
+		require.NoError(t, os.WriteFile(tool, []byte(source), 0o600))
+		surfaces, err := d.Derive(context.Background(), dir)
+		require.NoError(t, err)
+		require.Equal(t, PropSurfaceStatus(status), surfaces[dir].Status)
+	}
 }

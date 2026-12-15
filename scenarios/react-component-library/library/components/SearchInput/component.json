@@ -21,14 +21,16 @@
   "displayName": "SearchInput",
   "draft": "",
   "evictedVersions": [
-    "1.2.0"
+    "1.2.0",
+    "1.2.2"
   ],
-  "latest": "1.2.4",
+  "latest": "1.2.5",
   "libraryId": "react-component-library:SearchInput",
   "tags": [
     "form",
     "control",
     "token-bound",
     "search"
-  ]
+  ],
+  "versionEntries": {}
 }

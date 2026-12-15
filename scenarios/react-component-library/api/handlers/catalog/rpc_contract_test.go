@@ -30,7 +30,7 @@ func TestCoverageAndNextWorkRPCProjectCachedReport(t *testing.T) {
 	fingerprintValue, err := fingerprint(root)
 	require.NoError(t, err)
 	rows := []catalogcoverage.Row{
-		{AssetID: "promote", Name: "Promote", Bucket: catalogcoverage.BucketPlannedBuilt, Achieved: catalogcoverage.RungVerified, FailedGates: []string{"accessibility"}, Weight: 2, AssetScore: .7},
+		{AssetID: "promote", Name: "Promote", Bucket: catalogcoverage.BucketPlannedBuilt, Achieved: catalogcoverage.RungVerified, FailedGates: []string{"story-coverage"}, Weight: 2, AssetScore: .7},
 		{AssetID: "build", Name: "Build", Bucket: catalogcoverage.BucketPlannedUnbuilt, Achieved: catalogcoverage.RungMissing, Weight: 1},
 	}
 	report := &catalogcoverage.Report{
@@ -38,7 +38,7 @@ func TestCoverageAndNextWorkRPCProjectCachedReport(t *testing.T) {
 		ByDomain:   map[string]catalogcoverage.DomainCount{"forms": {Planned: 2, Built: 1}},
 		ByPriority: map[string]catalogcoverage.DomainCount{"P1": {Planned: 2, Built: 1}},
 		Maturity:   catalogcoverage.MaturityCoverage{Total: 2, AtOrAboveTarget: 1, ByRung: map[catalogcoverage.AchievedRung]int{catalogcoverage.RungVerified: 1}, CatalogCompletion: catalogcoverage.CoverageMetric{Numerator: 1, Denominator: 2, Ratio: .5}, MandatoryGateCoverage: catalogcoverage.CoverageMetric{Numerator: 1, Denominator: 2, Ratio: .5}, WeightedQuality: catalogcoverage.CoverageMetric{Numerator: 1, Denominator: 2, Ratio: .5}, ProductionReadyCoverage: catalogcoverage.CoverageMetric{Numerator: 0, Denominator: 2}},
-		ByGate:     map[string]catalogcoverage.ScoreBreakdown{"accessibility": {Passed: 1, Applicable: 2, Score: .5}}, ByRungScore: map[catalogcoverage.AchievedRung]catalogcoverage.ScoreBreakdown{catalogcoverage.RungVerified: {Passed: 1, Applicable: 2, Score: .5}},
+		ByGate:     map[string]catalogcoverage.ScoreBreakdown{"story-coverage": {Passed: 1, Applicable: 2, Score: .5}}, ByRungScore: map[catalogcoverage.AchievedRung]catalogcoverage.ScoreBreakdown{catalogcoverage.RungVerified: {Passed: 1, Applicable: 2, Score: .5}},
 		Corpus: []catalogcoverage.CorpusStatus{{Gate: "release", Result: "pass", FindingCount: 2}}, CompositionScores: map[string]float64{"promote": .8}, CompositionMedian: .8, BespokeEscapeCount: 1,
 	}
 	cache := reportCache{report: report, fingerprint: fingerprintValue, fpAt: time.Now(), fpValue: fingerprintValue}
@@ -115,7 +115,7 @@ func TestScoreHistoryRPCProjectsPersistedHistory(t *testing.T) {
 	require.NoError(t, apidb.EnsureSchemas(ctx, database, apidb.SchemaProviderFunc(catalogcoverage.Schema)))
 	store := catalogcoverage.NewEvidenceStore(database)
 	require.NoError(t, store.Save(ctx, []catalogcoverage.GateEvidence{{
-		AssetID: "react-component-library:NotificationBadge", Target: "react-vite", Gate: "accessibility", Version: "1.0.0", Result: "pass", SourceRevision: "rev-1",
+		AssetID: "react-component-library:NotificationBadge", Target: "react-vite", Gate: "story-coverage", Version: "1.0.0", Result: "pass", SourceRevision: "rev-1",
 	}}))
 	h := &handler{repoRoot: catalogTestRepoRoot(t), evidence: store}
 	history, err := h.GetScoreHistory(ctx, connect.NewRequest(&catalogv1.GetScoreHistoryRequest{}))

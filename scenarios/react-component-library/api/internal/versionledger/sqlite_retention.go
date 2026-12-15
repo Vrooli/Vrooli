@@ -16,13 +16,40 @@ import (
 
 type Candidate struct{ ComponentID, LibraryID, Version, Status string }
 
-func (r *Repository) PlanCleanup(ctx context.Context, scope CleanupScope) ([]CleanupItem, string, error) {
-	if scope.ComponentID != "" && scope.LibraryID != "" {
-		return nil, "", fmt.Errorf("cleanup scope cannot contain both component_id and library_id")
+type cleanupPlan struct {
+	scope CleanupScope
+	items []CleanupItem
+	hash  string
+}
+
+type cleanupRaw struct {
+	candidate                        Candidate
+	latest, draft, created, released string
+}
+
+func (r *Repository) planCleanup(ctx context.Context, scope CleanupScope) (cleanupPlan, error) {
+	rawRows, err := r.cleanupRows(ctx, scope)
+	if err != nil {
+		return cleanupPlan{}, err
 	}
-	type cleanupRaw struct {
-		candidate                        Candidate
-		latest, draft, created, released string
+	graph, err := r.BuildReachability(ctx)
+	if err != nil {
+		return cleanupPlan{}, err
+	}
+	return r.cleanupPlanFromRows(ctx, scope, rawRows, graph), nil
+}
+
+func (r *Repository) PlanCleanup(ctx context.Context, scope CleanupScope) ([]CleanupItem, string, error) {
+	plan, err := r.planCleanup(ctx, scope)
+	if err != nil {
+		return nil, "", err
+	}
+	return plan.items, plan.hash, nil
+}
+
+func (r *Repository) cleanupRows(ctx context.Context, scope CleanupScope) ([]cleanupRaw, error) {
+	if scope.ComponentID != "" && scope.LibraryID != "" {
+		return nil, fmt.Errorf("cleanup scope cannot contain both component_id and library_id")
 	}
 	query := `SELECT c.id, c.library_id, v.version, v.status, c.latest_version, c.draft_version, v.created_at, v.released_at
 		FROM components c JOIN component_versions v ON v.component_id = c.id`
@@ -48,12 +75,12 @@ func (r *Repository) PlanCleanup(ctx context.Context, scope CleanupScope) ([]Cle
 		return raw, nil
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	graph, err := r.BuildReachability(ctx)
-	if err != nil {
-		return nil, "", err
-	}
+	return rawRows, nil
+}
+
+func (r *Repository) cleanupPlanFromRows(ctx context.Context, scope CleanupScope, rawRows []cleanupRaw, graph Reachability) cleanupPlan {
 	var items []CleanupItem
 	for _, raw := range rawRows {
 		var item CleanupItem
@@ -101,7 +128,7 @@ func (r *Repository) PlanCleanup(ctx context.Context, scope CleanupScope) ([]Cle
 		}
 		items = append(items, item)
 	}
-	return items, cleanupPlanHash(items, scope), nil
+	return cleanupPlan{scope: scope, items: items, hash: cleanupPlanHash(items, scope)}
 }
 
 func (r *Repository) isEvicted(ctx context.Context, componentID, version string) bool {
@@ -291,6 +318,25 @@ func (r *Repository) RetireCandidates(ctx context.Context, componentID string) (
 }
 
 func (r *Repository) Transition(ctx context.Context, componentID, version, state string, confirm bool, planHashes ...string) (Candidate, error) {
+	if state == "archived" {
+		mutationCtx, release, err := components.AcquireLibraryMutation(ctx, r.sourceRoot)
+		if err != nil {
+			return Candidate{}, err
+		}
+		defer release()
+		ctx = mutationCtx
+	}
+	return r.transition(ctx, componentID, version, state, confirm, nil, planHashes...)
+}
+
+func (r *Repository) transitionWithCleanupPlan(ctx context.Context, componentID, version string, plan cleanupPlan) (Candidate, error) {
+	if plan.hash == "" || plan.scope != (CleanupScope{ComponentID: componentID}) {
+		return Candidate{}, fmt.Errorf("archive cleanup plan scope does not match %q", componentID)
+	}
+	return r.transition(ctx, componentID, version, "archived", true, &plan, plan.hash)
+}
+
+func (r *Repository) transition(ctx context.Context, componentID, version, state string, confirm bool, plan *cleanupPlan, planHashes ...string) (Candidate, error) {
 	var c Candidate
 	var latest, draft, sourcePath, manifestPath string
 	if err := r.db.QueryRowContext(ctx, `SELECT c.id, c.library_id, v.version, v.status, v.source_path, c.latest_version, c.draft_version, c.manifest_path FROM components c JOIN component_versions v ON v.component_id=c.id WHERE (c.id=? OR c.library_id=?) AND v.version=?`, componentID, componentID, version).Scan(&c.ComponentID, &c.LibraryID, &c.Version, &c.Status, &sourcePath, &latest, &draft, &manifestPath); err != nil {
@@ -417,7 +463,13 @@ func (r *Repository) Transition(ctx context.Context, componentID, version, state
 			if !confirm {
 				return c, fmt.Errorf("archiving a version requires --confirm")
 			}
-			if err := r.evictVersion(ctx, c, version, manifestPath, planHash, componentID); err != nil {
+			var err error
+			if plan == nil {
+				err = r.evictVersion(ctx, c, version, manifestPath, planHash, componentID)
+			} else {
+				err = r.evictVersionWithPlan(ctx, c, version, manifestPath, planHash, componentID, *plan)
+			}
+			if err != nil {
 				return c, err
 			}
 			return c, nil

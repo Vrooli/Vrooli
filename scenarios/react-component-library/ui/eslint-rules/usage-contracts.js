@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { collectionFields, graphemeCount, violatesPrimaryCount } from "../../../../packages/react-component-library/tooling/usage-contract-fields.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const overlayNames = new Set([
@@ -191,18 +192,6 @@ const looksLikeStableID = (node) => {
       node.arguments[0].property?.type === "Identifier")
   );
 };
-const isTranslationCall = (node) => {
-  if (node?.type !== "CallExpression") return false;
-  const callee = node.callee;
-  return (
-    (callee?.type === "Identifier" && ["t", "translate", "strings"].includes(callee.name)) ||
-    (callee?.type === "MemberExpression" &&
-      !callee.computed &&
-      callee.property?.name === "t" &&
-      callee.object?.type === "Identifier" &&
-      ["i18n", "strings"].includes(callee.object.name))
-  );
-};
 const stringLiterals = (node) => {
   const values = [];
   const collect = (item) => {
@@ -219,13 +208,16 @@ const stringLiterals = (node) => {
         values.push(staticText);
       return;
     }
-    // Translation keys and interpolation arguments are source identifiers, not
-    // rendered labels. Runtime/story checks own localized length and content.
-    if (isTranslationCall(item)) return;
-    for (const [key, value] of Object.entries(item)) {
-      if (key === "parent") continue;
-      if (Array.isArray(value)) value.forEach(collect);
-      else if (value && typeof value === "object") collect(value);
+    // Inspect only possible rendered values. Conditions, translation keys
+    // and formatter arguments (e.g. replace(/_/g, " ")) are not labels.
+    if (item.type === "ConditionalExpression") {
+      collect(item.consequent);
+      collect(item.alternate);
+    } else if (item.type === "LogicalExpression") {
+      collect(item.left);
+      collect(item.right);
+    } else if (unwrapExpression(item) !== item) {
+      collect(unwrapExpression(item));
     }
   };
   collect(node);
@@ -233,7 +225,7 @@ const stringLiterals = (node) => {
 };
 const propertyValue = (object, name) =>
   object?.type === "ObjectExpression"
-    ? object.properties.find(
+    ? object.properties.findLast(
         (property) =>
           (property.type === "Property" || property.type === "ObjectProperty") &&
           (property.key?.name ?? property.key?.value) === name,
@@ -241,7 +233,17 @@ const propertyValue = (object, name) =>
     : undefined;
 const objectAlternatives = (node, declarations, seen = new Set()) => {
   node = unwrapExpression(node);
-  if (node?.type === "ObjectExpression") return [node];
+  if (node?.type === "ObjectExpression") {
+    if (!node.properties.some(prop => prop.type === "SpreadElement")) return [node];
+    // Resolve only unambiguous object spreads. Preserve declaration order so
+    // later properties (including explicit overrides) win, as in JavaScript.
+    const properties = node.properties.flatMap(prop => {
+      if (prop.type !== "SpreadElement") return [prop];
+      const sources = objectAlternatives(prop.argument, declarations, new Set(seen));
+      return sources.length === 1 ? sources[0].properties : [prop];
+    });
+    return [{ ...node, properties }];
+  }
   if (node?.type === "ConditionalExpression")
     return [
       ...objectAlternatives(node.consequent, declarations, new Set(seen)),
@@ -257,6 +259,31 @@ const objectAlternatives = (node, declarations, seen = new Set()) => {
 };
 const propertyValues = (object, name) =>
   objectAlternatives(object).map((alternative) => propertyValue(alternative, name));
+
+// Resolve the mapper's parameter against each known input. Keep the
+// original AST locations for diagnostics and JS's last-write-wins order.
+function mappedRow(body, parameter, input) {
+  const row = unwrapExpression(body);
+  const isParameter = node => node?.type === "Identifier" && node.name === parameter;
+  if (isParameter(row)) return input;
+  if (row?.type === "ConditionalExpression") return {
+    ...row,
+    consequent: mappedRow(row.consequent, parameter, input),
+    alternate: mappedRow(row.alternate, parameter, input),
+  };
+  if (row?.type !== "ObjectExpression") return body;
+  const properties = row.properties.flatMap(property => {
+    if (property.type === "SpreadElement" && isParameter(property.argument))
+      return input.properties;
+    const value = property.value;
+    if (value?.type === "MemberExpression" && !value.computed && isParameter(value.object)) {
+      const field = propertyValue(input, value.property.name);
+      if (field) return [{ ...property, value: field }];
+    }
+    return [property];
+  });
+  return { ...row, properties };
+}
 
 function arrayFromExpression(expression, declarations, seen = new WeakSet()) {
   if (!expression) return null;
@@ -325,10 +352,17 @@ function arrayFromExpression(expression, declarations, seen = new WeakSet()) {
         ? mapper.body.body.find((statement) => statement.type === "ReturnStatement")?.argument
         : mapper.body;
     if (!mapped) return null;
+    const parameter = mapper.params?.[0];
+    const project = item => {
+      const [row, ...others] = objectAlternatives(item, declarations);
+      return parameter?.type === "Identifier" && row && !others.length
+        ? mappedRow(mapped, parameter.name, row)
+        : mapped;
+    };
     return {
       node: expression,
-      elements: input.elements.map(() => mapped),
-      branches: (input.branches ?? [input.elements]).map((branch) => branch.map(() => mapped)),
+      elements: input.elements.map(project),
+      branches: (input.branches ?? [input.elements]).map((branch) => branch.map(project)),
       count: input.count,
       uncertain: input.uncertain,
     };
@@ -411,17 +445,51 @@ export default {
     const isSharedPartName = (name) =>
       !/header|toolbar/i.test(name) &&
       /^(?:dialog|drawer|sheet|overlay).*(?:footer|actions|actionbar)$/i.test(name);
-    const checkCollection = (component, property, node, contract, openingElement) => {
+    const isVirtualized = (opening, prop) => {
+      if (!prop) return false;
+      // JSX applies attributes in order. A later spread can disable the viewport.
+      const attr = opening.attributes.findLast(a => a.type === "JSXSpreadAttribute" || a.name?.name === prop);
+      if (attr?.type !== "JSXAttribute") return false;
+      if (!attr.value) return true;
+      const value = unwrapExpression(attr.value.expression);
+      return value?.type === "ObjectExpression" || (value?.type === "Literal" && value.value === true);
+    };
+    const listFields = (contract, opening) => {
+      const prop = name => opening.attributes.findLast(a => a.name?.name === name)?.value?.expression;
+      const mapping = prop("fields");
+      const fields = objectAlternatives(mapping, declarations);
+      // Only require a field that every known layout reads. Leave dynamic
+      // mappings to runtime without losing checks for the other field.
+      const field = (name, fallback) => {
+        if (!mapping) return fallback;
+        const names = new Set(fields.map(object => {
+          const value = propertyValue(object, name);
+          return value ? staticString(value, declarations) : fallback;
+        }));
+        return names.size === 1 ? names.values().next().value : undefined;
+      };
+      const callback = name => {
+        const value = unwrapExpression(prop(name));
+        if (value?.type === "Identifier" && value.name === "undefined") return false;
+        return isFunctionValued(value, declarations, reactUseCallbackBindings, reactNamespaceBindings);
+      };
+      const key = field("key", contract.stableIdField);
+      const title = field("title", contract.labelField);
+      return collectionFields(contract, {key, title}, !key || callback("getKey"), !title || callback("renderItem"));
+    };
+    const checkCollection = (component, property, node, declared, openingElement) => {
       const expression = node?.type === "JSXExpressionContainer" ? node.expression : null;
       const array = arrayFromExpression(expression, declarations);
       if (!array) return;
+      const mapped = component === "CollectionList" && property === "items";
+      const contract = mapped ? listFields(declared, openingElement) : declared;
       const actions = array.elements.filter(Boolean);
       if (Number.isInteger(contract.minimumCount) && !array.uncertain) {
         const count = Math.min(...array.branches.map((branch) => branch.length));
         if (count < contract.minimumCount)
           report(array.node, "tooFew", { component, count, minimum: contract.minimumCount });
       }
-      if (array.count > contract.maximumCount)
+      if (array.count > contract.maximumCount && !isVirtualized(openingElement, contract.virtualizeProp))
         report(array.node, "tooMany", {
           component,
           count: array.count,
@@ -453,8 +521,8 @@ export default {
           (contract.requiredFields ?? []).find((field) => field === "label" || field === "title") ??
           "label";
         const labelField = contract.phoneLabelField ?? requiredLabelField;
-        const idNodes = alternatives.map((alternative) => propertyValue(alternative, idField));
-        const labelNodes = alternatives.map(
+        const idNodes = mapped && !contract.stableIdField ? [] : alternatives.map((alternative) => propertyValue(alternative, idField));
+        const labelNodes = mapped && !contract.labelField ? [] : alternatives.map(
           (alternative) =>
             propertyValue(alternative, labelField) ??
             propertyValue(alternative, requiredLabelField),
@@ -471,7 +539,8 @@ export default {
           const expectedType = contract.requiredFieldTypes?.[field];
           const wrongNode = fieldNodes.find((fieldNode) =>
             expectedType === "string"
-              ? fieldNode?.type === "Literal" && typeof fieldNode.value !== "string"
+              ? fieldNode?.type === "Literal" && typeof fieldNode.value !== "string" &&
+                !(mapped && typeof fieldNode.value === "number")
               : expectedType === "function" &&
                 fieldNode &&
                 !isFunctionValued(
@@ -512,6 +581,7 @@ export default {
           });
         else if (
           idNodes.some((idNode) => {
+            if (mapped && idNode.type === "Literal" && typeof idNode.value === "number") return false;
             const value = staticString(idNode, declarations);
             if (typeof value === "string")
               return value.length === 0 && !(component === "Select" && idField === "value");
@@ -523,7 +593,7 @@ export default {
         if (labelNodes.some((labelNode) => !labelNode) || labels.some((label) => !label.trim()))
           report(action, "emptyLabel", { component: `${component}.${property}`, index: index + 1 });
         const maximumLabelCharacters = contract.maximumLabelCharacters ?? contract.labelMaxChars;
-        const length = Math.max(0, ...labels.map((label) => Array.from(label).length));
+        const length = Math.max(0, ...labels.map(graphemeCount));
         if (length > maximumLabelCharacters)
           report(action, "longLabel", {
             component,
@@ -552,6 +622,7 @@ export default {
             maximum: contract.mobileMaximumCount,
           });
       }
+      if (!contract.primaryField) return;
       const primaryCounts = (array.branches ?? [actions]).map((branch) =>
         branch.reduce((count, action) => {
           const alternatives = objectAlternatives(action, declarations);
@@ -566,11 +637,11 @@ export default {
           );
         }, 0),
       );
-      const invalidPrimaryCount = primaryCounts.find((count) => count !== contract.primaryCount);
-      if (contract.primaryField && invalidPrimaryCount !== undefined)
+      const invalidPrimaryCount = primaryCounts.find((count) => violatesPrimaryCount(contract, count));
+      if (invalidPrimaryCount !== undefined)
         report(array.node, "primaryCount", {
           component: `${component}.${property}`,
-          required: contract.primaryCount,
+          required: contract.primaryAction === "optional" ? `at most ${contract.primaryCount}` : contract.primaryCount,
           count: invalidPrimaryCount,
         });
     };

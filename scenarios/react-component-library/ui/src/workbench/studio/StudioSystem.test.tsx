@@ -8,6 +8,8 @@ import { node, type TemplateNode, type TemplatePalette } from "../templates/spec
 import type { Coverage } from "./rcl";
 import { StudioSystem } from "./StudioSystem";
 
+import { workbenchColor } from "../color-data";
+
 vi.mock("./StudioChrome", () => ({
   StudioChrome: ({
     onChange,
@@ -22,16 +24,16 @@ vi.mock("./StudioExtract", () => ({
 }));
 
 const theme: TemplatePalette = {
-  bg: "#ffffff",
-  surface: "#f4f4f4",
-  surfaceAlt: "#eeeeee",
-  ink: "#111111",
-  muted: "#666666",
-  line: "#dddddd",
-  accent: "#3366cc",
-  accentInk: "#ffffff",
-  accentSoft: "#ddeeff",
-  secondary: "#445566",
+  bg: workbenchColor("hex_ffffff"),
+  surface: workbenchColor("hex_f4f4f4"),
+  surfaceAlt: workbenchColor("hex_eeeeee"),
+  ink: workbenchColor("hex_111111"),
+  muted: workbenchColor("hex_666666"),
+  line: workbenchColor("hex_dddddd"),
+  accent: workbenchColor("hex_3366cc"),
+  accentInk: workbenchColor("hex_ffffff"),
+  accentSoft: workbenchColor("hex_ddeeff"),
+  secondary: workbenchColor("hex_445566"),
 };
 const frame: DesignFrame = {
   id: "phone",
@@ -96,12 +98,12 @@ describe("StudioSystem", () => {
     renderSystem({ token: "accent", onTokenChange });
 
     fireEvent.change(screen.getByLabelText(strings.workbench.studio.tokenPicker), {
-      target: { value: "#abcdef" },
+      target: { value: workbenchColor("hex_abcdef") },
     });
     fireEvent.change(screen.getByLabelText(strings.workbench.studio.tokenValue), {
       target: { value: "blue" },
     });
-    expect(onTokenChange).toHaveBeenNthCalledWith(1, "accent", "#abcdef");
+    expect(onTokenChange).toHaveBeenNthCalledWith(1, "accent", workbenchColor("hex_abcdef"));
     expect(onTokenChange).toHaveBeenNthCalledWith(2, "accent", "blue");
   });
 

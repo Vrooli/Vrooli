@@ -266,6 +266,7 @@ export function TemplateRenderer({
       ref={rootRef}
       className={cx(
         "tpl",
+        template.display === "serif" && "is-serif",
         mode === "thumb" && "is-thumb",
         mode === "preview" && "is-preview",
         slotEditable && "is-slot-editable",

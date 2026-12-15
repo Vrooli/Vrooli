@@ -21,9 +21,9 @@ export function ComponentPageLoadState({
     return (
       <div className="wb-page">
         <Skeleton height={34} width={240} />
-        <div style={{ height: 12 }} />
+        <div className="[height:12px]" />
         <Skeleton height={18} width={520} />
-        <div style={{ height: 24 }} />
+        <div className="[height:24px]" />
         <Skeleton height={420} />
       </div>
     );

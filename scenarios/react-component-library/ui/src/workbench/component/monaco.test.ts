@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { workbenchColor } from "../color-data";
+
 const bootstrap = vi.hoisted(() => ({
   setCompilerOptions: vi.fn(),
   setTypeScriptDiagnostics: vi.fn(),
@@ -83,8 +85,8 @@ describe("local Monaco bootstrap", () => {
           expect.objectContaining({ token: "string", foreground: "9bd8b0" }),
         ]),
         colors: expect.objectContaining({
-          "editor.background": "#0b0a0f",
-          "editor.foreground": "#e7e4ef",
+          "editor.background": workbenchColor("hex_0b0a0f"),
+          "editor.foreground": workbenchColor("hex_e7e4ef"),
         }),
       }),
     );

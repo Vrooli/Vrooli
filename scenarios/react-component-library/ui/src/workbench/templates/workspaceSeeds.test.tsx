@@ -8,6 +8,8 @@ import { renderWithProviders } from "../../test-utils";
 import type { Template, TemplateNode, TemplateNodeType } from "./spec";
 import { TemplateRenderer } from "./TemplateRenderer";
 
+import { workbenchColor } from "../color-data";
+
 /**
  * The curated shelf is not a second authoring model. Every entry is an ordinary
  * workspace aggregate, and its composition is the same TemplateNode tree the
@@ -326,7 +328,7 @@ describe("curated workspace seeds", () => {
       (workspace) => workspace.id === "ws_curated_eight_plant-day",
     );
     expect(plant).toBeDefined();
-    expect(JSON.parse(plant?.themeJson ?? "{}").bg).toBe("#d7ef66");
+    expect(JSON.parse(plant?.themeJson ?? "{}").bg).toBe(workbenchColor("hex_d7ef66"));
     const state = plant?.pages[0]?.displays[0]?.states[0];
     expect(state).toBeDefined();
     const spec = (JSON.parse(state?.argsJson ?? "{}") as { spec: TemplateNode }).spec;
@@ -356,14 +358,14 @@ describe("curated workspace seeds", () => {
     const silhouette = svg.querySelector("path")?.getAttribute("d") ?? "";
     expect(silhouette).toMatch(/^M110 12C91 20/);
     expect((silhouette.match(/C/g) ?? []).length).toBeGreaterThan(10);
-    const vein = svg.querySelector('path[stroke="#d7ef66"]');
+    const vein = svg.querySelector(`path[stroke="${workbenchColor("hex_d7ef66")}"]`);
     expect(vein?.getAttribute("stroke-width")).toBe("2.5");
     expect(vein?.getAttribute("opacity")).toBe(".55");
-    expect(svg.querySelector('g[fill="#d7ef66"]')).not.toBeNull();
+    expect(svg.querySelector(`g[fill="${workbenchColor("hex_d7ef66")}"]`)).not.toBeNull();
     const stem = [...svg.querySelectorAll("path")].find((path) =>
       path.getAttribute("d")?.startsWith("M110 198C111 218"),
     );
-    expect(stem?.getAttribute("stroke")).toBe("#14523f");
+    expect(stem?.getAttribute("stroke")).toBe(workbenchColor("hex_14523f"));
     expect(stem?.getAttribute("stroke-width")).toBe("6");
 
     const { container } = renderWithProviders(
@@ -513,7 +515,7 @@ describe("curated workspace seeds", () => {
     );
     expect(windDown).toBeDefined();
     expect(plantNight).toBeDefined();
-    expect(JSON.parse(plantNight?.themeJson ?? "{}").bg).toBe("#0b39be");
+    expect(JSON.parse(plantNight?.themeJson ?? "{}").bg).toBe(workbenchColor("hex_0b39be"));
 
     const windSpec = (
       JSON.parse(windDown?.pages[0]?.displays[0]?.states[0]?.argsJson ?? "{}") as {
@@ -542,7 +544,7 @@ describe("curated workspace seeds", () => {
     });
     const housesSvg = atob(String(sceneNodes[2]?.props.src).split(",")[1] ?? "");
     expect(housesSvg).toContain(
-      'd="M164 62c-8-8 6-12 0-22s6-14 0-24" stroke="#c9d4d8" stroke-width="2.4"',
+      `d="M164 62c-8-8 6-12 0-22s6-14 0-24" stroke="${workbenchColor("hex_c9d4d8")}" stroke-width="2.4"`,
     );
 
     const plantSpec = (
@@ -567,12 +569,12 @@ describe("curated workspace seeds", () => {
     expect(plantSvg.querySelector("g g path")?.getAttribute("d")).toBe(
       "M110 22C172 40 204 86 204 136c0 46-38 86-94 104-56-18-94-58-94-104C16 86 48 40 110 22Z",
     );
-    expect(plantSvg.querySelector("g g path")?.getAttribute("fill")).toBe("#d7ef66");
+    expect(plantSvg.querySelector("g g path")?.getAttribute("fill")).toBe(workbenchColor("hex_d7ef66"));
     expect(plantSvg.querySelector("g g g")?.getAttribute("fill")).toBe(
       JSON.parse(plantNight?.themeJson ?? "{}").bg,
     );
-    expect(potSvg).toContain('d="M110 32c-5 58-3 136 0 200" stroke="#0b39be" stroke-width="2"');
-    expect(potSvg).toContain('d="M110 208c-20 17-48 29-70 40" stroke="#d7ef66" stroke-width="5"');
+    expect(potSvg).toContain(`d="M110 32c-5 58-3 136 0 200" stroke="${workbenchColor("hex_0b39be")}" stroke-width="2"`);
+    expect(potSvg).toContain(`d="M110 208c-20 17-48 29-70 40" stroke="${workbenchColor("hex_d7ef66")}" stroke-width="5"`);
     expect(potSvg).toContain('d="M-4 260h82l-10 49H6z"');
 
     const { container } = renderWithProviders(
@@ -728,7 +730,7 @@ describe("curated workspace seeds", () => {
       const button = screen.getByRole("button", { name: new RegExp(name) });
       expect(button).toHaveAttribute("data-rcl-button", "true");
       expect(button).toHaveStyle({
-        background: "#1e2419",
+        background: workbenchColor("hex_1e2419"),
         flex: "0 0 132px",
         borderRadius: "18px",
       });
@@ -913,10 +915,10 @@ describe("curated workspace seeds", () => {
     }
     expect(css("st_run-after_phone-html-439-surface").height).toBe("5px");
     expect(css("st_run-after_phone-html-443-surface").height).toBe("6px");
-    expect(css("st_run-after_phone-html-443-surface").background).toBe("#e8402c");
+    expect(css("st_run-after_phone-html-443-surface").background).toBe(workbenchColor("hex_e8402c"));
     expect(css("st_run-after_phone-html-459-surface")).toMatchObject({
       background: "transparent",
-      border: "1px solid rgba(255, 255, 255, .95)",
+      border: `1px solid ${workbenchColor("rgba_255_255_255_95")}`,
     });
     expect(css("st_run-after_phone-html-438-text")).toMatchObject({
       "font-size": "16px",
@@ -940,7 +942,7 @@ describe("curated workspace seeds", () => {
       top: "-18px",
       width: "6px",
       height: "109px",
-      background: "#e8402c",
+      background: workbenchColor("hex_e8402c"),
     });
   });
 

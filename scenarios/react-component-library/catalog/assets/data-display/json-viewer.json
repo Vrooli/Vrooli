@@ -57,6 +57,6 @@
     "reading-order-honest"
   ],
   "qualityGates": [
-    "performance"
+    "rendered"
   ]
 }

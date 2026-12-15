@@ -19,6 +19,7 @@ const cases = {
   // Narrow at a desktop viewport, but a media query widens it on a phone: narrower than the
   // width in the natural reading is no proof it fits there.
   narrow: `<style>.tiny { display: inline-block; width: 120px; height: 40px; background: #eee; color: #111 } @media (max-width: 340px) { .tiny { width: 360px } }</style><div data-preview-stage="stage"><div class="tiny">tiny</div></div>`,
+  slow: `<div data-preview-stage="stage"><div style="width:100%;height:40px;background:#eee;color:#111">slow story</div></div>`,
 };
 
 if (params.get("case") === "silent") {
@@ -30,5 +31,5 @@ if (params.get("case") === "silent") {
     const stage = root.querySelector("[data-preview-stage]");
     const fixtureChecks = buildFixtureChecks(measureStage(stage, document, null), {}, readEnvironment(document));
     parent.postMessage({ type: "rcl-story-result", passed: true, fixtureChecks }, "*");
-  }, 30);
+  }, params.get("case") === "slow" ? 9000 : 30);
 }

@@ -25,8 +25,10 @@ type DesignToken struct {
 }
 
 var (
-	tierAnnotationRE  = regexp.MustCompile(`^\s*/\*\s*@tier\s+(Expression|Rhythm|Contract)\s*\*/\s*$`)
-	declarationLineRE = regexp.MustCompile(`^\s*(--[A-Za-z0-9_-]+)\s*:\s*(.+);\s*$`)
+	inlineRootRE       = regexp.MustCompile(`(?m)^[ \t]*:root[ \t]*\{[ \t]*(--[^{}\n]+;)[ \t]*\}[ \t]*$`)
+	declarationBreakRE = regexp.MustCompile(`;[ \t]*(--[A-Za-z0-9_-]+[ \t]*:)`)
+	tierAnnotationRE   = regexp.MustCompile(`^\s*/\*\s*@tier\s+(Expression|Rhythm|Contract)\s*\*/\s*$`)
+	declarationLineRE  = regexp.MustCompile(`^\s*(--[A-Za-z0-9_-]+)\s*:\s*(.+);\s*$`)
 )
 
 // ParseTokenCSS reads the authored declaration stream. A tier annotation
@@ -36,6 +38,11 @@ func ParseTokenCSS(css string) ([]DesignToken, error) {
 	byName := map[string]DesignToken{}
 	order := make([]string, 0)
 	var pendingTier TokenTier
+	// Keep the same token registry checks for compact, single-line kit roots.
+	css = inlineRootRE.ReplaceAllStringFunc(css, func(root string) string {
+		body := root[strings.IndexByte(root, '{')+1 : strings.LastIndexByte(root, '}')]
+		return ":root {\n" + declarationBreakRE.ReplaceAllString(body, ";\n$1") + "\n}"
+	})
 	scanner := bufio.NewScanner(strings.NewReader(css))
 	for scanner.Scan() {
 		line := scanner.Text()

@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test-utils/renderWithProviders";
 import { useBrand } from "./useBrand";
 
+import { workbenchColor } from "./color-data";
+
 function BrandProbe() {
   const query = useBrand();
   return <output data-testid="brand-data">{JSON.stringify(query.data ?? null)}</output>;
@@ -41,7 +43,7 @@ describe("useBrand", () => {
             assigned: true,
             name: "  Acme  ",
             mark: "/mark.svg",
-            accent: "#123456",
+            accent: workbenchColor("hex_123456"),
             wordmark: "data:image/svg+xml,wordmark",
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -56,7 +58,7 @@ describe("useBrand", () => {
           assigned: true,
           name: "Acme",
           mark: "/mark.svg",
-          accent: "#123456",
+          accent: workbenchColor("hex_123456"),
           wordmark: "data:image/svg+xml,wordmark",
         }),
       ),

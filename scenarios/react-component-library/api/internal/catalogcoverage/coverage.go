@@ -64,20 +64,9 @@ type GateDefinition struct {
 	ExperienceClaimTypes []string `json:"experienceClaimTypes"`
 	EvidenceKinds        []string `json:"evidenceKinds"`
 	RunnerConfig         struct {
-		MinimumViewports         int   `json:"minimumViewports"`
-		RequiredViewportWidthsPx []int `json:"requiredViewportWidthsPx"`
-		RequireAxeResults        bool  `json:"requireAxeResults"`
-		RequiresCapture          bool  `json:"requiresCapture"`
+		RequiresCapture bool `json:"requiresCapture"`
 	} `json:"runnerConfig"`
-	ExperienceMinimumViewports int  `json:"-"`
-	ExperienceRequiresCapture  bool `json:"-"`
-}
-
-func (g GateDefinition) minimumViewports() int {
-	if g.RunnerConfig.MinimumViewports > 0 {
-		return g.RunnerConfig.MinimumViewports
-	}
-	return g.ExperienceMinimumViewports
+	ExperienceRequiresCapture bool `json:"-"`
 }
 
 func (g GateDefinition) requiresCapture() bool {
@@ -563,6 +552,20 @@ func rungRank(r AchievedRung) int {
 		}
 	}
 	return 0
+}
+
+// MaturityGap returns the target rung minus the evidenced rung. Unknown
+// targets are rejected so malformed catalog data cannot appear as a measured
+// gap of zero.
+func MaturityGap(target string, achieved AchievedRung) (int, bool) {
+	targetRung := AchievedRung(target)
+	if targetRung != RungScaffolded && targetRung != RungImplemented && targetRung != RungVerified && targetRung != RungProductionReady {
+		return 0, false
+	}
+	if achieved != RungMissing && achieved != RungScaffolded && achieved != RungImplemented && achieved != RungVerified && achieved != RungProductionReady {
+		return 0, false
+	}
+	return rungRank(targetRung) - rungRank(achieved), true
 }
 
 func atOrAbove(achieved, target AchievedRung) bool {

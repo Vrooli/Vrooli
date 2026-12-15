@@ -11,7 +11,7 @@
     }
   ],
   "displayName": "MessageList",
-  "draft": "",
+  "draft": "1.1.10-draft.1",
   "evictedVersions": [
     "0.1.0",
     "1.1.2",
@@ -19,7 +19,9 @@
     "1.1.5",
     "1.1.4",
     "1.1.8",
-    "1.1.7"
+    "1.1.7",
+    "1.1.1",
+    "1.0.0"
   ],
   "latest": "1.1.9",
   "libraryId": "react-component-library:MessageList",

@@ -26,12 +26,21 @@ describe("Input", () => {
     renderWithProviders(<Input data-testid="i" />);
     const el = screen.getByTestId("i");
     expect(el).toHaveAttribute("data-rcl-input", "true");
+    expect(el.className).toContain("shadow-[var(--elev-raised)]");
+
+    const styles = [...document.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
+    expect(styles).toContain("border: var(--border-hairline) solid var(--color-border)");
+    expect(styles).toContain("background: var(--color-field)");
+    expect(styles).toContain("[data-rcl-input]:focus-visible");
+    expect(styles).toContain("border-color: var(--color-focus)");
   });
 
   it("merges a custom className with the base classes via cn()", () => {
-    renderWithProviders(<Input data-testid="i" className="custom-extra px-space-md" />);
+    renderWithProviders(<Input data-testid="i" className="custom-extra px-6" />);
     const el = screen.getByTestId("i");
     expect(el.className).toMatch(/custom-extra/);
+    expect(el.className).toContain("px-6");
+    expect(el.className).toContain("shadow-[var(--elev-raised)]");
     expect(el).toHaveAttribute("data-rcl-input", "true");
   });
 

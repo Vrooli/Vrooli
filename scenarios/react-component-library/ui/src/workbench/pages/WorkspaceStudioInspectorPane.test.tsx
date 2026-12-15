@@ -8,6 +8,8 @@ import { node, type TemplateNode } from "../templates/spec";
 import { loadComponentBundle, useCatalog } from "../data";
 import { WorkspaceStudioInspectorPane as InspectorPane } from "./WorkspaceStudioInspectorPane";
 
+import { workbenchColor } from "../color-data";
+
 vi.mock("../data", () => ({
   loadComponentBundle: vi.fn(),
   useCatalog: vi.fn(),
@@ -51,16 +53,16 @@ const design: DesignDocument = {
   revision: 1,
   frames: [frame],
   theme: {
-    bg: "#fff",
-    surface: "#eee",
-    surfaceAlt: "#ddd",
-    ink: "#111",
-    muted: "#666",
-    line: "#ccc",
-    accent: "#06c",
-    accentInk: "#fff",
-    accentSoft: "#def",
-    secondary: "#456",
+    bg: workbenchColor("hex_fff"),
+    surface: workbenchColor("hex_eee"),
+    surfaceAlt: workbenchColor("hex_ddd"),
+    ink: workbenchColor("hex_111"),
+    muted: workbenchColor("hex_666"),
+    line: workbenchColor("hex_ccc"),
+    accent: workbenchColor("hex_06c"),
+    accentInk: workbenchColor("hex_fff"),
+    accentSoft: workbenchColor("hex_def"),
+    secondary: workbenchColor("hex_456"),
   },
 };
 const component = { id: "published-button", displayName: "Published Button" };

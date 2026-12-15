@@ -69,7 +69,7 @@ func TestLoadCatalogReadsEveryAsset(t *testing.T) {
 	}
 }
 
-func TestGateDefinitionsExposeAllThreeTiersAndRealBrowserInputs(t *testing.T) {
+func TestGateDefinitionsExposeAllThreeTiersAndRenderedStoryRules(t *testing.T) {
 	root := repoRoot(t)
 	definitions, err := LoadGateDefinitions(filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json"))
 	if err != nil {
@@ -86,21 +86,70 @@ func TestGateDefinitionsExposeAllThreeTiersAndRealBrowserInputs(t *testing.T) {
 			t.Errorf("tier %q has no gates", tier)
 		}
 	}
-	responsive := byID["responsive"]
-	if len(responsive.RunnerConfig.RequiredViewportWidthsPx) != 2 || responsive.RunnerConfig.RequiredViewportWidthsPx[0] != 320 || responsive.RunnerConfig.RequiredViewportWidthsPx[1] != 390 {
-		t.Fatalf("responsive gate lacks the 320/390 px browser requirement: %+v", responsive.RunnerConfig)
+	for _, id := range []string{"unit", "interaction", "accessibility", "responsive"} {
+		if _, exists := byID[id]; exists {
+			t.Errorf("delegated shell gate %q remains declared", id)
+		}
 	}
-	if !byID["accessibility"].RunnerConfig.RequireAxeResults {
-		t.Fatal("accessibility gate must require an actual axe-core result")
+	for _, id := range []string{"fixture-checks", "story-coverage", "story-grammar"} {
+		if _, exists := byID[id]; !exists {
+			t.Errorf("rendered or story expectation gate %q is missing", id)
+		}
 	}
 }
 
 func TestOptOutReasonsAreCountedInCoverage(t *testing.T) {
-	assets := []Asset{{ID: "controls.button", Name: "Button", Kind: "component", Maturity: "verified", Targets: []string{"react-vite"}, QualityGateOptOuts: []QualityGateOptOut{{Gate: "responsive", Reason: "This source-only token asset has no rendered surface."}}}}
+	assets := []Asset{{ID: "controls.button", Name: "Button", Kind: "component", Maturity: "verified", Targets: []string{"react-vite"}, QualityGateOptOuts: []QualityGateOptOut{{Gate: "fixture-checks", Reason: "This source-only token asset has no rendered surface."}}}}
 	impls := []Implementation{{Name: "Button", Root: "components", CatalogID: "controls.button"}}
-	report := ComputeWithEvidence(assets, impls, nil, []GateDefinition{{ID: "responsive", Tier: "asset-quality", Rung: RungScaffolded, Blocking: true, AppliesTo: []string{"component"}}})
+	report := ComputeWithEvidence(assets, impls, nil, []GateDefinition{{ID: "fixture-checks", Tier: "asset-quality", Rung: RungScaffolded, Blocking: true, AppliesTo: []string{"component"}}})
 	if report.QualityGateOptOutCount != 1 {
 		t.Fatalf("quality gate opt-out count = %d, want 1", report.QualityGateOptOutCount)
+	}
+}
+
+func TestCompositionDoesNotAffectRung(t *testing.T) {
+	root := repoRoot(t)
+	definitions, err := LoadGateDefinitions(filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var composition GateDefinition
+	for _, gate := range definitions {
+		if gate.ID == "composition" {
+			composition = gate
+			break
+		}
+	}
+	if composition.ID == "" || composition.Blocking {
+		t.Fatalf("composition rule = %+v, want a declared non-blocking metric", composition)
+	}
+
+	asset := Asset{ID: "controls.fixed", Kind: "component", Maturity: string(RungProductionReady), Targets: []string{"react-vite"}}
+	impl := Implementation{Name: "Fixed", CatalogID: asset.ID}
+	base := make([]GateEvidence, 0, len(definitions))
+	for _, gate := range definitions {
+		if gate.Blocking && contains(gate.AppliesTo, asset.Kind) {
+			base = append(base, GateEvidence{AssetID: asset.ID, Target: "react-vite", Gate: gate.ID, Result: "pass"})
+		}
+	}
+	compute := func(result, score string) Report {
+		evidence := append(slices.Clone(base), GateEvidence{AssetID: asset.ID, Target: "react-vite", Gate: "composition", Result: result, MeasurementJSON: `{"score":` + score + `}`})
+		return ComputeWithEvidence([]Asset{asset}, []Implementation{impl}, evidence, definitions)
+	}
+	failedReport := compute("fail", "0.25")
+	passedReport := compute("pass", "0.75")
+	failed := failedReport.Rows[0]
+	passed := passedReport.Rows[0]
+	if failed.Achieved != passed.Achieved || failed.AssetScore != passed.AssetScore ||
+		!slices.Equal(failed.PassedGates, passed.PassedGates) || !slices.Equal(failed.FailedGates, passed.FailedGates) ||
+		failed.NearestBlockingGate != passed.NearestBlockingGate {
+		t.Fatalf("composition changed rung or blocking verdict: failed=%+v passed=%+v", failed, passed)
+	}
+	if failed.Achieved != RungProductionReady {
+		t.Fatalf("fixed asset rung = %q, want %q", failed.Achieved, RungProductionReady)
+	}
+	if failedReport.CompositionScores[asset.ID] != 0.25 || passedReport.CompositionScores[asset.ID] != 0.75 {
+		t.Fatalf("composition report scores = %v and %v, want 0.25 and 0.75", failedReport.CompositionScores, passedReport.CompositionScores)
 	}
 }
 
@@ -316,12 +365,12 @@ func TestGateTierRollupKeepsMeasuredPassesAndFailuresVisible(t *testing.T) {
 	impls := []Implementation{{Name: "Button", Root: "components", CatalogID: "controls.button"}}
 	gates := []GateDefinition{
 		{ID: "types", Tier: "release-integrity", Rung: RungScaffolded, Blocking: true, AppliesTo: []string{"component"}},
-		{ID: "responsive", Tier: "asset-quality", Rung: RungScaffolded, Blocking: true, AppliesTo: []string{"component"}},
+		{ID: "fixture-checks", Tier: "asset-quality", Rung: RungScaffolded, Blocking: true, AppliesTo: []string{"component"}},
 		{ID: "consumer-pin", Tier: "consumer-use", Rung: RungScaffolded, Blocking: true, AppliesTo: []string{"component"}},
 	}
 	evidence := []GateEvidence{
 		{AssetID: "controls.button", Target: "react-vite", Gate: "types", Result: "pass"},
-		{AssetID: "controls.button", Target: "react-vite", Gate: "responsive", Result: "fail"},
+		{AssetID: "controls.button", Target: "react-vite", Gate: "fixture-checks", Result: "fail"},
 		{AssetID: "controls.button", Target: "react-vite", Gate: "consumer-pin", Result: "unmeasured"},
 	}
 	report := ComputeWithEvidence(assets, impls, evidence, gates)

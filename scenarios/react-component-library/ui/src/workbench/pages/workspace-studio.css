@@ -58,8 +58,8 @@
 }
 
 .studio-save-chip.is-saved {
-  border-color: color-mix(in srgb, var(--wb-green, #6fbf8b) 45%, var(--wb-line));
-  color: var(--wb-green, #6fbf8b);
+  border-color: var(--wb-role-workspace-studio-studio-save-chip-is-saved-border-color);
+  color: var(--wb-role-workspace-studio-studio-save-chip-is-saved-color);
 }
 
 .studio-save-chip.is-pending {
@@ -115,15 +115,15 @@
   align-items: center;
   gap: 10px;
   padding: 7px 12px;
-  border-bottom: 1px solid var(--wb-signal-line, rgba(255, 179, 92, 0.28));
-  background: linear-gradient(90deg, rgba(255, 179, 92, 0.1), rgba(255, 179, 92, 0.015) 70%), #0f0d14;
+  border-bottom: 1px solid var(--wb-signal-line, var(--wb-signal-line));
+  background: var(--wb-role-workspace-studio-studio-template-bar-background);
 }
 
 .studio-template-badge {
   padding: 2px 7px;
-  border: 1px solid var(--wb-signal-line, rgba(255, 179, 92, 0.28));
+  border: 1px solid var(--wb-signal-line, var(--wb-signal-line));
   border-radius: 5px;
-  background: rgba(255, 179, 92, 0.1);
+  background: var(--wb-role-workspace-studio-studio-template-badge-background);
   color: var(--wb-signal);
   font: 8.5px/1.5 var(--wb-mono);
   letter-spacing: 0.12em;

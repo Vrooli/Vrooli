@@ -12,9 +12,9 @@
   "description": "The unframed title region every routed page opens with: optional eyebrow, leading element, title at level one or two, description, and right-aligned actions that wrap under the copy on a phone. Compact density for headers inside panes.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "PageHeader",
@@ -26,9 +26,11 @@
     "1.0.7",
     "1.0.0",
     "2.0.0",
-    "1.0.8"
+    "1.0.8",
+    "2.0.3"
   ],
-  "latest": "2.0.4",
+  "latest": "2.0.5",
   "libraryId": "react-component-library:PageHeader",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

@@ -496,6 +496,9 @@
   overflow: hidden;
   container-type: inline-size;
 }
+.ic-probe-frame.is-320 { width: 320px; }
+.ic-probe-frame.is-768 { width: 768px; }
+.ic-probe-frame.is-1280 { width: 1280px; }
 
 /* ── checks panel (inspector) ────────────────────────────────────────────── */
 

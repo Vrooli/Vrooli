@@ -18,7 +18,7 @@
     }
   ],
   "displayName": "ErrorBoundary",
-  "draft": "1.0.11-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.0.5",
     "1.0.4",
@@ -28,7 +28,8 @@
     "1.0.8",
     "1.0.9"
   ],
-  "latest": "1.0.10",
+  "latest": "1.0.11",
   "libraryId": "react-component-library:ErrorBoundary",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

@@ -91,7 +91,7 @@ export function ReviewFindingDetail(props: Props) {
             {selected.remediation}
           </p>
         ) : null}
-        <div className="wb-row" style={{ flexWrap: "wrap", gap: 6 }}>
+        <div className="wb-row [flex-wrap:wrap] [gap:6px]" >
           <Chip tone={selected.severity === FindingSeverity.BLOCKER ? "red" : "amber"}>
             {SEVERITY_LABEL[selected.severity]}
           </Chip>
@@ -128,14 +128,14 @@ export function ReviewFindingDetail(props: Props) {
           ) : null}
         </div>
 
-        <details className="wb-muted" style={{ marginTop: 10 }}>
+        <details className="wb-muted [margin-top:10px]" >
           <summary>{t("workbench.review.evidence", { defaultValue: "Evidence" })}</summary>
-          <pre style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>
+          <pre className="[white-space:pre-wrap] [margin-top:6px]">
             {prettyJson(selected.evidenceJson)}
           </pre>
         </details>
 
-        <div style={{ marginTop: 14 }}>
+        <div className="[margin-top:14px]">
           <span className="wb-caption">
             {t("workbench.review.history", { defaultValue: "Decision history" })}
           </span>
@@ -158,7 +158,7 @@ export function ReviewFindingDetail(props: Props) {
           )}
         </div>
 
-        <div className="wb-stack" style={{ marginTop: 14 }}>
+        <div className="wb-stack [margin-top:14px]" >
           <span className="wb-caption">
             {t("workbench.review.decision", { defaultValue: "Needs a decision" })}
           </span>

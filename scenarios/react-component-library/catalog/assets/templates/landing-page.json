@@ -31,12 +31,9 @@
       {
         "asset": "primitives.section",
         "reason": "Section rhythm, width, and heading relationships are shared."
-      },
-      {
-        "asset": "motion.scroll-reveal",
-        "reason": "Entrance motion uses the shared restrained reveal."
       }
-    ]
+    ],
+    "suggests": []
   },
   "expects": [
     {
@@ -110,12 +107,7 @@
     }
   ],
   "qualityGates": [
-    "performance"
+    "rendered"
   ],
-  "beauty": {
-    "avoid": [
-      "decorative-gradient-background"
-    ]
-  },
   "rationale": "The one template where controlled irregularity is appropriate rather than a defect, and the only one whose kit is conversion-landing exclusively. Fast first paint is a hard gate: a marketing page that fails performance has failed its only job."
 }

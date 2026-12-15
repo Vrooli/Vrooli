@@ -11,9 +11,9 @@
   "description": "Composes a field and its attached controls as one bordered, labelled, and focusable control row.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "InputGroup",
@@ -22,9 +22,11 @@
     "1.1.0",
     "1.0.0",
     "1.2.0",
-    "1.2.1"
+    "1.2.1",
+    "1.2.2"
   ],
-  "latest": "1.2.4",
+  "latest": "1.2.5",
   "libraryId": "react-component-library:InputGroup",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

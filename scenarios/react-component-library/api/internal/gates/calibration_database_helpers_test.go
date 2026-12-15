@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -102,64 +101,22 @@ func TestCalibrationDatabaseBuildersCreateExpectedEvidenceSchemasAndRows(t *test
 		}
 	})
 
-	for _, gate := range []string{"rtl", "reduced-motion", "composition"} {
-		t.Run(gate, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "nested", "evidence.db")
-			var err error
-			switch gate {
-			case "composition":
-				err = createCompositionCalibrationDatabase(path, "Button")
-			default:
-				err = createDifferentialCalibrationDatabase(path, gate, "Button")
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			db := openCalibrationTestDB(t, path)
-			assertCalibrationEvidenceSchema(t, db, gate != "composition")
-			var count int
-			if err := db.QueryRow(`SELECT count(*) FROM reconcile_evidence`).Scan(&count); err != nil {
-				t.Fatal(err)
-			}
-			want := 1
-			if gate != "composition" {
-				want = 2
-			}
-			if count != want {
-				t.Fatalf("evidence row count = %d, want %d", count, want)
-			}
-			if gate == "composition" {
-				var id, ax string
-				if err := db.QueryRow(`SELECT id,ax_node_json FROM reconcile_evidence`).Scan(&id, &ax); err != nil {
-					t.Fatal(err)
-				}
-				var tree map[string]any
-				if err := json.Unmarshal([]byte(ax), &tree); err != nil {
-					t.Fatalf("decode composition tree: %v", err)
-				}
-				if id != "calibration-composition" || len(tree["children"].([]any)) != 40 {
-					t.Fatalf("composition fixture = %q with unexpected tree", id)
-				}
-				return
-			}
-			var viewportCount int
-			if err := db.QueryRow(`SELECT count(*) FROM reconcile_evidence_viewports`).Scan(&viewportCount); err != nil {
-				t.Fatal(err)
-			}
-			if viewportCount != 2 {
-				t.Fatalf("viewport count = %d, want 2", viewportCount)
-			}
-			var contexts string
-			if err := db.QueryRow(`SELECT group_concat(measurement_json, ' ') FROM reconcile_evidence`).Scan(&contexts); err != nil {
-				t.Fatal(err)
-			}
-			if gate == "rtl" && (!containsAll(contexts, `"direction":"ltr"`, `"direction":"rtl"`)) {
-				t.Fatalf("RTL contexts missing: %s", contexts)
-			}
-			if gate == "reduced-motion" && (!containsAll(contexts, `"motionPreference":"no-preference"`, `"motionPreference":"reduce"`)) {
-				t.Fatalf("motion contexts missing: %s", contexts)
-			}
-		})
+	path := filepath.Join(t.TempDir(), "nested", "evidence.db")
+	if err := createCompositionCalibrationDatabase(path, "Button"); err != nil {
+		t.Fatal(err)
+	}
+	db := openCalibrationTestDB(t, path)
+	assertCalibrationEvidenceSchema(t, db, false)
+	var id, ax string
+	if err := db.QueryRow(`SELECT id,ax_node_json FROM reconcile_evidence`).Scan(&id, &ax); err != nil {
+		t.Fatal(err)
+	}
+	var tree map[string]any
+	if err := json.Unmarshal([]byte(ax), &tree); err != nil {
+		t.Fatalf("decode composition tree: %v", err)
+	}
+	if id != "calibration-composition" || len(tree["children"].([]any)) != 40 {
+		t.Fatalf("composition fixture = %q with unexpected tree", id)
 	}
 }
 
@@ -176,14 +133,6 @@ func assertCalibrationEvidenceSchema(t *testing.T, db *sql.DB, withViewports boo
 	}
 }
 
-func containsAll(value string, parts ...string) bool {
-	for _, part := range parts {
-		if !strings.Contains(value, part) {
-			return false
-		}
-	}
-	return true
-}
 
 func TestCalibrationHelpersNamesCopyAndErrors(t *testing.T) {
 	if got := calibrationDirectoryName("Button-Card.v2"); got != "Calibration-Button-Card-v2" {

@@ -391,6 +391,33 @@
           }
         },
         {
+          "name": "story-generate",
+          "description": "Generate anatomy, enum-axis, and prop-derived state stories for the open draft",
+          "positionals": [
+            {
+              "name": "component-id",
+              "required": true,
+              "description": "Stable libraryId or catalog UUID"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComponentAuthoringService",
+            "method": "GenerateComponentStories"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
           "name": "sweep",
           "description": "Start the server-owned five-stage test sweep over every live library version and wait for it, printing progress",
           "flags": [
@@ -1567,7 +1594,7 @@
             {
               "name": "gate",
               "required": false,
-              "description": "Executable gate id. Registry: graph-reconciled, dependency-rank, self-hosting, bas-genericity, token-vocabulary, fallback-parity, kit-compatibility, affinity-compatible, token-ramp-complete, scenario-token-requirements, released-version-immutable, version-mirror-integrity, specifier-shape, version-shape, field-ownership, release-provenance, version-liveness, dist-resolution, types, api, rtl, reduced-motion, performance, console-clean, surface-discipline, composition, composition-contract, documentation, examples, fixture-adversarial, tokens, conformance, lifecycle, i18n, selector-coverage, restyle-contract, manifest-identity, manifest-metadata, declaration-coverage, overlay-surface-composition, shared-style-ownership, style-injection, style-ownership, foreign-token-classes, utility-class, consumer-pin, deprecated-import, provenance-stamp, story-grammar, story-distinctness, harness-manifest, evidence-freshness"
+              "description": "Executable gate id. Registry: graph-reconciled, dependency-rank, self-hosting, bas-genericity, token-vocabulary, fallback-parity, kit-compatibility, affinity-compatible, token-ramp-complete, scenario-token-requirements, released-version-immutable, version-mirror-integrity, specifier-shape, version-shape, field-ownership, release-provenance, version-liveness, dist-resolution, types, api, rtl, reduced-motion, performance, console-clean, surface-discipline, composition, composition-contract, documentation, examples, fixture-adversarial, tokens, lifecycle, i18n, selector-coverage, restyle-contract, manifest-identity, manifest-metadata, declaration-coverage, overlay-surface-composition, shared-style-ownership, style-injection, style-ownership, foreign-token-classes, utility-class, consumer-pin, deprecated-import, provenance-stamp, story-grammar, story-distinctness, harness-manifest, evidence-freshness"
             }
           ],
           "flags": [

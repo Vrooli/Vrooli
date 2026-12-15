@@ -1,8 +1,9 @@
 {
   "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
   "assetKind": "runtime-hook",
-  "catalogId": "react-component-library:useVoiceInput",
+  "catalogId": "hooks.use-voice-input",
   "deprecatedVersions": [],
+  "evictedVersions": [],
   "latest": "3.0.0",
   "libraryId": "react-component-library:useVoiceInput"
 }

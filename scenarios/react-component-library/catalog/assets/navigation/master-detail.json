@@ -7,7 +7,7 @@
     "name": "MasterDetail",
     "kind": "navigation",
     "domain": "navigation",
-    "description": "The coordinated collection-and-detail layout preserving selection, scroll position, route state, and transition continuity, and drilling in rather than splitting on compact viewports.",
+    "description": "The coordinated collection-and-detail layout preserving selection, scroll position, route state, and transition continuity, and drilling in rather than splitting on compact viewports. Optional signature moment: Selecting a record on a compact viewport drills into detail and returning restores the list exactly where it was, including scroll position and selection, so a triage pass is never interrupted.",
     "targets": [
       "react-vite"
     ],
@@ -53,10 +53,5 @@
     "empty",
     "partial",
     "request-error"
-  ],
-  "beauty": {
-    "signatureMoment": {
-      "description": "Selecting a record on a compact viewport drills into detail and returning restores the list exactly where it was, including scroll position and selection, so a triage pass is never interrupted."
-    }
-  }
+  ]
 }

@@ -36,7 +36,9 @@ for (const component of fs.readdirSync(componentsRoot).sort()) {
       maximumChildren: Number.isInteger(contract.children?.maximumCount)
         ? contract.children.maximumCount
         : null,
-      maximumItems: Number.isInteger(items.maximumCount) ? items.maximumCount : null,
+      // Tuple types see only the items, not sibling props. Conditional
+      // limits are enforced at the JSX call site and at runtime.
+      maximumItems: !items.virtualizeProp && Number.isInteger(items.maximumCount) ? items.maximumCount : null,
       maximumLabelCharacters: Number.isInteger(items.maximumLabelCharacters)
         ? items.maximumLabelCharacters
         : null,
@@ -63,7 +65,7 @@ for (const component of fs.readdirSync(componentsRoot).sort()) {
           : []),
       ].map((collection) => ({
         property: typeof collection.property === "string" ? collection.property : null,
-        maximumCount: Number.isInteger(collection.maximumCount) ? collection.maximumCount : null,
+        maximumCount: !collection.virtualizeProp && Number.isInteger(collection.maximumCount) ? collection.maximumCount : null,
         maximumLabelCharacters: Number.isInteger(collection.maximumLabelCharacters)
           ? collection.maximumLabelCharacters
           : null,

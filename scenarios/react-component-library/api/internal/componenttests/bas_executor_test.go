@@ -44,7 +44,7 @@ func TestBASCaptureExecutorUsesCanonicalComponentEvidenceBundle(t *testing.T) {
 	}))
 	defer server.Close()
 
-	executor := BASCaptureExecutor{RCLUIBaseURL: "http://rcl-ui.test", BASBaseURL: server.URL, HTTPClient: server.Client()}
+	executor := BASCaptureExecutor{RCLUIBaseURL: "http://rcl-ui.test", RCLCaptureVariant: "authoring-api", BASBaseURL: server.URL, HTTPClient: server.Client()}
 	result, err := executor.ExecuteStoryWithGeometry(context.Background(), "rcl:OverlayActionBar", "1.0.0", "phone", &components.StoryGeometry{Width: "390px", Height: "844px"})
 	require.NoError(t, err)
 	require.True(t, result.Passed)
@@ -55,14 +55,35 @@ func TestBASCaptureExecutorUsesCanonicalComponentEvidenceBundle(t *testing.T) {
 	require.Empty(t, mustJSONNestedField(t, result.AccessibilityJSON, "axe", "violations"))
 	require.Len(t, result.Artifacts, 7)
 	require.Equal(t, uxScenarioCaptureRequest{
-		Scenario:     "react-component-library",
-		Route:        "/preview/rcl:OverlayActionBar/harness.html?aliases=1&motion=reduce&runner=1&squeeze=1&story=phone&stress=1&version=1.0.0&widths=320%2C390",
-		WaitSelector: `[data-preview-readiness-marker][data-preview-ready="true"]`,
-		Width:        390, Height: 844, EvidenceProfile: "componenttests", RegionSelector: `[data-preview-capture-boundary="component-sheet"]`,
+		Scenario:        "react-component-library",
+		ScenarioVariant: "authoring-api",
+		Route:           "/preview/rcl:OverlayActionBar/harness.html?aliases=1&runner=1&squeeze=1&story=phone&stress=1&version=1.0.0&widths=320%2C390",
+		WaitSelector:    `[data-preview-readiness-marker][data-preview-ready="true"]`,
+		Width:           390, Height: 844, EvidenceProfile: "componenttests", RegionSelector: `[data-preview-capture-boundary="component-sheet"]`,
 	}, request)
 	for _, artifact := range result.Artifacts {
 		require.Contains(t, artifact.Reference, "/embedded/browser-automation-studio/api/v1/ux-capture/bundles/44444444-4444-4444-8444-444444444444/artifacts/")
 	}
+}
+
+func TestBASCaptureExecutorSendsSelectedRCLCaptureVariant(t *testing.T) {
+	var request uxScenarioCaptureRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, uxScenarioCapturePath, r.URL.Path)
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&request))
+		http.Error(w, "fixture stops before browser capture", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	executor := BASCaptureExecutor{
+		RCLCaptureVariant: "authoring-api",
+		BASBaseURL:        server.URL,
+		HTTPClient:        server.Client(),
+	}
+	_, err := executor.postCapture(context.Background(), "react-component-library", "/preview/react-component-library%3ADiffViewer/harness.html?version=1.0.9-draft.1", `[data-preview-readiness-marker][data-preview-ready="true"]`, `[data-preview-capture-boundary="component-sheet"]`, basDimensions{Width: 1280, Height: 800})
+	require.Error(t, err, "fixture response deliberately stops before browser capture")
+	require.Equal(t, "react-component-library", request.Scenario)
+	require.Equal(t, "authoring-api", request.ScenarioVariant)
 }
 
 func TestBASCaptureExecutorFlagsHTTPFailuresFromRedactedNetworkEvidence(t *testing.T) {
@@ -348,7 +369,7 @@ func TestBASCaptureExecutorResolvesRCLUIWhenItBecomesAvailable(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, result.Passed)
 	require.Equal(t, 2, rclLookups)
-	require.Equal(t, "/preview/rcl:Button/harness.html?motion=reduce&runner=1&stories=anatomy&version=1.0.0", request.Route)
+	require.Equal(t, "/preview/rcl:Button/harness.html?runner=1&stories=anatomy&version=1.0.0", request.Route)
 }
 
 func TestNewBASCaptureExecutorUsesSelectedRuntimeAndExplicitOverrides(t *testing.T) {
@@ -376,7 +397,7 @@ func TestNewBASCaptureExecutorUsesSelectedRuntimeAndExplicitOverrides(t *testing
 }
 
 func TestBASCaptureExecutorConstructionUsesInjectedEnvironmentDiscoveryAndHTTP(t *testing.T) {
-	env := map[string]string{"RCL_BAS_API_URL": "", "BAS_API_URL": "", "RCL_UI_BASE_URL": ""}
+	env := map[string]string{"RCL_BAS_API_URL": "", "BAS_API_URL": "", "RCL_UI_BASE_URL": "", "RCL_CAPTURE_SCENARIO_VARIANT": "authoring-api"}
 	lookups := 0
 	client := &http.Client{Timeout: 17 * time.Second}
 	resolved := []string{}
@@ -388,10 +409,11 @@ func TestBASCaptureExecutorConstructionUsesInjectedEnvironmentDiscoveryAndHTTP(t
 		},
 		HTTPClient: client,
 	})
-	require.Equal(t, 3, lookups)
+	require.Equal(t, 4, lookups)
 	require.Equal(t, []string{"browser-automation-studio:API_PORT", "react-component-library:UI_PORT"}, resolved)
 	require.Equal(t, "http://browser-automation-studio.test", executor.BASBaseURL)
 	require.Equal(t, "http://react-component-library.test", executor.RCLUIBaseURL)
+	require.Equal(t, "authoring-api", executor.RCLCaptureVariant)
 	require.Same(t, client, executor.HTTPClient)
 
 	// Explicit URLs bypass discovery, while still using the injected environment.
@@ -403,6 +425,7 @@ func TestBASCaptureExecutorConstructionUsesInjectedEnvironmentDiscoveryAndHTTP(t
 	}})
 	require.Equal(t, "http://explicit-bas.test", explicit.BASBaseURL)
 	require.Equal(t, "http://explicit-rcl.test", explicit.RCLUIBaseURL)
+	require.Equal(t, "authoring-api", explicit.RCLCaptureVariant)
 }
 
 func TestBASCaptureExecutorFallsBackToAllocatedLocalUIPort(t *testing.T) {

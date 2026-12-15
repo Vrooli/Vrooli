@@ -15,6 +15,15 @@ import (
 	"react-component-library/internal/componenttests"
 )
 
+type checkAssetComponentsStub struct {
+	components.Service
+	component components.Component
+}
+
+func (s checkAssetComponentsStub) Get(context.Context, string) (components.Component, error) {
+	return s.component, nil
+}
+
 func checkAssetHandler() *handler {
 	return &handler{
 		checkBuild: func(string, catalogbuild.Options) (catalogbuild.Report, error) {
@@ -55,6 +64,9 @@ func TestCheckAssetReturnsStaleTestsWithoutRunningCapture(t *testing.T) {
 	require.Equal(t, []string{"all", "dist-resolution"}, gates)
 	require.Len(t, response.Msg.Stages, 4)
 	require.Equal(t, "stale", response.Msg.Stages[2].Status)
+	require.Contains(t, response.Msg.Stages[2].Detail, "components test react-component-library:Card --version 1.4.0 --json")
+	require.Contains(t, response.Msg.Stages[2].Detail, "BAS capture route")
+	require.NotContains(t, response.Msg.Stages[2].Detail, "asset record-check")
 }
 
 func TestCheckAssetPassedReportRemovesOnlyHistoricalEvidenceFreshnessFinding(t *testing.T) {
@@ -352,7 +364,7 @@ func TestCheckAssetBlockingGateStillRunsPackageGateWithoutTestService(t *testing
 }
 
 func TestCheckAssetReusesClonedCacheForCurrentPublishedRevision(t *testing.T) {
-	assets := appearanceAssetsStub{component: components.Component{
+	assets := checkAssetComponentsStub{component: components.Component{
 		ID: "notification-badge", CatalogID: "components.notification-badge", LibraryID: "react-component-library:NotificationBadge", LatestVersion: "1.0.5",
 	}}
 	buildCalls, gateCalls, testCalls, preflightCalls := 0, 0, 0, 0

@@ -97,6 +97,12 @@ Nocturne is workbench chrome, not a shared library theme. The scoped token imple
 
 BaseStyles authors shared runtime token values. The UI token generator derives consumer CSS, Tailwind aliases and the Tokens projection; app-tokens.css owns only disjoint local geometry/runtime compatibility values. This supersedes the 2026-08-29 `_base/tokens.css` authority decision for this scenario and the earlier claim that copied UI ramps author the same values independently. Enforced by `node ui/scripts/design-token-generate.mjs --check` and its parser/generator tests. Revisit if a new owner can provide the same deterministic generation and collision checks without duplicated values.
 
+## 2026-12-11 — Token authority superseded by RCL-19
+
+`templates/design/_base/tokens.css` is the sole authored source for shared token names, tiers and values. The token generator will replace a marked block in BaseStyles from this source; BaseStyles continues to own reset, accessibility and cascade policy. The generated CSS, Tailwind aliases, dictionary table and Tokens projection are outputs. This supersedes the 2026-09-08 authority choice above and reinstates the 2026-08-29 source direction with an explicit generated-block contract. The generator's supported BaseStyles draft migration and published-runtime proof are still pending the healthy authoring API lifecycle; see `.vrooli/work/design-capability-maturation/evidence/RCL-19.md`.
+
+The generator now consumes `_base/tokens.css` and no longer rewrites it from BaseStyles. Its repository `--check` currently rejects 12 root declarations that remain outside the source; reconcile them before publish. Do not bypass the supported draft lifecycle to apply the generated block.
+
 ## 2026-09-08 — Runtime stamp identity
 
 `data-rcl-asset` uses canonical library IDs, sourced from manifest identity and resolved through the actual consumer package resolver. `data-rcl-source-slot` retains legacy catalog/source-slot annotations only. Source headers no longer provide a second runtime identity vocabulary. The stamp plugin tests and pageinspect service tests enforce identity, source attribution and unstamped handling. Major resolution identifies the selected current consumer source, not an attested historical bundle. Revisit when the build supplies exact-version provenance for every rendered node.
@@ -217,7 +223,7 @@ Known unresolved issues belong in [`PROBLEMS.md`](PROBLEMS.md).
 
 ## Decision Log
 
-| 2026-08-31 | Record unresolved catalog population as intended roadmap work | The catalog contains 225 declared IDs with no manifest-backed implementation. Existing fixture and roadmap consumers still depend on these declarations, so deleting them would erase useful intent and break fixture validation. | Every unresolved ID is recorded in `catalog/population-decisions.json` as `intended-and-scheduled`; readiness and I19 count only unresolved IDs without a recorded decision. The declarations remain non-implemented and cannot earn maturity until a governed manifest and evidence contract exist. | Revisit an ID when a governed implementation is available, or change its decision to `removed` with an explicit review record. |
+| 2026-08-31 (superseded 2026-12-11) | Record unresolved catalog population as intended roadmap work | This was a 225-ID snapshot. Its blanket claim that fixture and roadmap consumers depended on every unresolved ID is not supported by the current catalog graph; the referenced `catalog/population-decisions.json` is absent. | Superseded by RCL-42: the current audit measured 219 unmatched rows (72 P0), retained only named near-term work and its verified dependencies, and removed unsupported catalog intent. See the searchable [RCL-42 decision record](../../../../.vrooli/work/design-capability-maturation/history/RCL-42.md). | Use RCL-42's evidence and per-asset plan/consumer review when a new unmatched row is proposed. |
 
 
 | Date | Decision | Context | Consequences | Revisit Trigger |

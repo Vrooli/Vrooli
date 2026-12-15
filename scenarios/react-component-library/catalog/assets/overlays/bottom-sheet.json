@@ -8,7 +8,7 @@
     "kind": "component",
     "surface": "raised",
     "domain": "overlays",
-    "description": "The mobile-first drawer with snap points, drag handle, keyboard avoidance, scroll handoff between sheet and content, velocity-aware settling, and accessible non-gesture controls.",
+    "description": "The mobile-first drawer with snap points, drag handle, keyboard avoidance, scroll handoff between sheet and content, velocity-aware settling, and accessible non-gesture controls. Optional signature moment: Dragging the sheet tracks the finger exactly and releases into the nearest snap point at a speed that matches the throw, so the surface feels attached to the gesture rather than animated after it.",
     "targets": [
       "react-vite"
     ],
@@ -22,14 +22,11 @@
   "dependencies": {
     "requires": [
       {
-        "asset": "overlays.drawer",
+        "asset": "overlays.drawer-shell",
         "reason": "Presentation, focus, and dismissal lifecycle are shared."
-      },
-      {
-        "asset": "hooks.use-swipe",
-        "reason": "Snap-point settling shares velocity handling."
       }
-    ]
+    ],
+    "suggests": []
   },
   "requiredCapabilities": [
     "accessible-naming",
@@ -48,10 +45,5 @@
     "tap-target-size",
     "gesture-alternative",
     "safe-area-respected"
-  ],
-  "beauty": {
-    "signatureMoment": {
-      "description": "Dragging the sheet tracks the finger exactly and releases into the nearest snap point at a speed that matches the throw, so the surface feels attached to the gesture rather than animated after it."
-    }
-  }
+  ]
 }

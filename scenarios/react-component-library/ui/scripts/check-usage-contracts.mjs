@@ -42,7 +42,8 @@ const scenarioRoots = allReactUIs
   : rootsArg >= 0 ? args[rootsArg + 1].split(",") : flagships.map((name) => `scenarios/${name}/ui/src`);
 const linter = new Linter({ configType: "flat" });
 const config = [{
-  files: ["**/*.{ts,tsx}"],
+  files: ["**/*.{js,jsx,ts,tsx}"],
+  linterOptions: { reportUnusedDisableDirectives: false },
   languageOptions: { parser, parserOptions: { ecmaVersion: 2022, sourceType: "module", ecmaFeatures: { jsx: true } } },
   plugins: { "rcl-usage-contracts": { rules: { "usage-contract": usageContracts } } },
   rules: { "rcl-usage-contracts/usage-contract": ["error", { draftContracts: args.includes("--draft-contracts") }] },
@@ -77,24 +78,37 @@ function catalogCoverageReport() {
   };
 }
 
+const consumerSource = name => /\.[jt]sx?$/.test(name) && !/\.(test|spec)\.[jt]sx?$/.test(name);
 function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
+  if (!fs.existsSync(dir)) throw new Error(`Missing consumer root: ${dir}`);
+  if (fs.statSync(dir).isFile()) {
+    if (!consumerSource(dir)) throw new Error(`Expected consumer source: ${dir}`);
+    return [dir];
+  }
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return walk(full);
-    return /\.[jt]sx?$/.test(entry.name) && !/\.(test|spec)\.[jt]sx?$/.test(entry.name) ? [full] : [];
+    return consumerSource(entry.name) ? [full] : [];
   });
 }
 
 for (const relativeRoot of scenarioRoots) {
   for (const file of walk(path.resolve(repo, relativeRoot))) {
-    checkedFiles++;
     const source = fs.readFileSync(file, "utf8");
     // Flat-config file globs are matched against paths relative to the
     // repository root. Passing an absolute path outside the current working
     // directory causes ESLint to ignore the file silently, turning the
     // flagship check into an always-green report.
     const messages = linter.verify(source, config, { filename: path.relative(repo, file) });
+    // A parser failure or unmatched flat config means the contract never ran.
+    // Do not count those files as checked or permit a ratchet allowance.
+    const failure = messages.find(message => message.fatal || !message.ruleId);
+    if (failure) {
+      findings.push({ file: path.relative(repo, file), line: failure.line ?? 0,
+        code: "scan_error", message: failure.message });
+      continue;
+    }
+    checkedFiles++;
     for (const message of messages) {
       if (message.severity !== 2 || message.ruleId !== "rcl-usage-contracts/usage-contract") continue;
       findings.push({
@@ -106,13 +120,46 @@ for (const relativeRoot of scenarioRoots) {
     }
   }
 }
+const usageFindings = [...findings];
 
-const byContract = Object.fromEntries([...findings.reduce((counts, finding) => {
+let adoption = null;
+if (allReactUIs || ratchetArg >= 0) {
+  const apiRoot = path.join(repo, "scenarios/react-component-library/api");
+  const run = spawnSync("go", ["run", "./cmd/consumer-contract-fleet", "--repo", repo], {
+    cwd: apiRoot,
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  try {
+    if (run.error) throw run.error;
+    if (run.status !== 0)
+      throw new Error(run.stderr.trim() || `scanner exited ${run.signal ?? run.status}`);
+    adoption = JSON.parse(run.stdout);
+    if (!Number.isInteger(adoption.scenarios) || !adoption.byRule || !Array.isArray(adoption.results))
+      throw new Error("Invalid consumer adoption report");
+  } catch (error) {
+    console.error(`Consumer adoption scanner failed: ${error.message}`);
+    process.exitCode = 2;
+    adoption = { scenarios: scenarioRoots.length, findings: 1, byRule: { scanner_error: 1 }, results: [{ file: "", line: 0, code: "scanner_error", message: error.message }] };
+  }
+  for (const finding of adoption.results) findings.push({
+    file: finding.scenario ? `scenarios/${finding.scenario}/${finding.file}` : path.relative(repo, apiRoot),
+    line: finding.line,
+    code: finding.code,
+    message: finding.message,
+  });
+}
+
+const byContract = Object.fromEntries([...usageFindings.reduce((counts, finding) => {
   const contract = /^([A-Z][A-Za-z0-9]*)(?:\.([A-Za-z][A-Za-z0-9]*))?/.exec(finding.message);
-  const key = contract ? `${contract[1]}${contract[2] ? `.${contract[2]}` : ""}` : "overlay-footer";
+  const key = finding.code === "scan_error" ? "scan_error" : contract ? `${contract[1]}${contract[2] ? `.${contract[2]}` : ""}` : "overlay-footer";
   counts.set(key, (counts.get(key) ?? 0) + 1);
   return counts;
 }, new Map())].sort(([left], [right]) => left.localeCompare(right)));
+for (const [rule, count] of Object.entries(adoption?.byRule ?? {})) byContract[rule] = count;
+for (const key of Object.keys(byContract).sort()) {
+  if (byContract[key] === 0) delete byContract[key];
+}
 const fleet = { scenarios: scenarioRoots.length, files: checkedFiles, findings: findings.length, byContract };
 const catalogCoverage = checkCatalogCoverage ? catalogCoverageReport() : null;
 const catalogCoverageFailed = catalogCoverage !== null && catalogCoverage.status !== "passed";
@@ -123,6 +170,7 @@ if (ratchetArg >= 0) {
   try {
     const baseline = JSON.parse(fs.readFileSync(ratchetPath, "utf8"));
     const failures = [];
+    if (byContract.scan_error) failures.push(`${byContract.scan_error} source files could not be checked`);
     if (!Number.isInteger(baseline.scenarios) || baseline.scenarios < 1) failures.push("ratchet baseline must declare a positive scenario count");
     else if (fleet.scenarios !== baseline.scenarios) failures.push(`checked ${fleet.scenarios} React UI trees; ratchet requires ${baseline.scenarios}`);
     if (!baseline.byContract || typeof baseline.byContract !== "object" || Array.isArray(baseline.byContract)) failures.push("ratchet baseline must declare per-contract counts");
@@ -142,10 +190,11 @@ if (ratchetArg >= 0) {
   }
 }
 
-if (args.includes("--json")) console.log(JSON.stringify({ fleet, ratchet, catalogCoverage, findings }, null, 2));
+if (args.includes("--json")) console.log(JSON.stringify({ fleet, ratchet, catalogCoverage, adoption: adoption && { scenarios: adoption.scenarios, findings: adoption.findings, byRule: adoption.byRule }, findings }, null, 2));
 else {
   for (const finding of findings) console.log(`${finding.file}:${finding.line} ${finding.code}: ${finding.message}`);
   console.log(`Usage-contract fleet: ${fleet.scenarios} UI trees, ${fleet.files} source files, ${fleet.findings} findings.`);
+  if (adoption) console.log(`Consumer adoption: ${adoption.scenarios} UI trees, ${adoption.findings} findings.`);
   if (catalogCoverage)
     console.log(`Catalog usage-contract coverage ${catalogCoverage.status}: ${catalogCoverage.contracted}/${catalogCoverage.eligible} eligible assets.`);
   for (const [contract, count] of Object.entries(byContract)) console.log(`${contract}\t${count}`);

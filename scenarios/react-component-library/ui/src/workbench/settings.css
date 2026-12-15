@@ -10,7 +10,7 @@
 .wb-settings-card {
   border: 1px solid var(--wb-line);
   border-radius: var(--wb-r);
-  background: linear-gradient(180deg, #16121a, #100d13);
+  background: var(--wb-material-settings-wb-settings-card-background);
 }
 
 .wb-settings-card > header {

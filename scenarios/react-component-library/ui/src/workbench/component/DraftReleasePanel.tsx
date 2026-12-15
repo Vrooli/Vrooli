@@ -78,9 +78,9 @@ export function DraftReleasePanel({ state, actions }: DraftReleasePanelProps) {
                 <span className={`wb-checkdot is-${DOT_TONE[verdict]}`}>
                   <Icon aria-hidden size={11} />
                 </span>
-                <span style={{ minWidth: 0 }}>
+                <span className="[min-width:0]">
                   <b className="wb-small">{check.stage}</b>
-                  <small className="wb-muted-2 wb-small" style={{ display: "block" }}>
+                  <small className="wb-muted-2 wb-small [display:block]" >
                     {check.message}
                     {verdict !== "pass" && check.remediation ? ` — ${check.remediation}` : ""}
                   </small>
@@ -129,7 +129,7 @@ export function DraftReleasePanel({ state, actions }: DraftReleasePanelProps) {
               />
             </Field>
           ) : null}
-          <div className="wb-row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <div className="wb-row [gap:8px] [flex-wrap:wrap]" >
             {state.publishing ? (
               <>
                 <WbButton variant="ghost" size="sm" onClick={actions.cancelPublish}>

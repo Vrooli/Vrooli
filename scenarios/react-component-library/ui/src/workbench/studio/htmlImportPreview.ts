@@ -98,7 +98,7 @@ export function buildSourcePreview(
   const styles = [
     ...inlineStyles.map(safeCss).filter(Boolean),
     ...stylesheets.map(safeCss).filter(Boolean),
-    ".rail-wrap{padding:0!important}.rail-wrap:after{display:none!important}.rail{--s:.88!important;gap:0!important;overflow:hidden!important;padding:0!important}",
+    ".rail-wrap{padding:0!important}.rail-wrap:after{display:none!important}.rail{gap:0!important;overflow:hidden!important;padding:0!important}",
   ].join("\n");
   const style = document.createElement("style");
   style.textContent = styles;

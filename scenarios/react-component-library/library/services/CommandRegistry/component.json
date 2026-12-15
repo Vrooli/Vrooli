@@ -11,7 +11,9 @@
     }
   ],
   "draft": "",
-  "evictedVersions": [],
+  "evictedVersions": [
+    "1.0.0"
+  ],
   "latest": "1.0.1",
   "libraryId": "react-component-library:CommandRegistry"
 }

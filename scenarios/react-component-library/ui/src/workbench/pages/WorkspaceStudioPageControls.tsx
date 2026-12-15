@@ -2,7 +2,7 @@ import { Check, Image, Layers, Palette, SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import type { DesignDocument } from "../design-types";
 import { StudioStatusBar } from "../studio/StudioStatusBar";
-import type { FrameAuditMap } from "../studio/checks";
+import type { FrameAuditMap } from "../studio/frameAudit";
 import type { Coverage } from "../studio/rcl";
 import type { SavedState } from "../studio/persistence";
 import type { WorkspaceStudioLeftTab } from "./WorkspaceStudioLeftPane";

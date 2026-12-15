@@ -75,7 +75,6 @@ function themeFor(template: Template): {
     "--color-surface": p.surface,
     "--color-surface-muted": p.surfaceAlt,
     "--color-surface-raised": p.surface,
-    "--color-surface-alt": p.surfaceAlt,
     "--color-foreground": p.ink,
     "--color-muted-foreground": p.muted,
     "--color-border": p.line,

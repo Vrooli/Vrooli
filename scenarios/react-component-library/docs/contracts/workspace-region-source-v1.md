@@ -143,7 +143,7 @@ normal RCL owner save advanced the workspace to revision 3, then
 `export-region-source` retained the exact source, versioned receipt, and full
 workspace snapshot under the EX15 run's `evidence/rcl-region-source` folder.
 The second preview and applied reports in
-`scenarios/personal-planner/docs/internal/PP8-RCL-region-update-2-*` bind the
+`~/.vrooli/research/topics/personal-planner-maturity/runs/20261202-planner-maturity/quality/pp8/rcl-schedule-range/PP8-RCL-region-update-2-*` bind the
 revision-2 base, current receiver, exact revision-3 proposal, and merged
 output. The applied digest matches the generated module and lineage receipt;
 the update preserved the receiver's accessible name and

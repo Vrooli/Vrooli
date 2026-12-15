@@ -61,6 +61,7 @@ type componentsService struct {
 	contentGetResp    *componentsv1.GetComponentContentResponse
 	contentSetResp    *componentsv1.UpdateComponentContentResponse
 	contentDeleteResp *componentsv1.DeleteComponentContentResponse
+	storyGenerateResp *componentsv1.GenerateComponentStoriesResponse
 	initResp          *componentsv1.InitializeComponentResponse
 	ingestResp        *componentsv1.IngestComponentResponse
 	versionResp       *componentsv1.CreateComponentVersionResponse
@@ -87,6 +88,7 @@ type componentsService struct {
 	getReqs           []string
 	contentSetReqs    []*componentsv1.UpdateComponentContentRequest
 	contentDeleteReqs []*componentsv1.DeleteComponentContentRequest
+	storyGenerateReqs []*componentsv1.GenerateComponentStoriesRequest
 	initReqs          []*componentsv1.InitializeComponentRequest
 	ingestReqs        []*componentsv1.IngestComponentRequest
 	versionReqs       []*componentsv1.CreateComponentVersionRequest
@@ -164,6 +166,14 @@ func (s *componentsService) DeleteComponentContent(_ context.Context, req *conne
 		s.contentDeleteResp = &componentsv1.DeleteComponentContentResponse{}
 	}
 	return connect.NewResponse(s.contentDeleteResp), nil
+}
+
+func (s *componentsService) GenerateComponentStories(_ context.Context, req *connect.Request[componentsv1.GenerateComponentStoriesRequest]) (*connect.Response[componentsv1.GenerateComponentStoriesResponse], error) {
+	s.storyGenerateReqs = append(s.storyGenerateReqs, req.Msg)
+	if s.storyGenerateResp == nil {
+		s.storyGenerateResp = &componentsv1.GenerateComponentStoriesResponse{ComponentId: req.Msg.ComponentId, Version: "1.0.1-draft.1", StoryCount: 4, SourcePath: "components/Button/versions/1.0.1-draft.1/story.json"}
+	}
+	return connect.NewResponse(s.storyGenerateResp), nil
 }
 
 func (s *componentsService) UpdateComponentContent(_ context.Context, req *connect.Request[componentsv1.UpdateComponentContentRequest]) (*connect.Response[componentsv1.UpdateComponentContentResponse], error) {
@@ -682,6 +692,24 @@ func TestComponentsContentDelete_ForwardsPathAndGuard(t *testing.T) {
 	_, err = h.contentDeleteCall(noPath)
 	require.ErrorContains(t, err, "--path is required")
 	require.Len(t, svc.contentDeleteReqs, 1)
+}
+
+func TestComponentsStoryGenerateTargetsComponentAndReportsDraft(t *testing.T) {
+	svc := &componentsService{storyGenerateResp: &componentsv1.GenerateComponentStoriesResponse{
+		ComponentId: "lib:Button", Version: "2.3.0-draft.1", StoryCount: 5,
+		SourcePath: "components/Button/versions/2.3.0-draft.1/story.json",
+	}}
+	core := clitest.NewTestApp(t, connectAPI(t, svc))
+	h := newHandlers(core)
+	ctx, out := cliapptest.NewCapturedRunContext(core, cliapp.ArgSchema{
+		Positionals: []cliapp.Positional{{Name: "component-id", Required: true}},
+	}, cliapptest.TestRunContextOptions{Positionals: map[string]string{"component-id": "lib:Button"}})
+	msg, err := h.storyGenerateCall(ctx)
+	require.NoError(t, err)
+	require.NoError(t, cliapp.RenderProtoMutation(ctx, msg, h.storyGenerateReport(ctx, msg)))
+	require.Equal(t, "lib:Button", svc.storyGenerateReqs[0].ComponentId)
+	require.Contains(t, out.String(), "Generated 5 stories for lib:Button@2.3.0-draft.1.")
+	require.Contains(t, out.String(), "components/Button/versions/2.3.0-draft.1/story.json")
 }
 
 func TestComponentsInit_ForwardsAuthoringFields(t *testing.T) {

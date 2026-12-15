@@ -3,6 +3,7 @@ package asset
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -71,27 +72,8 @@ func (h *handlers) check(ctx cliapp.RunContext) error {
 		return exitError{code: 2, message: fmt.Sprintf("RCL server did not attest the pinned check for %s at %s (asset=%q, gates=%q, resolved=%q, profile=%q)",
 			assetID, version, resp.Msg.GetAssetId(), resp.Msg.GetGateVersion(), resp.Msg.GetResolvedVersion(), resp.Msg.GetProfile())}
 	}
-	if ctx.JSON() || ctx.BoolFlag("json") {
-		data, marshalErr := protojson.MarshalOptions{UseProtoNames: true, Indent: "  "}.Marshal(resp.Msg)
-		if marshalErr != nil {
-			return exitError{code: 2, message: marshalErr.Error()}
-		}
-		fmt.Println(string(data))
-	} else {
-		if resp.Msg.GetProfile() != "" {
-			gates := resp.Msg.GetGateVersion()
-			if gates == "" {
-				gates = "all versions"
-			}
-			fmt.Printf("%s · profile %s · gate scope %s\n", resp.Msg.GetAssetId(), resp.Msg.GetProfile(), gates)
-			if version := resp.Msg.GetResolvedVersion(); version != "" {
-				fmt.Printf("Resolved component version %s\n", version)
-			}
-		}
-		for _, stage := range resp.Msg.Stages {
-			fmt.Printf("%-9s %-7s %s (%.1f s)\n", stage.Name, stage.Status, stage.Detail, stage.Seconds)
-		}
-		fmt.Printf("verdict   %-11s (%.1f s)\n", resp.Msg.Verdict, totalStageSeconds(resp.Msg.Stages))
+	if err := writeCheck(os.Stdout, resp.Msg, ctx.JSON() || ctx.BoolFlag("json")); err != nil {
+		return err
 	}
 	switch resp.Msg.Verdict {
 	case "PUBLISHABLE":
@@ -143,23 +125,51 @@ func (h *handlers) recordCheckAsset(assetID, root string, jsonOutput bool) error
 	if checked == nil || checked.Msg == nil {
 		return exitError{code: 2, message: "server returned no asset check verdict"}
 	}
-	if jsonOutput {
-		data, marshalErr := protojson.MarshalOptions{UseProtoNames: true, Indent: "  "}.Marshal(checked.Msg)
-		if marshalErr != nil {
-			return exitError{code: 2, message: marshalErr.Error()}
-		}
-		fmt.Println(string(data))
-	} else {
+	if !jsonOutput {
 		fmt.Printf("recorded %d gate evidence row(s) for %s\n", resp.Msg.GetEvidenceRowsWritten(), assetID)
-		for _, stage := range checked.Msg.Stages {
-			fmt.Printf("%-9s %-7s %s (%.1f s)\n", stage.Name, stage.Status, stage.Detail, stage.Seconds)
-		}
-		fmt.Printf("verdict   %-11s (%.1f s)\n", checked.Msg.Verdict, totalStageSeconds(checked.Msg.Stages))
+	}
+	if err := writeCheck(os.Stdout, checked.Msg, jsonOutput); err != nil {
+		return err
 	}
 	if checked.Msg.GetVerdict() == "PUBLISHABLE" {
 		return nil
 	}
 	return exitError{code: 1, message: fmt.Sprintf("asset %s: %s", assetID, checked.Msg.GetVerdict())}
+}
+
+func writeCheck(out io.Writer, report *catalogv1.CheckAssetResponse, jsonOutput bool) error {
+	if jsonOutput {
+		data, err := protojson.MarshalOptions{UseProtoNames: true, Indent: "  "}.Marshal(report)
+		if err != nil {
+			return exitError{code: 2, message: err.Error()}
+		}
+		_, err = fmt.Fprintln(out, string(data))
+		return err
+	}
+	if report.Profile != "" {
+		gates := report.GateVersion
+		if gates == "" {
+			gates = "all versions"
+		}
+		fmt.Fprintf(out, "%s · profile %s · gate scope %s\n", report.AssetId, report.Profile, gates)
+		if report.ResolvedVersion != "" {
+			fmt.Fprintln(out, "Resolved component version", report.ResolvedVersion)
+		}
+	}
+	for _, stage := range report.Stages {
+		fmt.Fprintf(out, "%-9s %-7s %s (%.1f s)\n", stage.Name, stage.Status, stage.Detail, stage.Seconds)
+	}
+	for _, finding := range report.Findings {
+		if !finding.GetBlocking() {
+			continue
+		}
+		fmt.Fprintf(out, "  %s  %s\n", finding.Code, finding.Message)
+		if finding.Remediation != "" {
+			fmt.Fprintln(out, "   ", finding.Remediation)
+		}
+	}
+	_, err := fmt.Fprintf(out, "verdict   %-11s (%.1f s)\n", report.Verdict, totalStageSeconds(report.Stages))
+	return err
 }
 
 func buildDerivedCatalog(root, assetID string) error {

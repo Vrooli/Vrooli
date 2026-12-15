@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_TEMPLATE } from "../templates/library";
 import { walk, type Template, type TemplateNode, type TemplateNodeType } from "../templates/spec";
+import { workbenchColor } from "../color-data";
+
 import {
   HTML_LIMITS,
   HtmlImportError,
@@ -320,7 +322,7 @@ describe("parseHtml element mapping", () => {
 
   it("preserves inherited source text color through RCL text variants", () => {
     const spec = parseHtml(
-      '<section style="color:#171c1d"><p>Source-colored copy</p>Plain copy</section>',
+      `<section style="color:${workbenchColor("hex_171c1d")}"><p>Source-colored copy</p>Plain copy</section>`,
     ).regionSpec(null);
     const text = nodesOfType(spec, "text");
 
@@ -530,7 +532,7 @@ describe("parseHtml sanitisation", () => {
   it("imports safe inline SVG and expands local sprite symbols into bounded image layers", () => {
     const parsed = parseHtml(
       '<svg class="sprite"><symbol id="mark" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="currentColor"/></symbol></svg>' +
-        '<section><svg aria-label="Mark"><use href="#mark"/></svg><svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#123456"/></svg></section>',
+        `<section><svg aria-label="Mark"><use href="#mark"/></svg><svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="${workbenchColor("hex_123456")}"/></svg></section>`,
     );
     const spec = parsed.regionSpec(null);
     const images = nodesOfType(spec, "image");
@@ -563,7 +565,7 @@ describe("parseHtml sanitisation", () => {
 
   it("preserves canonical SVG tag and attribute casing for viewBoxes, gradients, and clips", () => {
     const parsed = parseHtml(
-      '<svg viewBox="0 0 20 20"><defs><linearGradient id="paint" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><clipPath id="clip"><circle cx="10" cy="10" r="9"/></clipPath></defs><path d="M0 0h20v20H0z" fill="url(#paint)" clip-path="url(#clip)"/></svg>',
+      `<svg viewBox="0 0 20 20"><defs><linearGradient id="paint" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${workbenchColor("hex_fff")}"/><stop offset="1" stop-color="${workbenchColor("hex_000")}"/></linearGradient><clipPath id="clip"><circle cx="10" cy="10" r="9"/></clipPath></defs><path d="M0 0h20v20H0z" fill="url(#paint)" clip-path="url(#clip)"/></svg>`,
     );
     const data = String(firstOfType(parsed.regionSpec(null), "image").props.src);
     const svg = decodeSvgDataUrl(data);
@@ -581,12 +583,12 @@ describe("parseHtml sanitisation", () => {
     const parsed = parseHtml(
       '<svg class="sb-signal" viewBox="0 0 18 12"><rect class="bar" width="3" height="4"/></svg>',
       "eight-screens.html",
-      [".sb-signal { width: 17px; height: 11px; } .bar { fill: #123456; opacity: .7; }"],
+      [`.sb-signal { width: 17px; height: 11px; } .bar { fill: ${workbenchColor("hex_123456")}; opacity: .7; }`],
     );
     const svg = decodeSvgDataUrl(String(firstOfType(parsed.regionSpec(null), "image").props.src));
     expect(svg).toContain('width="17px"');
     expect(svg).toContain('height="11px"');
-    expect(svg).toContain('fill="#123456"');
+    expect(svg).toContain(`fill="${workbenchColor("hex_123456")}"`);
     expect(svg).toContain('opacity=".7"');
     expect(svg).not.toContain("<style");
   });
@@ -595,12 +597,12 @@ describe("parseHtml sanitisation", () => {
     const parsed = parseHtml(
       '<article class="plant"><svg class="leaf" viewBox="0 0 10 10"><path fill="currentColor" d="M0 0h5v5z"/><path fill="var(--bg)" d="M5 5h5v5z"/></svg></article>',
       "plant.html",
-      [".plant { --leaf: #14523f; --bg: #d7ef66; } .leaf { color: var(--leaf); }"],
+      [`.plant { --leaf: ${workbenchColor("hex_14523f")}; --bg: ${workbenchColor("hex_d7ef66")}; } .leaf { color: var(--leaf); }`],
     );
     const svg = decodeSvgDataUrl(String(firstOfType(parsed.regionSpec(null), "image").props.src));
 
-    expect(svg).toContain('fill="#14523f"');
-    expect(svg).toContain('fill="#d7ef66"');
+    expect(svg).toContain(`fill="${workbenchColor("hex_14523f")}"`);
+    expect(svg).toContain(`fill="${workbenchColor("hex_d7ef66")}"`);
     expect(svg).not.toContain("currentColor");
     expect(svg).not.toContain("var(--");
   });
@@ -609,11 +611,11 @@ describe("parseHtml sanitisation", () => {
     const parsed = parseHtml(
       '<section class="status"><svg viewBox="0 0 10 10"><path fill="currentColor" d="M0 0h5v5z"/></svg></section>',
       "status.html",
-      [".status { color: #eef0ec; }"],
+      [`.status { color: ${workbenchColor("hex_eef0ec")}; }`],
     );
     const svg = decodeSvgDataUrl(String(firstOfType(parsed.regionSpec(null), "image").props.src));
 
-    expect(svg).toContain('fill="#eef0ec"');
+    expect(svg).toContain(`fill="${workbenchColor("hex_eef0ec")}"`);
     expect(svg).not.toContain("currentColor");
   });
 
@@ -621,11 +623,11 @@ describe("parseHtml sanitisation", () => {
     const parsed = parseHtml(
       '<section class="status"><svg viewBox="0 0 10 10"><path d="M0 0h5v5z"/></svg></section>',
       "status.html",
-      [".status { color:#eef0ec; } .status svg { color:inherit; fill:inherit; stroke:inherit; }"],
+      [`.status { color:${workbenchColor("hex_eef0ec")}; } .status svg { color:inherit; fill:inherit; stroke:inherit; }`],
     );
     const svg = decodeSvgDataUrl(String(firstOfType(parsed.regionSpec(null), "image").props.src));
 
-    expect(svg).toContain('fill="#eef0ec"');
+    expect(svg).toContain(`fill="${workbenchColor("hex_eef0ec")}"`);
     expect(svg).not.toContain('fill="inherit"');
   });
 
@@ -634,7 +636,7 @@ describe("parseHtml sanitisation", () => {
       '<main class="screen"><h1 class="title">Hello</h1><button class="action">Go</button></main>',
       "screen.html",
       [
-        ":root { --ink: #eee; } body { background: #101010; } .screen { display: grid; gap: 16px; padding: 20px; background: var(--ink); background-image: url(https://evil.test/x); } .title { color: #abc; } h1 { color: #f00; } @media (max-width: 400px) { .title { color: #f00; } } .action { border-radius: 999px; }",
+        `:root { --ink: ${workbenchColor("hex_eee")}; } body { background: ${workbenchColor("hex_101010")}; } .screen { display: grid; gap: 16px; padding: 20px; background: var(--ink); background-image: url(https://evil.test/x); } .title { color: ${workbenchColor("hex_abc")}; } h1 { color: ${workbenchColor("hex_f00")}; } @media (max-width: 400px) { .title { color: ${workbenchColor("hex_f00")}; } } .action { border-radius: 999px; }`,
       ],
     );
     const spec = parsed.regionSpec(null);
@@ -643,28 +645,28 @@ describe("parseHtml sanitisation", () => {
     const title = nodesOfType(spec, "text").find((layer) => textOf(layer) === "Hello");
     const button = firstOfType(spec, "button");
     const screen = nodesOfType(spec, "stack")[0];
-    expect(cssOf(spec)).toMatchObject({ "--ink": "#eee", background: "#101010" });
+    expect(cssOf(spec)).toMatchObject({ "--ink": workbenchColor("hex_eee"), background: workbenchColor("hex_101010") });
     expect(cssOf(screen!)).toMatchObject({
       display: "grid",
       gap: "16px",
       padding: "20px",
       background: "var(--ink)",
     });
-    expect(cssOf(title!)).toMatchObject({ color: "#abc" });
+    expect(cssOf(title!)).toMatchObject({ color: workbenchColor("hex_abc") });
     expect(cssOf(button)).toMatchObject({ "border-radius": "999px" });
     expect(JSON.stringify(spec)).not.toContain("evil.test");
   });
 
   it("retains empty styled source elements as selectable artwork layers", () => {
     const parsed = parseHtml('<main><i class="ornament"></i></main>', undefined, [
-      ".ornament { display: block; width: 24px; height: 24px; border-radius: 50%; background: #abc; }",
+      `.ornament { display: block; width: 24px; height: 24px; border-radius: 50%; background: ${workbenchColor("hex_abc")}; }`,
     ]);
     const artwork = firstOfType(parsed.regionSpec(null), "surface");
     expect(artwork.props.label).toBe("Artwork");
     expect(JSON.parse(String(artwork.props.css))).toMatchObject({
       width: "24px",
       height: "24px",
-      background: "#abc",
+      background: workbenchColor("hex_abc"),
     });
   });
 
@@ -673,7 +675,7 @@ describe("parseHtml sanitisation", () => {
       '<div class="frame"><i class="peak" data-label="47.60"></i></div>',
       undefined,
       [
-        '.frame { position: relative; } .frame::before { content: ""; position: absolute; left: 0; width: 3px; height: 20px; background: #abc; } .peak { display: block; position: relative; height: 80px; background: #456; } .peak::after { content: attr(data-label); position: absolute; right: -8px; top: -27px; padding: 3px 6px; background: #f3f4ec; color: #1a1e14; }',
+        `.frame { position: relative; } .frame::before { content: ""; position: absolute; left: 0; width: 3px; height: 20px; background: ${workbenchColor("hex_abc")}; } .peak { display: block; position: relative; height: 80px; background: ${workbenchColor("hex_456")}; } .peak::after { content: attr(data-label); position: absolute; right: -8px; top: -27px; padding: 3px 6px; background: ${workbenchColor("hex_f3f4ec")}; color: ${workbenchColor("hex_1a1e14")}; }`,
       ],
     );
     const spec = parsed.regionSpec(null);
@@ -693,10 +695,10 @@ describe("parseHtml sanitisation", () => {
 
   it("rejects external and executable CSS while preserving safe SVG declarations", () => {
     const parsed = parseHtml('<svg class="art"><path class="shape" d="M0 0"/></svg>', undefined, [
-      ".shape { fill: #abc; stroke: url(https://evil.test/a); } .art { fill: url(javascript:alert(1)); }",
+      `.shape { fill: ${workbenchColor("hex_abc")}; stroke: url(https://evil.test/a); } .art { fill: url(javascript:alert(1)); }`,
     ]);
     const svg = decodeSvgDataUrl(String(firstOfType(parsed.regionSpec(null), "image").props.src));
-    expect(svg).toContain('fill="#abc"');
+    expect(svg).toContain(`fill="${workbenchColor("hex_abc")}"`);
     expect(svg).not.toContain("evil.test");
     expect(svg).not.toContain("javascript:");
   });
@@ -778,14 +780,14 @@ describe("parseHtml regions", () => {
     const parsed = parseHtml(
       '<main class="theme"><article data-app="profile"><h2>Profile</h2></article></main>',
       undefined,
-      [".theme { --ink: #123456; color: #234567; font-family: Inter; background: #000; }"],
+      [`.theme { --ink: ${workbenchColor("hex_123456")}; color: ${workbenchColor("hex_234567")}; font-family: Inter; background: ${workbenchColor("hex_000")}; }`],
     );
     const region = parsed.regions.find((candidate) => candidate.sourceHint === "profile");
     expect(region).toBeDefined();
     const extracted = parsed.regionSpec(region!.id).children?.[0];
     const css = JSON.parse(String(extracted?.props.css ?? "{}")) as Record<string, string>;
 
-    expect(css).toMatchObject({ "--ink": "#123456", color: "#234567", "font-family": "Inter" });
+    expect(css).toMatchObject({ "--ink": workbenchColor("hex_123456"), color: workbenchColor("hex_234567"), "font-family": "Inter" });
     expect(css).not.toHaveProperty("background");
   });
 
@@ -925,7 +927,7 @@ describe("parseHtml refusals and title", () => {
   });
 
   it("refuses aggregate HTML and local CSS over 2 MiB for direct callers", () => {
-    const oversizedCss = `.art { fill: #123; }${" ".repeat(HTML_LIMITS.bytes)}`;
+    const oversizedCss = `.art { fill: ${workbenchColor("hex_123")}; }${" ".repeat(HTML_LIMITS.bytes)}`;
     expect(
       reasonOf(() =>
         parseHtml("<svg class='art'><path d='M0 0'/></svg>", undefined, [oversizedCss]),

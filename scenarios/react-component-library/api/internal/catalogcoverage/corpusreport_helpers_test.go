@@ -15,8 +15,8 @@ import (
 
 func TestCorpusReportHelpersClassifyDeclarationsAndAllowlist(t *testing.T) {
 	root := t.TempDir()
-	runnerless, blocking := blockingGateCounts([]gatedecl.Declaration{{ID: "unit", Blocking: true}, {ID: "visual", Blocking: true}, {ID: "other"}})
-	require.Equal(t, 2, runnerless)
+	runnerless, blocking := blockingGateCounts([]gatedecl.Declaration{{ID: "fixture-checks", Blocking: true}, {ID: "visual", Blocking: true}, {ID: "other"}})
+	require.Equal(t, 1, runnerless)
 	require.Equal(t, 2, blocking)
 	noneRunnerless, noneBlocking := blockingGateCounts(nil)
 	require.Zero(t, noneRunnerless)

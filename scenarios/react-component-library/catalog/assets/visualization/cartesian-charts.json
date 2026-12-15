@@ -55,6 +55,6 @@
     }
   },
   "qualityGates": [
-    "performance"
+    "rendered"
   ]
 }

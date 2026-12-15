@@ -5,6 +5,8 @@ import { setLocale } from "../../i18n";
 import { renderWithProviders } from "../../test-utils";
 import { HtmlImport } from "./HtmlImport";
 
+import { workbenchColor } from "../color-data";
+
 const renderDialog = (onImport = vi.fn(), onClose = vi.fn()) => {
   renderWithProviders(<HtmlImport onImport={onImport} onClose={onClose} />);
   return { onImport, onClose };
@@ -43,7 +45,7 @@ describe("HtmlImport source and recovery behavior", () => {
     const html = (name: string, contents: string) => new File([contents], name);
     const files = [
       html("secondary.html", "<main><h1>Secondary page</h1></main>"),
-      html("theme.css", "h1 { color: #123456; }"),
+      html("theme.css", `h1 { color: ${workbenchColor("hex_123456")}; }`),
       html("index.html", "<main><section><h1>Primary page</h1><p>Chosen copy</p></section></main>"),
     ];
 
@@ -67,7 +69,7 @@ describe("HtmlImport source and recovery behavior", () => {
     expect(name).toBe("Selected design");
     expect(template?.name).toBe("Selected design");
     expect(template?.spec.props.sourceHtml).toContain("Chosen copy");
-    expect(template?.spec.props.sourceHtml).toContain("color: #123456");
+    expect(template?.spec.props.sourceHtml).toContain(`color: ${workbenchColor("hex_123456")}`);
     expect(template?.spec.props.sourceHtml).not.toContain("Secondary page");
     expect(onClose).toHaveBeenCalledTimes(1);
   });

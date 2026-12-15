@@ -56,13 +56,13 @@ export function DesignIndexWorkspaceBrowser({
         />
         <PanelBody flush>
           {isLoading ? (
-            <div className="wb-stack" style={{ padding: 16 }} data-testid="design-index-loading">
+            <div className="wb-stack [padding:16px]"  data-testid="design-index-loading">
               <Skeleton height={42} />
               <Skeleton height={42} />
               <Skeleton height={42} />
             </div>
           ) : isError ? (
-            <div style={{ padding: 16 }}>
+            <div className="[padding:16px]">
               <Banner tone="amber" icon={<CircleAlert aria-hidden size={16} />}>
                 <b>{t(strings.workbench.designIndex.errorTitle)}</b>{" "}
                 {t(strings.workbench.designIndex.errorBody)}
@@ -143,7 +143,7 @@ export function DesignIndexWorkspaceBrowser({
                         ),
                       })}
                     </span>
-                    <div className="wb-row" style={{ gap: 6, marginTop: 6 }}>
+                    <div className="wb-row [gap:6px] [margin-top:6px]" >
                       <Link to={workspacePath(workspace.id)} className="wb-btn ghost sm">
                         {t(strings.workbench.designIndex.open)}
                       </Link>

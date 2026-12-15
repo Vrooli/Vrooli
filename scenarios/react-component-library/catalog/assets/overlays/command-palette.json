@@ -13,7 +13,7 @@
     "kind": "component",
     "surface": "raised",
     "domain": "overlays",
-    "description": "The global or scoped command interface with fuzzy search, recent actions, categories, keyboard navigation, argument collection, async execution, and command history.",
+    "description": "The global or scoped command interface with fuzzy search, recent actions, categories, keyboard navigation, argument collection, async execution, and command history. Optional signature moment: The palette opens already focused with recent commands present, so a returning user completes a frequent action in two keystrokes without reading the list.",
     "targets": [
       "react-vite"
     ],
@@ -73,10 +73,5 @@
     "request-error",
     "retry"
   ],
-  "beauty": {
-    "signatureMoment": {
-      "description": "The palette opens already focused with recent commands present, so a returning user completes a frequent action in two keystrokes without reading the list."
-    }
-  },
   "rationale": "Worth building as the visible front end of the shared command registry rather than an isolated modal: the same registrations should drive menus, toolbars, shortcut hints, and agent-invoked actions."
 }

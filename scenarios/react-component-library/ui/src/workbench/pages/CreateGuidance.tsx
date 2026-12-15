@@ -92,7 +92,7 @@ export function CreateGuidance({
               </b>
             </div>
           </div>
-          <p className="wb-muted-2 wb-small" style={{ marginTop: 10 }}>
+          <p className="wb-muted-2 wb-small [margin-top:10px]" >
             {t("workbench.create.summaryNote", {
               defaultValue:
                 "No route publishes directly. The draft is inspectable, and the release is a separate governed step.",
@@ -105,7 +105,7 @@ export function CreateGuidance({
         <PanelHead title={t("workbench.create.docs", { defaultValue: "Reference" })} />
         <PanelBody>
           <p className="wb-mono wb-small wb-muted">{DOC_PATH}</p>
-          <p className="wb-small wb-muted" style={{ marginTop: 6 }}>
+          <p className="wb-small wb-muted [margin-top:6px]" >
             {t("workbench.create.docsBody", {
               defaultValue:
                 "The authored source loop — draft, validate, publish, compile, inspect — is unchanged by the workbench redesign.",

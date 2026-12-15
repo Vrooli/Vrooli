@@ -50,6 +50,13 @@
       "repairedSha256": "9654f9de4c8d480eb472933c2f73b8ad0adef05a8e666eb4a93b8ee25253eec8",
       "reason": "Story companion edited with OverlayActionBar.tsx; it describes the bytes that shipped later.",
       "recordedAt": "2026-11-19"
+    },
+    {
+      "path": "primitives/CurvePlot/versions/1.0.0/CurvePlot.tsx",
+      "publishedSha256": "b22cfca60f2be6d626f2dd5ebc3296a1e7317e7a6195403b0d487f5084023a9f",
+      "repairedSha256": "b1dd11779ed6285a80bbd8c41f2f262cb280db4b37e4c5c71828b57da9719922",
+      "reason": "The release ledger lists the published digest, while the source present before this task already hashed to fa36aa23a5a5d3239526b9424fb26c5e3d39bf162949b13d4b979c146dafeb31. This repair records the exact current source after excluding only inherited SVG points from the prop base, preserving the public points: CubicBezier API and other SVG props while fixing TS2430. The older source bytes were not reconstructed.",
+      "recordedAt": "2026-12-11"
     }
   ]
 }

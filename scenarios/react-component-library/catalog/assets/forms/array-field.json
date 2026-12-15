@@ -56,6 +56,6 @@
     "validation-error"
   ],
   "qualityGates": [
-    "performance"
+    "rendered"
   ]
 }

@@ -193,7 +193,7 @@ export function ReviewPage() {
           </p>
         </div>
         <div className="wb-actions">
-          <span className="wb-mono" style={{ fontSize: 26, letterSpacing: "-0.03em" }}>
+          <span className="wb-mono [font-size:26px] [letter-spacing:-0.03em]" >
             {counts?.open ?? "—"}
           </span>
           <span className="wb-muted wb-small">

@@ -31,14 +31,11 @@
         "reason": "Behavior applies to a consumer-supplied element rather than forcing a wrapper."
       },
       {
-        "asset": "hooks.use-press",
-        "reason": "Activation semantics are shared."
-      },
-      {
         "asset": "hooks.use-focus-visible",
         "reason": "Focus modality must agree with press handling."
       }
-    ]
+    ],
+    "suggests": []
   },
   "requiredCapabilities": [
     "keyboard-operable",

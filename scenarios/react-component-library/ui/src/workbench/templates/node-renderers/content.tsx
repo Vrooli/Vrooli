@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import { Avatar } from "@vrooli/react-component-library/Avatar/1.3.16";
-import { BoundedMeter } from "@vrooli/react-component-library/BoundedMeter/1.0.10";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Card } from "@vrooli/react-component-library/Card/1.3.1";
-import { Chip } from "@vrooli/react-component-library/Chip/1.0.7";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import type { SelectOption } from "@vrooli/react-component-library/Select/1.3.25";
-import { Stat } from "@vrooli/react-component-library/Stat/1.0.8";
+import { Avatar } from "@vrooli/react-component-library/Avatar/1";
+import { BoundedMeter } from "@vrooli/react-component-library/BoundedMeter/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card } from "@vrooli/react-component-library/Card/1";
+import { Chip } from "@vrooli/react-component-library/Chip/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import type { SelectOption } from "@vrooli/react-component-library/Select/2";
+import { Stat } from "@vrooli/react-component-library/Stat/1";
 import { TemplateIcon } from "../icons";
 import { PreviewToggleButton } from "./PreviewToggleButton";
 import { PreviewSelect } from "./PreviewSelect";
@@ -15,12 +15,13 @@ import { PreviewRadioControl } from "./PreviewRadioControl";
 import { PreviewTextarea } from "./PreviewTextarea";
 import { isWorkspaceRouteHref } from "../../workspaces/workspaceRouteNavigation";
 import { cx } from "../../cx";
+import { workbenchColor } from "../../color-data";
+
 import {
   controlContentStyle,
   importedButtonStyle,
   importedButtonUsesDenseTapTarget,
   importedControlStyle,
-  paddingStyle,
   toneClass,
   type NodeRenderState,
 } from "./shared";
@@ -250,10 +251,10 @@ export function renderContentNode(state: NodeRenderState): ReactNode {
           {...attrs}
           className={cx("tpl-card", attrs.className)}
           style={{
-            ...paddingStyle(props.pad),
+            padding: typeof props.pad === "number" ? props.pad : typeof props.pad === "string" ? props.pad : undefined,
             borderRadius: typeof props.radius === "number" ? props.radius : "var(--t-radius)",
             background: props.bg === "surfaceAlt" ? "var(--t-surface-alt)" : "var(--t-surface)",
-            boxShadow: props.elevated === true ? "0 18px 50px rgba(0,0,0,.14)" : undefined,
+            boxShadow: props.elevated === true ? `0 18px 50px ${workbenchColor("rgba_0_0_0_14")}` : undefined,
             ...sourceStyle,
           }}
         >
@@ -376,7 +377,7 @@ export function renderContentNode(state: NodeRenderState): ReactNode {
             data-tone={typeof props.tone === "string" ? props.tone : undefined}
             style={sourceStyle}
           >
-            <span style={{ width: `${clamped}%` }} />
+          <span className="tpl-meter-fill" style={{ width: `${clamped}%` }} />
           </span>
         );
       }

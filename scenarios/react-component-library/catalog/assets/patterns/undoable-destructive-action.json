@@ -7,7 +7,7 @@
     "name": "UndoableDestructiveAction",
     "kind": "pattern",
     "domain": "patterns",
-    "description": "The destructive-action pattern preferring reversible removal with visible undo, escalating to explicit confirmation only where reversal is genuinely impossible, and handling undo that itself fails.",
+    "description": "The destructive-action pattern preferring reversible removal with visible undo, escalating to explicit confirmation only where reversal is genuinely impossible, and handling undo that itself fails. Optional signature moment: A destructive action completes immediately and offers a visible, time-bounded way back, so the product feels forgiving instead of interrogative.",
     "targets": [
       "react-vite"
     ],
@@ -61,10 +61,5 @@
     "request-error",
     "retry"
   ],
-  "beauty": {
-    "signatureMoment": {
-      "description": "A destructive action completes immediately and offers a visible, time-bounded way back, so the product feels forgiving instead of interrogative."
-    }
-  },
   "rationale": "Inverts the usual reflex. Confirmation dialogs train users to click through them; reversible deletion with visible undo is both safer and faster, and confirmation should be reserved for the rare truly irreversible case."
 }

@@ -10,7 +10,7 @@ export function CatalogResults({ catalog }: ResultsProps) {
   return (
     <>
       {catalog.isError ? (
-        <div style={{ marginTop: 14 }}>
+        <div className="[margin-top:14px]">
           <Banner tone="red" icon={<CircleAlert aria-hidden size={16} />}>
             <b>
               {t("workbench.components.errorTitle", {

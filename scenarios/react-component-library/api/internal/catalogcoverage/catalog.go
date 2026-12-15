@@ -395,6 +395,23 @@ type experienceState struct{ vacuous bool }
 // library asset that has no registered, substantive contract.
 func loadExperienceStates(scenarioRoot string) map[string]experienceState {
 	out := map[string]experienceState{}
+	latestByLibraryID := map[string]experienceStateTarget{}
+	manifests, _ := filepath.Glob(filepath.Join(scenarioRoot, "library", "*", "*", "component.json"))
+	for _, path := range manifests {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		var manifest struct {
+			LibraryID string `json:"libraryId"`
+			Latest    string `json:"latest"`
+		}
+		if json.Unmarshal(data, &manifest) == nil && manifest.LibraryID != "" && manifest.Latest != "" {
+			latestByLibraryID[manifest.LibraryID] = experienceStateTarget{
+				name: filepath.Base(filepath.Dir(path)), version: manifest.Latest,
+			}
+		}
+	}
 	paths, _ := filepath.Glob(filepath.Join(scenarioRoot, "experience", "components", "*.json"))
 	for _, path := range paths {
 		data, err := os.ReadFile(path)
@@ -414,16 +431,19 @@ func loadExperienceStates(scenarioRoot string) map[string]experienceState {
 			continue
 		}
 		story := filepath.ToSlash(document.Component.StoryRef)
-		parts := strings.Split(story, "/")
-		version := ""
-		name := ""
-		for i, part := range parts {
-			if part == "versions" && i+1 < len(parts) {
-				version = parts[i+1]
-				if i > 0 {
-					name = parts[i-1]
+		name, version := "", ""
+		if target, ok := latestByLibraryID[story]; ok {
+			name, version = target.name, target.version
+		} else {
+			parts := strings.Split(story, "/")
+			for i, part := range parts {
+				if part == "versions" && i+1 < len(parts) {
+					version = parts[i+1]
+					if i > 0 {
+						name = parts[i-1]
+					}
+					break
 				}
-				break
 			}
 		}
 		if name == "" || version == "" {
@@ -440,6 +460,8 @@ func loadExperienceStates(scenarioRoot string) map[string]experienceState {
 	}
 	return out
 }
+
+type experienceStateTarget struct{ name, version string }
 
 // DisplayName accepts legacy strings and localized declarations. The choice of
 // display language is deterministic and never participates in asset identity.

@@ -7,7 +7,7 @@
   align-items: flex-start;
   justify-content: center;
   padding: 12vh 16px 16px;
-  background: rgba(4, 3, 7, 0.72);
+  background: var(--wb-role-search-palette-wb-command-layer-background);
   backdrop-filter: blur(6px);
 }
 
@@ -58,7 +58,7 @@
 .wb-command-row:hover,
 .wb-command-row:focus-visible,
 .wb-command-row[data-active="true"] {
-  background: rgba(255, 179, 92, 0.08);
+  background: var(--wb-role-search-palette-wb-command-row-hover-wb-command-row-focus-visible-wb-comman);
 }
 
 .wb-command-row b {
@@ -87,7 +87,7 @@
   place-items: center;
   border: 1px solid var(--wb-line);
   border-radius: var(--wb-r-xs);
-  background: #0d1018;
+  background: var(--wb-role-search-palette-wb-command-icon-background);
   color: var(--wb-muted);
 }
 

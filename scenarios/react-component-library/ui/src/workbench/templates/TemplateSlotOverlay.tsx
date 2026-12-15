@@ -1,5 +1,5 @@
 import type { KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from "react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { cx } from "../cx";
 import type { SlotPlacement } from "./spec";
 
@@ -41,11 +41,11 @@ export function TemplateSlotOverlay({
       data-node-type="slot"
       style={{
         left: `min(${Math.round(placement.x)}px, calc(100% - ${Math.round(placement.w)}px))`,
-        top: Math.round(placement.y),
+        top: `${Math.round(placement.y)}px`,
         width: `min(${Math.round(placement.w)}px, 100%)`,
       }}
     >
-      <div className="tpl-slot-float-body" style={{ height: placement.h }}>
+      <div className="tpl-slot-float-body" style={{ height: `${placement.h}px` }}>
         {slot}
       </div>
       {editable ? (

@@ -7,6 +7,8 @@ import { AssetKind } from "@vrooli/proto-types/react-component-library/v1/compon
 import type { CatalogAsset } from "../data";
 import { node } from "../templates/spec";
 import { StudioNodeReplacement } from "./StudioNodeReplacement";
+import { workbenchColor } from "../color-data";
+
 import {
   asCatalogReplacementNode,
   asReplacementNode,
@@ -130,7 +132,7 @@ describe("StudioNodeReplacement", () => {
     const selected = node(
       "plant-status",
       "stack",
-      { label: "Plant status", gap: 12, css: '{"background":"#123456","padding":"20px"}' },
+      { label: "Plant status", gap: 12, css: `{"background":"${workbenchColor("hex_123456")}","padding":"20px"}` },
       [node("copy", "text", { text: "Next watering" })],
     );
     expect(asCatalogReplacementNode(selected, "asset-plant-card", "plant-default")).toMatchObject({
@@ -138,7 +140,7 @@ describe("StudioNodeReplacement", () => {
       type: "slot",
       props: {
         gap: 12,
-        css: '{"background":"#123456","padding":"20px"}',
+        css: `{"background":"${workbenchColor("hex_123456")}","padding":"20px"}`,
         hint: "Plant status",
         componentId: "asset-plant-card",
         storyId: "plant-default",

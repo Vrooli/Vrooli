@@ -357,7 +357,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgb(5 9 14 / 72%);
+  background: var(--wb-material-studio-workbench-studio-rights-backdrop-background);
 }
 
 .studio-rights-dialog {
@@ -365,10 +365,10 @@
   max-height: min(90vh, 760px);
   overflow: auto;
   padding: 18px;
-  border: 1px solid var(--wb-line-strong);
+  border: 1px solid var(--wb-line-2);
   border-radius: var(--wb-r-sm);
   background: var(--wb-panel);
-  box-shadow: 0 20px 70px rgb(0 0 0 / 45%);
+  box-shadow: var(--wb-material-studio-workbench-studio-rights-dialog-box-shadow);
 }
 
 .studio-rights-head,
@@ -384,7 +384,7 @@
 }
 .studio-rights-head h2 {
   margin: 0;
-  color: var(--wb-text);
+  color: var(--wb-ink);
   font-size: 16px;
 }
 .studio-rights-head p {
@@ -411,7 +411,7 @@
   border: 1px solid var(--wb-line);
   border-radius: 5px;
   background: var(--wb-bg-2);
-  color: var(--wb-text);
+  color: var(--wb-ink);
   font: 11px/1.4 var(--wb-sans);
 }
 .studio-rights-fields-row {
@@ -444,7 +444,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--wb-text);
+  color: var(--wb-ink);
   font-size: 10px;
 }
 .studio-rights-error {

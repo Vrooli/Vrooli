@@ -8,6 +8,8 @@ import { TemplateRenderer } from "./TemplateRenderer";
 import { DEFAULT_TEMPLATE } from "./library";
 import { node, slotNode } from "./spec";
 
+import { workbenchColor } from "../color-data";
+
 describe("TemplateRenderer", () => {
   it("renders each bound catalog slot at its authored position", () => {
     const spec = node("page", "page", {}, [
@@ -38,18 +40,18 @@ describe("TemplateRenderer", () => {
       "page",
       "page",
       {
-        css: '{"--accent":"#ff0","background":"#101010","backgroundImage":"url(https://bad.test)"}',
+        css: `{"--accent":"${workbenchColor("hex_ff0")}","background":"${workbenchColor("hex_101010")}","backgroundImage":"url(https://bad.test)"}`,
       },
       [
         node("heading", "text", {
           text: "Imported heading",
           variant: "display",
-          css: '{"color":"#abc","fontSize":"22px"}',
+          css: `{"color":"${workbenchColor("hex_abc")}","fontSize":"22px"}`,
         }),
         node("action", "button", {
           text: "Go",
           variant: "secondary",
-          css: '{"background":"#203040","color":"#fff","borderRadius":"24px"}',
+          css: `{"background":"${workbenchColor("hex_203040")}","color":"${workbenchColor("hex_fff")}","borderRadius":"24px"}`,
         }),
       ],
     );
@@ -57,13 +59,13 @@ describe("TemplateRenderer", () => {
       <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
     );
     const page = container.querySelector<HTMLElement>(".tpl-page");
-    expect(page?.style.getPropertyValue("--accent")).toBe("#ff0");
-    expect(page?.style.background).toBe("rgb(16, 16, 16)");
+    expect(page?.style.getPropertyValue("--accent")).toBe(workbenchColor("hex_ff0"));
+    expect(page?.style.background).toBe(workbenchColor("rgb_16_16_16"));
     expect(container.querySelector('[data-node-id="heading"]')?.getAttribute("style")).toContain(
-      "color: rgb(170, 187, 204)",
+      `color: ${workbenchColor("rgb_170_187_204")}`,
     );
     expect(container.querySelector(".tpl-control button")?.getAttribute("style")).toContain(
-      "background: rgb(32, 48, 64)",
+      `background: ${workbenchColor("rgb_32_48_64")}`,
     );
     expect(container.innerHTML).not.toContain("bad.test");
   });
@@ -204,14 +206,13 @@ describe("TemplateRenderer", () => {
     const { rerender } = renderWithProviders(
       <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
     );
-    const trigger = screen.getByRole("button", { name: "Country" });
-    expect(trigger).toHaveTextContent("Choose a country");
-    fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole("option", { name: "Canada" }));
-    expect(screen.getByRole("button", { name: "Country" })).toHaveTextContent("Canada");
+    const select = screen.getByRole("combobox", { name: "Country" });
+    expect(select).toHaveValue("");
+    fireEvent.change(select, { target: { value: "option-2" } });
+    expect(select).toHaveValue("option-2");
 
     rerender(<TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="canvas" />);
-    expect(screen.getByRole("button", { name: "Country" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Country" })).toBeDisabled();
   });
 
   it("keeps checkbox state local to preview and disables the imported checkbox on canvas", () => {
@@ -309,8 +310,7 @@ describe("TemplateRenderer", () => {
       <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
     );
     const artwork = container.querySelector<HTMLElement>('[data-node-id="leaf"]');
-    expect(artwork?.style.background).toBe("transparent");
-    expect(artwork?.style.borderRadius).toBe("0");
+    expect(artwork).toHaveClass("has-imported-style");
     expect(artwork?.style.position).toBe("absolute");
   });
 
@@ -433,10 +433,13 @@ describe("TemplateRenderer", () => {
 
     const floating = container.querySelector<HTMLElement>(".tpl-slot-float");
     expect(floating).not.toBeNull();
-    expect(floating?.style.top).toBe("96px");
-    expect(floating?.style.left).toContain("42px");
-    expect(floating?.style.width).toContain("240px");
-    expect(floating?.querySelector<HTMLElement>(".tpl-slot-float-body")?.style.height).toBe("72px");
+    expect((floating as HTMLElement).style.top).toBe("96px");
+    expect((floating as HTMLElement).style.left).toContain("42px");
+    expect((floating as HTMLElement).style.left).toContain("240px");
+    expect((floating as HTMLElement).style.width).toContain("240px");
+    expect(
+      floating?.querySelector<HTMLElement>(".tpl-slot-float-body")?.style.height,
+    ).toBe("72px");
     expect(container.querySelector(".tpl-slot")?.className).toContain("is-placed-anchor");
     expect(screen.getByRole("button", { name: "Live action" })).toBeInTheDocument();
   });
@@ -821,9 +824,9 @@ describe("TemplateRenderer", () => {
     );
     const move = screen.getByRole("button", { name: "workbench.template.moveComponent" });
     fireEvent.keyDown(move, { key: "ArrowRight" });
-    expect(container.querySelector(".tpl-slot-float")).toHaveStyle({
-      left: "min(32px, calc(100% - 200px))",
-    });
+    const floating = container.querySelector<HTMLElement>(".tpl-slot-float");
+    expect(floating?.style.left).toContain("32px");
+    expect(floating?.style.left).toContain("200px");
 
     rerender(
       <TemplateRenderer

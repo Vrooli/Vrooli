@@ -110,7 +110,7 @@ export function CreateComponentForm({
         </div>
       ) : null}
       <div className="is-full">
-        <p className="wb-muted-2 wb-small" style={{ marginBottom: 8 }}>
+        <p className="wb-muted-2 wb-small [margin-bottom:8px]" >
           {t("workbench.create.requiredHint", {
             defaultValue: "Slug and display name are required before a draft can be created.",
           })}

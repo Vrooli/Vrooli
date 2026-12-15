@@ -44,7 +44,7 @@
     "status-announced"
   ],
   "qualityGates": [
-    "performance"
+    "rendered"
   ],
   "rationale": "The accessibility trap is item counts: a windowed list that reports only the rendered rows tells a screen-reader user the collection is twenty items long when it is twenty thousand."
 }

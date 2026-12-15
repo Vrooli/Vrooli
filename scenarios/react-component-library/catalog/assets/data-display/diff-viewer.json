@@ -3,7 +3,7 @@
   "kind": "catalog-asset",
   "schemaVersion": "1.0.0",
   "api": {
-    "variants": {},
+    "variants": { "mode": ["split", "unified"] },
     "modes": [],
     "parts": []
   },
@@ -13,7 +13,7 @@
     "kind": "component",
     "surface": "raised",
     "domain": "data-display",
-    "description": "The semantic comparison surface for text or structured change, with split and unified modes, syntax highlighting, hunk navigation, comments, selection, and large-file handling.",
+    "description": "A split or unified diff surface that accepts whole-file values or structured unified patches, preserves file and hunk headers with original line origins, anchors comments, and bounds large-patch rendering.",
     "targets": [
       "react-vite"
     ],
@@ -27,21 +27,12 @@
   "dependencies": {
     "requires": [
       {
-        "asset": "primitives.code",
-        "reason": "Monospace rendering, overflow, and whitespace preservation are shared."
-      },
-      {
         "asset": "hooks.use-locale",
         "reason": "User-facing copy resolves through the adopting host locale bridge."
       }
     ]
   },
-  "expects": [
-    {
-      "capability": "virtualization-adapter",
-      "optional": true
-    }
-  ],
+  "expects": [],
   "requiredCapabilities": [
     "semantic-structure",
     "keyboard-operable",
@@ -56,17 +47,10 @@
   ],
   "requiredStates": [
     "default",
-    "loading",
-    "empty",
-    "request-error"
+    "empty"
   ],
   "qualityGates": [
-    "performance"
+    "rendered"
   ],
-  "beauty": {
-    "avoid": [
-      "color-without-semantic-purpose"
-    ]
-  },
-  "rationale": "Added and removed lines must be distinguishable without colour, which most diff viewers fail. That single constraint is why this is a catalog asset rather than a wrapper around a diff library."
+  "rationale": "Patch consumers need file and hunk context plus original old/new line origins so comments and review actions stay attached to the source. The viewer owns parsing and bounded presentation; file selection and approval remain with the consuming workflow."
 }

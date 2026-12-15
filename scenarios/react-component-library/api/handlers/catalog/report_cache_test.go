@@ -293,10 +293,10 @@ func TestReportCacheReportsWarmingInsteadOfBlockingAColdRequest(t *testing.T) {
 	}
 	close(release)
 	deadline := time.Now().Add(2 * time.Second)
-	for cache.peek() == nil && time.Now().Before(deadline) {
+	for cache.peek(root) == nil && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if cache.peek() == nil {
+	if cache.peek(root) == nil {
 		t.Fatal("background compute never published its report")
 	}
 }

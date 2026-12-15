@@ -8,7 +8,7 @@ The workbench now has `num[sot]:five` primary destinations: **Start, Library, De
 
 Design work is stored as a **Workspace → Page → Display → State** aggregate. Curated templates are immutable workspace snapshots; using one forks an editable workspace. The studio supports composition, import of HTML/CSS regions, RCL component placement and replacement, revision history, state capture, and visual comparison. The current source for the eight-screen design study is retained with its matching styles, scripts, and reference image in the `rcl-eight-screen-workspace-20261121` experience-engineering operator experiment.
 
-This describes implemented behavior, not a blanket production-readiness claim. Authenticated BAS capture and independent review of AI answers remain open evidence requirements; imported source interactions are not executed as native workspace behavior. See the [workbench implementation program](docs/internal/WORKBENCH-PROGRAM.md) for current evidence, migration boundaries, and unresolved work, and the [maturation prototype](docs/mockups/workbench-maturation.html) for the design reference.
+This describes implemented behavior, not a blanket production-readiness claim. Authenticated BAS capture and independent review of AI answers remain open evidence requirements; imported source interactions are not executed as native workspace behavior. See [DESIGN.md](DESIGN.md) for the current target and [the debt ledger](docs/studio/DEBT.md) for unresolved work.
 
 ## The asset loop
 
@@ -32,15 +32,13 @@ These rules are enforced at the boundaries named in the checked behavior registe
 
 ## Further reading
 
-- [Workbench redesign plan](docs/concepts/WORKBENCH-REDESIGN.md)
-- [Search and composition proposal](docs/concepts/SEARCH-AND-COMPOSITION.md) and [visual options](docs/mockups/search-options.html)
-- [Workbench maturation: five destinations + workspace model](docs/concepts/WORKBENCH-MATURATION.md) and [full prototype](docs/mockups/workbench-maturation.html)
-- [Workbench implementation program](docs/internal/WORKBENCH-PROGRAM.md) — current state, target architecture, migration, deletion ledger and quality gates
+- [Current workbench target](DESIGN.md)
+- [Search and composition proposal](docs/concepts/SEARCH-AND-COMPOSITION.md)
+- [Archived workbench concepts](docs/concepts/WORKBENCH-REDESIGN.md) and [retired prototype notice](docs/mockups/workbench-maturation.html)
 - [Edit, rebuild and look](docs/guides/asset-update-flow.md#edit-rebuild-and-look)
 - [Architecture and owners](docs/concepts/ARCHITECTURE.md)
 - [Tokens](docs/reference/token-contract.md) and [stamps/capture](docs/reference/cli-commands.md#inspect-a-running-page)
 - [Page/source reconciliation](docs/concepts/UI-SPEC-RECONCILIATION.md)
 - [Story contract](docs/concepts/STORY-CONTRACT.md)
-- [Known problems and evidence limits](docs/internal/PROBLEMS.md)
-- [Studio debt inventory](docs/studio/DEBT.md) and the [Nov 19 historical audit](docs/studio/DEBT-HISTORY-2026-11-19.md). Studio handoffs in `docs/studio/` are retained as historical context; current operating guidance lives in the workbench program and problems ledger.
+- [Current open debt and evidence limits](docs/studio/DEBT.md). Dated studio handoffs, screenshots, and detailed problem logs were retired; their outcomes are in vrooli-memory work records.
 - [Design intent](DESIGN.md)

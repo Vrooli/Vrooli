@@ -6,7 +6,7 @@
     "id": "undoable-destructive-action",
     "title": "UndoableDestructiveAction",
     "purpose": "Make destructive work forgiving through immediate completion and a visible recovery path.",
-    "storyRef": "../../library/components/UndoableDestructiveAction/versions/1.0.12/story.json"
+    "storyRef": "react-component-library:UndoableDestructiveAction"
   },
   "states": [
     {
@@ -31,8 +31,16 @@
     }
   ],
   "elements": [
-    { "id": "surface", "role": "region", "description": "The reversible destructive-action surface." },
-    { "id": "action", "role": "button", "description": "The destructive action or recovery control." }
+    {
+      "id": "surface",
+      "role": "region",
+      "description": "The reversible destructive-action surface."
+    },
+    {
+      "id": "action",
+      "role": "button",
+      "description": "The destructive action or recovery control."
+    }
   ],
   "claims": [
     {
@@ -40,20 +48,30 @@
       "type": "custom",
       "statement": "Reversible removal exposes an explicit, time-bounded undo path.",
       "tier": "manual",
-      "states": ["default", "success"]
+      "states": [
+        "default",
+        "success"
+      ]
     },
     {
       "id": "responsive",
       "type": "custom",
       "statement": "Action controls become full-width on narrow viewports without clipping content.",
       "tier": "manual",
-      "states": ["default", "request-error"]
+      "states": [
+        "default",
+        "request-error"
+      ]
     }
   ],
   "bindings": {
     "elements": {
-      "surface": { "selector": "[data-rcl-undoable-action]" },
-      "action": { "selector": "[data-rcl-undoable-action-button], [data-rcl-undoable-action-retry]" }
+      "surface": {
+        "selector": "[data-rcl-undoable-action]"
+      },
+      "action": {
+        "selector": "[data-rcl-undoable-action-button], [data-rcl-undoable-action-retry]"
+      }
     }
   }
 }

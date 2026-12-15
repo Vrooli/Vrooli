@@ -1,4 +1,6 @@
-import type { AreaShare, FrameAuditMap, StateAudit } from "./checks";
+import type { AreaShare, FrameAuditMap } from "./frameAudit";
+import type { StateAudit } from "./stateRule";
+import { touchTargetMinimum } from "./ruleThresholds";
 import type { Coverage } from "./rcl";
 import type { Verdict } from "../verdicts";
 
@@ -46,7 +48,7 @@ export function hillClimbSteps(input: {
     steps.push({
       id: "targets",
       title: "Increase undersized touch targets",
-      detail: `${under} measured button${under === 1 ? " is" : "s are"} below 44px.`,
+      detail: `${under} measured button${under === 1 ? " is" : "s are"} below ${touchTargetMinimum()}px.`,
       priority: 90,
     });
   if (input.stateGap.missing.length)

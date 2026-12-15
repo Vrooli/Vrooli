@@ -53,7 +53,7 @@ export function LegacyCompositionPreview({ argsJson }: { argsJson: string }) {
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
       srcDoc={state.html}
-      style={{ border: 0, width: "100%", height: "100%", background: "white" }}
+      e={{ border: 0, width: "100%", height: "100%", background: "white" }}
     />
   );
 }

@@ -84,7 +84,7 @@ func ValidateStoryDistinctness(scope Scope) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
-		twins, contradicted, declared := domTwinFindings(root, path, assetID, contract, hashes)
+		twins, contradicted, declared := domTwinFindings(root, path, assetID, contract, analysis, hashes)
 		result.Findings = append(result.Findings, contradicted...)
 		stage.placeAll(path, twins)
 		result.InformationalFindings = append(result.InformationalFindings, declared...)

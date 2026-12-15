@@ -345,7 +345,8 @@
       "role": "api",
       "build": {
         "kind": "go_module",
-        "dir": "api"
+        "dir": "api",
+        "output": "api/bin/{scenario}-api-{variant}"
       },
       "run": {
         "argv": [
@@ -353,6 +354,24 @@
         ],
         "port": "api",
         "cwd": "api"
+      }
+    },
+    "authoring-api": {
+      "role": "api",
+      "build": {
+        "kind": "go_module",
+        "dir": "api",
+        "output": "api/bin/{scenario}-api-{variant}"
+      },
+      "run": {
+        "argv": [
+          "{{bin.authoring-api}}"
+        ],
+        "port": "api",
+        "cwd": "api",
+        "env": {
+          "RCL_CAPTURE_SCENARIO_VARIANT": "authoring-api"
+        }
       }
     },
     "ui": {
@@ -369,6 +388,60 @@
         "cwd": "ui",
         "port": "ui"
       }
+    },
+    "authoring-preview-api": {
+      "role": "api",
+      "build": {
+        "kind": "go_module",
+        "dir": "api",
+        "output": "api/bin/{scenario}-authoring-preview-api-{variant}"
+      },
+      "run": {
+        "argv": [
+          "{{bin.authoring-preview-api}}"
+        ],
+        "port": "api",
+        "cwd": "api",
+        "env": {
+          "RCL_UI_BASE_URL": "http://127.0.0.1:${UI_PORT}",
+          "VROOLI_VARIANT_DEPENDENCIES": "react-component-library"
+        }
+      }
+    },
+    "authoring-preview-ui": {
+      "role": "ui",
+      "build": {
+        "kind": "pnpm_vite_dev",
+        "dir": "ui"
+      },
+      "run": {
+        "argv": [
+          "pnpm",
+          "run",
+          "dev",
+          "--",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "${UI_PORT}"
+        ],
+        "cwd": "ui",
+        "port": "ui"
+      }
+    }
+  },
+  "profiles": {
+    "default": {
+      "components": ["api", "ui"],
+      "ports": ["api", "ui"]
+    },
+    "authoring-api": {
+      "components": ["authoring-api"],
+      "ports": ["api"]
+    },
+    "authoring-preview": {
+      "components": ["authoring-preview-api", "authoring-preview-ui"],
+      "ports": ["api", "ui"]
     }
   }
 }

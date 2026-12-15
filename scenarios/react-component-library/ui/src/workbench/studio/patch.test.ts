@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { DesignDocument } from "../design-types";
 import { applyPatch, PatchError } from "./patch";
 
+import { workbenchColor } from "../color-data";
+
 function node(
   id: string,
   type: string,
@@ -24,16 +26,16 @@ function sample(): DesignDocument {
     updatedAt: "2026-11-19T10:00:00.000Z",
     revision: 3,
     theme: {
-      bg: "#0b0a0f",
-      surface: "#141219",
-      surfaceAlt: "#1c1922",
-      ink: "#f4f1ea",
-      muted: "#8b8592",
-      line: "#2b2531",
-      accent: "#ffb35c",
-      accentInk: "#1a1206",
-      accentSoft: "#3a2a14",
-      secondary: "#7bd6a4",
+      bg: workbenchColor("hex_0b0a0f"),
+      surface: workbenchColor("hex_141219"),
+      surfaceAlt: workbenchColor("hex_1c1922"),
+      ink: workbenchColor("hex_f4f1ea"),
+      muted: workbenchColor("hex_8b8592"),
+      line: workbenchColor("hex_2b2531"),
+      accent: workbenchColor("hex_ffb35c"),
+      accentInk: workbenchColor("hex_1a1206"),
+      accentSoft: workbenchColor("hex_3a2a14"),
+      secondary: workbenchColor("hex_7bd6a4"),
     },
     frames: [
       {
@@ -64,7 +66,7 @@ describe("applyPatch", () => {
       [
         { kind: "setText", nodeId: "title", text: "Accounts growing this week" },
         { kind: "setProp", nodeId: "cta", key: "variant", value: "secondary" },
-        { kind: "setTheme", key: "accent", value: "#7bd6a4" },
+        { kind: "setTheme", key: "accent", value: workbenchColor("hex_7bd6a4") },
       ],
       { idFactory: ids },
     );
@@ -72,7 +74,7 @@ describe("applyPatch", () => {
     const hero = applied.doc.frames[0]?.spec.children?.[0];
     expect(hero?.children?.[0]?.props.text).toBe("Accounts growing this week");
     expect(hero?.children?.[1]?.props.variant).toBe("secondary");
-    expect(applied.doc.theme.accent).toBe("#7bd6a4");
+    expect(applied.doc.theme.accent).toBe(workbenchColor("hex_7bd6a4"));
     expect(applied.changed).toEqual(["title", "cta", "theme.accent"]);
   });
 

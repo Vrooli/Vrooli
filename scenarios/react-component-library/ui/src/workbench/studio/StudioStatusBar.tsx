@@ -2,7 +2,7 @@ import { useTranslation } from "../../i18n";
 import { formatRelative } from "../data";
 import type { DesignDocument } from "../design-types";
 import type { Coverage } from "./rcl";
-import { paintedShare, type FrameAuditMap } from "./checks";
+import { paintedShare, type FrameAuditMap } from "./frameAudit";
 import type { SavedState } from "./persistence";
 import { Dot } from "../primitives";
 

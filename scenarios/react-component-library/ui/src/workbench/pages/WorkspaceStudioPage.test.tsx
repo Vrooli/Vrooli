@@ -32,6 +32,8 @@ import { useComponentBundle } from "../data";
 import { WorkspaceStudioPage } from "./WorkspaceStudioPage";
 import App from "../../App";
 
+import { workbenchColor } from "../color-data";
+
 vi.mock("../../api/workspaces", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/workspaces")>();
   return {
@@ -478,7 +480,7 @@ describe("WorkspaceStudioPage", () => {
     writeStateSpec(desktop.states[0], {
       id: "source-root",
       type: "page",
-      props: { css: "--accent: #cc6622" },
+      props: { css: `--accent: ${workbenchColor("hex_cc6622")}` },
       children: [],
     });
     mockedGet.mockResolvedValue(source);
@@ -507,7 +509,7 @@ describe("WorkspaceStudioPage", () => {
     expect(readStateSpec(clonedState)).toMatchObject({
       type: "page",
       id: expect.not.stringMatching(/^source-root$/),
-      props: { css: "--accent: #cc6622" },
+      props: { css: `--accent: ${workbenchColor("hex_cc6622")}` },
     });
   });
 
@@ -568,7 +570,7 @@ describe("WorkspaceStudioPage", () => {
   it("applies an AI proposal to the active state as one undoable save", async () => {
     mockedPropose.mockResolvedValue({
       summary: "Warmer accent",
-      operations: [{ kind: "setTheme", key: "accent", value: "#ff5500" }],
+      operations: [{ kind: "setTheme", key: "accent", value: workbenchColor("hex_ff5500") }],
       revision: 3,
       operationId: "op-1",
       state: "completed",
@@ -588,7 +590,7 @@ describe("WorkspaceStudioPage", () => {
     const call = mockedSave.mock.calls.at(-1);
     expect(call).toBeDefined();
     if (!call) return;
-    expect(JSON.parse(call[0].themeJson)).toMatchObject({ accent: "#ff5500" });
+    expect(JSON.parse(call[0].themeJson)).toMatchObject({ accent: workbenchColor("hex_ff5500") });
     expect(mockedPropose).toHaveBeenCalledWith(
       "ws_harbor",
       expect.objectContaining({ pageId: "pg_welcome" }),
@@ -599,7 +601,7 @@ describe("WorkspaceStudioPage", () => {
   it("refuses a proposal that changed after it was requested", async () => {
     mockedPropose.mockResolvedValue({
       summary: "Warmer accent",
-      operations: [{ kind: "setTheme", key: "accent", value: "#ff5500" }],
+      operations: [{ kind: "setTheme", key: "accent", value: workbenchColor("hex_ff5500") }],
       revision: 3,
       operationId: "op-1",
       state: "completed",

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -117,6 +118,10 @@ func loadReleaseRepairs(fsys fs.FS, published map[string]string) (map[string]str
 			return nil, ErrInvalidHeader{SourcePath: releaseRepairRegistry, Field: "path", Reason: "path, publishedSha256 and repairedSha256 are required"}
 		case reason == "":
 			return nil, ErrInvalidHeader{SourcePath: releaseRepairRegistry, Field: "reason", Reason: "a repair must state why the published bytes changed"}
+		case published[cleaned] == "" && evictedRepair(fsys, cleaned):
+			// Keep the historical pair for audit only. It must never attest
+			// bytes until the publication record is present again.
+			continue
 		case published[cleaned] != publishedDigest:
 			return nil, ErrInvalidHeader{SourcePath: releaseRepairRegistry, Field: "publishedSha256", Reason: "repair does not match the published digest for " + cleaned}
 		}
@@ -132,4 +137,20 @@ func attestsRelease(attestations map[string]string, sourcePath, incoming string)
 		return false
 	}
 	return attestations[path.Clean(sourcePath)] == incoming
+}
+
+func evictedRepair(fsys fs.FS, name string) bool {
+	asset, versionFile, ok := strings.Cut(name, "/versions/")
+	version, _, hasFile := strings.Cut(versionFile, "/")
+	if !ok || !hasFile || !fs.ValidPath(name) {
+		return false
+	}
+	if _, err := fs.Stat(fsys, path.Join(asset, "versions", version)); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	data, err := fs.ReadFile(fsys, path.Join(asset, "component.json"))
+	var manifest struct {
+		Evicted []string `json:"evictedVersions"`
+	}
+	return err == nil && json.Unmarshal(data, &manifest) == nil && slices.Contains(manifest.Evicted, version)
 }

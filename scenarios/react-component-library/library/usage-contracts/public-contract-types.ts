@@ -68,7 +68,9 @@ type RebindCollectionValue<Value, Declared, Item> = Value extends readonly (infe
   ? Value extends unknown[]
     ? RebindCollectionEntry<Entry, Declared, Item>[]
     : readonly RebindCollectionEntry<Entry, Declared, Item>[]
-  : RebindItemFirstArg<Value, Declared, Item>;
+  : Value extends { selectable?: unknown }
+    ? RebindCollectionEntry<Value, Declared, Item>
+    : RebindItemFirstArg<Value, Declared, Item>;
 /** Bind callbacks for the contract's identity collection to the inferred row. */
 type RebindItemCallbacks<
   Props,

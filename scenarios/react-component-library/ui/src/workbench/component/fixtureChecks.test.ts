@@ -30,7 +30,6 @@ describe("parseFixtureChecks", () => {
     expect(parsed?.typography).toEqual({
       fontFamily: "Inter, sans-serif",
       fontSize: "15px",
-      label: "Adoption health",
     });
     expect(parsed?.checks.map((check) => `${check.id}:${check.verdict}`)).toEqual([
       "render:pass",
@@ -122,7 +121,8 @@ describe("checks the harness adds", () => {
         value: { text: 2, boxes: 1, sample: ["Dashboard", "Settings"] },
       },
     ]);
-    expect(Object.keys(rows).indexOf("context")).toBe(Object.keys(rows).indexOf("contain") + 1);
+    expect(Object.keys(rows).indexOf("context")).toBeGreaterThan(Object.keys(rows).indexOf("contain"));
+    expect(Object.keys(rows).indexOf("context")).toBeLessThan(Object.keys(rows).indexOf("type"));
     expect(rows.context).toMatchObject({ verdict: "fail", group: "fit" });
     expect(rows.context!.detail).toBe(
       "2 text and 1 boxes sit outside the component: “Dashboard · Settings”",
@@ -140,8 +140,10 @@ describe("checks the harness adds", () => {
       { id: "context", verdict: "pass" },
     ]);
     const order = Object.keys(rows);
-    expect(order.indexOf("words")).toBe(order.indexOf("contain") + 1);
-    expect(order.indexOf("context")).toBe(order.indexOf("words") + 1);
+    expect(order.indexOf("words")).toBeGreaterThan(order.indexOf("contain"));
+    expect(order.indexOf("words")).toBeLessThan(order.indexOf("context"));
+    expect(order.indexOf("context")).toBeGreaterThan(order.indexOf("words"));
+    expect(order.indexOf("context")).toBeLessThan(order.indexOf("type"));
     expect(rows.words).toMatchObject({ verdict: "fail", group: "fit", label: "Words stay whole" });
     expect(rows.words!.detail).toBe("2 word(s) split across lines: “Quarterly, revenue”");
   });
@@ -360,7 +362,7 @@ describe("what each fit check says it checked", () => {
 describe("buildFitRows", () => {
   it("renders harness verdicts as fit rows without recomputing any threshold", () => {
     const rows = rowsById(parseFixtureChecks(payload));
-    expect(Object.keys(rows)).toEqual(["size", "touch", "contrast", "clip", "contain", "type"]);
+    expect(Object.keys(rows)).toEqual(["size", "touch", "contrast", "clip", "contain", "gradient-worst-stop", "unique-view-transition-name", "near-miss-values", "focus-ring-radius", "edge-corners-zero", "single-line-full-radius", "input-edge-contrast", "icon-text-match", "big-number-one-line", "red-budget", "tooltip-width", "toast-stack-count", "tab-no-wrap", "popover-viewport", "drawer-width", "type"]);
     expect(rows.size).toMatchObject({ verdict: "pass", group: "fit", scored: true });
     expect(rows.size!.detail).toBe("360 × 283 px rendered.");
     expect(rows.touch).toMatchObject({ verdict: "warn", group: "fit" });
@@ -371,6 +373,21 @@ describe("buildFitRows", () => {
     expect(rows.clip).toMatchObject({ verdict: "fail" });
     expect(rows.clip!.detail).toContain("Adoption h");
     expect(rows.contain).toMatchObject({ verdict: "pass" });
+    expect(rows["gradient-worst-stop"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["unique-view-transition-name"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["near-miss-values"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["focus-ring-radius"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["edge-corners-zero"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["single-line-full-radius"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["input-edge-contrast"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["icon-text-match"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["big-number-one-line"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["red-budget"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["tooltip-width"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["toast-stack-count"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["tab-no-wrap"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["popover-viewport"]).toMatchObject({ verdict: "unmeasured" });
+    expect(rows["drawer-width"]).toMatchObject({ verdict: "unmeasured" });
     expect(rows.type).toMatchObject({ group: "info", scored: false });
     expect(rows.type!.detail).toBe("Type: Inter 15px");
   });
@@ -476,13 +493,8 @@ describe("buildFitRows", () => {
   it("is empty until the frame has reported, and unmeasured when it reported nothing readable", () => {
     expect(buildFitRows(undefined, t)).toEqual([]);
     const rows = buildFitRows(null, t);
-    expect(rows.map((row) => row.verdict)).toEqual([
-      "unmeasured",
-      "unmeasured",
-      "unmeasured",
-      "unmeasured",
-      "unmeasured",
-    ]);
+    expect(rows).toHaveLength(20);
+    expect(rows.every((row) => row.verdict === "unmeasured")).toBe(true);
   });
 });
 
@@ -499,8 +511,8 @@ describe("smallTargetsOf", () => {
           min: 30,
           threshold: 44,
           targets: [
-            { x: 4, y: 6, width: 30, height: 30 },
-            { x: 80, y: 6, width: 24, height: 24 },
+            [4, 6, 30, 30],
+            [80, 6, 24, 24],
           ],
         }),
       ),

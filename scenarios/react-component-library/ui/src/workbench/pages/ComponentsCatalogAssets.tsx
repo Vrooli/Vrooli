@@ -93,10 +93,10 @@ export function AssetListRow({
       to={`/assets/${encodeURIComponent(asset.id)}`}
       className={tree ? "wb-tree-row" : "wb-list-row"}
     >
-      <Boxes aria-hidden size={14} style={{ color: "var(--wb-muted-2)", flex: "none" }} />
-      <span style={{ minWidth: 0, flex: 1 }}>
+      <Boxes aria-hidden size={14} yle={{ color: "var(--wb-muted-2)", flex: "none" }} />
+      <span className="[min-width:0] [flex:1]">
         <b>{asset.displayName}</b>
-        <small style={{ display: "block" }}>
+        <small className="[display:block]">
           {asset.catalogId || asset.libraryId} · {assetVersion(asset)}
         </small>
       </span>

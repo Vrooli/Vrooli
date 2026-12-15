@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -159,6 +160,217 @@ func (c ledgerCatalog) ListVersions(ctx context.Context, componentID string, _ i
 		out = append(out, item)
 	}
 	return out, rows.Err()
+}
+
+type reachabilityCountingDB struct {
+	*sql.DB
+	scans int
+}
+
+func (db *reachabilityCountingDB) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	if strings.Contains(query, "v.presence, v.id, v.source_path") {
+		db.scans++
+	}
+	return db.DB.QueryContext(ctx, query, args...)
+}
+
+func TestPresenceReconciliationUsesOneFreshCleanupPlanPerTarget(t *testing.T) {
+	legacy := newRetentionFixture(t)
+	optimized := newRetentionFixture(t)
+	seedPresencePlanFixture(t, legacy)
+	seedPresencePlanFixture(t, optimized)
+
+	legacyDB := &reachabilityCountingDB{DB: legacy.db}
+	legacyRepo := NewRepository(legacyDB, legacy.libraryRoot)
+	legacyCatalog := ledgerCatalog{db: legacy.db}
+	require.NoError(t, reconcilePresenceBeforePlanReuse(t, legacyRepo, legacyCatalog))
+
+	optimizedDB := &reachabilityCountingDB{DB: optimized.db}
+	optimizedRepo := NewRepository(optimizedDB, optimized.libraryRoot)
+	optimizedCatalog := ledgerCatalog{db: optimized.db}
+	reconciler := NewPresenceReconciler(optimizedRepo, optimizedCatalog, nil)
+	require.NoError(t, reconciler.ReconcilePresence(context.Background(), "", true))
+
+	legacyState, optimizedState := presenceSnapshot(t, legacy), presenceSnapshot(t, optimized)
+	require.Equal(t, legacyState, optimizedState, "catalog rows, source files, version status, presence and ledger state must match the previous flow")
+	var evicted int
+	require.NoError(t, optimized.db.QueryRow(`SELECT COUNT(*) FROM component_versions WHERE presence='evicted'`).Scan(&evicted))
+	t.Logf("equivalent reconciliation: assets=%d versions=%d evicted=%d source files=%d; full source-reference graph reads: previous=%d optimized=%d", len(optimized.latest), len(optimizedState.Ledger), evicted, len(optimizedState.Source), legacyDB.scans, optimizedDB.scans)
+	require.Greater(t, legacyDB.scans, optimizedDB.scans, "one fresh cleanup plan must remove the duplicate full source graph read per archived version")
+}
+
+func TestPresenceReconciliationKeepsNewExternalConsumerBetweenTargets(t *testing.T) {
+	legacy := newRetentionFixture(t)
+	optimized := newRetentionFixture(t)
+	seedExternalConsumerRaceFixture(t, legacy)
+	seedExternalConsumerRaceFixture(t, optimized)
+
+	legacyCatalog := &consumerAppearsBeforeTargetCatalog{ledgerCatalog: ledgerCatalog{db: legacy.db}, fixture: legacy}
+	legacyErr := reconcilePresenceBeforePlanReuse(t, NewRepository(legacy.db, legacy.libraryRoot), legacyCatalog)
+
+	optimizedCatalog := &consumerAppearsBeforeTargetCatalog{ledgerCatalog: ledgerCatalog{db: optimized.db}, fixture: optimized}
+	reconciler := NewPresenceReconciler(NewRepository(optimized.db, optimized.libraryRoot), optimizedCatalog, nil)
+	err := reconciler.ReconcilePresence(context.Background(), "", true)
+	require.ErrorContains(t, err, "Target@1.0.0")
+	require.EqualError(t, err, legacyErr.Error())
+	require.Equal(t, presenceSnapshot(t, legacy), presenceSnapshot(t, optimized))
+	require.Equal(t, "materialized", optimized.presence("Target", "1.0.0"))
+	require.True(t, optimized.onDisk("Target", "1.0.0"))
+}
+
+type consumerAppearsBeforeTargetCatalog struct {
+	ledgerCatalog
+	fixture *retentionFixture
+	created bool
+}
+
+func (c *consumerAppearsBeforeTargetCatalog) ListVersions(ctx context.Context, componentID string, limit int) ([]components.ComponentVersion, error) {
+	if componentID == "Target" && !c.created {
+		var firstEvicted int
+		if err := c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM component_versions WHERE component_id='First' AND version='1.0.0' AND presence='evicted'`).Scan(&firstEvicted); err != nil {
+			return nil, err
+		}
+		if firstEvicted > 0 {
+			c.created = true
+			c.fixture.write("scenarios/new-consumer/ui/src/App.tsx", `import "@vrooli/react-component-library/Target/1.0.0";`)
+		}
+	}
+	return c.ledgerCatalog.ListVersions(ctx, componentID, limit)
+}
+
+func seedExternalConsumerRaceFixture(t *testing.T, f *retentionFixture) {
+	t.Helper()
+	f.release("First", "1.0.0", "released")
+	f.release("First", "1.1.0", "released")
+	f.release("Target", "1.0.0", "released")
+	f.release("Target", "1.1.0", "released")
+	f.publish()
+}
+
+func seedPresencePlanFixture(t *testing.T, f *retentionFixture) {
+	t.Helper()
+	f.release("PinnedLeaf", "1.0.0", "released")
+	f.release("PinnedLeaf", "1.1.0", "released")
+	f.release("LiveOwner", "1.0.0", "released", pin{"PinnedLeaf", "1.0.0"})
+	f.release("LiveOwner", "1.1.0", "released")
+	f.release("ColdOwner", "1.0.0", "released", pin{"ColdLeaf", "1.0.0"})
+	f.release("ColdOwner", "1.1.0", "released")
+	f.release("ColdLeaf", "1.0.0", "released")
+	f.release("ColdLeaf", "1.1.0", "released")
+	f.release("Adopted", "1.0.0", "released")
+	f.release("Adopted", "1.1.0", "released")
+	f.release("Orphan", "1.0.0", "released")
+	f.release("Orphan", "1.1.0", "released")
+	f.publish()
+	_, err := f.db.ExecContext(context.Background(), `INSERT INTO adoption_records(id, component_id, library_id, adopted_version, mode) VALUES ('adoption-1', 'Adopted', 'react-component-library:Adopted', '1.0.0', 'copied')`)
+	require.NoError(t, err)
+}
+
+// reconcilePresenceBeforePlanReuse keeps the former graph → plan → transition
+// sequence as a reference implementation for this released-version fixture.
+func reconcilePresenceBeforePlanReuse(t *testing.T, repository *Repository, catalog components.Service) error {
+	t.Helper()
+	ctx := context.Background()
+	assets, err := catalog.List(ctx, components.SearchQuery{Limit: 2000})
+	require.NoError(t, err)
+	var deferred []string
+	seen := map[string]bool{}
+	for pass := 0; pass < maxPresencePasses; pass++ {
+		candidates, err := repository.RetireCandidates(ctx, "")
+		require.NoError(t, err)
+		safe := map[string]map[string]struct{}{}
+		for _, candidate := range candidates {
+			if safe[candidate.ComponentID] == nil {
+				safe[candidate.ComponentID] = map[string]struct{}{}
+			}
+			safe[candidate.ComponentID][candidate.Version] = struct{}{}
+		}
+		evicted := 0
+		for _, asset := range assets {
+			rows, err := catalog.ListVersions(ctx, asset.ID, 2000)
+			require.NoError(t, err)
+			for _, row := range rows {
+				if strings.EqualFold(string(row.Status), "retired") {
+					if row.Presence != "evicted" {
+						if _, err := repository.Transition(ctx, asset.ID, row.Version, "retired", true); err != nil {
+							require.NoError(t, err)
+						}
+					}
+					continue
+				}
+				_, unreachable := safe[asset.ID][row.Version]
+				if unreachable && row.Presence != "evicted" {
+					_, hash, err := repository.PlanCleanup(ctx, CleanupScope{ComponentID: asset.ID})
+					require.NoError(t, err)
+					_, err = repository.Transition(ctx, asset.ID, row.Version, "archived", true, hash)
+					if err == nil {
+						evicted++
+					} else {
+						item := fmt.Sprintf("evict %s@%s: %v", asset.LibraryID, row.Version, err)
+						if !seen[item] {
+							seen[item] = true
+							deferred = append(deferred, item)
+						}
+					}
+					continue
+				}
+				if !unreachable && row.Presence == "evicted" {
+					t.Fatalf("reference fixture unexpectedly requires materialization: %s@%s", asset.LibraryID, row.Version)
+				}
+			}
+		}
+		if evicted == 0 {
+			break
+		}
+	}
+	if len(deferred) > 0 {
+		return ErrPresenceReconciliationIncomplete{Deferred: deferred}
+	}
+	return nil
+}
+
+type presenceStateSnapshot struct {
+	Catalog []string
+	Ledger  []string
+	Source  map[string]string
+}
+
+func presenceSnapshot(t *testing.T, f *retentionFixture) presenceStateSnapshot {
+	t.Helper()
+	snapshot := presenceStateSnapshot{Source: map[string]string{}}
+	rows, err := f.db.QueryContext(context.Background(), `SELECT c.id, c.library_id, c.latest_version, c.draft_version, v.version, v.status, COALESCE(v.presence, 'materialized'), COALESCE(l.lifecycle_state, '') FROM components c JOIN component_versions v ON v.component_id=c.id LEFT JOIN version_ledger l ON l.library_id=v.library_id AND l.version=v.version ORDER BY c.library_id, v.version`)
+	require.NoError(t, err)
+	for rows.Next() {
+		var id, libraryID, latest, draft, version, status, presence, lifecycle string
+		require.NoError(t, rows.Scan(&id, &libraryID, &latest, &draft, &version, &status, &presence, &lifecycle))
+		snapshot.Catalog = append(snapshot.Catalog, strings.Join([]string{id, libraryID, latest, draft}, "|"))
+		snapshot.Ledger = append(snapshot.Ledger, strings.Join([]string{id, libraryID, version, status, presence, lifecycle}, "|"))
+	}
+	require.NoError(t, rows.Err())
+	require.NoError(t, rows.Close())
+	err = filepath.WalkDir(f.libraryRoot, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		relative, err := filepath.Rel(f.libraryRoot, path)
+		if err != nil {
+			return err
+		}
+		if relative == ".mutation.lock" {
+			return nil
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		snapshot.Source[filepath.ToSlash(relative)] = fmt.Sprintf("%x", sha256.Sum256(body))
+		return nil
+	})
+	require.NoError(t, err)
+	return snapshot
 }
 
 // A retention pass must never evict a release that something still pins

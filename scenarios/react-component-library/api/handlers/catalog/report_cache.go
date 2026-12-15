@@ -87,13 +87,19 @@ func (c *reportCache) invalidate() {
 	c.mu.Unlock()
 }
 
-// peek returns the most recently computed report without triggering a cold
+// peek returns a revision-matched report without triggering a cold
 // recomputation. Read-only summaries such as readiness must remain available
 // while a fresh full gate report is still being built.
-func (c *reportCache) peek() *catalogcoverage.Report {
+func (c *reportCache) peek(repoRoot string) *catalogcoverage.Report {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.report
+	report, revision := c.report, c.fingerprint
+	c.mu.Unlock()
+	if report != nil {
+		if current, err := c.cachedFingerprint(repoRoot, false); err == nil && current == revision {
+			return report
+		}
+	}
+	return nil
 }
 
 // fingerprintRoots are the trees whose contents can change a coverage verdict:

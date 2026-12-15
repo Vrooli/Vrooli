@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { Check, Copy, Play, RefreshCw, Sparkles } from "lucide-react";
-import { CommandButton } from "@vrooli/react-component-library/CommandButton/1.0.9";
-import { ErrorState } from "@vrooli/react-component-library/ErrorState/1.1.3";
-import { HealthIndicator } from "@vrooli/react-component-library/HealthIndicator/1.0.5";
-import { StatusIndicator } from "@vrooli/react-component-library/StatusIndicator/1.0.5";
-import { Tooltip, TooltipParts } from "@vrooli/react-component-library/Tooltip/1.0.8";
+import { CommandButton } from "@vrooli/react-component-library/CommandButton/1";
+import { ErrorState } from "@vrooli/react-component-library/ErrorState/1";
+import { HealthIndicator } from "@vrooli/react-component-library/HealthIndicator/1";
+import { StatusIndicator } from "@vrooli/react-component-library/StatusIndicator/1";
+import { Tooltip, TooltipParts } from "@vrooli/react-component-library/Tooltip/1";
 
 import { useTranslation } from "../../i18n";
 import { formatRelative, useCapabilities } from "../data";
 import { Chip, Empty, Kpi, Panel, PanelBody, PanelHead, Skeleton, WbButton } from "../primitives";
+
 
 export function CapabilitiesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation();
@@ -147,26 +148,17 @@ export function CapabilitiesPage({ embedded = false }: { embedded?: boolean } = 
               <PanelHead
                 title={
                   <>
-                    <Sparkles aria-hidden size={14} style={{ color: "var(--wb-signal)" }} />
+                    <Sparkles aria-hidden size={14} className="[color:var(--wb-signal)]" />
                     {state.name}
                   </>
                 }
                 meta={state.dependencyKind}
               />
               <PanelBody>
-                <div className="wb-row" style={{ flexWrap: "wrap", marginBottom: 10 }}>
+                <div className="wb-row [flex-wrap:wrap] [margin-bottom:10px]" >
                   <Tooltip>
                     <TooltipParts.Trigger asChild>
-                      <button
-                        type="button"
-                        style={{
-                          border: 0,
-                          padding: 0,
-                          background: "transparent",
-                          color: "inherit",
-                          cursor: "help",
-                        }}
-                      >
+                      <button type="button" className="border-0 bg-transparent p-0 [color:inherit] [cursor:help]">
                         <StatusIndicator
                           status={
                             state.status === "available"
@@ -189,25 +181,25 @@ export function CapabilitiesPage({ embedded = false }: { embedded?: boolean } = 
                   ) : null}
                   <span className="wb-small wb-muted-2">{state.message}</span>
                 </div>
-                <p className="wb-small wb-muted" style={{ lineHeight: 1.6 }}>
+                <p className="wb-small wb-muted [line-height:1.6]" >
                   {state.description}
                 </p>
-                <div style={{ marginTop: 10 }}>
+                <div className="[margin-top:10px]">
                   <span className="wb-caption">
                     {t("workbench.capabilities.enables", { defaultValue: "What it enables" })}
                   </span>
-                  <p className="wb-small wb-muted" style={{ marginTop: 3 }}>
+                  <p className="wb-small wb-muted [margin-top:3px]" >
                     {state.features?.length ? state.features.join(" · ") : state.description}
                   </p>
                 </div>
                 {state.operatorCommand ? (
-                  <div style={{ marginTop: 10 }}>
+                  <div className="[margin-top:10px]">
                     <span className="wb-caption">
                       {t("workbench.capabilities.recovery", { defaultValue: "Recovery" })}
                     </span>
-                    <div className="wb-row" style={{ marginTop: 4 }}>
+                    <div className="wb-row [margin-top:4px]" >
                       <code
-                        className="wb-mono wb-small"
+                        className="wb-mono wb-small wb-capabilities-command"
                         // A long recovery command scrolls; keyboard users need
                         // to reach it (axe scrollable-region-focusable).
                         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
@@ -215,16 +207,6 @@ export function CapabilitiesPage({ embedded = false }: { embedded?: boolean } = 
                         aria-label={t("workbench.capabilities.recoveryCommand", {
                           defaultValue: "Recovery command",
                         })}
-                        style={{
-                          flex: 1,
-                          minWidth: 0,
-                          overflow: "auto",
-                          padding: "7px 9px",
-                          border: "1px solid var(--wb-line)",
-                          borderRadius: 7,
-                          background: "#0b0a0f",
-                          whiteSpace: "nowrap",
-                        }}
                       >
                         {state.operatorCommand}
                       </code>
@@ -246,12 +228,12 @@ export function CapabilitiesPage({ embedded = false }: { embedded?: boolean } = 
                   </div>
                 ) : null}
                 {state.status !== "available" ? (
-                  <div style={{ marginTop: 10 }}>
+                  <div className="[margin-top:10px]">
                     <WbButton variant="ghost" size="sm" disabled>
                       <Play aria-hidden size={12} />
                       {t("workbench.capabilities.start", { defaultValue: "Start service" })}
                     </WbButton>
-                    <p className="wb-muted-2 wb-small" style={{ marginTop: 6 }}>
+                    <p className="wb-muted-2 wb-small [margin-top:6px]" >
                       {t("workbench.capabilities.startNote", {
                         defaultValue:
                           "Starting a scenario is an operator action. Copy the command above; the workbench does not run it for you.",

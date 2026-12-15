@@ -1,8 +1,8 @@
 package gates
 
 import (
-	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -148,7 +148,7 @@ func aliasPairComparison(prop, option, target string, evidence storyEvidence) (f
 			if !argIs(rightRender, prop, target) || evidence.drawnHashes[right.ID] == "" || leftRender.DiffersOutsideArgs(rightRender) {
 				continue
 			}
-			if argsWithout(leftRender.Args, prop) != argsWithout(rightRender.Args, prop) {
+			if len(otherStoryArgs(leftRender, rightRender, prop)) != 0 {
 				continue
 			}
 			if evidence.drawnHashes[left.ID] != evidence.drawnHashes[right.ID] {
@@ -165,13 +165,20 @@ func argIs(render components.StoryRender, prop, option string) bool {
 	return set && fmt.Sprint(value) == option
 }
 
-func argsWithout(args map[string]any, prop string) string {
-	rest := make(map[string]any, len(args))
-	for name, value := range args {
-		if name != prop {
-			rest[name] = value
+// Compare resolved inputs so defaults and the absence of a prop are handled
+// consistently for both alias checks and inert story diagnostics.
+func otherStoryArgs(left, right components.StoryRender, axis string) []string {
+	var changed []string
+	for key, value := range left.Args {
+		if other, ok := right.Args[key]; key != axis && (!ok || !reflect.DeepEqual(value, other)) {
+			changed = append(changed, key)
 		}
 	}
-	encoded, _ := json.Marshal(rest)
-	return string(encoded)
+	for key := range right.Args {
+		if _, ok := left.Args[key]; key != axis && !ok {
+			changed = append(changed, key)
+		}
+	}
+	slices.Sort(changed)
+	return changed
 }

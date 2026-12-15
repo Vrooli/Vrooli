@@ -42,12 +42,7 @@
         "reason": "User-facing copy resolves through the adopting host locale bridge."
       }
     ],
-    "suggests": [
-      {
-        "asset": "ai.message-actions",
-        "reason": "Only transcripts that allow copy, retry, edit, or branching need the action group."
-      }
-    ]
+    "suggests": []
   },
   "requiredCapabilities": [
     "accessible-naming",

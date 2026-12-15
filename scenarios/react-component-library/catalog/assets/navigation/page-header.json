@@ -35,12 +35,7 @@
         "reason": "Consumer className merges through the shared helper."
       }
     ],
-    "suggests": [
-      {
-        "asset": "navigation.breadcrumbs",
-        "reason": "Hierarchical surfaces need a path; a top-level page does not."
-      }
-    ]
+    "suggests": []
   },
   "requiredCapabilities": [
     "heading-hierarchy",

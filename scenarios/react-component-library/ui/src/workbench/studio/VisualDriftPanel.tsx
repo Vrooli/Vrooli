@@ -18,7 +18,7 @@ import {
 } from "../../api/workspaces";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
-import { DescriptionList } from "@vrooli/react-component-library/DescriptionList/1.0.7";
+import { DescriptionList } from "@vrooli/react-component-library/DescriptionList/1";
 import "./visual-drift.css";
 
 export function VisualDriftPanel({

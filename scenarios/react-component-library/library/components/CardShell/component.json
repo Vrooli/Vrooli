@@ -14,16 +14,20 @@
     }
   ],
   "displayName": "CardShell",
-  "draft": "1.1.2-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.0.9",
     "1.0.6",
     "1.0.5",
     "1.0.4",
     "1.0.3",
-    "1.0.10"
+    "1.0.10",
+    "1.1.0",
+    "1.0.7",
+    "1.0.2"
   ],
-  "latest": "1.1.1",
+  "latest": "1.1.2",
   "libraryId": "react-component-library:CardShell",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

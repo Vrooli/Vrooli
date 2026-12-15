@@ -121,14 +121,10 @@ export function WorkspaceStateCapturePage() {
   };
   return (
     <main
+      className="wb-state-capture"
       data-testid="workspace-state-composition"
       data-capture-ready={slotReady ? "true" : undefined}
-      style={{
-        width: selection.display.width,
-        height: selection.display.height,
-        overflow: "hidden",
-        margin: 0,
-      }}
+      style={{ width: `${selection.display.width}px`, height: `${selection.display.height}px` }}
     >
       <TemplateRenderer
         template={frameTemplate(document, frame)}

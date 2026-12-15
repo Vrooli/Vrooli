@@ -16,7 +16,8 @@
   "displayName": "useCollection",
   "draft": "",
   "evictedVersions": [
-    "1.1.1"
+    "1.1.1",
+    "1.1.0"
   ],
   "latest": "1.2.0",
   "libraryId": "react-component-library:useCollection",

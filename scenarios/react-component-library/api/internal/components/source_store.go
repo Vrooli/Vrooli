@@ -470,7 +470,7 @@ func (s *FSContentStore) InitializeComponent(_ context.Context, in InitializeCom
 		}
 	}
 	if in.ScaffoldExamples {
-		if err := s.scaffoldStoryFile(filepath.Dir(sourceAbs)); err != nil {
+		if err := s.scaffoldStoryFile(filepath.Dir(sourceAbs), displayName); err != nil {
 			return "", "", err
 		}
 		// Experience contracts belong to the scenario-level authority. Keep the
@@ -700,7 +700,7 @@ func (s *FSContentStore) CreateVersion(_ context.Context, c Component, in Create
 		}
 	}
 	if in.ScaffoldExamples {
-		if err := s.scaffoldStoryFile(filepath.Dir(sourceAbs)); err != nil {
+		if err := s.scaffoldStoryFile(filepath.Dir(sourceAbs), c.DisplayName); err != nil {
 			return "", err
 		}
 	}
@@ -726,6 +726,9 @@ func (s *FSContentStore) CreateVersion(_ context.Context, c Component, in Create
 		LatestVersion:      c.LatestVersion,
 		DraftVersion:       c.DraftVersion,
 		DeprecatedVersions: nil,
+	}
+	if fileName != filepath.Base(c.SourcePath) {
+		update.VersionEntries = map[string]string{version: fileName}
 	}
 	if intent == VersionIntentDraft {
 		update.DraftVersion = version
@@ -1113,6 +1116,7 @@ func (s *FSContentStore) RollbackVersion(ctx context.Context, c Component, versi
 		LatestVersion:      c.LatestVersion,
 		DraftVersion:       c.DraftVersion,
 		DeprecatedVersions: nil,
+		VersionEntries:     map[string]string{version: ""},
 	}); err != nil {
 		return fmt.Errorf("restore manifest during version rollback: %w", err)
 	}
@@ -1144,6 +1148,11 @@ func (s *FSContentStore) RemoveVersion(_ context.Context, c Component, version s
 	if err := removeAllInRoot(s.root, versionDir); err != nil {
 		return fmt.Errorf("remove superseded version directory: %w", err)
 	}
+	if err := s.UpdateManifest(context.Background(), c, UpdateComponentManifestInput{
+		ComponentID: c.ID, VersionEntries: map[string]string{version: ""}, PreserveVersionPointers: true,
+	}); err != nil {
+		return fmt.Errorf("remove superseded version entry mapping: %w", err)
+	}
 	return nil
 }
 
@@ -1161,23 +1170,18 @@ func componentAssetRoot(c Component) string {
 	return "components"
 }
 
-const scaffoldStoryJSON = `{
-  "schemaVersion": 5,
-  "kind": "component",
-  "args": { "fields": [] },
-  "environment": { "fixtures": [] },
-  "stories": [{ "id": "default", "name": "Default", "args": {}, "expect": [] }]
-}
-`
-
-func (s *FSContentStore) scaffoldStoryFile(versionDir string) error {
+func (s *FSContentStore) scaffoldStoryFile(versionDir, asset string) error {
 	path := filepath.Join(versionDir, "story.json")
 	if _, err := os.Stat(path); err == nil {
 		return nil
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("stat story scaffold %q: %w", path, err)
 	}
-	if err := s.writeAtomic(path, []byte(scaffoldStoryJSON), 0o600); err != nil {
+	generated, err := GenerateStoryContract(context.Background(), s.root, versionDir, asset)
+	if err != nil {
+		return fmt.Errorf("generate story scaffold %q: %w", path, err)
+	}
+	if err := s.writeAtomic(path, generated, 0o600); err != nil {
 		return fmt.Errorf("write story scaffold %q: %w", path, err)
 	}
 	return nil
@@ -1302,6 +1306,32 @@ func (s *FSContentStore) UpdateManifest(_ context.Context, c Component, in Updat
 			return ErrInvalidHeader{SourcePath: manifestPath, Field: "entry", Reason: "must be a single .ts or .tsx filename"}
 		}
 		setManifestField(manifest, &order, "entry", entry)
+	}
+	if in.VersionEntries != nil {
+		versionEntries := map[string]string{}
+		if raw, ok := manifest["versionEntries"]; ok {
+			if err := json.Unmarshal(raw, &versionEntries); err != nil {
+				return ErrInvalidHeader{SourcePath: manifestPath, Field: "versionEntries", Reason: "must be an object of version-to-entry mappings"}
+			}
+			if versionEntries == nil {
+				return ErrInvalidHeader{SourcePath: manifestPath, Field: "versionEntries", Reason: "must be an object of version-to-entry mappings"}
+			}
+		}
+		for version, entry := range in.VersionEntries {
+			if err := validateVersionToken(version); err != nil {
+				return ErrInvalidHeader{SourcePath: manifestPath, Field: "versionEntries", Reason: "invalid version key " + version}
+			}
+			entry = strings.TrimSpace(entry)
+			if entry == "" {
+				delete(versionEntries, version)
+				continue
+			}
+			if filepath.Base(entry) != entry || (!strings.HasSuffix(entry, ".ts") && !strings.HasSuffix(entry, ".tsx")) {
+				return ErrInvalidHeader{SourcePath: manifestPath, Field: "versionEntries", Reason: "values must be single .ts or .tsx filenames"}
+			}
+			versionEntries[version] = entry
+		}
+		setManifestField(manifest, &order, "versionEntries", versionEntries)
 	}
 	displayName := firstNonEmpty(strings.TrimSpace(in.DisplayName), stringField(manifest, "displayName"), c.DisplayName, c.Slug)
 	setManifestField(manifest, &order, "displayName", displayName)

@@ -16,6 +16,9 @@ import (
 )
 
 func fixturePath(root, gate string, fixture CalibrationFixture) string {
+	if fixture.dir != "" {
+		return filepath.Join(fixture.dir, "fixture.json")
+	}
 	return filepath.Join(root, "scenarios", "react-component-library", "catalog", "calibration", gate, "fixture.json")
 }
 
@@ -75,7 +78,7 @@ func materializeFixture(root, gate string, fixture CalibrationFixture) (string, 
 			}
 		}
 	}
-	fixtureDir := filepath.Join(root, "scenarios", "react-component-library", "catalog", "calibration", gate)
+	fixtureDir := filepath.Dir(fixturePath(root, gate, fixture))
 	assetDir := filepath.Join(tmp, "scenarios", "react-component-library", "catalog", "assets", "calibration")
 	if err := overlayMkdirAll(overlayRoot, assetDir, 0o755); err != nil {
 		cleanup()
@@ -312,13 +315,6 @@ func materializeFixture(root, gate string, fixture CalibrationFixture) (string, 
 			return "", func() {}, err
 		}
 	}
-	if fixture.Mutation == "differential-hard-coded" {
-		dbPath := filepath.Join(tmp, "scenarios", "experience-manager", "data", "experience-manager.db")
-		if err := createDifferentialCalibrationDatabase(dbPath, fixture.Gate, fixture.AssetID); err != nil {
-			cleanup()
-			return "", func() {}, err
-		}
-	}
 	if fixture.Mutation == "composition-low-score" {
 		dbPath := filepath.Join(tmp, "scenarios", "experience-manager", "data", "experience-manager.db")
 		if err := createCompositionCalibrationDatabase(dbPath, fixture.AssetID); err != nil {
@@ -340,23 +336,6 @@ func materializeFixture(root, gate string, fixture CalibrationFixture) (string, 
 			return "", func() {}, err
 		}
 		if err := copyFile(filepath.Join(fixtureDir, fixture.Test), testPath); err != nil {
-			cleanup()
-			return "", func() {}, err
-		}
-	}
-	if fixture.Mutation == "conformance" && fixture.Source != "" {
-		uiDir := filepath.Join(tmp, "scenarios", "react-component-library", "ui", "src")
-		if info, err := os.Lstat(uiDir); err == nil && info.Mode()&os.ModeSymlink != 0 {
-			if err := overlayRemove(overlayRoot, uiDir); err != nil {
-				cleanup()
-				return "", func() {}, err
-			}
-		}
-		if err := overlayMkdirAll(overlayRoot, uiDir, 0o755); err != nil {
-			cleanup()
-			return "", func() {}, err
-		}
-		if err := copyFile(filepath.Join(fixtureDir, fixture.Source), filepath.Join(uiDir, "CalibrationConformance.tsx")); err != nil {
 			cleanup()
 			return "", func() {}, err
 		}

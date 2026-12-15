@@ -80,6 +80,12 @@ func renderHarnessHTML(id string, b internalpreview.Bundle, ex harnessStory, des
 	if len(galleryMode) > 5 {
 		axeCoreScript, _ = galleryMode[5].(string)
 	}
+	kit := defaultPreviewKit
+	if len(galleryMode) > 6 {
+		if requested, ok := galleryMode[6].(string); ok && requested != "" {
+			kit = requested
+		}
+	}
 	if direction != "rtl" && direction != "ltr" {
 		direction = ""
 	}
@@ -101,6 +107,9 @@ func renderHarnessHTML(id string, b internalpreview.Bundle, ex harnessStory, des
 	if theme == "dark" {
 		sb.WriteString(` class="dark"`)
 	}
+	sb.WriteString(` data-rcl-kit="`)
+	sb.WriteString(html.EscapeString(kit))
+	sb.WriteString(`"`)
 	sb.WriteString(`>
 <head>
 <meta charset="utf-8" />

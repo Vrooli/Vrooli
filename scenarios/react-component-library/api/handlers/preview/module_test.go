@@ -127,7 +127,7 @@ func TestModule_HarnessHTML(t *testing.T) {
 	// and reports them on both the result and the re-measure messages.
 	require.Contains(t, body, `rcl-fixture-checks/v2`)
 	require.Contains(t, body, `buildFixtureChecks(facts, previewStory, readEnvironment(document), "natural")`)
-	require.Equal(t, 2, strings.Count(body, `fixtureChecks,`), "result and measure messages both carry fixtureChecks")
+	require.Equal(t, 2, strings.Count(body, "\n    fixtureChecks,\n    pageChecks,"), "result and measure messages both carry fixtureChecks")
 	// The workbench changes dir, motion and text size in place; BAS keeps URL params.
 	require.Contains(t, body, `rcl-preview-environment`)
 	require.Contains(t, body, `rcl-preview-environment-applied`)
@@ -204,12 +204,13 @@ func TestModule_HarnessUsesSelectedKitAndRejectsMissingCompiledUtilities(t *test
 	id := extractFirstID(t, rw.Body.String())
 
 	cases := []struct {
-		kit    string
-		radius string
+		kit     string
+		radius  string
+		profile string
 	}{
-		{kit: "vrooli-default", radius: "--radius-control: 0.375rem"},
-		{kit: "vrooli-command-display", radius: "--radius-control: 10px"},
-		{kit: "vrooli-conversion-landing", radius: "--radius-control: 9999px"},
+		{kit: "vrooli-default", radius: "--radius-control: 0.375rem", profile: "operational"},
+		{kit: "vrooli-command-display", radius: "--radius-control: 10px", profile: "operational"},
+		{kit: "vrooli-conversion-landing", radius: "--radius-control: 9999px", profile: "marketing"},
 	}
 	for _, tc := range cases {
 		req := httptest.NewRequest(http.MethodGet, "/preview/"+id+"/harness.html?kit="+tc.kit, nil)
@@ -217,6 +218,9 @@ func TestModule_HarnessUsesSelectedKitAndRejectsMissingCompiledUtilities(t *test
 		r.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusOK, rec.Code, tc.kit)
 		require.Contains(t, rec.Body.String(), tc.radius, tc.kit)
+		require.Contains(t, rec.Body.String(), `data-rcl-kit="`+tc.kit+`"`, tc.kit)
+		require.Contains(t, rec.Body.String(), `DESIGN_KIT_SURFACE_PROFILES`, tc.kit)
+		require.Contains(t, rec.Body.String(), `"`+tc.kit+`": "`+tc.profile+`"`, tc.kit)
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/preview/"+id+"/harness.html?kit=system", nil)

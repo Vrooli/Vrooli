@@ -25,6 +25,10 @@ type manifestFile struct {
 	// as a guard against moving a manifest into the wrong root.
 	AssetKind string `json:"assetKind"`
 	Entry     string `json:"entry"`
+	// VersionEntries overrides the legacy entry for individual immutable
+	// versions. New versions can adopt a canonical source name without changing
+	// the identity of older releases that share the legacy manifest entry.
+	VersionEntries map[string]string `json:"versionEntries"`
 	// FileSlots pins an explicit placement slot per version-unit basename
 	// (e.g. {"useFocusTrap.ts": "hook"}). Authoritative over the resolver's
 	// extension heuristic. Applies across all versions of the component.
@@ -141,6 +145,14 @@ func (idx *Indexer) buildManifestInput(path string) (IndexManifestInput, map[str
 		}
 		evicted[version] = struct{}{}
 	}
+	for version, entry := range mf.VersionEntries {
+		if err := validateVersionToken(version); err != nil {
+			return IndexManifestInput{}, nil, ErrInvalidHeader{SourcePath: path, Field: "versionEntries", Reason: "invalid version key " + version}
+		}
+		if filepath.Base(entry) != entry || !validEntryExtension(entry, assetKind) {
+			return IndexManifestInput{}, nil, ErrInvalidHeader{SourcePath: path, Field: "versionEntries", Reason: "each value must be a single " + entryFileRequirement(assetKind)}
+		}
+	}
 	deprecated := map[string]bool{}
 	for _, v := range manifest.DeprecatedVersions {
 		deprecated[strings.TrimSpace(v)] = true
@@ -158,12 +170,14 @@ func (idx *Indexer) buildManifestInput(path string) (IndexManifestInput, map[str
 	}
 	var latestFound bool
 	var draftFound bool
+	seenVersions := make(map[string]struct{}, len(entries))
 	latestHeaders := map[string]string{"libraryId": manifest.LibraryID}
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
 		version := strings.TrimSpace(entry.Name())
+		seenVersions[version] = struct{}{}
 		versionPath := filepath.ToSlash(filepath.Join(versionRoot, version))
 		if _, declaredEvicted := evicted[version]; declaredEvicted {
 			// Reconciliation needs a component-version row to repair a stale
@@ -203,7 +217,10 @@ func (idx *Indexer) buildManifestInput(path string) (IndexManifestInput, map[str
 		if _, declaredEvicted := evicted[version]; declaredEvicted && len(sourceFiles) == 0 {
 			continue
 		}
-		entryName := strings.TrimSpace(mf.Entry)
+		entryName := strings.TrimSpace(mf.VersionEntries[version])
+		if entryName == "" {
+			entryName = strings.TrimSpace(mf.Entry)
+		}
 		if entryName != "" && (filepath.Base(entryName) != entryName || !validEntryExtension(entryName, assetKind)) {
 			return IndexManifestInput{}, nil, ErrInvalidHeader{SourcePath: path, Field: "entry", Reason: entryFileRequirement(assetKind)}
 		}
@@ -383,6 +400,14 @@ func (idx *Indexer) buildManifestInput(path string) (IndexManifestInput, map[str
 			stories = append(stories, *story)
 		}
 		findings = append(findings, storyFindings...)
+	}
+	for version := range mf.VersionEntries {
+		if _, materialized := seenVersions[version]; materialized {
+			continue
+		}
+		if _, cold := evicted[version]; !cold {
+			return IndexManifestInput{}, nil, ErrInvalidHeader{SourcePath: path, Field: "versionEntries", Reason: "entry mapping references unknown version " + version}
+		}
 	}
 	// Evicted versions are represented by their durable database mirror. They
 	// are deliberately not reconstructed from the working tree: their absence

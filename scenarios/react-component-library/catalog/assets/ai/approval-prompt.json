@@ -8,7 +8,7 @@
     "kind": "component",
     "surface": "raised",
     "domain": "ai",
-    "description": "The human-in-the-loop decision surface presenting the proposed action, its target, scope, consequences, alternatives, expiry, and resulting approval state.",
+    "description": "The human-in-the-loop decision surface presenting the proposed action, its target, scope, consequences, alternatives, expiry, and resulting approval state. Optional signature moment: The exact scope of what is being permitted is stated in one line above the approve control, so consent is never given to something broader than what was read.",
     "targets": [
       "react-vite"
     ],
@@ -69,10 +69,5 @@
     "permission-denied",
     "retry"
   ],
-  "beauty": {
-    "signatureMoment": {
-      "description": "The exact scope of what is being permitted is stated in one line above the approve control, so consent is never given to something broader than what was read."
-    }
-  },
   "rationale": "The highest-stakes component in the domain. Scope must be legible without expanding anything, approval must not be the default focus target, and expiry must be visible, because an approval prompt that is easy to accept blindly is worse than none."
 }

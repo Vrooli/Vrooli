@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:CurvePlot",
+  "version": "2.0.0-draft.1",
+  "resolvedAt": "2026-12-11T15:20:53Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:StyleSheet",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 1
+    }
+  ]
+}

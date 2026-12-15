@@ -6,6 +6,7 @@
     "1.0.0",
     "1.0.1"
   ],
+  "description": "The compact status or metadata primitive with semantic variants, counters, overflow handling, and meaning carried by more than colour alone.",
   "designStyles": [
     {
       "affinity": "native",
@@ -13,12 +14,15 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "Badge",
   "draft": "",
   "evictedVersions": [
     "1.0.1",
     "1.0.0",
-    "1.0.2"
+    "1.0.2",
+    "1.0.4"
   ],
-  "latest": "1.0.3",
-  "libraryId": "react-component-library:Badge"
+  "latest": "1.0.5",
+  "libraryId": "react-component-library:Badge",
+  "tags": []
 }

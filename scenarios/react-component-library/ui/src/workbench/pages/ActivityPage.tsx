@@ -2,8 +2,8 @@ import "../activity.css";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, ArrowUpRight, CircleAlert, Filter, Search } from "lucide-react";
-import { NotificationBadge } from "@vrooli/react-component-library/NotificationBadge/1.0.5";
-import { Timeline } from "@vrooli/react-component-library/Timeline/1.0.10";
+import { NotificationBadge } from "@vrooli/react-component-library/NotificationBadge/1";
+import { Timeline } from "@vrooli/react-component-library/Timeline/1";
 
 import { getActivitySummary, listActivity, type ActivityEvent } from "../../api/activity";
 import { useTranslation } from "../../i18n";
@@ -62,9 +62,9 @@ export function ActivityPage({ embedded = false }: { embedded?: boolean } = {}) 
     return (
       <div className={embedded ? "wb-page is-embedded" : "wb-page"} data-testid="activity-page">
         <Skeleton height={40} width={340} />
-        <div style={{ height: 18 }} />
+        <div className="[height:18px]" />
         <Skeleton height={90} />
-        <div style={{ height: 18 }} />
+        <div className="[height:18px]" />
         <Skeleton height={420} />
       </div>
     );
@@ -88,7 +88,7 @@ export function ActivityPage({ embedded = false }: { embedded?: boolean } = {}) 
           </p>
         </div>
         <div className="wb-actions">
-          <label className="wb-search" style={{ minWidth: 190 }}>
+          <label className="wb-search [min-width:190px]" >
             <Search aria-hidden size={14} />
             <input
               value={term}
@@ -100,11 +100,11 @@ export function ActivityPage({ embedded = false }: { embedded?: boolean } = {}) 
             />
           </label>
           <select
-            className="wb-select"
+            className="wb-select [width:auto] [min-width:150px]"
             aria-label={t("workbench.activity.filter", { defaultValue: "Filter activity" })}
             value={action}
             onChange={(event) => setAction(event.target.value)}
-            style={{ width: "auto", minWidth: 150 }}
+            
           >
             <option value="all">
               {t("workbench.activity.allActions", { defaultValue: "All actions" })}
@@ -225,7 +225,7 @@ export function ActivityPage({ embedded = false }: { embedded?: boolean } = {}) 
                               <summary className="wb-muted-2 wb-small">
                                 {t("workbench.activity.payload", { defaultValue: "Payload" })}
                               </summary>
-                              <pre style={{ whiteSpace: "pre-wrap", margin: "6px 0" }}>
+                              <pre tyle={{ whiteSpace: "pre-wrap", margin: "6px 0" }}>
                                 {event.afterJson || event.beforeJson}
                               </pre>
                             </details>
@@ -255,12 +255,12 @@ export function ActivityPage({ embedded = false }: { embedded?: boolean } = {}) 
                 date: formatTime(new Date(event.at)),
               }))}
             />
-            <details style={{ marginTop: 16 }}>
+            <details className="[margin-top:16px]">
               <summary>
                 {t("workbench.activity.actors", { defaultValue: "Actors and actions" })}
               </summary>
               {week ? (
-                <div className="wb-stack tight" style={{ marginTop: 10 }}>
+                <div className="wb-stack tight [margin-top:10px]" >
                   {week.byActor.length === 0 ? (
                     <p className="wb-muted wb-small">
                       {t("workbench.activity.noActors", {
@@ -283,7 +283,7 @@ export function ActivityPage({ embedded = false }: { embedded?: boolean } = {}) 
                   ))}
                 </div>
               ) : (
-                <p className="wb-muted wb-small" style={{ marginTop: 10 }}>
+                <p className="wb-muted wb-small [margin-top:10px]" >
                   <ArrowUpRight aria-hidden size={12} />{" "}
                   {t("workbench.activity.summaryUnavailable", {
                     defaultValue: "The summary is unavailable.",

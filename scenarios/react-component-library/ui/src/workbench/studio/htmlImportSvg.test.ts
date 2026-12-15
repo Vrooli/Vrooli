@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { parseSvgCssRules, safeSvg, svgDataUrl } from "./htmlImportSvg";
 import type { HtmlCssRule } from "./htmlImportStyles";
 
+import { workbenchColor } from "../color-data";
+
 const svgNamespace = "http://www.w3.org/2000/svg";
 
 function element(tag: string, attrs: Record<string, string> = {}): Element {
@@ -15,14 +17,14 @@ describe("SVG HTML import sanitizer", () => {
   it("keeps safe declarations and selectors while skipping at-rules and unsafe CSS", () => {
     const rules = parseSvgCssRules([
       "@media screen { path { fill: red; } } " +
-        "path, .shape { fill: #abc; stroke: url('#paint'); width: url(#paint); " +
+        `path, .shape { fill: ${workbenchColor("hex_abc")}; stroke: url('#paint'); width: url(#paint); ` +
         "filter: url(https://remote.invalid/filter); fill: javascript:run(); } " +
         "empty { unknown: value; }",
     ]);
 
     expect(rules.map((rule) => rule.selector)).toEqual(["path", ".shape"]);
     expect([...rules[0]!.declarations]).toEqual([
-      ["fill", "#abc"],
+      ["fill", workbenchColor("hex_abc")],
       ["stroke", "url('#paint')"],
     ]);
     expect(parseSvgCssRules(["path, { fill: red; } path { unknown: value; }"])).toEqual([
@@ -43,7 +45,7 @@ describe("SVG HTML import sanitizer", () => {
     parent.className = "painted";
     const svg = element("svg", { fill: "inherit" });
     const path = element("path", { d: "M0 0h1v1z", fill: "var(--loop)" });
-    path.setAttribute("style", "stroke: currentColor; color: var(--missing, #123456)");
+    path.setAttribute("style", `stroke: currentColor; color: var(--missing, ${workbenchColor("hex_123456")})`);
     svg.append(path);
     parent.append(svg);
 
@@ -51,17 +53,17 @@ describe("SVG HTML import sanitizer", () => {
       {
         selector: ".painted",
         declarations: new Map([
-          ["--loop", "var(--loop, #abcdef)"],
-          ["color", "#fedcba"],
+          ["--loop", `var(--loop, ${workbenchColor("hex_abcdef")})`],
+          ["color", workbenchColor("hex_fedcba")],
         ]),
         order: 0,
       },
     ];
     const result = safeSvg(svg, document, [], htmlRules, 10_000);
 
-    expect(result?.svg).toContain('fill="#fedcba"');
-    expect(result?.svg).toContain('stroke="#123456"');
-    expect(result?.svg).toContain('fill="#abcdef"');
+    expect(result?.svg).toContain(`fill="${workbenchColor("hex_fedcba")}"`);
+    expect(result?.svg).toContain(`stroke="${workbenchColor("hex_123456")}"`);
+    expect(result?.svg).toContain(`fill="${workbenchColor("hex_abcdef")}"`);
     expect(result?.rejected).toBe(false);
   });
 
@@ -72,14 +74,14 @@ describe("SVG HTML import sanitizer", () => {
       mask: "url(https://remote.invalid/mask)",
       fill: "var(--missing)",
     });
-    path.setAttribute("style", "stroke: #abc");
+    path.setAttribute("style", `stroke: ${workbenchColor("hex_abc")}`);
     svg.append(path);
     const result = safeSvg(
       svg,
       document,
       [
         { selector: "[", declarations: new Map([["fill", "red"]]) },
-        { selector: "path", declarations: new Map([["stroke", "#abc"]]) },
+        { selector: "path", declarations: new Map([["stroke", workbenchColor("hex_abc")]]) },
       ],
       [],
       10_000,
@@ -88,7 +90,7 @@ describe("SVG HTML import sanitizer", () => {
     expect(result?.rejected).toBe(true);
     expect(result?.svg).not.toContain("remote.invalid");
     expect(result?.svg).not.toContain("var(--missing)");
-    expect(result?.svg).toContain('stroke="#abc"');
+    expect(result?.svg).toContain(`stroke="${workbenchColor("hex_abc")}"`);
   });
 
   it("expands xlink symbol references and preserves the symbol viewBox", () => {
@@ -110,7 +112,7 @@ describe("SVG HTML import sanitizer", () => {
 
   it("rejects cyclic CSS variables and invalid local mask references", () => {
     const svg = element("svg");
-    const path = element("path", { mask: "url(#bad id)" });
+    const path = element("path", { mask: `url(${workbenchColor("hex_bad")} id)` });
     svg.append(path);
     const result = safeSvg(
       svg,

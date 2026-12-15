@@ -44,45 +44,6 @@ func createPerformanceBudgetDatabase(targetPath, assetID string) error {
 	return err
 }
 
-func createDifferentialCalibrationDatabase(targetPath, gate, assetID string) error {
-	if err := calibrationMkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
-		return err
-	}
-	if err := removeGateDB(targetPath); err != nil {
-		return err
-	}
-	db, err := openGateDB(context.Background(), targetPath)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	if err := createCalibrationEvidenceSchema(context.Background(), db, true); err != nil {
-		return err
-	}
-	contexts := []struct{ id, context, ax string }{}
-	if gate == "rtl" {
-		contexts = append(contexts,
-			struct{ id, context, ax string }{"ltr", `{"captureContext":{"locale":"en","direction":"ltr","motionPreference":"no-preference"}}`, `{"bounds":{"x":10,"y":10,"width":20,"height":20},"dom":{"attributes":{"data-rcl-asset":"` + assetID + `"}}}`},
-			struct{ id, context, ax string }{"rtl", `{"captureContext":{"locale":"ar","direction":"rtl","motionPreference":"no-preference"}}`, `{"bounds":{"x":10,"y":10,"width":20,"height":20},"dom":{"attributes":{"data-rcl-asset":"` + assetID + `"}}}`},
-		)
-	} else {
-		contexts = append(contexts,
-			struct{ id, context, ax string }{"full", `{"captureContext":{"locale":"en","direction":"ltr","motionPreference":"no-preference"}}`, `{"bounds":{"x":10,"y":10,"width":20,"height":20},"dom":{"attributes":{"data-rcl-asset":"` + assetID + `"}},"computedStyle":{"transitionDuration":"200ms"}}`},
-			struct{ id, context, ax string }{"reduce", `{"captureContext":{"locale":"en","direction":"ltr","motionPreference":"reduce"}}`, `{"bounds":{"x":10,"y":10,"width":20,"height":20},"dom":{"attributes":{"data-rcl-asset":"` + assetID + `"}},"computedStyle":{"transitionDuration":"200ms"}}`},
-		)
-	}
-	for _, item := range contexts {
-		id := "calibration-" + gate + "-" + item.id
-		if _, err := db.ExecContext(context.Background(), `INSERT INTO reconcile_evidence(id,scenario,document_kind,component_id,example_name,state_id,ax_node_json,measurement_json,checked_at) VALUES(?,?,?,?,?,?,?,?,?)`, id, "react-component-library", "component", assetID, "default", "default", item.ax, item.context, "2026-01-01T00:00:00Z"); err != nil {
-			return err
-		}
-		if _, err := db.ExecContext(context.Background(), `INSERT INTO reconcile_evidence_viewports(evidence_id,viewport_id,viewport_width,viewport_height) VALUES(?,?,?,?)`, id, "desktop", 100, 100); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func createCompositionCalibrationDatabase(targetPath, assetID string) error {
 	if err := calibrationMkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 		return err

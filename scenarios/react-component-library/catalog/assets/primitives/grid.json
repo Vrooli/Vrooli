@@ -27,12 +27,7 @@
         "reason": "Every spacing, size, and radius value resolves to a declared ramp rather than a literal."
       }
     ],
-    "suggests": [
-      {
-        "asset": "hooks.use-container-query",
-        "reason": "Container-driven column behavior needs measurement only when CSS container queries cannot express the change."
-      }
-    ]
+    "suggests": []
   },
   "requiredCapabilities": [
     "ramp-conformance",

@@ -58,7 +58,7 @@
   gap: 12px;
   padding: 10px 26px;
   border-bottom: 1px solid var(--wb-line);
-  background: rgba(20, 18, 25, 0.6);
+  background: var(--wb-role-component-wb-modebar-background);
 }
 
 .wb-fitline {
@@ -121,8 +121,7 @@
   min-width: 0;
   overflow: auto;
   background:
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 20px 20px,
-    linear-gradient(180deg, #0d0b11, #0a090c);
+    var(--wb-material-component-wb-bench-wrap-background);
 }
 
 .wb-bench {
@@ -137,7 +136,7 @@
   height: 100%;
   place-items: center;
   padding: 16px;
-  background: #0f0d12;
+  background: var(--wb-role-component-wb-fixture-state-background);
   color: var(--wb-muted);
   font: 10px/1.5 var(--wb-mono);
   text-align: center;
@@ -203,8 +202,7 @@
   border: 1px solid var(--wb-line);
   border-radius: 14px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 52%),
-    var(--wb-panel);
+    var(--wb-material-component-wb-bench-stage-background);
 }
 
 .wb-bench-grid {
@@ -229,7 +227,7 @@
   border: 1px solid var(--wb-line);
   border-radius: 11px;
   background: var(--wb-panel);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--wb-material-component-wb-bench-tile-box-shadow);
   transition:
     border-color 120ms ease,
     box-shadow 120ms ease;
@@ -239,14 +237,13 @@
   padding: 12px;
   border-color: var(--wb-line-2);
   background: var(--wb-panel-2);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.26);
+  box-shadow: var(--wb-material-component-wb-bench-tile-is-stage-box-shadow);
 }
 
 .wb-bench-tile.is-selected {
   border-color: var(--wb-signal);
   box-shadow:
-    0 0 0 1px var(--wb-signal),
-    0 12px 30px rgba(0, 0, 0, 0.28);
+    var(--wb-material-component-wb-bench-tile-is-selected-box-shadow);
 }
 
 .wb-bench-tile-head {
@@ -324,7 +321,7 @@
 
 .wb-bench-open:hover,
 .wb-bench-open:focus-visible {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--wb-role-component-wb-bench-open-hover-wb-bench-open-focus-visible-background);
   color: var(--wb-ink);
 }
 
@@ -521,7 +518,7 @@
   padding: 8px 10px;
   border: 1px solid var(--wb-line);
   border-radius: 9px;
-  background: #0d0b12;
+  background: var(--wb-role-component-wb-source-filebar-background);
 }
 
 .wb-source-filebar > span {
@@ -549,7 +546,7 @@
   overflow: auto;
   border: 1px solid var(--wb-line);
   border-radius: 8px;
-  background: #0b0a0f;
+  background: var(--wb-bg);
   color: var(--wb-ink-2);
   font: 11px/1.6 var(--wb-mono);
   white-space: pre;
@@ -560,7 +557,7 @@
   overflow: hidden;
   border: 1px solid var(--wb-line-2);
   border-radius: 9px;
-  background: #0b0a0f;
+  background: var(--wb-bg);
 }
 
 .wb-source-actions {
@@ -574,9 +571,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border: 1px solid rgba(143, 216, 255, 0.24);
+  border: var(--wb-role-component-wb-source-publish-border);
   border-radius: 10px;
-  background: rgba(143, 216, 255, 0.05);
+  background: var(--wb-role-component-wb-source-publish-background);
 }
 
 .wb-checklist {
@@ -593,7 +590,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px solid rgba(43, 37, 49, 0.7);
+  border-bottom: var(--wb-role-component-wb-checklist-li-border-bottom);
 }
 
 .wb-checklist li:last-child {
@@ -611,24 +608,24 @@
 }
 
 .wb-checkdot.is-pass {
-  background: rgba(123, 214, 160, 0.16);
-  color: var(--wb-green, #7bd6a0);
+  background: var(--wb-role-component-wb-checkdot-is-pass-background);
+  color: var(--wb-role-component-wb-checkdot-is-pass-color);
 }
 
 .wb-checkdot.is-fail {
-  background: rgba(255, 122, 122, 0.16);
-  color: var(--wb-red, #ff7a7a);
+  background: var(--wb-role-component-wb-checkdot-is-fail-background);
+  color: var(--wb-role-component-wb-checkdot-is-fail-color);
 }
 
 .wb-checkdot.is-warn {
-  background: var(--wb-amber-soft, rgba(255, 204, 128, 0.11));
-  color: var(--wb-amber, #ffcc80);
+  background: var(--wb-amber-soft, var(--wb-amber-soft));
+  color: var(--wb-amber, var(--wb-amber));
 }
 
 /* Not measured / not applicable: neither a pass nor a miss. */
 .wb-checkdot.is-nm {
-  background: var(--wb-ice-soft, rgba(143, 216, 255, 0.1));
-  color: var(--wb-ice, #8fd8ff);
+  background: var(--wb-ice-soft, var(--wb-ice-soft));
+  color: var(--wb-ice, var(--wb-ice));
 }
 
 @media (max-width: 640px) {

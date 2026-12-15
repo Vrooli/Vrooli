@@ -68,7 +68,7 @@ export function SourceWorkbenchEditor({ state, actions }: SourceWorkbenchEditorP
   return (
     <div className="wb-source">
       <header className="wb-source-head">
-        <div className="wb-row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <div className="wb-row [gap:8px] [flex-wrap:wrap]" >
           <span className="wb-caption">
             {t("workbench.component.sourceHeading", {
               defaultValue: "Source · {{version}}",
@@ -132,7 +132,7 @@ export function SourceWorkbenchEditor({ state, actions }: SourceWorkbenchEditorP
                     "This is an immutable release. Begin a draft to edit its source; the release stays untouched until you publish.",
                 })}
           </Banner>
-          <div className="wb-row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <div className="wb-row [gap:8px] [flex-wrap:wrap]" >
             {state.draftVersion ? (
               <WbButton variant="primary" size="sm" onClick={() => actions.onVersion(state.draftVersion)}>
                 <Pencil aria-hidden size={13} />
@@ -143,8 +143,7 @@ export function SourceWorkbenchEditor({ state, actions }: SourceWorkbenchEditorP
                 <Select
                   aria-label={t("workbench.component.bump", { defaultValue: "Version bump" })}
                   value={state.bump}
-                  onChange={(event) => actions.onBump(event.target.value)}
-                  style={{ width: 120 }}
+                  onChange={(event) => actions.onBump(event.target.value)} className="[width:120px]"
                 >
                   <option value="patch">
                     {t("workbench.component.bumpPatch", { defaultValue: "Patch" })}
@@ -212,14 +211,14 @@ export function SourceWorkbenchEditor({ state, actions }: SourceWorkbenchEditorP
         )
       ) : null}
 
-      <div className="wb-row-between" style={{ gap: 8, flexWrap: "wrap" }}>
+      <div className="wb-row-between [gap:8px] [flex-wrap:wrap]" >
         <span className="wb-mono wb-small wb-source-meta">
           {state.source?.sourcePath ?? state.fileName}
           {state.source
             ? ` · ${state.source.content.length} ${state.source.content.length === 1 ? "char" : "chars"}`
             : ""}
         </span>
-        <div className="wb-row" style={{ gap: 6, flexWrap: "wrap" }}>
+        <div className="wb-row [gap:6px] [flex-wrap:wrap]" >
           {state.isDraft && state.source && !state.editing ? (
             <WbButton variant="primary" size="sm" onClick={actions.onStartEditing}>
               <Pencil aria-hidden size={13} />
@@ -258,7 +257,7 @@ export function SourceWorkbenchEditor({ state, actions }: SourceWorkbenchEditorP
         <Banner tone="red" icon={<CircleAlert aria-hidden size={15} />}>
           {state.mutationError.message}
           {state.mutationError.conflict ? (
-            <div style={{ marginTop: 8 }}>
+            <div className="[margin-top:8px]">
               <WbButton variant="ghost" size="sm" onClick={actions.onReload}>
                 <RotateCcw aria-hidden size={13} />
                 {t("workbench.component.reloadSource", { defaultValue: "Reload source" })}

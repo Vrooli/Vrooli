@@ -122,7 +122,7 @@ func TestToProtoPreservesReportEvidenceAndArtifacts(t *testing.T) {
 
 func TestToProtoCarriesFixtureChecksAsJSONEvidence(t *testing.T) {
 	checks := &domain.FixtureChecks{
-		Schema: domain.FixtureChecksSchema, Subject: domain.FixtureSubject{Width: 360, Height: 283},
+		Schema: domain.FixtureChecksSchema, Subject: &domain.FixtureSubject{Width: 360, Height: 283},
 		Checks: []domain.FixtureCheck{{ID: "contrast", Verdict: domain.FixtureCheckWarn, Value: json.RawMessage(`{"ratio":3.8,"label":"Muted"}`)}},
 	}
 	encoded := toProto(domain.Report{Results: []domain.Result{{Stage: domain.StageFixture, Subject: "empty", Verdict: domain.VerdictPassed, Evidence: []domain.Evidence{{Kind: "fixture-checks", FixtureChecks: checks}}}}}, func(domain.Report) domain.Currency { return domain.Currency{Reason: domain.StaleSourceChanged} })

@@ -6,6 +6,7 @@
     "entry": {"authored": true, "required": true, "pattern": "<Asset>.ts|<Asset>.tsx"},
     "stylesheet": {"authored": true, "required": false, "pattern": "<Asset>.css"},
     "strings": {"authored": true, "required": false, "pattern": "<Asset>.strings.ts"},
+    "assetContract": {"authored": true, "required": false, "name": "asset.json"},
     "storySource": {"authored": true, "required": true, "name": "story.tsx"},
     "storyContract": {"generated": true, "required": true, "name": "story.json"},
     "dependencyLock": {"generated": true, "required": true, "name": "dependencies.json"},

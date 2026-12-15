@@ -13,9 +13,9 @@
   "description": "The semantic grouping component with heading, description, responsive layout, optional collapse, summary, error badge, and compatibility with sticky section navigation.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "FormSection",
@@ -26,9 +26,12 @@
     "1.0.4",
     "1.0.5",
     "1.0.0",
-    "1.0.1"
+    "1.0.1",
+    "1.0.8",
+    "1.0.6"
   ],
-  "latest": "1.0.10",
+  "latest": "1.0.11",
   "libraryId": "react-component-library:FormSection",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

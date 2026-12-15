@@ -8,9 +8,9 @@
   "description": "An icon button that copies text, confirms by morphing its icon to a check in the success colour, and announces the result.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "CopyIconButton",
@@ -18,7 +18,8 @@
   "entry": "CopyIconButton.tsx",
   "evictedVersions": [
     "0.1.0",
-    "1.0.0"
+    "1.0.0",
+    "1.0.1"
   ],
   "latest": "1.0.3",
   "libraryId": "react-component-library:CopyIconButton",

@@ -13,13 +13,13 @@
   padding: 13px 14px;
   border: 1px solid var(--wb-line);
   border-radius: 10px;
-  background: #100d13;
+  background: var(--wb-role-create-wb-create-tab-background);
   text-align: left;
 }
 
 .wb-create-tab[aria-pressed="true"] {
   border-color: var(--wb-signal-line);
-  background: linear-gradient(180deg, rgba(255, 179, 92, 0.09), rgba(255, 179, 92, 0.02));
+  background: var(--wb-role-create-wb-create-tab-aria-pressed-true-background);
 }
 
 .wb-create-tab small {

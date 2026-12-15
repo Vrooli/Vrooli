@@ -7,7 +7,7 @@ const frameBlob = "data:text/html;charset=utf-8," + encodeURIComponent(window.FR
 const results = [];
 const probeCalls = { count: 0 };
 
-for (const name of ["spills", "squeezes", "adapts", "fixedPanel", "narrow", "silent"]) {
+for (const name of ["spills", "squeezes", "adapts", "fixedPanel", "narrow", "silent", "slow"]) {
   // The natural subject of the case, as the harness measured it at this viewport.
   const naturalWidth = name === "narrow" ? 120 : innerWidth;
   probeCalls.count = 0;
@@ -15,7 +15,7 @@ for (const name of ["spills", "squeezes", "adapts", "fixedPanel", "narrow", "sil
     widths: parseReadingWidths("320, 390,390,50,abc,9999"),
     subject: { width: naturalWidth, height: 40 },
     environment: readEnvironment(document),
-    timeoutMs: name === "silent" ? 1500 : 12000,
+    ...(name === "slow" ? {} : { timeoutMs: name === "silent" ? 1500 : 12000 }),
     probeURL: (width) => {
       probeCalls.count += 1;
       return `${frameBlob}#case=${name}&viewportWidth=${width}`;

@@ -33,6 +33,60 @@ const PRESSABLE_STYLE = `<style>[data-rcl-control][data-rcl-pressable]{max-inlin
 const pressable = (label, extra = "") => `<button data-rcl-control data-rcl-pressable style="padding:0 12px;border:1px solid #333;background:#fff;color:#111;font:inherit;${extra}"><span data-rcl-pressable-content><span data-rcl-pressable-label>${label}</span></span></button>`;
 
 const cases = [
+  { name: "large numeric value wrapping across lines fails",
+    html: stage(`<div style="width:180px;font-size:36px;line-height:1;overflow-wrap:anywhere">123456789012</div>`),
+    expect: { "big-number-one-line": "fail" }, value: { "big-number-one-line": { violations: 1, lineCount: 2, sample: "123456789012" } } },
+  { name: "large numeric value kept on one line passes",
+    html: stage(`<div style="width:240px;font-size:36px;line-height:1;white-space:nowrap">123456789012</div>`),
+    expect: { "big-number-one-line": "pass" } },
+  { name: "red used for a non-destructive action fails",
+    html: stage(`<span style="color:#d00">Bad</span>`),
+    expect: { "red-budget": "fail" }, value: { "red-budget": { violations: 1, sample: "Bad" } } },
+  { name: "red reserved for destructive action and error passes",
+    html: stage(`<button aria-label="Delete" style="background:red;border:0;width:44px;height:44px;padding:0"></button>`),
+    expect: { "red-budget": "pass" } },
+  { name: "tooltip wider than 300 px fails",
+    html: stage(`<span data-rcl-tooltip-content role="tooltip" style="display:block;width:320px">Help</span>`),
+    expect: { "tooltip-width": "fail" }, value: { "tooltip-width": { violations: 1, sample: "320px tooltip" } } },
+  { name: "tooltip at 300 px passes",
+    html: stage(`<span data-rcl-tooltip-content role="tooltip" style="display:block;width:300px">Help</span>`),
+    expect: { "tooltip-width": "pass" } },
+  { name: "four simultaneous toasts fail",
+    html: stage(Array.from({ length: 4 }, () => `<div data-rcl-toast style="position:fixed;width:120px;height:32px">Saved</div>`).join("")),
+    expect: { "toast-stack-count": "fail" }, value: { "toast-stack-count": { violations: 1, sample: "4 toasts" } } },
+  { name: "three simultaneous toasts pass",
+    html: stage(Array.from({ length: 3 }, () => `<div data-rcl-toast style="position:fixed;width:120px;height:32px">Saved</div>`).join("")),
+    expect: { "toast-stack-count": "pass" } },
+  { name: "tabs wrapping to another row fail",
+    html: stage(`<div role="tablist" style="display:flex;flex-wrap:wrap;width:120px"><button role="tab" style="flex:none;width:70px;height:44px">One</button><button role="tab" style="flex:none;width:70px;height:44px">Two</button></div>`),
+    expect: { "tab-no-wrap": "fail" }, value: { "tab-no-wrap": { violations: 1, sample: "2 tab rows" } } },
+  { name: "tabs scrolling on one row pass",
+    html: stage(`<div role="tablist" style="display:flex;flex-wrap:nowrap;overflow:auto;width:120px"><button role="tab" style="flex:none;width:70px;height:44px">One</button><button role="tab" style="flex:none;width:70px;height:44px">Two</button></div>`),
+    expect: { "tab-no-wrap": "pass" } },
+  { name: "popover crossing viewport edge fails",
+    html: stage(`<div data-rcl-popover-content style="position:fixed;left:1240px;top:100px;width:100px;height:40px">Menu</div>`),
+    expect: { "popover-viewport": "fail" }, value: { "popover-viewport": { violations: 1, sample: "popover crosses viewport edge" } } },
+  { name: "popover fully inside viewport passes",
+    html: stage(`<div data-rcl-popover-content style="position:fixed;left:1180px;top:100px;width:100px;height:40px">Menu</div>`),
+    expect: { "popover-viewport": "pass" } },
+  { name: "desktop drawer wider than 40 percent fails",
+    html: stage(`<aside data-rcl-side-drawer style="position:fixed;right:0;width:600px;height:200px">Drawer</aside>`),
+    expect: { "drawer-width": "fail" }, value: { "drawer-width": { violations: 1, sample: "600px drawer" } } },
+  { name: "desktop drawer within the width range passes",
+    html: stage(`<aside data-rcl-side-drawer style="position:fixed;right:0;width:400px;height:200px">Drawer</aside>`),
+    expect: { "drawer-width": "pass" } },
+  { name: "input edge below 3:1 fails",
+    html: stage(`<input aria-label="Email" style="box-sizing:border-box;width:220px;height:40px;border:1px solid #ddd;background:#fff;color:#111">`),
+    expect: { "input-edge-contrast": "fail" }, value: { "input-edge-contrast": { violations: 1, minimumRatio: 1.36, sample: "Email" } } },
+  { name: "input edge at 3:1 or above passes",
+    html: stage(`<input aria-label="Email" style="box-sizing:border-box;width:220px;height:40px;border:1px solid #767676;background:#fff;color:#111">`),
+    expect: { "input-edge-contrast": "pass" }, value: { "input-edge-contrast": { violations: 0, minimumRatio: 4.54 } } },
+  { name: "inline icon with different size and colour from text fails",
+    html: stage(`<div style="font-size:16px;color:#111"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path fill="#f00" d="M2 2h20v20H2z"/></svg><span>Save</span></div>`),
+    expect: { "icon-text-match": "fail" }, value: { "icon-text-match": { violations: 2, sizeMismatches: 1, colorMismatches: 1, sample: "Save" } } },
+  { name: "inline icon matches text size and current colour",
+    html: stage(`<div style="font-size:16px;color:#111"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path fill="currentColor" d="M1 1h14v14H1z"/></svg><span>Save</span></div>`),
+    expect: { "icon-text-match": "pass" } },
   // ---- false fails the review reproduced --------------------------------
   { name: "inline visually-hidden text inside a button is not a clip",
     html: stage(`<button style="${BUTTON}">Go<span data-overflow-count style="${VISUALLY_HIDDEN}">+3 more items are hidden</span></button>`),
@@ -181,7 +235,7 @@ const cases = [
     html: stage(`<div style="background:#fff;color:#000;padding:8px">Hook demo</div>`),
     expect: { context: "na:not-a-component" } },
   { name: "a trigger button beside a portaled dialog is context unless the story declares a host",
-    html: stage(`<button style="${BUTTON}">Open</button>`), layer: `<div role="dialog" data-rcl-owned style="position:fixed;left:100px;top:100px;width:300px;background:#fff;color:#000;padding:16px">Dialog body</div>`,
+    html: stage(`<button style="${BUTTON};font:inherit">Open</button>`), layer: `<div role="dialog" data-rcl-owned style="position:fixed;left:100px;top:100px;width:300px;background:#fff;color:#000;padding:16px">Dialog body</div>`,
     context: { owned: true }, expect: { context: "fail:outside-subject" },
     value: { context: { text: 1 } } },
 
@@ -282,10 +336,34 @@ const cases = [
     expect: { touch: "warn" }, value: { touch: { small: 1, total: 1, min: 24, threshold: 44 } } },
   { name: "undersized targets are reported as boxes relative to the subject origin",
     html: stage(`<div style="padding-left:20px"><button style="display:block;width:30px;height:24px;padding:0">a</button><button style="display:block;width:50px;height:50px;padding:0">b</button></div>`),
-    expect: { touch: "warn" }, value: { touch: { small: 1, total: 2, targets: [{ x: 0, y: 0, width: 30, height: 24 }] } } },
+    expect: { touch: "warn" }, value: { touch: { small: 1, total: 2, targets: [[0, 0, 30, 24]] } } },
   { name: "boxes are relative to the clamped paint origin when the subject starts left of the page",
     html: stage(`<div style="margin-left:-30px"><button style="width:40px;height:40px;background:#fff;color:#111">Go</button></div>`),
     expect: { touch: "warn" }, boxes: 1, value: { touch: { small: 1 } }, box: { x: -30, y: 0, width: 40, height: 40 } },
+  { name: "near-miss font sizes, neutral greys and spacing are reported",
+    html: stage(`<div style="display:grid;gap:16px;background:#fff"><p style="margin:0;color:#777;font-size:16px">First</p><p style="margin:0;color:#808080;font-size:17px">Second</p><div style="display:grid;gap:17px"></div></div>`),
+    expect: { "near-miss-values": "fail" }, value: { "near-miss-values": { violations: 3, fontPairs: 1, greyPairs: 1, gapPairs: 1 } } },
+  { name: "equal or clearly separated font sizes, greys and spacing pass",
+    html: stage(`<div style="display:grid;gap:16px;background:#fff"><p style="margin:0;color:#555;font-size:16px">First</p><p style="margin:0;color:#999;font-size:20px">Second</p><div style="display:grid;gap:24px"></div></div>`),
+    expect: { "near-miss-values": "pass" } },
+  { name: "a rounded corner touching the viewport edge fails",
+    html: stage(`<div style="position:absolute;left:0;top:0;width:120px;height:80px;border-radius:12px;background:#ddd"></div>`),
+    expect: { "edge-corners-zero": "fail" }, value: { "edge-corners-zero": { violations: 1, sample: "top-left at viewport edge" } } },
+  { name: "corners touching the viewport edge have zero radius",
+    html: stage(`<div style="position:absolute;left:0;top:0;width:120px;height:80px;border-top-left-radius:0;border-bottom-left-radius:0;border-top-right-radius:12px;border-bottom-right-radius:12px;background:#ddd"></div>`),
+    expect: { "edge-corners-zero": "pass" } },
+  { name: "a full-radius surface fails when its text wraps to multiple lines",
+    html: stage(`<div style="width:72px;padding:8px;border-radius:9999px;overflow-wrap:anywhere;font:16px/24px sans-serif">Many words wrap on a narrow pill surface</div>`),
+    expect: { "single-line-full-radius": "fail" }, value: { "single-line-full-radius": { violations: 1 } } },
+  { name: "a one-line capsule may use full radius",
+    html: stage(`<div style="box-sizing:border-box;width:160px;height:48px;padding:8px;border-radius:9999px;white-space:nowrap;font:16px/24px sans-serif">Short label</div>`),
+    expect: { "single-line-full-radius": "pass" } },
+  { name: "focus ring radius adds its gap to the selected corner radius",
+    html: stage(`<button aria-selected="true" style="position:relative;border:0;border-radius:8px">Selected<style>button[aria-selected=true]::after{content:"";position:absolute;inset:-4px;border:2px solid #05f;border-radius:8px}</style></button>`),
+    expect: { "focus-ring-radius": "fail" }, value: { "focus-ring-radius": { violations: 1, ringPairs: 1, sample: "8px host, 8px ring, 4px gap" } } },
+  { name: "focus ring radius follows a selected control corner plus its gap",
+    html: stage(`<button aria-selected="true" style="position:relative;border:0;border-radius:8px">Selected<style>button[aria-selected=true]::after{content:"";position:absolute;inset:-4px;border:2px solid #05f;border-radius:12px}</style></button>`),
+    expect: { "focus-ring-radius": "pass" }, value: { "focus-ring-radius": { violations: 0, ringPairs: 1 } } },
   { name: "target boxes are capped and the count stays honest",
     html: stage(Array.from({ length: 20 }, () => `<button style="display:block;width:20px;height:20px;padding:0">x</button>`).join("")),
     expect: { touch: "warn" }, value: { touch: { small: 20, total: 20 } }, boxes: 12 },
@@ -523,7 +601,41 @@ const cases = [
     html: stage(`<div style="background:#fff;color:#000">Label</div>`),
     env: { dir: "rtl", motion: "reduce", textScale: 1.5 }, expect: { clip: "pass" },
     environment: { theme: "system", dir: "rtl", motion: "reduce", textScale: 1.5 } },
+  { name: "two elements cannot share a view transition name",
+    html: stage(`<div style="view-transition-name:hero">One</div><div style="view-transition-name:hero">Two</div>`),
+    expect: { "unique-view-transition-name": "fail" }, value: { "unique-view-transition-name": { violations: 1, sample: "hero" } } },
+  { name: "distinct view transition names pass",
+    html: stage(`<div style="view-transition-name:hero">One</div><div style="view-transition-name:panel">Two</div>`),
+    expect: { "unique-view-transition-name": "pass" } },
+  { name: "gradient text uses the worst stop contrast",
+    html: stage(`<div style="background:linear-gradient(#fff,#000);color:#fff;padding:8px">Summary</div>`),
+    expect: { "gradient-worst-stop": "fail" }, value: { "gradient-worst-stop": { violations: 1, minimumRatio: 1, sample: "Summary" } } },
+  { name: "gradient text passes when every stop keeps enough contrast",
+    html: stage(`<div style="background:linear-gradient(#fff,#ddd);color:#000;padding:8px">Summary</div>`),
+    expect: { "gradient-worst-stop": "pass" } },
 ];
+
+const calibrationObservations = {};
+cases.push(
+  { name: "calibration render broken", html: stage(`<div style="opacity:0;width:1px;height:1px;background:#111"></div>`), expect: { render: "fail" }, calibration: { rule: "render", side: "broken" } },
+  { name: "calibration render clean", html: stage(`<div style="width:1px;height:1px;background:#111"></div>`), expect: { render: "pass" }, calibration: { rule: "render", side: "clean" } },
+  { name: "calibration size broken", html: stage(`<div style="width:0;height:0;background:#111"></div>`), expect: { size: "fail" }, calibration: { rule: "size", side: "broken" } },
+  { name: "calibration size clean", html: stage(`<div style="width:1px;height:1px;background:#111"></div>`), expect: { size: "pass" }, calibration: { rule: "size", side: "clean" } },
+  { name: "calibration touch broken", html: stage(`<button style="box-sizing:border-box;width:43px;height:43px;padding:0;border:0;background:#111"></button>`), expect: { touch: "warn" }, calibration: { rule: "touch", side: "broken" } },
+  { name: "calibration touch clean", html: stage(`<button style="box-sizing:border-box;width:44px;height:44px;padding:0;border:0;background:#111"></button>`), expect: { touch: "pass" }, calibration: { rule: "touch", side: "clean" } },
+  { name: "calibration contrast broken", html: stage(`<span style="background:#fff;color:#959595">Sample</span>`), expect: { contrast: "fail" }, calibration: { rule: "contrast", side: "broken" } },
+  { name: "calibration contrast clean", html: stage(`<span style="background:#fff;color:#767676">Sample</span>`), expect: { contrast: "pass" }, calibration: { rule: "contrast", side: "clean" } },
+  { name: "calibration clip broken", html: stage(`<div style="width:20px;overflow:hidden;white-space:nowrap;background:#fff;color:#000">A very long label</div>`), expect: { clip: "fail" }, calibration: { rule: "clip", side: "broken" } },
+  { name: "calibration clip clean", html: stage(`<div style="width:200px;background:#fff;color:#000">A short label</div>`), expect: { clip: "pass" }, calibration: { rule: "clip", side: "clean" } },
+  { name: "calibration contain broken", html: stage(`<div style="width:40px;background:#fff"><span style="display:block;width:42px;height:4px;background:#111"></span></div>`), expect: { contain: "fail" }, calibration: { rule: "contain", side: "broken" } },
+  { name: "calibration contain clean", html: stage(`<div style="width:40px;background:#fff"><span style="display:block;width:40px;height:4px;background:#111"></span></div>`), expect: { contain: "pass" }, calibration: { rule: "contain", side: "clean" } },
+  { name: "calibration words broken", html: stage(`<div style="display:flex;width:300px"><span style="flex:0 1 8px;overflow-wrap:anywhere;color:#000">Esc</span></div>`), expect: { words: "fail:split-word" }, calibration: { rule: "words", side: "broken" } },
+  { name: "calibration words clean", html: stage(`<div style="display:flex;width:300px"><span style="flex:0 1 8px;overflow-wrap:break-word;color:#000">Esc</span></div>`), expect: { words: "pass" }, calibration: { rule: "words", side: "clean" } },
+  { name: "calibration context broken", html: stage(`<section><h2 style="margin:0">Added heading</h2><div data-rcl-owned style="background:#fff;color:#000;padding:8px">Card</div></section>`), context: { owned: true }, expect: { context: "fail:outside-subject" }, calibration: { rule: "context", side: "broken" } },
+  { name: "calibration context clean", html: stage(`<div data-rcl-owned style="background:#fff;color:#000;padding:8px">Card</div>`), context: { owned: true }, expect: { context: "pass" }, calibration: { rule: "context", side: "clean" } },
+  { name: "calibration mono label broken on marketing surface", kit: "vrooli-conversion-landing", html: stage(`<label style="font-family:monospace">Account</label>`), expect: { "mono-label-costume": "fail" }, value: { "mono-label-costume": { surfaceProfile: "marketing", violations: 1, sample: "Account" } }, calibration: { rule: "mono-label-costume", side: "broken" } },
+  { name: "calibration mono label clean on operational surface", kit: "vrooli-default", html: stage(`<label style="font-family:monospace">Account</label>`), expect: { "mono-label-costume": "pass" }, value: { "mono-label-costume": { surfaceProfile: "operational", violations: 1, sample: "Account" } }, calibration: { rule: "mono-label-costume", side: "clean" } },
+);
 
 function verdictOf(check) {
   return check.verdict + (check.reason ? `:${check.reason}` : "");
@@ -548,7 +660,8 @@ function mismatches(entry, checks, subject, environment) {
     if (environment[key] !== expected) failures.push(`environment.${key}: expected ${expected}, got ${environment[key]}`);
   }
   if (entry.box) {
-    const first = (((checks.find((candidate) => candidate.id === "touch") || {}).value || {}).targets || [])[0] || {};
+    const target = (((checks.find((candidate) => candidate.id === "touch") || {}).value || {}).targets || [])[0] || [];
+    const first = Array.isArray(target) ? { x: target[0], y: target[1], width: target[2], height: target[3] } : target;
     for (const [key, expected] of Object.entries(entry.box)) {
       if (first[key] !== expected) failures.push(`touch.targets[0].${key}: expected ${expected}, got ${first[key]}`);
     }
@@ -565,6 +678,7 @@ function mismatches(entry, checks, subject, environment) {
 
 for (const entry of cases) {
   root.innerHTML = entry.html;
+  doc.documentElement.dataset.rclKit = entry.kit || "vrooli-default";
   if (entry.setup) entry.setup(doc);
   let layer = null;
   if (entry.layer !== undefined) {
@@ -577,14 +691,49 @@ for (const entry of cases) {
   await doc.fonts.ready;
   await new Promise((resolve) => setTimeout(resolve, 20));
   applyEnvironment(doc, entry.env || {});
-  const checked = buildFixtureChecks(measureStage(root.firstElementChild, doc, layer, entry.context || null), entry.story || {}, readEnvironment(doc));
-  results.push({ name: entry.name, schema: checked.schema, reading: checked.reading, failures: mismatches(entry, checked.checks, checked.subject, checked.environment || {}), payload: JSON.stringify(checked).length });
+  const facts = measureStage(root.firstElementChild, doc, layer, entry.context || null);
+  const checked = buildFixtureChecks(facts, entry.story || {}, readEnvironment(doc));
+  const pageReport = buildPageChecks(facts);
+  const checks = [...checked.checks, ...pageReport.checks];
+  const checkedJSON = JSON.stringify(checked);
+  const pageJSON = JSON.stringify(pageReport);
+  const payload = Math.max(checkedJSON.length, pageJSON.length);
+  if (entry.calibration) {
+    const { rule, side } = entry.calibration;
+    const actual = checks.find((check) => check.id === rule)?.verdict || "missing";
+    (calibrationObservations[rule] ||= {})[side] = actual;
+  }
+  results.push({ name: entry.name, schema: checked.schema, reading: checked.reading, failures: mismatches(entry, checks, checked.subject, checked.environment || {}), payload });
   // Every case starts from the default conditions.
   applyEnvironment(doc, { dir: "ltr", motion: "normal", textScale: 1 });
   doc.documentElement.removeAttribute("data-rcl-viewport-width");
+  doc.documentElement.dataset.rclKit = "vrooli-default";
   if (layer) layer.remove();
   delete doc.defaultView.__rclOwnedProps;
 }
+
+const boundaryCase = async (id, change, html, expected, context = null) => {
+  const rule = FIXTURE_CHECK_RULES.find((candidate) => candidate.id === id);
+  const original = rule.threshold;
+  rule.threshold = structuredClone(original);
+  change(rule.threshold);
+  root.innerHTML = stage(html);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const facts = measureStage(root.firstElementChild, doc, null, context);
+  const check = buildFixtureChecks(facts, {}, readEnvironment(doc)).checks.find((candidate) => candidate.id === id);
+  const failure = check?.verdict === expected ? [] : [`expected ${expected}, got ${check?.verdict || "missing"}`];
+  rule.threshold = original;
+  root.innerHTML = "";
+  results.push({ name: `registry boundary: ${id}`, failures: failure, payload: 0 });
+};
+await boundaryCase("render", (threshold) => { threshold.minimumPaintedNodes = 2; }, `<div style="width:1px;height:1px;background:#111"></div>`, "fail");
+await boundaryCase("size", (threshold) => { threshold.minimumPixels = 2; }, `<div style="width:1px;height:1px;background:#111"></div>`, "fail");
+await boundaryCase("touch", (threshold) => { threshold.profileMinimumPixels.apple = 45; }, `<button style="box-sizing:border-box;width:44px;height:44px;padding:0;border:0;background:#111"></button>`, "warn");
+await boundaryCase("contrast", (threshold) => { threshold.passRatio = 5; }, `<span style="background:#fff;color:#767676">Sample</span>`, "warn");
+await boundaryCase("clip", (threshold) => { threshold.slackPixels = 1000; }, `<div style="width:20px;overflow:hidden;white-space:nowrap;background:#fff;color:#000">A very long label</div>`, "pass");
+await boundaryCase("contain", (threshold) => { threshold.slackPixels = 150; }, `<div style="width:40px;background:#fff"><span style="display:block;width:42px;height:4px;background:#111"></span></div>`, "pass");
+await boundaryCase("words", (threshold) => { threshold.maximumSplitWords = 1; }, `<div style="display:flex;width:300px"><span style="flex:0 1 8px;overflow-wrap:anywhere;color:#000">Esc</span></div>`, "pass");
+await boundaryCase("context", (threshold) => { threshold.maximumOutsideTextElements = 1; }, `<section><h2 style="margin:0">Added heading</h2><div data-rcl-owned style="background:#fff;color:#000;padding:8px">Card</div></section>`, "pass", { owned: true });
 
 // ---- domHash: stories that draw the same DOM share a fingerprint, others do not
 const fingerprintOf = async (html) => {
@@ -860,8 +1009,16 @@ for (const { name, html, expect, sample } of squeezeCases) {
     }
     if (JSON.stringify(calls[calls.length - 1]) !== "{}") failures.push("the story was not re-rendered as it had been");
     if (!restored && !unstable) failures.push("the page was not put back");
+    if (name.includes("options draw the same")) calibrationObservations.alias = { clean: readings[0]?.checks[0]?.verdict || "missing" };
+    if (name.includes("drawings contradict")) (calibrationObservations.alias ||= {}).broken = readings[0]?.checks[0]?.verdict || "missing";
     results.push({ name: `alias: ${name}`, failures, payload: readings.length ? JSON.stringify(readings[0]).length : 0 });
   }
+  const aliasRule = FIXTURE_CHECK_RULES.find((candidate) => candidate.id === "alias");
+  const originalAliasThreshold = aliasRule.threshold;
+  aliasRule.threshold = { ...originalAliasThreshold, sameDrawnHash: false };
+  const changedAlias = await probe({ aliases: [claim], draw: () => button("#111") });
+  aliasRule.threshold = originalAliasThreshold;
+  results.push({ name: "registry boundary: alias", failures: changedAlias.readings[0]?.checks[0]?.verdict === "fail" ? [] : [`expected fail, got ${changedAlias.readings[0]?.checks[0]?.verdict || "missing"}`], payload: 0 });
   {
     // One reading per aliased option, the prop's own type is kept, and a dotted path nests.
     const { readings, calls } = await probe({
@@ -890,5 +1047,6 @@ for (const { name, html, expect, sample } of squeezeCases) {
   }
 }
 
+results.push({ name: "calibration summary", failures: [], payload: 0, calibrations: calibrationObservations });
 document.getElementById("out").textContent = JSON.stringify(results);
 document.documentElement.dataset.done = "true";

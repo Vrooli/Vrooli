@@ -32,10 +32,5 @@
   },
   "requiredCapabilities": [
     "status-announced"
-  ],
-  "beauty": {
-    "avoid": [
-      "toast-as-only-error-record"
-    ]
-  }
+  ]
 }

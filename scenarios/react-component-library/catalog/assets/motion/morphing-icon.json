@@ -11,7 +11,7 @@
     "kind": "component",
     "surface": "raised",
     "domain": "motion",
-    "description": "The icon-transition component animating between icon states with true path morphing where the geometry is compatible, and a configurable transform or crossfade fallback where it is not.",
+    "description": "The icon-transition component animating between icon states with true path morphing where the geometry is compatible, and a configurable transform or crossfade fallback where it is not. Optional signature moment: A control's icon transforms into its new meaning in place, so the state change is read as the same object changing rather than two separate icons swapping.",
     "targets": [
       "react-vite"
     ],
@@ -59,11 +59,6 @@
         "transform",
         "crossfade"
       ]
-    }
-  },
-  "beauty": {
-    "signatureMoment": {
-      "description": "A control's icon transforms into its new meaning in place, so the state change is read as the same object changing rather than two separate icons swapping."
     }
   }
 }

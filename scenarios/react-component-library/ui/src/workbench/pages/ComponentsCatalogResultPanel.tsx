@@ -1,5 +1,5 @@
 import { useTranslation } from "../../i18n";
-import { EmptyState } from "@vrooli/react-component-library/EmptyState/1.8.0";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import type { ComponentsCatalogViewProps as Props } from "./ComponentsCatalogView";
 import { SlidersHorizontal } from "lucide-react";
 import { assetDomain } from "../data";
@@ -105,7 +105,7 @@ export function CatalogResultPanel({
           </div>
         )}
         {filtered.length > visible.length ? (
-          <div style={{ padding: 14, borderTop: "1px solid var(--wb-line)", textAlign: "center" }}>
+          <div className="[padding:14px] [border-top:1px_solid_var(--wb-line)] [text-align:center]">
             <WbButton variant="ghost" size="sm" onClick={() => setLimit((value) => value + 60)}>
               {t("workbench.components.loadMore", {
                 defaultValue: "Show more · {{shown}} of {{total}}",

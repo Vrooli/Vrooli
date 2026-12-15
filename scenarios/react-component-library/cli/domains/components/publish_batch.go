@@ -70,6 +70,9 @@ func (h *handlers) versionPublishBatch(ctx cliapp.RunContext) error {
 				results[index] = result
 				output.Lock()
 				fmt.Fprintf(ctx.Stderr(), "%s: %s\n", result.Draft, strings.ReplaceAll(result.Status, "_", " "))
+				if result.Error != "" {
+					fmt.Fprintln(ctx.Stderr(), strings.Join(strings.Fields(result.Error), " "))
+				}
 				output.Unlock()
 			}
 		})
@@ -85,6 +88,9 @@ func (h *handlers) versionPublishBatch(ctx cliapp.RunContext) error {
 		if result.Error != "" {
 			failed++
 		}
+	}
+	if failed < len(results) {
+		fmt.Fprintln(ctx.Stderr(), "Published assets still need consumer adoption. Refresh the installed package, run node packages/react-component-library/tooling/check-consumer.mjs SCENARIO Asset@VERSION, rebuild and verify the served journey.")
 	}
 	if ctx.JSON() {
 		if err := json.NewEncoder(ctx.Stdout()).Encode(results); err != nil {

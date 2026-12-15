@@ -24,12 +24,16 @@
     }
   ],
   "displayName": "ApprovalPrompt",
-  "draft": "1.2.6-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.2.1",
-    "1.2.2"
+    "1.2.2",
+    "1.2.4",
+    "1.2.3",
+    "1.2.0"
   ],
-  "latest": "1.2.5",
+  "latest": "1.2.6",
   "libraryId": "react-component-library:ApprovalPrompt",
-  "tags": []
+  "tags": [],
+  "versionEntries": {}
 }

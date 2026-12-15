@@ -6,7 +6,7 @@
   padding: 10px 14px 12px;
   border-top: 1px solid var(--wb-line);
   background: var(--wb-panel);
-  color: var(--wb-text);
+  color: var(--wb-ink);
 }
 
 .workspace-drift-summary {
@@ -35,7 +35,7 @@
 }
 
 .workspace-drift-summary:focus-visible {
-  outline: 2px solid var(--wb-focus, var(--wb-accent));
+  outline: 2px solid var(--wb-signal);
   outline-offset: 2px;
 }
 
@@ -66,10 +66,10 @@
   min-height: 30px;
   flex: 0 0 auto;
   padding: 0 11px;
-  border: 1px solid var(--wb-accent);
+  border: 1px solid var(--wb-signal);
   border-radius: 7px;
-  background: var(--wb-accent);
-  color: var(--wb-accent-contrast, #fff);
+  background: var(--wb-signal);
+  color: var(--wb-signal-ink);
   font: 600 11px/1 var(--wb-sans);
   cursor: pointer;
 }
@@ -132,16 +132,16 @@
   min-height: 27px;
   border: 1px solid var(--wb-line);
   border-radius: 5px;
-  background: var(--wb-surface, var(--wb-panel));
-  color: var(--wb-text);
+  background: var(--wb-panel);
+  color: var(--wb-ink);
 }
 .workspace-drift-candidate button,
 .workspace-drift-source-action button {
   min-height: 27px;
   border: 1px solid var(--wb-line);
   border-radius: 5px;
-  background: var(--wb-surface, var(--wb-panel));
-  color: var(--wb-text);
+  background: var(--wb-panel);
+  color: var(--wb-ink);
   cursor: pointer;
 }
 
@@ -159,8 +159,8 @@
   min-height: 28px;
   border: 1px solid var(--wb-line);
   border-radius: 6px;
-  background: var(--wb-surface, var(--wb-panel));
-  color: var(--wb-text);
+  background: var(--wb-panel);
+  color: var(--wb-ink);
   font: 11px/1.3 var(--wb-sans);
 }
 
@@ -189,7 +189,7 @@
   object-fit: contain;
   border: 1px solid var(--wb-line);
   border-radius: 5px;
-  background: var(--wb-canvas, #17191d);
+  background: var(--wb-bg);
 }
 
 .workspace-drift-metrics {
@@ -224,14 +224,14 @@
 .workspace-drift-metrics dd,
 .workspace-drift-metrics [data-rcl-description-list-value] {
   margin: 0;
-  color: var(--wb-text);
+  color: var(--wb-ink);
   font: inherit;
   font-weight: 400;
 }
 
 .workspace-drift-error {
   margin: 8px 0 0;
-  color: var(--wb-danger, #ef7373);
+  color: var(--wb-red);
   font: 11px/1.4 var(--wb-sans);
 }
 

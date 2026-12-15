@@ -135,7 +135,7 @@ export function AdoptComponentForm({
       ) : null}
       {preflight ? (
         <div className="is-full">
-          <div className="wb-row" style={{ flexWrap: "wrap" }}>
+          <div className="wb-row [flex-wrap:wrap]" >
             <Chip tone={preflight.blocking ? "red" : "green"}>
               {preflight.blocking
                 ? t("workbench.create.blocked", { defaultValue: "Blocked" })

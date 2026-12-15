@@ -13,7 +13,7 @@
     "kind": "component",
     "surface": "raised",
     "domain": "motion",
-    "description": "The disclosure region animating dynamic height without clipping artifacts, surviving interruption, and preserving its accessible expanded semantics throughout.",
+    "description": "Controlled content region that delegates interruptible entry, exit, and reduced-motion handling to shared Presence. Closed content stays mounted but hidden and inert; expansion does not animate layout.",
     "targets": [
       "react-vite"
     ],
@@ -27,20 +27,12 @@
   "dependencies": {
     "requires": [
       {
-        "asset": "foundations.tokens",
-        "reason": "Every spacing, size, and radius value resolves to a declared ramp rather than a literal."
-      },
-      {
-        "asset": "hooks.use-reduced-motion",
-        "reason": "Motion policy is resolved through the shared hook so the preference can be overridden and tested."
+        "asset": "foundations.class-merge",
+        "reason": "Consumer class names are composed by the shared RCL class-name boundary."
       },
       {
         "asset": "motion.presence",
-        "reason": "Enter and exit lifecycle, interruption, and nesting are owned once rather than per animated component."
-      },
-      {
-        "asset": "hooks.use-disclosure",
-        "reason": "Expansion state uses the shared controlled contract."
+        "reason": "Shared Presence owns interruption, reduced motion, hidden-state semantics, and tokenized motion without adding local state or layout animation."
       }
     ]
   },
@@ -49,7 +41,6 @@
     "reduced-motion",
     "no-layout-animation",
     "motion-duration-conformance",
-    "status-announced",
     "keyboard-operable"
   ]
 }

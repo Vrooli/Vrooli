@@ -1,5 +1,7 @@
 import { node, slotNode, type Template } from "./spec";
 
+import { workbenchColor } from "../color-data";
+
 /** A neutral starting composition for new workspaces and HTML import defaults. */
 export const DEFAULT_TEMPLATE: Template = {
   id: "blank-workspace",
@@ -11,16 +13,15 @@ export const DEFAULT_TEMPLATE: Template = {
   display: "serif",
   radius: 16,
   palette: {
-    bg: "#111318",
-    surface: "#191c23",
-    surfaceAlt: "#222630",
-    ink: "#f4f5f7",
-    muted: "#9ca3af",
-    line: "#343945",
-    accent: "#c7f36b",
-    accentInk: "#18210b",
-    accentSoft: "rgba(199,243,107,.14)",
-    secondary: "#9bb6ff",
+    bg: workbenchColor("hex_111318"),
+    surface: workbenchColor("hex_191c23"),
+    surfaceAlt: workbenchColor("hex_222630"),
+    ink: workbenchColor("hex_f4f5f7"),
+    muted: workbenchColor("hex_9ca3af"),
+    line: workbenchColor("hex_343945"),
+    accent: workbenchColor("hex_c7f36b"),
+    accentInk: workbenchColor("hex_18210b"),
+    secondary: workbenchColor("hex_9bb6ff"),
   },
   spec: node("workspace.page", "page", { pad: 32 }, [
     node("workspace.intro", "stack", { gap: 12 }, [

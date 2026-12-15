@@ -56,15 +56,21 @@ type handler struct {
 	// checkVersion is the draft-publish preflight (`components check`); tests
 	// replace it, production asks the component authoring service.
 	checkVersion func(context.Context, string, string) (components.CheckComponentVersionResult, error)
-	appearanceMu sync.Mutex
-	evidenceMu   sync.Mutex
-	logger       interface{ Warn(string, ...any) }
+	evidenceMu sync.Mutex
+	logger     interface{ Warn(string, ...any) }
 }
 
 type (
 	skipCalibrationContextKey  struct{}
 	skipJobAdmissionContextKey struct{}
 	preparedSetsContextKey     struct{}
+	assetCheckProfileContextKey struct{}
+	assetCheckVersionContextKey struct{}
+)
+
+const (
+	assetCheckProfilePublish = "publish"
+	assetCheckProfileEdit    = "edit"
 )
 
 // sqlExecutor is the small request-aware database surface catalog needs.
@@ -373,7 +379,9 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 	{
 		report, reused, testErr = h.reusableCheckTest(ctx, testRequest)
 		if testErr == nil && !reused {
-			addStage("tests", "stale", "no fresh report exists; run `react-component-library asset record-check` after the capture route is cleared", testStart)
+			// Gate evidence cannot substitute for the version-specific browser report.
+			detail := fmt.Sprintf("No fresh component report exists. Once the target and BAS capture route are cleared, run `react-component-library components test %s --version %s --json`.", testRequest.ComponentID, testRequest.Version)
+			addStage("tests", "stale", detail, testStart)
 			packageStart := time.Now()
 			packageResp, packageErr := h.runCheckGate(ctx, "dist-resolution", assetID)
 			if packageErr != nil {
@@ -749,7 +757,7 @@ func (h *handler) calibrateGate(ctx context.Context, gate string, definition cat
 	skipCalibration, _ := ctx.Value(skipCalibrationContextKey{}).(bool)
 	calibration := gates.CalibrationReport{}
 	runner := gates.GateRunnerFor(gate)
-	if runner != nil && !skipCalibration && !appearanceGate(gate) {
+	if runner != nil && !skipCalibration {
 		var err error
 		calibration, err = gates.Calibrate(h.repoRoot, gate, runner)
 		if err != nil {
@@ -780,9 +788,6 @@ func calibrationResultsProto(calibration gates.CalibrationReport) []*catalogv1.C
 }
 
 func (h *handler) executeCatalogGate(ctx context.Context, gate, assetID string, definition catalogcoverage.GateDefinition, runner gates.GateRunner, persistEvidence bool) (gates.Result, error) {
-	if appearanceGate(gate) {
-		return h.runAppearanceGate(ctx, gate, strings.TrimSpace(assetID), definition, persistEvidence)
-	}
 	if runner == nil {
 		return gates.UnmeasuredGate(h.repoRoot)
 	}
@@ -867,9 +872,17 @@ func (h *handler) persistGateEvidence(ctx context.Context, gate string, definiti
 	return len(rows), nil
 }
 
+func gateIsBlocking(ctx context.Context, configured bool) bool {
+	if !configured {
+		return false
+	}
+	profile, _ := ctx.Value(assetCheckProfileContextKey{}).(string)
+	return profile != assetCheckProfileEdit
+}
+
 func buildGateResponse(ctx context.Context, gate string, definition catalogcoverage.GateDefinition, result gates.Result, response *catalogv1.RunGateResponse, nonDiscriminating bool, evidenceRowsWritten int) {
 	severity := "error"
-	if !gateIsBlocking(ctx, gate, definition.Blocking) {
+	if !gateIsBlocking(ctx, definition.Blocking) {
 		severity = "warning"
 	}
 	response.InspectedFiles = int32(result.Inspected)
@@ -1095,7 +1108,7 @@ func (h *handler) ensureQuarantines(definitions []catalogcoverage.GateDefinition
 		return nil
 	}
 	for _, definition := range definitions {
-		if !definition.Blocking || appearanceGate(definition.ID) {
+	if !definition.Blocking {
 			continue
 		}
 		calibration, err := gates.Calibrate(h.repoRoot, definition.ID, gates.GateRunnerFor(definition.ID))

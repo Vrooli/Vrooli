@@ -79,17 +79,9 @@ export function ReviewQueuePanel(props: Props) {
       />
       <PanelBody>
         <div className="wb-stack">
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 12,
-              alignItems: "flex-end",
-            }}
-          >
+          <div className="flex flex-wrap gap-space-xs [align-items:flex-end]">
             <Field label={t("workbench.review.severityFilter", { defaultValue: "Severity" })}>
-              <Select
-                style={{ minWidth: 150 }}
+              <Select className="[min-width:150px]"
                 value={severity}
                 onChange={(event) => {
                   setSeverity(Number(event.target.value));
@@ -118,8 +110,7 @@ export function ReviewQueuePanel(props: Props) {
             </Field>
 
             <Field label={t("workbench.review.statusFilter", { defaultValue: "Status" })}>
-              <Select
-                style={{ minWidth: 150 }}
+              <Select className="[min-width:150px]"
                 value={status}
                 onChange={(event) => {
                   setStatus(Number(event.target.value));
@@ -147,7 +138,7 @@ export function ReviewQueuePanel(props: Props) {
               </Select>
             </Field>
 
-            <div className="wb-field" style={{ flex: "2 1 240px", minWidth: 0 }}>
+            <div className="wb-field [flex:2_1_240px] [min-width:0]" >
               <span>{t("workbench.review.searchLabel", { defaultValue: "Search" })}</span>
               <SearchBox
                 value={searchText}
@@ -254,7 +245,7 @@ export function ReviewQueuePanel(props: Props) {
           )}
 
           {!loading && !error && rows.length > 0 ? (
-            <div className="wb-row-between" style={{ flexWrap: "wrap", gap: 8 }}>
+            <div className="wb-row-between [flex-wrap:wrap] [gap:8px]" >
               <span className="wb-muted wb-small" data-testid="review-range">
                 {t("workbench.review.range", {
                   defaultValue: "{{start}}–{{end}} of {{total}}",
@@ -269,7 +260,7 @@ export function ReviewQueuePanel(props: Props) {
                   pages: pageCount,
                 })}
               </span>
-              <div className="wb-row" style={{ gap: 8 }}>
+              <div className="wb-row [gap:8px]" >
                 <WbButton
                   variant="ghost"
                   size="sm"

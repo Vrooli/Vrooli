@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"react-component-library/internal/components"
 )
@@ -26,8 +27,8 @@ type StoryMeasurement struct {
 	// current report measured it.
 	Mount *MountReading
 	// Rows are the story's fixture readings other than the ones at a viewport
-	// width (the responsive gate owns those): its natural size, with a long word
-	// appended, and squeezed. Empty when no current report measured the story.
+	// width: its natural size, with a long word appended, and squeezed. Empty
+	// when no current report measured the story.
 	Rows []FixtureRow
 	// Aliases are the harness's direct tries of the option aliases this story
 	// carries: the story re-rendered with the prop at the aliased option and at
@@ -134,7 +135,7 @@ func libraryIDOfVersion(versionDir string) string {
 //
 // A twin is staged by the caller (blocking on an open draft); a contradiction
 // is blocking because the author said something the measurement refutes.
-func domTwinFindings(root, storyPath, assetID string, contract *components.StoryContract, hashes map[string]string) (twins, contradicted, declared []Finding) {
+func domTwinFindings(root, storyPath, assetID string, contract *components.StoryContract, analysis *components.StoryRenders, hashes map[string]string) (twins, contradicted, declared []Finding) {
 	version := filepath.Base(filepath.Dir(storyPath))
 	finding := func(code, message, remediation string) Finding {
 		return Finding{Code: code, AssetID: assetID, File: repoRel(root, storyPath), Message: fmt.Sprintf("%s: %s", version, message), Remediation: remediation, DocsRef: "docs/concepts/STORY-CONTRACT.md#distinctness"}
@@ -157,9 +158,17 @@ func domTwinFindings(root, storyPath, assetID string, contract *components.Story
 			// An inert story puts its option into coverage without showing anything of
 			// its own, so the claim must be confirmed: with no current measurement of it
 			// and the story it names, it is unverified, which blocks an open draft.
+			advice := "Run the component tests when capture is cleared to verify both stories draw the same thing."
+			if story.Axis != "" {
+				left, right := analysis.Render(story.ID), analysis.Render(story.Inert.SameAs)
+				changed := append(otherStoryArgs(left, right, story.Axis), left.DifferingInputs(right)...)
+				if len(changed) > 0 {
+					advice = fmt.Sprintf("Besides %s, these inputs differ from %q: %s. Align unrelated inputs before capture. %s", story.Axis, story.Inert.SameAs, strings.Join(changed, ", "), advice)
+				}
+			}
 			twins = append(twins, finding("catalog.story_inert_unverified",
 				fmt.Sprintf("story %q is declared inert (same as %q), but no current component test measured what both draw (%s)", story.ID, story.Inert.SameAs, story.Inert.Reason),
-				"Run the component tests so the harness measures both stories; the declaration holds when they draw the same thing."))
+				advice))
 			continue
 		}
 		if hash == "" {

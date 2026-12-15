@@ -177,7 +177,23 @@ func (s PropSurface) StoryFields() []StoryField {
 func (f PropField) StoryField() StoryField {
 	field := StoryField{Path: f.Path, Label: f.Label, Kind: f.Kind, Required: f.Required}
 	if f.Default != "" {
-		if raw, err := json.Marshal(f.Default); err == nil {
+		var value any = f.Default
+		switch f.Kind {
+		case StoryFieldBoolean:
+			if parsed, err := strconv.ParseBool(f.Default); err == nil {
+				value = parsed
+			}
+		case StoryFieldNumber:
+			if parsed, err := strconv.ParseFloat(f.Default, 64); err == nil {
+				value = parsed
+			}
+		case StoryFieldObject, StoryFieldArray, StoryFieldStructured:
+			var parsed any
+			if json.Unmarshal([]byte(f.Default), &parsed) == nil {
+				value = parsed
+			}
+		}
+		if raw, err := json.Marshal(value); err == nil {
 			field.Default = raw
 		}
 	}
@@ -279,6 +295,8 @@ func (d *PropSurfaceDeriver) Derive(ctx context.Context, versionDirs ...string) 
 	propSurfaceMu.Lock()
 	defer propSurfaceMu.Unlock()
 	result := make(map[string]PropSurface, len(versionDirs))
+	// A tooling change can invalidate a prior result even for untouched assets.
+	toolDigest := dependencyDigest([]string{d.tool})
 	digests := make(map[string]string, len(versionDirs))
 	var pending []string
 	for _, dir := range versionDirs {
@@ -290,6 +308,7 @@ func (d *PropSurfaceDeriver) Derive(ctx context.Context, versionDirs ...string) 
 		if err != nil {
 			return nil, err
 		}
+		digest += toolDigest
 		digests[abs] = digest
 		if cached, ok := propSurfaceCache[abs]; ok && cached.digest == digest && cached.dependencies == dependencyDigest(cached.surface.Dependencies) {
 			result[abs] = cached.surface

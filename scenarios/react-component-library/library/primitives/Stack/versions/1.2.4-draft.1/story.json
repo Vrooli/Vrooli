@@ -38,6 +38,19 @@
       ],
       "role": "boundary",
       "mode": "live"
+    },
+    {
+      "id": "compact-rows",
+      "name": "Compact rows keep their gap",
+      "args": {},
+      "composition": {
+        "specimen": { "module": "./story.tsx", "export": "CompactRows" }
+      },
+      "expect": [
+        { "kind": "layout", "selector": "[data-testid='compact-stack']", "minHeight": 33, "noOverflow": true }
+      ],
+      "role": "boundary",
+      "mode": "live"
     }
   ],
   "title": "Stack"

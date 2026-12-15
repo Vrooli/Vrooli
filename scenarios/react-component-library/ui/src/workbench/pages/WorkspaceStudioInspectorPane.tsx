@@ -18,7 +18,7 @@ import { useWorkspaceStudio } from "../studio/useWorkspaceStudio";
 import { proposeWorkspacePatch } from "../studio/workspaceAssist";
 import { setProp, updateNode, type TemplateNode, type TemplateNodeType } from "../templates/spec";
 import type { Coverage } from "../studio/rcl";
-import type { StateAudit } from "../studio/checks";
+import type { StateAudit } from "../studio/stateRule";
 
 interface WorkspaceStudioInspectorPaneProps {
   studio: ReturnType<typeof useWorkspaceStudio>;

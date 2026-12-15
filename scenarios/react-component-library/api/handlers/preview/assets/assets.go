@@ -13,7 +13,7 @@ import (
 	"sync"
 )
 
-//go:embed harness.js harness.css story-evaluator.js fixture-checks.js story-sheet.css story-sheet.js axe-evidence.js owned-jsx-runtime.js owned-react.js
+//go:embed harness.js harness.css story-evaluator.js fixture-checks.js relative-luminance.js story-sheet.css story-sheet.js axe-evidence.js owned-jsx-runtime.js owned-react.js
 var files embed.FS
 
 // measuringAssets are the files whose behavior decides a fixture's verdicts:
@@ -26,7 +26,7 @@ var files embed.FS
 // through MeasurementDigest.
 var measuringAssets = []string{
 	"harness.js", "harness.css", "story-sheet.js", "story-sheet.css",
-	"story-evaluator.js", "fixture-checks.js", "axe-evidence.js", "owned-jsx-runtime.js", "owned-react.js",
+	"story-evaluator.js", "fixture-checks.js", "relative-luminance.js", "axe-evidence.js", "owned-jsx-runtime.js", "owned-react.js",
 }
 
 // Must returns an embedded asset's text. An asset missing from the binary is a

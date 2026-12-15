@@ -11,7 +11,7 @@
     }
   ],
   "displayName": "Page Section",
-  "draft": "",
+  "draft": "0.1.2-draft.1",
   "entry": "PageSectionDraftSource.tsx",
   "kind": "control",
   "latest": "0.1.1",

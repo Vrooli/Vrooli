@@ -131,7 +131,7 @@ export function FixtureTile({
           <ExternalLink aria-hidden size={13} />
         </Link>
       </div>
-      <div className="wb-bench-surface" style={{ width: paint.width, height: paint.height }}>
+      <div className="wb-bench-surface" style={{ width: `${paint.width}px`, height: `${paint.height}px` }}>
         {status === "loading" && !measured ? (
           <span className="wb-bench-paint-status" role="status">
             {t("workbench.component.fixtureLoading", { defaultValue: "Loading specimen…" })}
@@ -150,10 +150,7 @@ export function FixtureTile({
         ) : null}
         <div
           className="wb-bench-paint"
-          style={{
-            transform: `translate(${-paint.x}px, ${-paint.y}px)`,
-            filter: filter || undefined,
-          }}
+          style={{ transform: `translate(${-paint.x}px, ${-paint.y}px)`, filter: filter || undefined }}
         >
           <FixtureFrame
             assetId={asset.id}

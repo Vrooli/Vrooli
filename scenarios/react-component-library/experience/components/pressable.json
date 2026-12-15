@@ -6,7 +6,7 @@
     "id": "pressable",
     "title": "Pressable",
     "purpose": "Shared press behavior with stable ready and pending geometry.",
-    "storyRef": "../../library/components/Pressable/versions/1.0.7/story.json"
+    "storyRef": "react-component-library:Pressable"
   },
   "states": [
     {
@@ -33,18 +33,30 @@
       "type": "element-present",
       "statement": "Pressable exposes an operable named control.",
       "tier": "machine",
-      "elements": ["control"],
-      "states": ["default", "pending"]
+      "elements": [
+        "control"
+      ],
+      "states": [
+        "default",
+        "pending"
+      ]
     },
     {
       "id": "pending-contract",
       "type": "manual-review",
       "statement": "Pressable preserves bounded tone and pending behavior without resizing ready or icon-only controls.",
       "tier": "manual",
-      "states": ["default", "pending"]
+      "states": [
+        "default",
+        "pending"
+      ]
     }
   ],
   "bindings": {
-    "elements": { "control": { "selector": "[data-rcl-pressable]" } }
+    "elements": {
+      "control": {
+        "selector": "[data-rcl-pressable]"
+      }
+    }
   }
 }

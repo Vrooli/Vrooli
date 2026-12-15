@@ -14,6 +14,8 @@ import { loadComponentBundle } from "../data";
 import type { Template } from "../templates/spec";
 import { readLegacyTemplateForMigration } from "../templates/readLegacyTemplate";
 
+import { workbenchColor } from "../color-data";
+
 vi.mock("../data", () => ({
   loadComponentBundle: vi.fn().mockResolvedValue({
     stories: [
@@ -56,16 +58,16 @@ const legacyTemplate: Template = {
   slotHint: "Hero",
   idea: "A saved browser-only composition",
   palette: {
-    bg: "#fff",
-    surface: "#fff",
-    surfaceAlt: "#eee",
-    ink: "#111",
-    muted: "#666",
-    line: "#ddd",
-    accent: "#f80",
-    accentInk: "#111",
-    accentSoft: "#fee",
-    secondary: "#08f",
+    bg: workbenchColor("hex_fff"),
+    surface: workbenchColor("hex_fff"),
+    surfaceAlt: workbenchColor("hex_eee"),
+    ink: workbenchColor("hex_111"),
+    muted: workbenchColor("hex_666"),
+    line: workbenchColor("hex_ddd"),
+    accent: workbenchColor("hex_f80"),
+    accentInk: workbenchColor("hex_111"),
+    accentSoft: workbenchColor("hex_fee"),
+    secondary: workbenchColor("hex_08f"),
   },
   display: "sans",
   radius: 12,

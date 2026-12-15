@@ -21,6 +21,7 @@ export function renderMediaNode(state: NodeRenderState): ReactNode {
           key={node.id}
           {...attrs}
           aria-hidden
+          className={cx("tpl-spacer", attrs.className)}
           style={{ height: typeof props.h === "number" ? props.h : 16, ...sourceStyle }}
         />
       );
@@ -114,30 +115,29 @@ export function renderMediaNode(state: NodeRenderState): ReactNode {
       const raw = typeof props.src === "string" ? props.src : "";
       const src = raw.startsWith("/") ? `${API_BASE.replace(/\/$/, "")}${raw}` : raw;
       const fit = props.fit === "contain" ? "contain" : "cover";
+      const importedHeight = sourceStyle?.height;
+      const height =
+        typeof importedHeight === "number"
+          ? `${importedHeight}px`
+          : importedHeight ?? `${typeof props.h === "number" ? props.h : 220}px`;
       return (
         <figure
           key={node.id}
           {...attrs}
-          className={cx("tpl-image", attrs.className)}
-          style={{
-            height: typeof props.h === "number" ? props.h : 220,
-            // Imported artwork often sits in a vertically constrained flex
-            // stack. Preserve its authored height so the illustration cannot
-            // collapse and leave a blank gap in the composition.
-            flexShrink: sourceStyle?.height !== undefined ? 0 : undefined,
-            // Imported source images often represent transparent SVG artwork,
-            // not a framed RCL image card. The source declarations win when
-            // the authored layer explicitly supplies a background or radius.
-            ...(sourceStyle ? { background: "transparent", borderRadius: 0 } : {}),
-            ...sourceStyle,
-          }}
+          className={cx(
+            "tpl-image",
+            sourceStyle && "has-imported-style",
+            sourceStyle?.height !== undefined && "has-imported-height",
+            attrs.className,
+          )}
+          style={{ height, ...sourceStyle }}
         >
           {src ? (
             <img
               src={src}
               alt={typeof props.alt === "string" ? props.alt : ""}
               loading="lazy"
-              style={{ objectFit: fit }}
+              className={`is-${fit}`}
             />
           ) : (
             <span className="tpl-image-empty">{ctx.labels.imageEmpty}</span>

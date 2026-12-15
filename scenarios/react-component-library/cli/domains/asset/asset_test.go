@@ -1,7 +1,9 @@
 package asset
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -283,4 +285,20 @@ func TestBuildDerivedCatalogScopesRefreshToRequestedAsset(t *testing.T) {
 	require.ErrorContains(t, buildDerivedCatalog(root, "asset.missing"), "no library implementation")
 	writeImplementation(t, root, "Duplicate", "asset.one")
 	require.ErrorContains(t, buildDerivedCatalog(root, "asset.one"), "multiple implementations")
+}
+
+func TestCheckOutputShowsBlockingGuidanceAndKeepsMachineReportIntact(t *testing.T) {
+	report := &catalogv1.CheckAssetResponse{Verdict: "STALE_TESTS", Findings: []*catalogv1.GateFinding{
+		{Code: "catalog.story_inert_unverified", Blocking: true, Message: "Unverified comparison", Remediation: "Align items before capture."},
+		{Code: "advice", Message: "Optional detail"},
+	}}
+	var output bytes.Buffer
+	require.NoError(t, writeCheck(&output, report, false))
+	require.Contains(t, output.String(), "Unverified comparison")
+	require.Contains(t, output.String(), "Align items before capture.")
+	require.NotContains(t, output.String(), "Optional detail")
+	output.Reset()
+	require.NoError(t, writeCheck(&output, report, true))
+	require.True(t, json.Valid(output.Bytes()))
+	require.Contains(t, output.String(), "Optional detail")
 }

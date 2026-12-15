@@ -117,3 +117,16 @@ func TestStoryDistinctnessBlocksTwinsOnAnOpenDraftOnly(t *testing.T) {
 		t.Fatalf("a released version's twin is routed, not blocking: %+v", released)
 	}
 }
+
+func TestInertComparisonIdentifiesUnrelatedInputsBeforeCapture(t *testing.T) {
+	stories := strings.Replace(domTwinStories, `"role":"axis","axis":"tone"`, `"role":"axis","axis":"tone","inert":{"sameAs":"default","reason":"tone only changes an unused CSS variable here"}`, 1)
+	stories = strings.Replace(stories, `"args":{"tone":"quiet"}`, `"args":{"tone":"quiet","items":[{"status":"Needs review"}]}`, 1)
+	stories = strings.Replace(stories, `"args":{"tone":"loud"}`, `"args":{"tone":"loud","items":[{}],"query":"new"}`, 1)
+	result := distinctnessAt(t, "1.0.1-draft.1", `"latest":"1.0.0","draft":"1.0.1-draft.1"`, stories, nil)
+	for _, finding := range result.Findings {
+		if finding.Code == "catalog.story_inert_unverified" && strings.Contains(finding.Remediation, `Besides tone, these inputs differ from "default": items, query.`) {
+			return
+		}
+	}
+	t.Fatalf("missing comparison guidance: %+v", result.Findings)
+}

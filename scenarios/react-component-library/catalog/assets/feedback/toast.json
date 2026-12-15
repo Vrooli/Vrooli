@@ -9,7 +9,9 @@
     "surface": "raised",
     "domain": "feedback",
     "description": "The transient notification rendered through the shared toast service, with queueing, deduplication, in-place updates, action affordances, timeout policy, and announcement.",
-    "targets": ["react-vite"],
+    "targets": [
+      "react-vite"
+    ],
     "slot": "ui-primitive",
     "delivery": "adopted",
     "target": {
@@ -57,8 +59,5 @@
     "transition-class-conformance",
     "safe-area-respected"
   ],
-  "beauty": {
-    "avoid": ["toast-as-only-error-record"]
-  },
   "rationale": "Deliberately constrained to transient confirmation and background results. A blocking failure recorded only in a toast the user can miss is the anti-pattern this entry names explicitly."
 }

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test-utils";
 import { DEFAULT_TEMPLATE } from "../templates/library";
 import { seedFrames } from "./model";
-import { emptyAudit } from "./checks";
+import { emptyAudit } from "./frameAudit";
 import { StudioCanvas } from "./StudioCanvas";
 import type { DesignDocument } from "../design-types";
 

@@ -1,0 +1,117 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "kind": "text",
+        "path": "accept"
+      },
+      {
+        "kind": "text",
+        "path": "children"
+      },
+      {
+        "default": false,
+        "kind": "boolean",
+        "path": "disabled"
+      },
+      {
+        "default": false,
+        "kind": "boolean",
+        "path": "multiple"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "accept": "application/json,.json",
+        "children": "Import JSON",
+        "disabled": false,
+        "multiple": false
+      },
+      "description": "A keyboard-accessible action opens the hidden file picker and keeps the caller in control of the selected FileList.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Import JSON"
+        },
+        {
+          "attribute": "accept",
+          "kind": "attribute",
+          "selector": "input[type=file]",
+          "value": "application/json,.json"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Choose a file",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "accept": "application/json,.json",
+        "children": "Import JSON",
+        "disabled": true,
+        "multiple": false
+      },
+      "description": "The action cannot open its file picker while disabled.",
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "button",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled picker",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "accept": "application/json,.json",
+        "children": "Import JSON files",
+        "disabled": false,
+        "multiple": true
+      },
+      "description": "The picker can preserve more than one selected file when requested.",
+      "expect": [
+        {
+          "attribute": "multiple",
+          "kind": "attribute",
+          "selector": "input[type=file]",
+          "value": ""
+        }
+      ],
+      "id": "multiple-files",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Multiple files",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    }
+  ]
+}

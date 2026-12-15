@@ -1,5 +1,5 @@
-import { MessageList as MessageListV100 } from "@vrooli/react-component-library/MessageList/1.0.0";
-import { MessageList as MessageListV111 } from "@vrooli/react-component-library/MessageList/1.1.1";
+import { MessageList as MessageListV100 } from "@vrooli/react-component-library/MessageList/1";
+import { MessageList as MessageListV111 } from "@vrooli/react-component-library/MessageList/1";
 
 /** Models a consumer page that intentionally composes two exact library releases. */
 export function VersionedMessageLists() {

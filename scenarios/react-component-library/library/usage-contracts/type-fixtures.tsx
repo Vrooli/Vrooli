@@ -118,7 +118,7 @@ type Repeat<
   : Repeat<Item, Count, [...Items, Item]>;
 type ThirteenOptions = Repeat<{ value: string; label: string }, 13>;
 export type CollectionLimitRejectsThirteen = ContractCollectionItems<
-  "react-component-library:AsyncOptionsField@1.0.13",
+  "react-component-library:AsyncOptionsField@1.0.15",
   "initialOptions",
   ThirteenOptions
 >;

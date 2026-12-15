@@ -16,6 +16,8 @@ import { loader } from "@monaco-editor/react";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import TypeScriptWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 
+import { workbenchColor } from "../color-data";
+
 self.MonacoEnvironment = {
   getWorker(_workerID, label) {
     if (label === "typescript" || label === "javascript") {
@@ -61,18 +63,18 @@ monaco.editor.defineTheme("rcl-nocturne", {
     { token: "delimiter", foreground: "8b8698" },
   ],
   colors: {
-    "editor.background": "#0b0a0f",
-    "editor.foreground": "#e7e4ef",
-    "editorLineNumber.foreground": "#48445a",
-    "editorLineNumber.activeForeground": "#b7b1c8",
-    "editor.selectionBackground": "#5b4b8a66",
-    "editor.lineHighlightBackground": "#17151f",
-    "editorCursor.foreground": "#c8a8ff",
-    "editorIndentGuide.background1": "#211e2c",
-    "editorWidget.background": "#14121c",
-    "editorSuggestWidget.background": "#14121c",
-    "editorSuggestWidget.selectedBackground": "#2a2438",
-    "scrollbarSlider.background": "#2b273966",
+    "editor.background": workbenchColor("hex_0b0a0f"),
+    "editor.foreground": workbenchColor("hex_e7e4ef"),
+    "editorLineNumber.foreground": workbenchColor("hex_48445a"),
+    "editorLineNumber.activeForeground": workbenchColor("hex_b7b1c8"),
+    "editor.selectionBackground": workbenchColor("hex_5b4b8a66"),
+    "editor.lineHighlightBackground": workbenchColor("hex_17151f"),
+    "editorCursor.foreground": workbenchColor("hex_c8a8ff"),
+    "editorIndentGuide.background1": workbenchColor("hex_211e2c"),
+    "editorWidget.background": workbenchColor("hex_14121c"),
+    "editorSuggestWidget.background": workbenchColor("hex_14121c"),
+    "editorSuggestWidget.selectedBackground": workbenchColor("hex_2a2438"),
+    "scrollbarSlider.background": workbenchColor("hex_2b273966"),
   },
 });
 

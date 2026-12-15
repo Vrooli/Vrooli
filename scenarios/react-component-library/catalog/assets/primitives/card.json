@@ -66,11 +66,5 @@
       "footer"
     ]
   },
-  "beauty": {
-    "avoid": [
-      "uniform-card-grid",
-      "card-wrapping-page-sections"
-    ]
-  },
   "rationale": "The most over-used asset in any library and the one most responsible for surfaces that look generic. Its catalog entry carries the restraint constraint explicitly so the default is not to reach for it."
 }

@@ -8,7 +8,7 @@
     "kind": "component",
     "surface": "raised",
     "domain": "controls",
-    "description": "The async-aware action progressing through idle, pending, progress, success, failure, retry, and cancellation without the consumer writing any glue, while holding stable dimensions throughout.",
+    "description": "The async-aware action progressing through idle, pending, progress, success, failure, retry, and cancellation without the consumer writing any glue, while holding stable dimensions throughout. Optional signature moment: The button acknowledges on the same frame it is pressed and holds its exact width through pending, success, and settle, so a toolbar never reflows while work is running.",
     "targets": [
       "react-vite"
     ],
@@ -53,10 +53,5 @@
     "success",
     "request-error",
     "retry"
-  ],
-  "beauty": {
-    "signatureMoment": {
-      "description": "The button acknowledges on the same frame it is pressed and holds its exact width through pending, success, and settle, so a toolbar never reflows while work is running."
-    }
-  }
+  ]
 }

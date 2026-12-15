@@ -41,12 +41,18 @@ describe("Card primitives", () => {
     expect(screen.getByTestId("title").className).toContain("custom-title");
     expect(screen.getByTestId("description").tagName).toBe("P");
     expect(screen.getByTestId("description").className).toContain("custom-description");
+    expect(screen.getByTestId("content").className).toContain("rcl-card__content");
     expect(screen.getByTestId("content").className).toContain("custom-content");
 
     // Children render through every wrapper.
     expect(screen.getByTestId("title")).toHaveTextContent("Title");
     expect(screen.getByTestId("description")).toHaveTextContent("Description");
     expect(screen.getByTestId("content")).toHaveTextContent("Body");
+  });
+
+  it("supports the heading level required by the page outline", () => {
+    renderWithProviders(<CardTitle as="h2">Section title</CardTitle>);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Section title");
   });
 
   it("passes arbitrary DOM props through to the underlying element", () => {
@@ -56,5 +62,6 @@ describe("Card primitives", () => {
       </Card>,
     );
     expect(screen.getByRole("group", { name: "panel" })).toBeInTheDocument();
+    expect(screen.getByText("content")).toBeInTheDocument();
   });
 });

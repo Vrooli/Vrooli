@@ -23,7 +23,7 @@ const (
 	StageEvidence Stage = "experience_evidence"
 	// StageFixture holds the harness's visual measurements of each fixture (see
 	// fixture_checks.go): per story, one natural-size result plus one result
-	// for every width in MeasuredWidthsPx, plus one stress reading and one
+	// for every registered width, plus one stress reading and one
 	// squeezed reading and, on the story that carries the contract's option aliases, one
 	// reading per aliased option, all sharing the story as Subject. Result.FixtureWidth,
 	// Result.FixtureStress, Result.FixtureSqueeze and Result.FixtureAlias tell them
@@ -134,7 +134,7 @@ type StoryExecution struct {
 	FixtureChecks     *FixtureChecks
 	FixtureChecksNote string
 	// WidthChecks are the readings the harness took of the same story at each
-	// requested viewport width (MeasuredWidthsPx), in the same page visit. A
+	// requested viewport width, in the same page visit. A
 	// reading the harness did not deliver, or delivered unreadably, is absent:
 	// the consumer sees the width as not measured, never as passed.
 	WidthChecks []*FixtureChecks
@@ -150,6 +150,9 @@ type StoryExecution struct {
 	// option aliases (only on the story that carries them), one per aliased
 	// option, in the same page visit.
 	AliasChecks []*FixtureChecks
+	// EnvironmentChecks are the same story measured in RTL and reduced-motion
+	// environments during the original page visit.
+	EnvironmentChecks []*FixtureChecks
 }
 
 // StoryAxeResults is the sanitized, versioned output produced by the isolated
@@ -396,6 +399,39 @@ type storyOutcome struct {
 	artifacts []Artifact
 }
 
+// Only one iframe owns keyboard focus. Retain the review sheet for every
+// story, but never make focus assertions compete with sibling frames.
+func reviewSheetGroups(stories []components.StoryDefinition) [][]string {
+	var groups [][]string
+	var batch []string
+	flush := func() {
+		if len(batch) > 0 {
+			groups = append(groups, batch)
+			batch = nil
+		}
+	}
+	for _, story := range stories {
+		focus := false
+		for _, expect := range story.Expect {
+			if strings.Contains(expect.Selector, ":focus") {
+				focus = true
+				break
+			}
+		}
+		if focus {
+			flush()
+			groups = append(groups, []string{story.ID})
+			continue
+		}
+		batch = append(batch, story.ID)
+		if len(batch) == 4 {
+			flush()
+		}
+	}
+	flush()
+	return groups
+}
+
 func (r Runner) contractStoryResults(ctx context.Context, asset components.Component, version components.ComponentVersion, story components.StoryContract) ([]Result, []Artifact, error) {
 	results := []Result{{Stage: StageContract, AssetLibraryID: asset.LibraryID, Version: version.Version, Verdict: VerdictPassed, Message: "validated story contract accepted"}}
 	artifacts := make([]Artifact, 0, len(story.Stories)*4+1)
@@ -409,14 +445,7 @@ func (r Runner) contractStoryResults(ctx context.Context, asset components.Compo
 		artifacts = append(artifacts, outcome.artifacts...)
 	}
 	if sheetExecutor, ok := r.Executor.(StorySheetExecutor); ok && len(story.Stories) > 1 && story.Kind != components.StoryKindPage {
-		storyIDs := make([]string, 0, len(story.Stories))
-		for _, definition := range story.Stories {
-			storyIDs = append(storyIDs, definition.ID)
-		}
-		var groups [][]string
-		for start := 0; start < len(storyIDs); start += 4 {
-			groups = append(groups, storyIDs[start:min(start+4, len(storyIDs))])
-		}
+		groups := reviewSheetGroups(story.Stories)
 		sheets := make([]storyOutcome, len(groups))
 		ForEach(ctx, len(groups), concurrent, func(i int) {
 			sheets[i] = r.sheetOutcome(ctx, sheetExecutor, asset, version, groups[i])
@@ -486,6 +515,9 @@ func (r Runner) storyOutcome(ctx context.Context, asset components.Component, ve
 		}
 		for _, reading := range execution.AliasChecks {
 			results = append(results, aliasFixtureResult(asset, version, definition, reading))
+		}
+		for _, reading := range execution.EnvironmentChecks {
+			results = append(results, environmentFixtureResult(asset, version, definition, reading))
 		}
 	}
 	return storyOutcome{results: results, artifacts: execution.Artifacts}

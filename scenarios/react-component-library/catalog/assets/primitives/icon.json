@@ -43,10 +43,5 @@
     "icon-weight-consistency",
     "accessible-naming",
     "forced-colors-legibility"
-  ],
-  "beauty": {
-    "avoid": [
-      "icon-without-accessible-name"
-    ]
-  }
+  ]
 }

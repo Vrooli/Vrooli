@@ -21,8 +21,12 @@ describe("TargetOutlines", () => {
     );
     const marks = screen.getByTestId("target-outlines").querySelectorAll<HTMLElement>(".ic-mark");
     expect(marks).toHaveLength(2);
-    expect(marks[0]).toHaveStyle({ left: "14px", top: "26px", width: "30px", height: "28px" });
+    expect((marks[0] as HTMLElement).style.left).toBe("14px");
+    expect((marks[0] as HTMLElement).style.top).toBe("26px");
+    expect((marks[0] as HTMLElement).style.width).toBe("30px");
+    expect((marks[0] as HTMLElement).style.height).toBe("28px");
     // Never collapses to nothing: a sub-pixel box is still outlined.
-    expect(marks[1]).toHaveStyle({ width: "1px", height: "1px" });
+    expect((marks[1] as HTMLElement).style.width).toBe("1px");
+    expect((marks[1] as HTMLElement).style.height).toBe("1px");
   });
 });

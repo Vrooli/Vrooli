@@ -15,7 +15,7 @@ import { DeviceFrame } from "../component/DeviceFrame";
 import { deviceChromeVisibility } from "../component/sourceDeviceChrome";
 import { TemplateRenderer } from "../templates/TemplateRenderer";
 import { DEVICE_KEY, DEVICE_NAME, FRAME_SIZE, frameTemplate } from "./model";
-import type { FrameAuditMap } from "./checks";
+import type { FrameAuditMap } from "./frameAudit";
 import { cx } from "../cx";
 
 const DEVICE_ICON = {

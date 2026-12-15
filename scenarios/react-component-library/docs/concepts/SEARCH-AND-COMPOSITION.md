@@ -273,9 +273,8 @@ on use.
 
 ## Evidence
 
-- Captures: `docs/mockups/assets/*.png`, 2026-11-19, 1440×900 and 390×844.
-- Options: [search-options.html](../mockups/search-options.html).
-- Maturing IA/model prototype: [workbench-maturation.html](../mockups/workbench-maturation.html) and [WORKBENCH-MATURATION.md](WORKBENCH-MATURATION.md).
+- The 2026-11-19 screenshots and interactive prototypes were retired under RCL-50; the remaining authoring-entry question is tracked in the [RCL debt ledger](../studio/DEBT.md).
+- Current workbench direction: [DESIGN.md](../../DESIGN.md). The old prototype paths now resolve to short archive notices.
 - Sources (discovery snapshot): `catalog/assets/templates/`,
   `api/internal/catalogsearch/index.go`,
   `ui/src/workbench/WorkbenchShell.tsx`,

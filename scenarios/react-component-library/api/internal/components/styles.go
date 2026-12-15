@@ -49,28 +49,47 @@ func LoadDesignStyles(_ context.Context, root string) ([]DesignStyle, error) {
 		if !entry.IsDir() || strings.HasPrefix(entry.Name(), "_") {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(root, entry.Name(), "metadata.json"))
+		raw, err := os.ReadFile(filepath.Join(root, entry.Name(), "kit.json"))
+		if os.IsNotExist(err) {
+			continue
+		}
 		if err != nil {
-			return nil, fmt.Errorf("read design metadata %q: %w", entry.Name(), err)
+			return nil, fmt.Errorf("read design kit %q: %w", entry.Name(), err)
 		}
 		var mf struct {
-			ID       string   `json:"id"`
-			Name     string   `json:"name"`
-			Tags     []string `json:"tags"`
-			Adapters map[string]struct {
+			Schema         string   `json:"$schema"`
+			ID             string   `json:"id"`
+			Name           string   `json:"name"`
+			Version        string   `json:"version"`
+			Extends        string   `json:"extends"`
+			Default        bool     `json:"default"`
+			Feel           []string `json:"feel"`
+			Aesthetics     []string `json:"aesthetics"`
+			Density        string   `json:"density"`
+			Modes          []string `json:"modes"`
+			Type           string   `json:"type"`
+			Radius         string   `json:"radius"`
+			Motion         string   `json:"motion"`
+			Imagery        string   `json:"imagery"`
+			Avoid          []string `json:"avoid"`
+			SurfaceProfile string   `json:"surfaceProfile"`
+			Adapters       map[string]struct {
+				Path     string   `json:"path"`
 				Supports []string `json:"supports"`
 			} `json:"adapters"`
 		}
-		if err := json.Unmarshal(raw, &mf); err != nil {
-			return nil, fmt.Errorf("parse design metadata %q: %w", entry.Name(), err)
+		decoder := json.NewDecoder(strings.NewReader(string(raw)))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&mf); err != nil {
+			return nil, fmt.Errorf("parse design kit %q: %w", entry.Name(), err)
 		}
 		style := DesignStyle{
 			ID:   strings.TrimSpace(mf.ID),
 			Name: strings.TrimSpace(mf.Name),
-			Tags: append([]string(nil), mf.Tags...),
+			Tags: append([]string(nil), mf.Feel...),
 		}
 		if style.ID == "" {
-			return nil, fmt.Errorf("design metadata %q: id required", entry.Name())
+			return nil, fmt.Errorf("design kit %q: id required", entry.Name())
 		}
 		for _, adapter := range mf.Adapters {
 			style.Supports = append(style.Supports, adapter.Supports...)
@@ -89,7 +108,7 @@ func defaultDesignRoot() (string, error) {
 	}
 	for depth, dir := 0, filepath.Clean(cwd); depth < 12; depth++ {
 		candidate := filepath.Join(dir, "templates", "design")
-		marker := filepath.Join(candidate, "vrooli-default", "metadata.json")
+		marker := filepath.Join(candidate, "vrooli-default", "kit.json")
 		raw, err := os.ReadFile(marker)
 		if err == nil {
 			var metadata struct {
@@ -115,5 +134,5 @@ func defaultDesignRoot() (string, error) {
 		}
 		dir = parent
 	}
-	return "", fmt.Errorf("resolve design root: canonical templates/design with vrooli-default/metadata.json not found within 12 parent directories of %q", cwd)
+	return "", fmt.Errorf("resolve design root: canonical templates/design with vrooli-default/kit.json not found within 12 parent directories of %q", cwd)
 }
