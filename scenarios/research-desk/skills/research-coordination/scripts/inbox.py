@@ -4,7 +4,8 @@
 Usage:
   inbox.py append <folder> --from SENDER --kind KIND [--source S] [--about A] (--body TEXT | --body-file F)
   inbox.py list <folder> [--json]
-  inbox.py drain <folder> --entry STAMP [--nth N] --did "<what you did>"
+  inbox.py drain <folder> --entry STAMP [--nth N] --did "<what you did>" [--execution-receipt FILE]
+  inbox.py fail  <folder> --entry STAMP --reason "<failure evidence>"
   inbox.py verdict <review folder> --topic T --source SOURCE (--body TEXT | --body-file F)
 
 <folder> holds INBOX.md: a topic folder, the research home (supervisor level) or the CEO's folder.
@@ -66,6 +67,68 @@ def entries(path: Path) -> tuple[str, list[dict]]:
     return pre, out
 
 
+def drained_entries(folder: Path) -> set[str]:
+    """Exact live entries whose effects were recorded in the inbox history."""
+    history = folder / "history" / "INBOX.md"
+    return {body for row in entries(history)[1] if (body := row["raw"].rstrip("\n").rpartition("\nActed: ")[0])}
+
+
+EXECUTION_RECEIPT_LINE = "\nExecution receipt: "
+
+
+def reviewed_answer_choices(text: str) -> list[str]:
+    return [key.strip() for key in re.findall(r"(?m)^Require reviewed Hub answer:([^\n]*)", text)]
+
+
+def requires_execution_receipt(body: str, folder: Path) -> bool:
+    choice = re.match(r"^[A-Z0-9][A-Z0-9_-]{0,127}: ([a-z0-9-]{1,32})(?=\s|$)", body)
+    locator = re.search(r"(?m)^Packet: (.+)$", body)
+    if not choice or not locator:
+        return False
+    packet = folder / Path(locator[1].strip()).expanduser()
+    try:
+        return choice[1] in reviewed_answer_choices(packet.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+
+
+def verified_execution_receipt(body: str, receipt: dict) -> dict:
+    """Validate the operation result against the exact approved Hub choice and packet hash."""
+    fields = {"operation_ref", "choice", "scope_sha256"}
+    if (not isinstance(receipt, dict) or set(receipt) != fields
+            or not all(isinstance(value, str) for value in receipt.values())
+            or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/@-]{0,254}", receipt["operation_ref"])):
+        raise ValueError("execution receipt needs operation_ref, choice and scope_sha256")
+    choice = re.match(r"^[A-Z0-9][A-Z0-9_-]{0,127}: ([a-z0-9-]{1,32})\b", body)
+    proof = re.search(
+        r"(?m)^Source: hub ask [A-Za-z0-9_-]+\n"
+        r"(?:Attachment notes \(exact path and text, JSON\): [^\n]*\n)?"
+        r"Hub resolution: answered \S+\nHub decision revision: (\d+)\n"
+        r"Reviewed packet SHA-256: ([0-9a-f]{64})\s*\Z", body,
+    )
+    if not choice or not proof:
+        raise ValueError("execution receipt requires an explicitly answered Hub revision and reviewed scope")
+    if receipt["choice"] != choice[1] or receipt["scope_sha256"] != proof[2]:
+        raise ValueError("execution receipt choice or scope differs from the reviewed Hub answer")
+    return receipt
+
+
+def split_effect(text: str) -> tuple[str, str, dict | None]:
+    """Recover the original inbox answer, its recorded action and optional verified receipt."""
+    body, marker, acted = text.rstrip("\n").rpartition("\nActed: ")
+    if not marker:
+        return "", "", None
+    acted_text, receipt_marker, encoded = acted.rpartition(EXECUTION_RECEIPT_LINE)
+    if receipt_marker:
+        try:
+            receipt = verified_execution_receipt(body.partition("\n")[2] if body.startswith("### ") else body,
+                                                 json.loads(encoded))
+        except (ValueError, json.JSONDecodeError):
+            return body, acted, None
+        return body, acted_text, receipt
+    return body, acted, None
+
+
 def append(path: Path, title: str, block: str) -> None:
     text = path.read_text(encoding="utf-8") if path.exists() else f"# {title}\n"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -89,6 +152,11 @@ def main(argv: list[str] | None = None) -> int:
     dp.add_argument("--entry", required=True, help="the entry's stamp, as `list` prints it")
     dp.add_argument("--nth", type=int, default=0, help="which of several entries sharing the stamp (1 = first)")
     dp.add_argument("--did", required=True)
+    dp.add_argument("--execution-receipt", type=Path, help="operation result JSON with operation_ref, choice and scope_sha256")
+    fp = sub.add_parser("fail")
+    fp.add_argument("folder")
+    fp.add_argument("--entry", required=True)
+    fp.add_argument("--reason", required=True)
     vp = sub.add_parser("verdict")
     vp.add_argument("folder")
     vp.add_argument("--topic", required=True)
@@ -129,11 +197,33 @@ def main(argv: list[str] | None = None) -> int:
             if len(hit) != 1:
                 return refuse(f"{len(hit)} entries carry the stamp {a.entry!r}; name one with --nth")
             e = hit[0]
+            receipt_line = ""
+            if requires_execution_receipt(e["body"], folder) and not a.execution_receipt:
+                return refuse("this reviewed choice requires --execution-receipt; record a failed attempt with inbox.py fail")
+            if a.execution_receipt:
+                if not e["valid"] or e["kind"] != "answer" or e["from"] != "operator":
+                    return refuse("an execution receipt requires an operator answer")
+                receipt = verified_execution_receipt(e["body"], json.loads(a.execution_receipt.read_text(encoding="utf-8")))
+                receipt_line = EXECUTION_RECEIPT_LINE + json.dumps(receipt, sort_keys=True, separators=(",", ":"))
             append(folder / "history" / "INBOX.md", f"Inbox history — {folder.name}",
-                   e["raw"].rstrip("\n") + f"\nActed: {' '.join(a.did.split())} ({now()})")
+                   e["raw"].rstrip("\n") + f"\nActed: {' '.join(a.did.split())} ({now()})" + receipt_line)
             path.write_text(pre.rstrip("\n") + "\n" + "".join("\n" + x["raw"].rstrip("\n") + "\n" for x in es if x is not e),
                             encoding="utf-8")
             print(f"drained {a.entry}")
+        elif a.cmd == "fail":
+            if not a.reason.strip():
+                return refuse("--reason must describe the confirmed execution failure")
+            path = folder / "INBOX.md"
+            pre, es = entries(path)
+            hit = [e for e in es if e["stamp"] == a.entry and e["kind"] == "answer"]
+            if len(hit) != 1:
+                return refuse(f"{len(hit)} answer entries carry the stamp {a.entry!r}; failure was not recorded")
+            if re.search(r"(?m)^Execution failure:", hit[0]["body"]):
+                return refuse(f"answer {a.entry!r} already has an execution failure receipt")
+            failed = hit[0]["raw"].rstrip("\n") + f"\nExecution failure: {' '.join(a.reason.split())}\n"
+            path.write_text(pre.rstrip("\n") + "\n" + "".join(
+                "\n" + (failed if e is hit[0] else e["raw"].rstrip("\n")) + "\n" for e in es), encoding="utf-8")
+            print(f"recorded execution failure for {a.entry}")
         else:
             if not TOPIC.match(a.topic):
                 return refuse(f"--topic {a.topic!r} is not a topic slug")

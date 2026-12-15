@@ -187,3 +187,76 @@ func TestALaunchWhoseGoalReadBackFailsIsDecidedByTheGoalRow(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// limited makes handRun a commission whose goal Codex marked usage_limited at
+// limitedAt with the account's quota resetting at resetAt, planned the way
+// home.Commission.limit plans it from the rollout (tested in internal/home).
+func (r *rig) limited(t *testing.T, limitedAt, resetAt time.Time) {
+	t.Helper()
+	clock := r.service.Clock.(*schedule.Fake)
+	r.codex.goals = []home.Goal{{SessionID: "sess-1", ThreadID: "thread-1", Objective: "k", Status: "usage_limited"}}
+	r.reader.tweaks[handRun] = func(c *home.Commission) {
+		c.State = home.StateLimited
+		c.Session = &home.Match{Kind: home.MatchExact, SessionID: "sess-1", ThreadID: "thread-1", GoalStatus: "usage_limited", WindowOpen: true}
+		c.AllowanceEnd = home.Time{Value: clock.Now().Add(10 * time.Hour), Evidence: home.Evidence{Known: true, Source: "test"}}
+		c.Limit = &home.Limit{Status: "usage_limited", TurnID: "turn-9", At: limitedAt, ResetAt: resetAt, MaxAttempts: 3,
+			Plan: codexrollout.Plan{Action: codexrollout.ActionResume, Attempt: 1, Due: resetAt.Add(2 * time.Minute)}}
+	}
+}
+
+func TestAUsageLimitedGoalIsResumedAtItsResetAndRecordedAsAQuotaStall(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	clock := r.service.Clock.(*schedule.Fake)
+	r.limited(t, clock.Now().Add(-time.Minute), clock.Now().Add(time.Hour))
+
+	if acts := r.service.Recover(ctx); len(acts) != 0 || len(r.codex.typed()) != 0 {
+		t.Fatalf("resumed before the quota reset: %q, typed %q", acts, r.codex.typed())
+	}
+	clock.Advance(time.Hour + 2*time.Minute)
+	acts := r.service.Recover(ctx)
+	if len(acts) != 1 || !slices.Equal(r.codex.typed(), []string{"type:/goal resume", "key:Enter"}) {
+		t.Fatalf("acts %q, typed %q", acts, r.codex.typed())
+	}
+	got := r.recoveries(t)
+	if len(got) != 1 || got[0].Class != "quota" || got[0].Rule != "usage-limit-reset" || got[0].Action != "resume" || got[0].Attempt != 1 || got[0].TurnID != "turn-9" || got[0].GoalStatus != "active" {
+		t.Fatalf("a quota stall is recorded as one, not as a halt: %+v", got)
+	}
+	if record := r.launchFile(t, handRun); len(record.Controls) != 0 {
+		t.Fatalf("a recovery is not an operator control: %+v", record)
+	}
+}
+
+func TestAUsageLimitThatStaysAfterTheResumeIsRecordedAsStillLimited(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	clock := r.service.Clock.(*schedule.Fake)
+	r.codex.resumeTo = "usage_limited"
+	r.limited(t, clock.Now().Add(-time.Hour), clock.Now().Add(-3*time.Minute))
+	if acts := r.service.Recover(ctx); len(acts) != 1 {
+		t.Fatalf("acts %q", acts)
+	}
+	got := r.recoveries(t)
+	if len(got) != 1 || !strings.Contains(got[0].Outcome, "still usage_limited") {
+		t.Fatalf("recoveries %+v", got)
+	}
+}
+
+func TestAUsageLimitThePlanEscalatesIsRecordedWithoutTyping(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	clock := r.service.Clock.(*schedule.Fake)
+	r.limited(t, clock.Now().Add(-time.Minute), clock.Now().Add(time.Hour))
+	tweak := r.reader.tweaks[handRun]
+	r.reader.tweaks[handRun] = func(c *home.Commission) {
+		tweak(c)
+		c.Limit.Plan = codexrollout.Plan{Action: codexrollout.ActionEscalate, Escalation: "the goal's own token budget is spent, which no reset lifts"}
+	}
+	if acts := r.service.Recover(ctx); len(acts) != 1 {
+		t.Fatalf("acts %q", acts)
+	}
+	got := r.recoveries(t)
+	if len(got) != 1 || got[0].Action != "escalate" || got[0].Class != "quota" || len(r.codex.typed()) != 0 {
+		t.Fatalf("recoveries %+v, typed %q", got, r.codex.typed())
+	}
+}

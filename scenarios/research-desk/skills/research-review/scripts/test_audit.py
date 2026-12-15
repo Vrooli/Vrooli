@@ -1,4 +1,6 @@
 """Tests for audit.py: run with python3 -I -m unittest test_audit.py."""
+import datetime as dt
+import hashlib
 import json
 import sys
 import tempfile
@@ -10,7 +12,7 @@ sys.dont_write_bytecode = True
 import audit  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "research-coordination" / "scripts"))
-from test_mission_check import mission  # noqa: E402
+from test_mission_check import mission, topic_model  # noqa: E402
 
 MISSION = mission()
 
@@ -26,7 +28,14 @@ class AuditTest(unittest.TestCase):
         (t / "history").mkdir()
         (t / "history" / "old.md").write_text("[gone](nowhere.md)")
         (t / "MISSION.md").write_text(MISSION)
-        (t / "README.md").write_text("# T\n\n[mission](MISSION.md) [missing](NOPE.md) [web](https://x.y) "
+        (t / "model").mkdir()
+        model_path = t / "model" / "MODEL.json"
+        model_path.write_text(json.dumps(topic_model("t"), indent=2))
+        (t / "model" / "STATUS.json").write_text(json.dumps({
+            "computed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "model_sha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
+        }))
+        (t / "README.md").write_text("# T\n\n<!-- model:status:start (generated) -->\n<!-- model:status:end -->\n\n[mission](MISSION.md) [missing](NOPE.md) [web](https://x.y) "
                                      "[line](MISSION.md:12) [range](MISSION.md:3-9) [anchor](MISSION.md#end-state) [self](#top)\n")
         (t / "BIG.md").write_text("x" * 40_001)
         live = self.home / "cohorts" / "c1"  # a live commission on t, so its `active` row is honest

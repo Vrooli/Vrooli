@@ -256,6 +256,9 @@ type Plan struct {
 	Steps    []Step
 	// HubRead is nil when the Hub's asks were read; otherwise why not.
 	HubRead error
+	// NoticesRead is nil when the Hub's notices were read; otherwise why not.
+	// Decisions (asks) are still delivered without it; only notices wait.
+	NoticesRead error
 	// Unreadable lists needs-you and answer files that exist but cannot be
 	// read; nothing is sent, recorded or forgotten for their owners.
 	Unreadable []home.Evidence
@@ -358,6 +361,9 @@ func problem(plan Plan, err error) string {
 		return fmt.Sprintf("%d needs-you or answer files cannot be read, so nothing is sent or recorded for their items; first: %s", len(plan.Unreadable), plan.Unreadable[0].Reason)
 	}
 	var failed []string
+	if plan.NoticesRead != nil {
+		failed = append(failed, "notices are held while the Hub's notices cannot be read (decisions are still delivered): "+plan.NoticesRead.Error())
+	}
 	for _, s := range plan.Steps {
 		if s.Err != nil {
 			failed = append(failed, fmt.Sprintf("%s %s failed: %v", s.Action, s.Key, s.Err))
@@ -503,7 +509,7 @@ func (c *Courier) Plan(ctx context.Context) (Plan, *home.Snapshot, error) {
 		plan.pages = readPages(feed, snap.ResearchDir, snap.Now)
 		c.readJobs(&plan.pages)
 		if asks, plan.HubRead = c.Hub.Asks(ctx, AskPrefix); plan.HubRead == nil {
-			notices, plan.HubRead = c.Hub.Notices(ctx)
+			notices, plan.NoticesRead = c.Hub.Notices(ctx)
 		}
 	}
 	if plan.sightings, err = c.sightings(); err != nil {
@@ -512,7 +518,7 @@ func (c *Courier) Plan(ctx context.Context) (Plan, *home.Snapshot, error) {
 	if plan.misses, err = c.misses(); err != nil {
 		return Plan{}, nil, fmt.Errorf("%w; the courier sends nothing until it can read which decisions went without a written page", err)
 	}
-	plan.Steps = decide(c.Hub, feed, sw, asks, notices, plan.HubRead, plan.sightings, plan.pages, ownersOf(snap), snap.Now)
+	plan.Steps = decide(c.Hub, feed, sw, asks, notices, plan.HubRead, plan.NoticesRead, plan.sightings, plan.pages, ownersOf(snap), snap.Now)
 	if c.PageChecker != nil {
 		checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
@@ -555,7 +561,7 @@ func selfDelivering(f *home.FeedItem) bool {
 }
 
 // decide is the pure core of a pass.
-func decide(hub Hub, feed home.Feed, sw Switches, asks []Ask, notices map[string]Notice, hubErr error, sightings Sightings, pages Pages, owners Owners, now time.Time) []Step {
+func decide(hub Hub, feed home.Feed, sw Switches, asks []Ask, notices map[string]Notice, hubErr, noticesErr error, sightings Sightings, pages Pages, owners Owners, now time.Time) []Step {
 	// An item may have several asks: an earlier one that ended, or an open one
 	// raised before asks carried a subject key and a newer one that replaced
 	// it. The open one, then the newest, speaks for the item; any other open
@@ -596,6 +602,7 @@ func decide(hub Hub, feed home.Feed, sw Switches, asks []Ask, notices map[string
 		answerable, _ := f.Answerable()
 		first, _ := sightings.at(f)
 		reusedWhy := reused(f, s.Ask, first)
+		currentDelivery, currentDeliveryReason, currentDeliveryWhy := currentAskDelivery(f)
 		switch a := s.Ask; {
 		case feed.Blocked(f.Owner()) != "":
 			s.Reason, s.Why = home.ReasonUnreadable, "nothing is sent or recorded while the desk cannot read this item's files: "+feed.Blocked(f.Owner())
@@ -608,6 +615,13 @@ func decide(hub Hub, feed home.Feed, sw Switches, asks []Ask, notices map[string
 			s.Action, s.Reason, s.Why, s.Inboxes = ActRecordAnswer, home.ReasonHubAnswered, "default applied in Notification Hub; recorded in "+answerRecord(f), f.Inboxes
 		case a != nil && a.Open() && f.Answer != nil:
 			s.Action, s.Reason, s.Why = ActWithdraw, home.ReasonAnswered, withdrawAnswered
+		case a != nil && a.Open() && currentDelivery != home.DeliverAsk:
+			// An item can stop being a decision while its Hub ask is still open
+			// (for example, its recommendation was removed or became invalid).
+			// Withdraw that obsolete decision before testing whether its ask is
+			// stale; askSpec assumes an actionable recommendation exists.
+			s.Action, s.Reason = ActWithdraw, currentDeliveryReason
+			s.Why = currentDeliveryWhy + "; withdrawing the open Hub ask"
 		case a != nil && a.Open() && s.On && hubErr == nil && askStale(hub, a, f, pages, sightings.openedAt(f, a, now), now):
 			s.Action, s.Reason, s.Why = ActRefreshAsk, home.ReasonInHub, "the Hub ask is not the item's current question; raised again so the Hub updates or replaces it"
 		case a != nil && a.Open() && f.Item.Delivered != "":
@@ -639,6 +653,9 @@ func decide(hub Hub, feed home.Feed, sw Switches, asks []Ask, notices map[string
 		default:
 			s.Key = NoticePrefix + f.Owner() + "/" + f.Item.ID
 			switch n := s.Notice; {
+			case noticesErr != nil:
+				// Without the Hub's notices the courier cannot tell a sent notice from an unsent one.
+				s.Reason, s.Why = home.ReasonHubUnavailable, "notice held: the Hub's notices cannot be read ("+noticesErr.Error()+")"
 			case n == nil:
 				s.Action = ActNotice
 			case n.Delivered && f.Commission != nil:
@@ -805,6 +822,18 @@ func commissionOf(key string) string {
 	return commission
 }
 
+// currentAskDelivery reports whether the item's current contents still support
+// an actionable Hub decision. Scheduler delivery receipts do not change the
+// question, so clear only those receipt fields before applying the normal
+// delivery rules. This lets the courier withdraw an obsolete ask without
+// attempting to rebuild it from an item that no longer has a recommendation.
+func currentAskDelivery(f *home.FeedItem) (home.Delivery, home.DeliveryReason, string) {
+	current := *f
+	current.Item.Delivered = ""
+	current.Delivered = nil
+	return current.Delivery()
+}
+
 // askStale reports whether an open ask is no longer the question the courier
 // would raise for the item: its text or answer menu changed. An ask raised
 // before asks carried a subject key, and still saying what the item says, is
@@ -913,7 +942,7 @@ func askSpec(f *home.FeedItem, key string, pages Pages, now, opened time.Time, p
 		BigPicture:       operatordecision.Clip(f.Item.Prose(), operatordecision.MaxBigPictureCodePoints),
 		TechnicalDetails: operatordecision.Clip(technicalDetails(f, key, page, pages.effects[f.Key()]), operatordecision.MaxTechnicalDetailsCodePoints),
 		Options:          f.Item.Choices(),
-		Recommended:      f.Item.Recommended.Key,
+		Recommended:      recommendedKey(f.Item.Recommended),
 		Reason:           operatordecision.Clip(reason, operatordecision.MaxReason),
 		Packet:           packetPath(f),
 	}
@@ -934,6 +963,13 @@ func askSpec(f *home.FeedItem, key string, pages Pages, now, opened time.Time, p
 		spec.Explainer = pages.explainer(f)
 	}
 	return spec
+}
+
+func recommendedKey(recommended *home.Option) string {
+	if recommended == nil {
+		return ""
+	}
+	return recommended.Key
 }
 
 // minSilenceLead is how far ahead a silence day must be: the Hub applies a default no earlier than 12 hours
@@ -1027,7 +1063,9 @@ func technicalDetails(f *home.FeedItem, key string, page *Page, effects map[stri
 func noticeSpec(f *home.FeedItem, key string) NoticeSpec {
 	title := f.Owner() + " · " + f.Item.ID + " — " + f.Item.Title
 	body := "Needs you, in " + f.Sources[0] + "."
-	if f.Item.Secret != "" {
+	if f.Item.Secret == "" && f.Item.IsDecision() && f.Item.Recommended == nil {
+		body = "This decision was not sent with answer choices because it has no valid recommendation. No answer has been recorded. Open Research Desk, correct the Recommended or Options line, and the decision will be sent again."
+	} else if f.Item.Secret != "" {
 		body += " A secret goes where the item says: " + f.Item.Secret + ". Never type it into the desk or a file."
 	}
 	return NoticeSpec{Key: key, Title: operatordecision.Clip(title, 200), Body: operatordecision.Clip(body, 1000)}

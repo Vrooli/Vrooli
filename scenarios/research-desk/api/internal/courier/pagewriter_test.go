@@ -22,7 +22,7 @@ import (
 // restating the item reaches the operator. A writer that gave up is recorded
 // and reported as a page miss.
 
-const writtenPage = `<!doctype html><html><body><h1>Keeping it uninstalled costs nothing</h1>
+const writtenPage = `<!doctype html><html><body><h1>Keeping the current voice costs nothing</h1>
 <button type="button" data-answer="keep">Choose this</button><button type="button" data-answer="propose">Choose this</button></body></html>`
 
 // fakeWriter is the decision-page writer: jobs by subject key, and what a

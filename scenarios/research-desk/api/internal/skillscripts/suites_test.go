@@ -22,7 +22,13 @@ func TestSkillScriptSuitesPass(t *testing.T) {
 	for _, suite := range suites {
 		t.Run(filepath.Base(filepath.Dir(filepath.Dir(suite)))+"/"+filepath.Base(suite), func(t *testing.T) {
 			t.Parallel()
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			timeout := 2 * time.Minute
+			// This suite exercises the full Lean-backed policy and dwell
+			// decision path repeatedly; keep room for its proof subprocesses.
+			if filepath.Base(suite) == "test_supervision.py" {
+				timeout = 5 * time.Minute
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, "python3", "-I", filepath.Base(suite))
 			cmd.Dir = filepath.Dir(suite)

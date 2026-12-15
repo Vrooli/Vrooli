@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/provenance"
+
+	"research-desk/internal/home"
 )
 
 // OperatorAction is the refusal's instruction to an agent.
@@ -29,8 +32,62 @@ func VerifiedAgent(ctx context.Context) bool { return provenance.FromContext(ctx
 // launch/control through the shared, live operation-grant evaluator. Agent
 // attribution must never fall back to an ambient human availability principal.
 func ResearchOperation(ctx context.Context, operation, id string) error {
-	_, err := researchOperation(ctx, operation, "research-desk:commission/"+id)
+	_, _, err := admitResearchOperation(ctx, operation, "research-desk:commission/"+id)
 	return err
+}
+
+// AdmitResearchEffect checks the same commission operation as ResearchOperation
+// and returns only the fields safe to retain with its effect.
+func AdmitResearchEffect(ctx context.Context, operation, id string, now func() time.Time) (*home.EffectAuthority, error) {
+	target := "research-desk:commission/" + id
+	p, grant, err := admitResearchOperation(ctx, operation, target)
+	if err != nil {
+		return nil, err
+	}
+	return researchEffect(ctx, p, grant, operation, target, now().UTC()), nil
+}
+
+func researchEffect(ctx context.Context, p identity.Principal, grant *identity.OperationGrant, operation, target string, checked time.Time) *home.EffectAuthority {
+	out := &home.EffectAuthority{Source: "local_operator_access", Operation: operation, Target: target, CheckedAt: checked}
+	if p.IsVerified() && p.Source != identity.SourceUIFailOpen {
+		out.Source, out.ActorKind, out.ActorID = string(p.Source), string(p.Kind), p.Subject
+		if out.Source == "" {
+			out.Source = string(identity.SourceUnknown)
+		}
+		if actor := provenance.FromContext(ctx); p.Kind == identity.ActorAgent && actor.IsVerifiedAgent() {
+			out.ActorID = actor.RunID
+		}
+	}
+	if grant != nil {
+		out.GrantID = grant.ID
+	}
+	return out
+}
+
+// AdmitManagedResearchLaunch requires durable attribution and a bounded owner
+// window for the managed run. Legacy local access has neither.
+func AdmitManagedResearchLaunch(ctx context.Context, id string, now func() time.Time) (*home.EffectAuthority, string, time.Time, error) {
+	const operation = "research.launch"
+	target := "research-desk:commission/" + id
+	p, grant, err := admitResearchOperation(ctx, operation, target)
+	if err != nil {
+		return nil, "", time.Time{}, err
+	}
+	checked := now().UTC()
+	effect := researchEffect(ctx, p, grant, operation, target, checked)
+	owner, expires := "", p.ExpiresAt
+	if effect.ActorKind == string(identity.ActorHuman) && grant == nil {
+		owner = p.Subject
+	} else if effect.ActorKind == string(identity.ActorAgent) && grant != nil {
+		owner = grant.Approver
+		if grant.ExpiresAt.Before(expires) {
+			expires = grant.ExpiresAt
+		}
+	}
+	if owner == "" || effect.ActorID == "" || !expires.After(checked) {
+		return nil, "", time.Time{}, operationFailure(OutsideScope, operation, target, ErrNotOperator)
+	}
+	return effect, owner, expires.UTC(), nil
 }
 
 // ResearchOperationWithDelegation preserves the approving run's attribution
@@ -55,22 +112,44 @@ func ResearchDecision(ctx context.Context, owner, item string) (delegation strin
 }
 
 func researchOperation(ctx context.Context, operation, target string) (string, error) {
-	attribution := provenance.FromContext(ctx)
-	if attribution.VerificationStatus == provenance.VerificationInvalid || attribution.VerificationStatus == provenance.VerificationUnavailable {
-		return "", ErrNotOperator
+	p, grant, err := admitResearchOperation(ctx, operation, target)
+	if err != nil || p.IsHuman() || !p.IsVerified() {
+		return "", err
 	}
-	if err := Caller(ctx); err == nil {
-		return "", nil
+	return delegation(provenance.FromContext(ctx), p, grant), nil
+}
+
+func admitResearchOperation(ctx context.Context, operation, target string) (identity.Principal, *identity.OperationGrant, error) {
+	attribution := provenance.FromContext(ctx)
+	switch attribution.VerificationStatus {
+	case provenance.VerificationInvalid:
+		return identity.Principal{}, nil, operationFailure(OutsideScope, operation, target, ErrNotOperator)
+	case provenance.VerificationUnavailable:
+		return identity.Principal{}, nil, operationFailure(AuthorityUnavailable, operation, target, identity.NewFailure(identity.FailureUnavailable, identity.SourceAgentProvenance))
 	}
 	p, ok := identity.PrincipalFromContext(ctx)
+	if err := Caller(ctx); err == nil {
+		return p, nil, nil
+	}
 	if !ok || !p.IsVerified() || p.IsHuman() {
-		return "", authn.NewOperationRefusal(operation, target)
+		return identity.Principal{}, nil, operationFailure(OutsideScope, operation, target, authn.NewOperationRefusal(operation, target))
 	}
 	admitted, grant, err := authn.AdmitOperation(ctx, "research-desk:write", operation, target)
 	if err != nil {
-		return "", err
+		reason := OutsideScope
+		var refusal *authn.OperationRefusal
+		failure, _ := identity.FailureFromError(err)
+		switch {
+		case failure.Class == identity.FailureUnavailable:
+			reason = AuthorityUnavailable
+		case errors.As(err, &refusal) && refusal.OperatorDecisionWhere != "":
+			reason = OperatorDecision
+		case p.Kind == identity.ActorAgent && errors.As(err, &refusal) && len(refusal.Policies) > 0 && p.Grant == nil && !provenance.OperationProofOffered(ctx):
+			reason = GrantRequired
+		}
+		return identity.Principal{}, nil, operationFailure(reason, operation, target, err)
 	}
-	return delegation(attribution, admitted, grant), nil
+	return admitted, grant, nil
 }
 
 // delegation names the agent, the grant that admitted it (in its token or a
@@ -99,21 +178,23 @@ func Caller(ctx context.Context) error {
 	agent := provenance.FromContext(ctx)
 	switch {
 	case agent.IsVerifiedAgent():
-		return fmt.Errorf("%w (caller: agent run %s)", ErrNotOperator, agent.RunID)
-	case agent.VerificationStatus == provenance.VerificationInvalid, agent.VerificationStatus == provenance.VerificationUnavailable:
-		return fmt.Errorf("%w (caller offered an agent identity that is %s)", ErrNotOperator, agent.VerificationStatus)
+		return operationFailure(OperatorDecision, "", "", fmt.Errorf("%w (caller: agent run %s)", ErrNotOperator, agent.RunID))
+	case agent.VerificationStatus == provenance.VerificationInvalid:
+		return operationFailure(OutsideScope, "", "", fmt.Errorf("%w (caller offered an agent identity that is %s)", ErrNotOperator, agent.VerificationStatus))
+	case agent.VerificationStatus == provenance.VerificationUnavailable:
+		return operationFailure(AuthorityUnavailable, "", "", fmt.Errorf("%w (agent identity verification unavailable)", ErrNotOperator))
 	}
 	if principal, ok := identity.PrincipalFromContext(ctx); ok && principal.IsVerified() {
 		switch principal.Kind {
 		case identity.ActorAgent, identity.ActorService:
-			return fmt.Errorf("%w (caller: %s %s)", ErrNotOperator, principal.Kind, principal.Subject)
+			return operationFailure(OperatorDecision, "", "", fmt.Errorf("%w (caller: %s %s)", ErrNotOperator, principal.Kind, principal.Subject))
 		}
 	}
 	return nil
 }
 
-// OperatorOnly refuses the named procedures to a caller Caller refuses, with
-// PermissionDenied and the reason; every other procedure stays open.
+// OperatorOnly checks the named procedures using the same failure contract
+// as effect-boundary authorization.
 func OperatorOnly(procedures ...string) connect.HandlerOption {
 	only := make(map[string]bool, len(procedures))
 	for _, p := range procedures {
@@ -123,7 +204,7 @@ func OperatorOnly(procedures ...string) connect.HandlerOption {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			if only[req.Spec().Procedure] {
 				if err := Caller(ctx); err != nil {
-					return nil, connect.NewError(connect.CodePermissionDenied, err)
+					return nil, Error(nil, req.Spec().Procedure, err)
 				}
 			}
 			return next(ctx, req)

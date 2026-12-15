@@ -44,6 +44,58 @@ func (h *handlers) commissionCall(ctx cliapp.OperationContext) (*activityv1.GetC
 	return render.Call(fmt.Sprintf("read commission %q", id), h.client.GetCommission, &activityv1.GetCommissionRequest{Id: id})
 }
 
+func (h *handlers) runTreeCall(ctx cliapp.OperationContext) (*activityv1.GetCommissionRunTreeResponse, error) {
+	id := ctx.Positional("id")
+	return render.Call(fmt.Sprintf("read run hierarchy for commission %q", id), h.client.GetCommissionRunTree,
+		&activityv1.GetCommissionRunTreeRequest{Id: id})
+}
+
+func (h *handlers) supervisionHierarchyCall(ctx cliapp.OperationContext) (*activityv1.GetCommissionSupervisionHierarchyResponse, error) {
+	id := ctx.Positional("id")
+	return render.Call(fmt.Sprintf("read supervision hierarchy for commission %q", id), h.client.GetCommissionSupervisionHierarchy,
+		&activityv1.GetCommissionSupervisionHierarchyRequest{Id: id})
+}
+
+func (h *handlers) runTreeEffortWindowCall(ctx cliapp.OperationContext) (*activityv1.GetCommissionRunTreeEffortWindowResponse, error) {
+	from, err := parseUTCWindowFlag("--from", ctx.Flag("from"))
+	if err != nil {
+		return nil, err
+	}
+	to, err := parseUTCWindowFlag("--to", ctx.Flag("to"))
+	if err != nil {
+		return nil, err
+	}
+	if !from.Before(to) || to.Sub(from) > 90*24*time.Hour {
+		return nil, fmt.Errorf("--from and --to must form a positive interval no longer than 90 days")
+	}
+	id := ctx.Positional("id")
+	return render.Call(fmt.Sprintf("read run hierarchy effort window for commission %q", id), h.client.GetCommissionRunTreeEffortWindow,
+		&activityv1.GetCommissionRunTreeEffortWindowRequest{Id: id, From: timestamppb.New(from), To: timestamppb.New(to)})
+}
+
+func (h *handlers) supervisionEpisodeEffortCall(ctx cliapp.OperationContext) (*activityv1.GetSupervisionEpisodeManagerEffortWindowResponse, error) {
+	id, episode := ctx.Positional("id"), ctx.Positional("episode")
+	actorRunID := ctx.Flag("actor-run-id")
+	return render.Call(fmt.Sprintf("read manager effort for supervision episode %q in commission %q", episode, id),
+		h.client.GetSupervisionEpisodeManagerEffortWindow,
+		&activityv1.GetSupervisionEpisodeManagerEffortWindowRequest{Id: id, Episode: episode, ActorRunId: actorRunID})
+}
+
+func parseUTCWindowFlag(name, raw string) (time.Time, error) {
+	if raw == "" {
+		return time.Time{}, fmt.Errorf("%s is required and must be a UTC RFC 3339 time", name)
+	}
+	at, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%s must be a UTC RFC 3339 time such as 2026-12-01T00:00:00Z: %w", name, err)
+	}
+	_, offset := at.Zone()
+	if offset != 0 {
+		return time.Time{}, fmt.Errorf("%s must use UTC (Z or +00:00), not %q", name, raw)
+	}
+	return at.UTC(), nil
+}
+
 func (h *handlers) topicsCall(cliapp.OperationContext) (*activityv1.ListTopicsResponse, error) {
 	return render.Call("list topics", h.client.ListTopics, &activityv1.ListTopicsRequest{})
 }

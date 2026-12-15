@@ -11,7 +11,8 @@ The evidence is the owner's landing receipt, JSON written after the work:
    "checks": [{"id", "command", "exit_code", "log", "sha256"}],   one per required check, log retained here
    "artifacts": [{"role", "path", "sha256"}]}                       one per required role, at its pinned path
 What it proves, all from the contract below, none from the receipt's own say-so:
-- the commission's packet binds this workstream to this exact verifier, and every retained file postdates its launch;
+- the exact commission packet binds this workstream to this verifier and Agent Manager, and its successful Desk launch retains one canonical run identity plus the matching `research.launch` authority check;
+- the landing receipt and every retained file postdate that managed launch's verified goal;
 - each check ran the pinned command (its exact shape), ended as expected, and its log shows every required marker
   (named tests, counts, report lines) and, for a passing check, no failure line;
 - each artifact sits at its pinned path, matches its digest, has the required content and size.
@@ -21,6 +22,7 @@ import json
 import re
 import sys
 import datetime as dt
+import uuid
 from pathlib import Path
 
 CONTRACT = {}  # filled by `landing.py write`: {"topic", "workstream", "checks": {...}, "artifacts": {...}}
@@ -48,12 +50,16 @@ def read_json(path):
 
 
 def launch_of(home, commission, own_digest):
-    """The commission's launch time, if its packet binds this workstream to this exact verifier."""
+    """The commission's successful managed-launch time and exact retained effect receipt."""
     if not isinstance(commission, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", commission):
         raise ValueError("receipt must name the commission_id that did the work")
     folder = home / "cohorts" / commission
     packet = read_json(folder / "PACKET.json") or {}
-    spec = packet.get("spec") if packet.get("commission_id") in (None, commission) else None
+    spec = packet.get("spec") if packet.get("commission_id") == commission else None
+    if packet.get("schema") != "research-desk.packet/v1" or not isinstance(spec, dict):
+        raise ValueError(f"commission {commission} has no exact Research Desk packet")
+    if spec.get("manager_runtime") != "agent-manager":
+        raise ValueError(f"commission {commission} is not bound to an Agent Manager managed launch")
     targets = spec.get("landing_targets") if isinstance(spec, dict) else None
     bound = [t for t in targets or [] if isinstance(t, dict) and t.get("topic") == CONTRACT["topic"]
              and t.get("id") == CONTRACT["workstream"]
@@ -61,11 +67,45 @@ def launch_of(home, commission, own_digest):
     if not bound:
         raise ValueError(f"commission {commission} does not bind {CONTRACT['topic']}/{CONTRACT['workstream']} to this verifier")
     launch = read_json(folder / "LAUNCH.json") or {}
-    times = {s.get("step"): stamp(s.get("at")) for s in launch.get("steps") or [] if isinstance(s, dict)}
-    sent, verified = times.get("goal_sent"), times.get("goal_verified")
-    if launch.get("commission_id") != commission or not (sent and verified and sent <= verified):
-        raise ValueError(f"commission {commission} has no verified launch (goal_sent and goal_verified in LAUNCH.json)")
-    return sent
+    if (launch.get("schema") != "research-desk.launch/v1" or launch.get("commission_id") != commission
+            or launch.get("launched_by") != "desk" or "failed" not in launch or launch["failed"] is not None):
+        raise ValueError(f"commission {commission} has no exact successful Desk launch record")
+    run_id = launch.get("managed_run_id")
+    try:
+        canonical_run_id = str(uuid.UUID(run_id)) if isinstance(run_id, str) else ""
+    except (ValueError, AttributeError):
+        canonical_run_id = ""
+    if not canonical_run_id or canonical_run_id != run_id or uuid.UUID(run_id).int == 0:
+        raise ValueError(f"commission {commission} has no canonical managed_run_id")
+    if not isinstance(launch.get("web_console_session_id"), str) or not launch["web_console_session_id"].strip() or \
+            not isinstance(launch.get("thread_id"), str) or not launch["thread_id"].strip():
+        raise ValueError(f"commission {commission} has no managed run session/thread binding")
+
+    authority = launch.get("authority")
+    target = f"research-desk:commission/{commission}"
+    if not isinstance(authority, dict):
+        raise ValueError(f"commission {commission} has no retained managed launch authority")
+    checked = stamp(authority.get("checked_at"))
+    if (authority.get("operation") != "research.launch" or authority.get("target") != target
+            or not isinstance(authority.get("source"), str) or not authority["source"].strip()
+            or not isinstance(authority.get("actor_kind"), str) or not authority["actor_kind"].strip()
+            or not isinstance(authority.get("actor_id"), str) or not authority["actor_id"].strip()
+            or not checked):
+        raise ValueError(f"commission {commission} has incomplete or mismatched research.launch authority")
+    checks = launch.get("managed_checks")
+    if not isinstance(checks, list) or authority not in checks:
+        raise ValueError(f"commission {commission} authority is not one of its retained managed checks")
+
+    steps = launch.get("steps")
+    if not isinstance(steps, list):
+        raise ValueError(f"commission {commission} has no verified managed launch steps")
+    sent_rows = [s for s in steps if isinstance(s, dict) and s.get("step") == "goal_sent"]
+    verified_rows = [s for s in steps if isinstance(s, dict) and s.get("step") == "goal_verified"]
+    sent = stamp(sent_rows[0].get("at")) if len(sent_rows) == 1 else None
+    verified = stamp(verified_rows[0].get("at")) if len(verified_rows) == 1 else None
+    if not sent or not verified or not sent <= checked <= verified:
+        raise ValueError(f"commission {commission} has no successful managed launch bound to its authority timing")
+    return verified
 
 
 def retained(folder, rel, digest, launched, label):

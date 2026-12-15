@@ -398,7 +398,7 @@
     "missionSize": "mission {{kb}} (about {{tokens}} tokens)",
     "problems": "{{count}} mission problems",
     "problems_one": "1 mission problem",
-    "work": "{{open}} open, {{active}} active, {{waiting}} waiting on you, {{landed}} landed",
+    "work": "{{open}} open, {{active}} active, {{landed}} landed",
     "noCheck": "Mission not checked",
     "commissions": "{{count}} commissions",
     "commissions_one": "1 commission",
@@ -430,7 +430,6 @@
     "reviewAttention": "Review them",
     "open": "Open",
     "active": "Active",
-    "waiting": "Waiting",
     "landed": "Landed",
     "openRuns_one": "{{open}} open · 1 run"
   },

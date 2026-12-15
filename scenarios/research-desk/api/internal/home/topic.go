@@ -40,11 +40,10 @@ type Topic struct {
 // MissionCheck is one topic's summary from mission_check.py --json, the
 // skill's MISSION.md parser. The desk never parses MISSION.md itself.
 type MissionCheck struct {
-	Mode            string
-	Open            int
-	Active          int
-	WaitingOperator int
-	Landed          int
+	Mode   string
+	Open   int
+	Active int
+	Landed int
 	// Landed10d and LastLandedAt are mission_check.py's: the README's Landed (10 d) column and the newest
 	// `landed <date>`; the pace sensor reads them.
 	Landed10d    int
@@ -241,7 +240,11 @@ func applyMissionCheck(topics []*Topic, output []byte, source string, at time.Ti
 		return
 	}
 	byTopic := map[string]int{}
+	duplicates := map[string]bool{}
 	for i, row := range rows {
+		if _, exists := byTopic[row.Topic]; exists {
+			duplicates[row.Topic] = true
+		}
 		byTopic[row.Topic] = i
 	}
 	for _, t := range topics {
@@ -251,20 +254,95 @@ func applyMissionCheck(topics []*Topic, output []byte, source string, at time.Ti
 			continue
 		}
 		row := rows[i]
+		if duplicates[t.Slug] {
+			t.Check.Evidence = Unknown("mission_check.py reported this topic more than once")
+			continue
+		}
+		if reason := invalidMissionCheckRow(row); reason != "" {
+			t.Check.Evidence = Unknown("mission_check.py returned an incomplete owner record: " + reason)
+			continue
+		}
 		t.Check = MissionCheck{
-			Mode:            row.Mode,
-			Open:            row.Workstreams["open"],
-			Active:          row.Workstreams["active"],
-			WaitingOperator: row.Workstreams["waiting-operator"],
-			Landed:          row.Workstreams["landed"],
-			Landed10d:       row.Landed10d,
-			LastLandedAt:    row.LastLandedAt,
-			Errors:          row.Errors,
-			Warnings:        row.Warnings,
-			Workstreams:     row.Rows,
-			Evidence:        Evidence{Known: true, Source: source, AsOf: at},
+			Mode:         row.Mode,
+			Open:         row.Workstreams["open"],
+			Active:       row.Workstreams["active"],
+			Landed:       row.Workstreams["landed"],
+			Landed10d:    row.Landed10d,
+			LastLandedAt: row.LastLandedAt,
+			Errors:       row.Errors,
+			Warnings:     row.Warnings,
+			Workstreams:  row.Rows,
+			Evidence:     Evidence{Known: true, Source: source, AsOf: at},
 		}
 	}
+}
+
+// invalidMissionCheckRow rejects shapes that would otherwise turn missing
+// owner data into a known zero. mission_check.py emits every workstream status
+// count, including zero, plus the separate Later count.
+func invalidMissionCheckRow(row struct {
+	Topic        string         `json:"topic"`
+	Mode         string         `json:"mode"`
+	Workstreams  map[string]int `json:"workstreams"`
+	Rows         []Workstream   `json:"workstream_rows"`
+	Landed10d    int            `json:"landed_10d"`
+	LastLandedAt string         `json:"last_landed_at"`
+	Errors       []string       `json:"errors"`
+	Warnings     []string       `json:"warnings"`
+}) string {
+	if row.Workstreams == nil {
+		return "workstreams counts are missing"
+	}
+	if row.Rows == nil {
+		return "workstream_rows census is missing"
+	}
+	for _, status := range []string{"open", "active", "landed", "proposed", "paused", "declined", "retired", "later"} {
+		if _, ok := row.Workstreams[status]; !ok {
+			return "workstreams count for " + status + " is missing"
+		}
+	}
+	for status, count := range row.Workstreams {
+		if count < 0 {
+			return "workstreams count for " + status + " is negative"
+		}
+	}
+	seen := make(map[string]bool, len(row.Rows))
+	for _, stream := range row.Rows {
+		if strings.TrimSpace(stream.ID) == "" || strings.TrimSpace(stream.Status) == "" {
+			return "a workstream row is missing its id or status"
+		}
+		if seen[stream.ID] {
+			return "workstream_rows contains duplicate id " + stream.ID
+		}
+		seen[stream.ID] = true
+	}
+	census := make(map[string]int, len(row.Rows))
+	for _, stream := range row.Rows {
+		census[stream.Status]++
+	}
+	statusSet := make(map[string]struct{}, len(row.Workstreams)+len(census))
+	for status := range row.Workstreams {
+		if status != "later" {
+			statusSet[status] = struct{}{}
+		}
+	}
+	for status := range census {
+		statusSet[status] = struct{}{}
+	}
+	statuses := make([]string, 0, len(statusSet))
+	for status := range statusSet {
+		statuses = append(statuses, status)
+	}
+	sort.Strings(statuses)
+	for _, status := range statuses {
+		if status == "later" {
+			continue // Later rows are a separate owner bucket, not workstreams.
+		}
+		if row.Workstreams[status] != census[status] {
+			return "workstreams count for " + status + " does not match the workstream_rows census"
+		}
+	}
+	return ""
 }
 
 // linkTopics fills each topic's commissions from the commissions' topic refs,

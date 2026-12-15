@@ -59,6 +59,19 @@ class InboxTest(unittest.TestCase):
         self.assertIn("First.", (self.dir / "INBOX.md").read_text())
         self.assertNotIn("Second.", (self.dir / "INBOX.md").read_text())
 
+    def test_failure_receipt_is_bound_to_one_answer_entry_and_cannot_be_overwritten(self):
+        stamp = "2026-12-07T10:00:00Z"
+        (self.dir / "INBOX.md").write_text(
+            f"# Inbox\n\n### {stamp} · from operator · answer\n"
+            "DR9-TRANSFER: proceed — Continue\nSource: hub ask ask-1\n")
+        code, out, _ = run("fail", str(self.dir), "--entry", stamp, "--reason", "  Run   timed out.  Check it.")
+        self.assertEqual(code, 0)
+        self.assertIn(f"recorded execution failure for {stamp}", out)
+        inbox = (self.dir / "INBOX.md").read_text()
+        self.assertIn("DR9-TRANSFER: proceed — Continue", inbox)
+        self.assertIn("Execution failure: Run timed out. Check it.", inbox)
+        self.assertEqual(run("fail", str(self.dir), "--entry", stamp, "--reason", "Overwrite")[0], 1)
+
     def test_a_malformed_heading_lists_as_malformed_and_drains_verbatim_by_its_stamp(self):
         (self.dir / "INBOX.md").write_text("# Inbox\n\n### 2026-11-15T17:21:00Z · EX7 · endpoint-inventory handoff\nBody.\n")
         self.assertIn("MALFORMED ### 2026-11-15T17:21:00Z · EX7", run("list", str(self.dir))[1])

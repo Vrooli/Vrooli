@@ -455,6 +455,29 @@ class Spawn(unittest.TestCase):
 class ArchiveAnswered(unittest.TestCase):
     """Settled items leave the open lists for their level's history file, verbatim."""
 
+    def test_answer_effects_read_drained_choices_and_their_recorded_action(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            topic = Path(tmp)
+            history = topic / "history" / "INBOX.md"
+            stamp = "2026-12-07T10:00:00Z"
+            acted = "2026-12-07T10:05:00Z"
+            write(history, "# Inbox history\n\n"
+                  f"### {stamp} · from operator · answer\n"
+                  "DR9-TRANSFER: proceed — Continue with the independent transfer\n"
+                  "Additional context.\n"
+                  f"Acted: Routed the change after a source review. ({acted})\n")
+
+            effects = needs_you.answer_effects(topic)
+
+        self.assertEqual(effects, [{
+            "id": "DR9-TRANSFER",
+            "answer": "proceed",
+            "answer_stamp": stamp,
+            "recorded_at": acted,
+            "source": str(history),
+            "detail": "Routed the change after a source review.",
+        }])
+
     def test_drained_answers_and_ended_commissions_move_and_waiting_answers_stay(self):
         with tempfile.TemporaryDirectory() as tmp:
             research = Path(tmp)
@@ -497,6 +520,70 @@ class ArchiveAnswered(unittest.TestCase):
             proc = subprocess.run([sys.executable, "-I", str(Path(needs_you.__file__)), "archive-answered", "--apply", "--json",
                                    "--research", str(research)], capture_output=True, text=True, check=True)
             self.assertEqual(json.loads(proc.stdout), {"applied": True, "settled": []})
+
+
+class ExecutionReceiptContract(unittest.TestCase):
+    def test_reviewed_answer_requires_a_matching_receipt_and_projects_it_for_the_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            research = Path(tmp)
+            topic = research / "topics" / "demo"
+            packet = topic / "work" / "D1" / "BRIEF.md"
+            packet.parent.mkdir(parents=True)
+            packet.write_text("Require reviewed Hub answer: keep\n")
+            digest = hashlib.sha256(packet.read_bytes()).hexdigest()
+            stamp = "2026-12-04T09:00:00Z"
+            resolved = "2026-12-04T08:59:00Z"
+            acted = "2026-12-04T09:20:00Z"
+            body = ("D1: keep — Keep the reviewed destination\nPacket: work/D1/BRIEF.md\n"
+                    "Source: hub ask exact-ask\n"
+                    f"Hub resolution: answered {resolved}\nHub decision revision: 2\n"
+                    f"Reviewed packet SHA-256: {digest}\n")
+            live = topic / "INBOX.md"
+            live.write_text(f"### {stamp} · from operator · answer\n{body}")
+            receipt = topic / "operation.json"
+            receipt.write_text(json.dumps({"operation_ref": "provider:result-42", "choice": "keep",
+                                          "scope_sha256": digest}))
+
+            self.assertEqual(needs_you.inbox.main(["drain", str(topic), "--entry", stamp,
+                                                   "--did", "Applied the reviewed destination"]), 1)
+            self.assertIn("D1: keep", live.read_text())
+            receipt.write_text(json.dumps({"operation_ref": "provider:result-42", "choice": "keep",
+                                          "scope_sha256": "b" * 64}))
+            self.assertEqual(needs_you.inbox.main(["drain", str(topic), "--entry", stamp,
+                                                   "--did", "Applied the reviewed destination",
+                                                   "--execution-receipt", str(receipt)]), 1)
+            self.assertIn("D1: keep", live.read_text())
+            receipt.write_text(json.dumps({"operation_ref": "provider:result-42", "choice": "keep",
+                                          "scope_sha256": digest}))
+            self.assertEqual(needs_you.inbox.main(["drain", str(topic), "--entry", stamp,
+                                                   "--did", "Applied the reviewed destination",
+                                                   "--execution-receipt", str(receipt)]), 0)
+
+            as_of = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=1)
+            since = as_of - dt.timedelta(days=1)
+            rows = needs_you.execution_receipts(research, since, as_of)
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["id"], "D1")
+        self.assertEqual(rows[0]["answer"], "keep")
+        self.assertEqual(rows[0]["hub_resolution"], {
+            "ask_id": "exact-ask", "state": "answered", "resolved_at": resolved})
+        self.assertEqual(rows[0]["reviewed_scope"], {"revision": 2, "sha256": digest})
+        self.assertEqual(rows[0]["execution_receipt"], {
+            "operation_ref": "provider:result-42", "choice": "keep", "scope_sha256": digest})
+
+    def test_execution_receipts_cli_rejects_invalid_window_and_emits_json_array(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, "-I", str(Path(needs_you.__file__)), "execution-receipts",
+                 "--research", tmp, "--since", "2026-12-05", "--as-of", "2026-12-04T00:00:00Z"],
+                capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            valid = subprocess.run(
+                [sys.executable, "-I", str(Path(needs_you.__file__)), "execution-receipts",
+                 "--research", tmp, "--since", "2026-12-04", "--as-of", "2026-12-05T00:00:00Z"],
+                capture_output=True, text=True, check=True)
+            self.assertEqual(json.loads(valid.stdout), [])
 
 
 if __name__ == "__main__":

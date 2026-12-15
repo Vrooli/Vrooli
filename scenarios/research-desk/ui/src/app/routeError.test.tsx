@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { selectors } from "../consts/selectors";
 import { renderWithProviders } from "../test-utils";
-import { withExpectedConsoleErrors } from "../test-utils/console";
+import { withExpectedConsoleErrors } from "@vrooli/api-base/testing";
 import { TestAppRouter } from "./routes";
 
 /** The error's own words, which reach the screen verbatim. */

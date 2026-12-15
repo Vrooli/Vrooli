@@ -1,0 +1,473 @@
+{
+  "schema": "research-desk.topic-model/v1",
+  "topic": "scenario-lifecycle-reliability",
+  "updated": "2026-12-08",
+  "dimensions": [
+    {
+      "id": "transitions",
+      "name": "Transition model",
+      "target": "Start, restart and stop have named preconditions, transitions, outcomes and invalid-action behavior"
+    },
+    {
+      "id": "operations",
+      "name": "Durable operations",
+      "target": "In-flight and terminal mutations preserve typed stage, cause, recovery decision and evidence"
+    },
+    {
+      "id": "dependencies",
+      "name": "Dependency policy",
+      "target": "Lifecycle declares consumer policy and owners return structured resource/scenario facts"
+    },
+    {
+      "id": "ownership",
+      "name": "Process ownership",
+      "target": "Scenario instance identity binds explicitly to each launch generation and cleanup is replay-safe"
+    },
+    {
+      "id": "signals",
+      "name": "Failure signals",
+      "target": "Stable errors and actionable remediation survive API, CLI and status projections without loss"
+    },
+    {
+      "id": "queries",
+      "name": "Canonical query",
+      "target": "One app-owned projection serves native REST, control-plane API, CLI and scenario status"
+    },
+    {
+      "id": "improvement",
+      "name": "Operational improvement",
+      "target": "Recurring lifecycle failures produce durable diagnosis, executable checks and prevention"
+    },
+    {
+      "id": "cost",
+      "name": "Cost and freshness",
+      "target": "Current-source artifacts are served and repeated lifecycle probes/builds have measured, reduced cost"
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "SL1",
+      "title": "Unify lifecycle mutations and durable operation outcomes",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        40,
+        80
+      ],
+      "dimensions": [
+        "transitions",
+        "operations",
+        "signals"
+      ],
+      "brief": "work/SL1/BRIEF.md",
+      "showcase": "Replay start/reuse/restart/stop plus injected failure/cancellation through supported CLI/API; query each terminal operation with typed stage/cause/recovery evidence, including stop.",
+      "measure": {
+        "name": "Required lifecycle mutation journeys proven",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "sl1-transition-table",
+          "sl1-start-restart-replay",
+          "sl1-stop-terminal-record",
+          "sl1-compatibility",
+          "sl1-debt-friction-resolution",
+          "sl1-operator-feedback",
+          "sl1-error-and-cancel-replay",
+          "sl1-api-restart-readiness"
+        ]
+      }
+    },
+    {
+      "id": "SL2",
+      "title": "Converge scenario status on one app-owned query projection",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        30,
+        60
+      ],
+      "dimensions": [
+        "queries",
+        "signals",
+        "improvement"
+      ],
+      "brief": "work/SL2/BRIEF.md",
+      "showcase": "Against one running scenario and one failed operation, compare semantic state/operation/owner/health/next-action fields across native REST, control-plane API and CLI; retire the parallel legacy builder.",
+      "measure": {
+        "name": "Supported query surfaces with projection parity",
+        "metric": "surfaces_passed",
+        "unit": "surfaces"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "sl2-projection-owner",
+          "sl2-live-status-parity",
+          "sl2-failure-evidence-parity",
+          "sl2-legacy-path-retired"
+        ]
+      }
+    },
+    {
+      "id": "SL3",
+      "title": "Unify dependency outcomes and generation-bound process supervision",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        40,
+        80
+      ],
+      "dimensions": [
+        "dependencies",
+        "ownership",
+        "improvement",
+        "cost"
+      ],
+      "brief": "work/SL3/BRIEF.md",
+      "showcase": "Exercise required/optional/reused/failed/cancelled dependencies and scope collision/replacement beside retained tmux sessions; verify exact generation ownership, prevention evidence, no collateral signal and before/after read/build cost.",
+      "measure": {
+        "name": "Dependency, ownership and prevention journeys proven",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "sl3-policy-owner",
+          "sl3-structured-outcomes",
+          "sl3-dependency-cancellation",
+          "sl3-generation-binding",
+          "sl3-session-preservation",
+          "sl3-startup-root-cause-prevented",
+          "sl3-cost-baseline",
+          "sl3-operator-feedback",
+          "sl3-background-process-reaping"
+        ]
+      }
+    },
+    {
+      "id": "SL4",
+      "title": "Prevent recurring core degradation across owner CLIs and lifecycle signals",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        40,
+        80
+      ],
+      "dimensions": [
+        "signals",
+        "improvement"
+      ],
+      "brief": "work/SL4/BRIEF.md",
+      "showcase": "Inject representative owner CLI, control-plane and lifecycle faults across multiple core scenarios; each is attributed to its owner, contained without collateral restart, repaired through a supported route, and stays clear on an independent recheck.",
+      "measure": {
+        "name": "Distinct core fault classes contained and prevented",
+        "metric": "fault_classes_passed",
+        "unit": "classes"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "sl4-each-cause-attributed",
+          "sl4-bounded-containment",
+          "sl4-repeat-prevention",
+          "sl4-independent-core-recheck"
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "sl1-transition-table",
+      "name": "Pure transition table defines preconditions, actions, typed causes and invalid input behavior for start/restart/stop",
+      "workstream": "SL1",
+      "targets": [
+        "internal/lifecycle"
+      ],
+      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^TestPlanStartDecisionTable$' -count=1"
+    },
+    {
+      "id": "sl1-start-restart-replay",
+      "name": "Production start/reuse/restart journeys persist operation progress and terminal evidence",
+      "workstream": "SL1",
+      "targets": [
+        "internal/lifecycle",
+        "internal/scenarioruntime"
+      ],
+      "command": "case '<target>' in internal/lifecycle) (cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^TestStartWritesOperationRecord$' -count=1);; internal/scenarioruntime) (cd /home/matthalloran8/Vrooli && go test ./internal/scenarioruntime -run '^TestStartOperationLifecycleAndSupersede$' -count=1);; esac"
+    },
+    {
+      "id": "sl1-stop-terminal-record",
+      "name": "Stop emits a durable terminal operation record with ownership and cleanup results",
+      "workstream": "SL1",
+      "targets": [
+        "internal/lifecycle",
+        "internal/scenarioruntime"
+      ],
+      "command": "case '<target>' in internal/lifecycle) (cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^(TestStopWritesSucceededOperationRecord|TestStopWritesFailedOperationWithStageAndCategory|TestStopRequiresDurableOperationAdmissionBeforeCleanup|TestStopRetriesFailedTerminalWriteBeforeReturning)$' -count=1);; internal/scenarioruntime) (cd /home/matthalloran8/Vrooli && go test ./internal/scenarioruntime -run '^TestStartOperationLifecycleAndSupersede$' -count=1);; esac"
+    },
+    {
+      "id": "sl1-error-and-cancel-replay",
+      "name": "Injected error and cancellation retain stable categories, stage, recovery and retry evidence through supported routes",
+      "workstream": "SL1",
+      "targets": [
+        "internal/lifecycle",
+        "internal/scenarioruntime",
+        "internal/app/scenario",
+        "internal/cli/scenariohandlers",
+        "internal/api"
+      ],
+      "command": "case '<target>' in internal/lifecycle) (cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^(TestStopWritesFailedOperationWithStageAndCategory|TestStartOperationContextCancellationMarksAbandoned|TestOperationFailureClassifierUsesClosedStageAndCategoryVocabulary|TestFailedOperationStepAddsTypedEvidenceWithoutReplacingExistingEvidence|TestFailedStartWritesFailedOperationRecord)$' -count=1);; internal/scenarioruntime) (cd /home/matthalloran8/Vrooli && go test ./internal/scenarioruntime -run '^TestStartOperationAbandonAndTerminalPruning$' -count=1);; internal/app/scenario) (cd /home/matthalloran8/Vrooli && go test ./internal/app/scenario -run 'Status' -count=1);; internal/api) (cd /home/matthalloran8/Vrooli && go test ./internal/api -run '^(TestScenarioLifecycleRPCCancellationReachesOperation|TestScenarioStopRPCCancellationReachesOperation)$' -count=1);; internal/cli/scenariohandlers) (cd /home/matthalloran8/Vrooli && go test ./internal/cli/scenariohandlers -run '^TestStatusResponseFromPreservesFailedOperationAndRecovery$' -count=1);; esac"
+    },
+    {
+      "id": "sl1-compatibility",
+      "name": "Existing persisted start-operation records remain readable or use an explicit versioned migration",
+      "workstream": "SL1",
+      "targets": [
+        "internal/scenarioruntime"
+      ],
+      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/scenarioruntime -run '^(TestStartOperationLifecycleAndSupersede|TestStartOperationProvenanceMigrationIsIdempotent|TestStartOperationFenceLinkMigrationPreservesLegacyRows)$' -count=1"
+    },
+    {
+      "id": "sl1-debt-friction-resolution",
+      "name": "An owner-level audit resolves or explicitly dispositions identified lifecycle duplication, hardcoded state/policy, error-signal gaps and development friction with before/after evidence",
+      "workstream": "SL1",
+      "targets": [
+        "internal/lifecycle",
+        "internal/app/scenario",
+        "internal/api",
+        "internal/cli/scenariohandlers",
+        "internal/clifreshness"
+      ],
+      "results": {
+        "files": "work/SL1/evidence/lifecycle-owner-review-20261208.json",
+        "value": {
+          "internal/lifecycle": "owner_audit[\"internal/lifecycle\"]",
+          "internal/app/scenario": "owner_audit[\"internal/app/scenario\"]",
+          "internal/api": "owner_audit[\"internal/api\"]",
+          "internal/cli/scenariohandlers": "owner_audit[\"internal/cli/scenariohandlers\"]",
+          "internal/clifreshness": "owner_audit[\"internal/clifreshness\"]"
+        },
+        "equals": true
+      }
+    },
+    {
+      "id": "sl1-operator-feedback",
+      "name": "Every operator correction is preserved verbatim, reviewed against the showcase, and addressed or left as a named operator-owned tradeoff",
+      "workstream": "SL1",
+      "targets": [
+        "MISSION.md",
+        "showcase evidence"
+      ],
+      "results": {
+        "files": "work/SL1/evidence/lifecycle-owner-review-20261208.json",
+        "value": {
+          "MISSION.md": "operator_feedback.sl1_mission_preserved_and_reviewed",
+          "showcase evidence": "operator_feedback.sl1_showcase_checked"
+        },
+        "equals": true
+      }
+    },
+    {
+      "id": "sl2-projection-owner",
+      "name": "App scenario service owns the single canonical state/operation/owner/health/next-action projection",
+      "workstream": "SL2",
+      "targets": [
+        "internal/app/scenario"
+      ],
+      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/app/scenario -count=1"
+    },
+    {
+      "id": "sl2-live-status-parity",
+      "name": "Native REST, control-plane API and CLI report the same semantic facts for a healthy live scenario",
+      "workstream": "SL2",
+      "targets": [
+        "internal/api",
+        "internal/app/scenario",
+        "internal/cli/scenariohandlers"
+      ],
+      "command": "case '<target>' in internal/api) (cd /home/matthalloran8/Vrooli && go test ./internal/api -run '^(TestNativeStatusRouteAdaptsCanonicalProjection|TestNativeStatusRoutePreservesFailedOperationProjection|TestScenarioStatusPreservesManagedBuildIdentityAcrossTypedProjection)$' -count=1);; internal/app/scenario) (cd /home/matthalloran8/Vrooli && go test ./internal/app/scenario -run '^TestProjectNextActionUsesDurableOperationAndObservedState$' -count=1);; internal/cli/scenariohandlers) (cd /home/matthalloran8/Vrooli && go test ./internal/cli/scenariohandlers -run '^(TestStatusResponseFromPreservesCanonicalHealthyStatus|TestStatusResponseFromPreservesFailedOperationAndRecovery)$' -count=1);; esac"
+    },
+    {
+      "id": "sl2-failure-evidence-parity",
+      "name": "Those supported query surfaces expose matching typed operation and remediation evidence for a failed start",
+      "workstream": "SL2",
+      "targets": [
+        "internal/api",
+        "internal/app/scenario",
+        "internal/cli/scenariohandlers"
+      ],
+      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/api -run '^TestNativeStatusRoutePreservesFailedOperationProjection$' -count=1"
+    },
+    {
+      "id": "sl2-legacy-path-retired",
+      "name": "Native REST preserves the canonical app-owned projection for healthy and failed status",
+      "workstream": "SL2",
+      "targets": [
+        "internal/api/handlers_scenarios.go"
+      ],
+      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/api -run '^TestNativeStatusRoute(AdaptsCanonicalProjection|PreservesFailedOperationProjection)$' -count=1"
+    },
+    {
+      "id": "sl3-policy-owner",
+      "name": "Dependency policy is consumer-owned and no longer branches on scenario name",
+      "workstream": "SL3",
+      "targets": [
+        "internal/lifecycle/dependencies.go",
+        "scenario manifests"
+      ],
+      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run 'Test(DecideResourceDependencyActionCoversPolicyMatrix|AgentManagerRestartPreparesDependenciesBeforeStopping)$' -count=1"
+    },
+    {
+      "id": "sl3-structured-outcomes",
+      "name": "Required, optional, reused, failed and ignored/deferred scenario/resource dependencies have explicit outcomes, and degraded resource failures retain causes",
+      "workstream": "SL3",
+      "targets": [
+        "internal/lifecycle"
+      ],
+      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^(TestResourceDependencyFailureLogsCauseWhenDegraded|TestDecideResourceDependencyActionCoversPolicyMatrix|TestEnsureDependencies.*|TestEnsureResourceDependenciesPolicyOutcomes)$' -count=1"
+    },
+    {
+      "id": "sl3-dependency-cancellation",
+      "name": "Cancellation during required/optional scenario and resource dependency startup remains a distinct, queryable dependency outcome",
+      "workstream": "SL3",
+      "targets": [
+        "internal/lifecycle",
+        "internal/resources",
+        "internal/resources/control",
+        "internal/runtime",
+        "internal/cliinstall"
+      ],
+      "command": "case '<target>' in internal/lifecycle) (cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^(TestEnsureDependenciesCancellationIsDistinctForRequiredAndOptional|TestEnsureDependenciesOptionalDeadlineDegradesWithoutCancellationOutcome|TestEnsureDependenciesLocalBestEffortDeadlineDoesNotEmitCancellationOutcome|TestDependencyCancellationOwnedByRequiresCallerContextTermination|TestEnsureResourceDependencyCancellationIsDistinctForRequiredAndOptional|TestDependencyCancellationPersistsStableOutcomeEvidence|TestResourceDependencyCommandsHonorCallerCancellationAndComplete|TestStartAndRestartCancelBlockedHostRequirementEnforcement|TestResourceDependencyCancelsBlockedStatusAndHostRequirementCalls)$' -count=1);; internal/resources) (cd /home/matthalloran8/Vrooli && go test ./internal/resources -run '^(TestRunResourceCLIContextCancelsChildAndPreservesNormalCompletion|TestExternalCLICommandFactoryRetainsOperationContext)$' -count=1);; internal/resources/control) (cd /home/matthalloran8/Vrooli && go test ./internal/resources/control -run '^TestStatusForResourceContextCancelsBlockedProbe$' -count=1);; internal/runtime) (cd /home/matthalloran8/Vrooli && go test ./internal/runtime -run '^TestEnforceContextCancelsHostRequirementApply$' -count=1);; internal/cliinstall) (cd /home/matthalloran8/Vrooli && go test ./internal/cliinstall -run '^TestEnsureResourceCLIContextCancelsRequiredInstall$' -count=1);; esac"
+    },
+    {
+      "id": "sl3-generation-binding",
+      "name": "Registry instance generation is explicitly linked to each process launch generation, scope and cleanup record",
+      "workstream": "SL3",
+      "targets": [
+        "internal/lifecycle",
+        "internal/process",
+        "internal/scenarioruntime",
+        "packages/platform-go"
+      ],
+      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^TestRecordRuntimeProcessRefRequiresCurrentRuntimeGeneration$' -count=1"
+    },
+    {
+      "id": "sl3-session-preservation",
+      "name": "Replacing a live Web Console component leaves all retained tmux sessions reattachable and exposes recovery evidence",
+      "workstream": "SL3",
+      "targets": [
+        "scenarios/web-console",
+        "internal/lifecycle"
+      ],
+      "results": {
+        "files": "work/SL3/evidence/web-console-session-recovery-20261208.json",
+        "value": {
+          "scenarios/web-console": "web_console.session_preservation_pass",
+          "internal/lifecycle": "operation.replacement_verification_pass"
+        },
+        "equals": true
+      }
+    },
+    {
+      "id": "sl3-startup-root-cause-prevented",
+      "name": "A reproducible already-loaded systemd scope collision selects a fresh generation scope or classified retry, starts healthy and keeps sessions intact",
+      "workstream": "SL3",
+      "targets": [
+        "internal/lifecycle",
+        "packages/platform-go",
+        "internal/clifreshness",
+        "internal/setup"
+      ],
+      "command": "case '<target>' in packages/platform-go) (cd /home/matthalloran8/Vrooli/packages/platform-go && go test ./... -count=1);; internal/lifecycle) (cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^TestAgentManagerAPIHandoffSurvivesOccupiedPreviousScopes$' -count=1);; internal/clifreshness) (cd /home/matthalloran8/Vrooli && go test ./internal/clifreshness -count=1);; internal/setup) (cd /home/matthalloran8/Vrooli && go test ./internal/setup -run '^TestResolveLocalCLIBuildPathsResolvesOutputAgainstSourceRoot$' -count=1);; esac"
+    },
+    {
+      "id": "sl3-cost-baseline",
+      "name": "Same source and scenario graph show measured before/after lifecycle reads, builds and wall-time; improvements do not weaken source identity",
+      "workstream": "SL3",
+      "targets": [
+        "internal/lifecycle",
+        "internal/clifreshness"
+      ]
+    },
+    {
+      "id": "sl3-operator-feedback",
+      "name": "Retained tmux continuity, startup prevention and workflow friction findings are tested against direct operator feedback before completion",
+      "workstream": "SL3",
+      "targets": [
+        "MISSION.md",
+        "web-console showcase"
+      ],
+      "results": {
+        "files": "work/SL1/evidence/lifecycle-owner-review-20261208.json",
+        "value": {
+          "MISSION.md": "operator_feedback.sl3_mission_preserved_and_reviewed",
+          "web-console showcase": "operator_feedback.sl3_showcase_checked"
+        },
+        "equals": true
+      }
+    },
+    {
+      "id": "sl3-background-process-reaping",
+      "name": "Detached background launches are supervised through early exit and reaped after Stop while the lifecycle runner stays alive",
+      "workstream": "SL3",
+      "targets": [
+        "internal/lifecycle"
+      ],
+      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^(TestBackgroundServiceIsReapedWhileRunnerRemainsAlive|TestStartTrackedProcessImmediateExitIncludesCauseAndLogTail)$' -count=1"
+    },
+    {
+      "id": "sl1-api-restart-readiness",
+      "name": "API-only restart uses a measured bounded readiness grace, preserves critical health failures, and reports the last health response",
+      "workstream": "SL1",
+      "targets": [
+        "internal/setup",
+        "internal/api"
+      ],
+      "command": "case '<target>' in internal/setup) (cd /home/matthalloran8/Vrooli && go test ./internal/setup -run '^(TestDevelopHealthTimeoutBoundsProjectAPIRecoveryGrace|TestRunDevelopAPIStartupStillUnhealthyReturnsBoundedFailure|TestWaitForHTTPHealthReturnsLastCriticalResponse)$' -count=1);; internal/api) (cd /home/matthalloran8/Vrooli && go test ./internal/api -run '^TestHealthCheckWarningStaysReachable$' -count=1);; esac"
+    },
+    {
+      "id": "sl4-each-cause-attributed",
+      "name": "Each injected fault is attributed to its exact scenario owner and failing operation",
+      "workstream": "SL4",
+      "targets": [
+        "core scenarios"
+      ]
+    },
+    {
+      "id": "sl4-bounded-containment",
+      "name": "Each fault has bounded owner-supported containment that preserves healthy services and durable work",
+      "workstream": "SL4",
+      "targets": [
+        "core scenarios"
+      ]
+    },
+    {
+      "id": "sl4-repeat-prevention",
+      "name": "The repaired fault class cannot trigger another plain repair launch",
+      "workstream": "SL4",
+      "targets": [
+        "core recovery route"
+      ]
+    },
+    {
+      "id": "sl4-independent-core-recheck",
+      "name": "A second independent full-core check proves every required owner operation healthy after repair",
+      "workstream": "SL4",
+      "targets": [
+        "core health"
+      ]
+    }
+  ]
+}

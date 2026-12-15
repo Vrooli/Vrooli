@@ -173,9 +173,12 @@ func (w *Writer) RenderOperator(commissionID string, e home.Entry) (path, text s
 
 func (w *Writer) operatorFile(commissionID string, e home.Entry) (path, title string, err error) {
 	switch e.Kind {
-	case home.EntryDirection, home.EntryWindDown, home.EntryAnswer, home.EntryDelivered:
+	case home.EntryDirection, home.EntryWindDown, home.EntryReviewDue, home.EntryAnswer, home.EntryDelivered:
 	default:
-		return "", "", fmt.Errorf("%w: OPERATOR.md takes direction, wind-down, answer and delivered entries, not %q", home.ErrInvalid, e.Kind)
+		return "", "", fmt.Errorf("%w: unsupported OPERATOR.md entry kind %q", home.ErrInvalid, e.Kind)
+	}
+	if e.Kind == home.EntryReviewDue && e.Via != home.ViaDesk {
+		return "", "", fmt.Errorf("%w: review-due requires the desk source", home.ErrInvalid)
 	}
 	dir, err := w.folder("cohorts", commissionID)
 	if err != nil {

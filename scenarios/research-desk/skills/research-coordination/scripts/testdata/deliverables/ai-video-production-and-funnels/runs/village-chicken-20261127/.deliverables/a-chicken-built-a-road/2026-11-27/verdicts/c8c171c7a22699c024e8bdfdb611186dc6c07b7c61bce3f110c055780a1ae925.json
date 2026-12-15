@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-27T20:49:17.000442Z",
+  "decision": "rate_only",
+  "deliverable_id": "a-chicken-built-a-road",
+  "manifest_sha256": "0422dda96203ba4893b8f1270afb76038ee2453a9cb656442ebe018b7a15dfd4",
+  "note": "Thanks! This is much better. I'd rate it a 7 out of 10. You improved dramatically in every way I said. Thank you. Please make sure this evidence and feedback makes it into the research task properly. Once you're ready I'll tell you what's still weak and what to focus on next",
+  "ref": "research:ai-video-production-and-funnels/village-chicken-20261127/operator-feedback.json",
+  "schema_version": 1,
+  "score": 7,
+  "sha256": "1e765d31374d5c322538c4c2d943b2aeafb9ed96b30810d0672a4c9e7682cee7",
+  "source": "operator-chat",
+  "version": "2026-11-27"
+}

@@ -25,9 +25,9 @@ Sources (strongest first; each row's "sources" names the one used):
   records  dated entries (a heading with a date, or a list item or table row that starts with
            one) in the cohort LEDGER.md (README/STATUS/FINAL without a ledger), the topic
            LEDGER.md and run CHECKPOINT.md files. Day-only dates are events, not gap points.
-  landed   MISSION.md rows with status "landed <date>" (via mission_check; retired topics
-           included), credited to a commission when the date falls in its window. The portfolio
-           also counts every landing in range, whatever commission it fell in.
+  landed   Current model state from model/STATUS.json; its date comes from the MISSION.md status
+           cell when present. Legacy pre-model topics use mission_check. Retired topics count.
+           The portfolio counts every dated landing in range, whatever commission it fell in.
   verdicts operator entries in reviews/*/VERDICTS.md naming the topic.
   scorecard ledger entries that claim or deny scorecard/dimension movement (self-reported).
 
@@ -401,7 +401,7 @@ def topic_names(home: str) -> Tuple[List[str], Dict[str, str]]:
 
 
 def mission(home: str, topic: str) -> Dict[str, Any]:
-    """Workstream rows from mission_check, with the date in each status cell."""
+    """Current model state plus its dated mission record, or retained pre-model history."""
     path = Path(home) / "topics" / topic / "MISSION.md"
     if not path.exists():
         return {"rows": [], "title": topic, "source": None, "mode": None}
@@ -411,13 +411,28 @@ def mission(home: str, topic: str) -> Dict[str, Any]:
     except OSError as err:
         UNREADABLE.note(str(path), err)
         return {"rows": [], "title": topic, "source": None, "mode": None}
-    cells = {c[0]: c[5] for c in mc.table_rows(mc.split_sections(text).get("Workstreams", "")) if len(c) >= 6}
+    facts = [(w.ident, w.status, w.moved) for w in report.workstreams]
+    if not (path.parent / "model" / "MODEL.json").is_file():
+        cells = mc.table_rows(mc.split_sections(text).get("Workstreams", ""))
+        facts = [(c[0], c[5].split()[0].lower(), c[5]) for c in cells if len(c) >= 6 and c[5]]
     rows = []
-    for w in report.workstreams:
-        t, precision = when(cells.get(w.ident, ""))
-        rows.append({"id": w.ident, "status": w.status, "date": iso(t)[:10] if t else None, "t": t})
+    for ident, status, stamp in facts:
+        t, _ = when(stamp)
+        rows.append({"id": ident, "status": status, "date": iso(t)[:10] if t else None, "t": t})
+    # STATUS.json is the computed current state for model topics. MISSION.md still carries the
+    # dated landing record used for historical window attribution; it must not override status.
+    status_path = path.parent / "model" / "STATUS.json"
+    status_data = read_json(str(status_path))
+    states = {row.get("id"): row.get("state") for row in status_data.get("workstreams", [])
+              if isinstance(row, dict) and isinstance(row.get("id"), str) and isinstance(row.get("state"), str)} \
+        if status_data and isinstance(status_data.get("workstreams"), list) else {}
+    if states:
+        for row in rows:
+            if row["id"] in states:
+                row["status"] = states[row["id"]]
     title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), topic)
-    return {"rows": rows, "title": title, "source": str(path), "mode": report.mode or None}
+    source = f"{status_path} + {path}" if states else str(path)
+    return {"rows": rows, "title": title, "source": source, "mode": report.mode or None}
 
 
 def topic_tokens(name: str, title: str, rows: List[Dict[str, Any]]) -> set:

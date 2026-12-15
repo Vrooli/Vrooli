@@ -22,7 +22,16 @@ func Call[Req, Resp any](what string, fn func(context.Context, *connect.Request[
 	if err != nil {
 		wrapped := cliapp.WrapAPIError(what, err, nil)
 		if hint := Hint(err); hint != "" {
-			return nil, fmt.Errorf("%w (next: %s)", wrapped, hint)
+			wrapped = fmt.Errorf("%w (next: %s)", wrapped, hint)
+		}
+		var connectErr *connect.Error
+		if errors.As(err, &connectErr) {
+			metadata := connectErr.Meta()
+			if cause := metadata.Get("Research-Desk-Failure-Cause"); cause != "" {
+				return nil, &operationError{error: wrapped, Evidence: operationFailure{
+					Cause: cause, Operation: metadata.Get("Research-Desk-Operation"), Target: metadata.Get("Research-Desk-Target"),
+				}}
+			}
 		}
 		return nil, wrapped
 	}
@@ -30,6 +39,34 @@ func Call[Req, Resp any](what string, fn func(context.Context, *connect.Request[
 		return nil, fmt.Errorf("%s: the server returned no response", what)
 	}
 	return resp.Msg, nil
+}
+
+type operationFailure struct {
+	Cause     string `json:"cause"`
+	Operation string `json:"operation,omitempty"`
+	Target    string `json:"target,omitempty"`
+}
+
+type operationError struct {
+	error
+	Evidence operationFailure `json:"operation_failure"`
+}
+
+func (e *operationError) Unwrap() error { return e.error }
+
+// WithOperationFailure renders owner-supplied evidence for failed JSON
+// commands while preserving their original nonzero exit and stderr behavior.
+func WithOperationFailure(handler cliapp.PrimitiveHandler) cliapp.PrimitiveHandler {
+	run := handler.Run
+	handler.Run = func(ctx cliapp.RunContext) error {
+		err := run(ctx)
+		var failure *operationError
+		if ctx.JSON() && errors.As(err, &failure) {
+			err = errors.Join(err, cliapp.PrintJSON(ctx.Stdout(), failure))
+		}
+		return err
+	}
+	return handler
 }
 
 // Hint is the command-line next step a desk refusal carries, or "".

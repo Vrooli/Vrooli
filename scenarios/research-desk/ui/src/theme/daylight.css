@@ -60,7 +60,6 @@
 
   --rd-green: #16a34a;
   --rd-green-ink: #0f6b34;
-  --rd-green-soft: #e6f7ee;
 
   --rd-amber: #f59e0b;
   --rd-amber-ink: #92540a;
@@ -127,7 +126,6 @@
   /* ── Type ───────────────────────────────────────────────────────────── */
   --font-sans: "Plus Jakarta Sans", "Manrope", ui-sans-serif, system-ui,
     -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: var(--font-sans);
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Consolas, monospace;
 
   --text-body-size: 15px;
@@ -150,9 +148,6 @@
   --text-heading-size: 20px;
   --text-heading-line: 26px;
   --text-heading-sm: 650 16px / 22px var(--font-sans);
-  --text-heading-sm-size: 16px;
-  --text-heading-sm-line: 22px;
-  --text-heading-lg: 700 24px / 30px var(--font-sans);
   --text-title: 700 var(--text-title-size) / var(--text-title-line) var(--font-sans);
   --text-title-size: 28px;
   --text-title-line: 34px;
@@ -164,7 +159,6 @@
   --text-overline: 700 var(--text-caption-size) / var(--text-caption-line) var(--font-sans);
 
   /* Named metric roles: the number is the hero, its label is quiet. */
-  --rd-text-metric: 700 44px / 44px var(--font-sans);
   --rd-text-metric-lg: 700 clamp(3rem, 9vw, 4.25rem) / 0.92 var(--font-sans);
   --rd-text-metric-sm: 700 26px / 28px var(--font-sans);
   --rd-tracking-metric: -0.055em;
@@ -190,7 +184,6 @@
   --elev-floating: 0 4px 12px rgba(15, 23, 42, 0.06), 0 16px 36px rgba(15, 23, 42, 0.08);
   --elev-overlay: 0 2px 6px rgba(15, 23, 42, 0.05), 0 12px 28px rgba(15, 23, 42, 0.08);
   --elev-modal: 0 8px 24px rgba(15, 23, 42, 0.1), 0 32px 80px rgba(15, 23, 42, 0.16);
-  --rd-shadow-card: var(--elev-raised);
   --rd-shadow-hero: 0 16px 34px rgba(27, 107, 255, 0.24);
 
   --rd-dot-live: var(--rd-green);
@@ -200,7 +193,6 @@
 
   --dur-fast: 140ms;
   --dur-quick: 180ms;
-  --dur-standard: 220ms;
 }
 
 /* ── Dark: the same roles, lower glare ───────────────────────────────── */
@@ -226,7 +218,6 @@
 
   --rd-green: #34d27b;
   --rd-green-ink: #7ff0b0;
-  --rd-green-soft: #12281d;
 
   --rd-amber: #fbbf24;
   --rd-amber-ink: #ffd77a;
@@ -310,7 +301,6 @@
     --rd-lime-ink: #22280a;
     --rd-green: #34d27b;
     --rd-green-ink: #7ff0b0;
-    --rd-green-soft: #12281d;
     --rd-amber: #fbbf24;
     --rd-amber-ink: #ffd77a;
     --rd-amber-soft: #2c2311;

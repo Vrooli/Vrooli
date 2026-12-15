@@ -158,17 +158,25 @@ type LaunchRecord struct {
 	CommissionID        string `json:"commission_id"`
 	LaunchedBy          string `json:"launched_by"`
 	IdempotencyKey      string `json:"idempotency_key,omitempty"`
+	InputRevision       string `json:"input_revision,omitempty"`
 	WebConsoleSessionID string `json:"web_console_session_id,omitempty"`
 	ThreadID            string `json:"thread_id,omitempty"`
+	ManagerRuntime      string `json:"manager_runtime,omitempty"`
+	ManagedRunID        string `json:"managed_run_id,omitempty"`
 	// WebConsoleAccess is how the desk reached Web Console: "service
 	// credential" or "local availability policy (no desk credential)".
-	WebConsoleAccess string         `json:"web_console_access,omitempty"`
-	Steps            []LaunchStep   `json:"steps"`
-	Failed           *LaunchFailure `json:"failed"`
-	Discarded        *Discard       `json:"discarded"`
-	Controls         []ControlEntry `json:"controls"`
-	// Recoveries are the desk's own acts on a halted goal: each automatic
-	// resume and each escalation (FILE-CONTRACT.md §3, SYSTEM.md §6).
+	WebConsoleAccess string           `json:"web_console_access,omitempty"`
+	Steps            []LaunchStep     `json:"steps"`
+	Failed           *LaunchFailure   `json:"failed"`
+	Discarded        *Discard         `json:"discarded"`
+	Controls         []ControlEntry   `json:"controls"`
+	Authority        *EffectAuthority `json:"authority,omitempty"`
+	// ManagedChecks retains the owner checks offered to Agent Manager before
+	// dispatch, so a retry can attribute the original acceptance.
+	ManagedChecks []EffectAuthority `json:"managed_checks,omitempty"`
+	// Recoveries are the desk's own acts on a halted or quota-limited goal:
+	// each automatic resume and each escalation (FILE-CONTRACT.md §3,
+	// SYSTEM.md §6).
 	Recoveries []RecoveryEntry `json:"recoveries,omitempty"`
 	// Supersedes are the commissions this launch stopped and replaced, by the
 	// operator's choice; RunAlongside those it runs beside.
@@ -196,8 +204,11 @@ type LaunchStep struct {
 
 // LaunchFailure records the step an automatic launch stopped at.
 type LaunchFailure struct {
-	Step   string `json:"step"`
-	Reason string `json:"reason"`
+	Step      string `json:"step"`
+	Reason    string `json:"reason"`
+	Cause     string `json:"cause,omitempty"`
+	Operation string `json:"operation,omitempty"`
+	Target    string `json:"target,omitempty"`
 }
 
 // Discard records the operator discarding a commission.
@@ -212,19 +223,33 @@ type ControlEntry struct {
 	At     time.Time `json:"at"`
 	// Outcome says what a stop or supersede found and left: "window
 	// stopped" or "no window found", and whether anything still runs.
-	Outcome string `json:"outcome,omitempty"`
+	Outcome   string           `json:"outcome,omitempty"`
+	Authority *EffectAuthority `json:"authority,omitempty"`
+}
+
+// EffectAuthority identifies the admission of the operation associated with a
+// retained effect. It never holds a principal, token, or credential.
+type EffectAuthority struct {
+	Source    string    `json:"source"`
+	ActorKind string    `json:"actor_kind,omitempty"`
+	ActorID   string    `json:"actor_id,omitempty"`
+	Operation string    `json:"operation,omitempty"`
+	Target    string    `json:"target"`
+	GrantID   string    `json:"grant_id,omitempty"`
+	CheckedAt time.Time `json:"checked_at"`
 }
 
 // RecoveryEntry records one act of the desk's recovery pass on a goal that
-// halted because its turn ended on an error: an automatic resume (Action
-// "resume", typed as /goal resume) or the escalation that ends automatic
-// recovery for that halt (Action "escalate", nothing typed).
+// halted because its turn ended on an error, or that a usage limit stopped
+// (Class QuotaClass, a quota stall, never a worker's): an automatic resume
+// (Action "resume", typed as /goal resume) or the escalation that ends
+// automatic recovery for that halt or limit (Action "escalate", nothing typed).
 type RecoveryEntry struct {
 	At time.Time `json:"at"`
-	// TurnID is the Codex turn whose error halted the goal.
+	// TurnID is the Codex turn whose error halted or limited the goal.
 	TurnID string `json:"turn_id"`
 	// Class and Rule are the halt's class and matching rule in
-	// packages/codex-rollout/turn_errors.json.
+	// packages/codex-rollout/turn_errors.json, or QuotaClass and a Quota rule.
 	Class   string `json:"class"`
 	Rule    string `json:"rule,omitempty"`
 	Action  string `json:"action"`
@@ -253,6 +278,7 @@ type PacketSpec struct {
 	AllowanceHours   int      `json:"allowance_hours"`
 	SupervisorModel  string   `json:"supervisor_model"`
 	SupervisorEffort string   `json:"supervisor_effort"`
+	ManagerRuntime   string   `json:"manager_runtime"`
 	RunAlongside     []string `json:"run_alongside"`
 	Supersedes       IDs      `json:"supersedes"`
 }
@@ -310,12 +336,24 @@ func ReadLaunch(path string) (*LaunchRecord, error) {
 // ReadPacket reads a commission's PACKET.json and its spec subset. It returns
 // (nil, nil, nil) when the file does not exist.
 func ReadPacket(path string) (*PacketRecord, *PacketSpec, error) {
-	var record PacketRecord
-	if err := readJSON(path, PacketSchema, &record, func() string { return record.Schema }); err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil, nil
-		}
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil, nil
+	}
+	if err != nil {
 		return nil, nil, err
+	}
+	return ParsePacket(path, data)
+}
+
+// ParsePacket decodes an already captured packet without reopening its path.
+func ParsePacket(path string, data []byte) (*PacketRecord, *PacketSpec, error) {
+	var record PacketRecord
+	if err := json.Unmarshal(data, &record); err != nil {
+		return nil, nil, fmt.Errorf("%s is not valid JSON: %w", path, err)
+	}
+	if record.Schema != PacketSchema {
+		return nil, nil, fmt.Errorf("%s has schema %q; expected %q", path, record.Schema, PacketSchema)
 	}
 	var spec PacketSpec
 	if err := json.Unmarshal(record.Spec, &spec); err != nil {

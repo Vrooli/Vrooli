@@ -4,6 +4,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 
+	"research-desk/internal/launch"
 	"research-desk/internal/module"
 	"research-desk/internal/wire"
 
@@ -17,6 +18,9 @@ func Module(deps Deps) module.Module {
 		Name: "launch",
 		Mount: func(r *mux.Router) {
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler})
+			if deps.ManagedApproval != nil {
+				r.HandleFunc(launch.ManagedApprovalPath, deps.ManagedApproval).Methods("POST")
+			}
 		},
 		Endpoints: Endpoints,
 	}
@@ -72,6 +76,13 @@ var Endpoints = []module.EndpointDescriptor{
 		Examples:    example("Relaunch", "Build", `{"relaunch_of":"programme-five-20261112"}`),
 	},
 	{
+		ID: "launch_register_managed_comparison", Path: launchconnect.LaunchServiceRegisterManagedComparisonProcedure, Method: "POST", Category: "launch",
+		Summary:     "Lock a managed comparison plan",
+		Description: "Before launch, locks one window's matched case inputs and an independent random assignment beside the exact prepared commission. Requires the existing research.launch authority for that exact commission; writes no work assignment and starts no worker.",
+		Errors:      []module.ErrorDesc{readOnly, invalid, noSuch, unavailable, missingGrant},
+		Examples:    example("Register", "RegisterManagedComparison", `{"commission_id":"managed-window-20261207","spec_json":"{}"}`),
+	},
+	{
 		ID: "launch_start", Path: launchconnect.LaunchServiceLaunchProcedure, Method: "POST", Category: "launch",
 		Summary:     "Launch a commission",
 		Description: "Refuses unless the packet passes, every blocker is resolved (supersede or run alongside) and the commission is prepared, or unknown with the operator's assertion that it never started and no session or goal found for it. Writes LAUNCH.json with the choices, then in the background stops each superseded supervisor through its own session and records it, creates the Web Console session, sends the stance, waits for ready, sets the goal and verifies it.",
@@ -95,7 +106,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{
 		ID: "launch_control", Path: launchconnect.LaunchServiceControlProcedure, Method: "POST", Category: "launch",
 		Summary:     "Pause, resume, stop, discard, re-send stance, recover a failed launch goal",
-		Description: "Types /goal pause or /goal resume, pastes the stance message again, or pauses the goal and quits Codex and its app-server; discard also records the operator's reason. retry-goal applies to a desk launch failed at ready_seen, goal_sent or goal_verified. At ready_seen it resolves only one top-level thread in the recorded session. It reads the exact session's goals first and types the kernel only when that thread has no goal row. Existing matching goals are reconciled without duplicate typing. The result is recorded in LAUNCH.json. Sessions are never deleted.",
+		Description: "Types /goal pause or /goal resume, pastes the stance message again, or pauses the goal and quits Codex and its app-server; discard also records the operator's reason. retry-goal checks the recorded session and goal of an attached launch. For a managed launch, it verifies fresh authority and asks Agent Manager for the exact original run and goal receipt. The result is recorded in LAUNCH.json.",
 		Errors:      []module.ErrorDesc{readOnly, invalid, noSuch, unavailable, missingGrant},
 		Examples:    example("Pause", "Control", `{"commission_id":"programme-five-20261112","action":"CONTROL_ACTION_PAUSE"}`),
 	},

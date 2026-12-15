@@ -148,9 +148,24 @@
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "description": "Runs the shared decision-page writer (packages/api-core/decisionpage): when a decision's raiser left its page out, the courier starts one Codex run under Notification Hub's decision-page-writer profile to make it. Task and run creation need no credential while Agent Manager does not enforce run-creation callers.",
-        "degraded_behavior": "A decision whose page was left out waits, with its plan row saying why; the writer retries after the outage. Decisions with their own page are unaffected.",
+        "description": "Owns the fixed Research Desk commission-manager profile, dispatches authorized managed commission runs, and supports the shared decision-page writer.",
+        "degraded_behavior": "Managed launches wait when Agent Manager or the fixed profile is unavailable. A decision whose page was left out waits with its plan row saying why; decisions with their own page are unaffected.",
+        "config": {
+          "declarations": {
+            "reconcile": true,
+            "profileMode": "update_if_unmodified",
+            "sources": [
+              ".vrooli/agent-manager/commission-manager.json"
+            ]
+          }
+        },
         "uses": [
+          {
+            "id": "managed-research-commission",
+            "name": "Managed research commission",
+            "description": "Launch an exact authorized commission under the fixed manager profile",
+            "group": "research"
+          },
           {
             "id": "decision-page-writer",
             "name": "Decision page writer",

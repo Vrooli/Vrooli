@@ -16,6 +16,39 @@ import (
 	"research-desk/internal/skillscripts"
 )
 
+func TestMissedReviewGoesToTheCommissionManagerOnce(t *testing.T) {
+	r := newRig(t)
+	clock := r.service.Clock.(*schedule.Fake)
+	now := clock.Now()
+	r.reader.states[handRun] = home.StateLive
+	r.reader.sessions[handRun] = "sess-1"
+	r.reader.tweaks[handRun] = func(c *home.Commission) {
+		c.SupervisionDue = &home.ReviewDeadline{
+			At: now.Add(-time.Minute), Subjects: []string{"owner-a", "owner-b"},
+		}
+	}
+
+	if acts := r.service.WindDown(context.Background()); !slices.Equal(acts, []string{handRun + ": review due written"}) {
+		t.Fatalf("due pass = %q", acts)
+	}
+	if acts := r.service.WindDown(context.Background()); len(acts) != 0 {
+		t.Fatalf("duplicate due pass = %q", acts)
+	}
+	raw, err := os.ReadFile(filepath.Join(r.research, "cohorts", handRun, home.OperatorFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, malformed := home.ParseEntries(string(raw))
+	if len(entries) != 1 || len(malformed) != 0 || entries[0].Kind != home.EntryReviewDue ||
+		entries[0].Via != home.ViaDesk || !strings.Contains(entries[0].Body, "owner-a, owner-b") ||
+		!strings.Contains(entries[0].Body, now.Add(-time.Minute).UTC().Format(time.RFC3339Nano)) {
+		t.Fatalf("review entry = %+v; malformed headings = %+v", entries, malformed)
+	}
+	if got := r.codex.typed(); len(got) != 0 {
+		t.Fatalf("independent detector typed into the session: %q", got)
+	}
+}
+
 // The charter already tells a manager to wind down at the allowance end. These
 // tests pin the missing control: the desk writes the same wind-down once near
 // the edge, then pauses a goal that ignored it after the grace.
@@ -89,6 +122,9 @@ func TestWindDownWritesOnceAtTheAllowanceEdgeThenPausesAfterGrace(t *testing.T) 
 	controls := r.launchFile(t, handRun).Controls
 	if len(controls) != 1 || controls[0].Action != "auto-pause" {
 		t.Fatalf("controls = %+v", controls)
+	}
+	if a := controls[0].Authority; a == nil || a.Source != "desk_policy" || a.ActorID != "" || a.GrantID != "" {
+		t.Fatalf("automatic pause authority = %+v", a)
 	}
 
 	// The recorded pause is not retried every minute.

@@ -1,5 +1,5 @@
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
-import { CharacterCount } from "@vrooli/react-component-library/CharacterCount/0.1.0";
+import { CharacterCount } from "@vrooli/react-component-library/CharacterCount/0";
 import { forwardRef, useId } from "react";
 
 import { useOverview } from "../api/activity";

@@ -31,7 +31,7 @@ A review settles every question inside a topic's scope itself (a split, a merge,
 
 | Sign | How you see it |
 |---|---|
-| Busy without landing | `history.py topic T`: hours and repo lines up, landed 0, scorecard "none moved" |
+| Busy without landing | `history.py topic T`: hours and repo lines up, current landing state from `model/STATUS.json` (legacy topics from `MISSION.md`), scorecard "none moved" |
 | The mission shrank | Intent paraphrased; End state hedged; workstreams under 20 hours; a dimension no workstream moves; a cold owner's first scope smaller than before |
 | Entry files a newcomer must wade through | `audit.py measure T`: MISSION over 20 KB (the launch limit), README a log, many top-level files |
 | Knowledge organised by run | Findings only in checkpoints and the ledger; no page says what is true now |
@@ -42,7 +42,7 @@ A review settles every question inside a topic's scope itself (a split, a merge,
 
 ### Audit a topic
 
-1. **Measure before.** `python3 -I scripts/audit.py measure T --out <review>/T.before.json`; read `history.py topic T`.
+1. **Measure before.** `python3 -I scripts/audit.py measure T --out <review>/T.before.json`; read `history.py topic T`. For model topics, its landed state comes from `model/STATUS.json`; the dated `MISSION.md` status cell supplies the historical date when present.
 2. **Read the intent.** The operator's verbatim words in `MISSION.md`, the topic's feedback and inbox, verdicts in `H/reviews/*/VERDICTS.md` naming `T`.
 3. **Diagnose.** For a topic that moved nothing, name the cause in the setup (mission, card, brief, route, capacity, management), not the owners' account (`effort-diagnosis` when unclear). No runs: "no history: nothing to diagnose".
 4. **Restructure** to the common shape ([topic folder](../research-coordination/references/topic-folder.md)): README one screen; MISSION keeps operator words, end state, scorecard and workstreams, history moves to `history/` and receipts to `LEDGER.md`; the next commission's work becomes ready-to-run briefs in `work/`; knowledge rewritten by subject. Superseded pages move to `history/`; nothing inside `runs/` moves. Before a move, `rg -lF <name> H`, fix links, leave a pointer.

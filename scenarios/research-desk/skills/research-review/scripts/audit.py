@@ -27,8 +27,12 @@ LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)]*)?\)")
 
 
 def md_files(topic: Path) -> list[Path]:
-    return sorted(p for p in topic.rglob("*.md") if "runs" not in p.relative_to(topic).parts[:1]
-                  and "history" not in p.relative_to(topic).parts[:1])
+    # Deliverable registration stores immutable snapshots under .deliverables/.
+    # Those generated copies are not part of the topic's owner-facing source tree;
+    # scanning them double-counts review artifacts and reports relative links as
+    # broken because their original sibling evidence is intentionally elsewhere.
+    excluded = {"runs", "history", ".deliverables"}
+    return sorted(p for p in topic.rglob("*.md") if not (set(p.relative_to(topic).parts) & excluded))
 
 
 def broken_links(topic: Path, files: list[Path]) -> list[str]:
@@ -80,7 +84,8 @@ def measure(home: Path, name: str) -> dict:
     files = md_files(topic)
     runs = [p for p in (topic / "runs").iterdir() if p.is_dir()] if (topic / "runs").is_dir() else []
     mc = run_json([str(MISSION_CHECK), str(home), "--topic", name, "--json"])
-    rep = mc[0] if isinstance(mc, list) and mc else None
+    rep = next((item for item in mc if isinstance(item, dict) and item.get("topic") == name), None) \
+        if isinstance(mc, list) else mc
     hist = run_json([str(HERE / "history.py"), "--home", str(home), "topic", name, "--json"])
     return {
         "topic": name,
@@ -147,7 +152,7 @@ def compare(before: dict, after: dict) -> str:
         return d
 
     rows = [
-        ("Entry bytes (README+MISSION+CURRENT)", n(before, "entry_bytes"), n(after, "entry_bytes")),
+        ("Entry bytes (README+MISSION+CURRENT when present)", n(before, "entry_bytes"), n(after, "entry_bytes")),
         ("Owner start read (MISSION + next brief, else newest checkpoint)", n(before, "owner_start", "bytes"), n(after, "owner_start", "bytes")),
         ("Top-level entries", len(before["top_level"]), len(after["top_level"])),
         ("Markdown outside runs, files", n(before, "markdown_outside_runs", "files"), n(after, "markdown_outside_runs", "files")),

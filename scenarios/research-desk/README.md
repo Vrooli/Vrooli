@@ -30,7 +30,8 @@ that ignores it, leaving the session intact for a closeout.
 
 ## Reading order
 
-This file, then [`docs/concepts/SYSTEM.md`](docs/concepts/SYSTEM.md) (how it works),
+This file, then [`docs/concepts/SYSTEM.md`](docs/concepts/SYSTEM.md) (how it works,
+including §12's research supervision operating model),
 [`docs/reference/FILE-CONTRACT.md`](docs/reference/FILE-CONTRACT.md) (the files and
 grammars) and [`docs/DECISIONS.md`](docs/DECISIONS.md) (why). What is not built or not
 proven: [`docs/internal/PROBLEMS.md`](docs/internal/PROBLEMS.md). Requirements:

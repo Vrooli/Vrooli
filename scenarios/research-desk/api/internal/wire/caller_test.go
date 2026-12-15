@@ -12,10 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/provenance"
+	"github.com/vrooli/cli-core/cliutil"
 
 	"research-desk/handlers/activityapi"
 	"research-desk/handlers/launchapi"
@@ -29,6 +31,51 @@ var (
 	// An agent identity that was offered but could not be verified.
 	unverified = provenance.Provenance{Actor: provenance.ActorOperator, VerificationStatus: provenance.VerificationUnavailable}
 )
+
+type receiptPairVerifier struct {
+	proof *cliutil.VerifyPairResult
+}
+
+func (v receiptPairVerifier) Verify(string) (*cliutil.VerifyResult, error) {
+	return &cliutil.VerifyResult{Valid: true, Claims: &cliutil.VerifiedClaims{
+		RunID: "admitted-agent", Subject: "operator-account", Scopes: []string{"research-desk:read"}, ExpiresAt: time.Now().Add(time.Hour).Unix(),
+	}}, nil
+}
+
+func (v receiptPairVerifier) VerifyPair(context.Context, string, string) (*cliutil.VerifyPairResult, error) {
+	return v.proof, nil
+}
+
+func TestEffectAuthorityJoinsTheBaselineActorWithThePairedGrant(t *testing.T) {
+	expires := time.Now().Add(time.Hour)
+	grant, err := json.Marshal(identity.OperationGrant{ID: "approved-grant", Approver: "operator-account", ExpiresAt: expires,
+		Operations: []string{"research.launch"}, Targets: []string{"research-desk:commission/one"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifier := receiptPairVerifier{proof: &cliutil.VerifyPairResult{Valid: true, Operation: &cliutil.VerifyResult{
+		Valid: true, Claims: &cliutil.VerifiedClaims{RunID: "proof-only-run", Subject: "operator-account", ExpiresAt: expires.Unix(),
+			Scopes: []string{"research-desk:write"}, Meta: map[string]string{"operation_grant": string(grant)}},
+	}}}
+	var authority *home.EffectAuthority
+	h := provenance.Middleware(verifier)(authn.Middleware(authn.Config{})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		authority, err = wire.AdmitResearchEffect(r.Context(), "research.launch", "one", time.Now)
+	})))
+	req := httptest.NewRequest(http.MethodPost, "http://localhost/launch", nil)
+	req.Header.Set(cliutil.HeaderAgentIdentityToken, "baseline-bearer")
+	req.Header.Set(cliutil.HeaderAgentOperationToken, "proof-bearer")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if err != nil || authority == nil || authority.ActorID != "admitted-agent" || authority.GrantID != "approved-grant" ||
+		authority.Target != "research-desk:commission/one" || authority.Source != "agent_provenance" {
+		t.Fatalf("effect authority = %+v, %v", authority, err)
+	}
+	got, _ := json.Marshal(authority)
+	for _, withheld := range []string{"baseline-bearer", "proof-bearer", "proof-only-run", "operator-account"} {
+		if strings.Contains(string(got), withheld) {
+			t.Fatalf("effect authority retained %q", withheld)
+		}
+	}
+}
 
 // Who may act for the operator.
 func TestOnlyACallerWithoutAnAgentOrServiceIdentityActsForTheOperator(t *testing.T) {
@@ -73,6 +120,9 @@ func TestEveryOperatorActionRefusesAnAgent(t *testing.T) {
 		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), wire.OperatorAction) || !strings.Contains(rec.Body.String(), "run-7") {
 			t.Errorf("%s: %d %s", procedure, rec.Code, rec.Body.String())
 		}
+		if got := rec.Header().Get(wire.FailureCauseHeader); got != string(wire.OperatorDecision) {
+			t.Errorf("%s: cause = %q", procedure, got)
+		}
 	}
 	slices.Sort(got)
 	slices.Sort(want)
@@ -109,6 +159,9 @@ func TestResearchOperationRequiresPairedLiveGrantCoverage(t *testing.T) {
 			if (err == nil) != tc.want {
 				t.Fatalf("authorization = %v, want allowed %v", err, tc.want)
 			}
+			if !tc.want && wire.FailureOf(err) != wire.OutsideScope {
+				t.Fatalf("cause = %q, want outside_scope", wire.FailureOf(err))
+			}
 		})
 	}
 	ctx := provenance.NewContext(context.Background(), agent)
@@ -120,6 +173,29 @@ func TestResearchOperationRequiresPairedLiveGrantCoverage(t *testing.T) {
 	ctx = identity.WithPrincipal(ctx, identity.Principal{Kind: identity.ActorHuman, Verified: true, Scopes: []string{"*"}})
 	if wire.ResearchOperation(ctx, "research.launch", "new") == nil {
 		t.Fatal("ambient human principal authorized the agent")
+	}
+}
+
+func TestOperationFailuresExposeTypedEvidence(t *testing.T) {
+	ctx := provenance.NewContext(context.Background(), agent)
+	run := identity.Principal{Kind: identity.ActorAgent, Subject: "run-7", Verified: true, Scopes: []string{"research-desk:write"}}
+	for _, tc := range []struct {
+		err   error
+		code  connect.Code
+		cause wire.FailureCause
+	}{
+		{wire.ResearchOperation(identity.WithPrincipal(ctx, run), "research.launch", "new"), connect.CodePermissionDenied, wire.GrantRequired},
+		{wire.ResearchOperation(provenance.NewContext(ctx, unverified), "research.launch", "new"), connect.CodeUnavailable, wire.AuthorityUnavailable},
+		{wire.AdmittedInfrastructureFailure("research.launch", "new", connect.NewError(connect.CodeUnavailable, errors.New("dependency offline"))), connect.CodeUnavailable, wire.InfrastructureFailure},
+	} {
+		got := wire.Error(nil, "launch", tc.err)
+		var wireErr *connect.Error
+		if !errors.As(got, &wireErr) || wireErr.Code() != tc.code ||
+			wireErr.Meta().Get(wire.FailureCauseHeader) != string(tc.cause) ||
+			wireErr.Meta().Get(wire.OperationHeader) != "research.launch" ||
+			wireErr.Meta().Get(wire.TargetHeader) != "research-desk:commission/new" {
+			t.Errorf("cause %q: wrong wire error or evidence: %+v", tc.cause, wireErr)
+		}
 	}
 }
 

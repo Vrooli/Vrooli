@@ -13,7 +13,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-001",
       "criticality": "P0",
-      "description": "Choose topics, allowance and emphasis and receive a complete packet (charter, stance message, goal kernel) with size gates, launched into a Web Console Codex session automatically or shown as two messages to paste.",
+      "description": "Choose topics, allowance and emphasis and receive a complete packet (charter, stance message, goal kernel) with size gates and an exact parent Research Model result contract for each planned workstream: model revision, result target, quality-gate IDs and targets, needed-by value including unknown, and source evidence refs. The packet and owner cards preserve that contract through delegation; a managed commission retains the exact Agent Manager run identity and research.launch authority that the pinned landing verifier joins to independent research proof.",
       "validation": [
         {
           "type": "test",
@@ -47,6 +47,48 @@
           "type": "manual",
           "status": "implemented",
           "notes": "one automatic launch into a throwaway Web Console session (docs/internal/evidence/launch-proof.txt)"
+        },
+        {
+          "type": "test",
+          "ref": "skills/research-coordination/scripts/test_packet.py::PacketTest.test_each_delegated_row_freezes_model_result_gates_dates_and_evidence",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "planned packet rows freeze model revision, result, exact gates, needed-by unknown and evidence refs"
+        },
+        {
+          "type": "test",
+          "ref": "skills/research-coordination/scripts/test_landing.py::LandingTest.test_landing_requires_the_exact_successful_managed_run_and_launch_effect",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "the pinned landing verifier accepts only the same commission's canonical managed run, successful launch and exact research.launch authority binding while checking pinned research proof"
+        },
+        {
+          "type": "test",
+          "ref": "skills/research-coordination/scripts/test_packet.py::PacketTest.test_packet_check_rejects_changed_result_contract_or_charter_binding",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "packet check refuses altered contract content, missing carried contract, or changed charter binding"
+        },
+        {
+          "type": "test",
+          "ref": "skills/research-coordination/scripts/test_supervision.py::SupervisionTest.test_owner_can_bind_gate_for_a_carried_assignment_from_the_same_topic",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "carried assignments retain and bind their exact result snapshot"
+        },
+        {
+          "type": "test",
+          "ref": "skills/research-coordination/scripts/test_supervision.py::SupervisionTest.test_commission_refuses_to_rebind_a_packet_to_a_new_model_revision",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "a new assignment refuses a packet whose parent model revision changed"
+        },
+        {
+          "type": "test",
+          "ref": "skills/research-coordination/scripts/test_supervision.py::SupervisionTest.test_renewal_refuses_a_new_parent_revision_without_packet_relation",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "renewal refuses a changed parent revision without an explicit relation"
         }
       ]
     },
@@ -118,7 +160,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-004",
       "criticality": "P0",
-      "description": "Show active research, last activity per topic, running supervisors, the topics each supervises and commissions overlapping in time, derived only from research-home files and harness session records, with unknown where a value cannot be derived; persist evidence-backed historical dispositions independently of current worker/session state.",
+      "description": "Show active research, last activity per topic, running supervisors, the topics each supervises and commissions overlapping in time; join exact Agent Manager run-tree/runtime facts and retained supervision episodes to research-home and harness-session evidence, with explicit unknown or unverified states when identity, coverage, freshness or linkage is incomplete; persist evidence-backed historical dispositions independently of current worker/session state.",
       "validation": [
         {
           "type": "test",
@@ -161,6 +203,20 @@
           "phase": "unit",
           "status": "failing",
           "notes": "historical disposition is surfaced separately from observed worker state"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/activityapi/handler_test.go::TestCommissionRunTreeEffortWindowResolvesExactRootsAndProjectsUnknowns",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "bounded Agent Manager effort window uses the retained exact commission root and preserves missing or ambiguous evidence as unknown"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/activityapi/handler_test.go::TestSupervisionEpisodeManagerEffortUsesRetainedEpisodeAndExactManagerRoot",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "episode effort is bound to the retained actor run identity; direct-report effort is joined separately through exact run-tree lineage"
         },
         {
           "type": "test",

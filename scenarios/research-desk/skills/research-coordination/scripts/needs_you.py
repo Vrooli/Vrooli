@@ -5,6 +5,7 @@
   needs_you.py write    --file DRAFT --section "Needs you" --target topics/<t>/DECISIONS.md
   needs_you.py open [--json] [--research DIR] [--portfolio DIR]
   needs_you.py spawn <ID>     the standard message that starts an answered decision's executor
+  needs_you.py execution-receipts --since ISO-DATE --as-of TIMESTAMP [--research DIR]
   needs_you.py archive-answered [--apply] [--research DIR]
                               move settled items out of the open lists into their level's history file
 
@@ -32,6 +33,9 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import inbox  # noqa: E402  (the INBOX.md grammar's one reader)
 
 HEADING = re.compile(r"### ([A-Z0-9][A-Z0-9_-]{0,127}) — (.+?)\s*")
 OPTION = re.compile(r"([a-z0-9-]{1,32}) — (.+)")
@@ -66,7 +70,7 @@ def parse(text: str, section: str, full: bool = False) -> tuple[list[dict], list
             key, number = item.pop("recommended"), item.pop("line")
             choices = DEFAULT_KEYS if item["options"] is None else item["options"]
             item["recommended"] = key if key in choices else None
-            if key not in choices and key != "other":
+            if key not in choices:
                 flag(f"line {number} ({item['id']}): Recommended key {key!r} is not offered. Use one of: "
                      f"{', '.join(choices) or '(no valid options)'}. Fix the Recommended key or add it to Options:.")
         if not decision:
@@ -384,10 +388,11 @@ def waiting_answers(folder: Path, readers: list[str], now: dt.datetime) -> list[
     """Answers still in a level's INBOX.md (not yet drained): each needs its executor started. An answered item
     leaves the open list, so without this an answer waiting for nobody was invisible (two sat 11 h in
     data-backup-manager-recovery on 2026-11-15 with no commission on the topic)."""
-    out = []
+    latest: dict[str, dict] = {}
+    unkeyed = []
     for raw in re.split(r"(?m)^(?=### )", read(folder / "INBOX.md"))[1:]:
         head, _, body = raw.partition("\n")
-        m = re.match(r"^### (\S+) · from \S+ · answer\s*$", head)
+        m = re.match(r"^### (\S+) · from (\S+) · answer\s*$", head)
         if not m:
             continue
         ident = re.search(r"(?m)^([A-Z0-9][A-Z0-9_-]{0,127}): ([a-z0-9-]{1,32})\b", body) or re.search(r"item ([A-Z0-9][A-Z0-9_-]{0,127}) of", body)
@@ -395,27 +400,47 @@ def waiting_answers(folder: Path, readers: list[str], now: dt.datetime) -> list[
         packet = (re.search(r"(?m)^Packet: (.+)$", body) or [None, ""])[1].strip() or None
         proof = (re.search(r"\nHub decision revision: \d+\nReviewed packet SHA-256: (\S+)\s*\Z", body) or [None, None])[1]
         at = utc(m.group(1))
-        item = {"id": ident.group(1) if ident else None, "answer": key, "stamp": m.group(1), "packet": packet,
+        item_id = ident.group(1) if ident else None
+        sender = m.group(2)
+        defaulted = sender == "notification-hub"
+        delegated = bool(re.search(r"(?m)^Answered by: agent run \S+", body))
+        item = {"id": item_id, "answer": key, "stamp": m.group(1), "packet": packet,
                 "hours": round((now - at).total_seconds() / 3600, 1) if at else None,
-                "read_by": readers or None}
+                "read_by": readers or None, "defaulted": defaulted, "delegated": delegated}
+        if item_id:
+            item["executor_key"] = hashlib.sha256(f"{folder.resolve()}\0{item_id}\0{m.group(1)}".encode()).hexdigest()
+        if resolution := re.search(r"(?m)^Hub resolution: answered (\S+)$", body):
+            source = re.search(r"(?m)^Source: hub ask (\S+)$", body)
+            if source:
+                item["hub_resolution"] = {"ask_id": source.group(1), "answered_at": resolution.group(1)}
+        if failure := re.search(r"(?m)^Execution failure: (.+)$", body):
+            item["execution_failure"] = {"reason": failure.group(1).strip()}
         if item["id"] and key:
             if packet:
                 packet_path = Path(packet).expanduser()
                 if not packet_path.is_absolute():
                     packet_path = folder / packet_path
-                item["spawn"], item["problems"] = spawn_message(packet_path, item["id"], key, now, proof)
+                item["spawn"], item["problems"] = spawn_message(
+                    packet_path, item["id"], key, now, proof, defaulted=defaulted, delegated=delegated)
             else:
                 item["spawn"] = None
                 item["problems"] = [f"answer names no packet; add `Packet: work/{item['id']}/{BRIEF}` to the answer and provide that brief"]
-        out.append(item)
-    return out
+            if item.get("execution_failure"):
+                item["spawn"] = None
+                item["problems"] = ["the prior executor recorded a failure; inspect the exact run and resume idempotently"]
+        if item_id:
+            latest[item_id] = item
+        else:
+            unkeyed.append(item)
+    return sorted([*latest.values(), *unkeyed], key=lambda item: item["stamp"])
 
 
 RECHECK_HOURS = 24
 
 
 def spawn_message(packet: Path, item_id: str, key: str, now: dt.datetime,
-                  reviewed_sha256: str | None = None) -> tuple[str | None, list[str]]:
+                  reviewed_sha256: str | None = None, *, defaulted: bool = False,
+                  delegated: bool = False) -> tuple[str | None, list[str]]:
     """The executor's standard message (LEVELS.md): its one line, a re-check line when the brief's premise is over a
     day old or its page changed after it, then the operator's stance verbatim: the brief's `## Stance`, else its
     topic's `## Operator intent (verbatim)`. No message while the brief cannot be executed cold, so nobody hand-types
@@ -446,6 +471,10 @@ def spawn_message(packet: Path, item_id: str, key: str, now: dt.datetime,
     if problems:
         return None, problems
     line = f"Execute the approved decision `{item_id}`. Read `{packet}`; the answer is `{key}`."
+    if defaulted:
+        line += " The notification hub applied the configured default for this answer."
+    if delegated:
+        line += " The receipt attributes this choice to a delegated agent."
     if reviewed_sha256 is not None:
         line += f" Verify the brief's SHA-256 is `{reviewed_sha256}` before acting."
     checked = utc(CHECKED.search(text)[0].split()[1]) if CHECKED.search(text) else None
@@ -555,6 +584,29 @@ def ceo_level(portfolio: Path) -> dict:
     return {"level": "ceo", "folder": str(portfolio), "decisions": str(path), "inbox": str(portfolio / "INBOX.md"), "items": items}
 
 
+def topic_open_items(folder: Path, related: list[Commission]) -> list[dict]:
+    """Open topic decisions, excluding answers already recorded in the inbox or a related commission."""
+    answered = set()
+    for body in inbox_answers(folder):
+        for item_id in re.findall(r"(?m)^([A-Z0-9][A-Z0-9_-]{0,127}):", body):
+            answered.add(item_id)
+        legacy = re.search(r"\bitem ([A-Z0-9][A-Z0-9_-]{0,127}) of\b", body)
+        if legacy:
+            answered.add(legacy.group(1))
+    for commission in related:
+        answered.update(commission.answers)
+
+    out = []
+    for name, section, legacy in (("DECISIONS.md", "Needs you", False), ("STATE.md", "Needs you", True)):
+        items, _ = parse(read(folder / name), section, full=True)
+        for item in items:
+            if item["id"] in answered:
+                continue
+            extra = {"legacy": "an older topic STATE.md: not delivered; move it to DECISIONS.md"} if legacy else {}
+            out.append(entry(item, folder / name, **extra))
+    return out
+
+
 def open_decisions(research: Path, portfolio: Path, now: dt.datetime) -> dict:
     commissions = [Commission(f, research) for f in sorted((research / "cohorts").glob("*")) if f.is_dir()]
     by_id = {c.id: c for c in commissions}
@@ -579,12 +631,8 @@ def open_decisions(research: Path, portfolio: Path, now: dt.datetime) -> dict:
         level = {"level": f"topic:{folder.name}", "folder": str(folder), "decisions": str(folder / "DECISIONS.md"),
                  "inbox": str(folder / "INBOX.md"), "items": [],
                  "waiting": waiting_answers(folder, [c.id for c in related if c.live(now)], now)}
-        for name, section, legacy in (("DECISIONS.md", "Needs you", False), ("STATE.md", "Needs you", True)):
-            items, _ = parse(read(folder / name), section, full=True)
-            for item in items:
-                if not answered(item["id"], folder, related):
-                    extra = {"legacy": "an older topic STATE.md: not delivered; move it to DECISIONS.md"} if legacy else {}
-                    add(level, entry(item, folder / name, **extra), (folder.name, item["id"]))
+        for item in topic_open_items(folder, related):
+            add(level, item, (folder.name, item["id"]))
         topic_levels[folder.name] = level
         levels.append(level)
 
@@ -653,6 +701,68 @@ def answer_receipts(folder: Path) -> dict[str, tuple[str, str]]:
             if older and older.group(1) not in out:
                 out[older.group(1)] = (m.group(1), "answered")
     return out
+
+
+def hub_resolution(body: str) -> dict | None:
+    match = re.search(
+        r"(?m)^Source: hub ask ([A-Za-z0-9_-]+)\n"
+        r"(?:Attachment notes \(exact path and text, JSON\): [^\n]*\n)?"
+        r"Hub resolution: (answered|defaulted) (\S+)"
+        r"(?:\nHub decision revision: \d+\nReviewed packet SHA-256: \S+)?\s*\Z",
+        body,
+    )
+    if match and utc(match[3]) is not None:
+        return {"ask_id": match[1], "state": match[2], "resolved_at": match[3]}
+    return None
+
+
+def answer_effects(folder: Path, now: dt.datetime | None = None, *, since: dt.datetime | None = None) -> list[dict]:
+    """Project acted answers; bind Hub and reviewed scope only when an operation receipt verifies."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    path = folder / "history" / "INBOX.md"
+    out = []
+    for entry in inbox.entries(path)[1]:
+        if not entry["valid"] or entry["kind"] != "answer":
+            continue
+        body, acted, execution = inbox.split_effect(entry["raw"])
+        acted_match = re.fullmatch(r"(.+) \((\S+)\)", acted)
+        plain_body = body.partition("\n")[2]
+        answered = re.match(r"^([A-Z0-9][A-Z0-9_-]{0,127}): ([a-z0-9-]{1,32})(?: — ([^\n]+))?", plain_body)
+        if not acted_match or not answered or not (recorded_at := utc(acted_match[2])):
+            continue
+        entry_stamp = utc(entry["stamp"])
+        if (not entry_stamp or entry_stamp > recorded_at or recorded_at > now
+                or (since is not None and recorded_at < since)):
+            continue
+        effect = {"id": answered[1], "answer": answered[2], "answer_stamp": entry["stamp"],
+                  "recorded_at": recorded_at.isoformat().replace("+00:00", "Z"),
+                  "source": str(path), "detail": acted_match[1]}
+        receipt = hub_resolution(plain_body)
+        if receipt and utc(receipt["resolved_at"]) <= recorded_at and execution:
+            proof = re.search(
+                r"(?m)^Hub decision revision: (\d+)\nReviewed packet SHA-256: ([0-9a-f]{64})\s*\Z",
+                plain_body,
+            )
+            if proof and execution["choice"] == answered[2] and execution["scope_sha256"] == proof[2]:
+                effect.update(hub_resolution=receipt,
+                              reviewed_scope={"revision": int(proof[1]), "sha256": proof[2]},
+                              execution_receipt=execution)
+        out.append(effect)
+    return out
+
+
+def execution_receipts(research: Path, since: dt.datetime, as_of: dt.datetime) -> list[dict]:
+    """Project acted answers with verified operation receipts in the requested time window."""
+    folders = [research, *(folder for folder in sorted((research / "topics").glob("*")) if folder.is_dir())]
+    fields = ("id", "answer", "recorded_at", "source", "hub_resolution", "reviewed_scope", "execution_receipt")
+    return [{key: effect[key] for key in fields}
+            for folder in folders for effect in answer_effects(folder, as_of, since=since)
+            if effect.get("execution_receipt")]
+
+
+def recent_answer_effects(folder: Path, now: dt.datetime) -> list[dict]:
+    """Project the owner's recorded actions in the last day for the attention feed."""
+    return answer_effects(folder, now, since=now - dt.timedelta(days=1))
 
 
 def _item_blocks(text: str, section: str) -> dict[str, tuple[int, int]]:
@@ -767,7 +877,7 @@ def print_open(report: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["validate", "write", "open", "spawn", "archive-answered"])
+    parser.add_argument("action", choices=["validate", "write", "open", "spawn", "archive-answered", "execution-receipts"])
     parser.add_argument("--apply", action="store_true", help="archive-answered: move the items (default lists them)")
     parser.add_argument("id", nargs="?", help="spawn: the answered decision's ID")
     parser.add_argument("--file", type=Path, help="Draft markdown file")
@@ -775,8 +885,16 @@ def main() -> int:
     parser.add_argument("--target", type=Path, help="Destination file for the write action")
     parser.add_argument("--research", type=Path, default=Path.home() / ".vrooli" / "research")
     parser.add_argument("--portfolio", type=Path, default=Path.home() / ".vrooli" / "portfolio")
+    parser.add_argument("--since", help="execution-receipts: beginning of the reporting window")
+    parser.add_argument("--as-of", help="execution-receipts: inclusive UTC capture timestamp")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
+    if args.action == "execution-receipts":
+        start, cutoff = utc(args.since or ""), utc(args.as_of or "")
+        if start is None or cutoff is None or start > cutoff:
+            parser.error("execution-receipts requires --since and --as-of in chronological order")
+        print(json.dumps(execution_receipts(args.research.expanduser(), start, cutoff)))
+        return 0
     if args.action == "spawn":
         report = open_decisions(args.research.expanduser(), args.portfolio.expanduser(), dt.datetime.now(dt.timezone.utc))
         hits = [w for level in report["levels"] for w in level.get("waiting") or [] if w["id"] == args.id]

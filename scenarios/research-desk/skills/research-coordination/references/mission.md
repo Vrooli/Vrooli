@@ -45,7 +45,7 @@ Last architect pass: <YYYY-MM-DD> · Last ambition review: <YYYY-MM-DD> <ACCEPT|
 | Real boundaries | `num[threshold]:6` bullets or fewer: the bright lines in [RULES.md](../../../../../docs/agent-system/RULES.md) and operator taste. All else is authorized. |
 | Exemplar, Not this | One pinned unit; a few traps from the topic's history. |
 
-A finished topic gets `Retired: <date> — <why; what would reopen it>` under `Mode:`; commissions refuse it, and its landed rows still count in `history.py`.
+A finished topic gets `Retired: <date> — <why; what would reopen it>` under `Mode:`; commissions refuse it, and its landed rows still count in `history.py` (current model state from `model/STATUS.json`).
 
 ## Modes
 

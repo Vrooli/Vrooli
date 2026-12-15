@@ -442,7 +442,6 @@ export const strings = {
     reviewAttention: "topics.reviewAttention",
     open: "topics.open",
     active: "topics.active",
-    waiting: "topics.waiting",
     landed: "topics.landed",
     openRuns_one: "topics.openRuns_one",
   },

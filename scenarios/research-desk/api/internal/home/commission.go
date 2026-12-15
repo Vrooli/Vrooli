@@ -63,6 +63,10 @@ type Commission struct {
 	HistoricalSettlement *HistoricalSettlement
 	// Operator is OPERATOR.md, nil when absent.
 	Operator *OperatorLog
+	// SupervisionDue is the overdue scope from the commission's retained ledger.
+	SupervisionDue *ReviewDeadline
+	// RetainedSupervisionReview is the earliest pending review or its source uncertainty.
+	RetainedSupervisionReview *RetainedSupervisionReview
 	// Steering says whether the charter tells the scheduler to read OPERATOR.md.
 	Steering Flag
 	// Decisions says whether the charter leaves delivery of its needs-you
@@ -97,6 +101,13 @@ type Commission struct {
 	StateRule       string
 	// Halt is why a halted commission's goal stopped; nil in every other state.
 	Halt *Halt
+	// Limit is why a limited commission's goal stopped and when the desk
+	// resumes it; nil in every other state, and for a goal blocked for a
+	// reason the desk cannot read.
+	Limit *Limit
+	// Recoverable is set for a stopped commission nothing ended: the steward
+	// may relaunch it.
+	Recoverable *Recoverable
 	// Flags are where a running window's own record disagrees with what the desk observes (windowFlags).
 	Flags         []string
 	StateEvidence []Evidence
@@ -373,6 +384,12 @@ func (c *Commission) derive(env deriveEnv) {
 	if c.State == StateHalted {
 		c.Halt = in.Halt
 	}
+	if c.State == StateLimited {
+		if c.Limit = c.limit(env); c.Limit != nil {
+			c.StateRule += "; " + c.Limit.Said()
+		}
+	}
+	c.Recoverable = c.recoverable()
 	if c.State == StateUnknown {
 		c.NeverStarted = c.neverStarted(env)
 	}
@@ -601,6 +618,8 @@ type deriveEnv struct {
 	others func() OtherGoals
 	// lastTurn reads a rollout's newest turn boundary (cached).
 	lastTurn func(path string) (codexrollout.TurnOutcome, error)
+	// rateLimits reads a rollout's newest quota reading (cached).
+	rateLimits func(path string) (RateReading, error)
 	// turnErrors classifies a turn-ending error; nil with turnErrorsWhy
 	// when the table could not be loaded.
 	turnErrors    *codexrollout.TurnErrorTable

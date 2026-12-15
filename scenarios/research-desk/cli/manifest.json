@@ -93,6 +93,131 @@
           }
         },
         {
+          "name": "run-tree",
+          "description": "Exact commission-to-run binding and Agent Manager hierarchy with per-run measurement coverage",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Commission folder name under cohorts/"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.research_desk.v1.activity.ActivityService",
+            "method": "GetCommissionRunTree"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "supervision-hierarchy",
+          "description": "One exact commission manager-to-worker tree joined to managed actor supervision episodes, dwell and effort",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Commission folder name under cohorts/"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.research_desk.v1.activity.ActivityService",
+            "method": "GetCommissionSupervisionHierarchy"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "run-tree-window",
+          "description": "Exact commission hierarchy effort for an explicit half-open UTC window; this is runtime effort, not research episode or supervisor-mode attribution",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Commission folder name under cohorts/"
+            }
+          ],
+          "flags": [
+            {
+              "name": "from",
+              "description": "Inclusive UTC RFC 3339 start, such as 2026-12-01T00:00:00Z"
+            },
+            {
+              "name": "to",
+              "description": "Exclusive UTC RFC 3339 end; interval may be at most 90 days"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.research_desk.v1.activity.ActivityService",
+            "method": "GetCommissionRunTreeEffortWindow"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "supervision-episode-effort",
+          "description": "Exact acting supervisor effort during one retained supervision episode; nested actors require exact commission-tree lineage",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Commission folder name under cohorts/"
+            },
+            {
+              "name": "episode",
+              "required": true,
+              "description": "Exact retained supervision episode ID"
+            }
+          ],
+          "flags": [
+            {
+              "name": "actor-run-id",
+              "description": "Exact canonical nested supervisor actor run ID; empty reads the commission-root supervision ledger"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.research_desk.v1.activity.ActivityService",
+            "method": "GetSupervisionEpisodeManagerEffortWindow"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
           "name": "topics",
           "description": "Every topic with its last activity, commissions and mission check",
           "binding": {
@@ -288,6 +413,38 @@
               }
             }
           ]
+        },
+        {
+          "name": "register-managed-comparison",
+          "description": "Lock matched case inputs and a randomized assignment on an exact prepared commission; requires its existing research.launch grant and starts no work",
+          "positionals": [
+            {
+              "name": "commission-id",
+              "required": true,
+              "description": "Prepared commission that identifies this comparison window"
+            },
+            {
+              "name": "spec-file",
+              "required": true,
+              "description": "JSON matched-case inputs and owner evidence references"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.research_desk.v1.launch.LaunchService",
+            "method": "RegisterManagedComparison"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ],
+            "requires_confirmation": true
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
         },
         {
           "name": "launch",
@@ -815,11 +972,155 @@
           }
         }
       ]
+    },
+    {
+      "name": "model",
+      "description": "The research model: validate topic models, compute STATUS.json and each workstream's next move, plan a window, record moves and readings. Runs skills/research-coordination/scripts/model.py, which needs no running service.",
+      "flat": true,
+      "commands": [
+        {
+          "name": "model",
+          "description": "Run model.py <verb>: check, status, explain, plan, move, reading or collect (docs/concepts/MODEL.md)",
+          "positionals": [
+            {
+              "name": "verb",
+              "required": true,
+              "description": "check, status, explain, plan, move, reading or collect"
+            }
+          ],
+          "flags": [
+            {
+              "name": "home",
+              "description": "Research home (default $VROOLI_RESEARCH_HOME or ~/.vrooli/research)"
+            },
+            {
+              "name": "topic",
+              "description": "One topic (check, status, collect; required by explain, move, reading)"
+            },
+            {
+              "name": "all",
+              "bool": true,
+              "description": "Every topic with a model/ folder (check, status, collect)"
+            },
+            {
+              "name": "topics",
+              "description": "plan: comma-separated topics"
+            },
+            {
+              "name": "hours",
+              "description": "plan: the window's owner-hours; move: hours spent"
+            },
+            {
+              "name": "owners",
+              "description": "plan: owners working the window; each chosen workstream gets one whole owner share"
+            },
+            {
+              "name": "ws",
+              "description": "move, reading: workstream id"
+            },
+            {
+              "name": "did",
+              "description": "move: the move done",
+              "values": [
+                "measure",
+                "fix",
+                "clean",
+                "cheapen",
+                "route",
+                "push",
+                "raise-bar",
+                "watch",
+                "other"
+              ]
+            },
+            {
+              "name": "reason",
+              "description": "move: why, when the move differs from the rule's (8 or more characters)"
+            },
+            {
+              "name": "window",
+              "description": "move: the commission window"
+            },
+            {
+              "name": "by",
+              "description": "move: who did it"
+            },
+            {
+              "name": "reading",
+              "description": "reading: good, cheap, fast or sound",
+              "values": [
+                "good",
+                "cheap",
+                "fast",
+                "sound"
+              ]
+            },
+            {
+              "name": "metric",
+              "description": "reading: metric name"
+            },
+            {
+              "name": "value",
+              "description": "reading: a number, or unknown"
+            },
+            {
+              "name": "unit",
+              "description": "reading: unit"
+            },
+            {
+              "name": "source",
+              "description": "reading: an existing file that proves the value"
+            },
+            {
+              "name": "field",
+              "repeatable": true,
+              "description": "reading: another readingLine field, KEY=VALUE"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write",
+              "process:spawn"
+            ]
+          }
+        },
+        {
+          "name": "supervision",
+          "description": "Read a local manager home's supervision decisions, mode dwell, verified progress, and review deadlines",
+          "flags": [
+            {"name": "home", "description": "Acting manager's local home (required)"},
+            {"name": "role", "description": "Select one manager role"},
+            {"name": "subject", "description": "Select one direct report"},
+            {"name": "mode", "description": "Select one mode", "values": ["optimize", "monitor", "recover", "calibrate"]},
+            {"name": "open-only", "bool": true, "description": "Show only open decisions and active episodes"},
+            {"name": "last-sweep", "description": "Compute the next wake from a retained full-sweep timestamp"}
+          ],
+          "binding": {"kind": "local"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["filesystem:read", "process:spawn"]}
+        }
+      ]
     }
   ],
   "measures": {
     "domains": []
   },
-  "exceptions": [],
+  "exceptions": [
+    {
+      "command": "model",
+      "class": "passthrough",
+      "reason": "The research model evaluator is a Python script that must run when every service is down (METHOD.md: no procedure needs a running service); the command passes its verb and flags to model.py unchanged."
+    },
+    {
+      "command": "supervision",
+      "class": "passthrough",
+      "reason": "Reads the retained local manager home through the Research Desk supervision query with the same evidence and clock rules."
+    }
+  ],
   "omitted": []
 }

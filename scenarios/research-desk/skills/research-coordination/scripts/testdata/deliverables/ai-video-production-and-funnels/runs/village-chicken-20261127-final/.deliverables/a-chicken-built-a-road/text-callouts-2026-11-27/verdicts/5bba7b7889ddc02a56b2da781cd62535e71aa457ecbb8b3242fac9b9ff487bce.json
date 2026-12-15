@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-27T23:33:49.233106Z",
+  "decision": "feedback_only",
+  "deliverable_id": "a-chicken-built-a-road",
+  "manifest_sha256": "4b9adfbe31562d881178cf7f4fa7e5b7a4b75af55263d7305535ebeb7eeb8f44",
+  "note": "This is still a 7/10. Maybe a 6/10 now. You did not do well at any of the things I pointed out after the last video.\n\nThe screenshots are the right direction, but they need much more work. It looks like you just took some screenshots and our existing text generation capabilities and stitched them together. But screenshots need much more effort put into them and likely more capabilities built into our project or better connected . Like they often have much more interesting and larger text, for instance. You need to do much more research and development.\n\nFor the video, it's slightly more educational but that's about the only thing that improved. For things like the walk rules, you put text with a background and it looks ugly. Those rules would likely benefit from visuals overlaid on the video. But since we only have text overlay so far, you went with that. But you shouldn't be limited to what we have but. You need to work much harder and go all out here. I have a lot of compute to spend and or video generation and related capabilities need much more maturation and debt reduction and friction lowering and all that, so please go above and beyond to improve things and deliver a new video and thumbnail candidates to me\n\nAlso the voice doesn't sound any better than last time",
+  "ref": "~/.vrooli/research/topics/ai-video-production-and-funnels/runs/village-chicken-graphics-20261127/operator-feedback.md",
+  "schema_version": 1,
+  "sha256": "5bf94dd5614bd8533bebdecbdd88afbe954e4857f2a05ad2ef2b752a0a043913",
+  "source": "operator-file",
+  "version": "text-callouts-2026-11-27"
+}

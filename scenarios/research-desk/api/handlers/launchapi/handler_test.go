@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/schedule"
 
 	"research-desk/internal/home"
@@ -20,6 +22,7 @@ import (
 	"research-desk/internal/peer"
 	"research-desk/internal/skillscripts"
 	"research-desk/internal/testutil"
+	"research-desk/internal/wire"
 	"research-desk/internal/writer"
 
 	activityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/research-desk/v1/activity"
@@ -147,6 +150,161 @@ func TestErrorsCarryCodesAClientCanActOn(t *testing.T) {
 		if got := connect.CodeOf(tc.call()); got != tc.want {
 			t.Errorf("%s: code %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+func TestGetLaunchPublishesRetainedFailureEvidence(t *testing.T) {
+	h, _ := newHandler(t, nil)
+	target := "research-desk:commission/" + prepared
+	if _, err := h.deps.Service.Writer.WriteLaunch(prepared, &home.LaunchRecord{
+		Schema: home.LaunchSchema, CommissionID: prepared, LaunchedBy: "desk",
+		Failed: &home.LaunchFailure{
+			Step: launch.StepCreated, Reason: "Web Console unavailable",
+			Cause: string(wire.InfrastructureFailure), Operation: "research.launch", Target: target,
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := h.GetLaunch(context.Background(), connect.NewRequest(&launchv1.GetLaunchRequest{CommissionId: prepared}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Header().Get(wire.FailureCauseHeader) != string(wire.InfrastructureFailure) ||
+		resp.Header().Get(wire.OperationHeader) != "research.launch" ||
+		resp.Header().Get(wire.TargetHeader) != target {
+		t.Fatalf("GetLaunch failure metadata = %v", resp.Header())
+	}
+}
+
+func TestGetLaunchPublishesOnlyRetainedEffectAuthority(t *testing.T) {
+	h, _ := newHandler(t, nil)
+	at := h.deps.Service.Clock.Now()
+	target := "research-desk:commission/" + prepared
+	launch := &home.EffectAuthority{Source: "agent_provenance", ActorKind: "agent", ActorID: "run-launch",
+		Operation: "research.launch", Target: target, GrantID: "launch-grant", CheckedAt: at}
+	if _, err := h.deps.Service.Writer.WriteLaunch(prepared, &home.LaunchRecord{
+		Schema: home.LaunchSchema, CommissionID: prepared, LaunchedBy: "desk", Authority: launch,
+		Controls: []home.ControlEntry{
+			{Action: "pause", At: at},
+			{Action: "auto-pause", At: at, Authority: &home.EffectAuthority{Source: "desk_policy", Target: target, CheckedAt: at}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := h.GetLaunch(context.Background(), connect.NewRequest(&launchv1.GetLaunchRequest{CommissionId: prepared}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := resp.Msg.GetLaunch()
+	a := got.GetAuthority()
+	if a.GetSource() != launch.Source || a.GetActorKind() != launch.ActorKind || a.GetActorId() != launch.ActorID ||
+		a.GetOperation() != launch.Operation || a.GetTarget() != target || a.GetGrantId() != launch.GrantID ||
+		!a.GetCheckedAt().AsTime().Equal(at) {
+		t.Fatalf("launch authority = %+v", a)
+	}
+	if got.Controls[0].GetAuthority() != nil || got.Controls[1].GetAuthority().GetSource() != "desk_policy" ||
+		got.Controls[1].GetAuthority().GetActorId() != "" || got.Controls[1].GetAuthority().GetGrantId() != "" {
+		t.Fatalf("control receipts = %+v", got.Controls)
+	}
+}
+
+func TestPreflightKeepsPacketReadinessSeparateFromExactCallerAuthority(t *testing.T) {
+	target := "research-desk:commission/" + prepared
+	for _, tc := range []struct {
+		name   string
+		grant  string
+		status string
+		state  launchv1.LaunchAuthorityState
+		cause  wire.FailureCause
+	}{
+		{"matching grant", target, provenance.VerificationVerified, launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_ADMITTED, ""},
+		{"another target", "research-desk:commission/other", provenance.VerificationVerified, launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_DENIED, wire.OutsideScope},
+		{"missing grant", "", provenance.VerificationVerified, launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_DENIED, wire.GrantRequired},
+		{"unavailable verifier", target, provenance.VerificationUnavailable, launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_UNAVAILABLE, wire.AuthorityUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, research := newHandler(t, nil)
+			p := identity.Principal{Kind: identity.ActorAgent, Subject: "run-7", Verified: true, Scopes: []string{"research-desk:write"}}
+			if tc.grant != "" {
+				p.Grant = &identity.OperationGrant{ID: "test", Approver: "operator", Operations: []string{"research.launch"}, Targets: []string{tc.grant}, ExpiresAt: time.Now().Add(time.Hour)}
+			}
+			ctx := identity.WithPrincipal(provenance.NewContext(context.Background(), provenance.Provenance{
+				Actor: provenance.ActorAgent, RunID: "run-7", VerificationStatus: tc.status,
+			}), p)
+			effectChecks := 0
+			h.deps.Service.Access = func(context.Context) (string, error) {
+				effectChecks++
+				return "", errors.New("planted Web Console failure before launch")
+			}
+			resp, err := h.Preflight(ctx, connect.NewRequest(&launchv1.PreflightRequest{
+				Target: &launchv1.PreflightRequest_CommissionId{CommissionId: prepared},
+			}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			a := resp.Msg.GetLaunchAuthority()
+			if !resp.Msg.GetLaunchable() || effectChecks != 0 || a.GetState() != tc.state ||
+				a.GetOperation() != "research.launch" || a.GetTarget() != target ||
+				a.GetCause() != string(tc.cause) || a.GetCheckedAt() == nil {
+				t.Fatalf("preflight = %+v; effect checks = %d", resp.Msg, effectChecks)
+			}
+			_, err = h.Launch(ctx, connect.NewRequest(&launchv1.LaunchRequest{CommissionId: prepared}))
+			var failure *connect.Error
+			if !errors.As(err, &failure) {
+				t.Fatalf("launch = %v, want refusal before any launch", err)
+			}
+			wantCause := tc.cause
+			wantEffectChecks := 0
+			if wantCause == "" {
+				wantCause = wire.InfrastructureFailure
+				wantEffectChecks = 1
+			}
+			if failure.Meta().Get(wire.FailureCauseHeader) != string(wantCause) || effectChecks != wantEffectChecks {
+				t.Fatalf("launch = %v, effect checks = %d, want %q and %d", err, effectChecks, wantCause, wantEffectChecks)
+			}
+			if tc.cause == "" {
+				p.Grant = nil
+				ctx = identity.WithPrincipal(ctx, p)
+				_, err = h.Launch(ctx, connect.NewRequest(&launchv1.LaunchRequest{CommissionId: prepared}))
+				if !errors.As(err, &failure) || failure.Meta().Get(wire.FailureCauseHeader) != string(wire.GrantRequired) ||
+					effectChecks != wantEffectChecks {
+					t.Fatalf("launch reused stale authority: %v, effect checks = %d", err, effectChecks)
+				}
+			}
+			if _, err := os.Stat(filepath.Join(research, "cohorts", prepared, home.LaunchFile)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("launch record unexpectedly exists: %v", err)
+			}
+		})
+	}
+}
+
+func TestDraftPreflightHasNoExactTarget(t *testing.T) {
+	h, _ := newHandler(t, nil)
+	resp, err := h.Preflight(context.Background(), connect.NewRequest(&launchv1.PreflightRequest{
+		Target: &launchv1.PreflightRequest_SpecJson{SpecJson: "{}"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := resp.Msg.GetLaunchAuthority(); a.GetState() != launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_NO_TARGET ||
+		a.GetOperation() != "" || a.GetTarget() != "" || a.GetCheckedAt() != nil {
+		t.Fatalf("draft authority = %+v", a)
+	}
+}
+
+func TestManagedComparisonRegistrationRequiresExactLaunchAuthority(t *testing.T) {
+	h, research := newHandler(t, nil)
+	agent := identity.Principal{Kind: identity.ActorAgent, Subject: "run-without-grant", Verified: true, Scopes: []string{"research-desk:write"}}
+	ctx := identity.WithPrincipal(context.Background(), agent)
+	_, err := h.RegisterManagedComparison(ctx, connect.NewRequest(&launchv1.RegisterManagedComparisonRequest{
+		CommissionId: prepared, SpecJson: `{"windows":["` + prepared + `"]}`,
+	}))
+	if connect.CodeOf(err) != connect.CodePermissionDenied ||
+		!strings.Contains(err.Error(), "--policy research-management --target research-desk:commission/"+prepared) {
+		t.Fatalf("registration refusal = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(research, "cohorts", prepared, "MANAGED-PLAN.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unauthorized registration wrote a plan: %v", err)
 	}
 }
 

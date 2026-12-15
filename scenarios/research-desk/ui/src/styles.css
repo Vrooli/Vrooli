@@ -36,7 +36,7 @@ body [data-rcl-app-shell] {
 
 body [data-rcl-app-shell-main] {
   padding: clamp(var(--space-sm), 3.2vw, var(--space-xl));
-  padding-block-end: calc(clamp(var(--space-sm), 3.2vw, var(--space-xl)) + var(--rcl-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  padding-block-end: calc(clamp(var(--space-sm), 3.2vw, var(--space-xl)) + env(safe-area-inset-bottom, 0px));
 }
 
 body [data-rcl-sidebar-shell][data-mode="persistent"] {
@@ -55,7 +55,7 @@ body [data-rcl-app-shell-list] {
   padding: var(--space-2xs);
   border-radius: var(--radius-card-lg);
   background: var(--rd-surface);
-  box-shadow: var(--rd-shadow-card);
+  box-shadow: var(--elev-raised);
 }
 
 body [data-rcl-app-shell-link] {
@@ -219,7 +219,7 @@ body [data-rcl-page-section] {
   border: 0;
   border-radius: var(--radius-card);
   background: var(--rd-surface);
-  box-shadow: var(--rd-shadow-card);
+  box-shadow: var(--elev-raised);
 }
 
 .rd-card--lg {
@@ -1160,7 +1160,7 @@ li + li > .rd-pick-row { border-block-start: 1px solid var(--rd-line); }
   padding: var(--rd-card-padding-lg);
   border-radius: var(--radius-card-lg);
   background: var(--rd-surface);
-  box-shadow: var(--rd-shadow-card);
+  box-shadow: var(--elev-raised);
 }
 
 .rd-cm-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs) var(--space-lg); }
@@ -1273,7 +1273,7 @@ li + li > .rd-pick-row { border-block-start: 1px solid var(--rd-line); }
   border: 0;
   border-radius: var(--radius-card);
   background: var(--rd-surface);
-  box-shadow: var(--rd-shadow-card);
+  box-shadow: var(--elev-raised);
 }
 .rd-run-group > h2 { margin: 0; font: 700 15px/20px var(--font-sans); }
 details.rd-run-group > summary {
@@ -1291,7 +1291,7 @@ details.rd-run-group > :not(summary) { margin: 0; }
 @media (max-width: 40rem) { .rd-pick { grid-template-columns: 1fr; } }
 
 /* Launch status: the step list is a card, not a bare column. */
-.rd-steps { padding: var(--rd-card-padding); border-radius: var(--radius-card); background: var(--rd-surface); box-shadow: var(--rd-shadow-card); }
+.rd-steps { padding: var(--rd-card-padding); border-radius: var(--radius-card); background: var(--rd-surface); box-shadow: var(--elev-raised); }
 
 /* Inbox: one white card holds the rows; each row carries a soft tile. */
 .rd-inbox-list { padding: var(--space-2xs) var(--space-sm); }
@@ -1308,7 +1308,7 @@ body [data-rcl-description-list][data-appearance="plain"] {
   padding: var(--space-2xs) var(--rd-card-padding);
   border-radius: var(--radius-card);
   background: var(--rd-surface);
-  box-shadow: var(--rd-shadow-card);
+  box-shadow: var(--elev-raised);
 }
 body [data-rcl-description-list][data-appearance="plain"] [data-rcl-description-list-row] {
   padding-block: var(--space-2xs);
@@ -1363,3 +1363,4 @@ body [data-rcl-evidence-fact-toggle] {
   .rd-tile-dot:not([data-state])::after { animation: rd-breathe 2.6s ease-in-out infinite; }
 }
 @keyframes rd-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+

@@ -1,10 +1,10 @@
-# Local scorecard evidence
+# SW23 scorecard formatter (historical)
 
-`python3 -I scripts/scorecard.py` reproduces the versioned SW23 eight-row baseline from `templates/scorecard-baselines/standing-teams-work-routes-2026-11-09-v1.json`. It reads files only. Without caller-supplied inputs, every current value and line-accounting result stays `unknown`.
+One workstream's tool, kept for its retained receipts; no current manager step uses it. `python3 -I scripts/scorecard.py` reproduces the versioned eight-row baseline of workstream SW23 (topic `standing-teams-work-routes`) from `templates/scorecard-baselines/standing-teams-work-routes-2026-11-09-v1.json`. It reads files only. Without caller-supplied inputs, every current value and line-accounting result stays `unknown`.
 
 ```sh
 python3 -I scenarios/research-desk/skills/research-coordination/scripts/scorecard.py \
-  --out .vrooli/work/research-system-maturation/owners/A/sw23-scorecard/evidence/baseline-report.json
+  --out <evidence folder>/baseline-report.json
 ```
 
 To include current rows, pass `--observations FILE` with this JSON shape:

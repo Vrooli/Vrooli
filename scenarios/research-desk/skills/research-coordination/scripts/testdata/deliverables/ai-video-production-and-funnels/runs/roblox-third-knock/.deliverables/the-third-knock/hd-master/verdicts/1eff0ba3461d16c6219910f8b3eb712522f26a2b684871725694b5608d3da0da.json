@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-30T05:05:10Z",
+  "decision": "rate_only",
+  "deliverable_id": "the-third-knock",
+  "manifest_sha256": "c0f8a8e3d361fad8062433bb5a2e7fab11fdf39d2ecae1923120c5fb27c6cbac",
+  "note": "Thanks. I'd rate this video a 1 out of 10. It's way too short, has a nonsense story, has poor voice quality/realism, and the characters look pretty ugly. Make sure that's recorded",
+  "ref": "research:ai-video-production-and-funnels/roblox-third-knock/operator-feedback.json",
+  "schema_version": 1,
+  "score": 1,
+  "sha256": "3732ffc3a832bf796c3f24d158f78839179e86e6af0ec97c63fdadfc7c554a9d",
+  "source": "operator-chat",
+  "version": "hd-master"
+}

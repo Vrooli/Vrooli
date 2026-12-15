@@ -68,10 +68,10 @@ plus the allowance in `KERNEL.txt` or the spec).
 | `ended` | discarded in `LAUNCH.json`; goal `complete`; or allowance passed and no TUI |
 | `prepared` | complete packet, no match, no `LAUNCH.json`, no goal naming the charter in any readable Codex home, `STATE.md` and `LEDGER.md` unchanged since the build |
 | `unknown` | no exact match |
-| `stopped` | no TUI, goal not `complete`, allowance not passed |
+| `stopped` | no TUI, goal not `complete`, allowance not passed; **recoverable** when its goal was `active`, `usage_limited`, `budget_limited` or `blocked`, the allowance end is known, the folder is intact and nothing a person did ended it (no `stop` control, not superseded, not under Agent Manager) |
 | `live` | TUI, goal `active`; `stalled` after 70 minutes without a write |
 | `paused` | TUI, goal `paused` |
-| `limited` | TUI, goal `usage_limited` or `budget_limited`, or `blocked` when the turn error below cannot be read |
+| `limited` | TUI, goal `usage_limited` or `budget_limited`, or `blocked` when the turn error below cannot be read; a `usage_limited` goal is resumed at the quota reset (Quota stalls, §6) |
 | `halted` | TUI, goal `blocked`, and the thread's rollout says its newest turn ended on an error |
 
 **Halted.** Codex marks a goal `blocked` when a goal turn ends on an error (a dropped stream,
@@ -81,8 +81,14 @@ of the exact thread's rollout (`task_complete` with an `error`, read back from t
 `codex_error_info`, the HTTP status and message text to a class (`transient`, `capacity`,
 `output_limit`, `configuration`, `policy`, `unrecognised`), and each class names its recovery.
 The table is the one place both live; a new error shape is a rule, a policy change a field. The
-commission's `halt` carries the error, its class and the recovery plan (§6). A deliberate usage
-or budget limit stays `limited`.
+commission's `halt` carries the error, its class and the recovery plan (§6). A usage or budget
+limit stays `limited`; it is a quota stall, not a halt (below).
+
+**Recoverable.** After a host restart or crash no window is open, so a commission that was
+running reads `stopped`. When nothing ended it, its `flags` say `recoverable:` (`now`,
+`commissions`, `commission`; `commissions --state stopped` lists them). The desk never
+relaunches by itself: a relaunch starts a session, which is the steward's authority
+(`build --relaunch-of`).
 
 A `SETTLEMENT.json` records how a commission without a structured closeout ended — `landed`,
 `incomplete` (with its owner and next step) or `superseded` (FILE-CONTRACT.md §3a; older records
@@ -181,8 +187,8 @@ wait for an idle input row.
 A control runs detached from the request for up to two minutes, so a dropped connection
 never leaves half a stop.
 
-**Automatic recovery.** Every minute the desk's writer instance passes over `halted`
-commissions. A halt whose class resumes, with allowance left, gets `/goal resume` typed into
+**Automatic recovery.** Every minute the desk's writer instance passes over `halted` and
+`limited` commissions. A halt whose class resumes, with allowance left, gets `/goal resume` typed into
 its own thread through the Resume path above (same readiness checks), `backoff[n]` after the
 error (transient: 2, 5, 10 minutes; capacity: 10, 20, 40), at most `max_attempts` within the
 class's `window`. Each commission is re-read under its claim first, so one halted turn gets one
@@ -194,6 +200,18 @@ over ten minutes late (the pass is not running), is a window flag: `now` prints 
 steward's commission-fog risk reads it from `now --json`, so the steward, not the operator,
 decides whether to resume (`control <id> resume`), relaunch or stop it. A halt about to be
 resumed is not flagged.
+
+**Quota stalls.** The same pass resumes a `usage_limited` goal at the quota's reset: the reset
+time is the newest `token_count` record of the exact thread's rollout whose window is at 100%
+(the frames Agent Manager ingests as quota observations, read from the thread's own account),
+plus two minutes. The commission stays `limited` until then and `state_rule` says when. With no
+reset time in the rollout it reads `limited (resume unknown)` and follows the `capacity` class's
+backoff, cap, window and staleness from `turn_errors.json`, then escalates. A quota resume is a
+`recoveries` entry with class `quota` (rule `usage-limit-reset` or `usage-limit-backoff`), so it
+is never counted as a worker stall or a halt. The desk resumes only what the quota stopped: a
+`budget_limited` goal (a budget someone set; no reset lifts it), one paused or stopped through the
+desk after the limit, a limit that lifts after the allowance ends, and a goal limited again after
+the cap are escalated to the steward as `flags`, like an escalated halt.
 
 **Automatic wind-down.** A parallel pass every minute gives each `live` commission a wind-down entry
 once its allowance is within 30 minutes, then, 15 minutes after the allowance, pauses a goal that
@@ -265,3 +283,120 @@ Each requirement's validation is in `requirements/01-must-ship/module.json`; evi
 real home is in `docs/internal/evidence/` and `make real-home-check` re-runs it. Out of scope:
 scheduling owners; writing `STATE.md`, `LEDGER.md`, checkpoints or missions; deleting sessions
 or research files; rewriting older folders; non-Codex harnesses.
+
+## 12. Research supervision operating model
+
+The **commission manager** is the supervisor agent in the admitted research session. **Research Desk** is the service that builds and launches the commission packet, exposes research/runtime evidence, and records supervision receipts. The Desk service is not the portfolio steward, and its profile file does not make the service itself an owner scheduler. **Agent Manager** supplies run identity and parent edges; the owning operation still evaluates permission at the effect boundary.
+
+The portfolio steward owns portfolio priorities and durable cross-scenario repairs. A research supervisor owns its commission, staffing and escalation. A workstream owner owns its research result, evidence and worker direction. Workers return bounded results and proof. Every supervisor is also an agent doing its own assigned work, so measurements compose by actor and role.
+
+```mermaid
+flowchart BT
+    W["Worker<br/>bounded task, result, proof, effort"]
+    A["Research agent<br/>workstream result, ambition, integration, worker supervision"]
+    M["Research supervisor<br/>commission result, staffing, dependencies, escalation"]
+    P["Portfolio steward<br/>capacity, durable repairs, whole-system improvement"]
+    G["Research Model<br/>required result, gates, needed-by, evidence quality"]
+    AM["Agent Manager<br/>run identity, lineage, runtime, effort, friction"]
+    OP["Operation owners<br/>tool capability, permissions, effects and receipts"]
+    W -->|result and evidence| A
+    A -->|verified progress and exceptions| M
+    M -->|portfolio outcomes and recurring repair needs| P
+    G -. goal and progress .-> A
+    G -. goal and progress .-> M
+    AM -. runtime evidence .-> W
+    AM -. runtime evidence .-> A
+    AM -. runtime evidence .-> M
+    OP -. capability and authority evidence .-> A
+    OP -. capability and authority evidence .-> M
+```
+
+| Mode | Choose it when | Next action | End it when |
+|---|---|---|---|
+| **Optimize** | A sourced goal or ambition gap exists and a useful move is known | Choose a goal-linked experiment or assignment within the remaining allocation | The result changes, a gate closes, a discriminating proof arrives, or the next step is no better than waiting |
+| **Monitor** | Execution is healthy and the target holds or a credible proof is due soon | Wait until the next source-backed observation and check it | Evidence expires, a threshold changes, or a proof is verified |
+| **Recover** | An owner confirms an execution or capability failure | Route the repair to its owner and verify its effect | The route works, a bounded fallback fails, or the issue needs escalation |
+| **Calibrate** | Goal, data, tool or model evidence cannot support a decision | Obtain one finite, decision-relevant observation or repair the evidence/model | The next decision is supported, or the missing input is routed to its owner |
+
+```mermaid
+flowchart LR
+    C["Calibrate<br/>uncertain evidence"] -->|decision supported| O["Optimize<br/>verified gap and useful move"]
+    O -->|target holds| M["Monitor<br/>cheap scheduled check"]
+    M -->|new gap or expired proof| O
+    O -->|confirmed failure| R["Recover<br/>owner route and effect check"]
+    M -->|confirmed failure| R
+    R -->|route restored| M
+    R -->|evidence still unclear| C
+    O --> D["Every mode records actor, goal, reason,<br/>evidence, next observation, deadline and consumed dwell"]
+    M --> D
+    R --> D
+    C --> D
+    D --> C
+```
+
+Optimize renewals follow the source-owned [receipt and next-step contract](../../skills/research-coordination/references/supervision.md#optimize-renewal). Missing evidence remains unknown; the model may select Calibrate to resolve it.
+
+### Exact actor episode history and effort join
+
+Mode dwell is cumulative per exact supervisor actor, goal and mode. Actor A's remaining allocation cannot be borrowed by actor B. A managed actor identity comes from Agent Manager's server-verified active run on every ledger write; a supplied `--actor-run-id` must match, and a UUID without an ambient verified token is refused. Managed actors write to `<ResearchDir>/actors/<run-uuid>/supervision.jsonl`; native and legacy unbound commission history remains in its commission ledger.
+
+```mermaid
+flowchart LR
+    ID[Agent Manager identity and run tree] -->|verified UUID and exact lineage| W[Research Desk writer]
+    C[Commission packet, launch and parent bounds] --> W
+    W -->|derive from ResearchDir and run UUID| H[actors/run-uuid/supervision.jsonl]
+    N[Native or legacy commission history] --> L[cohorts/commission-id/supervision.jsonl]
+
+    Q[Episode query: commission + actor UUID + episode] --> V[Prove exact membership in complete commission tree]
+    V -->|only after proof| R[Read exact actor episode]
+    R --> D[Episode wall interval]
+    R --> M[Cumulative actor/goal/mode dwell]
+    V --> E[Agent Manager bounded actor effort]
+    D --> O[Separate measures; unknown stays unknown]
+    M --> O
+    E --> O
+```
+
+An episode query selects the exact `(commission_id, actor_run_id, episode_id)`, verifies complete membership in the commission tree before reading the actor home, and returns cumulative mode dwell separately from episode wall time and Agent Manager effort. Missing identity or lineage stays unknown. Focused source tests cover this join and cross-commission cumulative dwell; live managed hierarchy behavior remains unproven.
+
+For an operator's whole-tree view, `research-desk supervision-hierarchy <commission-id>` joins each uniquely identified actor's episodes and effort after the same exact-root and complete-tree checks. Its report keeps Agent Manager parent edges distinct from Research Desk role labels and shows missing actor homes as unknown or partial.
+
+Agent Manager owns exact runtime identity, parent lineage and run effort. Research Desk owns commission and episode receipts. The Research Model owns required results and gates. Each operation owner owns its tool capability, authorization and effect receipt. Supervisors consume those facts and route failures; they should not copy the tool's success rules into prompts.
+
+**Current maturity:** the selector, finite dwell policy, result-contract packet binding, source-level managed run joins, immutable parent-to-child result-contract admission, and exact actor-home episode read are implemented and source-tested. Agent Manager retains each opaque packet snapshot and digest on the parent run, requires a child to bind to an exact declaration from its authenticated direct parent, and returns the binding on run and tree reads. The callback uses base64 so packet JSON bytes survive transport exactly. The present charter still launches native workstream owners and workers. Profile reconciliation and the reverse service credential remain runtime prerequisites; a live managed hierarchy, routed steward repair, and intervention-versus-wait effectiveness remain open. The topic's `MISSION.md` links the visual and source evidence.
+
+### Measurement and intervention ownership
+
+Measure each actor once by exact run identity, then add the duties that come with its role. A supervisor's own run health and effort do not prove that it supervised well. Likewise, a child's terminal state does not prove research progress. These facts stay separate and are joined only where the owning source can establish identity.
+
+| Actor | Common measures | Added supervisory measures |
+|---|---|---|
+| Worker | Current run state, accepted assignment, verified result/evidence, elapsed interval, active effort, cost when available, and blocker/source coverage | Result quality against the assigned contract, evidence handoff, and whether the assigned work advanced its parent result |
+| Research agent / workstream owner | The common measures for its own run and its exact workers | Progress and ambition against the unchanged workstream result and gates; worker integration; child dwell/review obligations; unresolved local friction |
+| Research supervisor / commission manager | The common measures for its own run and exact workstream owners | Commission delivery, staffing and dependencies; child review/wake obligations; mode allocation; correct retask, wait, replace, or escalation decisions |
+| Portfolio steward | The common measures for its own run and exact commissions | Portfolio delivery and capacity; recurring friction routed to its source owner; later proof that the repair changed outcomes; model, measurement, and authority-system improvement |
+
+Report episode wall time, cumulative actor/goal/mode dwell, active Agent Manager effort, and monetary cost as separate values. For parallel children, active effort adds across runs; wall time is the union of their overlapping intervals. Missing values remain unknown. A mode is allowed time only while its named observation, expected result, review deadline, and exit condition remain current. Optimize continuation uses the source-owned result-contract and renewal checks above; a supervisor does not earn progress credit from activity, assignment size, or a child saying it is done.
+
+```mermaid
+flowchart TD
+    OBS["Read current owner evidence<br/>and confirm run/goal identity"] --> TYPE{"What does the evidence support?"}
+    TYPE -->|"Confirmed worker or assignment problem"| LOCAL["Direct manager clarifies, retasks,<br/>raises ambition, or replaces under its authority"]
+    TYPE -->|"Confirmed runtime failure"| RUNTIME["Direct manager handles the run;<br/>Agent Manager remains owner of runtime facts"]
+    TYPE -->|"Confirmed tool/capability failure"| CAP["Use a supported fallback if available;<br/>route the durable repair to the operation owner"]
+    TYPE -->|"Authority held or human choice required"| AUTH["Hold the effect and route to the authority owner<br/>or operator; do not infer approval"]
+    TYPE -->|"Goal, model, or evidence is insufficient"| CAL["Calibrate once in a finite window;<br/>then route the missing input to its owner or stop"]
+    TYPE -->|"Recurring across commissions"| STEWARD["Portfolio steward records a named repair owner,<br/>review time, and next observation in canonical feedback"]
+    LOCAL --> RECORD["Record evidence, decision, expected effect,<br/>next observation, dwell, effort, and cost coverage"]
+    RUNTIME --> RECORD
+    CAP --> RECORD
+    AUTH --> RECORD
+    CAL --> RECORD
+    STEWARD --> RECORD
+    RECORD --> REVIEW["At the next observation, compare the result<br/>with the goal and prior evidence"]
+    REVIEW --> OBS
+```
+
+Use the earliest explicit trigger: confirmed failure, expired proof, an unmet review obligation, or a verified result/ambition gap. Otherwise wait for the scheduled proof while its evidence remains current. For repeated cross-commission friction, Agent Manager provides the finding and run evidence; it does not assign the repair. The Portfolio Steward owns the decision and retains `resolution_owner`, `review_by`, and `next_observation` in its existing feedback lifecycle. Do not create a second repair ledger.
+
+There is not yet a calibrated numeric severity score or a general live effectiveness threshold. The routing above uses evidence type, direct ownership, human authority boundaries, recurrence scope, and finite review obligations. Until representative live comparisons establish speed, quality, cost, and interruption bounds, keep those outcomes separate and do not claim that an intervention beat waiting.

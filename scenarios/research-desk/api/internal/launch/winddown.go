@@ -54,7 +54,7 @@ func (s *Service) WindDown(ctx context.Context) []string {
 	if err := s.Writer.Held(); err != nil {
 		return nil
 	}
-	snap, err := s.Reader.Snapshot(ctx, home.Options{})
+	snap, err := s.Reader.Snapshot(ctx, home.Options{SupervisionReview: true})
 	if err != nil {
 		return []string{"pass skipped: " + err.Error()}
 	}
@@ -77,6 +77,11 @@ func (s *Service) WindDown(ctx context.Context) []string {
 		if c.State != home.StateLive {
 			continue
 		}
+		if c.SupervisionDue != nil {
+			if line := s.recordMissedReview(ctx, c.ID); line != "" {
+				out = append(out, line)
+			}
+		}
 		midpoint := byID[c.ID]
 		if checkErr != nil && c.Spec != nil && c.Spec.Closeout != "" && c.Started.Known && c.Allowance > 0 &&
 			!snap.Now.Before(c.Started.Value.Add(c.Allowance/2+WindDownGrace)) {
@@ -90,6 +95,35 @@ func (s *Service) WindDown(ctx context.Context) []string {
 		}
 	}
 	return append(out, s.sweepCloseouts(ctx, snap)...)
+}
+
+// recordMissedReview posts the independent detector result to the exact
+// manager's inbox. It does not type into or change the state of the run.
+func (s *Service) recordMissedReview(ctx context.Context, id string) string {
+	if !s.claim(id) {
+		return ""
+	}
+	defer s.release(id)
+	snap, err := s.Reader.Snapshot(ctx, home.Options{SupervisionReview: true, SupervisionCommission: id})
+	if err != nil {
+		return fmt.Sprintf("%s: review due not re-read: %v", id, err)
+	}
+	c := snap.Commission(id)
+	if c == nil || c.State != home.StateLive || c.SupervisionDue == nil {
+		return ""
+	}
+	due := c.SupervisionDue
+	body := fmt.Sprintf("Re-read %s for overdue reviews of %s. Earliest deadline %s.",
+		home.SupervisionFile, strings.Join(due.Subjects, ", "), due.At.UTC().Format(time.RFC3339Nano))
+	if last := c.Operator.Newest(home.EntryReviewDue, ""); last != nil && last.Body == body &&
+		(!c.Started.Known || !last.At.Before(c.Started.Value)) {
+		return ""
+	}
+	entry := home.Entry{At: snap.Now.UTC(), Kind: home.EntryReviewDue, Via: home.ViaDesk, Body: body}
+	if _, err := s.Writer.AppendOperator(id, entry); err != nil {
+		return fmt.Sprintf("%s: review due not written: %v", id, err)
+	}
+	return id + ": review due written"
 }
 
 // sweepCloseouts is the safety net after the allowance: a contracted
@@ -167,6 +201,9 @@ func (s *Service) windDownOne(ctx context.Context, id, midpoint string) string {
 	if (midpoint == "" && now.Before(c.AllowanceEnd.Value.Add(WindDownGrace))) || now.Before(windDown.At.Add(WindDownGrace)) || pausedAfter(c, windDown.At, now) {
 		return ""
 	}
+	if c.Launch != nil && c.Launch.ManagerRuntime == agentManagerRuntime {
+		return id + ": wind-down still needs Agent Manager control"
+	}
 	status, pauseErr := s.Launcher.Pause(ctx, targetOf(c))
 	outcome := "auto-pause after wind-down; goal " + orUnknown(status)
 	if pauseErr != nil {
@@ -174,7 +211,10 @@ func (s *Service) windDownOne(ctx context.Context, id, midpoint string) string {
 	}
 	record := launchRecord(c)
 	fillTarget(record, targetOf(c))
-	record.Controls = append(record.Controls, home.ControlEntry{Action: "auto-pause", At: now, Outcome: outcome})
+	record.Controls = append(record.Controls, home.ControlEntry{
+		Action: "auto-pause", At: now, Outcome: outcome,
+		Authority: &home.EffectAuthority{Source: "desk_policy", Target: "research-desk:commission/" + id, CheckedAt: now},
+	})
 	if _, err := s.Writer.WriteLaunch(id, record); err != nil {
 		return fmt.Sprintf("%s: %s, but LAUNCH.json was not written: %v", id, outcome, err)
 	}

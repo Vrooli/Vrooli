@@ -291,6 +291,17 @@ class CommissionTests(Fixture):
 
 
 class TopicAndPortfolioTests(Fixture):
+    def test_model_status_is_authoritative_and_mission_supplies_only_landing_date(self):
+        write(f"{self.home}/topics/debt-reduction/model/STATUS.json", json.dumps({
+            "schema": "research-desk.status/v1", "workstreams": [
+                {"id": "DR1", "state": "active"}, {"id": "DR2", "state": "landed"}]}))
+        topic = history.mission(self.home, "debt-reduction")
+        rows = {row["id"]: row for row in topic["rows"]}
+        self.assertEqual(rows["DR1"]["status"], "active")  # MISSION.md says landed
+        self.assertEqual(rows["DR1"]["date"], "2026-11-12")  # retain the dated record
+        self.assertEqual(rows["DR2"]["status"], "landed")  # MISSION.md says active
+        self.assertIn("model/STATUS.json", topic["source"])
+
     def test_topic_row_attributes_lines_and_resolves_aliases(self):
         desk = self.desk()
         rows = desk.commissions()

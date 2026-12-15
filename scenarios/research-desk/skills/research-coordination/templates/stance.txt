@@ -4,6 +4,6 @@ My words, {{stance_label}}:
 
 {{stance_quotes}}
 {{emphasis_paragraph}}
-Scale: the missions hold {{open_hours}} open agent-hours. This {{allowance_hours}}-hour window lands several 20–200-hour workstreams, moves at least two scorecard dimensions per topic, deletes the paths it replaces, and writes every decision that is mine as a needs-you item the unit it is found. A probe, a report, a re-review or one polished case is not a unit.
+Scale: {{plan_sentence}}. The allowance schedules this window and never changes the mission's scope, ambition or the workstreams that carry over; each keeps its size and pace in its topic's model. Each workstream moves by the model's next move, and finishes only at its finish line.
 
 The goal follows this message. Reply "ready" and wait for it.

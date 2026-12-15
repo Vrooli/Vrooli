@@ -10,7 +10,9 @@ healthy, `down` when the control plane says it is not, and `unknown` when the qu
 fails: an unreachable control plane is never read as healthy or as down. Every tool that is not
 up is listed with the topics it affects and their fallbacks. `--friction` (with `--topic`) adds
 Agent Manager friction through `program-runtime.research-tools-review`; when that fails the
-friction is `unknown`.
+friction is `unknown`. Last comes the research models' certificates: topics whose STATUS was certified by an older
+checker, is unverified (Lean did not run) or has no certificate yet, so a reader knows how far to trust each
+(`unknown` when the installed checker cannot be read).
 
 A script rather than a Program Runtime program on purpose: it must answer when Program Runtime,
 the control plane or Agent Manager is down. Read-only. Standard library; run with python3 -I.
@@ -187,6 +189,17 @@ def assess(home: Path, topic: str | None, vrooli: str, timeout: int, desk: str =
             "counts": counts, "omitted_scenarios": max(0, len(users) - MAX_SLUGS), "tools": tools}
 
 
+def certificates(home: Path, topic: str | None) -> dict:
+    """Which research models' STATUS certificates are not current; `unknown` rather than an error, so this report answers."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from research_model import certificate
+        from research_model.topic import modelled_topics
+        return {"state": "ok", **certificate.stale(home, [topic] if topic else modelled_topics(home))}
+    except Exception as exc:  # noqa: BLE001 - a half-installed tree is exactly when this must still answer
+        return {"state": "unknown", "reason": f"{type(exc).__name__}: {exc}"[:200], "stale": []}
+
+
 def render(r: dict) -> str:
     c = r["counts"]
     lines = [f"# Topic tool health — {r['topics']} topics, {len(r['tools'])} tools: {c['up']} up, {c['down']} down, {c['unknown']} unknown", "",
@@ -202,6 +215,14 @@ def render(r: dict) -> str:
         lines.append("")
     if r.get("omitted_scenarios"):
         lines.append(f"{r['omitted_scenarios']} more monitored scenarios were not checked (bound {MAX_SLUGS}).")
+    c = r["certificates"]
+    if c["state"] == "unknown":
+        lines += ["", f"## Research model certificates — unknown ({c['reason']})"]
+    else:
+        lines += ["", f"## Research model certificates — {len(c['stale'])} of {c['topics']} need recertifying"]
+        for label in dict.fromkeys(t["label"] for t in c["stale"]):
+            who = [t["topic"] for t in c["stale"] if t["label"] == label]
+            lines.append(f"- {label} — {len(who)} topic(s): {', '.join(who[:6])}{' …' if len(who) > 6 else ''}")
     if "friction" in r:
         f = r["friction"]
         lines += ["", f"## Friction ({r['topic']}, 7 days) — {f['status']}" + (f": {f['reason']}" if f["reason"] else "")]
@@ -242,6 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.topic and not (a.home / "topics" / a.topic).is_dir():
         ap.error(f"no topic folder {a.home / 'topics' / a.topic}")
     report = assess(a.home, a.topic, a.vrooli, a.timeout, a.research_desk)
+    report["certificates"] = certificates(a.home, a.topic)
     matrix = fallback_matrix(report) if a.require_fallbacks else None
     if matrix is not None:
         report["fallback_matrix"] = matrix

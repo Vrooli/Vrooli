@@ -1,0 +1,1257 @@
+{
+  "schema": "research-desk.topic-model/v1",
+  "topic": "niche-book-production",
+  "updated": "2026-12-04",
+  "dimensions": [
+    {
+      "id": "writing",
+      "name": "Whole-book writing and utility",
+      "target": "Whole original books beat matched peers under calibrated critics and pass uncoached reader-agent tasks, workbook and picture book first; a seasonal and evergreen collection in three or more formats."
+    },
+    {
+      "id": "craft",
+      "name": "Covers, illustration and interior",
+      "target": "Reference-level cover and interior craft with genre-specific page roles and useful art, every exact version critic-scored."
+    },
+    {
+      "id": "studio",
+      "name": "Book Studio creation and customization",
+      "target": "Four of five fresh creator agents, given only a creator's brief, go from brief to export in the Studio UI with fast defaults and reversible advanced controls."
+    },
+    {
+      "id": "integrity",
+      "name": "Edition integrity and recovery",
+      "target": "Whole-book inspection, seeded failures and second-producer replay, with design intent preserved across preview, revision and export."
+    },
+    {
+      "id": "speed-cost",
+      "name": "Speed, cost and workload",
+      "target": "Meet benchmark latency targets and halve attributable machine cost, wall time and creator/editor effort against the best quality-qualified simple baseline."
+    },
+    {
+      "id": "niche",
+      "name": "Niche and commercial learning",
+      "target": "Independently replay a money-aware niche method and connect exact production cost, rights, print specification and contribution estimates to ready-to-test titles."
+    },
+    {
+      "id": "collection",
+      "name": "Plugin and collection",
+      "target": "Same creation contract in a private plugin flow; adoption evaluated separately. Motion-rich collections compared on real books, phone/desktop, accessibility and sustained performance."
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "NB1",
+      "title": "Complete original books and editorial workflow",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [
+        220,
+        360
+      ],
+      "dimensions": [
+        "writing"
+      ],
+      "brief": "work/NB1/BRIEF.md",
+      "showcase": "Four whole books across at least three formats (one seasonal, one evergreen), each a kept critic-loop edition that beats its matched peers, with unseen-brief replay and reader-agent tasks at least on par with the peers.",
+      "measure": {
+        "name": "Blind win rate of whole editions (cover, every page, PDF and EPUB) against the frozen matched peers, with no critical defects",
+        "metric": "win_rate",
+        "unit": "share of blind comparisons won",
+        "better": "higher",
+        "target": 0.5
+      },
+      "judge": {
+        "kind": "critic",
+        "rubric": "knowledge/BOOK-QUALITY-BENCHMARK.md",
+        "deliverable_ids": [
+          "a-season-we-can-hold-print-wrap",
+          "birding-field-notes-observation-form",
+          "a-season-we-can-hold-cabin-cover"
+        ]
+      },
+      "serves": [
+        {
+          "ref": "step:O3:M20"
+        },
+        {
+          "ref": "step:O3:M7"
+        },
+        {
+          "ref": "step:O3:M9"
+        }
+      ],
+      "limits": {
+        "cost_per_unit": {
+          "cash_usd": 0
+        }
+      }
+    },
+    {
+      "id": "NB4",
+      "title": "Critic loop and reference-parity evaluation",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        60,
+        120
+      ],
+      "dimensions": [
+        "writing",
+        "integrity"
+      ],
+      "brief": "work/NB4/BRIEF.md",
+      "showcase": "Calibrated critics, frozen matched peers, blind scoring, held-out tasks and seeded defects run on every exact whole edition from NB1, NB7, NB9, NB10 and NB11 within one cycle of it being built.",
+      "measure": {
+        "name": "Critic-loop checks passed on their formats",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "serves": [
+        {
+          "ref": "step:O3:M20"
+        }
+      ],
+      "finish": {
+        "checks": [
+          "nb4-critic-calibration",
+          "nb4-matched-peers-frozen",
+          "nb4-held-out-briefs",
+          "nb4-seeded-defects",
+          "nb4-reader-agents",
+          "nb4-cycle-coverage"
+        ]
+      }
+    },
+    {
+      "id": "NB7",
+      "title": "Visual identities and covers",
+      "shape": "climb",
+      "state": "open",
+      "size_hours": [
+        120,
+        200
+      ],
+      "dimensions": [
+        "craft"
+      ],
+      "brief": "work/NB7/BRIEF.md",
+      "showcase": "Distinct cover and page systems for all four books beat matched genre peers under calibrated critics at thumbnail, spread and actual size; a fresh viewer agent picks titles from a thumbnail grid.",
+      "measure": {
+        "name": "Blind win rate of whole cover sets and page systems against matched genre peers, with no critical defects",
+        "metric": "win_rate",
+        "unit": "share of blind comparisons won",
+        "better": "higher",
+        "target": 0.5
+      },
+      "judge": {
+        "kind": "critic",
+        "rubric": "knowledge/BOOK-QUALITY-BENCHMARK.md",
+        "deliverable_ids": [
+          "a-season-we-can-hold-cabin-cover",
+          "a-season-we-can-hold-print-wrap"
+        ]
+      },
+      "serves": [
+        {
+          "ref": "step:O3:M20"
+        }
+      ]
+    },
+    {
+      "id": "NB9",
+      "title": "Illustration and print prep",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        60,
+        100
+      ],
+      "dimensions": [
+        "craft",
+        "integrity"
+      ],
+      "brief": "work/NB9/BRIEF.md",
+      "showcase": "One real book with 8-12 original figures and a generated-art cover, every figure at print size with provenance, rebuilt by a second producer, and a kept illustrated edition that beats the artless 0.5.3 edition.",
+      "measure": {
+        "name": "Local picture chain checks passed on their targets",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "serves": [
+        {
+          "ref": "step:O3:M2"
+        }
+      ],
+      "finish": {
+        "checks": [
+          "nb9-figure-schema",
+          "nb9-genre-fixtures",
+          "nb9-print-dpi-ink",
+          "nb9-presets",
+          "nb9-real-book",
+          "nb9-licensed-for-sale",
+          "nb9-enlarge-for-print",
+          "nb9-reflow-no-overlap",
+          "nb9-epub-alt-order",
+          "nb9-byte-identical",
+          "nb9-second-producer",
+          "nb9-beats-artless"
+        ]
+      }
+    },
+    {
+      "id": "NB10",
+      "title": "Native Book Studio creation",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        100,
+        160
+      ],
+      "dimensions": [
+        "studio",
+        "integrity"
+      ],
+      "brief": "work/NB10/BRIEF.md",
+      "showcase": "Fresh creator agents go from brief to export in the Studio UI with presets, page types, overrides, undo and reliable preview; a 100-page illustrated book edits end to end on a phone-size screen.",
+      "measure": {
+        "name": "Book Studio checks passed on their targets",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "serves": [
+        {
+          "ref": "step:O4:M2"
+        },
+        {
+          "ref": "step:O4:M9"
+        }
+      ],
+      "finish": {
+        "checks": [
+          "nb10-creator-agents",
+          "nb10-chapter-edit",
+          "nb10-phone-scale",
+          "nb10-asset-replace",
+          "nb10-preflight",
+          "nb10-byte-identical",
+          "nb10-second-producer",
+          "nb10-durable-review",
+          "nb10-design-round",
+          "nb10-keyboard-labels",
+          "nb10-no-external-action"
+        ]
+      }
+    },
+    {
+      "id": "NB11",
+      "title": "Time and cost to accepted output",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        80,
+        140
+      ],
+      "dimensions": [
+        "speed-cost"
+      ],
+      "brief": "work/NB11/BRIEF.md",
+      "showcase": "Quality-qualified workbook and picture-book editions on held-out briefs through one integrated route, with at least 50% less wall time, machine cost and creator/editor effort than the best quality-qualified simple baseline, fast revisions and interrupted-run recovery.",
+      "measure": {
+        "name": "Speed and cost checks passed on both formats",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "serves": [
+        {
+          "ref": "line:O3",
+          "why": "Measured production effort for the commercial unit (steward handoff 2026-12-02)"
+        }
+      ],
+      "finish": {
+        "checks": [
+          "nb11-briefs-frozen",
+          "nb11-baseline-qualified",
+          "nb11-quality-floor",
+          "nb11-wall-time-half",
+          "nb11-machine-cost-half",
+          "nb11-editor-time-half",
+          "nb11-warm-preview",
+          "nb11-one-page-revision",
+          "nb11-cold-sample",
+          "nb11-cold-draft",
+          "nb11-revision-and-recovery",
+          "nb11-fresh-producer"
+        ]
+      }
+    },
+    {
+      "id": "NB3",
+      "title": "Production and reproduction",
+      "shape": "reach",
+      "state": "landed",
+      "size_hours": [
+        120,
+        200
+      ],
+      "dimensions": [
+        "integrity"
+      ],
+      "brief": "work/NB3/BRIEF.md",
+      "showcase": "Shared packaging, preflight and second-producer evidence for the original programme: layouts that cannot overlap, rebuilt by a second producer.",
+      "measure": {
+        "name": "Production checks passed on the four books",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "serves": [
+        {
+          "ref": "step:O3:M20"
+        }
+      ],
+      "finish": {
+        "checks": [
+          "nb3-stress-no-overflow",
+          "nb3-second-producer",
+          "nb3-style-reapply",
+          "nb3-seeded-failure"
+        ]
+      }
+    },
+    {
+      "id": "NB2",
+      "title": "Niche-choice method",
+      "shape": "answer",
+      "state": "open",
+      "size_hours": [
+        80,
+        130
+      ],
+      "dimensions": [
+        "niche"
+      ],
+      "brief": "work/NB2/BRIEF.md",
+      "showcase": "Independent replay on unseen seeds versus the existing baseline, including a defensible no-fit outcome; each NB1 reader promise links to its evidence.",
+      "measure": {
+        "name": "Each candidate niche's expected net contribution per title against break-even",
+        "metric": "range",
+        "unit": "USD net contribution per title"
+      },
+      "judge": {
+        "kind": "engine",
+        "rubric": "runs/programme-three-20261111/method/niche-selection-v1.2.md"
+      },
+      "serves": [
+        {
+          "ref": "step:O3:M1"
+        },
+        {
+          "ref": "step:O3:M23"
+        },
+        {
+          "ref": "step:O3:M30"
+        },
+        {
+          "ref": "step:O3:M29"
+        },
+        {
+          "ref": "step:O3:M26"
+        },
+        {
+          "ref": "step:O3:M17"
+        }
+      ]
+    },
+    {
+      "id": "NB8",
+      "title": "Collection presentation",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        80,
+        160
+      ],
+      "dimensions": [
+        "collection"
+      ],
+      "brief": "work/NB8/BRIEF.md",
+      "showcase": "Real-cover comparison of carousel, bookstand, room and hybrid against a plain library, operated at many-book scale with touch, keyboard and reduced-motion support; the critic-loop winner becomes a reusable component.",
+      "measure": {
+        "name": "Collection checks passed on the four presentations",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "nb8-many-books",
+          "nb8-frame-memory",
+          "nb8-find-open",
+          "nb8-fallbacks",
+          "nb8-chatgpt-host",
+          "nb8-winner-beats-plain",
+          "nb8-reusable-component"
+        ]
+      }
+    }
+  ],
+  "later": [
+    {
+      "id": "NB5",
+      "outcome": "Book economics and private publish-ready packages from NB11 production receipts, exact trim and ink, rights, disclosure, critic-loop scores and conditional contribution scenarios",
+      "size_hours": [
+        50,
+        90
+      ]
+    },
+    {
+      "id": "NB6",
+      "outcome": "Transfer workbook and magazine workflows onto the same Book Studio contract, reusing the plugin topic for the private adapter and customer-job evaluation",
+      "size_hours": [
+        70,
+        120
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "pictures",
+      "name": "Book pictures",
+      "unit": "picture",
+      "drivers": [
+        {
+          "id": "figures",
+          "name": "Pictures per book",
+          "kind": "number",
+          "min": 0,
+          "unit": "pictures"
+        },
+        {
+          "id": "size",
+          "name": "Picture size",
+          "kind": "choice",
+          "options": [
+            {
+              "id": "spot",
+              "name": "Spot or small plate"
+            },
+            {
+              "id": "half",
+              "name": "Half page"
+            },
+            {
+              "id": "full",
+              "name": "Full page or bleed",
+              "blocks": [
+                "local-flux-klein-4b",
+                "local-juggernaut-xl"
+              ],
+              "why": "Full-page print needs a 2x enlargement, and no AI upscaler has weights cleared for books we sell."
+            }
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "id": "local-flux-klein-4b",
+          "name": "Local model: FLUX.2 Klein 4B",
+          "tool": "image-tools flux-2-klein-4b (Apache-2.0)",
+          "blocked_by": []
+        },
+        {
+          "id": "local-juggernaut-xl",
+          "name": "Local model: Juggernaut XL v9",
+          "tool": "image-tools juggernaut-xl-v9",
+          "blocked_by": [
+            "Licence is CreativeML OpenRAIL-M, marked commercial-use conditional: private books only until its licence is reviewed."
+          ]
+        },
+        {
+          "id": "paid-service",
+          "name": "Paid image service",
+          "blocked_by": [
+            "Zero-spend rule (operator answer B3: A): no paid generation."
+          ]
+        },
+        {
+          "id": "agent-drawn-everyday",
+          "name": "Agent-drawn vector art, everyday model",
+          "tool": "coding agent writing SVG",
+          "blocked_by": []
+        },
+        {
+          "id": "agent-drawn-strongest",
+          "name": "Agent-drawn vector art, strongest model",
+          "tool": "coding agent writing SVG",
+          "blocked_by": []
+        }
+      ]
+    },
+    {
+      "id": "enlarge",
+      "name": "Enlarge pictures for print",
+      "unit": "picture",
+      "routes": [
+        {
+          "id": "real-esrgan",
+          "name": "AI upscale: Real-ESRGAN",
+          "tool": "image-tools real-esrgan",
+          "blocked_by": [
+            "Pretrained weight rights are unresolved, so outputs cannot go into books we sell."
+          ]
+        },
+        {
+          "id": "deterministic-resize",
+          "name": "Deterministic resize and print prep",
+          "tool": "image-tools print_prep",
+          "blocked_by": []
+        }
+      ]
+    },
+    {
+      "id": "writing",
+      "name": "Book text",
+      "unit": "chapter",
+      "routes": [
+        {
+          "id": "prose-studio",
+          "name": "Prose Studio structured drafting",
+          "tool": "prose-studio",
+          "blocked_by": []
+        },
+        {
+          "id": "direct-agent",
+          "name": "Agent writes directly",
+          "tool": "coding agent",
+          "blocked_by": []
+        }
+      ]
+    },
+    {
+      "id": "production",
+      "name": "Whole-book production route",
+      "unit": "accepted book",
+      "drivers": [
+        {
+          "id": "format",
+          "name": "Format",
+          "kind": "choice",
+          "options": [
+            {
+              "id": "workbook",
+              "name": "Workbook"
+            },
+            {
+              "id": "picture-book",
+              "name": "Illustrated picture book"
+            }
+          ]
+        },
+        {
+          "id": "pages",
+          "name": "Pages",
+          "kind": "number",
+          "min": 1,
+          "unit": "pages"
+        }
+      ],
+      "routes": [
+        {
+          "id": "direct-render",
+          "name": "Direct generation plus deterministic render",
+          "tool": "book engine build_interior.py and package_book.py",
+          "blocked_by": []
+        },
+        {
+          "id": "book-studio",
+          "name": "Current Book Studio route",
+          "tool": "book-studio",
+          "blocked_by": []
+        },
+        {
+          "id": "integrated",
+          "name": "Integrated Book Studio, Prose Studio and AI Gateway route",
+          "tool": "book-studio, prose-studio, ai-gateway",
+          "blocked_by": []
+        }
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "id": "book",
+      "name": "Complete book: cover, every page, PDF and EPUB",
+      "workstream": "NB1",
+      "uses": [
+        "pictures",
+        "enlarge",
+        "writing",
+        "production"
+      ],
+      "income_line": "O3"
+    }
+  ],
+  "references": {
+    "tiers": [
+      {
+        "tier": 1,
+        "frozen_on": "2026-12-02",
+        "frozen_by": "NB4 evaluator (runs/video-and-book-production-20261202/evidence/NB4/frozen-materials-v1.1.md)",
+        "workstreams": [
+          "NB1"
+        ],
+        "items": [
+          {
+            "id": "globish-business-english-g1-ed5",
+            "title": "Globish, Business English G1, Edition 5",
+            "path": "~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/peers/globish-business-english-g1-ed5.pdf",
+            "url": "https://d1bnvx5vhcnf8w.cloudfront.net/curriculum/Oct%202020%20%28Edition%205%29/Business/edition_5_-_business_english_g1.pdf",
+            "why": "Workplace-English workbook peer (beginner level; ours is A2-B1). Private evaluation only."
+          },
+          {
+            "id": "wce-business-english-global-professionals-2026",
+            "title": "World Cultures & Education, Business English for Global Professionals (ESL110, 2026)",
+            "path": "~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/peers/business-english-global-professionals-wce-2026.pdf",
+            "url": "https://www.mywce.org/business-english/",
+            "why": "Second workplace-English workbook peer; its own quality is unproven."
+          },
+          {
+            "id": "rain-rain-english",
+            "title": "Pratham Books, Rain, Rain (English)",
+            "path": "~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/peers/rain-rain-english.pdf",
+            "url": "https://content.digitallibrary.io/en/book/rain-rain/",
+            "why": "Thematic picture-book peer; shorter early reader, so a weak match. No pooled parity verdict allowed."
+          },
+          {
+            "id": "the-red-raincoat-english",
+            "title": "Pratham Books, The Red Raincoat (English)",
+            "path": "~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/peers/the-red-raincoat-english.pdf",
+            "url": "https://content.digitallibrary.io/en/book/the-red-raincoat/",
+            "why": "Thematic picture-book peer; Level 1 and nine story pages, so a weak match."
+          },
+          {
+            "id": "three-bears-brooke",
+            "title": "L. Leslie Brooke, The Story of the Three Bears (Frederick Warne scan)",
+            "path": "~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/peers/the-story-of-the-three-bears-brooke-scan.pdf",
+            "url": "https://commons.wikimedia.org/wiki/File:Brooke_-_The_Story_of_the_Three_Bears.pdf",
+            "why": "Read-aloud structure and full-book craft peer; historic and off-topic."
+          }
+        ]
+      },
+      {
+        "tier": 2,
+        "workstreams": [
+          "NB1"
+        ],
+        "items": [
+          {
+            "id": "just-like-me",
+            "title": "Book Dash, Just Like Me (Little Leaf printable)",
+            "path": "~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/peers/just-like-me.pdf",
+            "why": "Closest age 4-6 and spread-count candidate for the held-out picture-book brief; not frozen."
+          },
+          {
+            "id": "little-shoots",
+            "title": "Book Dash, Little Shoots (Little Leaf printable)",
+            "path": "~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/peers/little-shoots.pdf",
+            "why": "Age 4-6 quiet-waiting story candidate; not frozen."
+          },
+          {
+            "id": "inside-day",
+            "title": "Book Dash, Let's have an inside day! (Little Leaf printable)",
+            "path": "~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/peers/inside-day.pdf",
+            "why": "Age 4-6 rainy-day story candidate; not frozen."
+          },
+          {
+            "id": "sharing",
+            "title": "Room to Read / Pratham Books, Sharing",
+            "path": "~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/peers/sharing.pdf",
+            "why": "Age 5-7 event-chain candidate; much shorter than ours."
+          },
+          {
+            "id": "book-dash-a-house-for-mouse",
+            "title": "Book Dash, A House for Mouse",
+            "url": "https://bookdash.org/books/a-house-for-mouse/",
+            "why": "Picture-book reference named in the December 2 audit; its file routes returned HTTP 403 and are not retried."
+          },
+          {
+            "id": "freebiefy-holiday-planner",
+            "title": "Freebiefy holiday planner",
+            "url": "https://freebiefy.com/freebies/holiday-planner/",
+            "why": "Planner reference from the December 2 audit: distinct page structures per job."
+          },
+          {
+            "id": "3gratitudes-journal-template",
+            "title": "3gratitudes gratitude journal template",
+            "url": "https://3gratitudes.com/gratitude-journal-template",
+            "why": "Journal reference from the December 2 audit: recurring entry, explicit why, weekly look-back."
+          }
+        ]
+      }
+    ]
+  },
+  "checks": [
+    {
+      "id": "nb4-critic-calibration",
+      "name": "A critic configuration scores the operator-rated versions blind within 1 point and ranks the approved cover above every rejected cover, with no flattery",
+      "workstream": "NB4",
+      "targets": [
+        "a-season-we-can-hold-print-wrap@a2-private-proof-2026-11-30",
+        "birding-field-notes-observation-form@0.5.3-page-66",
+        "a-season-we-can-hold-cabin-cover@a2-design-review"
+      ],
+      "command": "python3 ~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/critic_admission.py calibration --reviewer-id <id> --report <calibration.json> --output <admission-dir>"
+    },
+    {
+      "id": "nb4-matched-peers-frozen",
+      "name": "At least two matched external peers per format are frozen by exact hash before scoring",
+      "workstream": "NB4",
+      "targets": [
+        "workplace workbook PDF",
+        "workplace workbook EPUB",
+        "picture book PDF",
+        "picture book EPUB"
+      ]
+    },
+    {
+      "id": "nb4-held-out-briefs",
+      "name": "One held-out brief per format is sealed from builders until protocol, peers, tasks and answer keys are frozen",
+      "workstream": "NB4",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb4-seeded-defects",
+      "name": "All six seeded defect classes are detected in editable source and in exported PDF and EPUB",
+      "workstream": "NB4",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb4-reader-agents",
+      "name": "Fresh reader agents complete the predeclared critical tasks at 80% or better on the candidate and at least on par with the matched peers",
+      "workstream": "NB4",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb4-cycle-coverage",
+      "name": "Every candidate edition gets calibrated critics, reader agents and a keep or discard decision within one cycle of being built",
+      "workstream": "NB4",
+      "targets": [
+        "NB1",
+        "NB7",
+        "NB9",
+        "NB10",
+        "NB11"
+      ]
+    },
+    {
+      "id": "nb9-figure-schema",
+      "name": "The book schema rejects a figure with no asset, no alt text, an unknown placement or a dpi below the gate",
+      "workstream": "NB9",
+      "targets": [
+        "book source schema"
+      ]
+    },
+    {
+      "id": "nb9-genre-fixtures",
+      "name": "The four genre fixtures render and pass the gates, and a seeded 139 dpi figure and an overflowing figure fail with clear reasons",
+      "workstream": "NB9",
+      "targets": [
+        "workbook spot",
+        "picture-book half page",
+        "comic full page",
+        "recipe plate"
+      ]
+    },
+    {
+      "id": "nb9-print-dpi-ink",
+      "name": "Every placed figure is at 300 dpi or an accepted fallback, 1-bit figures sit inside the ink band, and a seeded all-black or blank figure fails",
+      "workstream": "NB9",
+      "targets": [
+        "BK1 A Season We Can Hold"
+      ]
+    },
+    {
+      "id": "nb9-presets",
+      "name": "The six audit samples are rebuilt through the five book-art presets, not bespoke prompts",
+      "workstream": "NB9",
+      "targets": [
+        "line art",
+        "picture book",
+        "comic ink",
+        "cookbook",
+        "cover art"
+      ]
+    },
+    {
+      "id": "nb9-real-book",
+      "name": "One real book has 8-12 interior figures and a generated-art cover with a title-safe band and no AI lettering; every figure carries prompt, model, seed, SHA-256, rights and alt text",
+      "workstream": "NB9",
+      "targets": [
+        "BK1 A Season We Can Hold"
+      ]
+    },
+    {
+      "id": "nb9-licensed-for-sale",
+      "name": "Every figure in the book comes from a model whose licence allows books we sell",
+      "workstream": "NB9",
+      "targets": [
+        "BK1 A Season We Can Hold"
+      ]
+    },
+    {
+      "id": "nb9-enlarge-for-print",
+      "name": "Full-page figures are enlarged for print through a route cleared for books we sell",
+      "workstream": "NB9",
+      "targets": [
+        "BK1 A Season We Can Hold"
+      ]
+    },
+    {
+      "id": "nb9-reflow-no-overlap",
+      "name": "A body-size or margin change reflows text around figures with zero overlaps",
+      "workstream": "NB9",
+      "targets": [
+        "BK1 A Season We Can Hold"
+      ]
+    },
+    {
+      "id": "nb9-epub-alt-order",
+      "name": "The EPUB carries figure alt text and reading order",
+      "workstream": "NB9",
+      "targets": [
+        "BK1 A Season We Can Hold"
+      ]
+    },
+    {
+      "id": "nb9-byte-identical",
+      "name": "The same source, config and seeds rebuild a byte-identical PDF",
+      "workstream": "NB9",
+      "targets": [
+        "BK1 A Season We Can Hold"
+      ]
+    },
+    {
+      "id": "nb9-second-producer",
+      "name": "A second producer rebuilds the illustrated book from retained inputs with no manual steps",
+      "workstream": "NB9",
+      "targets": [
+        "BK1 A Season We Can Hold"
+      ]
+    },
+    {
+      "id": "nb9-beats-artless",
+      "name": "The kept illustrated edition beats the artless 0.5.3 edition and the last kept edition under calibrated critics",
+      "workstream": "NB9",
+      "targets": [
+        "BK1 A Season We Can Hold"
+      ]
+    },
+    {
+      "id": "nb10-creator-agents",
+      "name": "At least four of five fresh creator agents, given only a creator's brief and the Studio UI, complete the customization gate from brief to export without coaching",
+      "workstream": "NB10",
+      "targets": [
+        "workplace workbook brief",
+        "illustrated picture-book brief"
+      ]
+    },
+    {
+      "id": "nb10-chapter-edit",
+      "name": "A chapter is edited end to end in the Studio: size and margin change, figure replaced, caption and alt added, two anchored comments sent, the returned version's diff shows only the intended pages, and PDF and EPUB match the preview",
+      "workstream": "NB10",
+      "targets": [
+        "NB9 illustrated book"
+      ]
+    },
+    {
+      "id": "nb10-phone-scale",
+      "name": "A 100-page book with 20 figures opens in under 2 s on a phone-size viewport, scrolls at 60 fps, and thumbnails, comments and export work at 390 px",
+      "workstream": "NB10",
+      "targets": [
+        "100-page fixture, phone-class emulation",
+        "100-page fixture, physical phone when reachable"
+      ]
+    },
+    {
+      "id": "nb10-asset-replace",
+      "name": "The asset library shows every figure with provenance, usage and variants, and replacing an asset updates usage and provenance with no orphan file",
+      "workstream": "NB10",
+      "targets": [
+        "NB9 illustrated book"
+      ]
+    },
+    {
+      "id": "nb10-preflight",
+      "name": "Preflight catches an under-300-dpi figure, missing alt text and an overflow, and fixing them clears the warnings",
+      "workstream": "NB10",
+      "targets": [
+        "NB9 illustrated book"
+      ]
+    },
+    {
+      "id": "nb10-byte-identical",
+      "name": "The same source, config and seeds export a byte-identical PDF from the Studio",
+      "workstream": "NB10",
+      "targets": [
+        "NB9 illustrated book"
+      ]
+    },
+    {
+      "id": "nb10-second-producer",
+      "name": "A second producer repeats the chapter edit from a written recipe",
+      "workstream": "NB10",
+      "targets": [
+        "NB9 illustrated book"
+      ]
+    },
+    {
+      "id": "nb10-durable-review",
+      "name": "An imported edition reopens with its notes anchored after restart, keeps old notes on their original proof after a revision, and survives a stale or concurrent edit",
+      "workstream": "NB10",
+      "targets": [
+        "editable planner",
+        "fixed-layout title"
+      ]
+    },
+    {
+      "id": "nb10-design-round",
+      "name": "The kept Studio build wins a fresh critic's comparison against the last kept build, strong publishing tools and book-reading apps",
+      "workstream": "NB10",
+      "targets": [
+        "Book Studio build"
+      ]
+    },
+    {
+      "id": "nb10-keyboard-labels",
+      "name": "A keyboard path runs through page, inspector and comment, and every control has a label",
+      "workstream": "NB10",
+      "targets": [
+        "Book Studio build"
+      ]
+    },
+    {
+      "id": "nb10-no-external-action",
+      "name": "The Studio has no publish, spend, account or external-contact action",
+      "workstream": "NB10",
+      "targets": [
+        "Book Studio build"
+      ]
+    },
+    {
+      "id": "nb11-briefs-frozen",
+      "name": "Two unseen briefs are frozen before any measured run",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-baseline-qualified",
+      "name": "The strongest quality-qualified simple baseline is named and hash-bound per format before any saving is calculated",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-quality-floor",
+      "name": "Integrated-route editions meet the benchmark quality floor under calibrated critics and fresh reader agents",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-wall-time-half",
+      "name": "Wall time per accepted book is at least 50% below the qualified baseline",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-machine-cost-half",
+      "name": "Attributable machine and provider cost per accepted book is at least 50% below the qualified baseline",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-editor-time-half",
+      "name": "Active creator and editor minutes per accepted book are at least 50% below the qualified baseline",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-warm-preview",
+      "name": "A warm style-only preview of an existing project has p95 at or under 2 s with zero inference and zero generated-art calls",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-one-page-revision",
+      "name": "A cached one-page revision proof has p95 at or under 15 s with unchanged source and assets reused",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-cold-sample",
+      "name": "A cold request reaches a useful editable sample at p90 within 60 s for a workbook and 180 s for illustrated work, including queue and admission",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-cold-draft",
+      "name": "A cold brief reaches an exportable review draft at p90 within 10 min for a 32-60 page workbook and 25 min for a 24-32 page illustrated book",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-revision-and-recovery",
+      "name": "A style change and a content revision replay on the accepted editions, and an interrupted run recovers with no duplicate or lost work and verified exports",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb11-fresh-producer",
+      "name": "A fresh producer runs the documented route and reproduces the measurements without hidden task keys",
+      "workstream": "NB11",
+      "targets": [
+        "workplace workbook",
+        "illustrated picture book"
+      ]
+    },
+    {
+      "id": "nb3-stress-no-overflow",
+      "name": "Stress cases (long headings, large type, missing art, fallback fonts, maximum response space) show no overflow on final PDFs",
+      "workstream": "NB3",
+      "targets": [
+        "A Season We Can Hold",
+        "Birding Field Notes",
+        "Say It Clearly at Work",
+        "Five Minutes of Noticing"
+      ]
+    },
+    {
+      "id": "nb3-second-producer",
+      "name": "A second producer rebuilds the book from retained inputs, applies a substantial revision and produces a format variant with no hidden manual state",
+      "workstream": "NB3",
+      "targets": [
+        "A Season We Can Hold",
+        "Birding Field Notes",
+        "Say It Clearly at Work",
+        "Five Minutes of Noticing"
+      ]
+    },
+    {
+      "id": "nb3-style-reapply",
+      "name": "A style change reapplies across the book, keeping text and images",
+      "workstream": "NB3",
+      "targets": [
+        "A Season We Can Hold",
+        "Birding Field Notes",
+        "Say It Clearly at Work",
+        "Five Minutes of Noticing"
+      ]
+    },
+    {
+      "id": "nb3-seeded-failure",
+      "name": "A seeded failed build preserves its sources and reports the defect",
+      "workstream": "NB3",
+      "targets": [
+        "book engine"
+      ]
+    },
+    {
+      "id": "nb8-many-books",
+      "name": "The presentation is operated with many books, using real NB7 covers, beside a plain-library baseline",
+      "workstream": "NB8",
+      "targets": [
+        "horizontal 3D carousel",
+        "vertical bookstand",
+        "3D room with bookshelf",
+        "hybrid"
+      ]
+    },
+    {
+      "id": "nb8-frame-memory",
+      "name": "Frame time and memory are measured at many-book scale on desktop and phone sizes",
+      "workstream": "NB8",
+      "targets": [
+        "horizontal 3D carousel",
+        "vertical bookstand",
+        "3D room with bookshelf",
+        "hybrid"
+      ]
+    },
+    {
+      "id": "nb8-find-open",
+      "name": "Find-and-open tasks pass",
+      "workstream": "NB8",
+      "targets": [
+        "horizontal 3D carousel",
+        "vertical bookstand",
+        "3D room with bookshelf",
+        "hybrid"
+      ]
+    },
+    {
+      "id": "nb8-fallbacks",
+      "name": "Touch, keyboard, reduced-motion and list fallbacks work",
+      "workstream": "NB8",
+      "targets": [
+        "horizontal 3D carousel",
+        "vertical bookstand",
+        "3D room with bookshelf",
+        "hybrid"
+      ]
+    },
+    {
+      "id": "nb8-chatgpt-host",
+      "name": "The kept presentation runs within what a ChatGPT app host allows",
+      "workstream": "NB8",
+      "targets": [
+        "ChatGPT app host"
+      ]
+    },
+    {
+      "id": "nb8-winner-beats-plain",
+      "name": "After at least two adversarial rounds, the kept build beats the last kept build and the plain library under a fresh critic",
+      "workstream": "NB8",
+      "targets": [
+        "critic-loop winner"
+      ]
+    },
+    {
+      "id": "nb8-reusable-component",
+      "name": "The winner is a reusable component, and dropped experiments are recorded with reasons",
+      "workstream": "NB8",
+      "targets": [
+        "react-component-library"
+      ]
+    }
+  ],
+  "options": [
+    {
+      "id": "niche-choice",
+      "workstreams": [
+        "NB2"
+      ],
+      "source": "~/.vrooli/research/topics/niche-book-production/knowledge/BOOKS.md",
+      "decision": {
+        "line": 0,
+        "unit": "USD net contribution per title",
+        "better": "higher"
+      },
+      "items": [
+        {
+          "id": "N03",
+          "name": "Easter activity books, age-banded"
+        },
+        {
+          "id": "N04",
+          "name": "Holiday planners (BK1)"
+        },
+        {
+          "id": "N07",
+          "name": "Large-print puzzles"
+        },
+        {
+          "id": "N08",
+          "name": "ADHD daily planner"
+        },
+        {
+          "id": "N12",
+          "name": "ESL adult workbooks: A2-B1 workplace English (BK3)"
+        },
+        {
+          "id": "N14",
+          "name": "Hobby logs: birding (BK2)"
+        },
+        {
+          "id": "N15",
+          "name": "Gratitude and structured wellness journals (BK4)"
+        },
+        {
+          "id": "N16",
+          "name": "Guided family life-story journals"
+        },
+        {
+          "id": "N17",
+          "name": "Guided family recipe archive"
+        },
+        {
+          "id": "N18",
+          "name": "Beginner crochet instruction"
+        },
+        {
+          "id": "N19",
+          "name": "Brief gratitude reflection with varied prompts"
+        },
+        {
+          "id": "N20",
+          "name": "Large-print Sudoku for older adults"
+        },
+        {
+          "id": "N23",
+          "name": "First-day-of-school family morning routine plan"
+        },
+        {
+          "id": "no-fit",
+          "name": "No commercial fit"
+        }
+      ]
+    }
+  ]
+}

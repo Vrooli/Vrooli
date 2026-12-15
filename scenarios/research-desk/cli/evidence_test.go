@@ -31,7 +31,7 @@ func TestPrimitiveEvidenceArtifactCurrent(t *testing.T) {
 // top-level commands.
 func evidenceInput(t *testing.T) cliapp.EvidenceExportInput {
 	t.Helper()
-	flat, err := domains.CommandGroups(nil, manifestBytes)
+	flat, err := domains.CommandGroups(nil, manifestBytes, "")
 	if err != nil {
 		t.Fatalf("assemble flat commands: %v", err)
 	}

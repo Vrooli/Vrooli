@@ -37,16 +37,31 @@ class LandingTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def commission(self, cid="window-1", contract=None, launched=None):
-        """A launched commission whose packet binds alpha/A1 to the published verifier."""
+        """A managed commission whose packet binds alpha/A1 to the published verifier."""
         contract = contract or json.loads((self.folder / "LANDING.json").read_text(encoding="utf-8"))
         folder = self.home / "cohorts" / cid
         folder.mkdir(parents=True)
         bound = {"topic": "alpha", "id": "A1", "verification": contract["verification"]}
-        (folder / "PACKET.json").write_text(json.dumps({"commission_id": cid, "spec": {"landing_targets": [bound]}}))
+        (folder / "PACKET.json").write_text(json.dumps({"schema": "research-desk.packet/v1", "commission_id": cid,
+                                                        "spec": {"manager_runtime": "agent-manager",
+                                                                 "landing_targets": [bound]}}))
         at = (launched or dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=30)).isoformat()
-        (folder / "LAUNCH.json").write_text(json.dumps({"commission_id": cid, "steps": [
-            {"step": "goal_sent", "at": at}, {"step": "goal_verified", "at": at}]}))
+        authority = {"source": "agent_provenance", "actor_kind": "agent", "actor_id": "manager-run",
+                     "operation": "research.launch", "target": f"research-desk:commission/{cid}",
+                     "grant_id": "research-owner", "checked_at": at}
+        launch = {"schema": "research-desk.launch/v1", "commission_id": cid, "launched_by": "desk",
+                  "managed_run_id": "76a4082b-3973-4c03-91a5-1443ca3a67e3",
+                  "web_console_session_id": "web-session-1", "thread_id": "thread-1",
+                  "steps": [{"step": "goal_sent", "at": at}, {"step": "goal_verified", "at": at}],
+                  "failed": None, "authority": authority, "managed_checks": [authority]}
+        (folder / "LAUNCH.json").write_text(json.dumps(launch))
         return cid
+
+    def rewrite_launch(self, cid, **changes):
+        path = self.home / "cohorts" / cid / "LAUNCH.json"
+        launch = json.loads(path.read_text(encoding="utf-8"))
+        launch.update(changes)
+        path.write_text(json.dumps(launch), encoding="utf-8")
 
     def retained(self, rel, text, *, age=None):
         path = self.folder / rel
@@ -93,7 +108,7 @@ class LandingTest(unittest.TestCase):
             "a log older than the launch": (lambda: self.receipt(cid, age=3600), "predates the commission's launch"),
             "filler checkpoint": (lambda: self.receipt(cid, checkpoint="# Checkpoint\n\nTODO TODO TODO TODO TODO TODO\n"),
                                   "does not show"),
-            "an unbound commission": (lambda: self.receipt("someone-else"), "does not bind"),
+            "an unbound commission": (lambda: self.receipt("someone-else"), "no exact Research Desk packet"),
         }
         for label, (build, why) in hollow.items():
             with self.subTest(label):
@@ -106,6 +121,79 @@ class LandingTest(unittest.TestCase):
         tampered = self.receipt(cid)
         (self.folder / "CHECKPOINT.md").write_text("# Edited later\n", encoding="utf-8")
         self.assertIn("does not match its recorded sha256", self.verify(tampered)[2])
+
+    def test_terminal_agent_manager_run_and_self_report_do_not_establish_research_landing(self):
+        """Runtime completion is Agent Manager evidence; landing is proved by pinned research evidence."""
+        landing.write(self.home, "alpha", "A1", SPEC)
+        cid = self.commission()
+        receipt = self.receipt(cid)
+        receipt["claim"] = "The run completed successfully and its goal was met."
+        receipt["run_status"] = "completed"
+        receipt["run_goal_status"] = "success"
+        receipt["checks"] = []
+        receipt["artifacts"] = []
+
+        code, output, error = self.verify(receipt)
+
+        self.assertEqual((code, output), (1, "failed"))
+        self.assertIn("check focused-suite is not recorded", error)
+        self.assertIn("artifact checkpoint is not recorded", error)
+
+    def test_landing_requires_the_exact_successful_managed_run_and_launch_effect(self):
+        landing.write(self.home, "alpha", "A1", SPEC)
+
+        missing_run = self.commission("missing-run")
+        self.rewrite_launch(missing_run, managed_run_id=None)
+        self.assertIn("no canonical managed_run_id", self.verify(self.receipt(missing_run))[2])
+
+        noncanonical_run = self.commission("noncanonical-run")
+        self.rewrite_launch(noncanonical_run, managed_run_id="76A4082B-3973-4C03-91A5-1443CA3A67E3")
+        self.assertIn("no canonical managed_run_id", self.verify(self.receipt(noncanonical_run))[2])
+
+        for field, value, phrase in (
+                ("operation", "research.control", "mismatched research.launch authority"),
+                ("target", "research-desk:commission:foreign", "mismatched research.launch authority"),
+                ("actor_id", "other-run", "not one of its retained managed checks"),
+                ("source", "", "mismatched research.launch authority"),
+                ("checked_at", "2026-12-08T12:00:00Z", "successful managed launch bound to its authority timing")):
+            with self.subTest(field=field):
+                cid = self.commission("bad-authority-" + field)
+                launch = json.loads((self.home / "cohorts" / cid / "LAUNCH.json").read_text(encoding="utf-8"))
+                launch["authority"][field] = value
+                checks = launch["managed_checks"]
+                if field == "checked_at":
+                    checks = [dict(launch["authority"])]
+                self.rewrite_launch(cid, authority=launch["authority"], managed_checks=checks)
+                self.assertIn(phrase, self.verify(self.receipt(cid))[2])
+
+        mismatch = self.commission("missing-managed-check")
+        self.rewrite_launch(mismatch, managed_checks=[])
+        self.assertIn("not one of its retained managed checks", self.verify(self.receipt(mismatch))[2])
+
+        failed = self.commission("failed-managed-launch")
+        self.rewrite_launch(failed, failed={"step": "goal_verified", "reason": "unavailable"})
+        self.assertIn("no exact successful Desk launch record", self.verify(self.receipt(failed))[2])
+
+        native = self.commission("native-launch")
+        self.rewrite_launch(native, launched_by="hand", managed_run_id=None)
+        self.assertIn("no exact successful Desk launch record", self.verify(self.receipt(native))[2])
+
+        historical = self.commission("historical-launch")
+        self.rewrite_launch(historical, schema=None)
+        self.assertIn("no exact successful Desk launch record", self.verify(self.receipt(historical))[2])
+
+    def test_a_landing_receipt_replayed_across_commissions_is_stale_for_the_new_managed_run(self):
+        landing.write(self.home, "alpha", "A1", SPEC)
+        first = self.commission("first-run", launched=dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=1))
+        replay = self.receipt(first)
+        time.sleep(0.02)
+        second = self.commission("second-run", launched=dt.datetime.now(dt.timezone.utc))
+        replay["commission_id"] = second
+
+        code, output, error = self.verify(replay)
+
+        self.assertEqual((code, output), (1, "failed"))
+        self.assertIn("predates the commission's launch", error)
 
     def test_generic_patterns_that_a_hollow_result_satisfies_are_refused(self):
         for check, why in (({"command": ".*", "require": [r"TestA1"]}, "admits the hollow"),

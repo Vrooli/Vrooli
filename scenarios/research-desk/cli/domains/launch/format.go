@@ -106,9 +106,26 @@ var resolutionWord = map[launchv1.Resolution]string{
 }
 
 func preflightReport(_ cliapp.OperationContext, msg *launchv1.PreflightResponse) cliapp.ListReport {
-	summary := []string{"Launchable: the packet passes and no earlier commission blocks it."}
+	summary := []string{"Packet ready: it passes and no earlier commission blocks it."}
 	if !msg.Launchable {
-		summary = []string{fmt.Sprintf("Not launchable (%d blocker(s)): %s.", len(msg.Blockers), strings.Join(msg.Blockers, "; "))}
+		summary = []string{fmt.Sprintf("Packet blocked (%d blocker(s)): %s.", len(msg.Blockers), strings.Join(msg.Blockers, "; "))}
+	}
+	a := msg.GetLaunchAuthority()
+	scope := a.GetOperation() + " on " + a.GetTarget()
+	if a.GetCause() != "" {
+		scope += " (" + a.GetCause() + ")"
+	}
+	switch a.GetState() {
+	case launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_ADMITTED:
+		summary = append(summary, "Current caller authority admitted: "+scope+". Launch rechecks authority.")
+	case launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_DENIED:
+		summary = append(summary, "Current caller authority denied: "+scope+".")
+	case launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_UNAVAILABLE:
+		summary = append(summary, "Current caller authority could not be verified: "+scope+".")
+	case launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_NO_TARGET:
+		summary = append(summary, "Caller authority needs a built commission to check an exact target.")
+	default:
+		summary = append(summary, "Current caller authority unknown: the server did not report it.")
 	}
 	if n := msg.NeverStarted; n != nil {
 		if n.Assertable {
@@ -160,6 +177,18 @@ func buildReport(_ cliapp.OperationContext, msg *launchv1.BuildResponse) cliapp.
 	}
 }
 
+func managedComparisonReport(_ cliapp.OperationContext, msg *launchv1.RegisterManagedComparisonResponse) cliapp.ListReport {
+	results := []string{
+		"plan: " + msg.GetPlanPath(),
+		"registered: " + msg.GetRegisteredAt(),
+		"registration sha256: " + msg.GetRegistrationSha256(),
+	}
+	if authority := msg.GetAuthority(); authority != nil {
+		results = append(results, fmt.Sprintf("authority: %s on %s (grant %s)", authority.GetOperation(), authority.GetTarget(), orDash(authority.GetGrantId())))
+	}
+	return cliapp.ListReport{Summary: []string{"Managed comparison plan locked for " + msg.GetCommissionId() + ". No work was started."}, Results: results, ResultsHeading: "Registration"}
+}
+
 func messagesReport(_ cliapp.OperationContext, msg *launchv1.GetLaunchMessagesResponse) cliapp.ListReport {
 	return cliapp.ListReport{
 		Summary: []string{"Nothing was written.", "In a new Codex session, paste the stance and wait for \"ready\", then send /goal followed by the kernel.", "Charter: " + msg.CharterPath},
@@ -185,6 +214,9 @@ func launchReport(_ cliapp.OperationContext, msg *launchv1.LaunchResponse) cliap
 
 func recordLines(r *launchv1.LaunchRecord) []string {
 	var out []string
+	if r.Authority != nil {
+		out = append(out, authorityLine(r.Authority))
+	}
 	for _, s := range r.Steps {
 		out = append(out, render.When(s.At)+"  "+s.Step)
 	}
@@ -197,6 +229,9 @@ func recordLines(r *launchv1.LaunchRecord) []string {
 			line += ": " + c.Outcome
 		}
 		out = append(out, line)
+		if c.Authority != nil {
+			out = append(out, "  "+authorityLine(c.Authority))
+		}
 	}
 	if r.DiscardedAt != nil {
 		out = append(out, render.When(r.DiscardedAt)+"  discarded: "+r.DiscardedReason)
@@ -216,6 +251,21 @@ func recordLines(r *launchv1.LaunchRecord) []string {
 	return out
 }
 
+func authorityLine(a *launchv1.EffectAuthority) string {
+	who := a.GetSource()
+	if a.GetActorId() != "" {
+		who += " · " + a.GetActorKind() + " " + a.GetActorId()
+	}
+	if a.GetGrantId() != "" {
+		who += " · grant " + a.GetGrantId()
+	}
+	scope := a.GetTarget()
+	if a.GetOperation() != "" {
+		scope = a.GetOperation() + " on " + scope
+	}
+	return fmt.Sprintf("Authority at %s · %s · %s", render.When(a.GetCheckedAt()), who, scope)
+}
+
 func statusReport(_ cliapp.OperationContext, msg *launchv1.GetLaunchResponse) cliapp.ListReport {
 	r := msg.GetLaunch()
 	if r.GetPath() == "" {
@@ -229,7 +279,13 @@ func statusReport(_ cliapp.OperationContext, msg *launchv1.GetLaunchResponse) cl
 }
 
 func controlReport(_ cliapp.OperationContext, msg *launchv1.ControlResponse) cliapp.ListReport {
-	return cliapp.ListReport{Summary: []string{msg.Message + ".", "Recorded in " + msg.GetLaunch().GetPath() + "."}}
+	r := msg.GetLaunch()
+	summary := []string{msg.Message + ".", "Recorded in " + r.GetPath() + "."}
+	controls := r.GetControls()
+	if len(controls) > 0 && controls[len(controls)-1].GetAuthority() != nil {
+		summary = append(summary, authorityLine(controls[len(controls)-1].GetAuthority()))
+	}
+	return cliapp.ListReport{Summary: summary}
 }
 
 func testReport(_ cliapp.OperationContext, msg *launchv1.LaunchTestReport) cliapp.ListReport {

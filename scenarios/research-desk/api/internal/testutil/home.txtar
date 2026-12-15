@@ -10,8 +10,8 @@ No proposals are recorded.
 ## Actionable now
 ### PROGRAMME-THREE-HOST-DISK-REBASELINE-20261111 — Review the persistent-state contract change
 - **Needs you:** The approved HOST-DISK build has a candidate CLI, but installation is gated because its persistent-state contract differs from the serving CLI.
-### PROGRAMME-THREE-AV2-YTDLP-TARGET-20261111 — Choose how AV4 handles yt-dlp
-- **Needs you:** Recommended: keep yt-dlp uninstalled and continue AV5–AV7. SDA found no valid existing Python install target; the only approved scenario (`musi
+### PROGRAMME-THREE-AV2-VOICE-CHOICE-20261111 — Choose AV4's narration voice
+- **Needs you:** Recommended: keep the current voice and continue AV5–AV7. the current voice won the last blind comparison (`musi
 ### IMAGE-TOOLS-C06-RESTOREFORMER-RIGHTS-20261110 — Decide whether to accept restoration checkpoint rights uncertainty
 - **Needs you:** Recommended: keep RestoreFormer++ disabled until its checkpoint grant and training-data rights are explicit; the owner will continue looking fo
 ### IMAGE-TOOLS-C08-OPENPOSE-RIGHTS-20261111 — Decide whether to use the pose-control checkpoint under OpenRAIL-M
@@ -205,7 +205,7 @@ The goal follows this message. Reply "ready" and wait for it.
 
 ## Needs you
 1. **HOST-DISK persistent-state rebaseline:** review the serving/candidate contract change and, if approved, run `make rebaseline` yourself. The exact Hub ask `
-2. **AV4 yt-dlp target choice:** recommended choice is keep yt-dlp uninstalled and continue AV5–AV7; alternative is request a concrete maintained-scenario targe
+2. **AV4 narration voice choice:** recommended choice is keep the current voice and continue AV5–AV7; alternative is request a fresh blind voice comparis
 ## Closeout — 2026-11-11T19:11Z
 
 - Completed owners: niche books, AI video, HOST-DISK, and medical v2. One already-running medical child, `/root/medical_it_fresh/openemr_baseline`, was still li
@@ -361,7 +361,7 @@ The complete previous 128,115-byte checkpoint is preserved byte-for-byte in
 
 ### AV4 SDA target and approval-path lookup — 2026-11-11
 
-- **Changed:** Continued the S4 owner assessment through the installed SDA CLI, current SDA docs and install-governance source. The exact yt-dlp approval is res
+- **Changed:** Continued the S4 owner assessment through the installed SDA CLI, current SDA docs and install-governance source. The exact voice approval is res
 
 ## Operator delivery correction — 2026-11-11
 
@@ -421,31 +421,6 @@ The following two fragments preceded the book discussion and referred to the med
 
 The operator has a small collection of complete, original niche-book alternatives that readers can actually use, with polished interiors, covers, editable sourc
 
-## Scorecard
-
-Current observations for the 2026-11-11 folder review. Detailed evidence is in the
-
-| Dimension | Now | Target |
-| --- | --- | --- |
-| Complete useful books | 0 | 4 |
-| Reader need and differentiation | unproven | traced |
-| Reproducible production | manual | rebuilt by a second producer |
-| Rights and factual quality | unchecked | independently reviewed |
-| Economics and workload | unknown | reproducible model |
-
-## Workstreams
-
-Ranked by value toward the end state, not by execution order. All six are approved at this size (answer B1: A). The rows sum to 560–930 agent-hours before share
-
-| ID | Destination | Dimensions | Magnitude | Showcase | Status |
-| --- | --- | --- | --- | --- | --- |
-| NB1 | Deliver a first batch of at least four complete  | Complete useful books; Reader need and different | 220–360 h · book producer + editor | An independent reader completes each book's cent | approved 2026-11-10 |
-| NB2 | Establish the buyer and niche evidence that driv | Reader need and differentiation; Niche-choice me | 60–100 h · buyer researcher + editorial challeng | A fresh reviewer can trace every candidate promi | approved 2026-11-10 · open; see [current state]( |
-| NB3 | Build the usable production capability, not just | Reproducible production; Complete useful books;  | 100–160 h · production engineer + book producer | A second producer rebuilds all four delivered bo | approved 2026-11-10 |
-| NB4 | Deliver an editorial, rights and page-quality sy | Rights and factual quality; Readability and file | 60–100 h · independent quality editor + producti | Given the exact final exports, independent revie | approved 2026-11-10 |
-| NB5 | Build the measured economic model for the delive | Economics and workload; Reader need and differen | 50–90 h · economics analyst + coordinator | A reviewer changes any input and reproduces cont | approved 2026-11-10 |
-| NB6 | Build separate Workbook and Magazine fixtures fr | Transfer without product merger; Reproducible pr | 70–120 h · transfer engineer + receiving-owner r | A fresh producer runs both fixtures end to end t | approved 2026-11-10 |
-
 ## Proving ground and quality standard
 
 NB3/NB4's reusable production and preflight harness lives with the programme's `production/`
@@ -497,6 +472,32 @@ Investigate and reuse [Prose Studio]({{home}}/Vrooli/scenarios/prose-studio/READ
 ## Research method and acceptance — 2026-11-11
 
 [RESEARCH-METHOD.md](RESEARCH-METHOD.md) specializes experiment selection, competent baselines,
+-- research/topics/niche-book-production/model/MODEL.json --
+{
+  "schema": "research-desk.topic-model/v1",
+  "topic": "niche-book-production",
+  "workstreams": [
+    {
+      "id": "NB1",
+      "title": "Deliver four complete niche books",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [220, 360],
+      "showcase": "An independent reader completes each book's central activity.",
+      "measure": {"name": "Reader acceptance checks passed", "metric": "check", "unit": "checks"},
+      "judge": {"kind": "checks"},
+      "finish": {"checks": ["nb1-reader-acceptance"]}
+    }
+  ],
+  "checks": [
+    {
+      "id": "nb1-reader-acceptance",
+      "name": "Independent reader completes the central activity",
+      "workstream": "NB1",
+      "targets": ["Each of the four books"]
+    }
+  ]
+}
 -- research/topics/standing-teams-work-routes/README.md --
 # Standing teams, Swarm Manager and Plan Manager — a work route that works
 

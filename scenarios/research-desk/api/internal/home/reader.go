@@ -56,6 +56,8 @@ type Deps struct {
 	Missions MissionChecker
 	// Ceilings reads the read-set ceilings; nil or an error leaves them unknown.
 	Ceilings func() (*Ceilings, error)
+	// SupervisionReview reads the earliest pending review from the owner ledger.
+	SupervisionReview func(context.Context, string) (ReviewDeadline, error)
 }
 
 // Reader builds consistent snapshots of the research home.
@@ -67,7 +69,8 @@ type Reader struct {
 	// read forgets every file outside the Web Console session folder.
 	others *codexIndex
 	walks  *walkCache
-	turns  *turnCache
+	turns  fileCache[codexrollout.TurnOutcome]
+	rates  fileCache[RateReading]
 }
 
 // Snapshotter is the read-only boundary shared by the scenario's domains.
@@ -77,7 +80,7 @@ type Snapshotter interface {
 
 // NewReader returns a Reader.
 func NewReader(cfg Config, deps Deps) *Reader {
-	return &Reader{cfg: cfg, deps: deps, codex: newCodexIndex(), others: newCodexIndex(), walks: &walkCache{}, turns: &turnCache{}}
+	return &Reader{cfg: cfg, deps: deps, codex: newCodexIndex(), others: newCodexIndex(), walks: &walkCache{}}
 }
 
 // Config returns the reader's locations.
@@ -126,6 +129,10 @@ type Snapshot struct {
 type Options struct {
 	// MissionCheck runs mission_check.py for the topics' workstream summary.
 	MissionCheck bool
+	// SupervisionReview checks retained deadlines independently of STATE.md.
+	SupervisionReview bool
+	// SupervisionCommission limits that check to one exact commission.
+	SupervisionCommission string
 }
 
 // Snapshot reads every commission and topic. It fails only when the research
@@ -176,7 +183,10 @@ func (r *Reader) Snapshot(ctx context.Context, opts Options) (*Snapshot, error) 
 		procsReason: procsReason,
 		walk:        walk,
 		others:      sync.OnceValue(func() OtherGoals { return r.others.others(ctx, r.cfg.OtherCodexHomes) }),
-		lastTurn:    r.turns.last,
+		lastTurn: func(path string) (codexrollout.TurnOutcome, error) {
+			return r.turns.read(path, func(p string) (codexrollout.TurnOutcome, error) { return codexrollout.ReadLastTurn(p, rolloutTail) })
+		},
+		rateLimits: func(path string) (RateReading, error) { return r.rates.read(path, readRateLimits) },
 	}
 	if table, err := codexrollout.DefaultTurnErrorTable(); err != nil {
 		env.turnErrorsWhy = err.Error()
@@ -190,6 +200,9 @@ func (r *Reader) Snapshot(ctx context.Context, opts Options) (*Snapshot, error) 
 		sort.Slice(runs, func(i, j int) bool { return runs[i].Path < runs[j].Path })
 		c := readCommission(r.cfg.ResearchDir, id, runs, index.of)
 		c.derive(env)
+		if opts.SupervisionReview && (opts.SupervisionCommission == "" || opts.SupervisionCommission == c.ID) {
+			r.checkSupervisionReview(ctx, c, now)
+		}
 		snap.Commissions = append(snap.Commissions, c)
 	}
 	sortCommissions(snap.Commissions)

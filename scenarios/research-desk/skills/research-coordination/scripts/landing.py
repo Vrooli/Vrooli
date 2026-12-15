@@ -112,9 +112,17 @@ def hollow_probe(body, topic, stream, verifier_rel):
         cohort.mkdir(parents=True)
         launched = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
         bound = {"topic": topic, "id": stream, "verification": {"path": verifier_rel, "sha256": digest}}
-        (cohort / "PACKET.json").write_text(json.dumps({"commission_id": "hollow-probe", "spec": {"landing_targets": [bound]}}))
-        (cohort / "LAUNCH.json").write_text(json.dumps({"commission_id": "hollow-probe", "steps": [
-            {"step": "goal_sent", "at": launched.isoformat()}, {"step": "goal_verified", "at": launched.isoformat()}]}))
+        (cohort / "PACKET.json").write_text(json.dumps({"schema": "research-desk.packet/v1", "commission_id": "hollow-probe",
+                                                        "spec": {"manager_runtime": "agent-manager", "landing_targets": [bound]}}))
+        authority = {"source": "agent_provenance", "actor_kind": "agent", "actor_id": "hollow-probe-run",
+                     "operation": "research.launch", "target": "research-desk:commission/hollow-probe",
+                     "grant_id": "hollow-probe-grant", "checked_at": launched.isoformat()}
+        (cohort / "LAUNCH.json").write_text(json.dumps({
+            "schema": "research-desk.launch/v1", "commission_id": "hollow-probe", "launched_by": "desk",
+            "managed_run_id": "76a4082b-3973-4c03-91a5-1443ca3a67e3", "web_console_session_id": "hollow-session",
+            "thread_id": "hollow-thread", "steps": [
+                {"step": "goal_sent", "at": launched.isoformat()}, {"step": "goal_verified", "at": launched.isoformat()}],
+            "failed": None, "authority": authority, "managed_checks": [authority]}))
         checks, artifacts = [], []
         for ident in rules.get("checks") or {}:
             log = folder / "evidence" / f"{ident}.log"
@@ -162,6 +170,86 @@ def check(home, topic, stream):
         except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
             found.append(f"{topic}/{stream}: {exc}")
     return found
+
+
+DIMENSION_OWNER_SCHEMA = "research-desk.dimension-owner-rule/v1"
+DIMENSION_OWNER = "research-desk.landing"
+
+
+def resolve_dimension_binding(home, topic, stream, role):
+    """Freeze one dimension selector from its canonical LANDING.json owner rule."""
+    CO = _closeout()
+    contract = CO.workstream_landing(home, topic, stream)
+    if not contract:
+        raise ValueError("landing contract is missing or invalid")
+    if not CO.canonical_target_path(target(contract)):
+        raise ValueError("landing evidence path is not canonical")
+    verifier, verifier_digest = CO.verifier_file(home, target(contract))
+    body = verifier.read_text(encoding="utf-8")
+    if RETIRED_RECEIPT in body:
+        raise ValueError("retired landing verifier cannot own dimension evidence")
+    rules = embedded(body)
+    artifact = (rules or {}).get("artifacts", {}).get(role)
+    if not isinstance(artifact, dict):
+        raise ValueError("landing role is not declared by the pinned verifier")
+    rel = artifact.get("path")
+    if (not isinstance(rel, str) or not rel or rel.startswith("/") or "\\" in rel
+            or any(part in ("", ".", "..") for part in rel.split("/"))):
+        raise ValueError("pinned landing role path is unsafe")
+    rule_material = {"owner": DIMENSION_OWNER, "version": "v1", "topic": topic, "workstream": stream,
+                     "role": role, "path": rel, "rule": artifact, "verifier_sha256": verifier_digest}
+    rule_digest = hashlib.sha256(json.dumps(rule_material, sort_keys=True, separators=(",", ":"),
+                                            ensure_ascii=False).encode("utf-8")).hexdigest()
+    return {"schema": DIMENSION_OWNER_SCHEMA, "owner": DIMENSION_OWNER, "version": "v1",
+            "topic": topic, "workstream": stream, "role": role, "path": rel,
+            "verifier_path": str(verifier.relative_to(home)), "verifier_sha256": verifier_digest,
+            "rule_sha256": rule_digest}
+
+
+def verify_dimension_binding(home, binding, artifact_sha256, expected_commission):
+    """Verify one run-owned artifact by digest against its frozen landing role, then run the owner verifier."""
+    unknown = {"state": "unknown", "reason": "landing_owner_evidence_unavailable", "result": ""}
+    invalid = {"state": "invalid", "reason": "landing_owner_binding_or_artifact_mismatch", "result": ""}
+    if not isinstance(binding, dict) or binding.get("schema") != DIMENSION_OWNER_SCHEMA:
+        return unknown
+    try:
+        expected = resolve_dimension_binding(home, binding.get("topic"), binding.get("workstream"),
+                                             binding.get("role"))
+    except (OSError, ValueError, TypeError):
+        return unknown
+    if binding != expected or not isinstance(artifact_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", artifact_sha256):
+        return invalid
+    CO = _closeout()
+    owner_file = CO.regular_path(home, CO.canonical_target_path({
+        "topic": binding["topic"], "id": binding["workstream"],
+        "evidence_path": f"topics/{binding['topic']}/work/{binding['workstream']}/{binding['path']}"}))
+    if owner_file is None:
+        return unknown
+    if hashlib.sha256(owner_file.read_bytes()).hexdigest() != artifact_sha256:
+        return invalid
+    landing = CO.workstream_landing(home, binding["topic"], binding["workstream"])
+    if not landing:
+        return unknown
+    target_spec = target(landing)
+    evidence = home / target_spec["evidence_path"]
+    receipt = CO.read_record(evidence)[0]
+    if not isinstance(expected_commission, str) or not CO.NAME.fullmatch(expected_commission) or not receipt:
+        return unknown
+    if receipt.get("commission_id") != expected_commission:
+        return {"state": "invalid", "reason": "landing_receipt_commission_mismatch", "result": ""}
+    commission_id = receipt["commission_id"]
+    folder = CO.cohort_path(home, commission_id)
+    launch, _ = CO.read_record(folder / "LAUNCH.json") if folder else (None, "invalid")
+    steps = (launch or {}).get("steps")
+    verified = [row for row in steps or [] if isinstance(row, dict) and row.get("step") == "goal_sent"]
+    launched = CO.stamp(verified[0].get("at")) if len(verified) == 1 else None
+    if not launched:
+        return unknown
+    try:
+        result, _, _ = CO.observe_target(home, target_spec, launched, CO.dt.datetime.now(CO.dt.timezone.utc))
+    except (OSError, ValueError, CO.subprocess.TimeoutExpired):
+        return unknown
+    return {"state": "verified", "reason": "", "result": result}
 
 
 def contracts(home):

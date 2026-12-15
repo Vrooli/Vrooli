@@ -1,0 +1,878 @@
+{
+  "schema": "research-desk.topic-model/v1",
+  "topic": "device-control-and-ambient-devices",
+  "updated": "2026-12-04",
+  "dimensions": [
+    {
+      "id": "reliability",
+      "name": "Reliability, debt, discovery",
+      "target": "Device selection, readiness and outcomes are discoverable, accurate and recoverable across TV, phone and emulator; serving identity is known; duplicate paths and failure causes are removed and measured."
+    },
+    {
+      "id": "capture",
+      "name": "Capture, speed, automation",
+      "target": "Full-frame capture, useful recording and semantic feedback, end-to-end timings, costs and dropped frames measured on real targets; repeatable, verified tasks improve against baseline."
+    },
+    {
+      "id": "tv-hardware",
+      "name": "TV hardware, capture, control",
+      "target": "Accurate input/CEC/capability inventory, verified switching and connected-target feedback using proven native or external capture routes with explicit restrictions."
+    },
+    {
+      "id": "input",
+      "name": "Input, speed, reliability",
+      "target": "Capability-advertised remote and analog controller adapters, bounded timing, ownership and release recovery; real-device compatibility and latency documented without assuming Bluetooth or console support; diagnose and repair host Bluetooth through the control-plane owner where feasible."
+    },
+    {
+      "id": "goal-control",
+      "name": "Goal-directed control speed and accuracy",
+      "target": "The 30-task TV, phone and emulator suite passes at 90% or better with median time and cost below the direct-agent baseline; warm per-step decisions in milliseconds on device-local models; known paths replay without model calls."
+    },
+    {
+      "id": "portal",
+      "name": "Portal and ambient experiences",
+      "target": "Reliable TV launcher and couch interaction; frame resumes last experience, Photos by default, with offline photos, simple gestures, widgets, authenticated local management and Vrooli app access."
+    },
+    {
+      "id": "reach",
+      "name": "Device reach",
+      "target": "Same coherent workflows on TV, phone, emulator, frame and supported attached devices; record support and limits by actual model and transport."
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "DC7",
+      "title": "Fast decision-model controller and semantic flows",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [160, 200],
+      "dimensions": ["goal-control", "capture"],
+      "brief": "work/DC7/BRIEF.md",
+      "showcase": "The 30-task TV, phone and emulator suite runs direct routes first, then a decision-model controller choosing among visible semantic controls, TV D-pad path planning and a repaired decide.fast; 90% success with median time and cost below the direct-agent baseline in one table, and promoted semantic flows pass from three start screens on TV and phone.",
+      "measure": {
+        "name": "Suite checks passed per device",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc7-suite-success",
+          "dc7-controller-faster",
+          "dc7-controller-cheaper",
+          "dc7-semantic-navigation",
+          "dc7-semantic-flows",
+          "dc7-tv-dpad-path"
+        ]
+      }
+    },
+    {
+      "id": "DC11",
+      "title": "Fast observation and navigation memory",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [100, 160],
+      "dimensions": ["goal-control", "capture"],
+      "brief": "work/DC11/BRIEF.md",
+      "showcase": "A persistent device-side semantic channel reports screen changes without per-step dumps; slow transports leave the hot path; a screen-transition graph replays known routes without model calls. Warm observe-decide-act steps reach a median under 1 s on phone and emulator and under 2 s on the TV, measured on the DC7 suite.",
+      "measure": {
+        "name": "Observation-speed checks passed per device",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc11-semantic-channel",
+          "dc11-warm-step-phone",
+          "dc11-warm-step-tv",
+          "dc11-known-path-no-model",
+          "dc11-stage-timings",
+          "dc11-cold-start-memory"
+        ]
+      }
+    },
+    {
+      "id": "DC1",
+      "title": "Reliable control and debt reduction",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [100, 180],
+      "dimensions": ["reliability"],
+      "brief": "work/DC1/BRIEF.md",
+      "showcase": "The common wake, sleep, ready, home, launch, install and capture vocabulary passes conformance across supported strategies on TV, phones and emulator, including credential-backed unlock, degraded transport and recovery; serving identity matches source, lifecycle fences and relevant failures are resolved and duplicate paths removed.",
+      "measure": {
+        "name": "Reliability checks passed per device",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc1-vocabulary-conformance",
+          "dc1-credential-unlock",
+          "dc1-degraded-transport",
+          "dc1-install-readback",
+          "dc1-wake-sleep-readback",
+          "dc1-serving-identity",
+          "dc1-lifecycle-fences"
+        ]
+      }
+    },
+    {
+      "id": "DC2",
+      "title": "Observation, speed and closed-loop automation",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [120, 200],
+      "dimensions": ["capture"],
+      "brief": "work/DC2/BRIEF.md",
+      "showcase": "Black-bar-free full-frame capture and at least 30 fps recording on TV and phone; a 60-second TV playback recording with optional sound, A/V offset, dropped frames and automatic impact accounting for each recording and launcher change.",
+      "measure": {
+        "name": "Capture checks passed per device",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc2-full-frame",
+          "dc2-30-fps",
+          "dc2-tv-playback-60s",
+          "dc2-impact-accounting"
+        ]
+      }
+    },
+    {
+      "id": "DC3",
+      "title": "TV hardware integration and connected-device feedback",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [100, 180],
+      "dimensions": ["tv-hardware"],
+      "brief": "work/DC3/BRIEF.md",
+      "showcase": "On the actual TV, enumerate and read inputs and CEC, select and verify HDMI 2 where supported, and run a usable independent observation and control workflow for an attached target via viable native or external capture.",
+      "measure": {
+        "name": "TV hardware checks passed",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc3-input-cec-inventory",
+          "dc3-hdmi2-switch",
+          "dc3-attached-observe",
+          "dc3-attached-control",
+          "dc3-exemplar-flow"
+        ]
+      }
+    },
+    {
+      "id": "DC4",
+      "title": "Virtual remotes and controllers",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [130, 200],
+      "dimensions": ["input"],
+      "brief": "work/DC4/BRIEF.md",
+      "showcase": "Complete supported remote-key coverage, stateful timed buttons and analog input, Bluetooth, USB and bridge adapters, exclusive ownership and automatic release; pairing, latency and recovery proven on available targets including named consoles where accessible.",
+      "measure": {
+        "name": "Controller checks passed per target",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc4-remote-keys",
+          "dc4-timed-buttons",
+          "dc4-analog-input",
+          "dc4-pairing-recovery",
+          "dc4-latency",
+          "dc4-host-bluetooth"
+        ]
+      }
+    },
+    {
+      "id": "DC5",
+      "title": "Portal TV experience",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [120, 200],
+      "dimensions": ["portal"],
+      "brief": "work/DC5/BRIEF.md",
+      "showcase": "Portal persists as Home through the seven-day soak and power recovery; typed crash diagnostics and start, restart and stop work from the TV; native launch matches or beats browser and D-pad and gamepad focus works.",
+      "measure": {
+        "name": "Portal TV checks passed",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc5-home-soak",
+          "dc5-power-recovery",
+          "dc5-crash-diagnostics",
+          "dc5-lifecycle-from-tv",
+          "dc5-launch-vs-browser",
+          "dc5-focus"
+        ]
+      }
+    },
+    {
+      "id": "DC6",
+      "title": "Smart frame experience and local photo management",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [140, 200],
+      "dimensions": ["portal", "reach"],
+      "brief": "work/DC6/BRIEF.md",
+      "showcase": "A complete frame experience resumes the last app, preserves offline photos, supports gestures, authenticated QR management, widgets and Vrooli apps, proven on the actual frame with recovery, or on a named compatible target while actual-frame work stays open.",
+      "measure": {
+        "name": "Frame checks passed",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc6-resume-last-app",
+          "dc6-offline-photos",
+          "dc6-gestures",
+          "dc6-qr-management",
+          "dc6-widgets",
+          "dc6-vrooli-apps",
+          "dc6-photo-isolation",
+          "dc6-recovery"
+        ]
+      }
+    },
+    {
+      "id": "DC8",
+      "title": "Device apps, BAS and diagnostics",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [120, 200],
+      "dimensions": ["reach", "capture"],
+      "brief": "work/DC8/BRIEF.md",
+      "showcase": "Temporary and durable installs and cold, warm and perturbed BAS workflows pass on supported TV, phones and emulator; Portal-hosted apps expose logs, network capture and usable BAS workflows.",
+      "measure": {
+        "name": "App and diagnostics checks passed per device",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc8-temporary-install",
+          "dc8-durable-install",
+          "dc8-bas-cold-warm-perturbed",
+          "dc8-portal-app-diagnostics",
+          "dc8-portal-app-bas"
+        ]
+      }
+    },
+    {
+      "id": "DC9",
+      "title": "Couch-ready Vrooli fleet",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [250, 420],
+      "dimensions": ["portal", "input"],
+      "brief": "work/DC9/BRIEF.md",
+      "showcase": "Shared TV mode and governed fleet migration: every UI scenario traversed with D-pad and gamepad on the real TV; every scenario passes or has an operator-approved exemption.",
+      "measure": {
+        "name": "Fleet checks passed",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc9-shared-tv-mode",
+          "dc9-static-conformance",
+          "dc9-dpad-traversal",
+          "dc9-gamepad-traversal",
+          "dc9-pass-or-exempt"
+        ]
+      }
+    },
+    {
+      "id": "DC10",
+      "title": "TV voice and remote integration",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [80, 150],
+      "dimensions": ["portal", "input"],
+      "brief": "work/DC10/BRIEF.md",
+      "showcase": "The remote voice button opens a Portal agent conversation with speech and spoken reply, through Audio Tools and coding-agent voice fallback; both paths pass injected-speech tests.",
+      "measure": {
+        "name": "Voice checks passed",
+        "metric": "checks_passed",
+        "unit": "checks"
+      },
+      "judge": {"kind": "checks"},
+      "serves": [
+        {"ref": "cap:cap.device-control"}
+      ],
+      "finish": {
+        "checks": [
+          "dc10-voice-button",
+          "dc10-audio-tools-path",
+          "dc10-coding-agent-fallback",
+          "dc10-spoken-reply"
+        ]
+      }
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "goal-control",
+      "name": "Goal-directed device control",
+      "unit": "task",
+      "drivers": [
+        {
+          "id": "device",
+          "name": "Device",
+          "kind": "choice",
+          "options": [
+            {"id": "api36-emulator", "name": "API 36 emulator", "blocks": ["tv-dpad-path"], "why": "D-pad path planning is a TV route."},
+            {"id": "moto-g7", "name": "Moto G7 phone", "blocks": ["tv-dpad-path"], "why": "D-pad path planning is a TV route."},
+            {"id": "hisense-google-tv", "name": "Hisense Google TV"}
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "id": "direct",
+          "name": "Direct typed route: app launch, settings page, intent or deep link",
+          "tool": "device-control",
+          "blocked_by": []
+        },
+        {
+          "id": "direct-agent-baseline",
+          "name": "Direct-agent baseline",
+          "tool": "device-control direct_agent_baseline",
+          "blocked_by": []
+        },
+        {
+          "id": "decide-accurate-controller",
+          "name": "Decision-model controller choosing among visible semantic controls",
+          "tool": "device-control with AI Gateway decide.accurate on Ollaya",
+          "blocked_by": []
+        },
+        {
+          "id": "decide-fast",
+          "name": "Fast decision model (decide.fast, Laya)",
+          "tool": "AI Gateway decide.fast",
+          "blocked_by": []
+        },
+        {
+          "id": "generative-planner",
+          "name": "Generative planner fallback",
+          "tool": "device-control planner",
+          "blocked_by": []
+        },
+        {
+          "id": "visual-fallback",
+          "name": "OCR or locate.visual for label-less screens",
+          "tool": "AI Gateway locate.visual",
+          "blocked_by": []
+        },
+        {
+          "id": "navigation-memory",
+          "name": "Navigation-memory replay with no model call",
+          "tool": "device-control screen-transition graph",
+          "blocked_by": ["Fixture-only: the running Device Control build does not serve it, and the isolated candidate waits on the capacity decision DC11-ISOLATED-SOURCE-CAPACITY."]
+        },
+        {
+          "id": "tv-dpad-path",
+          "name": "TV D-pad path planning with focus verified after each move",
+          "tool": "device-control spatial planner",
+          "blocked_by": ["Source-only: not served by the running build and not yet run on the TV."]
+        }
+      ]
+    },
+    {
+      "id": "observation",
+      "name": "Screen observation",
+      "unit": "observation",
+      "routes": [
+        {
+          "id": "uiautomator-standard",
+          "name": "UIAutomator dump",
+          "tool": "device-control AndroidADB",
+          "blocked_by": []
+        },
+        {
+          "id": "uiautomator-compressed",
+          "name": "Compressed UIAutomator dump",
+          "tool": "device-control AndroidADB",
+          "blocked_by": []
+        },
+        {
+          "id": "semantic-channel",
+          "name": "Persistent device-side semantic channel",
+          "tool": "device-control on-device agent",
+          "blocked_by": ["Device-side delivery is unproven; the emulator consent packet and isolated candidate decision are pending (DC11-EMULATOR-SEMANTIC-CONSENT-V2, DC11-ISOLATED-SOURCE-CAPACITY)."]
+        },
+        {
+          "id": "screencap",
+          "name": "Screenshot",
+          "tool": "adb screencap",
+          "blocked_by": []
+        },
+        {
+          "id": "mediaprojection",
+          "name": "MediaProjection capture and recording",
+          "tool": "device-control capture owner",
+          "blocked_by": ["Needs projection consent and an authorized target window (DC2 waiting-operator)."]
+        },
+        {
+          "id": "external-hdmi-capture",
+          "name": "External capture of an attached HDMI source",
+          "blocked_by": ["Android screenshots do not include external HDMI, and no external capture device is proven."]
+        }
+      ]
+    },
+    {
+      "id": "input",
+      "name": "Device input",
+      "unit": "command",
+      "routes": [
+        {
+          "id": "adb-input",
+          "name": "ADB input events",
+          "tool": "device-control AndroidADB",
+          "blocked_by": []
+        },
+        {
+          "id": "tv-remote-v2",
+          "name": "Android TV Remote v2 (eight digital navigation keys)",
+          "tool": "device-control Android TV Remote",
+          "blocked_by": []
+        },
+        {
+          "id": "bluetooth-hid",
+          "name": "Bluetooth HID gamepad",
+          "tool": "host Bluetooth",
+          "blocked_by": ["The host Bluetooth adapter is unsupported on the current kernel; firmware, signing and BlueZ prerequisites are open (DC4, 2026-12-03)."]
+        },
+        {
+          "id": "analog-bridge",
+          "name": "USB or bridge analog controller",
+          "tool": "controller bridge",
+          "blocked_by": ["No supported analog bridge; it needs a named controller model, connection and target (DC4-CONTROLLER-HARDWARE)."]
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "dc7-suite-success",
+      "name": "The frozen suite reaches at least 90% typed-terminal success on every route for the device",
+      "workstream": "DC7",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"],
+      "command": "cd /repo/scenarios/device-control/api && go run ./cmd/dc7-suite --suite cmd/dc7-suite/testdata/DC7-SUITE-v0.6.yaml --target <target> --execute --out <scorecard.csv> --summary-out <summary.md> (bindings per cmd/dc7-suite/README.md)"
+    },
+    {
+      "id": "dc7-controller-faster",
+      "name": "The decision-model controller's median wall time per task is below the direct-agent baseline's",
+      "workstream": "DC7",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"],
+      "command": "cd /repo/scenarios/device-control/api && go run ./cmd/dc7-suite --suite cmd/dc7-suite/testdata/DC7-SUITE-v0.6.yaml --target <target> --execute --out <scorecard.csv> --summary-out <summary.md> (bindings per cmd/dc7-suite/README.md)"
+    },
+    {
+      "id": "dc7-controller-cheaper",
+      "name": "The decision-model controller's median cost per task is below the direct-agent baseline's",
+      "workstream": "DC7",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"],
+      "command": "cd /repo/scenarios/device-control/api && go run ./cmd/dc7-suite --suite cmd/dc7-suite/testdata/DC7-SUITE-v0.6.yaml --target <target> --execute --out <scorecard.csv> --summary-out <summary.md> (bindings per cmd/dc7-suite/README.md)"
+    },
+    {
+      "id": "dc7-semantic-navigation",
+      "name": "Suite tasks with no direct route pass through a semantic choice among visible controls",
+      "workstream": "DC7",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc7-semantic-flows",
+      "name": "Promoted semantic flows that target by role and label pass from three start screens",
+      "workstream": "DC7",
+      "targets": ["hisense-google-tv", "moto-g7"]
+    },
+    {
+      "id": "dc7-tv-dpad-path",
+      "name": "D-pad path planning reaches the target control with focus verified after each move",
+      "workstream": "DC7",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc11-semantic-channel",
+      "name": "A persistent device-side semantic channel reports screen changes without a per-step dump",
+      "workstream": "DC11",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc11-warm-step-phone",
+      "name": "Warm observe-decide-act step median is under 1 s on the DC7 suite",
+      "workstream": "DC11",
+      "targets": ["moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc11-warm-step-tv",
+      "name": "Warm observe-decide-act step median is under 2 s on the DC7 suite",
+      "workstream": "DC11",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc11-known-path-no-model",
+      "name": "Repeated known-path suite tasks complete with zero model calls",
+      "workstream": "DC11",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc11-stage-timings",
+      "name": "Per-stage timings (observe, decide, act, verify) are reported for every suite row",
+      "workstream": "DC11",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc11-cold-start-memory",
+      "name": "Cold-start time and memory cost of the warm decision model are reported within a measured GPU budget",
+      "workstream": "DC11",
+      "targets": ["this host GPU"]
+    },
+    {
+      "id": "dc1-vocabulary-conformance",
+      "name": "Wake, sleep, ready, home, launch, install and capture pass conformance across the device's supported strategies",
+      "workstream": "DC1",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc1-credential-unlock",
+      "name": "Credential-backed unlock works and reports the verified state",
+      "workstream": "DC1",
+      "targets": ["moto-g7", "galaxy-a03s"]
+    },
+    {
+      "id": "dc1-degraded-transport",
+      "name": "Discovery keeps a device with one degraded transport, offers only usable verbs and recovers",
+      "workstream": "DC1",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc1-install-readback",
+      "name": "An APK install verifies the installed version code by readback",
+      "workstream": "DC1",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc1-wake-sleep-readback",
+      "name": "Wake and sleep verify the actual screen state after an adapter error without replaying the command",
+      "workstream": "DC1",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc1-serving-identity",
+      "name": "The served Device Control build identity matches source after a lifecycle start",
+      "workstream": "DC1",
+      "targets": ["device-control"]
+    },
+    {
+      "id": "dc1-lifecycle-fences",
+      "name": "Lifecycle fences hold: resume refuses until admitted work is drained and owner inventory is complete",
+      "workstream": "DC1",
+      "targets": ["device-control"]
+    },
+    {
+      "id": "dc2-full-frame",
+      "name": "Capture is full-frame with no black bars",
+      "workstream": "DC2",
+      "targets": ["hisense-google-tv", "moto-g7"]
+    },
+    {
+      "id": "dc2-30-fps",
+      "name": "Recording reaches at least 30 fps",
+      "workstream": "DC2",
+      "targets": ["hisense-google-tv", "moto-g7"]
+    },
+    {
+      "id": "dc2-tv-playback-60s",
+      "name": "A 60-second playback recording reports optional sound, A/V offset and dropped frames",
+      "workstream": "DC2",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc2-impact-accounting",
+      "name": "Every recording and launcher change reports its impact automatically",
+      "workstream": "DC2",
+      "targets": ["hisense-google-tv", "moto-g7"]
+    },
+    {
+      "id": "dc3-input-cec-inventory",
+      "name": "Inputs and CEC are enumerated and read, with unsupported items named by transport",
+      "workstream": "DC3",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc3-hdmi2-switch",
+      "name": "Selecting HDMI 2 is verified by reading back the active input",
+      "workstream": "DC3",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc3-attached-observe",
+      "name": "An attached HDMI target is observed through a proven native or external capture route",
+      "workstream": "DC3",
+      "targets": ["device attached to hisense-google-tv HDMI 2"]
+    },
+    {
+      "id": "dc3-attached-control",
+      "name": "An attached HDMI target is controlled through a usable independent workflow",
+      "workstream": "DC3",
+      "targets": ["device attached to hisense-google-tv HDMI 2"]
+    },
+    {
+      "id": "dc3-exemplar-flow",
+      "name": "A fresh agent discovers the TV despite one degraded transport, makes it ready, chooses HDMI 2, verifies the input and observes the connected device, with honest errors and measured timing",
+      "workstream": "DC3",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc4-remote-keys",
+      "name": "Every supported remote key is covered and advertised by the adapter profile",
+      "workstream": "DC4",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc4-timed-buttons",
+      "name": "Stateful timed buttons work with exclusive ownership and automatic release",
+      "workstream": "DC4",
+      "targets": ["hisense-google-tv", "moto-g7"]
+    },
+    {
+      "id": "dc4-analog-input",
+      "name": "Analog input reaches the target through a Bluetooth, USB or bridge adapter",
+      "workstream": "DC4",
+      "targets": ["hisense-google-tv", "Xbox (where accessible)", "Nintendo Switch (where accessible)"]
+    },
+    {
+      "id": "dc4-pairing-recovery",
+      "name": "Pairing, reconnect and recovery work on the target",
+      "workstream": "DC4",
+      "targets": ["hisense-google-tv", "Xbox (where accessible)", "Nintendo Switch (where accessible)"]
+    },
+    {
+      "id": "dc4-latency",
+      "name": "Menu and real-time input latency are measured and documented",
+      "workstream": "DC4",
+      "targets": ["hisense-google-tv", "Xbox (where accessible)", "Nintendo Switch (where accessible)"]
+    },
+    {
+      "id": "dc4-host-bluetooth",
+      "name": "Host Bluetooth is diagnosed and repaired through the control-plane owner where feasible",
+      "workstream": "DC4",
+      "targets": ["this host"]
+    },
+    {
+      "id": "dc5-home-soak",
+      "name": "Portal stays Home through a seven-day soak",
+      "workstream": "DC5",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc5-power-recovery",
+      "name": "Portal returns as Home after three real power cuts",
+      "workstream": "DC5",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc5-crash-diagnostics",
+      "name": "Portal crashes produce typed diagnostics",
+      "workstream": "DC5",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc5-lifecycle-from-tv",
+      "name": "Start, restart and stop work from the TV",
+      "workstream": "DC5",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc5-launch-vs-browser",
+      "name": "Native Portal launch matches or beats the browser",
+      "workstream": "DC5",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc5-focus",
+      "name": "D-pad and gamepad focus works across Portal",
+      "workstream": "DC5",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc6-resume-last-app",
+      "name": "The frame starts into the last app, Photos by default",
+      "workstream": "DC6",
+      "targets": ["aluratek-frame", "named compatible frame target"]
+    },
+    {
+      "id": "dc6-offline-photos",
+      "name": "Photos display offline and are preserved",
+      "workstream": "DC6",
+      "targets": ["aluratek-frame", "named compatible frame target"]
+    },
+    {
+      "id": "dc6-gestures",
+      "name": "Swipe moves photos, tap opens settings with Home, and a swipe leaves any app",
+      "workstream": "DC6",
+      "targets": ["aluratek-frame", "named compatible frame target"]
+    },
+    {
+      "id": "dc6-qr-management",
+      "name": "Photos are added and managed through authenticated QR-linked local management",
+      "workstream": "DC6",
+      "targets": ["aluratek-frame", "named compatible frame target"]
+    },
+    {
+      "id": "dc6-widgets",
+      "name": "Widgets (weather, IoT, Vrooli) show and are customizable",
+      "workstream": "DC6",
+      "targets": ["aluratek-frame", "named compatible frame target"]
+    },
+    {
+      "id": "dc6-vrooli-apps",
+      "name": "Vrooli apps open from the frame launcher",
+      "workstream": "DC6",
+      "targets": ["aluratek-frame", "named compatible frame target"]
+    },
+    {
+      "id": "dc6-photo-isolation",
+      "name": "Private photos are isolated from other Portal same-origin scripts",
+      "workstream": "DC6",
+      "targets": ["aluratek-frame", "named compatible frame target"]
+    },
+    {
+      "id": "dc6-recovery",
+      "name": "The frame recovers to its photo experience after a failure without losing photos or settings",
+      "workstream": "DC6",
+      "targets": ["aluratek-frame", "named compatible frame target"]
+    },
+    {
+      "id": "dc8-temporary-install",
+      "name": "A temporary app install works and is removed cleanly",
+      "workstream": "DC8",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc8-durable-install",
+      "name": "A durable app install works and survives restart",
+      "workstream": "DC8",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc8-bas-cold-warm-perturbed",
+      "name": "Cold, warm and perturbed BAS workflows pass",
+      "workstream": "DC8",
+      "targets": ["hisense-google-tv", "moto-g7", "api36-emulator"]
+    },
+    {
+      "id": "dc8-portal-app-diagnostics",
+      "name": "Portal-hosted apps expose logs and network capture",
+      "workstream": "DC8",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc8-portal-app-bas",
+      "name": "Portal-hosted apps run usable BAS workflows",
+      "workstream": "DC8",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc9-shared-tv-mode",
+      "name": "Every UI scenario carries the shared TV mode through governed fleet migration",
+      "workstream": "DC9",
+      "targets": ["every UI scenario"]
+    },
+    {
+      "id": "dc9-static-conformance",
+      "name": "Every UI scenario passes static spatial-navigation and focus conformance or has a repo-tracked approved exemption",
+      "workstream": "DC9",
+      "targets": ["every UI scenario"]
+    },
+    {
+      "id": "dc9-dpad-traversal",
+      "name": "Every UI scenario is traversed with the D-pad on the real TV",
+      "workstream": "DC9",
+      "targets": ["every UI scenario on hisense-google-tv"]
+    },
+    {
+      "id": "dc9-gamepad-traversal",
+      "name": "Every UI scenario is traversed with a gamepad on the real TV",
+      "workstream": "DC9",
+      "targets": ["every UI scenario on hisense-google-tv"]
+    },
+    {
+      "id": "dc9-pass-or-exempt",
+      "name": "Every UI scenario passes on the real TV or has an operator-approved exemption",
+      "workstream": "DC9",
+      "targets": ["every UI scenario on hisense-google-tv"]
+    },
+    {
+      "id": "dc10-voice-button",
+      "name": "The remote voice button opens a Portal agent conversation",
+      "workstream": "DC10",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc10-audio-tools-path",
+      "name": "The Audio Tools speech path passes an injected-speech test",
+      "workstream": "DC10",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc10-coding-agent-fallback",
+      "name": "The coding-agent voice fallback passes an injected-speech test",
+      "workstream": "DC10",
+      "targets": ["hisense-google-tv"]
+    },
+    {
+      "id": "dc10-spoken-reply",
+      "name": "The agent's reply is spoken on the TV",
+      "workstream": "DC10",
+      "targets": ["hisense-google-tv"]
+    }
+  ]
+}

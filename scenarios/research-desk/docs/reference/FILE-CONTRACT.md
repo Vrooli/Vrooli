@@ -12,6 +12,7 @@ this contract says who writes them and in what format.
 | File | Only writer |
 |---|---|
 | `cohorts/<id>/{README.md,STANCE-MESSAGE.txt,KERNEL.txt,PACKET.json}` | `packet.py build` (run by the desk or an agent); `enable-steering` adds missing operator and steward authority instructions to an older charter |
+| `cohorts/<id>/MANAGED-PLAN.json` | the authorized `LaunchService.RegisterManagedComparison` operation, once, before launch; locks real matched inputs, their hashes and an independently drawn assignment |
 | `cohorts/<id>/OPERATOR.md`, `reviews/<id>/VERDICTS.md` | the desk for the operator, or the operator by hand; append-only |
 | `cohorts/<id>/LAUNCH.json` | the desk |
 | `cohorts/<id>/{STATE.md,LEDGER.md,BASELINE.json}` | the manager (`BASELINE.json` may be seeded once by `packet.py`) |
@@ -41,6 +42,42 @@ Topic `ListTopics` also exposes links to optional `CURRENT.md`, `TOOLS.md` and r
 files under `topics/<t>/feedback/`. The files remain topic-owned and are never parsed or
 copied into Desk state. Their absence is normal; unreadable and bounded/truncated feedback
 listings remain explicit evidence. The existing route is the direct-file fallback.
+
+`research-desk register-managed-comparison <commission-id> <spec-file>` is the
+pre-launch registration operation, exposed by `LaunchService.RegisterManagedComparison`.
+The Desk admits it through the existing `research.launch` operation grant on the exact
+`research-desk:commission/<id>` target, using the normal authentication, capability and
+object-authorization path in [Authorization](../../../../docs/concepts/AUTHORIZATION.md).
+This write permanently locks the randomized assignment, so it uses the same exact-object
+launch authority; no separate permission is created, and the presence of a plan file never
+grants launch authority. The helper has no standalone CLI entrypoint.
+
+The prepared commission must already have its exact Research Desk `PACKET.json` and no
+`LAUNCH.json`.
+The input names an existing matching receipt and exactly one real window, identified by
+the same id as the prepared commission. Each pair must
+contain two distinct, independently evidenced cases with real source files, explicit
+need evidence, the same gate shape, expected evidence, difficulty, parent, tools, model,
+runner, turn budget and isolated-workspace declaration. Registration refuses missing,
+reused or incompatible inputs, including equal content fingerprints at different paths.
+Under the Research Desk instance write lock it retains a single immutable
+`MANAGED-PLAN.json` with the packet and protocol hashes, case fingerprints, canonical
+input and assignment hashes, and a fresh independent bit from the operating system's
+cryptographic random source. It records SHA-256 digests for the matching receipt and each
+case's need evidence, and a canonical registration hash binds those digests into the
+retained plan. The plan records what was registered; it does not launch cases or verify
+the truth of the matching receipt. The existing launch operation still performs its own
+authorization and exact commission checks.
+
+When `MANAGED-PLAN.json` is present, that explicit registration opts this commission into
+the managed pilot admission check. Before a managed launch writes `LAUNCH.json`, and again
+before it retries the managed goal, the Desk verifies the plan's canonical registration
+hash, each pair's case-input and assignment hashes, the exact packet bytes, the matching
+receipt and need-evidence bytes, and the current protocol against its retained `.sha256`
+pin. A missing plan leaves ordinary managed launches on their existing path. This check
+proves retained byte integrity and identity only; it does not prove that matching or need
+claims are true, that an assignment ran, or that any outcome was delivered. The plan is a
+pilot admission record, not a launch grant.
 
 Skills and programs live as files and resolve by prefix id, read fresh on every call:
 `topics/<t>/skills/<name>/SKILL.md` is `research/<t>/<name>` and `skills/<name>/SKILL.md` is the
@@ -86,7 +123,7 @@ FILE|-` renders in memory and prints the texts; `build` gates and writes the fol
 gates an existing folder. Packet generation reads retained feedback from disk. The manager
 checks for any newer Notification Hub answers at kickoff.
 
-Spec (JSON; operator words verbatim): `topics` (each with `topics/<t>/MISSION.md`),
+Spec (JSON; operator words verbatim): `topics` (each with `topics/<t>/MISSION.md` and `model/MODEL.json`),
 `allowance_hours`, `emphasis`, `stance_quotes` (at least one), `supervisor_model`,
 `supervisor_effort`, `owner_model_tier` (defaults from `limits.json` `defaults`, values from
 its `models`; `inherit` omits model and effort), `run_alongside` and `supersedes` (lists of
@@ -95,10 +132,12 @@ under the home), `order` (`{topic: [workstream ids]}`), `card_notes` (`{topic: w
 line starting `#`), `carry_baseline_from` (copies that commission's `BASELINE.json`), `slug`
 (`[a-z0-9][a-z0-9-]{0,63}`, default `research`), `window`. Counts and hours are bounded by
 `limits.json` `packet`; topics and ids match `[A-Za-z0-9][A-Za-z0-9._-]{0,127}`; any violation
-or unknown field is `invalid_spec`. Cards are `mission_check.py --json` workstreams with
-status `open`, `active` or `approved`, in the operator's order, else the topic's plan
-(`work/README.md` rows, each naming its `work/<ID>/BRIEF.md`), else `active`, `approved`, `open`,
-up to `max(2, min(4, 12 // topics))`. A mission with a `Retired:` line is refused. Commission id: `<slug>-<YYYYMMDD>` (local date),
+or unknown field is `invalid_spec`. Cards use the model's open and active workstreams in the
+operator's order or the order from `model.py plan`. Each assigned workstream receives an owner
+and an allowance. Other open workstreams carry over. A retired or paused model is refused.
+Set `manager_runtime` to `agent-manager` when a commission requires an Agent Manager-owned
+session. Preflight reports unavailable if that dispatch route is unavailable.
+A build collects readings and refreshes model status before planning. Commission id: `<slug>-<YYYYMMDD>` (local date),
 then `-2`, `-3`.
 
 ### Bounded evidence and closeout
@@ -106,6 +145,8 @@ then `-2`, `-3`.
 Set `closeout` to `research-desk.closeout/v1` to bind a timed commission to exact portfolio evidence. Supply one `landing_targets` row per topic with `topic`, workstream `id`, `portfolio_gate`, `destination`, `next_task`, `owner`, `evidence_path`, `landing_test`, `verification` and `midpoint`. The packet uses the target as the card's order. Set `midpoint` to `half-allowance`. For Desk launches the verified clock starts at `goal_sent` once `LAUNCH.json` confirms `goal_verified`.
 
 The workstream owner publishes prospective input in `topics/<topic>/work/<id>/LANDING.json` with schema `research-desk.landing-target/v1` and the same fields except `workstream_id` replaces `id` and the mission supplies `destination`. `source` can cite the owning brief. The evidence and verifier paths are relative to the research home under that workstream directory. In `verification`, put the owner's prelaunch Python verifier in `path` and its SHA-256 in `sha256`. The steward validates the declaration during planning and before launch. Launch authority still comes from the existing approval path.
+
+The pinned `research-landing-receipt/v2` keeps `commission_id` as its run join key; it adds no caller-supplied run or authority fields. Its verifier resolves that exact commission's `PACKET.json` and `LAUNCH.json`. The packet must name `manager_runtime: agent-manager` and bind the exact workstream and pinned verifier. The Desk launch record must be a successful `research-desk.launch/v1` record with `launched_by: desk`, a canonical nonzero UUID `managed_run_id`, and nonempty session/thread IDs. The retained `authority` must name operation `research.launch`, target exactly `research-desk:commission/<commission-id>`, retain nonempty source and actor kind/id, and exactly match one `managed_checks` entry. The verifier checks the timing relation `goal_sent <= authority.checked_at <= goal_verified` and requires the landing receipt, its check logs and artifacts to postdate `goal_verified`. It does not repeat authorization evaluation or accept native, hand-launched, legacy, or incomplete records as proof of this managed join; those remain unknown/refused for this landing check. The launch owner remains responsible for establishing that the retained record came from the admitted Agent Manager receipt.
 
 At the hard midpoint, stop new work and run `python3 -I skills/research-coordination/scripts/closeout.py --home DIR midpoint COMMISSION_ID --receipt DRAFT.json` within 15 minutes. The draft's `reviews` list contains one row per topic with `topic` and `landing_test_result`. For `passed` or `failed`, the writer runs the pinned verifier with `python3 -I`, the absolute evidence path as its only argument, the verifier's directory as its working directory and a minimal environment. Its stdout and exit code must agree on `passed` (0) or `failed` (1). The writer fingerprints the regular, nonempty post-launch artifact before and after the run. Use `missing` or `unknown` when the test cannot run. `MIDPOINT.json` preserves the dated, exact test receipt and supports an identical retry. Only passing targets can continue. If any target lacks a passing receipt after the review window, the desk sends the manager a wind-down and pauses a goal still active 15 minutes later.
 
@@ -125,8 +166,8 @@ Gates, in order, with limits from `limits.json`: `charter_bytes`, `stance_chars`
 points), `stance_ending` (`Reply "ready" and wait for it.`), `kernel_chars`, `paths_exist`
 (every absolute path under the home, the repository or the user's home, except ones
 containing the commission id or followed by `*`, `{`, `$`, `<`, `[`), `missions` (no
-`mission_check.py` error). Before gating, a long charter drops mission excerpts, then carries
-fewer unordered workstreams per card (never below two), and a long stance keeps its leading
+`mission_check.py` error), and `plan` (no blocking allocation or certificate errors).
+Before gating, a long charter drops mission excerpts, and a long stance keeps its leading
 quotes with a pointer to the charter, which holds all of them; an operator's order, card notes
 and a single over-long quote are never cut. A missing file fails its gate with a `null` value;
 an oversized text also gives `gate_overflow` naming its largest parts.
@@ -134,14 +175,16 @@ an oversized text also gives `gate_overflow` naming its largest parts.
 Result, one JSON object on stdout: `{"schema": "research-packet-result/v1", "ok",
 "commission_id", "folder", "written", "gates": [{"name", "value", "limit", "ok"}], "cards":
 [{"topic", "mode", "order", "order_source", "read_first"}], "texts": {"charter", "stance",
-"kernel"} | null, "errors": [{"code", "message"}]}`; `texts` only for `preview`;
-`order_source` is `operator`, `plan`, `mission`, `contract` or `null`. Error codes: `invalid_spec`,
-`gate_overflow`, `unknown_topic`, `mission_error`, `unknown_placeholder`,
+"kernel"} | null, "errors": [{"code", "message"}]}`; `texts` only for `preview`.
+Build and preview also return `plan`. `order_source` is `operator`, `plan`, `contract` or `null`.
+Error codes: `invalid_spec`, `gate_overflow`, `unknown_topic`, `mission_error`, `empty_plan`, `plan_refused`,
+`status_refused`, `unknown_placeholder`,
 `unfilled_placeholder`, `missing_path`, `missing_file`, `invalid_packet`, `filesystem`,
 `folder_exists`, `not_found`. Exit `0` success, `1` a gate failed (nothing written), `2` bad
 spec, topic or mission, `3` filesystem or folder exists. `PACKET.json` is `{"schema":
-"research-desk.packet/v1", "commission_id", "built_at", "template_version", "spec"}`, the spec
-after defaults, so a relaunch rebuilds from it.
+"research-desk.packet/v1", "commission_id", "built_at", "template_version", "spec", "plan"}`.
+The spec includes defaults for relaunch. The `research-desk.packet-plan/v1` plan records
+assigned workstreams, owner names, hours, current moves, carryover, and any card certificates.
 
 The charter carries the stance quotes, `State: see STATE.md beside this file.`, the manager
 procedure, and sentences the desk searches literally, each on one line. Steering: "Read
@@ -181,14 +224,14 @@ a complete `CLOSEOUT.json`, then `SETTLEMENT.json`, then `LAUNCH.json` `supersed
 ## 3. `LAUNCH.json`
 
 Only what cannot be derived: `{"schema": "research-desk.launch/v1", "commission_id",
-"launched_by": "desk"|"hand", "idempotency_key": "<id>#1", "web_console_session_id",
+"launched_by": "desk"|"hand", "idempotency_key": "<id>#2", "input_revision", "web_console_session_id",
 "thread_id", "web_console_access", "steps": [{"step", "at"}], "failed": {"step", "reason"},
 "discarded": {"at", "reason"}, "controls": [{"action", "at", "outcome"}],
 "recoveries": [{"at", "turn_id", "class", "rule", "action", "attempt", "outcome", "goal_status"}], "supersedes": [ids],
 "superseded_by", "run_alongside": [ids], "never_started": {"at", "evidence"}}`; `steps`,
 `failed`, `discarded` and `controls` are always present, other empty fields omitted. Steps in order: `created`, `composer_ready`, `stance_sent`, `ready_seen`,
-`goal_sent`, `goal_verified`. An attempt cut by a desk restart is `failed` with reason
-`interrupted` and never resumed. `discarded.reason` is the operator's words. Controls:
+`goal_sent`, `goal_verified`. A desk restart marks an unfinished attempt `failed` with reason
+`interrupted`. `discarded.reason` is the operator's words. Controls:
 `pause`, `resume`, `stop`, `discard`, `resend-stance`, `retry-goal`, `supersede`, `auto-pause`. An `auto-pause` is the desk's safety net after an unread automatic wind-down; its `outcome` names the wind-down and the goal status. `retry-goal` recovers a desk launch failed at `ready_seen`, `goal_sent` or `goal_verified`. At `ready_seen`, it resolves the session only when its Codex transcripts contain exactly one top-level thread. It then checks the exact session/thread before typing: the same goal is reconciled without a duplicate; the kernel is sent only when the target thread is idle, shown and has no goal row. Unknown goal-store or thread state and a different objective are refused. `supersedes`,
 `run_alongside` and `superseded_by` record the operator's choices for blockers (SYSTEM §5);
 `failed.step` is `supersede` when stopping one failed. A `stop`, `discard` or `supersede`
@@ -196,6 +239,19 @@ control's `outcome` says whether a window was found ("window stopped" or "no win
 and that none of the session's Codex processes still runs. `never_started` holds the operator's
 word and what the desk searched. A hand-launched commission gets the file at its first
 control, discard, supersession or recovery.
+
+New desk attempts record a SHA-256 input revision over the exact charter, stance, kernel and
+optional packet bytes. The revision also covers the absence of a packet in a historically
+hand-prepared commission. The desk rechecks the revision before launch effects and before
+resending the stance or recovering the goal. The caller's authority and the input revision
+record separate facts. Older attempts retain unknown input revision and use their existing
+session and thread recovery checks.
+
+For `manager_runtime: agent-manager`, `managed_checks` retains each Desk authority check
+offered before dispatch. Agent Manager's native goal receipt binds `managed_run_id`, the
+Web Console session, and thread to the original check. `retry-goal` rechecks the same
+revision and current authority, then recovers that exact launch through Agent Manager.
+The launch authority keeps the original check time and the control records the retry.
 
 `recoveries` are the desk's own acts on a `halted` goal (SYSTEM §6), never an operator
 control: `action` `resume` (it typed `/goal resume`; `attempt` counts from 1, `goal_status` is
@@ -213,19 +269,24 @@ halted the goal; `class` and `rule` name its entry in
 ### 2026-11-12T10:14:03Z · direction · via desk
 Operator words, verbatim, any number of lines.
 
-### 2026-11-12T10:20:00Z · delivered YTDLP-TARGET · via desk
+### 2026-11-12T10:20:00Z · delivered CLOUD-GPU · via desk
 hub ask 7f3c…
 
-### 2026-11-12T11:02:47Z · answer YTDLP-TARGET · via hub
-keep — Keep yt-dlp uninstalled; use openly licensed footage.
-Note: fine, but tell me if AV6 needs it
+### 2026-11-12T11:02:47Z · answer CLOUD-GPU · via hub
+rent — Rent one cloud GPU for up to $40.
+Note: fine, but tell me if AV6 needs more
 
 ### 2026-11-12T12:00:00Z · wind-down · via desk
 Finish the current unit, write the closeout, then end.
 ```
 
 Entry heading regex (the time is any RFC 3339 time; the desk writes UTC seconds):
-`^### (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)) · (direction|wind-down|(?:answer|delivered) [A-Z0-9][A-Z0-9_-]{0,127}|verdict [a-z0-9-]+) · via (desk|hub|hand)$`.
+`^### (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)) · (direction|wind-down|review-due|(?:answer|delivered) [A-Z0-9][A-Z0-9_-]{0,127}|verdict [a-z0-9-]+) · via (desk|hub|hand)$`.
+A `review-due` entry via desk records that the independent review pass found
+overdue subjects in this commission's `supervision.jsonl`. The manager re-reads
+the ledger and records the actual review. The entry timestamp records when the
+alert was written. Use the manager's receipt to establish when it was read.
+
 The body runs to the next entry heading. An answer body's first line is
 `<option key> — <option label>` or `other — <operator text>`; an optional `Note:` line
 follows. Nothing is edited or removed; a correction is a new entry. Secret-type items are
@@ -241,11 +302,11 @@ that does not match is reported with its line number as unreadable, never droppe
 `### <UTC> · from ceo · feedback` entry to the `INBOX.md` of the commission's first topic (the
 research home's when it has none), ending with `Source: agent run <id> at <UTC> about commission
 <id>`. The commission's manager drains it at its next review like any inbox entry
-(`docs/agent-system/LEVELS.md`); `OPERATOR.md` keeps priority over it.
+(`scenarios/research-desk/skills/research-coordination/references/operator-attention.md`); `OPERATOR.md` keeps priority over it.
 
 ## 5. Decisions (needs-you items)
 
-Each level keeps its own open decisions in its own folder (`docs/agent-system/LEVELS.md`), so a
+Each level keeps its own open decisions in its own folder (`scenarios/research-desk/skills/research-coordination/references/operator-attention.md`), so a
 commission ending strands nothing:
 
 | Level | Decisions | Answers land in |
@@ -259,15 +320,15 @@ The older row works until those commissions end; new decisions go in the level's
 alone, with every service down.
 
 ```markdown
-### YTDLP-TARGET — Keep the video download tool uninstalled?
+### CLOUD-GPU — Rent a cloud GPU for the render tests?
 Two to six plain sentences for a reader with none of your context: what this is about,
 why only the operator can decide, what each answer leads to, what happens without one.
-Recommended: keep — Keep it uninstalled and use openly licensed footage instead.
-Reason: Nothing is lost, and installing it needs a maintained source we do not have yet.
-Options: keep — Keep it uninstalled; propose — Ask for a maintained target proposal.
-If silent: keep on 2026-11-27
-Packet: work/YTDLP-TARGET/BRIEF.md
-Explainer: work/YTDLP-TARGET/page.html
+Recommended: rent — Rent one cloud GPU for up to $40.
+Reason: The local GPU is busy for nine days, and the render tests block two workstreams.
+Options: rent — Rent one cloud GPU for up to $40; wait — Wait for the local GPU.
+If silent: wait on 2026-11-27
+Packet: work/CLOUD-GPU/BRIEF.md
+Explainer: work/CLOUD-GPU/page.html
 Details: IDs, paths and evidence for the agent that acts on the answer.
 Secret: where the operator puts it
 Delivered: hub 2026-11-12T14:00:00Z
@@ -341,7 +402,7 @@ Delivered: hub 2026-11-12T14:00:00Z
   `Source: hub ask <id>`). An item is answered when such an entry names it in `INBOX.md` or
   `history/INBOX.md` (or, written the older way, its commission's `OPERATOR.md` holds
   `answer <ID>`). The level's next agent drains it, adds the answer to the packet and starts
-  a worker (LEVELS.md). `needs_you.py archive-answered --apply` then moves every item whose
+  a worker (`operator-attention.md`). `needs_you.py archive-answered --apply` then moves every item whose
   answer is drained (or, in `ATTENTION.md`, whose commission ended) verbatim into
   `history/DECISIONS.md` (`history/ATTENTION-HISTORY.md` for the research home).
 - Copies are one item: a topic's copy of a live commission's item on that topic, and a
@@ -399,3 +460,12 @@ The courier (`api/internal/courier`) is the one route by which items leave the f
   part way repeats only what did not land; an answer that cannot land yet is reported by
   `needs-you` and `now`. `needs-you` shows each item's planned action without acting;
   `courier-test` raises one 15-minute test ask, only when the operator asks.
+- **Recorded operations keep their exact authorization proof.** When a brief contains
+  `Require reviewed Hub answer: <keys>`, draining an approved answer requires
+  `inbox.py drain ... --execution-receipt FILE`. The JSON receipt contains exactly
+  `operation_ref`, `choice` and `scope_sha256`; the reader checks the choice and scope
+  against the answer's Hub revision and reviewed packet digest before storing it beside
+  the `Acted:` record. `needs_you.py execution-receipts --since DATE --as-of TIMESTAMP`
+  returns only those drained, acted records with a valid receipt, Hub resolution and
+  reviewed scope, as a JSON array for report capture. Missing, invalid or out-of-window
+  records are omitted; an unreadable source fails the operation rather than inventing proof.

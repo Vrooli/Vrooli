@@ -57,7 +57,9 @@ function ReadSetView({ set, largest }: { set: ReadSet; largest: number }) {
         {t(strings.reading.size, { kb: kb(set.bytes), tokens: tokens(set.bytes) })}
       </p>
       <div className={set.flags.length > 0 ? "rd-bar rd-bar-over" : "rd-bar"} aria-hidden="true">
-        <span style={{ inlineSize: `${share}%` }} />
+        <span style={{
+          inlineSize: `${share}%`,
+        }} />
       </div>
       {set.flags.map((flag) => (
         <Alert key={flag} tone="warning" title={flag} />

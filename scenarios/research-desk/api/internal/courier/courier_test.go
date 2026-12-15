@@ -27,10 +27,10 @@ import (
 const items = `
 ## Needs you
 
-### AV4 — yt-dlp target choice
+### AV4 — narration voice choice
 Keep or propose.
-Recommended: keep — Keep yt-dlp uninstalled and continue AV5–AV7.
-Options: keep — Keep it uninstalled; propose — Ask for a maintained target proposal.
+Recommended: keep — Keep the current voice and continue AV5–AV7.
+Options: keep — Keep the current voice; propose — Ask for a blind voice comparison.
 Packet: decisions/AV4/BRIEF.md
 Explainer: decisions/AV4/page.html
 
@@ -56,10 +56,13 @@ type fakeHub struct {
 	raised    []AskSpec
 	sent      []NoticeSpec
 	readErr   error
-	sendErr   error
-	reads     int
-	delivered bool
-	clock     *schedule.Fake
+	// noticesErr fails only the read of notices, as a Hub that lets the
+	// courier read its asks but not the notifications does.
+	noticesErr error
+	sendErr    error
+	reads      int
+	delivered  bool
+	clock      *schedule.Fake
 }
 
 func (h *fakeHub) Sendable(context.Context) error { return h.sendErr }
@@ -158,6 +161,9 @@ func (h *fakeHub) Asks(_ context.Context, prefix string) ([]Ask, error) {
 }
 
 func (h *fakeHub) Notices(context.Context) (map[string]Notice, error) {
+	if h.noticesErr != nil {
+		return nil, h.noticesErr
+	}
 	out := map[string]Notice{}
 	for k, n := range h.notices {
 		out[k] = *n
@@ -330,7 +336,7 @@ func TestDeskLaunchedCommissionAsksAndReadsTheAnswerBack(t *testing.T) {
 func (r *rig) answerInDesk(t *testing.T) {
 	t.Helper()
 	r.clock.Advance(time.Minute)
-	if _, err := r.courier.Writer.AppendOperator(commission, home.Entry{At: r.clock.Now(), Kind: home.EntryAnswer, Subject: "AV4", Via: home.ViaDesk, Body: "keep — Keep it uninstalled"}); err != nil {
+	if _, err := r.courier.Writer.AppendOperator(commission, home.Entry{At: r.clock.Now(), Kind: home.EntryAnswer, Subject: "AV4", Via: home.ViaDesk, Body: "keep — Keep the current voice"}); err != nil {
 		t.Fatal(err)
 	}
 	r.clock.Advance(time.Minute)
@@ -399,7 +405,7 @@ func TestAnAskWhoseItemLeftIsWithdrawnButNotWhileFilesAreUnreadable(t *testing.T
 func TestAnItemListingOtherIsCourieredWithoutIt(t *testing.T) {
 	r := newRig(t, "desk")
 	key := AskPrefix + commission + "/AV4"
-	r.setItems(t, strings.Replace(items, "propose — Ask for a maintained target proposal.", "propose — Ask for a maintained target proposal; other — Something else.", 1))
+	r.setItems(t, strings.Replace(items, "propose — Ask for a blind voice comparison.", "propose — Ask for a blind voice comparison; other — Something else.", 1))
 	plan := r.pass(t)
 	if s := r.step(plan, key); s.Action != ActAsk || !s.Done {
 		t.Fatalf("an item listing other is sent: %+v", s)
@@ -517,7 +523,7 @@ func TestCourierHoldsABlockedPageBeforePublishing(t *testing.T) {
 	r := newRig(t, "desk")
 	key := AskPrefix + commission + "/AV4"
 	r.courier.PageChecker = pageCheckFunc(func(_ context.Context, request decisionpage.Request, html []byte) ([]decisionpage.Finding, error) {
-		if strings.Contains(request.Question, "yt-dlp") && !strings.Contains(string(html), "Recorded verification") {
+		if strings.Contains(request.Question, "narration voice") && !strings.Contains(string(html), "Recorded verification") {
 			if len(html) == 0 {
 				t.Fatal("the check must receive the outgoing HTML")
 			}
@@ -561,7 +567,7 @@ func TestAChangedItemUpdatesItsOpenAsk(t *testing.T) {
 	if len(r.hub.raised) != 1 {
 		t.Fatalf("an unchanged item is raised once: %d", len(r.hub.raised))
 	}
-	r.setItems(t, strings.Replace(items, "yt-dlp target choice", "yt-dlp target choice (revised)", 1))
+	r.setItems(t, strings.Replace(items, "narration voice choice", "narration voice choice (revised)", 1))
 	r.clock.Advance(time.Minute)
 	plan := r.pass(t)
 	if s := r.step(plan, key); s.Action != ActRefreshAsk || !s.Done {
@@ -577,10 +583,39 @@ func TestAChangedItemUpdatesItsOpenAsk(t *testing.T) {
 
 	// The operator dismissed it: the desk does not raise it again.
 	r.hub.asks[key].State = "dismissed"
-	r.setItems(t, strings.Replace(items, "yt-dlp target choice", "yt-dlp target choice (revised twice)", 1))
+	r.setItems(t, strings.Replace(items, "narration voice choice", "narration voice choice (revised twice)", 1))
 	r.pass(t)
 	if len(r.hub.raised) != 2 {
 		t.Fatalf("a dismissed ask stays closed: %d", len(r.hub.raised))
+	}
+}
+
+func TestOpenAskIsWithdrawnWhenRecommendationStopsBeingActionable(t *testing.T) {
+	r := newRig(t, "desk")
+	key := AskPrefix + commission + "/AV4"
+	r.pass(t)
+	if r.hub.open(key) != 1 {
+		t.Fatalf("the valid recommendation opens one ask: %d", r.hub.open(key))
+	}
+
+	// Removing the recommendation changes the item from a decision to a notice.
+	// The old decision must close; it must not be refreshed with a nil choice.
+	r.setItems(t, strings.Replace(items, "Recommended: keep — Keep the current voice and continue AV5–AV7.\n", "", 1))
+	r.clock.Advance(time.Minute)
+	step := r.step(r.pass(t), key)
+	if step.Action != ActWithdraw || !step.Done || step.Reason != home.ReasonNoRecommendation || r.hub.open(key) != 0 {
+		t.Fatalf("the stale decision is withdrawn after it stops being actionable: %+v open=%d", step, r.hub.open(key))
+	}
+
+	plan := r.pass(t)
+	noticeSent := false
+	for _, planned := range plan.Steps {
+		if planned.Item != nil && planned.Item.Item.ID == "AV4" && planned.Action == ActNotice && planned.Done {
+			noticeSent = true
+		}
+	}
+	if !noticeSent {
+		t.Fatalf("the item is delivered as a notice after its old ask closes: %+v", plan.Steps)
 	}
 }
 
@@ -603,7 +638,7 @@ func TestAnAskRaisedBeforeSubjectKeysIsClosedWhenItsItemIsAnsweredOrReplacedWhen
 	}
 
 	// The item changes: the keyed ask opens next to it, then the legacy one closes.
-	r.setItems(t, strings.Replace(items, "yt-dlp target choice", "yt-dlp target choice (revised)", 1))
+	r.setItems(t, strings.Replace(items, "narration voice choice", "narration voice choice (revised)", 1))
 	if s := r.step(r.pass(t), key); s.Action != ActRefreshAsk {
 		t.Fatalf("the changed item is raised again with its subject key: %+v", s)
 	}
@@ -662,7 +697,7 @@ func TestAnItemBackAfterItsAskWasWithdrawnIsRaisedAgain(t *testing.T) {
 func TestAnswerInTheHubAfterADeskAnswerIsIgnored(t *testing.T) {
 	r := newRig(t, "desk")
 	r.pass(t)
-	if _, err := r.courier.Writer.AppendOperator(commission, home.Entry{At: r.clock.Now().Add(time.Minute), Kind: home.EntryAnswer, Subject: "AV4", Via: home.ViaDesk, Body: "keep — Keep it uninstalled"}); err != nil {
+	if _, err := r.courier.Writer.AppendOperator(commission, home.Entry{At: r.clock.Now().Add(time.Minute), Kind: home.EntryAnswer, Subject: "AV4", Via: home.ViaDesk, Body: "keep — Keep the current voice"}); err != nil {
 		t.Fatal(err)
 	}
 	a := r.hub.asks[AskPrefix+commission+"/AV4"]
@@ -694,6 +729,47 @@ func TestNoEventRouteSendsNothingAndSaysWhy(t *testing.T) {
 	}
 }
 
+func TestInvalidRecommendationIsContainedAndCorrectedItemRetriesAsAsk(t *testing.T) {
+	r := newRig(t, "desk")
+	broken := strings.Replace(items, "Recommended: keep — Keep the current voice and continue AV5–AV7.", "Recommended: maybe — Choose an unoffered route.", 1)
+	r.setItems(t, broken)
+
+	plan := r.pass(t)
+	if len(r.hub.raised) != 0 {
+		t.Fatalf("an unoffered recommendation must never reach the Hub as a decision; asks=%d", len(r.hub.raised))
+	}
+	var contained *Step
+	for i := range plan.Steps {
+		if plan.Steps[i].Item != nil && plan.Steps[i].Item.Item.ID == "AV4" {
+			contained = &plan.Steps[i]
+			break
+		}
+	}
+	if contained == nil || contained.Action != ActNotice || !contained.Done || contained.Reason != home.ReasonNoRecommendation {
+		t.Fatalf("invalid item was not contained with an actionable reason: %+v", contained)
+	}
+	if _, ok := r.hub.notices[NoticePrefix+commission+"/AV4"]; !ok {
+		t.Fatalf("the contained item did not produce its own notice: %+v", r.hub.sent)
+	}
+	for _, notice := range r.hub.sent {
+		if notice.Key == NoticePrefix+commission+"/AV4" && (!strings.Contains(notice.Body, "No answer has been recorded") || !strings.Contains(notice.Body, "correct the Recommended or Options line") || !strings.Contains(notice.Body, "sent again")) {
+			t.Fatalf("containment notice must say what happened, the consequence, and the repair action: %q", notice.Body)
+		}
+	}
+
+	r.setItems(t, items)
+	plan = r.pass(t)
+	if len(r.hub.raised) != 1 {
+		t.Fatalf("after its recommendation is repaired, the item must retry as one ask; asks=%d", len(r.hub.raised))
+	}
+	for _, step := range plan.Steps {
+		if step.Item != nil && step.Item.Item.ID == "AV4" && step.Action == ActAsk && step.Done {
+			return
+		}
+	}
+	t.Fatalf("repaired item did not complete an ask: %+v", plan.Steps)
+}
+
 func TestHubRefusalSendsNothingAndSaysWhy(t *testing.T) {
 	r := newRig(t, "desk")
 	r.hub.readErr = errors.New("unauthenticated: verified identity required")
@@ -705,6 +781,33 @@ func TestHubRefusalSendsNothingAndSaysWhy(t *testing.T) {
 		if s.Item.CommissionID == commission && !strings.Contains(s.Why, "unauthenticated") {
 			t.Errorf("%s says why it was not sent: %q", s.Key, s.Why)
 		}
+	}
+}
+
+// The Hub restarted on 2026-12-10 11:55 with notification reads limited to
+// verified identities; the desk's ask-reader reads asks but not notifications.
+// The decisions the operator waits for must still go out; only notices wait.
+func TestNoticesUnreadableHoldsOnlyNoticesNotDecisions(t *testing.T) {
+	r := newRig(t, "desk")
+	r.hub.noticesErr = errors.New("notification-hub List: unauthenticated: verified owner or agent identity is required to read notifications")
+	plan := r.pass(t)
+	if plan.HubRead != nil || plan.NoticesRead == nil {
+		t.Fatalf("asks were read, notices were not: HubRead %v, NoticesRead %v", plan.HubRead, plan.NoticesRead)
+	}
+	if len(r.hub.raised) == 0 || len(r.hub.sent) != 0 {
+		t.Fatalf("decisions go out and notices are held: %d asks raised, %d notices sent", len(r.hub.raised), len(r.hub.sent))
+	}
+	var held bool
+	for _, s := range plan.Steps {
+		if s.Item != nil && s.Item.Item.ID == "AV5" && s.Action == ActNone && strings.Contains(s.Why, "unauthenticated") {
+			held = true
+		}
+	}
+	if !held {
+		t.Error("the held notice says why")
+	}
+	if ok, said := r.courier.Health().Say(); ok || !strings.Contains(said, "notices are held") || !strings.Contains(said, "decisions are still delivered") {
+		t.Errorf("health names the held notices: %v %q", ok, said)
 	}
 }
 
@@ -784,12 +887,12 @@ func TestAScheduledDeliveryStillKeepsTheOpenAskCurrent(t *testing.T) {
 	if s := r.step(r.pass(t), key); s.Action != ActNone || len(r.hub.raised) != 1 {
 		t.Fatalf("a Delivered: line alone does not change the ask: %+v raised %d", s, len(r.hub.raised))
 	}
-	r.setItems(t, strings.Replace(delivered, "yt-dlp target choice", "Keep the video download tool uninstalled?", 1))
+	r.setItems(t, strings.Replace(delivered, "narration voice choice", "Keep the current narration voice?", 1))
 	r.clock.Advance(time.Minute)
 	if s := r.step(r.pass(t), key); s.Action != ActRefreshAsk || !s.Done {
 		t.Fatalf("the changed item updates its ask though its scheduler delivered it: %+v", s)
 	}
-	if r.hub.open(key) != 1 || r.hub.asks[key].Question != "Keep the video download tool uninstalled?" {
+	if r.hub.open(key) != 1 || r.hub.asks[key].Question != "Keep the current narration voice?" {
 		t.Fatalf("one open ask carries the new question: %+v", r.hub.asks[key])
 	}
 }
@@ -844,7 +947,7 @@ func TestKeysReadBackFromTheDeskKeyLine(t *testing.T) {
 		{"Anything", "Research commission: c\nDesk key: " + TestPrefix + "20261112T010000Z", TestPrefix + "20261112T010000Z"},
 		{"Anything", "Desk key: someone-else/x", ""},
 		// An ask raised before the desk wrote the line is found by its question.
-		{"programme-three-20261111 · YTDLP-TARGET — yt-dlp target", "", AskPrefix + "programme-three-20261111/YTDLP-TARGET"},
+		{"programme-three-20261111 · VOICE-CHOICE — narration voice", "", AskPrefix + "programme-three-20261111/VOICE-CHOICE"},
 		{testQuestion + "20261112T010000Z — no answer needed", "", TestPrefix + "20261112T010000Z"},
 		{"Can I extend this window?", "", ""},
 		{"a b · c — d", "", ""},
@@ -901,6 +1004,23 @@ Delivered: hub 2026-11-13T00:00:00Z
 	items[0].Reason = ""
 	if got := askSpec(&home.FeedItem{Item: items[0], CommissionID: "steward-x"}, AskPrefix+"steward-x/DB1-SINK", Pages{}, time.Now(), time.Now(), nil).Reason; got != "Use the storage account you already have." {
 		t.Fatalf("without a Reason: line the recommended label explains: %q", got)
+	}
+}
+
+func TestAskSpecHandlesAnItemWithoutRecommendation(t *testing.T) {
+	items, _ := home.ParseNeedsYou(`
+## Needs you
+
+### DB1-SINK — Choose where off-site backups are kept
+Pick a destination for the encrypted copy.
+Options: host — Use another computer
+`, "Needs you", "/home/x/STATE.md")
+	if len(items) != 1 || items[0].Recommended != nil {
+		t.Fatalf("fixture must have one item with no recommendation: %#v", items)
+	}
+	spec := askSpec(&home.FeedItem{Item: items[0], CommissionID: "steward-x"}, AskPrefix+"steward-x/DB1-SINK", Pages{}, time.Now(), time.Now(), nil)
+	if spec.Recommended != "" {
+		t.Fatalf("an item without a recommendation has no recommended answer: %q", spec.Recommended)
 	}
 }
 
@@ -1112,7 +1232,7 @@ func TestExpiredAskExplainsTheNextRouteWhileRecordingDelivery(t *testing.T) {
 		{false, "Hub ask expired; answer it in the desk"},
 	} {
 		asks := []Ask{{Key: AskPrefix + commission + "/AV4", State: "expired", Answerable: c.answerable, FirstDelivered: now.Add(-time.Hour)}}
-		steps := decide(nil, feed, Switches{}, asks, nil, nil, Sightings{}, Pages{}, Owners{}, now)
+		steps := decide(nil, feed, Switches{}, asks, nil, nil, nil, Sightings{}, Pages{}, Owners{}, now)
 		if len(steps) != 1 {
 			t.Fatalf("expected one step, got %+v", steps)
 		}

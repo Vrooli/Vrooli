@@ -34,9 +34,9 @@ const appRoot = rootEl;
 const queryClient = new QueryClient();
 
 async function bootstrap() {
-  const [{ default: App }, { ErrorBoundary }, { i18n }, { LibraryStringsProvider }] = await Promise.all([
+  const [{ default: App }, { AppErrorBoundary }, { i18n }, { LibraryStringsProvider }] = await Promise.all([
     import("./App"),
-    import("./components/ErrorBoundary"),
+    import("./components/AppErrorBoundary"),
     import("./i18n"),
     import("@vrooli/react-component-library/useLocale/1"),
   ]);
@@ -53,9 +53,9 @@ async function bootstrap() {
               call useTranslation. A render-time crash inside QueryClient
               itself would escape this boundary, but that failure mode is
               covered by react-query's own tests, not application logic. */}
-          <ErrorBoundary>
+          <AppErrorBoundary>
             <App />
-          </ErrorBoundary>
+          </AppErrorBoundary>
         </QueryClientProvider>
       </SpatialNavProvider>
     </React.StrictMode>

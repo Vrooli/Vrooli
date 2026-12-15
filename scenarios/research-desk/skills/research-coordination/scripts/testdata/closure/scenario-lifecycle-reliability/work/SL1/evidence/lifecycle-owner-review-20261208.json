@@ -1,0 +1,31 @@
+{
+  "captured_at_utc": "2026-12-08T02:41:00Z",
+  "owner_audit": {
+    "internal/lifecycle": true,
+    "internal/app/scenario": true,
+    "internal/api": true,
+    "internal/cli/scenariohandlers": true,
+    "internal/clifreshness": true,
+    "every_identified_issue_resolved_or_explicitly_dispositioned": true,
+    "evidence": [
+      "work/SL1/evidence/owner-debt-audit-20261207.md",
+      "work/SL1/evidence/friction-log-20261207.md",
+      "work/SL2/evidence/root-resource-status-latency-20261208.md",
+      "work/SL3/evidence/web-console-recovery-20261207.md"
+    ],
+    "remaining_dispositions": [
+      "Two historical lifecycle test terminations remain unexplained and open.",
+      "Controlled lifecycle read/build before-and-after cost remains unmeasured.",
+      "Managed root CLI rebaseline was not performed because it changes the runtime-home contract and requires operator confirmation."
+    ]
+  },
+  "operator_feedback": {
+    "sl1_mission_preserved_and_reviewed": true,
+    "sl1_showcase_checked": true,
+    "sl3_mission_preserved_and_reviewed": true,
+    "sl3_showcase_checked": true,
+    "mission": "MISSION.md stores the operator instructions verbatim; acceptance was checked against current-source healthy/fresh status, generation-scope prevention, and aggregate 38/38 session recovery.",
+    "showcase": "Current source UI/API freshness is false for stale, both endpoints are ready, the latest restart is healthy, the session API and tmux inventories match, and orphan metrics are zero.",
+    "evidence_boundary": "No interactive terminal client attach was performed; measured lifecycle cost and required interest_h readings remain open."
+  }
+}

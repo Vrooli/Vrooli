@@ -50,8 +50,9 @@
     "skill_bytes": {
       "research-coordination/SKILL.md": 6500,
       "research-coordination/references/mission.md": 5500,
-      "research-coordination/references/operator-attention.md": 5500,
+      "research-coordination/references/operator-attention.md": 8500,
       "research-coordination/references/supervision.md": 4000,
+      "research-coordination/references/supervision-managed.md": 6000,
       "research-coordination/references/topic-folder.md": 4200,
       "research-coordination/templates/charter.md": 12000,
       "research-coordination/templates/owner-brief.md": 3500,

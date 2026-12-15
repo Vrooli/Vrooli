@@ -10,17 +10,32 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import closeout  # noqa: E402
 import packet  # noqa: E402
-from test_mission_check import mission  # noqa: E402
+from test_mission_check import mission, write_topic  # noqa: E402
 
 
 class CloseoutTest(unittest.TestCase):
+    def test_archived_work_plan_is_readable_only_via_explicit_same_topic_history(self):
+        index = self.home / "history/MOVED.json"
+        index.parent.mkdir(exist_ok=True)
+        old = "topics/alpha/work/README.md"
+        dest = "topics/alpha/history/plan.md"
+        (self.home / dest).parent.mkdir(exist_ok=True)
+        (self.home / dest).write_text("preserved plan")
+        (self.home / old).unlink(missing_ok=True)
+        self.assertIsNone(closeout.historical_citation(self.home, old))
+        for target in ("ATTENTION.md", "../other", "topics/alpha/history/../MISSION.md", dest):
+            index.write_text(json.dumps({"moves": {old: target}}))
+            self.assertEqual(closeout.historical_citation(self.home, old), dest if target == dest else None)
+        self.assertFalse(closeout.evidence_file(self.home, old))
+        (self.home / dest).unlink()
+        (self.home / dest).symlink_to(self.home / "ATTENTION.md")
+        self.assertIsNone(closeout.historical_citation(self.home, old))
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
-        self.topic = self.home / "topics" / "alpha"
-        self.topic.mkdir(parents=True)
-        (self.topic / "MISSION.md").write_text(mission(), encoding="utf-8")
+        self.topic = write_topic(self.home, "alpha", mission())
         (self.home / "ATTENTION.md").write_text("# Attention\n\n## Actionable now\n", encoding="utf-8")
         self.folder = self.home / "cohorts" / "first"
         self.folder.mkdir(parents=True)
@@ -71,7 +86,6 @@ class CloseoutTest(unittest.TestCase):
         return closeout.write_record(self.home, self.commission, draft, midpoint=True, now=self.review)
 
     def test_packet_round_trip_persists_one_exact_bound_target_and_manager_instructions(self):
-        self.assertIn("A1", (self.topic / "MISSION.md").read_text())
         path = self.home / "spec.json"
         self.write_json(path, self.spec)
         built = packet.cmd_build(self.home, str(path))
@@ -146,6 +160,7 @@ class CloseoutTest(unittest.TestCase):
         records = closeout.deliverable_records()
         owner = self.artifact.parent
         records.register(owner, {"deliverable_id": "draft", "version": "v1", "title": "Draft",
+                                 "summary": "The bounded comparison reports its measurement.",
                                  "kind": "report", "at": "2026-11-30", "path": self.artifact.name,
                                  "provenance": {"source": "owner-evidence", "ref": self.artifact.name}})
         manifest = owner / ".deliverables/draft/v1/manifest.json"
@@ -167,6 +182,7 @@ class CloseoutTest(unittest.TestCase):
         self.artifact.rename(owner / self.artifact.name)
         closeout.deliverable_records().register(owner, {
             "deliverable_id": "draft", "version": "v1", "title": "Draft", "kind": "report",
+            "summary": "The bounded comparison reports its measurement.",
             "at": "2026-11-30", "path": self.artifact.name,
             "provenance": {"source": "owner-evidence", "ref": self.artifact.name},
         })
@@ -244,10 +260,17 @@ class CloseoutTest(unittest.TestCase):
         self.assertTrue(self.read()[0]["blocking"])
         closeout.write_resolution(self.home, self.commission, draft, now=self.end)
         self.assertFalse(self.read()[0]["blocking"])
+        current = closeout.disposition(self.home, self.commission, now=self.end)
+        self.assertEqual(current["disposition"], "landed")
+        self.assertTrue(current["source"].endswith("RESOLUTION.alpha.json"))
+        self.assertEqual(current["recorded_at"], self.end.isoformat())
+        self.assertEqual(current["evidence"], [self.read()[0]["evidence_path"]])
         self.persist_evidence("Measured evidence with a different fingerprint")
         row = self.read()[0]
         self.assertTrue(row["blocking"])
         self.assertNotIn("resolution", row)
+        self.assertIn("check first", closeout.disposition(self.home, self.commission, now=self.end)["next"])
+        self.assertEqual(closeout.disposition(self.home, self.commission, now=self.end)["disposition"], "undisposed")
 
     # Disposition: every ended commission says how it ended.
 

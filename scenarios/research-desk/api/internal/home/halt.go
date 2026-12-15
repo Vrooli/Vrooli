@@ -41,36 +41,37 @@ const rolloutTail = 16 << 20
 // resume this late means the pass is not running.
 const RecoveryOverdue = 10 * time.Minute
 
-// turnCache caches each rollout's newest turn boundary by size and
-// modification time.
-type turnCache struct {
+// fileCache caches what is read from a rollout by its size and modification
+// time: the newest turn boundary, the newest quota reading.
+type fileCache[T any] struct {
 	mu    sync.Mutex
-	files map[string]cachedTurn
+	files map[string]cachedRead[T]
 }
 
-type cachedTurn struct {
-	size    int64
-	mod     time.Time
-	outcome codexrollout.TurnOutcome
-	err     error
+type cachedRead[T any] struct {
+	size  int64
+	mod   time.Time
+	value T
+	err   error
 }
 
-func (c *turnCache) last(path string) (codexrollout.TurnOutcome, error) {
+func (c *fileCache[T]) read(path string, read func(string) (T, error)) (T, error) {
 	size, mod, ok := fileKey(path)
 	if !ok {
-		return codexrollout.TurnOutcome{}, fmt.Errorf("%s cannot be read", path)
+		var zero T
+		return zero, fmt.Errorf("%s cannot be read", path)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if hit, ok := c.files[path]; ok && hit.size == size && hit.mod.Equal(mod) {
-		return hit.outcome, hit.err
+		return hit.value, hit.err
 	}
-	outcome, err := codexrollout.ReadLastTurn(path, rolloutTail)
+	value, err := read(path)
 	if c.files == nil {
-		c.files = map[string]cachedTurn{}
+		c.files = map[string]cachedRead[T]{}
 	}
-	c.files[path] = cachedTurn{size: size, mod: mod, outcome: outcome, err: err}
-	return outcome, err
+	c.files[path] = cachedRead[T]{size: size, mod: mod, value: value, err: err}
+	return value, err
 }
 
 // halt reads why the exact thread's blocked goal stopped. It returns nil and

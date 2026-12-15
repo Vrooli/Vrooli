@@ -1,5 +1,5 @@
 import type { DerivedTime } from "@vrooli/proto-types/research-desk/v1/shared/evidence_pb";
-import { RelativeTime } from "@vrooli/react-component-library/RelativeTime/1.0.5";
+import { RelativeTime } from "@vrooli/react-component-library/RelativeTime/1";
 
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";

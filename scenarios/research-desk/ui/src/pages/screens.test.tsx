@@ -305,6 +305,7 @@ describe("Topics", () => {
         topics: [
           topic("older", "2026-10-01T00:00:00Z", {
             pausedCommissionIds: ["c2"],
+            unreadable: [{ source: `${HOME}/topics/older/runs`, reason: WIRE.unreadable }],
             lastResearchWrite: { topic: "older", commissionId: "c2", note: WIRE.writtenWhilePaused, at: { value: "2026-10-01T00:00:00Z", evidence: { known: true } } },
           }),
           topic("newer", AT, {
@@ -327,6 +328,7 @@ describe("Topics", () => {
     expect(screen.getByText(WIRE.mode)).toBeInTheDocument();
     // A write under a paused owner says so.
     expect(screen.getByText(WIRE.writtenWhilePaused)).toBeInTheDocument();
+    expect(screen.getByText(WIRE.unreadable)).toBeInTheDocument();
     expect(screen.getByText(strings.topics.problems)).toBeInTheDocument();
     expect(screen.getAllByText(strings.topics.noCheck, { exact: false })).toHaveLength(2);
     const user = userEvent.setup();
@@ -352,6 +354,7 @@ describe("Topics", () => {
         topics: [
           topic("t", AT, {
             mission: { path: `${HOME}/topics/t/MISSION.md`, bytes: "8000" },
+            unreadable: [{ source: `${HOME}/topics/t/runs`, reason: WIRE.unreadable }],
             missionCheck: { mode: "research", errors: [WIRE.missionError], warnings: [WIRE.missionWarning], workstreams: [{ id: WIRE.workstream, status: "active", showcase: "41 tok/s" }, { id: "IT7", status: "landed" }] },
           }),
         ],
@@ -366,6 +369,7 @@ describe("Topics", () => {
     expect(await screen.findByText(WIRE.workstream)).toBeInTheDocument();
     expect(screen.getByText(WIRE.missionError)).toBeInTheDocument();
     expect(screen.getByText(WIRE.missionWarning)).toBeInTheDocument();
+    expect(screen.getByText(WIRE.unreadable)).toBeInTheDocument();
     expect(await screen.findByText(WIRE.title)).toBeInTheDocument();
   });
 

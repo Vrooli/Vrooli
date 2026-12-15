@@ -64,31 +64,40 @@ def canonical_target_path(target):
     return Path(*parts)
 
 
-def validate_targets(targets, topics, *, contracted):
+def validate_targets(targets, topics, *, contracted, require_all=True):
     """Validate the immutable packet binding before building or evaluating it."""
     if not isinstance(topics, list) or not topics or not all(isinstance(t, str) and NAME.fullmatch(t) for t in topics):
         raise ValueError("packet topics must be a list of topic ids")
     if not isinstance(targets, list) or not targets:
-        raise ValueError("landing_targets must contain a target for every topic")
+        raise ValueError("landing_targets must contain at least one target")
     fields = (*TARGET_FIELDS, "portfolio_gate") if contracted else TARGET_FIELDS
     seen = set()
+    seen_topics = set()
     for row in targets:
-        optional = {"verification"} if contracted else set()
+        # A managed dimension owner needs the same pinned verifier binding even when
+        # the commission has no broader closeout contract.
+        optional = {"verification"}
         if not isinstance(row, dict) or not set(fields) <= set(row) <= set(fields) | optional:
             raise ValueError(f"each landing target must have {', '.join(fields)}")
         if not all(text(row[k]) and row[k].strip().lower() not in PLACEHOLDERS for k in fields):
             raise ValueError("landing target fields must contain concrete values")
         topic = row["topic"]
         midpoint = row["midpoint"]
-        if (topic not in topics or topic in seen or not canonical_target_path(row)
-                or (date_value(midpoint) is None and not (contracted and midpoint == "half-allowance"))):
-            raise ValueError(f"invalid landing target for {topic!r}: use one scoped path and midpoint date per topic")
+        scope = (topic, row["id"])
+        if (topic not in topics or scope in seen or (contracted and topic in seen_topics)
+                or not canonical_target_path(row)
+                or (date_value(midpoint) is None and not
+                    ((contracted or row.get("verification") is not None) and midpoint == "half-allowance"))):
+            raise ValueError(f"invalid landing target for {topic!r}: use a unique scoped path and valid midpoint per target")
         if "verification" in row:
             verifier_declaration(row)
-        seen.add(topic)
-    if seen != set(topics):
+        seen.add(scope)
+        seen_topics.add(topic)
+    if require_all and seen_topics != set(topics):
         raise ValueError("landing_targets must cover every commissioned topic")
-    return {row["topic"]: row for row in targets}
+    if contracted:
+        return {row["topic"]: row for row in targets}
+    return {(row["topic"], row["id"]): row for row in targets}
 
 
 def verifier_declaration(target):
@@ -579,6 +588,24 @@ def evidence_file(home, relative):
         return False
 
 
+def historical_citation(home, relative):
+    """Read existing settlement citations through the research home's recorded topic moves."""
+    if evidence_file(home, relative):
+        return relative
+    if not isinstance(relative, str) or not re.fullmatch(r"topics/[a-z0-9-]+/work/README[.]md", relative):
+        return None
+    index = regular_path(home, Path("history/MOVED.json"))
+    if index is None:
+        return None
+    record, _ = read_record(index)
+    moves = (record or {}).get("moves")
+    dest = moves.get(relative) if isinstance(moves, dict) else None
+    history = Path(relative).parents[1] / "history"
+    if isinstance(dest, str) and Path(dest).parent == history and regular_path(home, Path(dest)):
+        return dest
+    return None
+
+
 def settlement_record(home, cid):
     """The commission's valid SETTLEMENT.json and None, or None and why it does not count."""
     folder = cohort_path(home, cid)
@@ -592,7 +619,7 @@ def settlement_record(home, cid):
     if (record.get("schema") != SETTLEMENT or record.get("commission_id") != cid or status not in SETTLED_AS
             or not stamp(record.get("as_of")) or not stamp(record.get("recorded_at"))
             or not text(record.get("recorded_by")) or not text(record.get("reason"))
-            or not isinstance(evidence, list) or not evidence or not all(evidence_file(home, e) for e in evidence)
+            or not isinstance(evidence, list) or not evidence or not all(historical_citation(home, e) for e in evidence)
             or (start is None) != (end is None) or (start and end < start)
             or (start is None and not (status == "prepared" or (status == "superseded" and text(record.get("superseded_by")))))
             or (status == "incomplete" and not (text(record.get("next")) and text(record.get("owner"))))
@@ -640,22 +667,23 @@ def disposition(home, commission, now=None):
     if not folder or not folder.is_dir():
         return dict(out, reason="no readable cohort folder")
     rows = read_closeout(home, commission, now) if spec.get("closeout") else []
-    if rows and all(row["verified"] for row in rows):
+    if rows and all(row["verified"] or row.get("resolution") for row in rows):
         pending = [row for row in rows if not _row_landed(row)]
         first = (pending or rows)[0]
         decided = first.get("resolution") or first
-        return dict(out, disposition="incomplete" if pending else "landed", source=first["receipt_path"],
-                    recorded_at=first["recorded_at"], owner=decided.get("owner"), next_date=decided.get("next_date"),
+        return dict(out, disposition="incomplete" if pending else "landed", source=decided["receipt_path"],
+                    recorded_at=decided.get("resolved_at", first["recorded_at"]), owner=decided.get("owner"), next_date=decided.get("next_date"),
                     reason=" ".join(f"{row['topic']}: {(row.get('resolution') or row)['reason']}" for row in pending or rows),
                     next=("; ".join(f"{row['topic']}/{row['workstream_id']}: {(row.get('resolution') or row)['disposition']} "
                                     f"by {(row.get('resolution') or row)['owner']} from {(row.get('resolution') or row)['next_date']}"
                                     for row in pending) or None),
-                    evidence=[row["evidence_path"] for row in rows if row["evidence_verified"]])
+                    evidence=[row["evidence_path"] for row in rows if row["evidence_verified"] or
+                              (row.get("resolution") or {}).get("landing_test_result") in {"passed", "failed"}])
     record, _ = settlement_record(home, cid)
     if record:
         return dict(out, disposition=SETTLED_AS[record["status"]], source=f"cohorts/{cid}/SETTLEMENT.json",
                     reason=record["reason"], next=record.get("next"), owner=record.get("owner"),
-                    evidence=list(record["evidence"]), recorded_at=record["recorded_at"])
+                    evidence=[historical_citation(home, e) for e in record["evidence"]], recorded_at=record["recorded_at"])
     launch, _ = read_record(folder / "LAUNCH.json")
     launch = launch if isinstance(launch, dict) and launch.get("commission_id") in (None, cid) else {}
     discarded = launch.get("discarded") if isinstance(launch.get("discarded"), dict) else None
@@ -665,12 +693,19 @@ def disposition(home, commission, now=None):
         return dict(out, disposition="superseded", source=f"cohorts/{cid}/LAUNCH.json", reason=why,
                     recorded_at=(discarded or {}).get("at"))
     if ended(home, commission, spec, now):
-        missing = [f"{row['topic']}/{row['workstream_id']} ({row['state']})" for row in rows if not row["verified"]]
+        unresolved = [r for r in rows if not r["verified"] and not r.get("resolution")]
+        missing = [f"{r['topic']}/{r['workstream_id']} ({r['state']})" for r in unresolved]
+        command = f"python3 -I {Path(__file__).resolve()} --home {home}"
+        if unresolved and any((folder / name).exists() for name in
+                              ["CLOSEOUT.json", *(f"RESOLUTION.{r['topic']}.json" for r in unresolved)]):
+            return dict(out, disposition="undisposed",
+                        reason="Unverified record for " + ", ".join(missing) + ". " + unresolved[0]["reason"],
+                        next=f"{command} check {cid} then reconcile the pinned evidence with its owner before resolving")
         return dict(out, disposition="undisposed",
                     reason=("ended without a structured closeout for " + ", ".join(missing)) if missing
                     else "ended with no CLOSEOUT.json, SETTLEMENT.json or supersession",
-                    next=(f"python3 -I {Path(__file__).resolve()} --home {home} sweep" if spec.get("closeout")
-                          else f"python3 -I {Path(__file__).resolve()} --home {home} settle {cid} --receipt DRAFT.json"))
+                    next=(f"{command} sweep {cid}" if spec.get("closeout") and launch_boundary(home, commission, spec)[0]
+                          else f"{command} settle {cid} --receipt DRAFT.json"))
     state = commission.get("state")
     alert = None
     late = [row for row in rows if row["state"] == "midpoint-missing"]

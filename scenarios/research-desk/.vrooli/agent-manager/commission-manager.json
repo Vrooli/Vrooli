@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "agent-profile/v1",
+  "name": "research-desk-commission-manager",
+  "profileKey": "research-desk/commission-manager",
+  "description": "Manage an admitted Research Desk commission from its retained charter. Uses the shared commission home, assigns its own direct reports, and registers absolute review times on the native interactive session.",
+  "roleRef": "code.cheap",
+  "createdBy": "research-desk",
+  "effort": "medium",
+  "timeout": "7200s",
+  "sandboxConfig": {
+    "mode": "SANDBOX_MODE_OFF"
+  },
+  "declaredScopes": ["agent-manager:orchestrate"],
+  "spawnPolicy": {
+    "axisOrder": ["executionMode", "sandboxMode"],
+    "executionMode": {"prefer": ["interactive"]},
+    "sandboxMode": {"prefer": ["off"]},
+    "require": [{"executionMode": "interactive", "sandboxMode": "off"}]
+  }
+}

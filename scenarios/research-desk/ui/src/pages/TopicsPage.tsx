@@ -8,6 +8,7 @@ import { CommissionState, lastResearchWrite, useTopics, type TopicSummary } from
 import { Fact } from "../components/Fact";
 import { IconTile, MiniBars, StatusPill } from "../components/daylight";
 import { ResearchWriteWhen } from "../components/ResearchWrite";
+import { Unreadable } from "../components/Unreadable";
 import { LastObserved } from "../components/When";
 import { QueryView } from "../components/QueryView";
 import { selectors } from "../consts/selectors";
@@ -111,7 +112,7 @@ function dominantState(topic: TopicSummary): CommissionState | null {
 }
 
 function needsAttention(topic: TopicSummary): boolean {
-  return dominantState(topic) !== null || (topic.missionCheck?.errors.length ?? 0) > 0 || (topic.missionCheck?.warnings.length ?? 0) > 0 || (topic.missionCheck?.waitingOperator ?? 0) > 0;
+  return dominantState(topic) !== null || (topic.missionCheck?.errors.length ?? 0) > 0 || (topic.missionCheck?.warnings.length ?? 0) > 0;
 }
 
 function TopicCard({ topic, icon, tone }: { topic: TopicSummary; icon: React.ReactNode; tone: (typeof TONES)[number] }) {
@@ -153,6 +154,7 @@ function TopicCard({ topic, icon, tone }: { topic: TopicSummary; icon: React.Rea
       <Fact label={t(strings.topics.lastWrite)} evidence={write?.at?.evidence}>
         <ResearchWriteWhen write={write} />
       </Fact>
+      <Unreadable evidence={topic.unreadable} />
     </li>
   );
 }

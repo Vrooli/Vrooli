@@ -150,7 +150,8 @@ func (t *tester) run(ctx context.Context, settings Settings) {
 			_, serr := s.Launcher.Stop(ctx, target, false)
 			report.Stopped = serr == nil
 		}
-		t.fail(failure(err))
+		step, cause := failure(err)
+		t.fail(step, cause.Error())
 		return
 	}
 	patience := s.Launcher.patience()

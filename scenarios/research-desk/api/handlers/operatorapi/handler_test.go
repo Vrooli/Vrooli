@@ -34,9 +34,9 @@ import (
 const items = `
 ## Needs you
 
-### AV4 — yt-dlp target choice
-Recommended: keep — Keep yt-dlp uninstalled and continue AV5–AV7.
-Options: keep — Keep it uninstalled; propose — Ask for a maintained target proposal.
+### AV4 — narration voice choice
+Recommended: keep — Keep the current voice and continue AV5–AV7.
+Options: keep — Keep the current voice; propose — Ask for a blind voice comparison.
 
 ### AV9 — SAM.gov key
 Secret: vrooli/sam-gov field api-key
@@ -128,7 +128,7 @@ func TestAnswer(t *testing.T) {
 		t.Error("the real local-models charter predates steering, so the answer warns it will not be read")
 	}
 	data, _ := os.ReadFile(filepath.Join(research, "cohorts", commission, home.OperatorFile))
-	if !strings.Contains(string(data), "· answer AV4 · via desk\nkeep — Keep it uninstalled\nNote: tell me if AV6 needs it\n") {
+	if !strings.Contains(string(data), "· answer AV4 · via desk\nkeep — Keep the current voice\nNote: tell me if AV6 needs it\n") {
 		t.Errorf("OPERATOR.md:\n%s", data)
 	}
 
@@ -401,7 +401,7 @@ func TestADryRunShowsTheExactTextAndWhenItIsRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dry.Msg.Written || !strings.Contains(dry.Msg.Text, "· answer AV4 · via desk\nkeep — Keep it uninstalled\n") || dry.Msg.Path != operator {
+	if dry.Msg.Written || !strings.Contains(dry.Msg.Text, "· answer AV4 · via desk\nkeep — Keep the current voice\n") || dry.Msg.Path != operator {
 		t.Fatalf("dry run: %+v", dry.Msg)
 	}
 	if _, err := os.Stat(operator); !os.IsNotExist(err) {

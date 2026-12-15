@@ -3,6 +3,31 @@
 Each standing choice: what was chosen, the alternatives, why, and the cost to switch.
 Evidence: the real research home, 2026-11-11 and 2026-11-12.
 
+**Activity projection reads bounded Agent Manager runtime evidence.** The original PRD
+excluded Agent Manager and limited activity to research-home and harness-session files.
+The operator's approved research-supervision mission (2026-12-07) supersedes that scope:
+supervision needs exact run identity, hierarchy, effort coverage and retained episode
+linkage to explain measured work. Research Desk is a read-only evidence lens; Agent Manager
+remains the owner of runtime facts and authorization, and missing or incomplete evidence
+stays unknown or unverified. The Business Health wizard cannot safely apply this narrow
+change: its persisted research-desk session is stale and its apply operation replaces the
+full PRD and all requirement modules, including richer existing validations. This contract
+update preserves existing validation evidence while narrowly updating OT-P0-004, its linked
+requirement, and matching integration/dependency/guardrail text. The separate packet
+contract decision below adds the approved Research Model revision binding. Switch: medium;
+retain this decision and the corresponding mission acceptance criteria as the cross-scenario
+contract.
+
+**A launch packet freezes its parent result contract.** The approved research-supervision
+mission requires child assignments to preserve the parent goal instead of shrinking it in
+prompt prose. Each planned workstream therefore carries the exact Research Model revision,
+result target, quality-gate IDs/targets, needed-by value (including unknown), and source
+evidence refs through the packet and owner card; supervision renewal must reject a silent
+revision change. Research Desk owns packet/episode linkage, while the Research Model remains
+the single goal definition and its check receipts remain the source of progress evidence.
+No scalar ambition score or target value is invented. Switch: medium; new parent revisions
+must be explicitly related rather than substituted into an existing assignment.
+
 **A separate scenario, never in the loop.** Alternatives: Agent Manager goal homes, a Web
 Console feature, skills only. Agent Manager refused programme-three's folder, so a decision
 never reached the operator. A Web Console feature ties research to terminal restarts. Skills
@@ -113,7 +138,7 @@ Alternatives: keep items with the commission and relay late answers to a live su
 2026-11-14 fix; it stranded answers once the successors ended too), or copy items up into
 `ATTENTION.md` (a second source). A topic's `DECISIONS.md` and the supervisor's `ATTENTION.md`
 outlive every commission, and the level's `INBOX.md` is the channel its next agent drains, so no
-successor logic and no copies (`docs/agent-system/LEVELS.md`). The supervisor's decisions are
+successor logic and no copies (`scenarios/research-desk/skills/research-coordination/references/operator-attention.md`). The supervisor's decisions are
 on by default, because the courier is the one route. Switch: medium; `levels.go` in `api/internal/home`,
 `afterlife.go` in `api/internal/courier`.
 

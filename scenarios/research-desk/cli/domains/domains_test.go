@@ -15,7 +15,7 @@ import (
 // groups (flat commands share one namespace).
 func TestCommandGroups(t *testing.T) {
 	manifest := readManifestForTest(t)
-	got, err := CommandGroups(&cliapp.ScenarioApp{}, manifest)
+	got, err := CommandGroups(&cliapp.ScenarioApp{}, manifest, "")
 	require.NoError(t, err)
 	parsed, err := cliapp.ParseManifest(manifest)
 	require.NoError(t, err)

@@ -18,11 +18,15 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.CommandGroup, e
 	h := newHandlers(core)
 	service := activityconnect.ActivityServiceName + "."
 	bindings := map[string]cliapp.PrimitiveHandler{
-		service + "GetOverview":     cliapp.ProtoList(h.nowCall, h.nowReport),
-		service + "ListCommissions": cliapp.ProtoList(h.commissionsCall, h.commissionsReport),
-		service + "GetCommission":   cliapp.ProtoList(h.commissionCall, h.commissionReport),
-		service + "ListTopics":      cliapp.ProtoList(h.topicsCall, h.topicsReport),
-		service + "GetChanges":      cliapp.ProtoList(h.changesCall, h.changesReport),
+		service + "GetOverview":                              cliapp.ProtoList(h.nowCall, h.nowReport),
+		service + "ListCommissions":                          cliapp.ProtoList(h.commissionsCall, h.commissionsReport),
+		service + "GetCommission":                            cliapp.ProtoList(h.commissionCall, h.commissionReport),
+		service + "GetCommissionRunTree":                     cliapp.ProtoList(h.runTreeCall, h.runTreeReport),
+		service + "GetCommissionSupervisionHierarchy":        cliapp.ProtoList(h.supervisionHierarchyCall, h.supervisionHierarchyReport),
+		service + "GetCommissionRunTreeEffortWindow":         cliapp.ProtoList(h.runTreeEffortWindowCall, h.runTreeEffortWindowReport),
+		service + "GetSupervisionEpisodeManagerEffortWindow": cliapp.ProtoList(h.supervisionEpisodeEffortCall, h.supervisionEpisodeEffortReport),
+		service + "ListTopics":                               cliapp.ProtoList(h.topicsCall, h.topicsReport),
+		service + "GetChanges":                               cliapp.ProtoList(h.changesCall, h.changesReport),
 	}
 	group, err := cliapp.LoadFromManifestPrimitives(manifest, GroupName, bindings)
 	if err != nil {

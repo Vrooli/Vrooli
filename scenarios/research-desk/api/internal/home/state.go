@@ -1,8 +1,10 @@
 package home
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -192,6 +194,99 @@ const StateGrace = time.Hour
 // begins "Goal:" is never taken for it.
 var stateGoalLine = regexp.MustCompile(`(?m)^Goal: ([a-z_]+)[ \t]*$`)
 
+// Managers review hourly. Use the same scheduling slack as the 70-minute
+// activity detector, but base this one on the manager's retained deadline.
+const reviewGrace = 10 * time.Minute
+
+var nextReviewLine = regexp.MustCompile(`(?m)^Next review:[ \t]*([^\s]*)`)
+var lastSweepLine = regexp.MustCompile(`(?m)^Last sweep:[ \t]*([^\s]*)`)
+
+const SupervisionFile = "supervision.jsonl"
+
+// ReviewDeadline contains the earliest pending deadline and the reports due at that time.
+// A zero At means the owner ledger has no pending review.
+type ReviewDeadline struct {
+	At          time.Time
+	Subjects    []string
+	DueSubjects []string
+}
+
+type RetainedSupervisionReview struct {
+	Deadline Time
+	Subjects []string
+}
+
+// checkSupervisionReview senses the retained episode clock even if the
+// manager rewrites its summary or is still producing transcript activity.
+func (r *Reader) checkSupervisionReview(ctx context.Context, c *Commission, now time.Time) {
+	if c.State != StateLive {
+		return
+	}
+	path := filepath.Join(c.Dir, SupervisionFile)
+	review := &RetainedSupervisionReview{}
+	c.RetainedSupervisionReview = review
+	file, ok := c.File(SupervisionFile)
+	if !ok {
+		review.Deadline.Evidence = Evidence{Source: path, Reason: "no readable retained supervision ledger"}
+		return
+	}
+	if r.deps.SupervisionReview == nil {
+		review.Deadline.Evidence = Evidence{Source: path, Reason: "no supervision query configured"}
+		c.Flags = append(c.Flags, "retained supervision review unknown: "+review.Deadline.Reason)
+		return
+	}
+	due, err := r.deps.SupervisionReview(ctx, c.Dir)
+	if err != nil {
+		review.Deadline.Evidence = Evidence{Source: path, Reason: err.Error()}
+		c.Flags = append(c.Flags, "retained supervision review unknown: "+err.Error())
+		return
+	}
+	review.Deadline = Time{Value: due.At.UTC(), Evidence: From(file.Path, file.Modified)}
+	review.Subjects = due.Subjects
+	if !due.At.IsZero() && !now.Before(due.At) {
+		if len(due.DueSubjects) > 0 {
+			due.Subjects = due.DueSubjects
+		}
+		c.SupervisionDue = &due
+		c.Flags = append(c.Flags, fmt.Sprintf("retained supervision review due for %s (earliest deadline %s from %s)",
+			strings.Join(due.Subjects, ", "), due.At.UTC().Format(time.RFC3339), SupervisionFile))
+	}
+}
+
+func reviewTime(value string) (time.Time, bool) {
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04Z07:00"} {
+		if parsed, err := time.Parse(layout, value); err == nil {
+			return parsed, true
+		}
+	}
+	return time.Time{}, false
+}
+
+func missedReview(header string, now time.Time) string {
+	sweep := lastSweepLine.FindStringSubmatch(header)
+	if sweep != nil {
+		last, valid := reviewTime(sweep[1])
+		if !valid || last.After(now) {
+			return "manager review schedule unknown: Last sweep in " + StateFile + " needs a recorded time at or before now"
+		}
+	}
+	match := nextReviewLine.FindStringSubmatch(header)
+	if match == nil {
+		if sweep != nil {
+			return "manager review schedule unknown: no Next review in " + StateFile
+		}
+		return ""
+	}
+	due, valid := reviewTime(match[1])
+	if !valid {
+		return "manager review schedule unknown: Next review in " + StateFile + " needs a timestamp with an offset"
+	}
+	if now.After(due.Add(reviewGrace)) {
+		return fmt.Sprintf("manager review overdue: %s promised in %s; check the manager checkpoint and resume from retained records", due.UTC().Format(time.RFC3339), StateFile)
+	}
+	return ""
+}
+
 func stateHeader(text string) string {
 	if i := strings.Index("\n"+text, "\n## "); i >= 0 {
 		return ("\n" + text)[:i]
@@ -235,14 +330,20 @@ func (c *Commission) deadWindow(now time.Time) (hours float64, dead bool) {
 // goal is open: someone must stop or relaunch it. A flag is a line in `now` and the summary's `flags` for the
 // steward, never a state change.
 func (c *Commission) windowFlags(now time.Time) []string {
+	if c.Recoverable != nil {
+		return []string{c.Recoverable.flag()}
+	}
 	if !c.State.Running() {
 		return nil
 	}
-	var halted []string
-	if c.Halt != nil {
-		halted = c.Halt.flags(now)
+	var stalled []string
+	switch {
+	case c.Halt != nil:
+		stalled = c.Halt.flags(now)
+	case c.Limit != nil:
+		stalled = c.Limit.flags(now)
 	}
-	return append(halted, c.recordFlags(now)...)
+	return append(stalled, c.recordFlags(now)...)
 }
 
 // recordFlags are windowFlags' disagreements between the window's own record
@@ -270,11 +371,22 @@ func (c *Commission) recordFlags(now time.Time) []string {
 	if err != nil {
 		return nil
 	}
-	m := stateGoalLine.FindSubmatch([]byte(stateHeader(string(data))))
+	header := stateHeader(string(data))
+	flags := c.goalClaimFlags(header)
+	if c.State == StateLive {
+		if flag := missedReview(header, now); flag != "" {
+			flags = append(flags, flag)
+		}
+	}
+	return flags
+}
+
+func (c *Commission) goalClaimFlags(header string) []string {
+	m := stateGoalLine.FindStringSubmatch(header)
 	if m == nil {
 		return nil
 	}
-	says, goal := string(m[1]), c.Session.GoalStatus
+	says, goal := m[1], c.Session.GoalStatus
 	switch {
 	case says == "active" && goal != "active":
 		return []string{fmt.Sprintf("%s says the goal is active; the goal is %s", StateFile, goal)}

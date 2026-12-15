@@ -1,0 +1,3 @@
+{"at":"2026-11-27T12:00:00Z","ws":"NB1","said":"measure","did":"measure","hours":6,"window":"books-w1","by":"owner:NB1"}
+{"at":"2026-12-02T12:00:00Z","ws":"NB1","said":"measure","did":"measure","hours":6.5,"window":"books-w2","by":"owner:NB1"}
+{"at":"2026-12-02T18:00:00Z","ws":"NB9","said":"push","did":"fix","reason":"three enlarge and print failures since 1 Dec block every chain run","hours":3,"window":"books-w2","by":"owner:NB9"}

@@ -27,6 +27,7 @@ import (
 	"research-desk/internal/home"
 	"research-desk/internal/launch"
 	"research-desk/internal/peer"
+	"research-desk/internal/runhierarchy"
 	"research-desk/internal/skillscripts"
 	"research-desk/internal/wire"
 	"research-desk/internal/writer"
@@ -42,13 +43,19 @@ const (
 type wiring struct {
 	// scenarioDir is <repo>/scenarios/research-desk; empty when the
 	// repository root cannot be resolved.
-	scenarioDir string
-	homeConfig  home.Config
-	reader      *home.Reader
-	writer      *writer.Writer
-	courier     *courier.Courier
-	launch      *launch.Service
-	webConsole  *peer.Peer
+	scenarioDir               string
+	homeConfig                home.Config
+	reader                    *home.Reader
+	writer                    *writer.Writer
+	courier                   *courier.Courier
+	launch                    *launch.Service
+	managed                   *launch.ManagedHTTP
+	runTrees                  *runhierarchy.Reader
+	reachReceipts             skillscripts.ReachReceiptOwner
+	landingDimensions         skillscripts.LandingDimensionOwner
+	readSupervisionEpisode    func(context.Context, string, string, string) (skillscripts.SupervisionEpisode, error)
+	listSupervisionEpisodeIDs func(context.Context, string, string) ([]string, error)
+	webConsole                *peer.Peer
 	// entryChars is limits.json's entry_chars_max, read on each call.
 	entryChars func() (int, error)
 	// registry is the one table of whether each optional scenario can be
@@ -106,10 +113,27 @@ func newWiring(getenv func(string) string) *wiring {
 	} else {
 		repoRoot = root
 		w.scenarioDir = filepath.Join(root, filepath.FromSlash(scenarioRel))
-		paths = skillscripts.Paths{Skills: filepath.Join(w.scenarioDir, "skills")}
+		paths = skillscripts.Paths{Skills: filepath.Join(w.scenarioDir, "skills"), ResearchDir: w.homeConfig.ResearchDir}
+		w.reachReceipts = skillscripts.ReachReceiptOwner{Paths: paths, Runner: skillscripts.NewPython(), ResearchDir: w.homeConfig.ResearchDir}
+		w.landingDimensions = skillscripts.LandingDimensionOwner{Paths: paths, Runner: skillscripts.NewPython(), ResearchDir: w.homeConfig.ResearchDir}
 		w.version = serviceVersion(filepath.Join(w.scenarioDir, ".vrooli", "service.json"))
 		deps.Missions = skillscripts.MissionChecker{Paths: paths, Runner: skillscripts.NewPython()}
 		deps.Ceilings = paths.Ceilings
+		deps.SupervisionReview = func(ctx context.Context, dir string) (home.ReviewDeadline, error) {
+			runner := skillscripts.NewPython()
+			runner.Timeout = 3 * time.Second
+			return paths.SupervisionReview(ctx, runner, dir)
+		}
+		w.readSupervisionEpisode = func(ctx context.Context, commissionID, actorRunID, episodeID string) (skillscripts.SupervisionEpisode, error) {
+			runner := skillscripts.NewPython()
+			runner.Timeout = 3 * time.Second
+			return paths.SupervisionEpisode(ctx, runner, commissionID, actorRunID, episodeID)
+		}
+		w.listSupervisionEpisodeIDs = func(ctx context.Context, commissionID, actorRunID string) ([]string, error) {
+			runner := skillscripts.NewPython()
+			runner.Timeout = 3 * time.Second
+			return paths.SupervisionEpisodeIDs(ctx, runner, commissionID, actorRunID)
+		}
 	}
 	w.reader = home.NewReader(w.homeConfig, deps)
 	limits := func() (*skillscripts.Limits, error) {
@@ -148,11 +172,23 @@ func newWiring(getenv func(string) string) *wiring {
 		Logger:      log.Default(),
 	}
 	w.webConsole = &peer.Peer{Name: "web-console", BaseURL: capabilities.Reach(w.registry, resolver, "web-console"), Credential: webConsoleAuthorization(newWebConsoleTokens(authorityWebConsoleCredential))}
+	agentManagerTokens := newPageWriterTokens(authorityPageWriterCredential)
+	agentManagerBaseURL := capabilities.Reach(w.registry, resolver, "agent-manager")
+	w.managed = &launch.ManagedHTTP{
+		BaseURL:       agentManagerBaseURL,
+		Authorization: agentManagerTokens.Authorization,
+	}
+	w.runTrees = &runhierarchy.Reader{Peer: &peer.Peer{
+		Name: "agent-manager", BaseURL: agentManagerBaseURL, Credential: agentManagerTokens.Authorization,
+	}}
 	w.launch = &launch.Service{
-		Reader:  w.reader,
-		Writer:  w.writer,
-		Packets: skillscripts.Packets{Paths: paths, Runner: skillscripts.NewPython(), ResearchDir: w.homeConfig.ResearchDir},
-		Limits:  limits,
+		Reader:                    w.reader,
+		Writer:                    w.writer,
+		Packets:                   skillscripts.Packets{Paths: paths, Runner: skillscripts.NewPython(), ResearchDir: w.homeConfig.ResearchDir},
+		ManagedComparisons:        skillscripts.ManagedComparisons{Paths: paths, Runner: skillscripts.NewPython(), ResearchDir: w.homeConfig.ResearchDir},
+		ManagedComparisonVerifier: skillscripts.ManagedComparisons{Paths: paths, Runner: skillscripts.NewPython(), ResearchDir: w.homeConfig.ResearchDir},
+		Limits:                    limits,
+		ManagedLauncher:           w.managed,
 		Launcher: &launch.Launcher{
 			Terminal:   &launch.WebConsole{Peer: w.webConsole},
 			Sessions:   w.reader,

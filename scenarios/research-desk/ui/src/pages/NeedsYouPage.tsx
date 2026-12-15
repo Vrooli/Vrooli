@@ -175,7 +175,9 @@ function FocusDeck({
         </div>
       ) : null}
       <div className="rd-focus-progress" aria-hidden="true">
-        <i style={{ inlineSize: `${Math.round(((index + 1) / items.length) * 100)}%` }} />
+        <i style={{
+          inlineSize: `${Math.round(((index + 1) / items.length) * 100)}%`,
+        }} />
       </div>
       <div className="rd-focus-body">
         <Item item={item} focus bare />

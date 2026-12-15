@@ -1,5 +1,5 @@
-import { Alert } from "@vrooli/react-component-library/Alert/1.0.7";
-import { List } from "@vrooli/react-component-library/List/1.1.0";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
+import { List } from "@vrooli/react-component-library/List/1";
 
 import type { UnparsedHeading } from "@vrooli/proto-types/research-desk/v1/shared/entry_pb";
 import type { Evidence } from "@vrooli/proto-types/research-desk/v1/shared/evidence_pb";

@@ -16,10 +16,10 @@ import (
 
 const contractItem = `## Needs you
 
-### AV4 — yt-dlp target choice
+### AV4 — narration voice choice
 One to three sentences: what is needed and why.
-Recommended: keep — Keep yt-dlp uninstalled and continue AV5–AV7.
-Options: keep — Keep it uninstalled; propose — Ask for a maintained target proposal.
+Recommended: keep — Keep the current voice and continue AV5–AV7.
+Options: keep — Keep the current voice; propose — Ask for a blind voice comparison.
 Packet: /abs/path/to/details.md
 
 ### AV9 — A secret
@@ -34,7 +34,7 @@ const contractEntries = `# Operator — programme-five-20261112
 Operator words, verbatim, any number of lines.
 
 ### 2026-11-12T11:02:47Z · answer AV4 · via hub
-keep — Keep yt-dlp uninstalled and continue AV5–AV7.
+keep — Keep the current voice and continue AV5–AV7.
 Note: fine, but tell me if AV6 needs it
 
 ### 2026-11-12T11:03:00Z · delivered AV9 · via desk
@@ -75,7 +75,7 @@ func TestRealOlderAttentionItemsAreTheSupervisorsNotices(t *testing.T) {
 	if len(items) != 7 || len(legacy) != 0 {
 		t.Fatalf("want the 7 real items and no legacy text, got %d items, %d legacy", len(items), len(legacy))
 	}
-	if items[1].ID != "PROGRAMME-THREE-AV2-YTDLP-TARGET-20261111" || items[1].Title != "Choose how AV4 handles yt-dlp" {
+	if items[1].ID != "PROGRAMME-THREE-AV2-VOICE-CHOICE-20261111" || items[1].Title != "Choose AV4's narration voice" {
 		t.Errorf("second item: got %q %q", items[1].ID, items[1].Title)
 	}
 	for _, it := range items {
@@ -229,7 +229,7 @@ func TestFeedIdentityIsCommissionAndID(t *testing.T) {
 	f.writeRel(t, "cohorts/local-models-w1-20261111/STATE.md", string(state)+"\n"+contractItem, time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC))
 	f.writeRel(t, "cohorts/local-models-w1-20261111/OPERATOR.md", contractEntries, base)
 	attention, _ := os.ReadFile(filepath.Join(f.research, AttentionFile))
-	extra := strings.Replace(string(attention), "## Actionable now\n", "## Actionable now\n\n### AV4 — yt-dlp target choice\nCommission: local-models-w1-20261111\n\n### AV4 — a global item with the same ID\n", 1)
+	extra := strings.Replace(string(attention), "## Actionable now\n", "## Actionable now\n\n### AV4 — narration voice choice\nCommission: local-models-w1-20261111\n\n### AV4 — a global item with the same ID\n", 1)
 	f.writeRel(t, AttentionFile, extra, base)
 
 	feed := f.snapshot(t, Options{}).NeedsYou()

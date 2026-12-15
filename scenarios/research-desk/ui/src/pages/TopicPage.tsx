@@ -15,6 +15,7 @@ import { ResearchWriteWhen } from "../components/ResearchWrite";
 import { QueryView } from "../components/QueryView";
 import { Facts, Section } from "../components/Section";
 import { LastObserved, When } from "../components/When";
+import { Unreadable } from "../components/Unreadable";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
@@ -22,7 +23,7 @@ import { kb, toDate, tokens } from "../lib/format";
 import { filePageHref } from "../lib/paths";
 import { miniWeek } from "../lib/week";
 
-/** The topic's own pulse: mode, four workstream counts, last write and the week. */
+/** The topic's own pulse: mode, three workstream counts, last write and the week. */
 function TopicHero({ topic }: { topic: TopicSummary }) {
   const { t } = useTranslation();
   const check = topic.missionCheck;
@@ -43,7 +44,6 @@ function TopicHero({ topic }: { topic: TopicSummary }) {
       <div className="rd-topic-hero-stats">
         <StatPill value={check?.open ?? 0} label={t(strings.topics.open)} />
         <StatPill value={check?.active ?? 0} label={t(strings.topics.active)} />
-        <StatPill value={check?.waitingOperator ?? 0} label={t(strings.topics.waiting)} />
         <StatPill value={check?.landed ?? 0} label={t(strings.topics.landed)} />
       </div>
       <MiniBars values={miniWeek(written ? [written] : [])} />
@@ -77,6 +77,7 @@ export function TopicPage() {
           return (
             <>
               <PageHeader headingId="topic-heading" title={topic.title?.value || topic.topic} eyebrow={<span className="rd-id">{topic.topic}</span>} />
+              <Unreadable evidence={topic.unreadable} />
               <TopicHero topic={topic} />
               <div className="rd-topic-actions">
                 <div>
@@ -127,7 +128,7 @@ export function TopicPage() {
               </Facts>
               {check?.errors.map((e) => <Alert key={e} tone="danger" title={e} />)}
               {check?.warnings.map((w) => <Alert key={w} tone="warning" title={w} />)}
-              <Section id="workstreams" title={t(strings.topics.workstreams)} note={check ? t(strings.topics.work, { open: check.open, active: check.active, waiting: check.waitingOperator, landed: check.landed }) : undefined}>
+              <Section id="workstreams" title={t(strings.topics.workstreams)} note={check ? t(strings.topics.work, { open: check.open, active: check.active, landed: check.landed }) : undefined}>
                 {!check || check.workstreams.length === 0 ? (
                   <p className="text-body-sm">{t(strings.topics.noWorkstreams)}</p>
                 ) : (

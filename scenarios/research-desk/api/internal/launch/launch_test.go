@@ -18,11 +18,13 @@ import (
 
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/schedule"
 
 	"research-desk/internal/home"
 	"research-desk/internal/skillscripts"
 	"research-desk/internal/testutil"
+	"research-desk/internal/wire"
 	"research-desk/internal/writer"
 )
 
@@ -752,6 +754,19 @@ type packets struct {
 	built []map[string]any
 }
 
+type comparisonRecorder struct {
+	calls int
+	id    string
+	spec  []byte
+	auth  *home.EffectAuthority
+}
+
+func (r *comparisonRecorder) Register(_ context.Context, id string, spec []byte, authority *home.EffectAuthority) (*skillscripts.ManagedComparisonRegistration, error) {
+	r.calls++
+	r.id, r.spec, r.auth = id, append([]byte(nil), spec...), authority
+	return &skillscripts.ManagedComparisonRegistration{CommissionID: id, PlanPath: "/r/cohorts/" + id + "/MANAGED-PLAN.json", RegisteredAt: "2026-11-12T09:00:00Z", RegistrationSHA256: strings.Repeat("a", 64)}, nil
+}
+
 func (p *packets) Preview(_ context.Context, spec []byte) (*skillscripts.PacketResult, error) {
 	return &skillscripts.PacketResult{OK: true}, nil
 }
@@ -805,6 +820,46 @@ func newRig(t *testing.T) *rig {
 	}
 }
 
+func TestManagedComparisonRegistrationUsesExactExistingLaunchGrant(t *testing.T) {
+	r := newRig(t)
+	recorder := &comparisonRecorder{}
+	r.service.ManagedComparisons = recorder
+	spec := []byte(`{"windows":["` + prepared + `"]}`)
+	ungrantedPrincipal := identity.Principal{Kind: identity.ActorAgent, Subject: "run-register", Verified: true,
+		Source: identity.SourceAgentProvenance, Scopes: []string{"research-desk:write"}}
+	ungrantedCtx := provenance.NewContext(context.Background(), provenance.Provenance{Actor: provenance.ActorAgent, RunID: "run-register", VerificationStatus: provenance.VerificationVerified})
+	ungrantedCtx = identity.WithPrincipal(ungrantedCtx, ungrantedPrincipal)
+	if _, _, err := r.service.RegisterManagedComparison(ungrantedCtx, prepared, spec); !errors.Is(err, authn.ErrOperation) {
+		t.Fatalf("ungranted registration = %v", err)
+	}
+	if recorder.calls != 0 {
+		t.Fatal("registration helper ran without authority")
+	}
+	grant := &identity.OperationGrant{ID: "launch-grant", Approver: "operator", ExpiresAt: time.Now().Add(time.Hour),
+		Operations: []string{"research.launch"}, Targets: []string{"research-desk:commission/" + prepared}}
+	principal := identity.Principal{Kind: identity.ActorAgent, Subject: "run-register", Verified: true,
+		Source: identity.SourceAgentProvenance, Scopes: []string{"research-desk:write"}, Grant: grant}
+	ctx := provenance.NewContext(context.Background(), provenance.Provenance{Actor: provenance.ActorAgent, RunID: "run-register", VerificationStatus: provenance.VerificationVerified})
+	ctx = identity.WithPrincipal(ctx, principal)
+	registered, authority, err := r.service.RegisterManagedComparison(ctx, prepared, spec)
+	if err != nil || registered == nil || registered.CommissionID != prepared || authority == nil {
+		t.Fatalf("authorized registration = %+v, %+v, %v", registered, authority, err)
+	}
+	if recorder.calls != 1 || recorder.id != prepared || string(recorder.spec) != string(spec) ||
+		recorder.auth == nil || recorder.auth.Operation != "research.launch" ||
+		recorder.auth.Target != "research-desk:commission/"+prepared || recorder.auth.GrantID != "launch-grant" {
+		t.Fatalf("registration call/authority = %+v", recorder)
+	}
+	grant.Targets = []string{"research-desk:commission/other"}
+	ctx = identity.WithPrincipal(ctx, principal)
+	if _, _, err := r.service.RegisterManagedComparison(ctx, prepared, spec); !errors.Is(err, authn.ErrOperation) {
+		t.Fatalf("wrong-target registration = %v", err)
+	}
+	if recorder.calls != 1 {
+		t.Fatal("registration helper ran for a different object grant")
+	}
+}
+
 func (r *rig) launchFile(t *testing.T, id string) *home.LaunchRecord {
 	t.Helper()
 	record, err := home.ReadLaunch(filepath.Join(r.research, "cohorts", id, home.LaunchFile))
@@ -832,7 +887,7 @@ func TestAPreparedPacketLaunchesAndEveryStepIsRecorded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.LaunchedBy != "desk" || first.IdempotencyKey != prepared+"#1" {
+	if first.LaunchedBy != "desk" || first.IdempotencyKey != prepared+boundLaunchKeySuffix || len(first.InputRevision) != 64 {
 		t.Fatalf("first record = %+v", first)
 	}
 	r.wait(t, prepared)
@@ -841,7 +896,7 @@ func TestAPreparedPacketLaunchesAndEveryStepIsRecorded(t *testing.T) {
 	for _, s := range record.Steps {
 		steps = append(steps, s.Step)
 	}
-	if !slices.Equal(steps, stepOrder) || record.Failed != nil || record.WebConsoleSessionID != "sess-1" || record.ThreadID != "thread-1" {
+	if !slices.Equal(steps, stepOrder) || record.Failed != nil || record.WebConsoleSessionID != "sess-1" || record.ThreadID != "thread-1" || record.InputRevision != first.InputRevision {
 		t.Fatalf("LAUNCH.json = %+v", record)
 	}
 	kernel, _ := os.ReadFile(filepath.Join(r.research, "cohorts", prepared, home.KernelFile))
@@ -858,6 +913,34 @@ func TestAPreparedPacketLaunchesAndEveryStepIsRecorded(t *testing.T) {
 	r.reader.states[handRun] = home.StateStopped
 	if _, err := r.service.Launch(context.Background(), handRun, Choices{AssertNeverStarted: true}); !errors.Is(err, home.ErrRefused) || !strings.Contains(err.Error(), handRun+" is stopped, not prepared; relaunch it as a new commission") {
 		t.Fatalf("relaunching a commission that already ran: err = %v, want refused", err)
+	}
+}
+
+func TestLaunchRetainsAdmittedFailureCause(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		cause string
+		plant func(*rig)
+	}{
+		{name: "operator choice", cause: "operator_decision", plant: func(r *rig) {
+			r.codex.choiceAfterStance = true
+		}},
+		{name: "dependency failed", cause: "infrastructure_failure", plant: func(r *rig) {
+			r.codex.goalsErr = errors.New("database unavailable")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			tc.plant(r)
+			if _, err := r.service.Launch(context.Background(), prepared, Choices{}); err != nil {
+				t.Fatal(err)
+			}
+			r.wait(t, prepared)
+			got := r.launchFile(t, prepared).Failed
+			if got == nil || got.Cause != tc.cause || got.Operation != "research.launch" || got.Target != "research-desk:commission/"+prepared {
+				t.Fatalf("retained failure = %+v, want %s and the admitted launch coordinates", got, tc.cause)
+			}
+		})
 	}
 }
 
@@ -1067,12 +1150,19 @@ func TestSupersedingStopsTheOldSupervisorFirstAndRecordsBothSides(t *testing.T) 
 func TestDelegatedLaunchChecksEverySupersededTargetBeforeEffects(t *testing.T) {
 	r := newRig(t)
 	r.sharing()
-	p := identity.Principal{Kind: identity.ActorAgent, Subject: "research-requester", Verified: true, Scopes: []string{"research-desk:write"}, Grant: &identity.OperationGrant{
+	p := identity.Principal{Kind: identity.ActorAgent, Subject: "research-requester", Verified: true, Source: identity.SourceAgentProvenance, Scopes: []string{"research-desk:write"}, Grant: &identity.OperationGrant{
 		ID: "approved", Approver: "operator", ExpiresAt: time.Now().Add(time.Hour),
 		Operations: []string{"research.launch", "research.control"}, Targets: []string{"research-desk:commission/" + prepared},
 	}}
 	ctx := identity.WithPrincipal(context.Background(), p)
 	ch := Choices{Resolutions: map[string]Resolution{handRun: Supersede}}
+	pre, preErr := r.service.PreflightCommission(ctx, prepared, ch)
+	var refusal *wire.OperationFailure
+	if preErr != nil || !pre.Launchable() || pre.Authority == nil ||
+		!errors.As(pre.Authority.Err, &refusal) || refusal.Cause != wire.OutsideScope ||
+		refusal.Operation != "research.control" || refusal.Target != "research-desk:commission/"+handRun {
+		t.Fatalf("preflight = %+v, error = %v", pre, preErr)
+	}
 	_, err := r.service.Launch(ctx, prepared, ch)
 	if !errors.Is(err, authn.ErrOperation) || !strings.Contains(err.Error(), "research-desk:commission/"+handRun) {
 		t.Fatalf("unapproved supersession must request its own target: %v", err)
@@ -1089,8 +1179,27 @@ func TestDelegatedLaunchChecksEverySupersededTargetBeforeEffects(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.wait(t, prepared)
-	if r.launchFile(t, prepared).Failed != nil {
-		t.Fatalf("approved launch failed: %+v", r.launchFile(t, prepared).Failed)
+	launched := r.launchFile(t, prepared)
+	if launched.Failed != nil {
+		t.Fatalf("approved launch failed: %+v", launched.Failed)
+	}
+	old := r.launchFile(t, handRun)
+	if len(old.Controls) == 0 {
+		t.Fatal("superseded commission has no effect receipt")
+	}
+	for _, effect := range []struct {
+		authority *home.EffectAuthority
+		op, id    string
+	}{
+		{launched.Authority, "research.launch", prepared},
+		{old.Controls[len(old.Controls)-1].Authority, "research.control", handRun},
+	} {
+		a := effect.authority
+		if a == nil || a.Source != "agent_provenance" || a.ActorKind != "agent" || a.ActorID != "research-requester" ||
+			a.GrantID != "approved" || a.Operation != effect.op || a.Target != "research-desk:commission/"+effect.id ||
+			!a.CheckedAt.Equal(r.service.Clock.Now()) {
+			t.Fatalf("authority for %s on %s = %+v", effect.op, effect.id, a)
+		}
 	}
 }
 
@@ -1439,6 +1548,10 @@ func TestControlsActOnlyOnAnOpenWindowAndAreRecorded(t *testing.T) {
 	if record.LaunchedBy != "hand" || record.WebConsoleSessionID != "sess-1" || len(record.Controls) != 1 || record.Controls[0].Action != ActPause {
 		t.Fatalf("LAUNCH.json = %+v", record)
 	}
+	a := record.Controls[0].Authority
+	if record.Authority != nil || a == nil || a.Source != "local_operator_access" || a.ActorID != "" || a.GrantID != "" {
+		t.Fatalf("hand launch or local control was assigned a fabricated actor: %+v", record)
+	}
 
 	r.reader.states[handRun] = home.StateStopped
 	before := len(r.codex.typed())
@@ -1453,6 +1566,50 @@ func TestControlsActOnlyOnAnOpenWindowAndAreRecorded(t *testing.T) {
 	}
 	if _, err := r.service.Control(ctx, handRun, ActStop, ""); !errors.Is(err, home.ErrRefused) {
 		t.Fatalf("control after discard: err = %v, want refused", err)
+	}
+}
+
+type operationAuthorityFunc func(context.Context, identity.Principal, string, string, string) error
+
+func (f operationAuthorityFunc) AuthorizeOperation(ctx context.Context, p identity.Principal, capability, operation, target string) error {
+	return f(ctx, p, capability, operation, target)
+}
+
+func TestControlRechecksAuthorityBeforeTypingAndRetainsExactReceipt(t *testing.T) {
+	r := newRig(t)
+	r.reader.states[handRun] = home.StateLive
+	r.reader.sessions[handRun] = "sess-1"
+	r.codex.goals = []home.Goal{{ThreadID: "thread-1", Objective: "k", Status: "active"}}
+	target := "research-desk:commission/" + handRun
+	p := identity.Principal{Kind: identity.ActorAgent, Subject: "run-control", Verified: true, Source: identity.SourceAgentProvenance, Scopes: []string{"research-desk:write"},
+		Grant: &identity.OperationGrant{ID: "control-grant", Approver: "operator", Operations: []string{"research.control"}, Targets: []string{target}, ExpiresAt: time.Now().Add(time.Hour)}}
+	ctx := identity.WithPrincipal(context.Background(), p)
+	checks := 0
+	revoked := authn.WithRequestOperationAuthority(ctx, operationAuthorityFunc(func(_ context.Context, actor identity.Principal, capability, op, gotTarget string) error {
+		checks++
+		if actor.Subject != p.Subject || capability != "research-desk:write" || op != "research.control" || gotTarget != target {
+			t.Fatalf("invalid operation admission: actor=%s capability=%s operation=%s target=%s", actor.Subject, capability, op, gotTarget)
+		}
+		if checks > 1 {
+			return authn.ErrOperation
+		}
+		return nil
+	}))
+	if _, err := r.service.Control(revoked, handRun, ActPause, ""); !errors.Is(err, authn.ErrOperation) || checks != 2 || len(r.codex.typed()) != 0 {
+		t.Fatalf("revoked control: err=%v checks=%d typed=%v", err, checks, r.codex.typed())
+	}
+	if _, err := os.Stat(filepath.Join(r.research, "cohorts", handRun, home.LaunchFile)); !os.IsNotExist(err) {
+		t.Fatalf("revoked control recorded an effect: %v", err)
+	}
+	out, err := r.service.Control(ctx, handRun, ActPause, "")
+	if err != nil || out.GoalStatus != "paused" {
+		t.Fatalf("authorized pause = %+v, %v", out, err)
+	}
+	record := r.launchFile(t, handRun)
+	a := record.Controls[0].Authority
+	if a == nil || a.ActorID != p.Subject || a.GrantID != "control-grant" || a.Operation != "research.control" ||
+		a.Target != target || !a.CheckedAt.Equal(r.service.Clock.Now()) {
+		t.Fatalf("authority = %+v", a)
 	}
 }
 

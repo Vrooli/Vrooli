@@ -2,6 +2,7 @@ package launch
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -28,12 +29,17 @@ type service struct {
 	launchconnect.UnimplementedLaunchServiceHandler
 	preflight *launchv1.PreflightRequest
 	build     *launchv1.BuildRequest
+	managed   *launchv1.RegisterManagedComparisonRequest
 	control   *launchv1.ControlRequest
 	launch    *launchv1.LaunchRequest
+	err       error
 }
 
 func (s *service) Launch(_ context.Context, req *connect.Request[launchv1.LaunchRequest]) (*connect.Response[launchv1.LaunchResponse], error) {
 	s.launch = req.Msg
+	if s.err != nil {
+		return nil, s.err
+	}
 	return connect.NewResponse(&launchv1.LaunchResponse{Launch: &launchv1.LaunchRecord{CommissionId: req.Msg.CommissionId, Supersedes: []string{"programme-three-20261111"}}}), nil
 }
 
@@ -53,9 +59,39 @@ func (s *service) Build(_ context.Context, req *connect.Request[launchv1.BuildRe
 	return connect.NewResponse(&launchv1.BuildResponse{Packet: &launchv1.PacketResult{Ok: true, Written: true, CommissionId: "programme-five-20261112", Folder: "/r/cohorts/programme-five-20261112"}}), nil
 }
 
+func (s *service) RegisterManagedComparison(_ context.Context, req *connect.Request[launchv1.RegisterManagedComparisonRequest]) (*connect.Response[launchv1.RegisterManagedComparisonResponse], error) {
+	s.managed = req.Msg
+	return connect.NewResponse(&launchv1.RegisterManagedComparisonResponse{
+		CommissionId: req.Msg.CommissionId, PlanPath: "/r/cohorts/managed-window/MANAGED-PLAN.json",
+		RegisteredAt: "2026-12-07T12:00:00Z", RegistrationSha256: strings.Repeat("a", 64),
+		Authority: &launchv1.EffectAuthority{Operation: "research.launch", Target: "research-desk:commission/managed-window", GrantId: "launch-grant"},
+	}), nil
+}
+
 func (s *service) Control(_ context.Context, req *connect.Request[launchv1.ControlRequest]) (*connect.Response[launchv1.ControlResponse], error) {
 	s.control = req.Msg
+	if s.err != nil {
+		return nil, s.err
+	}
 	return connect.NewResponse(&launchv1.ControlResponse{GoalStatus: "paused", Message: "pause done; goal paused", Launch: &launchv1.LaunchRecord{Path: "/r/LAUNCH.json"}}), nil
+}
+
+func TestLaunchAndControlReturnOwnerFailureEvidenceInJSON(t *testing.T) {
+	refusal := connect.NewError(connect.CodeUnavailable, errors.New("authority verifier unavailable"))
+	refusal.Meta().Set("Research-Desk-Failure-Cause", "authority_unavailable")
+	refusal.Meta().Set("Research-Desk-Operation", "research.control")
+	refusal.Meta().Set("Research-Desk-Target", "research-desk:commission/one")
+	for _, args := range [][]string{{"launch", "one"}, {"control", "one", "retry-goal"}} {
+		t.Run(args[0], func(t *testing.T) {
+			cmd, core := command(t, &service{err: refusal}, args[0])
+			out, err := cliapptest.RunCommand(t, cmd, core, append(args[1:], "--json")...)
+			require.ErrorContains(t, err, "authority verifier unavailable")
+			require.JSONEq(t, `{"operation_failure":{"cause":"authority_unavailable","operation":"research.control","target":"research-desk:commission/one"}}`, out)
+			out, err = cliapptest.RunCommand(t, cmd, core, args[1:]...)
+			require.ErrorContains(t, err, "authority verifier unavailable")
+			require.Empty(t, out)
+		})
+	}
 }
 
 func command(t *testing.T, svc *service, name string) (cliapp.Command, *cliapp.ScenarioApp) {
@@ -83,7 +119,7 @@ func TestPreflightSendsAFileAsASpecAndAWordAsACommission(t *testing.T) {
 	out, err := cliapptest.RunCommand(t, cmd, core, spec)
 	require.NoError(t, err)
 	require.Equal(t, `{"topics":["niche-book-production"]}`, svc.preflight.GetSpecJson())
-	require.Contains(t, out, "Not launchable (1 blocker(s))")
+	require.Contains(t, out, "Packet blocked (1 blocker(s))")
 	require.Contains(t, out, "BLOCK niche-book-production · programme-three-20261111 (live)")
 
 	require.Contains(t, out, "choose --supersede programme-three-20261111 or --alongside programme-three-20261111; recommended: none: it is live: the operator chooses")
@@ -136,6 +172,21 @@ func TestRelaunchAndBuildUseTheirSources(t *testing.T) {
 	require.ErrorContains(t, err, "FILE-CONTRACT.md §2")
 }
 
+func TestManagedComparisonRegistrationUsesTheAuthorizedServiceOperation(t *testing.T) {
+	svc := &service{}
+	cmd, core := command(t, svc, "register-managed-comparison")
+	spec := filepath.Join(t.TempDir(), "comparison.json")
+	contents := `{"windows":["managed-window"],"pairs":[]}`
+	require.NoError(t, os.WriteFile(spec, []byte(contents), 0o600))
+	out, err := cliapptest.RunCommand(t, cmd, core, "managed-window", spec)
+	require.NoError(t, err)
+	require.Equal(t, "managed-window", svc.managed.GetCommissionId())
+	require.Equal(t, contents, svc.managed.GetSpecJson())
+	require.Contains(t, out, "Managed comparison plan locked for managed-window")
+	require.Contains(t, out, "research.launch on research-desk:commission/managed-window")
+	require.Contains(t, out, strings.Repeat("a", 64))
+}
+
 // [REQ:RD-P0-012]
 func TestControlWordsAndWindDown(t *testing.T) {
 	svc := &service{}
@@ -176,4 +227,30 @@ func TestPreflightPrintsOwnerReadingAndThePacketsOwnState(t *testing.T) {
 	for _, want := range []string{"owner-start:ai-video reads 92000 bytes", "flag: the ai-video mission", "/r/cohorts/x/STATE.md (start only), verbatim:", "    | Do not start yet."} {
 		require.Contains(t, out, want)
 	}
+}
+
+func TestPreflightPrintsPacketReadinessWithDeniedAuthority(t *testing.T) {
+	r := preflightReport(nil, &launchv1.PreflightResponse{
+		Launchable: true,
+		LaunchAuthority: &launchv1.LaunchAuthority{
+			State: launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_DENIED, Operation: "research.control",
+			Target: "research-desk:commission/old", Cause: "outside_scope",
+		},
+	})
+	require.Contains(t, r.Summary[0], "Packet ready")
+	require.Contains(t, r.Summary[1], "authority denied: research.control on research-desk:commission/old (outside_scope)")
+}
+
+func TestLaunchStatusAndControlPrintRetainedAuthority(t *testing.T) {
+	r := &launchv1.LaunchRecord{Path: "/r/LAUNCH.json", Authority: &launchv1.EffectAuthority{
+		Source: "agent_provenance", ActorKind: "agent", ActorId: "run-launch", GrantId: "launch-grant",
+		Operation: "research.launch", Target: "research-desk:commission/one",
+	}, Controls: []*launchv1.ControlRecord{{Action: "pause", Authority: &launchv1.EffectAuthority{
+		Source: "agent_provenance", ActorKind: "agent", ActorId: "run-control", GrantId: "control-grant",
+		Operation: "research.control", Target: "research-desk:commission/one",
+	}}}}
+	status := statusReport(nil, &launchv1.GetLaunchResponse{Launch: r})
+	require.Contains(t, strings.Join(status.Results, "\n"), "run-launch · grant launch-grant · research.launch on research-desk:commission/one")
+	control := controlReport(nil, &launchv1.ControlResponse{Launch: r})
+	require.Contains(t, strings.Join(control.Summary, "\n"), "run-control · grant control-grant · research.control on research-desk:commission/one")
 }

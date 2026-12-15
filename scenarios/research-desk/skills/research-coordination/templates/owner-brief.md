@@ -1,19 +1,19 @@
 # Owner brief
 
-Send each owner a fresh brief with `fork_turns=none`, filled from their card and the charter.
+Use `fork_turns=none` and the owner name from the plan.
 
 ```text
-Own [topic and ordered workstreams]. Start with [absolute work/<ID>/BRIEF.md and Read first].
+Own [topic]/[workstream ID]. Read `research-desk model explain --topic [topic]`, [absolute brief path] and [Read first].
 [Copy operator stance and card notes verbatim. Include relevant feedback, its source and inspected images.]
-[Absolute MISSION.md]. Carry Mode, Real boundaries, Not this and the charter's Shared machine rules. Read adaptive-research [path]. Its stop rules govern. Re-read the mission and brief after each checkpoint and compaction.
+[Absolute MISSION.md]. Carry Mode, Real boundaries and Not this. Read adaptive-research [path]; its rules govern. Re-read them and the explain line after each checkpoint and compaction.
 
-Allocation [full estimate, allowance, bounded slice and hours, primary owner and helper handoff]. Run the topic's allocation command before work and save its receipt under evidence/. For design delivery, use tools/delivery-gate/delivery_gate.py allocate and pass that receipt to gate begin --allocation.
+Use the owner lifetime and handoff in [LONG_EFFORT_DESIGN.md §3](../../../../../docs/agent-system/LONG_EFFORT_DESIGN.md#3-effort-scheduler-and-owner-contract); use the plan's effort and model pace for the outcome. For design delivery, run tools/delivery-gate/delivery_gate.py allocate and pass that receipt to gate begin --allocation.
 
-Build and prove on real targets. Integrate shared work and remove what you replace. Give parallel workers fresh briefs with hours-long outcomes. Use native sub-agents or vrooli agent launch --runner codex with the brief path.
+Prove on real targets and remove paths you replace. Give workers outcomes sized under [LONG_EFFORT_DESIGN.md §3](../../../../../docs/agent-system/LONG_EFFORT_DESIGN.md#3-effort-scheduler-and-owner-contract) and names `[your name minus owner]<role>`.
 
-[Absolute run folder]. Keep run receipts, screenshots and logs under evidence/ and reusable fixtures beside tests. Register review-ready versions with tools/deliverable-records/deliverable_records.py register --runtime-home [runtime home] --owner [topic, direct run, work or support folder] --record [manifest input]. For a manifest-bound closeout, register in the contracted workstream folder. Send the manifest and exact test result.
+Readings come from tools, never by hand: run a Reach check with `model_checks.py run --topic [topic] --check <id>`, never typed; `model.py reading` only with a source file that proves the value. Register every kept whole version, unrated, with tools/deliverable-records/deliverable_records.py register --runtime-home [runtime home] --owner [topic, direct run, work or support folder] --record [manifest input]: a listed kind, a one-line summary, the income line it serves, a new version of the same ID for a revision and the title "[work] · [part]" for a part; for a manifest-bound closeout, in the contracted workstream folder, sending the manifest and exact test result. Critics read `deliverable_records.py anchors --topic [topic folder]`; for a film, through a tools/media-production/film_scorecard.py packet.
 
-Keep CHECKPOINT.md under 30 KB with changed, verified, remaining, unverified, measured paths, scorecard movement and Started. Run python3 -I [F] diff --baseline [B] --keep-file [K] before messages or GPU work. Stop what you start. Review new Wanted lines if named.
+[Absolute run folder]. Keep receipts, screenshots and logs under evidence/ and reusable fixtures beside tests. At each checkpoint record one line: `model.py move --topic [topic] --ws [ID] --did <move> [--reason <why, when not the rule's move>]`. Keep CHECKPOINT.md under 30 KB: changed, verified, remaining, unverified, Started. Stop what you start; the machine is the steward's to watch. Review new Wanted lines if named.
 
-Message once for the plan with first-hour work, and for a showcase, operator decision or unmet need. Send a ready-to-run decision brief with ID and recommendation. Return after a showcase or about six hours. Follow the adaptive-research fallback and waiting rules.
+Message the first-hour plan, finish-line proof or a need. Give decisions an ID, recommendation and ready-to-run brief.
 ```

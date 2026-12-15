@@ -1,5 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { AsyncBoundary } from "@vrooli/react-component-library/AsyncBoundary/1.0.12";
+import { AsyncBoundary } from "@vrooli/react-component-library/AsyncBoundary/1";
 import { Alert } from "@vrooli/react-component-library/Alert/1";
 import type { ReactNode } from "react";
 

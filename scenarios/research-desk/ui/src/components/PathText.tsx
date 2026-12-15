@@ -1,4 +1,4 @@
-import { FilePath } from "@vrooli/react-component-library/FilePath/1.0.6";
+import { FilePath } from "@vrooli/react-component-library/FilePath/1";
 
 import { strings } from "../consts/strings";
 import { useResearchHome } from "../hooks/useResearchHome";

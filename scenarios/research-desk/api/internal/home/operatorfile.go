@@ -16,6 +16,7 @@ import (
 const (
 	EntryDirection = "direction"
 	EntryWindDown  = "wind-down"
+	EntryReviewDue = "review-due"
 	EntryAnswer    = "answer"
 	EntryVerdict   = "verdict"
 	// EntryDelivered records that the desk delivered a needs-you item;
@@ -94,7 +95,7 @@ func (e Entry) Heading() string {
 	return "### " + e.At.UTC().Format(EntryTimeLayout) + " · " + kind + " · via " + e.Via
 }
 
-var entryHeading = regexp.MustCompile(`^### (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)) · (direction|wind-down|(?:answer|delivered) [A-Z0-9][A-Z0-9_-]{0,127}|verdict ` + NamePattern + `) · via (desk|hub|hand)$`)
+var entryHeading = regexp.MustCompile(`^### (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)) · (direction|wind-down|review-due|(?:answer|delivered) [A-Z0-9][A-Z0-9_-]{0,127}|verdict ` + NamePattern + `) · via (desk|hub|hand)$`)
 
 // CheckEntryText refuses text a supervisor should not have to read in
 // OPERATOR.md: over max characters (limits.json entry_chars_max: the

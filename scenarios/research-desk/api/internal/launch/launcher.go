@@ -103,8 +103,9 @@ func (l *Launcher) poll() time.Duration {
 
 // Texts are the two messages a launch sends.
 type Texts struct {
-	Stance string
-	Kernel string
+	Stance       string
+	Kernel       string
+	beforeEffect func() error
 }
 
 // Settings are the supervisor's model and reasoning effort, and how long its
@@ -160,16 +161,18 @@ type StepError struct {
 	Err  error
 }
 
+var errOperatorChoice = errors.New("operator choice required in Web Console")
+
 func (e *StepError) Error() string { return e.Step + ": " + e.Err.Error() }
 func (e *StepError) Unwrap() error { return e.Err }
 
 // failure splits a launch error into the step it stopped at and the reason.
-func failure(err error) (step, reason string) {
+func failure(err error) (step string, cause error) {
 	var stepErr *StepError
 	if errors.As(err, &stepErr) {
-		return stepErr.Step, stepErr.Err.Error()
+		return stepErr.Step, stepErr.Err
 	}
-	return StepCreated, err.Error()
+	return StepCreated, err
 }
 
 // Run creates the session, sends the stance, waits for "ready", sets the goal
@@ -190,9 +193,14 @@ func (l *Launcher) Run(ctx context.Context, spec SessionSpec, texts Texts, setti
 		spec.WorkingDir = l.WorkingDir
 	}
 	p := l.patience()
+	if texts.beforeEffect != nil {
+		if err := texts.beforeEffect(); err != nil {
+			return &StepError{StepCreated, err}
+		}
+	}
 	id, err := l.Terminal.Create(ctx, spec)
 	if err != nil {
-		return &StepError{StepCreated, err}
+		return &StepError{StepCreated, home.Cause(home.ErrUnavailable, err)}
 	}
 	steps := []struct {
 		name string
@@ -206,6 +214,11 @@ func (l *Launcher) Run(ctx context.Context, spec SessionSpec, texts Texts, setti
 		{StepGoalVerified, func() (string, error) { return l.awaitGoal(ctx, id, kernel, p.Goal) }},
 	}
 	for i, step := range steps {
+		if texts.beforeEffect != nil && (step.name == StepStanceSent || step.name == StepGoalSent) {
+			if err := texts.beforeEffect(); err != nil {
+				return &StepError{step.name, err}
+			}
+		}
 		thread, err := step.do()
 		if err != nil && step.name == StepGoalSent {
 			// Typing the goal goes through Web Console; the goal itself is
@@ -231,7 +244,7 @@ func (l *Launcher) Run(ctx context.Context, spec SessionSpec, texts Texts, setti
 func (l *Launcher) confirmGoal(ctx context.Context, id, kernel string, within time.Duration, sendErr error, progress Progress, verified string) error {
 	thread, err := l.awaitGoal(ctx, id, kernel, within)
 	if err != nil {
-		return &StepError{StepGoalSent, fmt.Errorf("%w; and %v", sendErr, err)}
+		return &StepError{StepGoalSent, fmt.Errorf("%w; and %w", sendErr, err)}
 	}
 	if err := progress(StepGoalSent, id, ""); err != nil {
 		return &StepError{StepGoalSent, err}
@@ -247,21 +260,21 @@ func (l *Launcher) confirmGoal(ctx context.Context, id, kernel string, within ti
 // part of the typing burst (measured on the first launch test).
 func (l *Launcher) enter(ctx context.Context, id, text string, paste bool) error {
 	if err := l.Terminal.Type(ctx, id, text, paste); err != nil {
-		return err
+		return home.Cause(home.ErrUnavailable, err)
 	}
 	if err := l.settle(ctx, id); err != nil {
 		return err
 	}
 	for range 2 {
 		if err := l.Terminal.Keys(ctx, id, Enter); err != nil {
-			return err
+			return home.Cause(home.ErrUnavailable, err)
 		}
 		if err := l.settle(ctx, id); err != nil {
 			return err
 		}
 		screen, err := l.Terminal.Screen(ctx, id)
 		if err != nil {
-			return err
+			return home.Cause(home.ErrUnavailable, err)
 		}
 		if !holds(screen, text) {
 			return nil
@@ -276,7 +289,7 @@ func (l *Launcher) settle(ctx context.Context, id string) error {
 		return err
 	}
 	_, err := l.Terminal.WaitIdle(ctx, id, time.Second, 5*time.Second)
-	return err
+	return home.Cause(home.ErrUnavailable, err)
 }
 
 // awaitComposer waits until Codex shows its input row (and, when ready is
@@ -294,7 +307,7 @@ func (l *Launcher) awaitComposer(ctx context.Context, id string, within time.Dur
 			}
 			readErr = err
 		} else if exited {
-			return errors.New("the session's terminal exited; Codex did not start (see the session in Web Console)")
+			return home.Cause(home.ErrUnavailable, errors.New("the session's terminal exited; Codex did not start (see the session in Web Console)"))
 		} else if last, err = l.Terminal.Screen(ctx, id); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -317,15 +330,15 @@ func (l *Launcher) awaitComposer(ctx context.Context, id string, within time.Dur
 	}
 	switch {
 	case choice != "":
-		return fmt.Errorf("Codex is showing a choice (%q); answer it in Web Console, discard this commission and relaunch", choice)
+		return home.Cause(errOperatorChoice, fmt.Errorf("Codex is showing a choice (%q); answer it in Web Console, discard this commission and relaunch", choice))
 	case ready:
 		if readErr != nil {
-			return fmt.Errorf("could not read Web Console while waiting for Codex to reply \"ready\" within %s: %w", within, readErr)
+			return home.Cause(home.ErrUnavailable, fmt.Errorf("could not read Web Console while waiting for Codex to reply \"ready\" within %s: %w", within, readErr))
 		}
 		return fmt.Errorf("Codex did not reply \"ready\" within %s; last line: %q", within, lastLine(last))
 	default:
 		if readErr != nil {
-			return fmt.Errorf("could not read Web Console while waiting for Codex input within %s: %w", within, readErr)
+			return home.Cause(home.ErrUnavailable, fmt.Errorf("could not read Web Console while waiting for Codex input within %s: %w", within, readErr))
 		}
 		return fmt.Errorf("Codex did not show its input row within %s; last line: %q", within, lastLine(last))
 	}
@@ -347,7 +360,7 @@ func (l *Launcher) awaitGoal(ctx context.Context, id, kernel string, within time
 		}
 		if time.Now().After(deadline) {
 			if err != nil {
-				return "", fmt.Errorf("read the session's goals_1.sqlite: %w", err)
+				return "", home.Cause(home.ErrUnavailable, fmt.Errorf("read the session's goals_1.sqlite: %w", err))
 			}
 			return "", fmt.Errorf("no goal with the kernel as its objective appeared within %s (%d goal row(s) in the session)", within, len(goals))
 		}
@@ -363,7 +376,7 @@ func (l *Launcher) awaitGoal(ctx context.Context, id, kernel string, within time
 func (l *Launcher) GoalStatus(ctx context.Context, t Target) (string, error) {
 	goals, err := l.Sessions.SessionGoals(ctx, t.Session)
 	if err != nil {
-		return "", fmt.Errorf("read goals_1.sqlite of session %s: %w", t.Session, err)
+		return "", home.Cause(home.ErrUnavailable, fmt.Errorf("read goals_1.sqlite of session %s: %w", t.Session, err))
 	}
 	for _, g := range goals {
 		if g.ThreadID == t.Thread {
@@ -445,9 +458,12 @@ func (l *Launcher) Pause(ctx context.Context, t Target) (string, error) {
 }
 
 // Resume types /goal resume and returns the status once it is no longer
-// paused or blocked: active, or complete when the goal finishes at once.
+// paused, blocked or limited: active, or complete when the goal finishes at
+// once. A goal still limited after Patience.Status is returned as it is.
 func (l *Launcher) Resume(ctx context.Context, t Target) (string, error) {
-	return l.goalCommand(ctx, t, "resume", func(s string) bool { return s != "" && s != "paused" && s != "blocked" })
+	return l.goalCommand(ctx, t, "resume", func(s string) bool {
+		return s != "" && s != "paused" && s != "blocked" && s != "usage_limited" && s != "budget_limited"
+	})
 }
 
 func (l *Launcher) goalCommand(ctx context.Context, t Target, sub string, done func(string) bool) (string, error) {
@@ -477,8 +493,17 @@ func (l *Launcher) AwaitStatus(ctx context.Context, t Target, done func(string) 
 
 // ResendStance pastes the stance again and submits it.
 func (l *Launcher) ResendStance(ctx context.Context, t Target, stance string) error {
+	return l.resendStance(ctx, t, stance, nil)
+}
+
+func (l *Launcher) resendStance(ctx context.Context, t Target, stance string, check func() error) error {
 	if err := l.Ready(ctx, t); err != nil {
 		return err
+	}
+	if check != nil {
+		if err := check(); err != nil {
+			return err
+		}
 	}
 	return l.enter(ctx, t.Session, strings.TrimSpace(stance), true)
 }
@@ -487,7 +512,7 @@ func (l *Launcher) ResendStance(ctx context.Context, t Target, stance string) er
 // The service must first prove that the exact target thread has no goal row;
 // this method then checks the shown thread is idle before sending the same
 // kernel again and waits for that exact objective to appear.
-func (l *Launcher) RetryGoal(ctx context.Context, t Target, kernel string) (string, bool, error) {
+func (l *Launcher) RetryGoal(ctx context.Context, t Target, kernel string, check func() error) (string, bool, error) {
 	kernel = strings.TrimSpace(kernel)
 	if existing, err := l.matchingGoal(ctx, t, kernel); err != nil {
 		return "", false, err
@@ -503,6 +528,11 @@ func (l *Launcher) RetryGoal(ctx context.Context, t Target, kernel string) (stri
 		return "", false, err
 	} else if existing {
 		return t.Thread, false, nil
+	}
+	if check != nil {
+		if err := check(); err != nil {
+			return "", false, err
+		}
 	}
 	if err := l.enter(ctx, t.Session, "/goal "+kernel, false); err != nil {
 		return "", false, err

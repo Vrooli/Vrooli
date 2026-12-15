@@ -25,6 +25,8 @@ func Error(logger *log.Logger, op string, err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case FailureOf(err) == AuthorityUnavailable, FailureOf(err) == InfrastructureFailure && !errors.Is(err, home.ErrRefused):
+		code = connect.CodeUnavailable
 	case errors.As(err, &cerr):
 		return err
 	case errors.Is(err, ErrNotOperator), errors.Is(err, authn.ErrOperation), errors.Is(err, authn.ErrCapability):
@@ -44,6 +46,10 @@ func Error(logger *log.Logger, op string, err error) error {
 		logger.Printf("%s: %v", op, err)
 	}
 	out := connect.NewError(code, err)
+	var failure *OperationFailure
+	if errors.As(err, &failure) {
+		SetFailureEvidence(out.Meta(), string(failure.Cause), failure.Operation, failure.Target)
+	}
 	if command := home.Command(err); command != "" {
 		if detail, derr := connect.NewErrorDetail(&sharedv1.CommandHint{Command: command}); derr == nil {
 			out.AddDetail(detail)

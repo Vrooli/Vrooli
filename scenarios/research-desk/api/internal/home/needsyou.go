@@ -198,6 +198,7 @@ func (it *NeedsYouItem) field(line string) {
 			if m[1] == ReservedOption {
 				// The recipient's own words are never a recommendation.
 				it.Recommended = nil
+				it.RecommendedProblem = `Recommended key "other" is not offered; fix the Recommended key or add it to Options`
 			}
 		} else {
 			it.RecommendedProblem = "malformed Recommended line; use Recommended: <key> — <label>"

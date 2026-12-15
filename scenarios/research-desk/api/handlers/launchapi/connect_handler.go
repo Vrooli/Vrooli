@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"path/filepath"
 	"strings"
 
@@ -24,8 +25,9 @@ import (
 // Deps wires the launch handler.
 type Deps struct {
 	// ResearchDir locates each commission's LAUNCH.json.
-	ResearchDir string
-	Service     *launch.Service
+	ResearchDir     string
+	Service         *launch.Service
+	ManagedApproval http.HandlerFunc
 	// Automatic says how a launch reaches Web Console (the access, in
 	// words), or why it cannot.
 	Automatic func(ctx context.Context) (string, error)
@@ -125,18 +127,23 @@ func (h *handler) Preflight(ctx context.Context, req *connect.Request[launchv1.P
 		return nil, h.fail("preflight", err)
 	}
 	var p launch.Preflight
+	var id string
 	switch t := req.Msg.GetTarget().(type) {
 	case *launchv1.PreflightRequest_SpecJson:
 		p, err = h.deps.Service.PreflightSpec(ctx, []byte(t.SpecJson), ch)
 	case *launchv1.PreflightRequest_CommissionId:
-		p, err = h.deps.Service.PreflightCommission(ctx, t.CommissionId, ch)
+		id = t.CommissionId
+		p, err = h.deps.Service.PreflightCommission(ctx, id, ch)
 	default:
 		return nil, h.fail("preflight", home.Cause(home.ErrInvalid, errors.New("give spec_json or commission_id")))
 	}
 	if err != nil {
 		return nil, h.fail("preflight", err)
 	}
-	resp := &launchv1.PreflightResponse{Packet: packet(p.Packet), Topics: verdicts(p.Verdicts), Launchable: p.Launchable(), Blockers: p.Blockers, OwnerReading: wire.ReadSets(p.OwnerReading)}
+	resp := &launchv1.PreflightResponse{
+		Packet: packet(p.Packet), Topics: verdicts(p.Verdicts), Launchable: p.Launchable(),
+		Blockers: p.Blockers, OwnerReading: wire.ReadSets(p.OwnerReading), LaunchAuthority: launchAuthority(id, p.Authority),
+	}
 	if e := p.PacketState; e != nil {
 		resp.PacketState = &launchv1.StateExcerpt{Path: e.Path, Text: e.Text, Truncated: e.Truncated, Reason: e.Reason}
 	}
@@ -144,6 +151,29 @@ func (h *handler) Preflight(ctx context.Context, req *connect.Request[launchv1.P
 		resp.NeverStarted = wire.NeverStarted(p.NeverStarted)
 	}
 	return connect.NewResponse(resp), nil
+}
+
+func launchAuthority(id string, observed *launch.LaunchAuthority) *launchv1.LaunchAuthority {
+	if observed == nil {
+		return &launchv1.LaunchAuthority{State: launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_NO_TARGET}
+	}
+	out := &launchv1.LaunchAuthority{
+		State: launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_ADMITTED, CheckedAt: wire.Timestamp(observed.CheckedAt),
+		Operation: "research.launch", Target: "research-desk:commission/" + id,
+	}
+	if observed.Err == nil {
+		return out
+	}
+	out.State = launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_UNAVAILABLE
+	var failure *wire.OperationFailure
+	if errors.As(observed.Err, &failure) {
+		out.Operation, out.Target, out.Cause = failure.Operation, failure.Target, string(failure.Cause)
+		switch failure.Cause {
+		case wire.OutsideScope, wire.GrantRequired, wire.OperatorDecision:
+			out.State = launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_DENIED
+		}
+	}
+	return out
 }
 
 func (h *handler) Build(ctx context.Context, req *connect.Request[launchv1.BuildRequest]) (*connect.Response[launchv1.BuildResponse], error) {
@@ -164,6 +194,22 @@ func (h *handler) Build(ctx context.Context, req *connect.Request[launchv1.Build
 		return nil, h.fail("build", err)
 	}
 	return connect.NewResponse(&launchv1.BuildResponse{Packet: packet(p.Packet), Topics: verdicts(p.Verdicts)}), nil
+}
+
+func (h *handler) RegisterManagedComparison(ctx context.Context, req *connect.Request[launchv1.RegisterManagedComparisonRequest]) (*connect.Response[launchv1.RegisterManagedComparisonResponse], error) {
+	id := req.Msg.GetCommissionId()
+	if err := wire.ResearchOperation(ctx, "research.launch", id); err != nil {
+		return nil, h.fail("authorize managed comparison registration", err)
+	}
+	registered, authority, err := h.deps.Service.RegisterManagedComparison(ctx, id, []byte(req.Msg.GetSpecJson()))
+	if err != nil {
+		return nil, h.fail("register managed comparison", err)
+	}
+	return connect.NewResponse(&launchv1.RegisterManagedComparisonResponse{
+		CommissionId: registered.CommissionID, PlanPath: registered.PlanPath,
+		RegisteredAt: registered.RegisteredAt, RegistrationSha256: registered.RegistrationSHA256,
+		Authority: effectAuthority(authority),
+	}), nil
 }
 
 func (h *handler) Launch(ctx context.Context, req *connect.Request[launchv1.LaunchRequest]) (*connect.Response[launchv1.LaunchResponse], error) {
@@ -195,7 +241,11 @@ func (h *handler) GetLaunch(ctx context.Context, req *connect.Request[launchv1.G
 	if err != nil {
 		return nil, h.fail("get launch", err)
 	}
-	return connect.NewResponse(&launchv1.GetLaunchResponse{Launch: h.record(req.Msg.GetCommissionId(), r, running)}), nil
+	resp := connect.NewResponse(&launchv1.GetLaunchResponse{Launch: h.record(req.Msg.GetCommissionId(), r, running)})
+	if r != nil && r.Failed != nil {
+		wire.SetFailureEvidence(resp.Header(), r.Failed.Cause, r.Failed.Operation, r.Failed.Target)
+	}
+	return resp, nil
 }
 
 var actions = map[launchv1.ControlAction]string{
@@ -295,6 +345,7 @@ func (h *handler) record(id string, r *home.LaunchRecord, running bool) *launchv
 	}
 	out.Path = filepath.Join(h.deps.ResearchDir, "cohorts", id, home.LaunchFile)
 	out.LaunchedBy, out.WebConsoleSessionId, out.ThreadId, out.Steps = r.LaunchedBy, r.WebConsoleSessionID, r.ThreadID, steps(r.Steps)
+	out.Authority = effectAuthority(r.Authority)
 	if r.Failed != nil {
 		out.FailedStep, out.FailedReason = r.Failed.Step, r.Failed.Reason
 	}
@@ -302,13 +353,24 @@ func (h *handler) record(id string, r *home.LaunchRecord, running bool) *launchv
 		out.DiscardedAt, out.DiscardedReason = wire.Timestamp(r.Discarded.At), r.Discarded.Reason
 	}
 	for _, c := range r.Controls {
-		out.Controls = append(out.Controls, &launchv1.ControlRecord{Action: c.Action, At: wire.Timestamp(c.At), Outcome: c.Outcome})
+		out.Controls = append(out.Controls, &launchv1.ControlRecord{Action: c.Action, At: wire.Timestamp(c.At), Outcome: c.Outcome, Authority: effectAuthority(c.Authority)})
 	}
 	out.Supersedes, out.RunAlongside, out.SupersededBy = r.Supersedes, r.RunAlongside, r.SupersededBy
 	if r.NeverStarted != nil {
 		out.NeverStarted = &launchv1.NeverStartedAssertion{At: wire.Timestamp(r.NeverStarted.At), Evidence: r.NeverStarted.Evidence}
 	}
 	return out
+}
+
+func effectAuthority(authority *home.EffectAuthority) *launchv1.EffectAuthority {
+	if authority == nil {
+		return nil
+	}
+	return &launchv1.EffectAuthority{
+		Source: authority.Source, ActorKind: authority.ActorKind, ActorId: authority.ActorID,
+		Operation: authority.Operation, Target: authority.Target, GrantId: authority.GrantID,
+		CheckedAt: wire.Timestamp(authority.CheckedAt),
+	}
 }
 
 func steps(in []home.LaunchStep) []*launchv1.LaunchStep {

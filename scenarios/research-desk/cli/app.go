@@ -38,7 +38,7 @@ func NewApp() (*App, error) {
 		BuildSourceRoot:  buildSourceRoot,
 		AllowAnonymous:   true,
 		CommandGroups: func(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
-			groups, err := domains.CommandGroups(core, manifestBytes)
+			groups, err := domains.CommandGroups(core, manifestBytes, buildSourceRoot)
 			if err != nil {
 				panic(err) // manifest/binding drift is a build defect; fail on first run
 			}

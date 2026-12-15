@@ -89,7 +89,7 @@ func TestAPageTooWideForOneDecisionGoesAsTheDesksSummaryPage(t *testing.T) {
 		t.Fatalf("one ask: %+v", r.hub.raised)
 	}
 	got := r.hub.raised[0].Explainer
-	for _, want := range []string{"<!doctype html>", "<h1>yt-dlp target choice</h1>", "Keep or propose.", "Keep it uninstalled", "Ask for a maintained target proposal", "Recommended", `data-od-answer="keep"`, "Keep yt-dlp uninstalled and continue AV5–AV7.", "settles it this way", noAnswer} {
+	for _, want := range []string{"<!doctype html>", "<h1>narration voice choice</h1>", "Keep or propose.", "Keep the current voice", "Ask for a blind voice comparison", "Recommended", `data-od-answer="keep"`, "Keep the current voice and continue AV5–AV7.", "settles it this way", noAnswer} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("the summary page holds %q:\n%s", want, got)
 		}
@@ -273,7 +273,7 @@ func TestTheLongestItemsSummaryPageFitsOneDecision(t *testing.T) {
 
 func TestAnItemThatBreaksTheGrammarSaysSoOnItsPlanRow(t *testing.T) {
 	r := newRig(t, "desk")
-	r.setItems(t, strings.Replace(items, "Options: keep — Keep it uninstalled;", "Options: keep — Keep it uninstalled; Maybe later;", 1))
+	r.setItems(t, strings.Replace(items, "Options: keep — Keep the current voice;", "Options: keep — Keep the current voice; Maybe later;", 1))
 	if why := r.step(r.pass(t), av4).Why; !strings.Contains(why, `malformed option "Maybe later"`) || !strings.Contains(why, "needs_you.py validate") {
 		t.Fatalf("the plan row names the problem and the check: %q", why)
 	}

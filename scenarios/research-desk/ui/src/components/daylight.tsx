@@ -100,10 +100,13 @@ export function Ring({
 }) {
   const clamped = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
   const toneClass = tone === "blue" ? "" : ` rd-ring--${tone}`;
+  const ringStyle: CSSProperties & { "--rd-ring-value": string } = {
+    "--rd-ring-value": `${clamped}%`,
+  };
   return (
     <span
       className={`rd-ring${toneClass}${size === "lg" ? " rd-ring--lg" : ""}`}
-      style={{ "--rd-ring-value": `${clamped}%` } as CSSProperties}
+      style={ringStyle}
       aria-hidden="true"
     >
       <b>{label}</b>
@@ -217,7 +220,9 @@ export function WeekStrip({ days, total, note }: { days: WeekDay[]; total?: numb
           <i
             key={day.key}
             data-today={day.today ? "true" : undefined}
-            style={{ blockSize: `${Math.max(6, Math.round((day.count / max) * 100))}%` }}
+            style={{
+              blockSize: `${Math.max(6, Math.round((day.count / max) * 100))}%`,
+            }}
           />
         ))}
       </div>
@@ -237,7 +242,9 @@ export function MiniBars({ values }: { values: Array<{ count: number; today?: bo
         <i
           key={n}
           data-today={v.today ? "true" : undefined}
-          style={{ blockSize: `${Math.max(18, Math.round((v.count / max) * 100))}%` }}
+          style={{
+            blockSize: `${Math.max(18, Math.round((v.count / max) * 100))}%`,
+          }}
         />
       ))}
     </span>

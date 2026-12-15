@@ -34,11 +34,6 @@ Last architect pass: 2026-11-07 · Last ambition review: 2026-11-07 ACCEPT
 
 Everything works end to end at full scale.
 
-## Workstreams
-
-| ID | Destination | Dimensions | Magnitude | Showcase | Status |
-|---|---|---|---|---|---|
-| A1 | Land the thing end to end | Dim A | 40–80 h · owner | Demo runs live | open |
 """
 README = """# Research
 
@@ -67,7 +62,8 @@ def register(owner: Path, deliverable: str, relpath: str) -> None:
     records = hy._module("records", hy.RECORDS)
     artifact = write(owner / relpath, "artifact\n")
     records.register(owner, {
-        "deliverable_id": deliverable, "version": "v1", "title": deliverable, "kind": "report", "at": "2026-11-30",
+        "deliverable_id": deliverable, "version": "v1", "title": deliverable, "kind": "report",
+        "summary": f"Registered report artifact for {deliverable}.", "at": "2026-11-30",
         "path": relpath, "provenance": {"source": "owner-evidence", "ref": "README.md"},
         "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
     })
@@ -154,10 +150,13 @@ class CleanHomeTest(unittest.TestCase):
         write(self.h.home / "topics/beta/runs/run-two-20261125/CHECKPOINT.md")
         self.assertOnly("stale-index", "navigation/RUNS.md")
 
-    def test_stale_mission_table(self):
+    def test_legacy_mission_workstreams_table_is_rejected(self):
         mission = self.h.home / "topics/beta/MISSION.md"
-        mission.write_text(mission.read_text().replace("| open |", "| active run-1 |"))
-        self.assertOnly("stale-index", "README.md")
+        mission.write_text(mission.read_text() + "\n## Workstreams\n\n| ID | Destination |\n|---|---|\n| A1 | Legacy row |\n")
+        mc = hy._module("mission_check", hy.MISSION_CHECK)
+        report = mc.check_mission("beta", mission)
+        self.assertTrue(any(error.startswith("MISSION.md still carries a Workstreams table")
+                            for error in report.errors), report.errors)
 
     def test_run_without_entry_point(self):
         write(self.h.home / "topics/beta/runs/run-two-20261125/notes.txt")

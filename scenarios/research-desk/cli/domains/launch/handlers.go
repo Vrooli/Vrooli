@@ -92,6 +92,19 @@ func (h *handlers) buildCall(ctx cliapp.OperationContext) (*launchv1.BuildRespon
 	return render.Call("build a packet", h.client.Build, &launchv1.BuildRequest{Source: &launchv1.BuildRequest_SpecJson{SpecJson: spec}, Supersedes: sup, RunAlongside: along})
 }
 
+func (h *handlers) registerManagedComparisonCall(ctx cliapp.OperationContext) (*launchv1.RegisterManagedComparisonResponse, error) {
+	id, path := ctx.Positional("commission-id"), ctx.Positional("spec-file")
+	if id == "" || path == "" {
+		return nil, fmt.Errorf("give a prepared commission id and a managed comparison JSON file")
+	}
+	spec, err := specFile(path)
+	if err != nil {
+		return nil, err
+	}
+	req := &launchv1.RegisterManagedComparisonRequest{CommissionId: id, SpecJson: spec}
+	return render.Call("register a managed comparison on "+id, h.client.RegisterManagedComparison, req)
+}
+
 func (h *handlers) launchCall(ctx cliapp.OperationContext) (*launchv1.LaunchResponse, error) {
 	sup, along := blockerChoices(ctx)
 	req := &launchv1.LaunchRequest{CommissionId: ctx.Positional("commission-id"), Supersedes: sup, RunAlongside: along, AssertNeverStarted: ctx.BoolFlag("assert-never-started")}

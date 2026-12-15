@@ -1,12 +1,14 @@
 """Tests for topic_health.py: python3 -I -m unittest discover -s . -p 'test_topic_health.py'."""
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -136,6 +138,32 @@ class TopicHealthTest(unittest.TestCase):
         self.assertIn("## agent-credentials — down (Error: request failed", text)
         self.assertIn("run binding-free programs with Program Runtime's standalone runner", text)
         self.assertIn("1 topic(s): own", text)
+
+    def modelled(self, stale: bool):
+        """The wave-1 topic models in the report's home; one STATUS certified by an older checker when `stale`."""
+        shutil.copytree(Path(__file__).resolve().parent / "testdata" / "model", self.home / "topics", dirs_exist_ok=True)
+        if stale:
+            (self.home / "topics" / "niche-book-production" / "model" / "STATUS.json").write_text(
+                json.dumps({"computed_at": "2026-12-01T00:00:00Z", "certificate": {"status": "verified", "checker_sha256": "0" * 64}}))
+
+    def test_the_report_lists_certificates_that_are_not_current(self):
+        self.modelled(stale=True)
+        c = json.loads(self.run_main("--json"))["certificates"]
+        self.assertEqual((c["state"], c["topics"]), ("ok", 4))
+        self.assertEqual({t["topic"]: t["label"] for t in c["stale"]}["niche-book-production"], "certified by an older checker")
+        self.assertEqual(len(c["stale"]), 4)  # the other three have no STATUS yet
+        text = self.run_main()
+        self.assertIn("## Research model certificates — 4 of 4 need recertifying", text)
+        self.assertIn("certified by an older checker — 1 topic(s): niche-book-production", text)
+
+    def test_the_report_still_answers_when_the_installed_checker_cannot_be_read(self):
+        self.modelled(stale=True)
+        with mock.patch("research_model.certificate.identity", side_effect=RuntimeError("half installed")):
+            r = json.loads(self.run_main("--json"))
+            text = self.run_main()
+        self.assertEqual(r["certificates"]["state"], "unknown")
+        self.assertIn("## Research model certificates — unknown (RuntimeError: half installed)", text)
+        self.assertEqual(r["counts"]["unknown"] + r["counts"]["up"] + r["counts"]["down"], len(r["tools"]))
 
     def test_friction_that_cannot_be_read_is_unknown(self):
         r = json.loads(self.run_main("--topic", "own", "--friction", "--json",

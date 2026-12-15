@@ -308,7 +308,7 @@
    ]
   },
   {
-   "name": "recommending other is dropped with the option, never a problem",
+    "name": "recommending the reserved other answer is rejected",
    "text": "## Needs you\n### AV4 — Pick\nRecommended: other — Something else\nOptions: keep — Keep; other — Something else\nPacket: work/AV4/BRIEF.md\nExplainer: work/AV4/page.html\n",
    "items": [
     {
@@ -322,7 +322,9 @@
      "packet": "work/AV4/BRIEF.md"
     }
    ],
-   "problems": []
+   "problems": [
+    "is not offered"
+   ]
   }
  ],
  "briefs": [

@@ -29,16 +29,30 @@ type Packets interface {
 	Check(ctx context.Context, commissionID string) (*skillscripts.PacketResult, error)
 }
 
+// ManagedComparisonRegistrar is the authorized, immutable pre-launch plan writer.
+type ManagedComparisonRegistrar interface {
+	Register(context.Context, string, []byte, *home.EffectAuthority) (*skillscripts.ManagedComparisonRegistration, error)
+}
+
+// ManagedComparisonVerifier reads an explicitly registered pilot plan. A
+// missing plan means this commission did not opt into the pilot.
+type ManagedComparisonVerifier interface {
+	Verify(context.Context, string) (*skillscripts.ManagedComparisonVerification, error)
+}
+
 // Service is the launch domain over one research home.
 type Service struct {
 	Reader interface {
 		home.Snapshotter
 		CodexHome(sessionID string) string
 	}
-	Writer   *writer.Writer
-	Packets  Packets
-	Limits   func() (*skillscripts.Limits, error)
-	Launcher *Launcher
+	Writer                    *writer.Writer
+	Packets                   Packets
+	ManagedComparisons        ManagedComparisonRegistrar
+	ManagedComparisonVerifier ManagedComparisonVerifier
+	Limits                    func() (*skillscripts.Limits, error)
+	Launcher                  *Launcher
+	ManagedLauncher           ManagedLauncher
 	// Access says how the desk reaches Web Console, recorded in LAUNCH.json;
 	// nil records nothing.
 	Access func(ctx context.Context) (string, error)
@@ -64,9 +78,10 @@ type Choices struct {
 
 // Preflight is a packet result with the topic verdicts.
 type Preflight struct {
-	Packet   *skillscripts.PacketResult
-	Verdicts []Verdict
-	Blockers []string
+	Packet          *skillscripts.PacketResult
+	Verdicts        []Verdict
+	Blockers        []string
+	dependencyError error
 	// NeverStarted is the commission's never-started answer when it is unknown; Asserted
 	// says the request's assertion was accepted.
 	NeverStarted home.NeverStarted
@@ -80,17 +95,27 @@ type Preflight struct {
 	// PacketState is the start of an existing packet's own STATE.md, nil for
 	// a spec.
 	PacketState *StateExcerpt
+	// Authority is present only when the caller supplied an exact commission.
+	Authority *LaunchAuthority
 }
 
-// Launchable reports whether the packet passes and nothing blocks.
+// Launchable reports whether the packet passes and no topic verdict blocks.
 func (p Preflight) Launchable() bool { return len(p.Blockers) == 0 }
+
+// LaunchAuthority is the observed result of the same operation checks used by
+// launch. It carries no authority forward to an effect.
+type LaunchAuthority struct {
+	CheckedAt time.Time
+	Err       error
+}
 
 // specChoices is the part of a spec the desk reads; packet.py validates all of it.
 type specChoices struct {
-	Topics       []string
-	RunAlongside []string
-	Supersedes   []string
-	Targets      json.RawMessage
+	Topics         []string
+	RunAlongside   []string
+	Supersedes     []string
+	Targets        json.RawMessage
+	ManagerRuntime string
 }
 
 // readSpec parses a spec once: its fields, kept raw so the rest passes
@@ -106,6 +131,7 @@ func readSpec(spec []byte) (map[string]json.RawMessage, specChoices) {
 	_ = json.Unmarshal(fields["topics"], &sc.Topics)
 	_ = json.Unmarshal(fields["run_alongside"], &sc.RunAlongside)
 	_ = json.Unmarshal(fields["supersedes"], &supersedes)
+	_ = json.Unmarshal(fields["manager_runtime"], &sc.ManagerRuntime)
 	sc.Supersedes = supersedes
 	sc.Targets = fields["landing_targets"]
 	return fields, sc
@@ -152,7 +178,16 @@ func (s *Service) PreflightCommission(ctx context.Context, id string, ch Choices
 	if err != nil {
 		return Preflight{}, err
 	}
-	return s.preflightCommission(ctx, snap, c, ch)
+	p, err := s.preflightCommission(ctx, snap, c, ch)
+	if err != nil {
+		return p, err
+	}
+	authErr := wire.ResearchOperation(ctx, "research.launch", id)
+	if authErr == nil {
+		authErr = checkSupersessionAuthority(ctx, supersessionIDs(p.Verdicts))
+	}
+	p.Authority = &LaunchAuthority{CheckedAt: s.Clock.Now().UTC(), Err: authErr}
+	return p, nil
 }
 
 func (s *Service) preflightCommission(ctx context.Context, snap *home.Snapshot, c *home.Commission, ch Choices) (Preflight, error) {
@@ -171,6 +206,7 @@ func (s *Service) preflightCommission(ctx context.Context, snap *home.Snapshot, 
 	}
 	if c.Spec != nil {
 		sc.RunAlongside, sc.Supersedes = c.Spec.RunAlongside, c.Spec.Supersedes
+		sc.ManagerRuntime = c.Spec.ManagerRuntime
 	}
 	p := s.judgeLaunch(ctx, snap, result, sc, ch.Resolutions, id)
 	switch c.State {
@@ -198,6 +234,15 @@ func (s *Service) judgeLaunch(ctx context.Context, snap *home.Snapshot, result *
 	if result == nil || !result.OK {
 		return p
 	}
+	if sc.ManagerRuntime != "" && (sc.ManagerRuntime != agentManagerRuntime || s.ManagedLauncher == nil) {
+		p.dependencyError = fmt.Errorf("commission manager runtime %q is unavailable through Research Desk", sc.ManagerRuntime)
+		p.Blockers = append(p.Blockers, p.dependencyError.Error())
+	} else if ready, ok := s.ManagedLauncher.(interface{ Ready(context.Context) error }); sc.ManagerRuntime == agentManagerRuntime && ok {
+		if err := ready.Ready(ctx); err != nil {
+			p.dependencyError = fmt.Errorf("commission manager runtime %q is unavailable: %w", sc.ManagerRuntime, err)
+			p.Blockers = append(p.Blockers, p.dependencyError.Error())
+		}
+	}
 	check := skillscripts.CloseoutCheck{Now: snap.Now, Candidate: &skillscripts.CloseoutCandidate{ID: id, Topics: sc.Topics, Targets: sc.Targets}}
 	for _, previous := range snap.Commissions {
 		if previous.ID != id && previous.Spec != nil && previous.Spec.Closeout != "" {
@@ -206,6 +251,7 @@ func (s *Service) judgeLaunch(ctx context.Context, snap *home.Snapshot, result *
 	}
 	holds, err := s.checkCloseouts(ctx, check)
 	if err != nil {
+		p.dependencyError = errors.Join(p.dependencyError, err)
 		p.Blockers = append(p.Blockers, "closeout admission unavailable: "+err.Error())
 	}
 	for _, hold := range holds {
@@ -297,6 +343,34 @@ func (s *Service) Build(ctx context.Context, spec []byte, req map[string]Resolut
 		return Preflight{}, err
 	}
 	return s.judgeLaunch(ctx, snap, result, sc, nil, result.CommissionID), nil
+}
+
+// RegisterManagedComparison binds a randomized comparison plan to a prepared
+// commission. The exact launch grant is checked afresh and retained before
+// any assignment data is written.
+func (s *Service) RegisterManagedComparison(ctx context.Context, id string, spec []byte) (*skillscripts.ManagedComparisonRegistration, *home.EffectAuthority, error) {
+	if !home.FolderID.MatchString(id) {
+		return nil, nil, fmt.Errorf("%w: %q is not a commission folder name", home.ErrInvalid, id)
+	}
+	authority, err := wire.AdmitResearchEffect(ctx, "research.launch", id, s.Clock.Now)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := s.Writer.Held(); err != nil {
+		return nil, nil, err
+	}
+	if s.ManagedComparisons == nil {
+		return nil, nil, fmt.Errorf("%w: managed comparison registration is unavailable", home.ErrUnavailable)
+	}
+	if !s.claim(id) {
+		return nil, nil, fmt.Errorf("%w: a launch or control of %s is already running", home.ErrRefused, id)
+	}
+	defer s.release(id)
+	registered, err := s.ManagedComparisons.Register(ctx, id, spec, authority)
+	if err != nil {
+		return nil, nil, err
+	}
+	return registered, authority, nil
 }
 
 // withChoices writes the request's choices into a spec: run_alongside
@@ -394,7 +468,11 @@ func messages(c *home.Commission) (Messages, error) {
 	if err := errors.Join(err1, err2); err != nil {
 		return Messages{}, fmt.Errorf("%w: %s is not a complete packet: %v", home.ErrRefused, id, err)
 	}
-	return Messages{CharterPath: filepath.Join(c.Dir, home.CharterFile), Stance: string(stanceText), Kernel: strings.TrimSpace(string(kernelText))}, nil
+	return packetMessages(c.Dir, stanceText, kernelText), nil
+}
+
+func packetMessages(dir string, stance, kernel []byte) Messages {
+	return Messages{CharterPath: filepath.Join(dir, home.CharterFile), Stance: string(stance), Kernel: strings.TrimSpace(string(kernel))}
 }
 
 func (s *Service) access(ctx context.Context) (string, error) {
@@ -419,15 +497,29 @@ type supersession struct {
 // supersessions checks, before anything is launched, that every superseded
 // commission with a supervisor can be stopped through its own thread and
 // session; any that cannot refuses the whole launch.
-func (s *Service) supersessions(ctx context.Context, snap *home.Snapshot, verdicts []Verdict) ([]supersession, error) {
-	var out []supersession
-	seen := map[string]bool{}
+func supersessionIDs(verdicts []Verdict) []string {
+	var ids []string
 	for _, v := range verdicts {
-		if v.Chosen != Supersede || seen[v.CommissionID] {
-			continue
+		if v.Chosen == Supersede && !slices.Contains(ids, v.CommissionID) {
+			ids = append(ids, v.CommissionID)
 		}
-		seen[v.CommissionID] = true
-		c := snap.Commission(v.CommissionID)
+	}
+	return ids
+}
+
+func checkSupersessionAuthority(ctx context.Context, ids []string) error {
+	for _, id := range ids {
+		if err := wire.ResearchOperation(ctx, "research.control", id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) supersessions(ctx context.Context, snap *home.Snapshot, ids []string) ([]supersession, error) {
+	var out []supersession
+	for _, id := range ids {
+		c := snap.Commission(id)
 		if c == nil {
 			continue
 		}
@@ -448,6 +540,9 @@ func (s *Service) supersessions(ctx context.Context, snap *home.Snapshot, verdic
 		if sup.Stale = staleThread(c, t, snap.Now); sup.Stale != "" || (!sup.Open && c.Session == nil) {
 			out = append(out, sup) // nothing the desk can or need stop: recorded only
 			continue
+		}
+		if c.Launch != nil && c.Launch.ManagerRuntime == agentManagerRuntime {
+			return nil, fmt.Errorf("%w: supersede requires Agent Manager control for %s", home.ErrUnavailable, id)
 		}
 		sup.Stop = true
 		refuse := func(why string) error {
@@ -507,35 +602,71 @@ func (s *Service) Launch(ctx context.Context, id string, ch Choices) (*home.Laun
 	if err := s.Writer.Held(); err != nil {
 		return nil, err
 	}
+	if !home.FolderID.MatchString(id) {
+		return nil, fmt.Errorf("%w: %q is not a commission folder name", home.ErrInvalid, id)
+	}
+	dir := filepath.Join(s.Writer.ResearchDir(), "cohorts", id)
+	inputs, err := readLaunchInputs(dir)
+	if err != nil {
+		if _, statErr := os.Lstat(dir); os.IsNotExist(statErr) {
+			_, _, findErr := s.find(ctx, id)
+			if findErr != nil {
+				return nil, findErr
+			}
+		}
+		return nil, err
+	}
 	snap, c, err := s.find(ctx, id)
 	if err != nil {
 		return nil, err
 	}
+	if c.Dir != dir || !inputs.matchesPacket(c.Packet) {
+		return nil, fmt.Errorf("%w: packet changed while resolving launch", home.ErrRefused)
+	}
+	if err := inputs.verify(); err != nil {
+		return nil, err
+	}
 	p, err := s.preflightCommission(ctx, snap, c, ch)
 	if err != nil {
+		if errors.Is(err, home.ErrUnavailable) {
+			err = wire.AdmittedInfrastructureFailure("research.launch", id, err)
+		}
 		return nil, err
+	}
+	if p.dependencyError != nil {
+		return nil, wire.AdmittedInfrastructureFailure("research.launch", id, home.Cause(home.ErrUnavailable, p.dependencyError))
 	}
 	if !p.Launchable() {
 		return nil, fmt.Errorf("%w: %s", home.ErrRefused, strings.Join(p.Blockers, "; "))
 	}
-	msgs, err := messages(c)
-	if err != nil {
-		return nil, err
+	var settings Settings
+	var managerRuntime string
+	if c.Spec != nil {
+		managerRuntime = c.Spec.ManagerRuntime
 	}
-	settings, err := s.settings(c)
-	if err != nil {
-		return nil, err
+	if managerRuntime == agentManagerRuntime {
+		if _, _, _, err := wire.AdmitManagedResearchLaunch(ctx, id, s.Clock.Now); err != nil {
+			return nil, err
+		}
+	} else {
+		settings, err = s.settings(c)
+		if err != nil {
+			return nil, err
+		}
 	}
-	sups, err := s.supersessions(ctx, snap, p.Verdicts)
+	managedPilot, err := s.verifyManagedPilot(ctx, id, dir, managerRuntime)
 	if err != nil {
 		return nil, err
 	}
 	// All affected targets must be covered before any supervisor is stopped
 	// or any launch record is written. The packet cannot expand its grant.
-	for _, sup := range sups {
-		if err := wire.ResearchOperation(ctx, "research.control", sup.ID); err != nil {
-			return nil, err
-		}
+	supIDs := supersessionIDs(p.Verdicts)
+	if err := checkSupersessionAuthority(ctx, supIDs); err != nil {
+		return nil, err
+	}
+	sups, err := s.supersessions(ctx, snap, supIDs)
+	if err != nil {
+		return nil, err
 	}
 	claimed := []string{}
 	for _, cid := range append([]string{id}, ids(sups)...) {
@@ -545,12 +676,27 @@ func (s *Service) Launch(ctx context.Context, id string, ch Choices) (*home.Laun
 		}
 		claimed = append(claimed, cid)
 	}
-	access, err := s.access(ctx)
-	if err != nil {
-		s.release(claimed...)
-		return nil, home.Cause(home.ErrUnavailable, err)
+	var access string
+	if managerRuntime == "" {
+		access, err = s.access(ctx)
+		if err != nil {
+			s.release(claimed...)
+			return nil, wire.AdmittedInfrastructureFailure("research.launch", id, home.Cause(home.ErrUnavailable, err))
+		}
 	}
-	record := &home.LaunchRecord{Schema: home.LaunchSchema, CommissionID: id, LaunchedBy: "desk", IdempotencyKey: id + "#1", WebConsoleAccess: access, Steps: []home.LaunchStep{}, Controls: []home.ControlEntry{}, Supersedes: ids(sups)}
+	if err := inputs.verify(); err != nil {
+		s.release(claimed...)
+		return nil, err
+	}
+	if managedPilot {
+		if _, err := s.verifyManagedPilot(ctx, id, dir, managerRuntime); err != nil {
+			s.release(claimed...)
+			return nil, err
+		}
+	}
+	record := &home.LaunchRecord{Schema: home.LaunchSchema, CommissionID: id, LaunchedBy: "desk",
+		IdempotencyKey: id + boundLaunchKeySuffix, InputRevision: inputs.revision, ManagerRuntime: managerRuntime,
+		WebConsoleAccess: access, Steps: []home.LaunchStep{}, Controls: []home.ControlEntry{}, Supersedes: ids(sups)}
 	for _, v := range p.Verdicts {
 		if v.Chosen == RunAlongside && !slices.Contains(record.RunAlongside, v.CommissionID) {
 			record.RunAlongside = append(record.RunAlongside, v.CommissionID)
@@ -564,8 +710,31 @@ func (s *Service) Launch(ctx context.Context, id string, ch Choices) (*home.Laun
 		return nil, err
 	}
 	snapshot := *record
-	go s.run(context.WithoutCancel(ctx), id, msgs.CharterPath, record, Texts{Stance: msgs.Stance, Kernel: msgs.Kernel}, settings, sups, claimed)
+	go s.run(context.WithoutCancel(ctx), id, record, inputs, settings, sups, claimed)
 	return &snapshot, nil
+}
+
+func (s *Service) verifyManagedPilot(ctx context.Context, id, dir, managerRuntime string) (bool, error) {
+	path := filepath.Join(dir, "MANAGED-PLAN.json")
+	if _, err := os.Lstat(path); os.IsNotExist(err) {
+		return false, nil
+	} else if err != nil {
+		return false, fmt.Errorf("%w: cannot inspect managed pilot plan: %v", home.ErrRefused, err)
+	}
+	if managerRuntime != agentManagerRuntime {
+		return false, fmt.Errorf("%w: a registered managed pilot plan requires manager_runtime=agent-manager", home.ErrRefused)
+	}
+	if s.ManagedComparisonVerifier == nil {
+		return false, fmt.Errorf("%w: managed pilot plan verifier is unavailable", home.ErrUnavailable)
+	}
+	verified, err := s.ManagedComparisonVerifier.Verify(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("%w: managed pilot plan verification failed: %v", home.ErrRefused, err)
+	}
+	if verified == nil || verified.CommissionID != id {
+		return false, fmt.Errorf("%w: registered managed pilot plan disappeared during admission", home.ErrRefused)
+	}
+	return true, nil
 }
 
 // StepSupersede is the failure step when a superseded supervisor could not
@@ -580,11 +749,16 @@ func ids(sups []supersession) []string {
 	return out
 }
 
-func (s *Service) run(ctx context.Context, id, charter string, record *home.LaunchRecord, texts Texts, settings Settings, sups []supersession, claimed []string) {
+func (s *Service) run(ctx context.Context, id string, record *home.LaunchRecord, inputs launchInputs, settings Settings, sups []supersession, claimed []string) {
 	defer s.release(claimed...)
 	for _, sup := range sups {
-		if err := wire.ResearchOperation(ctx, "research.control", sup.ID); err != nil {
-			s.fail(id, record, StepSupersede, err.Error())
+		authority, err := wire.AdmitResearchEffect(ctx, "research.control", sup.ID, s.Clock.Now)
+		if err != nil {
+			s.fail(id, record, StepSupersede, err, "research.control", sup.ID)
+			return
+		}
+		if err := inputs.verify(); err != nil {
+			s.fail(id, record, StepSupersede, err, "research.launch", id)
 			return
 		}
 		outcome := "no window found; no session is known for it, so nothing could still be running under the desk's control"
@@ -594,22 +768,31 @@ func (s *Service) run(ctx context.Context, id, charter string, record *home.Laun
 		if sup.Stop {
 			stopped, err := s.Launcher.Stop(ctx, sup.Target, sup.Open)
 			if err != nil {
-				s.fail(id, record, StepSupersede, "stop "+sup.ID+": "+err.Error()+"; nothing was launched")
+				s.fail(id, record, StepSupersede, fmt.Errorf("stop %s: %w; nothing was launched", sup.ID, err), "research.control", sup.ID)
 				return
 			}
 			outcome = stopped.Outcome()
 		}
-		if err := s.markSuperseded(ctx, sup, id, outcome); err != nil {
-			s.fail(id, record, StepSupersede, "record "+sup.ID+" as superseded: "+err.Error()+"; nothing was launched")
+		if err := s.markSuperseded(ctx, sup, id, outcome, authority); err != nil {
+			s.fail(id, record, StepSupersede, fmt.Errorf("record %s as superseded: %w; nothing was launched", sup.ID, err), "research.control", sup.ID)
 			return
 		}
 	}
-	if err := wire.ResearchOperation(ctx, "research.launch", id); err != nil {
-		s.fail(id, record, StepCreated, err.Error())
+	if record.ManagerRuntime == agentManagerRuntime {
+		if err := s.runManaged(ctx, record, inputs, nil); err != nil {
+			s.fail(id, record, StepGoalVerified, err, "research.launch", id)
+		}
+		return
+	}
+	authority, err := wire.AdmitResearchEffect(ctx, "research.launch", id, s.Clock.Now)
+	if err != nil {
+		s.fail(id, record, StepCreated, err, "research.launch", id)
 		return
 	}
 	spec := SessionSpec{IdempotencyKey: record.IdempotencyKey, Label: "research · " + id}
-	err := s.Launcher.Run(ctx, spec, texts, settings, func(step, sessionID, threadID string) error {
+	texts := Texts{Stance: inputs.messages.Stance, Kernel: inputs.messages.Kernel, beforeEffect: inputs.verify}
+	err = s.Launcher.Run(ctx, spec, texts, settings, func(step, sessionID, threadID string) error {
+		record.Authority = authority
 		record.WebConsoleSessionID = sessionID
 		if threadID != "" {
 			record.ThreadID = threadID
@@ -619,15 +802,28 @@ func (s *Service) run(ctx context.Context, id, charter string, record *home.Laun
 		return err
 	})
 	if err == nil {
-		s.Logger.Printf("launch: %s verified (session %s, charter %s)", id, record.WebConsoleSessionID, charter)
+		s.Logger.Printf("launch: %s verified (session %s, charter %s)", id, record.WebConsoleSessionID, inputs.messages.CharterPath)
 		return
 	}
-	step, reason := failure(err)
-	s.fail(id, record, step, reason)
+	step, err := failure(err)
+	s.fail(id, record, step, err, "research.launch", id)
 }
 
-func (s *Service) fail(id string, record *home.LaunchRecord, step, reason string) {
-	record.Failed = &home.LaunchFailure{Step: step, Reason: reason}
+func (s *Service) fail(id string, record *home.LaunchRecord, step string, err error, operation, targetID string) {
+	reason := err.Error()
+	cause := wire.FailureOf(err)
+	if cause == "" {
+		switch {
+		case errors.Is(err, errOperatorChoice):
+			cause = wire.OperatorDecision
+		case errors.Is(err, home.ErrUnavailable):
+			cause = wire.InfrastructureFailure
+		}
+	}
+	record.Failed = &home.LaunchFailure{
+		Step: step, Reason: reason, Cause: string(cause),
+		Operation: operation, Target: "research-desk:commission/" + targetID,
+	}
 	if _, werr := s.Writer.WriteLaunch(id, record); werr != nil {
 		s.Logger.Printf("launch: %s failed at %s (%s) and the failure could not be recorded: %v", id, step, reason, werr)
 		return
@@ -637,7 +833,7 @@ func (s *Service) fail(id string, record *home.LaunchRecord, step, reason string
 
 // markSuperseded records in the earlier commission's LAUNCH.json that it was
 // superseded by the new one, at the operator's choice; this ends it.
-func (s *Service) markSuperseded(ctx context.Context, sup supersession, by, outcome string) error {
+func (s *Service) markSuperseded(ctx context.Context, sup supersession, by, outcome string, authority *home.EffectAuthority) error {
 	_, c, err := s.find(ctx, sup.ID)
 	if err != nil {
 		return err
@@ -646,7 +842,7 @@ func (s *Service) markSuperseded(ctx context.Context, sup supersession, by, outc
 	fillTarget(record, sup.Target)
 	now := s.Clock.Now().UTC()
 	record.SupersededBy = by
-	record.Controls = append(record.Controls, home.ControlEntry{Action: ActSupersede, At: now, Outcome: outcome})
+	record.Controls = append(record.Controls, home.ControlEntry{Action: ActSupersede, At: now, Outcome: outcome, Authority: authority})
 	if record.Discarded == nil {
 		record.Discarded = &home.Discard{At: now, Reason: "superseded by " + by + " (the operator's choice at launch)"}
 	}
@@ -688,7 +884,8 @@ func (s *Service) Record(ctx context.Context, id string) (*home.LaunchRecord, bo
 }
 
 // MarkInterrupted records every desk launch left unfinished by an earlier
-// instance as failed: interrupted. Such an attempt is never resumed.
+// instance as failed: interrupted. A managed retry still needs the owner's
+// original acceptance and fresh launch authority.
 func (s *Service) MarkInterrupted(ctx context.Context) error {
 	if err := s.Writer.Held(); err != nil {
 		return err
@@ -706,11 +903,15 @@ func (s *Service) MarkInterrupted(ctx context.Context) error {
 		if next == "" {
 			continue
 		}
+		recovery := "relaunch it as a new commission"
+		if r.ManagerRuntime == agentManagerRuntime {
+			next, recovery = StepGoalVerified, "recover the same commission through Agent Manager"
+		}
 		r.Failed = &home.LaunchFailure{Step: next, Reason: "interrupted"}
 		if _, err := s.Writer.WriteLaunch(c.ID, r); err != nil {
 			return err
 		}
-		s.Logger.Printf("launch: %s was interrupted at %s by a desk restart; relaunch it as a new commission", c.ID, next)
+		s.Logger.Printf("launch: %s was interrupted at %s by a desk restart; %s", c.ID, next, recovery)
 	}
 	return nil
 }
@@ -766,7 +967,8 @@ const controlTime = 2 * time.Minute
 
 // Control carries out one operator control on a commission's session.
 func (s *Service) Control(ctx context.Context, id, action, reason string) (ControlResult, error) {
-	if err := wire.ResearchOperation(ctx, ControlOperation(action), id); err != nil {
+	operation := ControlOperation(action)
+	if err := wire.ResearchOperation(ctx, operation, id); err != nil {
 		return ControlResult{}, err
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), controlTime)
@@ -790,6 +992,12 @@ func (s *Service) Control(ctx context.Context, id, action, reason string) (Contr
 	if record.Discarded != nil {
 		return ControlResult{}, fmt.Errorf("%w: %s was discarded at %s", home.ErrRefused, id, record.Discarded.At.Format(time.RFC3339))
 	}
+	if record.ManagerRuntime == agentManagerRuntime {
+		if action == ActRetryGoal {
+			return s.retryManagedGoal(ctx, c, record)
+		}
+		return ControlResult{}, fmt.Errorf("%w: this commission's session controls belong to Agent Manager", home.ErrUnavailable)
+	}
 	// The commission's own conversation. Nothing else is ever typed into.
 	t := targetOf(c)
 	open := c.State.Running() || (action == ActRetryGoal && c.Session != nil && c.Session.WindowOpen)
@@ -804,7 +1012,11 @@ func (s *Service) Control(ctx context.Context, id, action, reason string) (Contr
 	if action == ActStop {
 		status, statusErr := s.Launcher.GoalStatus(ctx, t)
 		if statusErr != nil {
-			return out, fmt.Errorf("%w: stop requires a readable, paused manager goal after closeout: %v", home.ErrRefused, statusErr)
+			refusal := fmt.Errorf("%w: stop requires a readable, paused manager goal after closeout: %v", home.ErrRefused, statusErr)
+			if errors.Is(statusErr, home.ErrUnavailable) {
+				refusal = wire.AdmittedInfrastructureFailure(operation, id, refusal)
+			}
+			return out, refusal
 		}
 		if status != "paused" {
 			return out, fmt.Errorf("%w: stop is only allowed after the manager goal is paused at closeout; goal status is %q", home.ErrRefused, status)
@@ -819,7 +1031,11 @@ func (s *Service) Control(ctx context.Context, id, action, reason string) (Contr
 	if want, ok := map[string]string{ActPause: "active", ActResume: "paused"}[action]; ok {
 		status, serr := s.Launcher.GoalStatus(ctx, t)
 		if serr != nil {
-			return out, fmt.Errorf("%w: %s needs the goal's status, which is unknown: %v", home.ErrRefused, action, serr)
+			refusal := fmt.Errorf("%w: %s needs the goal's status, which is unknown: %v", home.ErrRefused, action, serr)
+			if errors.Is(serr, home.ErrUnavailable) {
+				refusal = wire.AdmittedInfrastructureFailure(operation, id, refusal)
+			}
+			return out, refusal
 		}
 		halted := action == ActResume && status == "blocked" && c.State == home.StateHalted
 		if status != want && !halted {
@@ -827,15 +1043,22 @@ func (s *Service) Control(ctx context.Context, id, action, reason string) (Contr
 		}
 	}
 	var outcome string // what a stop found and left
+	var authority *home.EffectAuthority
+	if action != ActRetryGoal {
+		authority, err = wire.AdmitResearchEffect(ctx, operation, id, s.Clock.Now)
+		if err != nil {
+			return out, err
+		}
+	}
 	switch action {
 	case ActPause:
 		out.GoalStatus, err = s.Launcher.Pause(ctx, t)
 	case ActResume:
 		out.GoalStatus, err = s.Launcher.Resume(ctx, t)
 	case ActResendStance:
-		msgs, merr := s.Messages(ctx, id)
+		msgs, check, merr := s.revisionMessages(c, record)
 		if err = merr; err == nil {
-			err = s.Launcher.ResendStance(ctx, t, msgs.Stance)
+			err = s.Launcher.resendStance(ctx, t, msgs.Stance, check)
 		}
 	case ActRetryGoal:
 		out.GoalStatus, err = s.retryFailedGoal(ctx, c, record, t)
@@ -859,7 +1082,13 @@ func (s *Service) Control(ctx context.Context, id, action, reason string) (Contr
 		return out, fmt.Errorf("%w: %s %s: %v", home.ErrRefused, action, id, err)
 	}
 	if err != nil {
-		return out, home.Cause(home.ErrUnavailable, fmt.Errorf("%s %s: %w", action, id, err))
+		if wire.FailureOf(err) != "" {
+			return out, err
+		}
+		if errors.Is(err, home.ErrRefused) || errors.Is(err, home.ErrInvalid) || errors.Is(err, home.ErrNotFound) {
+			return out, err
+		}
+		return out, wire.AdmittedInfrastructureFailure(operation, id, home.Cause(home.ErrUnavailable, fmt.Errorf("%s %s: %w", action, id, err)))
 	}
 	statusNote := ""
 	if out.GoalStatus == "" && t.Thread != "" {
@@ -868,14 +1097,16 @@ func (s *Service) Control(ctx context.Context, id, action, reason string) (Contr
 			statusNote = gerr.Error()
 		}
 	}
-	now := s.Clock.Now().UTC()
-	fillTarget(record, t)
-	record.Controls = append(record.Controls, home.ControlEntry{Action: action, At: now, Outcome: outcome})
-	if action == ActDiscard {
-		record.Discarded = &home.Discard{At: now, Reason: strings.TrimSpace(reason)}
-	}
-	if _, err := s.Writer.WriteLaunch(id, record); err != nil {
-		return out, fmt.Errorf("%s was carried out but LAUNCH.json was not written: %w", action, err)
+	if action != ActRetryGoal {
+		now := s.Clock.Now().UTC()
+		fillTarget(record, t)
+		record.Controls = append(record.Controls, home.ControlEntry{Action: action, At: now, Outcome: outcome, Authority: authority})
+		if action == ActDiscard {
+			record.Discarded = &home.Discard{At: now, Reason: strings.TrimSpace(reason)}
+		}
+		if _, err := s.Writer.WriteLaunch(id, record); err != nil {
+			return out, fmt.Errorf("%s was carried out but LAUNCH.json was not written: %w", action, err)
+		}
 	}
 	switch {
 	case out.GoalStatus != "":
@@ -931,7 +1162,7 @@ func (s *Service) retryFailedGoal(ctx context.Context, c *home.Commission, recor
 	if record.ThreadID == "" {
 		record.ThreadID = t.Thread
 	}
-	msgs, err := s.Messages(ctx, c.ID)
+	msgs, check, err := s.revisionMessages(c, record)
 	if err != nil {
 		return "", err
 	}
@@ -946,6 +1177,15 @@ func (s *Service) retryFailedGoal(ctx context.Context, c *home.Commission, recor
 			break
 		}
 	}
+	authority, err := wire.AdmitResearchEffect(ctx, ControlOperation(ActRetryGoal), c.ID, s.Clock.Now)
+	if err != nil {
+		return "", err
+	}
+	if check != nil {
+		if err := check(); err != nil {
+			return "", err
+		}
+	}
 	if existing != nil {
 		if strings.TrimSpace(existing.Objective) != strings.TrimSpace(msgs.Kernel) {
 			return "", fmt.Errorf("%w: target thread already has a different goal; no text was sent", home.ErrRefused)
@@ -955,7 +1195,7 @@ func (s *Service) retryFailedGoal(ctx context.Context, c *home.Commission, recor
 		}
 		record.Steps = ensureGoalSteps(record.Steps, s.Clock.Now().UTC())
 		record.Failed = nil
-		record.Controls = append(record.Controls, home.ControlEntry{Action: ActRetryGoal, At: s.Clock.Now().UTC(), Outcome: "matching goal already existed; no duplicate sent"})
+		record.Controls = append(record.Controls, home.ControlEntry{Action: ActRetryGoal, At: s.Clock.Now().UTC(), Outcome: "matching goal already existed; no duplicate sent", Authority: authority})
 		if _, err := s.Writer.WriteLaunch(c.ID, record); err != nil {
 			return "", err
 		}
@@ -964,12 +1204,17 @@ func (s *Service) retryFailedGoal(ctx context.Context, c *home.Commission, recor
 	if !c.State.Running() && !windowOpen {
 		return "", fmt.Errorf("%w: no matching goal exists and the exact session is not open; no text was sent", home.ErrRefused)
 	}
-	thread, sent, err := s.Launcher.RetryGoal(ctx, t, msgs.Kernel)
+	thread, sent, err := s.Launcher.RetryGoal(ctx, t, msgs.Kernel, check)
 	if err != nil {
 		return "", home.Cause(home.ErrUnavailable, err)
 	}
 	if thread != t.Thread {
 		return "", fmt.Errorf("%w: retry-goal appeared in a different thread %q; launch record unchanged", home.ErrRefused, thread)
+	}
+	if !sent && check != nil {
+		if err := check(); err != nil {
+			return "", err
+		}
 	}
 	record.Steps = ensureGoalSteps(record.Steps, s.Clock.Now().UTC())
 	record.Failed = nil
@@ -977,7 +1222,7 @@ func (s *Service) retryFailedGoal(ctx context.Context, c *home.Commission, recor
 	if sent {
 		outcome = "goal sent once after exact-thread absence was rechecked"
 	}
-	record.Controls = append(record.Controls, home.ControlEntry{Action: ActRetryGoal, At: s.Clock.Now().UTC(), Outcome: outcome})
+	record.Controls = append(record.Controls, home.ControlEntry{Action: ActRetryGoal, At: s.Clock.Now().UTC(), Outcome: outcome, Authority: authority})
 	if _, err := s.Writer.WriteLaunch(c.ID, record); err != nil {
 		return "", fmt.Errorf("goal ran but launch recovery was not recorded: %w", err)
 	}

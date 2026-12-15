@@ -426,10 +426,10 @@ func (m fakeMissions) MissionCheck(context.Context, string) ([]byte, string, err
 
 func TestMissionCheck(t *testing.T) {
 	f := newFixture(t)
-	f.missions = fakeMissions{out: []byte(`[{"topic":"niche-book-production","mode":"build","workstreams":{"open":3,"active":1,"waiting-operator":1,"landed":2},"landed_10d":1,"last_landed_at":"2026-11-18","workstream_rows":[{"id":"NB1","status":"active","showcase":"a book"}],"errors":[],"warnings":["w"]}]`)}
+	f.missions = fakeMissions{out: []byte(`[{"topic":"niche-book-production","mode":"build","workstreams":{"open":3,"active":1,"landed":2,"proposed":0,"paused":0,"declined":0,"retired":0,"later":0},"landed_10d":1,"last_landed_at":"2026-11-18","workstream_rows":[{"id":"NB1","status":"active","showcase":"a book"},{"id":"NB2","status":"open"},{"id":"NB3","status":"open"},{"id":"NB4","status":"open"},{"id":"NB5","status":"landed"},{"id":"NB6","status":"landed"}],"errors":[],"warnings":["w"]}]`)}
 	snap := f.snapshot(t, Options{MissionCheck: true})
 	niche := snap.Topic("niche-book-production").Check
-	if !niche.Known || niche.Open != 3 || niche.WaitingOperator != 1 || len(niche.Workstreams) != 1 || niche.Source != "/skills/mission_check.py" {
+	if !niche.Known || niche.Open != 3 || len(niche.Workstreams) != 6 || niche.Source != "/skills/mission_check.py" {
 		t.Errorf("want the script's summary, got %+v", niche)
 	}
 	if niche.Landed10d != 1 || niche.LastLandedAt != "2026-11-18" {
@@ -443,6 +443,50 @@ func TestMissionCheck(t *testing.T) {
 	snap = f.snapshot(t, Options{MissionCheck: true})
 	if check := snap.Topic("niche-book-production").Check; check.Known || !strings.Contains(check.Reason, "python3 missing") {
 		t.Errorf("a failing script leaves every check unknown with the reason, got %+v", check)
+	}
+}
+
+func TestMissionCheckIncompleteOwnerRecordsAreUnknown(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		row  string
+		want string
+	}{
+		{name: "missing counts", row: `{"topic":"niche-book-production","mode":"build","workstream_rows":[]}`, want: "workstreams counts are missing"},
+		{name: "missing census", row: `{"topic":"niche-book-production","mode":"build","workstreams":{"open":0,"active":0,"landed":0,"proposed":0,"paused":0,"declined":0,"retired":0,"later":0}}`, want: "workstream_rows census is missing"},
+		{name: "missing zero count", row: `{"topic":"niche-book-production","mode":"build","workstreams":{"open":0},"workstream_rows":[]}`, want: "workstreams count for active is missing"},
+		{name: "negative count", row: `{"topic":"niche-book-production","mode":"build","workstreams":{"open":-1,"active":0,"landed":0,"proposed":0,"paused":0,"declined":0,"retired":0,"later":0},"workstream_rows":[]}`, want: "count for open is negative"},
+		{name: "duplicate workstream id", row: `{"topic":"niche-book-production","mode":"build","workstreams":{"open":2,"active":0,"landed":0,"proposed":0,"paused":0,"declined":0,"retired":0,"later":0},"workstream_rows":[{"id":"NB1","status":"open"},{"id":"NB1","status":"open"}]}`, want: "duplicate id NB1"},
+		{name: "count does not match census", row: `{"topic":"niche-book-production","mode":"build","workstreams":{"open":1,"active":0,"landed":0,"proposed":0,"paused":0,"declined":0,"retired":0,"later":0},"workstream_rows":[{"id":"NB1","status":"active"}]}`, want: "count for active does not match"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.missions = fakeMissions{out: []byte("[" + tc.row + "]")}
+			check := f.snapshot(t, Options{MissionCheck: true}).Topic("niche-book-production").Check
+			if check.Known || !strings.Contains(check.Reason, tc.want) {
+				t.Fatalf("incomplete mission owner record must remain unknown, got %+v", check)
+			}
+		})
+	}
+
+	// The owner emits explicit zeroes for every status and a full census.
+	f := newFixture(t)
+	f.missions = fakeMissions{out: []byte(`[{"topic":"niche-book-production","mode":"build","workstreams":{"open":0,"active":0,"landed":0,"proposed":0,"paused":0,"declined":0,"retired":0,"later":0},"workstream_rows":[]}]`)}
+	check := f.snapshot(t, Options{MissionCheck: true}).Topic("niche-book-production").Check
+	if !check.Known || check.Open != 0 {
+		t.Fatalf("a complete owner record preserves explicit zero status counts: %+v", check)
+	}
+}
+
+func TestMissionCheckDuplicateTopicDoesNotDropOwnerRecord(t *testing.T) {
+	f := newFixture(t)
+	f.missions = fakeMissions{out: []byte(`[
+		{"topic":"niche-book-production","mode":"build","workstreams":{"open":0},"workstream_rows":[]},
+		{"topic":"niche-book-production","mode":"build","workstreams":{"open":0},"workstream_rows":[]}
+	]`)}
+	check := f.snapshot(t, Options{MissionCheck: true}).Topic("niche-book-production").Check
+	if check.Known || !strings.Contains(check.Reason, "reported this topic more than once") {
+		t.Fatalf("duplicate topic records must not be silently collapsed: %+v", check)
 	}
 }
 
@@ -946,11 +990,12 @@ func TestAWindowPastItsAllowanceIsNotFlaggedForNoState(t *testing.T) {
 	}
 	f.touch(t, filepath.Join("cohorts", p3, "README.md"), base.Add(30*time.Minute))
 	c := f.snapshot(t, Options{}).Commission(p3)
-	if !c.AllowanceEnd.Known || len(c.Flags) == 0 {
+	about := func(flags []string) bool { return strings.Contains(strings.Join(flags, "; "), StateFile) }
+	if !c.AllowanceEnd.Known || !about(c.Flags) {
 		t.Fatalf("control: inside its allowance the missing STATE.md is flagged (allowance %+v, flags %q)", c.AllowanceEnd, c.Flags)
 	}
 	f.clock.Advance(c.AllowanceEnd.Value.Sub(f.clock.Now()) + time.Hour)
-	if got := f.snapshot(t, Options{}).Commission(p3).Flags; len(got) != 0 {
+	if got := f.snapshot(t, Options{}).Commission(p3).Flags; about(got) {
 		t.Fatalf("a window past its allowance is not flagged for a missing STATE.md: %q", got)
 	}
 }
