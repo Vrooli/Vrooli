@@ -7,18 +7,15 @@ import (
 )
 
 func TestSelectionCodeCannotReadVerbalizedHint(t *testing.T) {
-	raw, err := os.ReadFile("service.go")
+	raw, err := os.ReadFile("selection.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	source := string(raw)
-	start := strings.Index(source, "func choose(")
-	end := strings.Index(source[start:], "func mergedLexicon")
-	if start < 0 || end < 0 {
-		t.Fatal("selection function boundary not found")
+	if !strings.Contains(source, "func choose(") {
+		t.Fatal("selection function missing from selection.go")
 	}
-	selection := source[start : start+end]
-	if strings.Contains(selection, "VerbalizedHint") || strings.Contains(selection, "HintOrdinal") || strings.Contains(selection, "verbalized_hint") {
+	if strings.Contains(source, "VerbalizedHint") || strings.Contains(source, "HintOrdinal") || strings.Contains(source, "verbalized_hint") {
 		t.Fatal("selection policy reads the uncalibrated verbalized hint")
 	}
 }

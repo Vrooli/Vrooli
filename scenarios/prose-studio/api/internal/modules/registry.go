@@ -19,6 +19,7 @@ package modules
 import (
 	jobsH "prose-studio/handlers/jobs"
 	proseH "prose-studio/handlers/prose"
+	studioH "prose-studio/handlers/studio"
 	jobs "prose-studio/internal/jobs"
 	"prose-studio/internal/module"
 	prose "prose-studio/internal/prose"
@@ -41,6 +42,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, healthH.Endpoints...)
 	out = append(out, jobsH.Endpoints...)
 	out = append(out, proseH.Endpoints...)
+	out = append(out, studioH.Endpoints...)
 	return out
 }
 

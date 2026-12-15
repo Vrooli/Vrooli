@@ -1,6 +1,7 @@
 package prose
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -33,7 +34,12 @@ func TestBookBriefReportIncludesProductionMetadataAndIntents(t *testing.T) {
 		ProductionMetadata: &v1.BookProductionMetadata{Subtitle: "Synthetic subtitle", Language: "en", TrimWidthIn: 6, TrimHeightIn: 9, MarginIn: 0.6, ContentOrigin: "synthetic", GeneratedWithAi: true},
 	}
 	joined := strings.Join(bookBriefReportLines(brief), "\n")
-	for _, value := range []string{"Synthetic title", "Tactile prose", "Synthetic readers", "Notice small things", "Twelve ordered slots", "Opening note", "Chapter one", "Glossary", "Synthetic subtitle", "\"language\": \"en\"", "\"generated_with_ai\": true"} {
+	_, raw, ok := strings.Cut(joined, "production metadata:")
+	var metadata map[string]any
+	if !ok || json.Unmarshal([]byte(raw), &metadata) != nil || metadata["language"] != "en" || metadata["generated_with_ai"] != true {
+		t.Fatalf("missing production metadata: %s", joined)
+	}
+	for _, value := range []string{"Synthetic title", "Tactile prose", "Synthetic readers", "Notice small things", "Twelve ordered slots", "Opening note", "Chapter one", "Glossary", "Synthetic subtitle"} {
 		if !strings.Contains(joined, value) {
 			t.Errorf("book report omitted %q; output=%s", value, joined)
 		}

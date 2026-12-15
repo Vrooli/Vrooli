@@ -25,6 +25,8 @@ startScenarioServer({
   uiPort,
   apiPort,
   distDir: './dist',
+  // Office rendering and corpus verification can outlast the default 15 seconds.
+  proxyTimeoutMs: 130000,
   serviceName: 'prose-studio',
   setupRoutes(app) {
     app.use((req, res, next) => {

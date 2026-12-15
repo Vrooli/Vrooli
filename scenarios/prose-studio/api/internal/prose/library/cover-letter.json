@@ -1,0 +1,11 @@
+{
+  "pinned": true,
+  "readerProfile": "cover-letter",
+  "id": "cover-letter",
+  "title": "Cover letter",
+  "description": "Connect verified candidate evidence to an employer's stated needs in a concise application letter.",
+  "instructions": "Read the target role and confirmed candidate evidence. Choose one or two requirements where the candidate has direct, relevant proof; explain the connection with concrete details instead of restating the resume. Name the role and employer only as supplied. Keep claims, dates, scope, and outcomes verifiable. Use a direct opening, evidence-led middle, and respectful close; match length and tone to the application instructions. If a key qualification is missing, do not imply it; focus on transferable evidence or ask the candidate. Avoid generic enthusiasm, copied job-description lists, invented familiarity, and unsupported claims about the employer. Draft only and preserve the candidate's final review; writing assistance does not submit the application.",
+  "skills": ["writing-standards", "creative-pairs"],
+  "examples": ["Draft a 250-word cover letter from this role description and verified experience; connect two requirements to concrete evidence and leave unknown details out.", "Revise this letter to remove claims unsupported by the supplied resume while preserving the candidate's stated motivation."],
+  "sources": ["scenarios/prose-studio/README.md", "scenarios/prose-studio/PRD.md"]
+}

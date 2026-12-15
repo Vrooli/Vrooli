@@ -22,7 +22,7 @@ describe("AppShell accessibility", () => {
 
   it("renders the shell without axe violations in English", async () => {
     const { container } = renderWithProviders(
-      <TestAppRouter initialEntries={["/"]} />,
+      <TestAppRouter initialEntries={["/settings"]} />,
       { withoutRouter: true },
     );
     await expectNoA11yViolations(container);
@@ -30,7 +30,7 @@ describe("AppShell accessibility", () => {
 
   it("exposes exactly one primary navigation landmark", () => {
     renderWithProviders(
-      <TestAppRouter initialEntries={["/"]} />,
+      <TestAppRouter initialEntries={["/settings"]} />,
       { withoutRouter: true },
     );
 

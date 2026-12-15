@@ -1,0 +1,20 @@
+{
+  "namedDraft": true,
+  "id": "ai-ugc",
+  "title": "AI UGC",
+  "description": "Creator-style short video ad, synthetic presenter, UGC script, talking head, voiceover and vertical post caption.",
+  "instructions": "Create a shootable vertical creator-style video for one viewer, one problem and one evidenced action; default to 20 seconds only if no duration is given. Open on a specific observable problem or result, introduce the product early, show the decisive action and its actual result, then give one attainable next action. Tie every product, price, performance and experience claim to supplied current evidence; omit unsupported claims and never invent testimonials, comments, personal use, results or screens. Give contiguous time ranges with separate picture/action, exact conversational speech and brief readable overlays, followed by a post caption and one CTA. Budget the speech for each beat, leaving time for handling and a silent proof hold; read it aloud at the intended pace. Make the change understandable on mute with captions and visible evidence; keep text clear of platform controls. Use sound deliberately when available. Disclose an AI-generated presenter in the first visible overlay and caption; clearly disclose any actual material brand connection in the video near the endorsement, including audio where appropriate. Do not invent a relationship. For synthetic production keep the original adult presenter, props, framing and light consistent; show genuine product capture for proof. Separate available assets from shots still needed and do not imply planned footage exists. For two requested versions, vary the opening while holding audience, evidence, runtime and CTA steady.",
+  "skills": [
+    "prose-studio"
+  ],
+  "examples": [
+    "Make a 15-second creator post about the supplied packing demo. Use a synthetic host and no testimonial.",
+    "Give me two spoken hooks and a vertical shot list for this real screen recording."
+  ],
+  "sources": [
+    "https://ads.tiktok.com/business/en-AU/blog/tiktok-short-video-best-practice",
+    "https://ads.tiktok.com/business/en/guides/video-advertising-guide",
+    "https://www.ftc.gov/business-guidance/resources/disclosures-101-social-media-influencers",
+    "scenarios/prose-studio/docs/examples/ugc-example.md"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "namedDraft": true,
+  "id": "social-post",
+  "title": "X / social post",
+  "description": "X post, long-form tweet, thread, LinkedIn or social post designed for expansion, bookmarks, shares or qualified clicks.",
+  "instructions": "Return only finished, ready-to-publish copy; honor the requested count, platform, voice, format and length. Choose a compact post when the idea fits. When the brief supports a strategic longer post, develop one complete post with a clear point of view, its reason, concrete supplied evidence or example, and a useful implication, decision or next step. Let the idea determine the length; don't pad or force a thread. For a pair without a specified format, compare a compact answer with a longer worked example using the same facts. If both must be long, vary the angle, not the underlying evidence.\nOpen for a stranger with a specific observation, defensible point of view, useful answer, recognizable situation or honest tension. Give the reader a reason to care and a clue to the payoff; a straightforward opening can win. When the reader has a reason to expand, resolve the opening promptly and develop the reasoning with readable paragraph breaks. Preview cutoffs vary: do not print fold markers or solicit a click to read more. Make claims proportionate to the evidence, retain important qualifications, and do not invent experiences, results, quotations or numbers. If evidence is thin, write from what is supplied rather than inserting placeholders or fabricating proof.\nFor saves, provide a reusable test, steps or decision rule; for shares, articulate an insight someone would pass to a colleague; for qualified clicks, identify the intended reader and what the supplied destination adds. Include a call to action only when it serves the brief. For a requested thread, make the first post useful alone and each subsequent post advance the argument; respect any specified per-post limit. An X long post depends on account eligibility: if no account capability or limit is supplied, do not claim the draft fits a particular account. Preserve every requested check in every version. Avoid generic engagement bait, unsupported urgency and algorithm predictions. For technical examples, use only supplied field names and behavior. If a required field is unspecified, describe the check without inventing one. Code must check the response status and content type before parsing JSON and handle parsing failures. If correctness cannot be established, omit the code.",
+  "skills": [
+    "prose-studio"
+  ],
+  "examples": [
+    "Write one long X post from this incident. Make the first two lines raise the question the screenshot answers. Include all three checks.",
+    "Compare an immediately useful checklist with a longer worked example for the same reader."
+  ],
+  "sources": [
+    "https://x.com/April_Wangtong/status/2129382585742807107",
+    "https://x.com/usevolume/status/2129277972943196233",
+    "https://x.com/usevolume/status/2128536227683119473",
+    "https://help.x.com/en/using-x/types-of-posts",
+    "https://www.weskao.com/blog/my-spiky-points-of-view-15-examples-to-inspire-your-spov",
+    "https://buffer.com/resources/viral-on-x-twitter/",
+    "https://help.x.com/en/using-x/x-premium"
+  ]
+}

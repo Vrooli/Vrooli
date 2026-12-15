@@ -1,3 +1,7 @@
+import { getProxyInfo } from "@vrooli/api-base";
+import { ApplicationDesk, ApplicationUnavailable } from "../pages/ApplicationDesk";
+import { loadApplication } from "../features/material/application";
+import { DashboardPage } from "../pages/DashboardPage";
 import {
   createBrowserRouter,
   createMemoryRouter,
@@ -6,13 +10,13 @@ import {
 } from "react-router-dom";
 
 import { AppShell } from "../layout/AppShell";
-import { DashboardPage } from "../pages/DashboardPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { DeclarationsPage } from "../pages/DeclarationsPage";
 import { DocumentPage } from "../pages/DocumentPage";
 import { StylesPage } from "../pages/StylesPage";
 import { VariationPage } from "../pages/VariationPage";
 import { JobReadinessPage } from "../pages/JobReadinessPage";
+import { WritingStudioPage } from "../pages/WritingStudioPage";
 
 /**
  * Canonical route table. Exported so tests can construct an in-memory router
@@ -21,11 +25,17 @@ import { JobReadinessPage } from "../pages/JobReadinessPage";
  * Add new pages by appending to the `children` array.
  */
 export const routes: RouteObject[] = [
+  { path: "/", element: <WritingStudioPage /> },
   {
-    path: "/",
+    path: "/write/:situation/:source/:id",
+    loader: loadApplication,
+    element: <ApplicationDesk />,
+    errorElement: <ApplicationUnavailable />,
+  },
+  {
     element: <AppShell />,
     children: [
-      { index: true, element: <DashboardPage /> },
+      { path: "overview", element: <DashboardPage /> },
       { path: "variation", element: <VariationPage /> },
       { path: "jobs", element: <JobReadinessPage /> },
       { path: "styles", element: <StylesPage /> },
@@ -54,8 +64,11 @@ const routerProviderFuture = { v7_startTransition: true };
 export function AppRouter() {
   // Re-create per mount so HMR / re-mounts pick up updated routes during dev
   // and so tests that manipulate `window.history` see fresh routing each time.
-  const router = createBrowserRouter(routes, { future: dataRouterFuture });
-  return <RouterProvider router={router} future={routerProviderFuture} />;
+  const router = createBrowserRouter(routes, {
+    basename: getProxyInfo()?.primary?.path || "/",
+    future: dataRouterFuture,
+  });
+  return <RouterProvider router={router} future={routerProviderFuture} fallbackElement={<progress className="mx-auto my-16 block" />} />;
 }
 
 /**
@@ -64,5 +77,5 @@ export function AppRouter() {
  */
 export function TestAppRouter({ initialEntries }: { initialEntries: string[] }) {
   const router = createMemoryRouter(routes, { initialEntries, future: dataRouterFuture });
-  return <RouterProvider router={router} future={routerProviderFuture} />;
+  return <RouterProvider router={router} future={routerProviderFuture} fallbackElement={<progress className="mx-auto my-16 block" />} />;
 }

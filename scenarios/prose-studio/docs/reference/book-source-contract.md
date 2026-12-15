@@ -21,6 +21,12 @@ appears in an approved fact. This is a deterministic lexical boundary, not a
 comprehensive fact checker; unfamiliar paraphrases, named-place forms, and
 source vocabularies can evade it and require editorial review.
 
+`book_type` and `template_id` optionally select one of the shared book-interiors
+templates from `packages/book-interiors/templates/*.json`. The ids are validated
+against the package catalog; when both are supplied they must name the same
+template. The choice travels in the brief and `manuscript-source/v1` lineage so
+Book Studio can resolve the same page system, reading preset, and critic checks.
+
 The canonical `ProseStudioService` protobuf carries `book_brief` on `Document`
 for Create/Get and exposes read-only `ExportBookSource(id)`. The RPC returns
 `manuscript-source/v1`: title and ordered chapter source, planned matter

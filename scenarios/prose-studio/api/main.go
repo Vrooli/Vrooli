@@ -12,6 +12,7 @@ import (
 
 	jobsH "prose-studio/handlers/jobs"
 	proseH "prose-studio/handlers/prose"
+	studioH "prose-studio/handlers/studio"
 	jobs "prose-studio/internal/jobs"
 	"prose-studio/internal/modules"
 	prose "prose-studio/internal/prose"
@@ -86,6 +87,10 @@ func main() {
 		resolveCancel()
 	}
 	proseService := prose.New(db.Primary())
+	studio := prose.NewStudio(proseService)
+	if err := studio.Start(context.Background()); err != nil {
+		log.Fatalf("start writing queue: %v", err)
+	}
 	if declarationsRoot := findDeclarationsRoot(); declarationsRoot != "" {
 		// Recorded so a reindex request that names no root rescans this
 		// scenario's own declarations rather than being refused.
@@ -118,6 +123,7 @@ func main() {
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "prose-studio-api", "1.0.0"),
 		proseH.Module(proseService),
+		studioH.Module(studio),
 		jobsH.Module(jobs.New(
 			db.Primary(),
 			jobs.ConfiguredSourcesFromEnv(),

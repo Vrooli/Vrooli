@@ -12,8 +12,9 @@ import (
 // registrations here. For greenfield scenarios, domain packages are the
 // default architecture; do not treat flat command files as the long-term plan.
 func CommandGroups(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
-	_ = core
-	return nil
+	return []cliapp.CommandGroup{{Title: "Writing", Commands: []cliapp.Command{
+		{Name: "write", NeedsAPI: true, PassHelpToRun: true, Description: "Write prose and manage studio runs and situations", Run: func(args []string) error { return runStudioCommand(core, args) }},
+	}}}
 }
 
 // SubcommandGroups aggregates hierarchical command groups from domain packages.

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 
+import { strings } from "../consts/strings";
 import { ProseSurfacePage, VariationBoard } from "./ProseSurfacePage";
 import { renderWithProviders } from "../test-utils";
 
@@ -21,9 +22,11 @@ describe("Prose Studio surfaces", () => {
     expect(screen.getByRole("button", { name: /reroll/i })).toBeDisabled();
   });
 
-  it("renders the style and document empty states with navigable actions", () => {
+  it("renders the style and document empty states with navigable actions", async () => {
+    vi.spyOn(globalThis,"fetch").mockImplementation(async()=>new Response("[]",{status:200}));
     renderSurface("styles");
-    expect(screen.getByText("No declared styles registered")).toBeInTheDocument();
+    expect(await screen.findByText(strings.workspace.noVoices)).toBeInTheDocument();
+    expect(screen.getByRole("button",{name:strings.workspace.newVoice})).toBeEnabled();
     cleanup();
     renderSurface("document");
     expect(screen.getByText("No document selected")).toBeInTheDocument();
@@ -66,7 +69,7 @@ describe("Prose Studio surfaces", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Declaration validation failed");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     fetchMock.mockResolvedValue(new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } }));
-    await screen.getByRole("button", { name: "Retry validation" }).click();
+    fireEvent.click(screen.getByRole("button", { name: "Retry validation" }));
     await waitFor(() => expect(screen.getByText("Declaration scan complete")).toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

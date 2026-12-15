@@ -16,7 +16,7 @@ import ar from "../i18n/locales/ar.json";
 import { TestAppRouter } from "../app/routes";
 
 const renderShell = () =>
-  renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
+  renderWithProviders(<TestAppRouter initialEntries={["/overview"]} />, { withoutRouter: true });
 
 describe("AppShell structure (cimode)", () => {
   afterEach(() => {

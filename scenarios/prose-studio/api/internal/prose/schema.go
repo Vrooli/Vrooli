@@ -1,6 +1,9 @@
 package prose
 
 const schemaSQL = `
+CREATE TABLE IF NOT EXISTS studio_situations (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS studio_runs (id TEXT PRIMARY KEY, created TEXT NOT NULL, status TEXT NOT NULL, payload TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS studio_queue ON studio_runs(status,created);
 CREATE TABLE IF NOT EXISTS prose_records (
   kind TEXT NOT NULL, record_key TEXT NOT NULL, version INTEGER NOT NULL,
   payload TEXT NOT NULL, authority TEXT NOT NULL DEFAULT 'local', source_path TEXT,

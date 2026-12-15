@@ -227,19 +227,15 @@ func (s *Service) ReviewResume(ctx context.Context, id string) (Resume, error) {
 	if err := json.Unmarshal(payload, &out); err != nil {
 		return out, err
 	}
-	factByID := map[string]Fact{}
+	var linked []Fact
 	for _, factID := range out.FactIDs {
 		var factJSON []byte
 		if err := s.db.QueryRowContext(ctx, "SELECT payload FROM job_facts WHERE id=?", factID).Scan(&factJSON); err == nil {
 			var fact Fact
 			if json.Unmarshal(factJSON, &fact) == nil {
-				factByID[factID] = fact
+				linked = append(linked, fact)
 			}
 		}
-	}
-	factCorpus := ""
-	for _, f := range factByID {
-		factCorpus += " " + f.Content
 	}
 	findings := []string{"Automated review is a deterministic text comparison; it cannot verify truth, context, or implied claims."}
 	if len(out.FactIDs) == 0 {
@@ -264,13 +260,9 @@ func (s *Service) ReviewResume(ctx context.Context, id string) (Resume, error) {
 			}
 		}
 	}
-	for _, sentence := range regexp.MustCompile(`[.!?\n]+`).Split(out.Content, -1) {
-		sentence = strings.TrimSpace(sentence)
-		if sentence == "" || !claimSignal.MatchString(sentence) {
-			continue
-		}
-		if len(factByID) == 0 || !supportedByFacts(sentence, factCorpus) {
-			findings = append(findings, fmt.Sprintf("Unsupported claim: %q has no close match in linked facts (%s).", sentence, strings.Join(out.FactIDs, ", ")))
+	for _, claim := range ReviewClaims(out.Content, linked) {
+		if len(claim.FactIDs) == 0 {
+			findings = append(findings, fmt.Sprintf("Unsupported claim: %q has no close match in linked facts (%s).", claim.Text, strings.Join(out.FactIDs, ", ")))
 		}
 	}
 	out.ReviewFindings = findings
@@ -307,8 +299,9 @@ func significantTerms(text string) []string {
 func supportedByFacts(sentence, corpus string) bool {
 	claim := termSet(sentence)
 	facts := termSet(corpus)
-	for _, term := range reviewWords.FindAllString(strings.ToLower(sentence), -1) {
-		if len(term) > 0 && term[0] >= '0' && term[0] <= '9' && !facts[term] {
+	numbers := quantityAnchors(corpus)
+	for measure := range quantityAnchors(sentence) {
+		if !numbers[measure] {
 			return false
 		}
 	}

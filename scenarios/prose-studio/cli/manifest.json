@@ -346,9 +346,13 @@
           "governance": {
             "effect": "read",
             "run_eligible": true,
-            "permissions": ["network:internal"]
+            "permissions": [
+              "network:internal"
+            ]
           },
-          "architecture": {"primitive": "proto_list"}
+          "architecture": {
+            "primitive": "proto_list"
+          }
         },
         {
           "name": "document-create",
@@ -460,6 +464,195 @@
           },
           "architecture": {
             "primitive": "proto_list"
+          }
+        }
+      ]
+    },
+    {
+      "name": "write",
+      "description": "Draft or revise from a brief and manage writing history",
+      "commands": [
+        {
+          "name": "export",
+          "description": "Render and inspect a new PDF or Word document",
+          "binding": {
+            "kind": "local",
+            "handler": "write-export"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "inspect",
+          "description": "Review the embedded text of a PDF or Word document",
+          "binding": {
+            "kind": "local",
+            "handler": "write-inspect"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "voices",
+          "description": "List local writing styles and current versions",
+          "binding": {
+            "kind": "local",
+            "handler": "write-voices"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "facts",
+          "description": "List reusable career evidence",
+          "binding": {
+            "kind": "local",
+            "handler": "write-facts"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "openings",
+          "description": "List saved job openings",
+          "binding": {
+            "kind": "local",
+            "handler": "write-openings"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "history",
+          "description": "List recent writing runs",
+          "binding": {
+            "kind": "local",
+            "handler": "write-history"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "handoff",
+          "description": "Read research recovery instructions without the private brief",
+          "binding": {
+            "kind": "local",
+            "handler": "write-handoff"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "recover",
+          "description": "Queue a new run using a permitted browser excerpt",
+          "binding": {
+            "kind": "local",
+            "handler": "write-recover"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "status",
+          "description": "Read a run by ID",
+          "binding": {
+            "kind": "local",
+            "handler": "write-status"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "preview",
+          "description": "Resolve the writing guidance for a brief",
+          "binding": {
+            "kind": "local",
+            "handler": "write-preview"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "save",
+          "description": "Save an edited draft",
+          "binding": {
+            "kind": "local",
+            "handler": "write-save"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "situations",
+          "description": "List or upsert reusable writing situations",
+          "binding": {
+            "kind": "local",
+            "handler": "write-situations"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
           }
         }
       ]

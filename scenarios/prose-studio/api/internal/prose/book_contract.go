@@ -16,6 +16,8 @@ type BookBrief struct {
 	Audience            string                  `json:"audience"`
 	ReaderPromise       string                  `json:"reader_promise"`
 	Structure           string                  `json:"structure"`
+	BookType            string                  `json:"book_type,omitempty"`
+	TemplateID          string                  `json:"template_id,omitempty"`
 	ChapterIntent       []string                `json:"chapter_intent"`
 	FrontMatterIntent   []string                `json:"front_matter_intent,omitempty"`
 	BackMatterIntent    []string                `json:"back_matter_intent,omitempty"`
@@ -135,6 +137,15 @@ func (b BookBrief) Validate() error {
 		if strings.TrimSpace(intent) == "" {
 			return ErrInvalidBookBrief
 		}
+	}
+	if b.BookType != "" && !validBookType(b.BookType) {
+		return ErrInvalidBookBrief
+	}
+	if b.TemplateID != "" && !validBookType(b.TemplateID) {
+		return ErrInvalidBookBrief
+	}
+	if b.BookType != "" && b.TemplateID != "" && b.BookType != b.TemplateID {
+		return ErrInvalidBookBrief
 	}
 	return nil
 }

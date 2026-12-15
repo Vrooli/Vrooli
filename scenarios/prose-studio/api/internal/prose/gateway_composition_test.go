@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -122,9 +121,10 @@ func TestProseServiceComposesWithGatewayAndRefusesBeforeProviderDispatch(t *test
 
 func startCompositionGateway(ctx context.Context, t *testing.T, localURL, remoteURL string) (string, func()) {
 	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	require.True(t, ok)
-	repositoryRoot := filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", "..", "..", ".."))
+	// Go runs tests in the package directory even when -trimpath strips file names.
+	packageDir, err := os.Getwd()
+	require.NoError(t, err)
+	repositoryRoot := filepath.Clean(filepath.Join(packageDir, "..", "..", "..", "..", ".."))
 	gatewayDir := filepath.Join(repositoryRoot, "scenarios", "ai-gateway", "api")
 	serverDir := t.TempDir()
 	binary := filepath.Join(serverDir, "ai-gateway-inference.test")

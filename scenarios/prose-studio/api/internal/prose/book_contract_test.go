@@ -52,3 +52,21 @@ func TestExportManuscriptRejectsMissingSectionTextAndBrief(t *testing.T) {
 		t.Fatalf("expected authored-matter completeness refusal, got %v", err)
 	}
 }
+
+func TestBookBriefAcceptsSharedBookTypeTemplates(t *testing.T) {
+	brief := BookBrief{SchemaVersion: "book-brief/v1", Title: "T", CreativeDirection: "D", Audience: "A", ReaderPromise: "P", Structure: "S", BookType: "picture-book", TemplateID: "picture-book", ChapterIntent: []string{"C"}, ProductionMetadata: &BookProductionMetadata{Subtitle: "S", Language: "en", TrimWidthIn: 8.5, TrimHeightIn: 8.5, MarginIn: 0.5, ContentOrigin: "synthetic"}}
+	if err := brief.Validate(); err != nil {
+		t.Fatalf("shared book type should validate: %v", err)
+	}
+	for _, mutate := range []func(*BookBrief){
+		func(b *BookBrief) { b.BookType = "unknown-type" },
+		func(b *BookBrief) { b.TemplateID = "unknown-template" },
+		func(b *BookBrief) { b.BookType = "novel"; b.TemplateID = "picture-book" },
+	} {
+		candidate := brief
+		mutate(&candidate)
+		if err := candidate.Validate(); err == nil {
+			t.Fatalf("invalid book type/template should fail: %+v", candidate)
+		}
+	}
+}

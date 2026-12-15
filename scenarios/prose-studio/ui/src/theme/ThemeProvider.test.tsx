@@ -28,9 +28,9 @@ describe("ThemeProvider", () => {
   });
 
   it("sets data-resolved-theme on the html element for an explicit light choice", () => {
-    renderHook(() => useTheme(), { wrapper: wrapper("light") });
+    const {result}=renderHook(() => useTheme(), { wrapper: wrapper("light") });
     expect(document.documentElement.getAttribute("data-resolved-theme")).toBe("light");
-    expect(document.documentElement.dataset.resolvedTheme).toBe("light");
+    expect(result.current.resolved).toBe("light");
   });
 
   it("sets data-resolved-theme to dark when the user chooses dark", () => {
@@ -47,7 +47,7 @@ describe("ThemeProvider", () => {
     const { result } = renderHook(() => useTheme(), { wrapper: wrapper("light") });
     act(() => result.current.setTheme("system"));
     expect(document.documentElement.hasAttribute("data-resolved-theme")).toBe(false);
-    expect(document.documentElement.dataset.resolvedTheme).toBe("light");
+    expect(result.current.resolved).toBe("light");
     expect(result.current.choice).toBe("system");
   });
 
@@ -71,7 +71,7 @@ describe("ThemeProvider", () => {
 
     const { result } = renderHook(() => useTheme(), { wrapper: wrapper("system") });
     expect(result.current.resolved).toBe("dark");
-    expect(document.documentElement.dataset.resolvedTheme).toBe("dark");
+    expect(document.documentElement.dataset.resolvedTheme).toBeUndefined();
 
     matchMediaSpy.mockRestore();
   });

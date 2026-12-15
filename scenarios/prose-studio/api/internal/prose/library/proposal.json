@@ -1,0 +1,10 @@
+{
+  "pinned": true,
+  "id": "proposal",
+  "title": "Client proposal",
+  "description": "Pitch a specific freelance project or paid engagement to one client. Define deliverables, scope, assumptions and acceptance criteria.",
+  "instructions": "Use the buyer's actual brief and submission requirements. State the result they need, the deliverable offered, scope boundaries, timing, fee or pricing basis only when supplied, assumptions, acceptance check, and the smallest next decision. Connect relevant proof to the proposed work; label samples and limitations honestly. Separate buyer-stated facts, observed evidence, and proposed approach. Do not invent experience, capacity, credentials, savings, guarantees, deadlines, or buyer intent. Surface the missing question that could materially change scope. Keep the proposal easy to assess and remove generic sales language. Drafting does not authorize submission, outreach, or a price commitment. If asked for alternatives, make each approach materially distinct and compare fit and delivery risk.",
+  "skills": ["proposal-writing", "creative-pairs"],
+  "examples": ["Draft a fixed-scope pilot from this client brief; state deliverables, exclusions, acceptance check, evidence, assumptions, and one scope question without inventing fee or timing.", "Compare a proof-first and a risk-first proposal opening for this real brief and recommend one based on the buyer's stated concern."],
+  "sources": ["scenarios/prompt-manager/store/skills/packs/core/proposal-writing/SKILL.md", "scenarios/prompt-manager/store/skills/packs/core/creative-pairs/SKILL.md"]
+}

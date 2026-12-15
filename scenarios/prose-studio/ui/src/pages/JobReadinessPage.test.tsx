@@ -84,7 +84,7 @@ describe("JobReadinessPage", () => {
         return json({ resume, review: resume.review_findings });
       }
       if (path.endsWith("/resumes") && init?.method === "POST") {
-        const resume = { ...body, id: "resume-1", review_findings: [] };
+        const resume = { ...body, id: `resume-${store.resumes.length+1}`, review_findings: [] };
         store.resumes.push(resume);
         return json({ resume });
       }

@@ -15,8 +15,8 @@ export type Opening = {
 
 export type Fact = { id: string; label: string; content: string; tags?: string[] };
 export type ReviewFinding = string | { severity?: string; claim?: string; reason?: string; evidence?: string };
-export type ResumeVariant = { id: string; title: string; opening_id?: string; content: string; fact_ids: string[]; review_findings?: ReviewFinding[] };
-export type CoverLetter = { id: string; title: string; opening_id?: string; content: string; fact_ids: string[] };
+export type ResumeVariant = { id: string; title: string; opening_id?: string; content: string; fact_ids?: string[]; review_findings?: ReviewFinding[] };
+export type CoverLetter = { id: string; title: string; opening_id?: string; content: string; fact_ids?: string[] };
 export type SearchResult = { source: string; query: string; url?: string; status: string; openings?: Opening[]; error?: string };
 
 async function request<T>(path: string, method: "GET" | "POST" | "PATCH", body?: unknown): Promise<T> {

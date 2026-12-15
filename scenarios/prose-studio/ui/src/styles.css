@@ -1,4 +1,5 @@
 @import "./design-tokens.css";
+@import "./pages/writing-studio.css";
 
 @tailwind base;
 @tailwind components;

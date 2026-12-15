@@ -1,6 +1,41 @@
 # Prose Studio
 
-Prose Studio is Vrooli's governed natural-language generation capability. A
+Prose Studio turns a brief into editable drafts, with a reusable situation library, reader inspection and document export.
+
+## Write from a brief
+
+Open the writing desk at the scenario UI root, or start with a sentence.
+
+```bash
+prose-studio write "Draft an email asking Ada to review the attached design by Friday" --local-only
+prose-studio write status <run-id> --wait --json
+prose-studio write preview "Pitch a website audit" --situation proposal --json
+prose-studio write situations list --json
+```
+
+The desk and CLI use the same SQLite history and queue. A generation returns
+a run ID immediately. Open History to resume tracking. Manual saves create
+new entries. A preview can call the router when no situation is supplied.
+Pass an explicit situation ID to preview without model inference. Only the operator can
+authorize delivery outside this workflow.
+
+For revisions, supply `--draft` with the current text and `--context` with
+approved facts. The default two drafts offer different angles. Set
+`--count 1` for a single draft. Use `--mode agent` to plan, draft and review
+through the gateway. This is a bounded editorial workflow. Its only optional
+research tool is Web Search. The `--research` setting sends the brief to
+Web Search for cited L2 evidence. Keep private details in the draft and context.
+Local-only mode rejects web research and pins all inference to the host.
+Both modes save the request, resolved instructions, results and model receipts
+locally. Use the legacy private ephemeral API when persistence is inappropriate.
+
+[Writing desk operations](docs/guides/writing-desk.md) covers reusable
+situations, sources, inspection, documents, training and verification.
+The existing dashboard remains at `/overview`.
+
+## Profile and document workflows
+
+A
 consumer supplies a versioned style and profile; every generation routes through
 ai-gateway, returns a measured candidate set, records full provenance, and can
 be converged into a section-composed document.
